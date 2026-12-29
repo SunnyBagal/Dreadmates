@@ -187,6 +187,25 @@ describe.each(SHIPS)('player step: $name', (D) => {
       expect(p.y).toBeCloseTo(D.nest.y, 5);
       expect(Math.hypot(p.x - D.mast.x, p.z - D.mast.z)).toBeLessThan(D.nest.r);
     }
+  it('never skips: jumping and walking anywhere, no step moves you further than your own speed could', () => {
+    const r = rng(11), skips: string[] = [];
+    for (let k = 0; k < 2500; k++) {
+      const z = D.stern - 0.5 + r() * (D.bow - D.stern + 1), w = Math.max(0.3, hullHalfWidth(D, z));
+      // Half of them start at the rail, where it is easiest to go wrong. Some drop in from above.
+      const x = (r() < 0.5 ? (0.7 + r() * 0.5) * Math.sign(r() - 0.5) : r() * 2 - 1) * w;
+      const p = player({ x, z, y: D.quarterdeck + D.rail + r() * 2.5, grounded: false });
+      let yaw = r() * 6.28;
+      for (let i = 0; i < 150; i++) {
+        if (i % 40 === 0) yaw += (r() - 0.5) * 3;
+        const q = { ...p };
+        stepPlayer(D, p, input({ mz: 1, yaw, buttons: i % 24 < 12 ? BTN.JUMP : 0 }), DT);
+        const across = Math.hypot(p.x - q.x, p.z - q.z), up = p.y - q.y;
+        // Walking is 7.7 cm a step. Being eased out of something may add to that, but never a jump cut.
+        if (across > 0.19 || up > 0.13 || up < Math.min(q.vy, 0) * DT - 0.105) skips.push(`${q.x.toFixed(2)},${q.y.toFixed(2)},${q.z.toFixed(2)} moved ${across.toFixed(2)} up ${up.toFixed(2)}`);
+      }
+    }
+    expect(skips.length, skips.slice(0, 12).join('\n')).toBe(0);
+  });
     p.station = at.id;
     for (let i = 0; i < 400; i++) stepPlayer(D, p, input({ mz: p.station ? -1 : 0 }), DT);
     expect(p.station).toBe(STATION.NONE);

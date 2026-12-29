@@ -123,66 +123,92 @@ function stepDeck(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number): void 
   if (p.grounded && i.buttons & BTN.JUMP) { p.vy = PLAYER.jump; p.grounded = false; }
   p.vy -= GRAVITY * dt;
   p.x += p.vx * dt;
+  const x = p.x, y = p.y, z = p.z;
   p.z += p.vz * dt;
   p.y += p.vy * dt;
-  collide(d, p);
+  collide(d, p, x, z);
 
   const floor = floorAt(d, p.x, p.z, p.y);
   if (p.y <= floor || (p.grounded && p.vy <= 0 && p.y - floor < PLAYER.step)) {
-    p.y = floor;
+    // Landing stops you dead. Steps up and down are eased, so you never pop from one height to another.
+    p.y = y >= floor - 1e-4 ? Math.max(floor, p.grounded ? y - EASE : floor) : Math.min(floor, Math.max(p.y, y + EASE));
     p.vy = 0;
     p.grounded = true;
   } else p.grounded = false;
 }
 
-function collide(d: ShipDef, p: PlayerState): void {
-  const r = PLAYER.radius;
-  for (const s of d.solids) {
+/** The most anything may move you in one step, beyond your own walking. */
+const EASE = 0.1;
+/** Keep `v` at or below `lim`. Walk into it and you stop; if you were already past it, you are eased back, not thrown. */
+const below = (v: number, was: number, lim: number): number =>
+  v <= lim ? v : was <= lim + 1e-6 ? lim : Math.max(lim, Math.min(v, was) - EASE);
+const above = (v: number, was: number, lim: number): number => -below(-v, -was, -lim);
+/** How close to the top of the rail counts as being over it. */
+const RAIL = 0.25;
+/** Outboard of the middle of the rail, all the way round. */
+const outboard = (d: ShipDef, x: number, z: number): boolean =>
+  Math.abs(x) > hullHalfWidth(d, z) - 0.05 || z < d.stern + 0.12 || z > d.bow - 0.45;
+
+/** `x` and `z` are where this step began. */
+function collide(d: ShipDef, p: PlayerState, x: number, z: number): void {
+  const r = PLAYER.radius, out = outboard(d, p.x, p.z);
+  if (!out) for (const s of d.solids) {
     if (p.x <= s.x0 - r || p.x >= s.x1 + r || p.z <= s.z0 - r || p.z >= s.z1 + r) continue;
     if (p.y + PLAYER.height <= s.bot || p.y >= solidTop(s, p.z) - PLAYER.step) continue;
     const l = p.x - (s.x0 - r), rt = s.x1 + r - p.x, b = p.z - (s.z0 - r), f = s.z1 + r - p.z;
-    const min = Math.min(l, rt, b, f);
-    if (min === l) { p.x -= l; p.vx = Math.min(0, p.vx); }
-    else if (min === rt) { p.x += rt; p.vx = Math.max(0, p.vx); }
-    else if (min === b) { p.z -= b; p.vz = Math.min(0, p.vz); }
-    else { p.z += f; p.vz = Math.max(0, p.vz); }
+    const min = Math.min(l, rt, b, f), by = Math.min(min, EASE);
+    if (min === l) { p.x -= by; p.vx = Math.min(0, p.vx); }
+    else if (min === rt) { p.x += by; p.vx = Math.max(0, p.vx); }
+    else if (min === b) { p.z -= by; p.vz = Math.min(0, p.vz); }
+    else { p.z += by; p.vz = Math.max(0, p.vz); }
   }
   // The crow's nest has its own rail. Jump it and you are on your way down.
-  const n = d.nest, mx = p.x - d.mast.x, mz = p.z - d.mast.z, out = Math.hypot(mx, mz);
-  if (p.y > n.y - 0.3 && p.y < n.y + n.rail - 0.1 && out < n.r && out > n.r - r) {
-    p.x = d.mast.x + (mx / out) * (n.r - r);
-    p.z = d.mast.z + (mz / out) * (n.r - r);
+  const n = d.nest, mx = p.x - d.mast.x, mz = p.z - d.mast.z, far = Math.hypot(mx, mz);
+  if (p.y > n.y - 0.3 && p.y < n.y + n.rail - 0.1 && far < n.r && far > n.r - r) {
+    const to = below(far, Math.hypot(x - d.mast.x, z - d.mast.z), n.r - r);
+    p.x = d.mast.x + (mx / far) * to;
+    p.z = d.mast.z + (mz / far) * to;
   }
 
-  const w = hullHalfWidth(d, p.z), a = Math.abs(p.x), h = d.hold;
-  if (a < w && p.y < d.deck - PLAYER.step) {
+  const a = Math.abs(p.x), side = Math.sign(p.x) || 1, was = side * x, h = d.hold;
+  if (!out && p.y < d.deck - PLAYER.step) {
     // Below deck: the hull's sides, a bulkhead at each end, and the deck overhead.
-    p.z = clamp(p.z, h.z0 + r, h.z1 - r);
-    const lim = Math.max(0, holdHalfWidth(d, p.z, h.floor + 0.25) - r);
-    if (a > lim) p.x = Math.sign(p.x) * lim;
-    const top = holdCeiling(d, p.z) - 0.02 - PLAYER.height;
-    if (p.y > top && !overOpening(d, p.x, p.z)) { p.y = Math.max(h.floor, top); p.vy = Math.min(0, p.vy); }
+    p.z = above(below(p.z, z, h.z1 - r), z, h.z0 + r);
+    p.x = side * below(a, was, Math.max(0, holdHalfWidth(d, p.z, h.floor + 0.25) - r));
+    if (overOpening(d, p.x, p.z)) return;
+    let top = holdCeiling(d, p.z) - 0.02 - PLAYER.height;
+    // Too tall for where you are heading, as when jumping under the edge of the hatch: that is a wall.
+    if (p.y > top + EASE) {
+      p.x = x; p.z = z; p.vx = p.vz = 0;
+      if (overOpening(d, x, z)) return;
+      top = holdCeiling(d, z) - 0.02 - PLAYER.height;
+    }
+    if (p.y > top) { p.y = Math.max(h.floor, top, p.y - EASE); p.vy = Math.min(0, p.vy); }
     return;
   }
-  // The ship's rail: below its top, stay on whichever side you are on.
-  if (p.y < railTop(d, p.z) - 0.1 && p.z > d.stern - 0.4) p.z = Math.max(p.z, d.stern + 0.55);
-  if (p.y >= railTop(d, p.z) - 0.1 || p.z >= d.bow) return;
-  if (a < w) {
-    // Close to the stem the deck runs out. Always stop on the same line, or you step over it and get pulled back.
-    if (p.z > d.bow - 0.9) { p.z = d.bow - 0.9; p.vz = Math.min(0, p.vz); }
-    const lim = Math.max(0, hullHalfWidth(d, p.z) - 0.5);
-    if (a > lim) p.x = Math.sign(p.x) * lim;
-  } else if (a < w + r) p.x = Math.sign(p.x) * (w + r);
+  if (p.y >= railTop(d, p.z) - RAIL) return;
+  // Below the top of the rail, you belong to whichever side of it you are on.
+  if (!out) {
+    p.z = above(below(p.z, z, d.bow - 0.9), z, d.stern + 0.55);
+    p.x = side * below(a, was, Math.max(0, hullHalfWidth(d, p.z) - 0.5));
+    return;
+  }
+  if (p.z < d.stern - r || p.z > d.bow + 0.1) return;
+  const w = hullHalfWidth(d, p.z);
+  if (a > w - 0.05) p.x = side * above(a, was, w + r);
+  else if (p.z < 0) p.z = below(p.z, z, d.stern - r);
+  else p.z = above(p.z, z, d.bow + 0.1);
 }
 
 export function floorAt(d: ShipDef, x: number, z: number, y: number): number {
   // Anything up to here is a step you can take. Higher than that is a wall or a ceiling.
   const reach = y + PLAYER.step + 0.25;
-  if (d.nest.y <= reach && Math.hypot(x - d.mast.x, z - d.mast.z) < d.nest.r) return d.nest.y;
+  if (d.nest.y <= y + 0.3 && Math.hypot(x - d.mast.x, z - d.mast.z) < d.nest.r) return d.nest.y;
   if (z < d.stern || z > d.bow) return -Infinity;
   const w = hullHalfWidth(d, z), a = Math.abs(x), h = d.hold;
   if (a > w + 0.12) return -Infinity;
-  if (d.deck <= reach && (a > w - 0.2 || z < d.stern + 0.3)) return railTop(d, z);
+  if ((a > w - 0.2 || z < d.stern + 0.3) && railTop(d, z) <= y + RAIL + 0.01) return railTop(d, z);
+  if (outboard(d, x, z)) return -Infinity;
   let floor = z > h.z0 && z < h.z1 ? h.floor : d.deck;
   if (d.deck <= reach && !overOpening(d, x, z)) floor = d.deck;
   if (deckHeight(d, z) <= reach && !overOpening(d, x, z)) floor = deckHeight(d, z);
