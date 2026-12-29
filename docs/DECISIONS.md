@@ -12,9 +12,15 @@
 
 **Every ship comes from one definition** (`shared/src/ship.ts`). The crew starts on the Cutter (level 1, 14.5 m). The first ship built is kept as the Brig (level 2, 24.5 m) and opens with `?ship=2` until there is a way to earn it. The rules, the mesh and the sea's cut-out all take a definition, so the enemy ship can use them too.
 
-**The helm has a throttle.** W and S at the wheel set a pace from stop to full. With the sail furled she makes 30% of top speed at most; a well-set sail supplies the rest. Letting out sail also raises the pace, so a crew without anyone at the wheel still gets going.
+**The ship drives like a car, with Black Flag's rules on top.** W gathers speed while held, S brakes and then goes astern, A and D steer only while held. W lets the sail out and S takes it in, unless a mate is on the sail. Let go and she runs on at a cruise, so a lone captain can leave the wheel and fight. She turns tightest at about half speed. Wind helps or hinders by about a third and never stops her. In third person the wheel gives a wide chase view of the whole ship.
 
-**The drawn wheel turns two and a half times from straight to hard over.** Only the drawing changed. The rudder command and its rate are the same as before.
+**The drawn wheel turns one and a half times to hard over.** It now gets there in half a second, and more turns than that only blurred.
+
+**Collision eases, it never teleports.** Nothing may move a player more than 10 cm in a step beyond their own walking. A test jumps from 2,500 places on each ship to hold us to it.
+
+**Below deck the third-person camera is kept in a room, not cast along a ray.** Ceilings are too low for a ray: it always ended up inside the player's hat.
+
+**No rigging nets.** They hung across the gunners' view. Two plain stays each side sit aft of the last cannon.
 
 **Esc closes the panel but cannot hand the mouse back.** Browsers only allow that on a click or another key, so play resumes at once and the next click or key captures it.
 

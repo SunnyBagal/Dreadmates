@@ -17,7 +17,7 @@ Open http://localhost:5173 and use **Copy invite link**. A friend on the same ne
 |---|---|
 | WASD, mouse, Space | Move, look, jump or push up in the water |
 | F | Use the wheel, sail or anchor, let go, climb aboard, climb the mast |
-| W S at the wheel | Go faster, slow down and stop |
+| W A S D at the wheel | Hold to speed up, steer, brake and reverse |
 | Esc | Open or close settings, controls, invite and exit |
 | V | First or third person |
 | B | Calm or storm (prototype only, takes about 25 seconds to build) |
