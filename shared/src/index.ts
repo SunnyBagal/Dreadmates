@@ -5,4 +5,5 @@ export * from './ship.ts';
 export * from './sailing.ts';
 export * from './player.ts';
 export * from './combat.ts';
+export * from './bail.ts';
 export * from './loot.ts';
