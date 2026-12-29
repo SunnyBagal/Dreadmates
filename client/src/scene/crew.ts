@@ -198,6 +198,7 @@ export class CrewMesh {
     } else if (v.busy === 2) { const k = Math.sin(t * 6); set(B.armL, -1.5 + k * 0.6, -0.1); set(B.armR, -1.5 - k * 0.6, 0.1); set(B.handL, -0.6); set(B.handR, -0.6); }
     else if (v.busy === 3) { set(B.armR, -1.25, 0.55, 0.25); set(B.handR, -1.65 + Math.sin(t * 13) * 0.12); w[B.head * 3] += 0.08; }
     else if (v.busy === 4) set(B.armR, -2.5, 0, 0.35 + Math.sin(t * 5.5) * 0.35);
+    else if (v.load >= 6 && v.station === STATION.NONE && v.frame !== FRAME.WATER) { set(B.armR, -0.42, 0, 0.04); set(B.handR, -0.25); w[B.torso * 3 + 2] += v.load === 7 ? 0.1 : 0.03; } // The bucket, in one hand.
     else if (v.load && v.station === STATION.NONE) {
       // Both arms under it, leaning back against the weight.
       const swim = v.frame === FRAME.WATER; set(B.armL, swim ? -1.6 : -0.95, 0, -0.12); set(B.armR, swim ? -1.6 : -0.95, 0, 0.12); set(B.handL, -0.75); set(B.handR, -0.75);

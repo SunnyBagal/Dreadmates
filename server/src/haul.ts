@@ -1,5 +1,5 @@
 import {
-  BASKETS, BTN, FOOD, FRAME, HP, LOOT, LOOT_SLOTS, MAX_CREW, STATION, TOIL, WADE, atTrader, canHold, digSite, floorAt, groundHeight, handy, hullHalfWidth, inHaven, inRock, landFloor, offer, setDown, shipToWorld, siteCount,
+  BASKETS, BTN, FOOD, FRAME, HP, LOOT, LOOT_SLOTS, MAX_CREW, STATION, TOIL, WADE, atTrader, bucketFree, canHold, digSite, floorAt, groundHeight, handy, hullHalfWidth, inHaven, inRock, landFloor, offer, setDown, shipToWorld, siteCount,
   type Handy, type Pose, type Sea, type ShipDef, type ShipState, type Vec3,
 } from '@dreadmates/shared';
 import { LootSchema, type PlayerSchema, type VoyageState } from './schema.ts';
@@ -63,7 +63,14 @@ export class Haul {
     this.timer[slot] = AFLOAT;
   }
 
-  handyFor(p: PlayerSchema, pose: Pose, sea: Sea): Handy { return handy(this.def, pose, sea.height(p.x, p.z), p, p.yaw, this.st.loot, this.reach); }
+  private bail = { flood: 0, free: true, thrown: false };
+  /** When each slot last threw a bucketful. */
+  readonly threw = new Float64Array(MAX_CREW).fill(-9);
+  handyFor(p: PlayerSchema, pose: Pose, sea: Sea): Handy {
+    this.bail.thrown = this.st.t - this.threw[p.slot] < 0.6;
+    this.bail.flood = this.st.ship.flood; this.bail.free = bucketFree(this.st.players.values());
+    return handy(this.def, pose, sea.height(p.x, p.z), p, p.yaw, this.st.loot, this.reach, this.bail);
+  }
   carried(p: PlayerSchema): LootSchema | undefined { return p.load ? this.st.loot.find((a) => a.by === p.slot + 1) : undefined; }
 
   /** One press of F on loot. `h` is what is in reach. */

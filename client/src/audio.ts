@@ -70,6 +70,8 @@ export class Audio {
     const v = this.near(far, 22); if (v < 0.02) return;
     this.hiss(0.4 * v, 2600, 420, 0.8, 0, 'bandpass'); this.hiss(0.3 * v, 700, 120, 0.5);
   }
+  /** A bucketful thrown, or a bucket dipped. */
+  slosh(): void { if (!this.near(0, 1)) return; this.hiss(0.3, 1700, 380, 0.38, 0, 'bandpass'); this.hiss(0.2, 2800, 600, 0.5, 0.22, 'bandpass'); }
   /** Timber breaking. */
   crash(far: number): void {
     const v = this.near(far, 30); if (v < 0.02) return;

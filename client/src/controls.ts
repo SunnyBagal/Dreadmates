@@ -18,11 +18,13 @@ export class Controls {
   /** R has a hole to mend here, so it does not also reload. */
   mending = false;
   /** Where the crosshair points in the world, and the moment on screen, for judging shots. Set each frame. */
-  aimYaw = 0; aimPitch = 0; seen = 0;
+  aimYaw = 0; aimPitch = 0; saw = 0;
   private rolled = 0;
   onKey: (code: string) => void = () => {};
   private down = new Set<string>();
-  private tapped = 0;
+  /** Keys pressed since the last frame looked. */
+  private fresh = new Set<string>();
+  private taps = 0;
 
   constructor() {
     addEventListener('keydown', (e) => {
@@ -30,11 +32,11 @@ export class Controls {
       this.onKey(e.code);
       if (!this.active) return;
       if (['Space', 'Tab', 'F3'].includes(e.code) || e.code.startsWith('Arrow')) e.preventDefault();
-      this.down.add(e.code);
-      if (e.code === 'Space') this.tapped |= BTN.JUMP;
-      if (e.code === 'KeyF') this.tapped |= BTN.USE;
-      if (e.code === 'KeyE') this.tapped |= BTN.EAT;
-      if (e.code === 'KeyR' && !this.mending) this.tapped |= BTN.LOAD;
+      this.down.add(e.code); this.fresh.add(e.code);
+      if (e.code === 'Space') this.taps |= BTN.JUMP;
+      if (e.code === 'KeyF') this.taps |= BTN.USE;
+      if (e.code === 'KeyE') this.taps |= BTN.EAT;
+      if (e.code === 'KeyR' && !this.mending) this.taps |= BTN.LOAD;
       const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
       if (n >= 0) this.item = n;
     });
@@ -42,7 +44,7 @@ export class Controls {
     addEventListener('mousedown', (e) => {
       if (e.button !== 0 || !this.active || !(document.pointerLockElement || this.free)) return;
       this.firing = this.clicked = true;
-      this.tapped |= BTN.FIRE;
+      this.taps |= BTN.FIRE;
     });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.firing = false; });
     addEventListener('wheel', (e) => {
@@ -63,7 +65,11 @@ export class Controls {
   }
   /** Is this key being held? */
   holding(code: string): boolean { return this.active && this.down.has(code); }
-  release(): void { this.down.clear(); this.tapped = 0; this.firing = false; }
+  /** Was this key pressed since the last frame? */
+  tapped(code: string): boolean { return this.active && this.fresh.has(code); }
+  /** The frame has seen every press. */
+  seen(): void { this.clicked = false; this.fresh.clear(); }
+  release(): void { this.down.clear(); this.taps = 0; this.firing = false; }
   private axis(neg: string, pos: string, neg2: string, pos2: string): number {
     const d = this.down;
     return (d.has(pos) || d.has(pos2) ? 1 : 0) - (d.has(neg) || d.has(neg2) ? 1 : 0);
@@ -75,8 +81,8 @@ export class Controls {
     const full = Math.PI * 2;
     i.yaw = ((this.yaw % full) + full) % full;
     i.pitch = this.pitch;
-    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND | (this.mending ? 0 : BTN.LOAD) : 0) | (this.down.has('KeyE') ? BTN.EAT : 0) | (this.firing ? BTN.FIRE : 0) | this.tapped : 0;
-    this.tapped = 0;
-    i.item = this.item; i.aimYaw = this.aimYaw; i.aimPitch = this.aimPitch; i.seen = this.seen;
+    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND | (this.mending ? 0 : BTN.LOAD) : 0) | (this.down.has('KeyE') ? BTN.EAT : 0) | (this.firing ? BTN.FIRE : 0) | this.taps : 0;
+    this.taps = 0;
+    i.item = this.item; i.aimYaw = this.aimYaw; i.aimPitch = this.aimPitch; i.seen = this.saw;
   };
 }

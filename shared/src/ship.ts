@@ -77,6 +77,8 @@ export const hullProfile = (v: number): number => Math.pow(clamp(v, 0, 1), 0.28)
 export const MAST_LADDER = { x: -0.866, z: -0.5 } as const;
 /** Where a climber's body is, on the mast ladder. */
 export const mastLadder = (d: Plan): { x: number; z: number } => ({ x: d.mast.x + MAST_LADDER.x * (d.mast.r + 0.36), z: d.mast.z + MAST_LADDER.z * (d.mast.r + 0.36) });
+/** Where the bailing bucket hangs: on the front of the mast, facing the hatch. This is the peg, and the top of its handle. */
+export const bucketHook = (d: Plan): { x: number; y: number; z: number } => ({ x: d.mast.x + 0.05, y: d.deck + 1.35, z: d.mast.z + d.mast.r + 0.2 });
 /** Underside of whatever is overhead below deck. */
 export const holdCeiling = (d: Plan, z: number): number => (z < d.quarterZ ? d.cabin.ceiling : d.deck - 0.1);
 /** Half width of the inside of the hold at a height. */
@@ -132,7 +134,7 @@ function design(p: Plan): ShipDef {
   const cannons = p.cannonZ.flatMap((z) => ([1, -1] as const).map((side): CannonSpot => ({ x: side * (hullHalfWidth(p, z) - 0.24 - 0.62 * fit), z, side })));
   cannons.forEach((c, i) => stations.push({
     id: STATION.CANNON + i, name: 'Man the cannon', x: c.x - c.side * (0.62 * fit + 0.42), y: deck, z: c.z, prop: { x: c.x - c.side * 0.3, z: c.z },
-    hint: 'Mouse  place the ring     Click  fire',
+    hint: c.kind === 'mortar' ? 'Mouse  place the ring     Click  fire' : 'Mouse  point the gun     Click  fire',
   }));
   const solids: Solid[] = [
     { x0: -9, x1: 9, z0: p.stern - 1, z1: p.quarterZ, top0: quarterdeck, top1: quarterdeck, bot: quarterdeck },

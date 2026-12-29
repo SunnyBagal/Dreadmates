@@ -4,6 +4,7 @@ import {
   type PlayerInput, type PlayerState, type Pose, type Vec3,
 } from '@dreadmates/shared';
 import { Arsenal, type CutNews, type ShotNews } from '../../server/src/arsenal.ts';
+import { Battle, freshShip } from '../../server/src/battle.ts';
 import { Raiders } from '../../server/src/raiders.ts';
 import { PlayerSchema, VoyageState } from '../../server/src/schema.ts';
 import type { Targets } from '../../server/src/targets.ts';
@@ -35,6 +36,13 @@ describe('weapons in hand', () => {
     expect(p.pistol).toBe(1); expect(p.charge).toBeGreaterThan(0);
     click(p, ITEM.PISTOL);
     expect(p.blows).toBe(1); expect(p.pistol).toBe(0); expect(p.charge).toBe(0);
+  });
+  it('throws the water with a click, and neither swings nor shoots, while the bucket is in hand', () => {
+    for (const load of [LOAD.BUCKET, LOAD.BUCKET_FULL]) for (const item of [ITEM.SWORD, ITEM.PISTOL, ITEM.RIFLE]) {
+      const p = player({ item, load });
+      run(p, { item, buttons: BTN.FIRE }, 40); run(p, { item, buttons: BTN.LOAD }, 5);
+      expect(p).toMatchObject({ blows: 0, charge: 0, pistol: PISTOL.holds, rifle: RIFLE.holds });
+    }
   });
   it('remembers R pressed while the gun still kicks', () => {
     const p = player({ item: ITEM.RIFLE });
@@ -189,5 +197,31 @@ describe("the raider's crew", () => {
     expect(quiet({}, false, (w) => { w.foe.x = 70; })).toBe(0);
     expect(quiet({}, false, (w) => { for (const id of [1, 2]) w.men.strike(id, 999); expect(w.st.men & MEN.all).toBe(1); })).toBe(0);
     expect(quiet({})).toBeGreaterThan(0);
+  });
+});
+
+describe('a cannonball and the targets', () => {
+  /** Fire our first starboard gun over a flat sea, with whatever stands in the way. */
+  const shoot = (targets: Targets[], foe?: { x: number }) => {
+    const hits: { k: string; x: number }[] = [], ours = freshShip(), p = pose(), sea = new Sea().set(0, 0);
+    const b = new Battle(new VoyageState(), CUTTER, (type, m) => { if (type === 'hit') hits.push(m as { k: string; x: number }); }, () => {}, rng(1));
+    b.holdFire = true; b.next = Infinity; b.targets = targets;
+    const gun = CUTTER.cannons.findIndex((c) => c.side === 1);
+    expect(b.fire(gun, 0, 0.1, p, ours)).toBe(true);
+    for (let i = 0; i < 600 && !hits.length; i++) b.step(ours, p, sea, DT);
+    return hits;
+  };
+  it('strikes what stands in its way, once, for a hundred, and goes no further', () => {
+    const struck: [number, number, number, number][] = [];
+    const wall: Targets = {
+      sweep: (from, to) => (from.x < 20 && to.x >= 20 ? { id: 7, along: (20 - from.x) / (to.x - from.x) } : undefined),
+      strike: (id, damage, pushX, _z, slot) => { struck.push([id, damage, Math.sign(pushX), slot]); },
+    };
+    const hits = shoot([wall]);
+    expect(struck).toEqual([[7, 100, 1, -1]]);
+    expect(hits).toHaveLength(1); expect(hits[0].k).toBe('flesh');
+    // With nothing there the same ball flies on into the sea.
+    const missed = shoot([]);
+    expect(missed[0].k).toBe('sea'); expect(missed[0].x).toBeGreaterThan(22);
   });
 });

@@ -73,7 +73,7 @@ export class Weapons {
     const yaw = Math.atan2(x, z);
     controls.aimYaw = yaw < 0 ? yaw + Math.PI * 2 : yaw;
     controls.aimPitch = Math.atan2(y, Math.hypot(x, z));
-    controls.seen = Math.round(T[S.t] * 60) & 0xffff;
+    controls.saw = Math.round(T[S.t] * 60) & 0xffff;
     const p = net.self;
     controls.mending = p.frame === FRAME.SHIP && p.station === 0 && holeInReach(net.holes, p) !== undefined;
   }

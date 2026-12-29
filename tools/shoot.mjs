@@ -48,10 +48,23 @@ const SHOTS = {
   tcabin: { storm: 0, wait: 1500, third: true, place: [0, -0.45, -3.4], yaw: 3.14, pitch: -0.15 },
   tstairs: { storm: 0, wait: 1500, third: true, place: [0, 0.6, 2.6], yaw: 3.14, pitch: -0.2 },
   tdoor: { storm: 0, wait: 1500, third: true, place: [0, -0.45, -2], yaw: 1.2, pitch: 0 },
+  aim: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: 0.06, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  aimfar: { storm: 1, wait: 2600, station: 12, yaw: 1.2, pitch: 0.17, foe: { far: 90, bearing: 1.2, heading: 0 }, test: { holdFire: true } },
+  gunout: { storm: 0, wait: 1500, station: 12, yaw: 2.1, pitch: 0.2, cam: ship([-0.4, 3.6, -1.2], [2.3, 2, 1]) },
+  bogun: { storm: 0, sail: 1, wait: 5500, station: 1, yaw: 0.6, pitch: -0.2, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  bogunside: { storm: 0, sail: 1, wait: 5500, station: 1, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true }, cam: ship([-1.2, 3.5, 1.6], [1.4, 2.2, -1.4]) },
+  holes: { storm: 0, wait: 1500, test: { breach: 4, flood: 0.12 }, cam: ship([0.1, 1.05, 1.1], [-0.1, 0.2, -3.4]) },
+  drowned: { storm: 0, wait: 1500, test: { breach: 4, flood: 0.62 }, cam: ship([0.1, 1.2, 1.1], [-0.1, 0.1, -3.4]) },
+  hook: { storm: 0, wait: 1500, place: [0.9, 1.5, 2.2], yaw: 3.6, pitch: -0.15, test: { flood: 0.5 } },
+  pail: { storm: 0, wait: 1500, place: [1.2, 1.5, 1.4], yaw: 1.57, pitch: -0.1, test: { flood: 0.5, bucket: 2 } },
+  pour: { storm: 0, wait: 1500, place: [1.2, 1.5, 1.4], yaw: 1.57, pitch: -0.1, test: { flood: 0.5, bucket: 2 }, click: 170 },
+  pailthird: { storm: 0, wait: 1500, third: true, place: [0.9, 1.5, 2.2], yaw: 2.6, pitch: -0.15, test: { flood: 0.5, bucket: 2 } },
   gun: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: -0.12, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
   gunfire: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: -0.12, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true }, click: 120 },
   hits: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: -0.17, foe: { far: 38, bearing: 1.55, heading: 0 }, test: { holdFire: true }, click: 1150 },
   gunfar: { storm: 0, wait: 2600, station: 12, yaw: 1.1, pitch: 0.4, foe: { far: 130, bearing: 1.1, heading: 0 }, test: { holdFire: true } },
+  // No ship carries a mortar yet, so this lends her one, on our screen only.
+  mortar: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: -0.25, foe: { far: 60, bearing: 1.5, heading: 0 }, test: { holdFire: true }, mortar: true },
   bo: { storm: 0, wait: 2500, cam: ship([1.9, 4.6, -3.2], [0, 3.1, -5.9]) },
   gunthird: { storm: 0, wait: 2600, station: 12, yaw: 1.6, pitch: -0.05, third: true, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true }, click: 60 },
   volley: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: 0.05, foe: { far: 40, bearing: 1.5, heading: 0 }, test: { holdFire: true }, click: 120, cam: ship([8, 3.4, 3], [3, 1.6, -2]) },
@@ -134,6 +147,7 @@ async function one(name) {
   for (let i = 0; i < (s.crew ?? 0); i++) await open(`room=${room}`);
   if (name !== 'menu') await p.evaluate((at) => window.__dm.net().room.send('test', { at }), berth ? [berth.x, berth.z, berth.heading] : [0, 0, 0]);
   if (name !== 'menu' && !s.menu) await p.evaluate(() => { window.__dm.board(); window.__dm.stats.toggle(); });
+  if (s.mortar) await p.evaluate(() => { for (const c of window.__dm.def().cannons) c.kind = 'mortar'; });
   if (s.sail !== undefined || s.station) await p.evaluate(([sail, station]) => window.__dm.net().room.send('test', { sail, anchor: 0, trim: 0.25, speed: sail ? 7 : 0, station, pace: 1 }), [s.sail ?? 0, s.station ?? 0]);
   if (s.place) await p.evaluate(([place, yaw, pitch]) => { const d = window.__dm; d.net().room.send('test', { place }); d.controls.yaw = yaw; d.controls.pitch = pitch; }, [s.place, s.yaw, s.pitch]);
   if (s.swim) await p.evaluate(() => window.__dm.net().room.send('test', { swim: true }));
