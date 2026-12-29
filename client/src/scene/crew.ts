@@ -18,10 +18,13 @@ const LOOKS: Look[] = [
   { skin: 0x8d5534, coat: 0xe07b2a, trim: 0x3b2a22, legs: 0x5b4030, hair: 0xd8481f, belly: 0.95 }, // Ember: apron, goggles, wild hair
   { skin: 0xe3b189, coat: 0x1d8f8c, trim: 0xf0dfb8, legs: 0x20474f, hair: 0x18222c, belly: 0.88 }, // Nix: striped shirt, scarf
   { skin: 0xc98560, coat: 0x55713a, trim: 0xc79a5c, legs: 0x6d4a30, hair: 0xe6e0d2, belly: 1.28 }, // Tully: big belly, beard, cap
+  { skin: 0xc9956e, coat: 0x2b2430, trim: 0x8f1f1c, legs: 0x241c1c, hair: 0x15100f, belly: 1.05 }, // The raiders' captain
+  { skin: 0x9a6a4a, coat: 0x6e2a26, trim: 0x2a2220, legs: 0x2e2826, hair: 0x201612, belly: 1.1 }, // A raider gunner
 ];
 
-function model(slot: number): THREE.BufferGeometry {
-  const L = LOOKS[slot % LOOKS.length], b = new Builder();
+/** Slots 0 to 3 are the crew. 4 and 5 are raiders, who borrow the wide hat and the scarf. */
+function model(who: number): THREE.BufferGeometry {
+  const L = LOOKS[who % LOOKS.length], b = new Builder(), slot = [0, 1, 2, 3, 0, 2][who];
   const w = L.belly;
   // Legs and boots.
   for (const s of [1, -1]) {
@@ -135,6 +138,14 @@ export class CrewMesh {
       set(B.armL, -1.5 + k * 0.7, -0.2); set(B.armR, -1.5 - k * 0.7, 0.2); set(B.handL, -0.7); set(B.handR, -0.7); set(B.torso, 0.1 + Math.abs(k) * 0.12); set(B.legL, -0.25); set(B.legR, 0.25);
     } else if (v.station === STATION.CAPSTAN) {
       set(B.armL, -1.45); set(B.armR, -1.45); set(B.torso, 0.38 + Math.sin(t * 4) * 0.05 * walk); set(B.head, -0.3); set(B.legL, -0.4); set(B.legR, 0.45); set(B.footR, 0.2);
+    } else if (v.station === STATION.DOWN) {
+      // Flat on the back, limbs loose.
+      set(B.hips, -1.5); set(B.armL, -0.3, 0, 1.3); set(B.armR, 0.1, 0, -1.1); set(B.legL, -0.15, 0, 0.25); set(B.legR, 0.1, 0, -0.2); set(B.footL, 0.4); set(B.head, 0.2 + Math.sin(t * 2) * 0.05, 0.3);
+      bob = -0.54;
+    } else if (v.station >= STATION.CANNON) {
+      // Crouched behind the breech, one hand on the gun and one on the lanyard.
+      set(B.armL, -1.25 - v.pitch * 0.4, -0.15, 0.1); set(B.armR, -0.95, 0.25, -0.2); set(B.handL, -0.3); set(B.handR, -0.9); set(B.torso, 0.3); set(B.head, -0.25);
+      set(B.legL, -0.55); set(B.footL, 0.75); set(B.legR, 0.35); set(B.footR, 0.35); bob = -0.06;
     } else if (!v.grounded) {
       set(B.armL, -0.6, 0, 1.25); set(B.armR, -0.6, 0, -1.25); set(B.legL, -0.75); set(B.footL, 0.95); set(B.legR, 0.2); set(B.footR, 0.65);
     } else {
