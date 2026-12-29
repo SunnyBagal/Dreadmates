@@ -133,7 +133,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (m.foe) { const f = m.foe as Record<string, unknown>; this.battle.arrive(s, finite(f.far, 20, 600, 210), s.heading + finite(f.bearing, -4, 4, 0)); this.battle.foe.heading = s.heading + finite(f.heading, -4, 4, Math.PI); this.battle.foe.flood = finite(f.flood, 0, 2, 0); }
     if (m.site !== undefined) this.haul.bury(finite(m.site, 0, 20, 0));
     if (m.hands) { const c = this.haul.chest; if (m.hands === 1) { this.haul.drop(p); c.by = p.slot + 1; c.deep = false; p.load = LOOT.CHEST; } else this.haul.give(p, Number(m.hands)); }
-    if (Array.isArray(m.stow)) this.haul.stow(m.stow.map(Number));
+    if (Array.isArray(m.stow)) this.haul.stow(m.stow.map(Number), ...(Array.isArray(m.under) ? m.under.map(Number) : []));
     // A keg against the raider's side, and lit.
     if (m.mine) { const f = this.battle.foe, off = RAIDER.beam + 1.6; this.haul.float(LOOT.POWDER, f.x + Math.cos(f.heading) * off, f.z - Math.sin(f.heading) * off); this.powder.jolt(this.battle.foePose, 12); }
     if (m.spark) this.clock.setTimeout(() => this.powder.jolt(this.pose, 1e4), finite(m.spark, 0, 20, 0) * 1000);

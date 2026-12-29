@@ -96,7 +96,8 @@ const SHOTS = {
   dug: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 1.4, pitch: -0.45, key: 'KeyF', hold: 5550 },
   deeper: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 1.4, pitch: -0.45, key: 'KeyF', hold: 8600 },
   alldug: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 1.4, pitch: -0.45, key: 'KeyF', hold: 15600 },
-  stowed: { storm: 0, wait: 2000, test: { stow: [4, 8, 4, 5, 4, 8, 4, 4] }, cam: ship([-1, 4.6, -6.2], [0.1, 1.2, 1]) },
+  stowed: { storm: 0, wait: 2000, place: [0, 1.5, 5], yaw: 0, pitch: 0, test: { stow: [4, 8, 4, 5, 4, 8, 4, 4] }, cam: ship([1.2, 3.6, 2.6], [-0.1, 1, -2.4]) },
+  stowedbelow: { storm: 0, wait: 2000, test: { stow: [4, 8, 4, 5, 4, 4], under: [-0.45, -1.9] }, cam: ship([0.1, 1.05, 1.1], [-0.1, 0.1, -3.4]) },
   keg: { storm: 0, wait: 3000, afloat: [[5, 9, 4]], test: { spark: 2.7 }, cam: ship([3, 3.4, -3], [9, 0.5, 4]) },
   flotsam: { storm: 0, wait: 3000, swim: true, afloat: [[4, 9, 2], [3, 8, 5], [8, 11, 6], [5, 10, 4]], cam: ship([4, 3, 0], [9, 0, 4]) },
   // Let go of in deep water: gulls, bubbles, and a rope to haul it up.

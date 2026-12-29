@@ -105,9 +105,9 @@ export class Haul {
 
   /** For tests: something to carry. */
   give(p: PlayerSchema, kind: number): void { this.drop(p); const slot = this.free(); if (slot < 0) return; const a = this.st.loot[slot]; this.lay(a, kind, p.frame, p.x, p.y, p.z, 0); a.by = p.slot + 1; p.load = kind; }
-  /** For tests: put these aboard, along the deck. */
-  stow(kinds: number[]): void {
-    kinds.forEach((kind, i) => { const slot = this.free(); if (slot >= 0) this.lay(this.st.loot[slot], kind, FRAME.SHIP, (i % 3 - 1) * 0.8, this.def.deck, -2.9 + Math.floor(i / 3) * 0.8, i); });
+  /** For tests: put these aboard, along the deck or on a lower floor. */
+  stow(kinds: number[], y: number = this.def.deck, z = -2.9): void {
+    kinds.forEach((kind, i) => { const slot = this.free(); if (slot >= 0) this.lay(this.st.loot[slot], kind, FRAME.SHIP, (i % 3 - 1) * 0.8, y, z + Math.floor(i / 3) * 0.8, i); });
   }
 
   handyFor(p: PlayerSchema, pose: Pose, sea: Sea): Handy { return handy(this.def, pose, sea.height(p.x, p.z), p, p.yaw, this.st.loot, this.reach, this.digging[p.slot]); }
