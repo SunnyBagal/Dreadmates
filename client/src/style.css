@@ -72,7 +72,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #keys[hidden] { display: none; }
 #keys { position: absolute; bottom: 22px; width: 100%; text-align: center; font-size: 13px; opacity: .85; }
 /* On a narrow window the purse needs the room. */
-@media (max-width: 1240px) { #keys { width: auto; left: 340px; right: 24px; text-align: right; } }
+@media (max-width: 1400px) { #keys { width: auto; left: 310px; right: 24px; text-align: right; } }
 #stats { position: fixed; left: 12px; top: 12px; margin: 0; padding: 8px 12px; border-radius: 6px; background: #0b1a20c8; color: #d9efe8; font: 12px/1.5 ui-monospace, Menlo, monospace; pointer-events: none; }
 #menu { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 14px; padding: 7vh 7vw; background: linear-gradient(75deg, #0c2731d9 0, #0c273166 38%, #0c273100 62%); }
 #menu[hidden] { display: none; }
