@@ -1,4 +1,4 @@
-import { FRAME, ISLANDS, LOOT, TRADER, TRADER_AT, TREASURE, digSite, islandAt, type Loot, type Vec3 } from '@dreadmates/shared';
+import { FRAME, ISLANDS, LAIR, LOOT, TRADER, TRADER_AT, TREASURE, digSite, islandAt, type Loot, type Vec3 } from '@dreadmates/shared';
 
 /** What the crew should do next, in words, and where the compass star points. */
 export interface Goal { title: string; text: string; x: number; z: number; place: string }
@@ -28,3 +28,5 @@ export function nextGoal(loot: ArrayLike<Loot>, site: number, bound: number, slo
   return out;
 }
 export const islandName = (id: number): string => ISLANDS[id]?.name ?? '';
+/** What the crew call an island. The black one has no name until they have been close to it. */
+export const islandLabel = (id: number, found: boolean): string => (id === LAIR.id && !found ? 'the black island' : islandName(id));

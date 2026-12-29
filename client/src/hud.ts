@@ -1,6 +1,6 @@
-import { FOOD, FRAME, GUN, LOOT, STATION, LEAK, TRADER_AT, atTrader, clamp, holeInReach, islandAt, islandInSight, offer, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, type Handy, type Vec3 } from '@dreadmates/shared';
+import { FOOD, FRAME, GUN, LAIR, LOOT, STATION, LEAK, TRADER_AT, atTrader, clamp, holeInReach, islandAt, islandInSight, offer, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, type Handy, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
-import { islandName, nextGoal, type Goal } from './goal.ts';
+import { islandLabel, nextGoal, type Goal } from './goal.ts';
 import type { Net } from './net.ts';
 import { C, S } from './timeline.ts';
 import { MAX_CREW } from '@dreadmates/shared';
@@ -47,7 +47,7 @@ class Dial {
     });
   }
   /** Something to steer by: the red mark is the enemy, the star is where we are bound. `at` is its direction. Pass undefined to hide it. */
-  mark(id: 'foe' | 'goal', view: number, at: number | undefined, text: string): void {
+  mark(id: 'foe' | 'goal' | 'lair', view: number, at: number | undefined, text: string): void {
     if (at !== undefined) this.set(id, (((view - at) * 180) / Math.PI).toFixed(0), true);
     const line = `${id}-line`;
     if (this.seen.get(line) === text) return;
@@ -117,7 +117,7 @@ export class Hud {
   private mate(net: Net, now: Float64Array, mine: number): void {
     let held = mine === STATION.HELM ? 'you have the wheel' : '';
     for (let i = 0; i < MAX_CREW; i++) { const at = S.crew + i * C.size; if (i !== net.slot && now[at + C.on] && now[at + C.station] === STATION.HELM) held = 'a mate has the wheel'; }
-    const text = held || ['waiting for orders', net.voyage.bound ? `bound for ${islandName(net.voyage.bound - 1)}` : `sailing ${pointName(now[S.heading])}`, 'bringing the guns to bear', 'stopping the ship', 'coming alongside'][net.mate];
+    const text = held || ['waiting for orders', net.voyage.bound ? `bound for ${islandLabel(net.voyage.bound - 1, net.voyage.lair)}` : `sailing ${pointName(now[S.heading])}`, 'bringing the guns to bear', 'stopping the ship', 'coming alongside'][net.mate];
     if (text !== this.bo) { this.bo = text; $('bo').textContent = text; }
   }
   private bo = '';
@@ -149,18 +149,18 @@ export class Hud {
   }
   /** What F, or E, would do here. True if there was something to say. */
   private offer(net: Net, h: Handy): boolean {
-    const v = net.voyage, a = v.loot[h.item], load = net.self.load, thing = load === LOOT.CHEST ? 'the chest' : 'the crate';
+    const v = net.voyage, a = v.loot[h.item], load = net.self.load, thing = load === LOOT.HOARD ? 'the hoard' : load === LOOT.CHEST ? 'the chest' : 'the crate';
     switch (h.act) {
       case 'climb': this.say('F', load ? `Carry ${thing} aboard` : 'Climb aboard'); return true;
       case 'rescue': this.say('F', 'Get hauled back to the ship'); return true;
       case 'ashore': this.say('F', load ? `Carry ${thing} ashore` : 'Step ashore'); return true;
-      case 'drop': this.say('F', net.self.frame === FRAME.WATER ? `Let go of ${thing}${load === LOOT.CHEST ? '. It will sink' : ''}` : `Put ${thing} down`); return true;
+      case 'drop': this.say('F', net.self.frame === FRAME.WATER ? `Let go of ${thing}${load === LOOT.CHEST || load === LOOT.HOARD ? '. It will sink' : ''}` : `Put ${thing} down`); return true;
       case 'sell': {
         const gold = offer(load, v.voyage, false), food = offer(load, v.voyage, true);
         this.say('F', `Sell for ${gold.gold} gold`, 'E', v.food >= FOOD.most ? 'The larder is full' : `Swap for ${food.gold ? `${food.gold} gold and ` : ''}${food.food} fruit`);
         return true;
       }
-      case 'lift': this.say('F', a.kind === LOOT.CHEST ? 'Lift the chest' : a.kind === LOOT.CRATE ? 'Pick up the crate' : 'Take the fruit'); return true;
+      case 'lift': this.say('F', a.kind === LOOT.HOARD ? 'Lift the hoard' : a.kind === LOOT.CHEST ? 'Lift the chest' : a.kind === LOOT.CRATE ? 'Pick up the crate' : 'Take the fruit'); return true;
       case 'hook': this.say('F', a.kind === LOOT.CRATE ? 'Hook the floating crate' : 'Hook the floating fruit'); return true;
       case 'dig': case 'haul':
         this.one.show(h.act === 'dig' ? 'Digging' : 'Hauling', 0, a.work, a.work > 0.55 ? 'nearly there' : a.work > 0 ? 'keep at it' : '');
@@ -175,6 +175,10 @@ export class Hud {
     this.started += dt;
     this.dial.update(view, now);
     this.voyage(net, view, me, now);
+    const v = net.voyage;
+    // The black island is on no chart: it shows once the crew have been there, or while it is close.
+    const wide = Math.hypot(LAIR.x - me.x, LAIR.z - me.z), known = v.lair && wide > LAIR.r + 10;
+    this.dial.mark('lair', view, known || (wide < 260 && wide > LAIR.r + 10) ? Math.atan2(LAIR.x - me.x, LAIR.z - me.z) : undefined, known || (wide < 260 && wide > LAIR.r + 10) ? `${v.lair ? LAIR.name : 'Unknown island'} ${Math.round(wide / 10) * 10} m` : '');
     if (now[S.foe] === 0) this.dial.mark('foe', view, undefined, '');
     else {
       const dx = now[S.fx] - eye.x, dz = now[S.fz] - eye.z, hurt = now[S.fflood];
@@ -237,7 +241,7 @@ export class Hud {
     // Looking at an island: Bo can take her there.
     const isle = islandInSight(me.x, me.z, view), moored = now[S.anchor] > 0.6 && isle !== undefined && Math.hypot(now[S.x] - isle.x, now[S.z] - isle.z) < isle.r + 32;
     if (open && p.y > d.deck - 0.6) this.say('', 'Water is coming in. Go down the hatch and patch the holes.');
-    else if (isle && !moored && net.voyage.bound !== isle.id + 1 && now[S.foe] !== 1) this.say('T', `Sail to ${isle.name}`);
+    else if (isle && !moored && net.voyage.bound !== isle.id + 1 && now[S.foe] !== 1) this.say('T', `Sail to ${islandLabel(isle.id, net.voyage.lair)}`);
     else if (now[S.anchor] > 0.6 && this.started > 2) this.say('', 'Find the star on the compass, look that way and press T. Bo will take her there.');
     else if (now[S.anchor] < 0.6 && now[S.sail] < 0.05 && now[S.speed] < 0.5) this.say('', 'Anchor is up. Take the wheel and hold W.');
     else this.say('', '');
