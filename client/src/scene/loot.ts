@@ -158,9 +158,10 @@ export class LootView {
         const y = sea.height(a.x, a.z), s = Math.sin(sea.t * 1.3 + i * 2), c = Math.cos(sea.t * 0.9 + i);
         m.compose(at.set(a.x, y - 0.26 + s * 0.04, a.z), q.setFromEuler(e.set(s * 0.16, a.yaw + sea.t * 0.05, c * 0.2)), size.setScalar(1));
       }
-      if (k.n < k.meshes[0].count) { for (const o of k.meshes) o.setMatrixAt(k.n, m); k.n++; }
+      if (k.n < k.meshes[0].instanceMatrix.count) { for (const o of k.meshes) o.setMatrixAt(k.n, m); k.n++; }
     }
-    for (const k of this.kinds) for (const o of k.meshes) { for (let i = k.n; i < o.count; i++) o.setMatrixAt(i, NOWHERE); o.instanceMatrix.needsUpdate = true; o.visible = k.n > 0; }
+    // Only the slots in use are drawn.
+    for (const k of this.kinds) for (const o of k.meshes) { o.count = k.n; o.instanceMatrix.needsUpdate = true; o.visible = k.n > 0; }
 
     const c = loot[0], buried = c.kind === LOOT.CHEST && c.deep && c.frame === FRAME.LAND, s = digSite(site);
     if (this.marked !== site) { this.marked = site; this.stroke(s.x, s.z); this.hole.position.set(s.x, groundHeight(s.x, s.z) - 0.05, s.z); this.hole.scale.setScalar(0.72); }

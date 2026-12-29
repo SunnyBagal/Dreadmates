@@ -148,6 +148,8 @@ export class BattleFx {
       this.balls.setMatrixAt(i, m4.makeTranslation(this.p.x, this.p.y, this.p.z));
     });
     if (any) this.balls.instanceMatrix.needsUpdate = true;
+    // Nothing in the air, nothing to draw.
+    this.balls.visible = any; this.chips.visible = this.flying > 0; this.smoke.visible = this.smoking > 0;
 
     if (this.smoking > 0) {
       this.smoking -= dt;

@@ -44,6 +44,8 @@ export class ShipMesh {
   private cable: THREE.Mesh;
   private sailU = { uSet: { value: 0 }, uFill: { value: 0.5 }, uFlap: { value: 0 } };
   private lamp: THREE.MeshStandardMaterial;
+  /** The hold and all that stands in it. It casts no shadow: the hull and deck round it already do. */
+  private below: THREE.Mesh | undefined;
 
   private env: Env;
   private def: ShipDef;
@@ -75,7 +77,8 @@ export class ShipMesh {
     lantern(m, glow, -lx, D.quarterdeck + lamp, D.stern + 0.35);
     lantern(m, glow, lx, D.quarterdeck + lamp, D.stern + 0.35);
     lantern(m, glow, 0, D.deck + 2.35, D.mast.z + D.mast.r + 0.28);
-    this.add(w, wood); this.add(out, wetWood); if (!enemy) this.add(below, wood); this.add(m, metal); this.add(glow, this.lamp, false);
+    this.add(w, wood).name = 'deck'; this.add(out, wetWood).name = 'hull'; this.add(m, metal).name = 'iron'; this.add(glow, this.lamp, false).name = 'lamps';
+    if (!enemy) { this.below = this.add(below, wood); this.below.name = 'hold'; this.below.castShadow = false; }
 
     const wh = new Builder(); wheelParts(wh);
     this.wheel = this.add(wh, wood);
@@ -117,6 +120,7 @@ export class ShipMesh {
       return o;
     };
     this.carriages = many(car, wood); this.barrels = many(bar, metal);
+    this.carriages.name = 'carriages'; this.barrels.name = 'barrels';
     this.guns = def.cannons.map(() => ({ traverse: 0, lift: GUN.rest, kick: 0 }));
     this.aimGuns();
     this.group.add(this.rig);
