@@ -164,8 +164,10 @@ export class Hud {
       case 'lift': this.say('F', goods(a.kind).lift); return true;
       case 'hook': this.say('F', `Hook the floating ${goods(a.kind).afloat}`); return true;
       case 'dig': case 'haul':
+        // A breath between finds, to see what came up.
+        if (a.work < 0) { this.one.hide(); this.say('', 'Something else is down there. Hold on.'); return true; }
         this.one.show(h.act === 'dig' ? 'Digging' : 'Hauling', 0, a.work, a.work > 0.55 ? 'nearly there' : a.work > 0 ? 'keep at it' : '');
-        this.say('F', h.act === 'dig' ? 'Hold to dig' : `Hold to haul up ${goods(a.kind).the}`);
+        this.say('F', h.act === 'dig' ? (h.item ? 'Hold to dig deeper' : 'Hold to dig') : `Hold to haul up ${goods(a.kind).the}`);
         return true;
       default: return false;
     }

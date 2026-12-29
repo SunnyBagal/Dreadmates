@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  BTN, CUTTER, DT, FOOD, FRAME, HOME, HP, LOOT, LOOT_SLOTS, Sea, TOIL, TRADER_AT, berthOf, chestValue, digSite, groundHeight, landFloor, offer, rng, shipPose, type Pose,
+  BTN, CUTTER, DT, FOOD, FRAME, HOME, HP, LOOT, LOOT_SLOTS, PIT, Sea, TOIL, TRADER_AT, berthOf, chestValue, digSite, groundHeight, landFloor, offer, rng, shipPose, siteCount, type Pose,
 } from '@dreadmates/shared';
 import { freshShip } from '../../server/src/battle.ts';
 import { BUSY, Haul } from '../../server/src/haul.ts';
@@ -39,14 +39,17 @@ describe('the chest', () => {
     expect(haul.chest.deep).toBe(true);
     hold([a, b], BTN.USE, TOIL.dig * 0.32);
     expect(haul.chest.deep).toBe(false);
-    expect(news()).toEqual(['dug']);
+    expect(news()).toEqual([`dug:${LOOT.CHEST}:2`]);
     expect(a.load).toBe(0);
-    a.yaw = Math.PI / 2; // Whichever way you were facing while you dug.
+    // It lies beside the pit, and there is more below: turn to it to lift it.
+    expect(haul.handyFor(b, pose, sea).act).toBe('dig');
+    a.yaw = Math.atan2(haul.chest.x - a.x, haul.chest.z - a.z);
+    hold([a], 0, 0.05);
     expect(press(a)).toBe('lift');
     expect(a.load).toBe(LOOT.CHEST);
     expect(haul.chest.by).toBe(1);
-    b.yaw = Math.PI / 2;
-    expect(press(b)).not.toBe('lift'); // One pair of arms at a time.
+    b.yaw = Math.atan2(haul.chest.x - b.x, haul.chest.z - b.z);
+    expect(haul.handyFor(b, pose, sea).item).not.toBe(0); // One pair of arms at a time.
   });
 
   it('sells for gold, or for less gold and food, and the next map marks another spot and a richer chest', () => {
@@ -107,6 +110,66 @@ describe('the chest', () => {
   });
 });
 
+describe('the pit', () => {
+  const dug = () => news().filter((n) => n.startsWith('dug:')).map((n) => Number(n.split(':')[2]));
+  const alone = TOIL.dig + 2 * (TOIL.rest + TOIL.deeper);
+
+  it('gives up three finds to one long hold of F, one at a time, with a breath between', () => {
+    for (let site = 0; site < siteCount; site++) {
+      log.length = 0;
+      haul.bury(site);
+      const s = digSite(site), p = crew(0, { yaw: -Math.PI / 2 });
+      land(p, s.x + 1.2, s.z);
+      hold([p], BTN.USE, TOIL.dig + 0.1);
+      expect(news()).toEqual([`dug:${LOOT.CHEST}:2`]);
+      // Nobody digs while they look at it.
+      expect(st.busy[0]).toBe(BUSY.NONE); expect(st.loot[1].work).toBeLessThan(0);
+      hold([p], BTN.USE, TOIL.rest + 0.3);
+      expect(st.busy[0]).toBe(BUSY.DIGGING); expect(st.loot[1].work).toBeGreaterThan(0); expect(st.loot[2].work).toBe(0);
+      hold([p], BTN.USE, alone - TOIL.dig - TOIL.rest);
+      expect(dug()).toEqual([2, 1, 0]);
+      expect(p.load).toBe(0);
+      // All three lie apart, on dry ground, close enough to lift from where you stand or a step away.
+      const finds = st.loot.slice(0, PIT);
+      for (const a of finds) {
+        expect(a.deep).toBe(false); expect(a.kind).toBeGreaterThan(0);
+        expect(Math.hypot(a.x - s.x, a.z - s.z)).toBeLessThan(1.2); expect(a.y).toBeCloseTo(landFloor(a.x, a.z, a.y), 3);
+        expect(Math.hypot(a.x - p.x, a.z - p.z)).toBeLessThan(2.2);
+        for (const b of finds) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(0.9);
+      }
+      // And each can be lifted in turn.
+      hold([p], 0, 0.05);
+      for (const a of finds) { p.yaw = Math.atan2(a.x - p.x, a.z - p.z); expect(press(p)).toBe('lift'); expect(p.load).toBe(a.kind); a.kind = LOOT.NONE; a.by = 0; p.load = 0; }
+    }
+  });
+
+  it('goes four times as fast with four digging, but the breath between finds is the same', () => {
+    const dig = (n: number) => {
+      log.length = 0;
+      for (const a of st.loot.slice(0, PIT)) a.kind = LOOT.NONE;
+      haul.bury(1);
+      const s = digSite(1), ps = Array.from({ length: n }, (_, i) => { const g = i * 1.57, p = crew(i, { yaw: g + Math.PI }); land(p, s.x + Math.sin(g) * 1.3, s.z + Math.cos(g) * 1.3); return p; });
+      let t = 0;
+      while (dug().length < PIT && t < 30) { hold(ps, BTN.USE, 0.1); t += 0.1; }
+      hold(ps, 0, 0.05);
+      return t;
+    };
+    expect(dig(1)).toBeCloseTo(alone, 0);
+    expect(dig(4)).toBeCloseTo((TOIL.dig + 2 * TOIL.deeper) / 4 + 2 * TOIL.rest, 0);
+    expect(dug()).toEqual([2, 1, 0]);
+  });
+
+  it('keeps what you carry when the map moves on, and forgets what you never dug up', () => {
+    const p = crew(0, {}), s = digSite(st.site);
+    land(p, s.x + 1, s.z);
+    Object.assign(st.loot[1], { deep: false, by: 1 }); p.load = st.loot[1].kind;
+    haul.bury(st.site + 1);
+    expect(haul.carried(p)!.kind).toBe(p.load);
+    expect(st.loot.slice(0, PIT).every((a) => a.deep && a.by === 0)).toBe(true);
+    expect(st.loot.filter((a) => a.kind && a.kind !== LOOT.FRUIT)).toHaveLength(PIT + 1);
+  });
+});
+
 describe('floating loot and food', () => {
   it('is hooked from the deck, but not from too far away', () => {
     const p = crew(0, { frame: FRAME.SHIP, x: 1.7, y: CUTTER.deck, z: 3.2, yaw: 0.9 });
@@ -125,7 +188,7 @@ describe('floating loot and food', () => {
     expect(afloat()).toBe(0);
   });
   it('fruit fills the larder, heals whoever eats it, and grows back', () => {
-    const p = crew(0, {}), a = st.loot[1];
+    const p = crew(0, {}), a = st.loot[PIT];
     expect(a.kind).toBe(LOOT.FRUIT);
     land(p, a.x + 0.4, a.z);
     st.food = 1;

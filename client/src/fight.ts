@@ -14,13 +14,14 @@ import { ShipMesh, type ShipPose } from './scene/shipmesh.ts';
 import type { Spray } from './scene/spray.ts';
 import type { Wake } from './scene/wake.ts';
 import { islandName } from './goal.ts';
+import { dugUp } from './goods.ts';
 import { C, S } from './timeline.ts';
 
 interface Hit { id: number; t: number; k: 'ship' | 'rock' | 'sea'; ship: number; x: number; y: number; z: number }
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const NEWS: Record<string, string> = {
   'foe-sunk': 'She is going down!', sunk: 'The ship is lost. Swim clear!', 'new-ship': 'A new ship, and a fresh start.', tight: 'All patched. The pumps will clear the water.',
-  'foe-leaves': 'The raiders turn away. They keep clear of the islands.', dug: 'Treasure! Lift it with F.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
+  'foe-leaves': 'The raiders turn away. They keep clear of the islands.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
   'coffer-sunk': 'A small chest has gone to the bottom.', fruit: 'Fruit for the larder.', 'larder-full': 'The larder is full.',
 };
 const POINTS = ['ahead', 'off the left bow', 'to the left', 'off the left quarter', 'astern', 'off the right quarter', 'to the right', 'off the right bow'];
@@ -195,8 +196,12 @@ export class Fight {
         const to = wrapAngle(Math.atan2(T[S.fx] - T[S.x], T[S.fz] - T[S.z]) - T[S.heading]);
         this.tell(`Raiders ${POINTS[(Math.round(to / (Math.PI / 4)) + 8) % 8]}! Man the cannons.`);
         this.audio.bell(3);
+      } else if (m.id.startsWith('dug:')) {
+        const [, kind, left] = m.id.split(':').map(Number);
+        this.tell(dugUp(kind, left));
+        this.audio.find(kind === LOOT.CHEST, kind === LOOT.CHEST || kind === LOOT.COFFER);
       } else { this.tell(NEWS[m.id] ?? ''); if (m.id === 'sunk') this.audio.bell(5); }
-      if (m.id === 'dug' || m.id === 'raised') this.audio.coins(false);
+      if (m.id === 'raised') this.audio.coins(false);
       if (m.id === 'new-ship') this.loading.fill(0);
       return;
     }

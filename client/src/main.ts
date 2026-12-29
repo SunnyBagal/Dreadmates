@@ -47,6 +47,8 @@ let islands: Islands, loot: LootView, tools: Tools;
 const kitReady = loadKit().then((kit) => {
   islands = new Islands(env, kit); loot = new LootView(env, kit); tools = new Tools(kit, camera, crew);
   scene.add(islands.group, loot.group);
+  // Sand flies as a find comes up.
+  loot.onFind = (x, y, z) => { for (let i = 0; i < 12; i++) { const g = i * 0.52, k = 1.6 + Math.random() * 1.8; fight.fx.puffAt(x, y + 0.1, z, Math.sin(g) * k, 2.4 + Math.random() * 2.4, Math.cos(g) * k, 0.22, 0.8, -0.15, 0.75); } };
 });
 const trader = new CrewMesh(7, env);
 trader.group.position.set(TRADER_AT.x, groundHeight(TRADER_AT.x, TRADER_AT.z), TRADER_AT.z);
@@ -91,7 +93,7 @@ const view: CrewView = { frame: 0, speed: 0, forward: 1, station: 0, grounded: t
 /** What F would do for us right now, by the same rule the server uses. */
 const reachable: Handy = { act: '', item: -1 };
 /** How long we have been eating, so it looks at once as it will be. */
-let eating = 0, loadWas = 0, busyFor = 0;
+let eating = 0, loadWas = 0, busyFor = 0, digging = false;
 const holders: Holder[] = crew.map((c) => ({ group: c.group, mine: false }));
 
 /** What each crew member needs remembered between frames: last drawn place, and the glide after changing frame. */
@@ -224,15 +226,16 @@ function drawCrew(t: number, dt: number): void {
 /** Loot, tools, the trader, and what our own hands are doing. */
 function drawVoyage(t: number, dt: number): void {
   const n = net!, v = n.voyage, me = n.self, at = memory[n.slot].feet, playing = mode === 'playing';
-  handy(def, pose, me.frame === FRAME.WATER ? sea.height(me.x, me.z) : 0, me, controls.yaw, v.loot, reachable);
+  handy(def, pose, me.frame === FRAME.WATER ? sea.height(me.x, me.z) : 0, me, controls.yaw, v.loot, reachable, digging && controls.holding('KeyF'));
   // Our own hands start at once; the server decides when the work is done.
   eating = Math.max(0, eating - dt);
   if (playing && controls.holding('KeyE') && eating === 0 && n.hp < 100 && n.hp > 0 && v.food > 0 && !me.load && me.station === STATION.NONE) { eating = FOOD.bite; audio.munch(); }
-  const was = busyFor;
-  busyFor = eating > 0 ? 3 : playing && controls.holding('KeyF') && reachable.act === 'dig' ? 1 : playing && controls.holding('KeyF') && reachable.act === 'haul' ? 2 : 0;
+  const was = busyFor, spot = v.loot[Math.max(0, reachable.item)];
+  digging = playing && controls.holding('KeyF') && reachable.act === 'dig';
+  busyFor = eating > 0 ? 3 : digging && spot.work >= 0 ? 1 : playing && controls.holding('KeyF') && reachable.act === 'haul' ? 2 : 0;
   if (tools.work(busyFor, busyFor !== was, first && !fixedCamera && playing, t, dt)) {
     audio.dig();
-    for (let i = 0; i < 3; i++) fight.fx.puffAt(v.loot[0].x + (Math.random() - 0.5), v.loot[0].y + 0.3, v.loot[0].z + (Math.random() - 0.5), (Math.random() - 0.5) * 2, 2 + Math.random() * 1.5, (Math.random() - 0.5) * 2, 0.16, 0.6, -0.15, 0.75);
+    for (let i = 0; i < 3; i++) fight.fx.puffAt(spot.x + (Math.random() - 0.5), spot.y + 0.3, spot.z + (Math.random() - 0.5), (Math.random() - 0.5) * 2, 2 + Math.random() * 1.5, (Math.random() - 0.5) * 2, 0.16, 0.6, -0.15, 0.75);
   }
   if (me.load !== loadWas) { loadWas = me.load; audio.thud(); }
   let near = 0, best = Infinity;

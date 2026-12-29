@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FRAME, LOOT, LOOT_SLOTS, clamp, digSite, groundHeight, rng, type Loot, type Sea } from '@dreadmates/shared';
+import { FRAME, LOOT, LOOT_SLOTS, PIT, clamp, digSite, groundHeight, rng, type Loot, type Sea } from '@dreadmates/shared';
 import { Builder } from './build.ts';
 import type { Env } from './env.ts';
 import type { Kit } from './kit.ts';
@@ -10,6 +10,8 @@ import { submerge } from './water.ts';
 const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0), COINS = 44, GULLS = 5;
 /** Size of a small chest beside the great one. */
 const SMALL = 0.68;
+/** Seconds a find takes to come up out of the pit. */
+const RISE = 0.75;
 const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), at = new THREE.Vector3(), size = new THREE.Vector3(1, 1, 1), lift = new THREE.Vector3();
 
 /** The full chest: planks, iron bands with rivets, a domed lid held ajar by the gold inside it. 0.95 m wide. */
@@ -59,7 +61,7 @@ export interface Holder { group: THREE.Object3D; mine: boolean }
 export class LootView {
   readonly group = new THREE.Group();
   private stacks: Stack[] = []; private stackOf: Record<number, Stack> = {};
-  private mark: THREE.Mesh; private hole: THREE.Mesh; private marked = -1;
+  private mark: THREE.Mesh; private hole: THREE.Mesh; private marked = -1; private pit = digSite(0);
   private coins: THREE.InstancedMesh; private coin = Array.from({ length: COINS }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 })); private flying = 0;
   private gulls: THREE.InstancedMesh; private gullAt = new THREE.Vector3(NaN); private wing = { value: 0 };
   /** Where a sunk chest lies, or undefined. */
@@ -125,16 +127,38 @@ export class LootView {
     return o;
   }
 
-  /** Coins leap up from the trader's counter. */
-  burst(x: number, y: number, z: number): void {
+  /** Seconds since each find in the pit came up, and what it was before, to know when one does. */
+  private rise = new Float32Array(PIT).fill(9); private hid: boolean[] = Array(PIT).fill(false);
+  /** A find has broken the surface here. */
+  onFind: (x: number, y: number, z: number) => void = () => {};
+  /** Where a find is drawn as it heaves up out of the pit and tumbles to where it will lie. */
+  private heave(a: Loot, i: number, site: { x: number; z: number }, big: number): void {
+    const t = this.rise[i] / RISE, k = t * t * (3 - 2 * t), y0 = groundHeight(site.x, site.z) - 0.7, hop = Math.sin(Math.PI * Math.min(1, t * 1.08)) * 1.15;
+    m.compose(at.set(site.x + (a.x - site.x) * k, y0 + (a.y - y0) * k + Math.max(0, hop), site.z + (a.z - site.z) * k), q.setFromEuler(e.set((1 - k) * 0.5, a.yaw + (1 - k) * 2.6, Math.sin(t * 9) * (1 - t) * 0.3)), size.setScalar(big));
+  }
+
+  /** Coins leap up from the trader's counter, or a chest. */
+  burst(x: number, y: number, z: number, n = COINS): void {
     const r = Math.random;
-    for (const c of this.coin) Object.assign(c, { life: 1.3 + r() * 0.7, x, y, z, vx: (r() - 0.5) * 3.4, vy: 3.2 + r() * 3.6, vz: (r() - 0.5) * 3.4, spin: r() * 18 });
+    for (const c of this.coin.slice(0, n)) Object.assign(c, { life: 1.3 + r() * 0.7, x, y, z, vx: (r() - 0.5) * 3.4, vy: 3.2 + r() * 3.6, vz: (r() - 0.5) * 3.4, spin: r() * 18 });
     this.flying = 2.2;
   }
 
   /** `holders` are the crew by slot. `ship` places what lies on our own deck. */
   update(loot: ArrayLike<Loot>, site: number, holders: Holder[], ship: THREE.Matrix4, sea: Sea, eye: THREE.Vector3, close: boolean, bubble: (x: number, z: number) => void, dt: number): void {
     for (const k of this.stacks) k.n = 0;
+    if (this.marked !== site) this.pit = digSite(site);
+    const s = this.pit;
+    for (let i = 0; i < PIT; i++) {
+      const a = loot[i], deep = a.deep && a.frame === FRAME.LAND;
+      this.rise[i] += dt;
+      if (this.hid[i] && !deep && a.frame === FRAME.LAND && !a.by && Math.hypot(a.x - s.x, a.z - s.z) < 3) {
+        this.rise[i] = 0;
+        this.onFind(s.x, a.y, s.z);
+        if (a.kind === LOOT.CHEST || a.kind === LOOT.COFFER) this.burst(s.x, a.y + 0.3, s.z, a.kind === LOOT.CHEST ? COINS : 12);
+      }
+      this.hid[i] = deep;
+    }
     this.sunk = undefined;
     for (let i = 0; i < loot.length; i++) {
       const a = loot[i], k = this.stackOf[a.kind];
@@ -149,7 +173,8 @@ export class LootView {
       } else if (a.frame === FRAME.SHIP) { m.compose(at.set(a.x, a.y, a.z), q.setFromEuler(e.set(0, a.yaw, 0)), size.setScalar(big)); m.premultiply(ship); }
       else if (a.frame === FRAME.LAND) {
         if (a.deep && a.work <= 0.02) continue;
-        m.compose(at.set(a.x, a.y - (a.deep ? 0.85 * (1 - a.work) : 0), a.z), q.setFromEuler(e.set(a.deep ? 0.25 : 0, a.yaw, 0)), size.setScalar(big));
+        if (i < PIT && this.rise[i] < RISE) this.heave(a, i, s, big);
+        else m.compose(at.set(a.x, a.y - (a.deep ? 0.85 * (1 - a.work) : 0), a.z), q.setFromEuler(e.set(a.deep ? 0.25 : 0, a.yaw, 0)), size.setScalar(big));
       } else if (a.deep) { this.sunk = a; continue; }
       else {
         const y = sea.height(a.x, a.z), s = Math.sin(sea.t * 1.3 + i * 2), c = Math.cos(sea.t * 0.9 + i);
@@ -160,7 +185,7 @@ export class LootView {
     }
     for (const k of this.stacks) for (const o of k.meshes) { o.count = k.n; o.instanceMatrix.needsUpdate = true; o.visible = k.n > 0; }
 
-    const c = loot[0], buried = c.kind === LOOT.CHEST && c.deep && c.frame === FRAME.LAND, s = digSite(site);
+    const c = loot[0], buried = c.kind === LOOT.CHEST && c.deep && c.frame === FRAME.LAND;
     if (this.marked !== site) { this.marked = site; this.stroke(s.x, s.z); this.hole.position.set(s.x, groundHeight(s.x, s.z) - 0.05, s.z); this.hole.scale.setScalar(0.72); }
     const near = Math.hypot(eye.x - s.x, eye.z - s.z) < 260;
     this.mark.visible = near && buried && c.work < 0.35;

@@ -15,13 +15,19 @@ export interface Loot extends Vec3 {
   yaw: number;
   /** Who carries it: crew slot + 1, or 0. */
   by: number;
-  /** Buried, or on the sea bed: it takes work to get at. `work` is how far along that is, 0 to 1. */
+  /**
+   * Buried, or on the sea bed: it takes work to get at. `work` is how far along that is, 0 to 1.
+   * Below 0 it has only just been uncovered: everyone catches their breath and looks at the last find while it climbs to 0.
+   */
   deep: boolean;
   work: number;
 }
 
-/** Seconds of digging to reach a chest, and of hauling to raise a sunk one. More hands share the work. */
-export const TOIL = { dig: 5, haul: 5 } as const;
+/** Seconds of digging to reach the chest and each find below it, of rest between them, and of hauling to raise a sunk one. More hands share the work, but not the rest. */
+export const TOIL = { dig: 5, deeper: 3.4, rest: 1.1, haul: 5 } as const;
+/** What lies in one pit: the chest in the first slot, and the finds below it in the next two. */
+export const PIT = 3;
+export const toilOf = (slot: number): number => (slot === 0 ? TOIL.dig : TOIL.deeper);
 export const FOOD = { start: 3, most: 9, heal: 40, bite: 1.3, basket: 3 } as const;
 /** How near things must be: at your feet, at the end of a boathook, over a sunk chest, and the trader's counter. */
 const REACH = { lift: 2.2, swim: 2.6, hook: 7.5, haul: 8, dig: 2.2, trader: 3.4 } as const;
@@ -66,9 +72,10 @@ export function hopAshore(pose: Pose, p: PlayerState, side: number): void {
 
 /**
  * What F would do for someone standing here, looking that way. The server acts on it and the prompt is written from it,
- * so the two always agree. `level` is the height of the sea at the player.
+ * so the two always agree. `level` is the height of the sea at the player. `digging` is true while they are still holding on from
+ * the last find, so that what they just dug up does not take their hands off the spade.
  */
-export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw: number, loot: ArrayLike<Loot>, out: Handy): Handy {
+export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw: number, loot: ArrayLike<Loot>, out: Handy, digging = false): Handy {
   out.act = ''; out.item = -1; out.station = undefined; out.ladder = undefined;
   if (p.station !== 0) return out;
   const aboard = p.frame === FRAME.SHIP, full = p.load > 0;
@@ -86,7 +93,7 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
   }
 
   // Loot within arm's reach, then loot that needs a hook or a rope.
-  let near = 99, hook = -1, hookFar: number = REACH.hook, haul = -1;
+  let near = 99, dig = -1, hole = 0, straight = 0, hook = -1, hookFar: number = REACH.hook, haul = -1;
   const reach = p.frame === FRAME.WATER ? REACH.swim : REACH.lift;
   for (let i = 0; i < loot.length; i++) {
     const a = loot[i];
@@ -94,7 +101,8 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
     if (a.frame === FRAME.SHIP) { shipToWorld(pose, a.x, a.y, a.z, o); if (aboard && Math.abs(a.y - p.y) > 1.2) continue; } else { o.x = a.x; o.y = a.y; o.z = a.z; }
     const far = Math.hypot(o.x - wx, o.z - wz);
     if (a.deep) {
-      if (a.frame === FRAME.LAND && p.frame === FRAME.LAND && far < REACH.dig) { out.act = 'dig'; out.item = i; return out; }
+      // One at a time, from the top.
+      if (dig < 0 && a.frame === FRAME.LAND && p.frame === FRAME.LAND && far < REACH.dig) { dig = i; hole = far < 0.6 ? 0.8 : (Math.sin(yaw) * (o.x - wx) + Math.cos(yaw) * (o.z - wz)) / far; }
       if (a.frame === FRAME.WATER && p.frame !== FRAME.LAND && far < (aboard ? REACH.haul : REACH.haul / 2)) haul = i;
       continue;
     }
@@ -102,8 +110,12 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
     if (far >= reach || (a.frame !== FRAME.WATER && Math.abs(o.y - wy) > 1.6)) continue;
     const facing = far < 0.6 ? 1 : (Math.sin(yaw) * (aboard ? a.x - p.x : o.x - wx) + Math.cos(yaw) * (aboard ? a.z - p.z : o.z - wz)) / far;
     // On deck a lever or a gun may be what you are looking at. Ashore nothing else is, so whatever you just dug up is yours.
-    if ((!aboard || facing > 0.2) && far - facing < near) { near = far - facing; out.item = i; }
+    // Where several lie together, the one you look at counts for more than the one you stand nearest.
+    const off = far + (1 - facing) * 6;
+    if ((!aboard || facing > 0.2) && off < near) { near = off; out.item = i; straight = facing; }
   }
+  // With more still buried, you dig, unless you turn to face something that is already out.
+  if (dig >= 0 && (digging || out.item < 0 || straight < Math.max(0.8, hole))) { out.act = 'dig'; out.item = dig; return out; }
   if (out.item >= 0) { out.act = 'lift'; return out; }
   if (aboard) {
     if (!p.grounded) return out;

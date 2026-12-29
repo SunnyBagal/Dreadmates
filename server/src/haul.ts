@@ -1,5 +1,6 @@
 import {
   BASKETS, BTN, FOOD, FRAME, HP, LOOT, LOOT_SLOTS, MAX_CREW, STATION, TOIL, WADE, atTrader, canHold, digSite, floorAt, groundHeight, handy, hullHalfWidth, inHaven, inRock, landFloor, offer, setDown, shipToWorld, siteCount,
+  PIT, toilOf,
   type Handy, type Pose, type Sea, type ShipDef, type ShipState, type Vec3,
 } from '@dreadmates/shared';
 import { LootSchema, type PlayerSchema, type VoyageState } from './schema.ts';
@@ -10,9 +11,11 @@ export const BUSY = { NONE: 0, DIGGING: 1, HAULING: 2, EATING: 3 } as const;
 const FRUIT_AGAIN = 100, AFLOAT = 240, FIND = 45;
 /** Seconds a small chest can be raised from the sea bed before the sand has it. The great chest waits for ever. */
 const SUNK = 900;
+/** Metres from the pit at which finds are set down. */
+const ASIDE = 1.1;
 const sinks = (kind: number): boolean => kind === LOOT.CHEST || kind === LOOT.COFFER;
-/** The chest always has the first slot, then the fruit, then whatever is found floating. */
-const FLOTSAM = 1 + BASKETS.length;
+/** The pit comes first, with the chest on top, then the fruit, then everything else. */
+const FLOTSAM = PIT + BASKETS.length;
 
 /** Everything the crew carry, dig up, haul in, eat and sell. The server alone moves loot, gold and food. */
 export class Haul {
@@ -24,6 +27,8 @@ export class Haul {
   private timer = new Float32Array(LOOT_SLOTS);
   private bite = new Float32Array(MAX_CREW);
   private find = FIND * 0.6;
+  /** Who has not let go of F since they began to dig. */
+  private digging: boolean[] = Array(MAX_CREW).fill(false);
   /** Slots being worked at this step, as bits. */
   private worked = 0;
   /** Has the chest been aboard on this voyage yet? The first time it leaves harbour, raiders hear of it. */
@@ -41,32 +46,54 @@ export class Haul {
   }
   get chest(): LootSchema { return this.st.loot[0]; }
 
-  /** A new map: a chest is waiting at one of the places it might be. */
+  /** A new map: a chest is waiting at one of the places it might be, with two more finds under it. */
   bury(site: number): void {
-    const s = digSite(site), c = this.chest;
+    const s = digSite(site);
     this.st.site = site % siteCount;
-    this.lay(c, LOOT.CHEST, FRAME.LAND, s.x, groundHeight(s.x, s.z), s.z, this.random() * 6.28);
-    c.deep = true;
+    for (let i = 0; i < PIT; i++) {
+      const a = this.st.loot[i];
+      // Finds from the last map that are still about keep their place in the world. What was never dug up is lost.
+      if (i > 0 && a.kind && !(a.deep && a.frame === FRAME.LAND) && !this.shift(i)) continue;
+      this.lay(a, i ? this.below() : LOOT.CHEST, FRAME.LAND, s.x, groundHeight(s.x, s.z), s.z, this.random() * 6.28);
+      a.deep = true;
+    }
     this.aboard = false;
   }
-  private grow(i: number): void { const b = BASKETS[i]; this.lay(this.st.loot[1 + i], LOOT.FRUIT, FRAME.LAND, b.x, groundHeight(b.x, b.z), b.z, i * 2); }
+  /** What might lie under the chest. */
+  private below(): number { const r = this.random(); return r < 0.5 ? LOOT.BARREL : r < 0.9 ? LOOT.COFFER : LOOT.POWDER; }
+  /** Move something to a slot of its own, wherever it is. False if there is none to be had. */
+  private shift(i: number): boolean {
+    const a = this.st.loot[i], to = this.free();
+    if (to < 0) return false;
+    const b = this.st.loot[to], { by, deep, work } = a;
+    this.lay(b, a.kind, a.frame, a.x, a.y, a.z, a.yaw);
+    b.by = by; b.deep = deep; b.work = work;
+    this.timer[to] = this.timer[i];
+    return true;
+  }
+  private grow(i: number): void { const b = BASKETS[i]; this.lay(this.st.loot[PIT + i], LOOT.FRUIT, FRAME.LAND, b.x, groundHeight(b.x, b.z), b.z, i * 2); }
   private lay(a: LootSchema, kind: number, frame: number, x: number, y: number, z: number, yaw: number): void {
     a.kind = kind; a.frame = frame; a.x = x; a.y = y; a.z = z; a.yaw = yaw; a.by = 0; a.work = 0; a.deep = false;
   }
-  /** Set something floating. If the sea is already full of loot, the oldest goes under. */
-  float(kind: number, x: number, z: number): void {
+  /** An empty slot, or that of whatever has been adrift longest. -1 if everything is spoken for. */
+  private free(): number {
     let slot = -1, old = Infinity;
     for (let i = FLOTSAM; i < LOOT_SLOTS; i++) {
       const a = this.st.loot[i];
       if (!a.kind) { slot = i; break; }
       if (a.frame === FRAME.WATER && !a.by && this.timer[i] < old) { old = this.timer[i]; slot = i; }
     }
+    return slot;
+  }
+  /** Set something floating. If the sea is already full of loot, the oldest goes under. */
+  float(kind: number, x: number, z: number): void {
+    const slot = this.free();
     if (slot < 0) return;
     this.lay(this.st.loot[slot], kind, FRAME.WATER, x, 0, z, this.random() * 6.28);
     this.timer[slot] = AFLOAT;
   }
 
-  handyFor(p: PlayerSchema, pose: Pose, sea: Sea): Handy { return handy(this.def, pose, sea.height(p.x, p.z), p, p.yaw, this.st.loot, this.reach); }
+  handyFor(p: PlayerSchema, pose: Pose, sea: Sea): Handy { return handy(this.def, pose, sea.height(p.x, p.z), p, p.yaw, this.st.loot, this.reach, this.digging[p.slot]); }
   carried(p: PlayerSchema): LootSchema | undefined { return p.load ? this.st.loot.find((a) => a.by === p.slot + 1) : undefined; }
 
   /** One press of F on loot. `h` is what is in reach. */
@@ -127,19 +154,45 @@ export class Haul {
     this.bury(st.site + 1 + Math.floor(this.random() * (siteCount - 1)));
   }
 
+  /** A find comes up. It is set beside the pit, out of the way of whoever is digging, and the next one is uncovered. The last stays where it lay. */
+  private unearth(slot: number): void {
+    const loot = this.st.loot, a = loot[slot], pit = digSite(this.st.site);
+    let left = 0;
+    for (let i = slot + 1; i < PIT; i++) if (loot[i].deep && loot[i].frame === FRAME.LAND) { if (!left++) loot[i].work = -1; }
+    if (left) {
+      // Tried from the first digger's side: ahead and to the right, ahead and to the left, then anywhere clear.
+      let away = 0, best = -9;
+      for (const p of this.st.players.values()) if (this.digging[p.slot] && p.frame === FRAME.LAND) { away = Math.atan2(pit.x - p.x, pit.z - p.z); break; }
+      for (const turn of [-1.2, 1.2, -2, 2, 0, 3.1]) {
+        const x = pit.x + Math.sin(away + turn) * ASIDE, z = pit.z + Math.cos(away + turn) * ASIDE;
+        let room = Math.abs(landFloor(x, z, a.y) - a.y) > 0.6 ? -1 : 1.05;
+        for (const p of this.st.players.values()) if (p.frame === FRAME.LAND) room = Math.min(room, Math.hypot(p.x - x, p.z - z));
+        for (let i = 0; i < loot.length; i++) if (i !== slot && loot[i].kind && !loot[i].by && !loot[i].deep && loot[i].frame === FRAME.LAND) room = Math.min(room, Math.hypot(loot[i].x - x, loot[i].z - z));
+        if (room > best + 1e-6) { best = room; a.x = x; a.z = z; }
+      }
+    }
+    a.deep = false; a.work = 0; a.y = landFloor(a.x, a.z, a.y);
+    this.send('news', `dug:${a.kind}:${left}`);
+  }
+
   /** Called for every input: held keys, and the E key. */
   work(p: PlayerSchema, buttons: number, fresh: number, pose: Pose, sea: Sea, dt: number): void {
     const st = this.st, s = p.slot;
     let busy: number = BUSY.NONE;
+    if (!(buttons & BTN.USE)) this.digging[s] = false;
     if (buttons & BTN.USE && !p.load && st.hp[s] > 0 && p.station === STATION.NONE) {
       const h = this.handyFor(p, pose, sea);
       if (h.act === 'dig' || h.act === 'haul') {
         const a = st.loot[h.item], digging = h.act === 'dig';
-        busy = digging ? BUSY.DIGGING : BUSY.HAULING;
-        this.worked |= 1 << h.item;
-        a.work += dt / (digging ? TOIL.dig : TOIL.haul);
+        if (digging) this.digging[s] = true;
+        // Something has just come up: down spades and look.
+        if (a.work >= 0) {
+          busy = digging ? BUSY.DIGGING : BUSY.HAULING;
+          this.worked |= 1 << h.item;
+          a.work += dt / (digging ? toilOf(h.item) : TOIL.haul);
+        }
         if (a.work >= 1) {
-          if (digging) { a.deep = false; a.work = 0; a.y = groundHeight(a.x, a.z); this.send('news', 'dug'); }
+          if (digging) this.unearth(h.item);
           else { this.take(p, h.item); this.send('news', 'raised'); }
         }
       }
@@ -163,9 +216,10 @@ export class Haul {
     for (let i = 0; i < LOOT_SLOTS; i++) {
       const a = st.loot[i];
       // Half-dug sand slides back while nobody is at it.
+      if (a.deep && a.work < 0) a.work = Math.min(0, a.work + dt / TOIL.rest);
       if (a.deep && a.work > 0 && !(this.worked >> i & 1)) a.work = Math.max(0, a.work - dt * 0.03);
       if (i > 0 && this.timer[i] > 0 && (!a.kind || (a.frame === FRAME.WATER && !a.by)) && (this.timer[i] -= dt) <= 0) {
-        if (i < FLOTSAM) this.grow(i - 1); else a.kind = LOOT.NONE;
+        if (i >= PIT && i < FLOTSAM) this.grow(i - PIT); else a.kind = LOOT.NONE;
       }
     }
     this.worked = 0;

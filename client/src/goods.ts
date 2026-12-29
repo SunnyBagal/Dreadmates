@@ -9,4 +9,9 @@ const GOODS: Record<number, { the: string; lift: string; afloat: string; some: s
   [LOOT.FRUIT]: { the: 'the fruit', lift: 'Take the fruit', afloat: 'fruit', some: 'Fruit' },
 };
 const NOTHING = { the: 'it', lift: 'Pick it up', afloat: 'loot', some: 'Something' };
+/** What to shout when a find comes up. `left` is how many still lie below it. */
+export function dugUp(kind: number, left: number): string {
+  if (kind === LOOT.CHEST) return left ? 'Treasure! And the spade has struck something deeper. Dig on.' : 'Treasure! Lift it with F.';
+  return `${goods(kind).some}!${left ? ' There is more below it.' : ' That is the last of it. Lift it with F.'}`;
+}
 export const goods = (kind: number): (typeof NOTHING) => GOODS[kind] ?? NOTHING;

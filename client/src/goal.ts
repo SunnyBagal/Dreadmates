@@ -1,4 +1,4 @@
-import { FRAME, ISLANDS, LOOT, TRADER, TRADER_AT, TREASURE, digSite, islandAt, type Loot, type Vec3 } from '@dreadmates/shared';
+import { FRAME, ISLANDS, LOOT, PIT, TRADER, TRADER_AT, TREASURE, digSite, islandAt, type Loot, type Vec3 } from '@dreadmates/shared';
 
 /** What the crew should do next, in words, and where the compass star points. */
 export interface Goal { title: string; text: string; x: number; z: number; place: string }
@@ -11,12 +11,24 @@ export function nextGoal(loot: ArrayLike<Loot>, site: number, bound: number, slo
   if (!c || c.kind !== LOOT.CHEST) return out;
   if (c.by && c.by !== slot + 1) { out.title = 'A mate has the chest'; out.text = 'Keep them safe.'; point(TRADER_AT.x, TRADER_AT.z, TRADER.name); return out; }
   const held = c.by === slot + 1;
+  // What else came out of the pit: still buried, or lying beside it.
+  let below = 0, left = 0;
+  for (let i = 1; i < PIT; i++) { const a = loot[i]; if (a.kind && !a.by && a.frame === FRAME.LAND && islandAt(a.x, a.z, 0) === TREASURE) { if (a.deep) below++; else left++; } }
+  const many = (n: number) => (n === 1 ? 'one more find' : `${n} more finds`);
   if (c.deep && c.frame === FRAME.LAND) {
     const s = digSite(site);
     out.title = 'Find the treasure';
     if (here !== TREASURE) { out.text = sail(TREASURE.name, TREASURE.id); point(TREASURE.x, TREASURE.z, TREASURE.name); return out; }
     out.text = frame === FRAME.LAND ? `The map marks an X ${s.clue}. Stand on it and hold F to dig.` : `The map marks an X ${s.clue}. Jump over the side and wade ashore.`;
     point(s.x, s.z, 'the X');
+  } else if (below && !held && here === TREASURE) {
+    const s = digSite(site);
+    out.title = 'Keep digging'; out.text = `There ${below === 1 ? 'is one more find' : `are ${below} more finds`} below. Stand by the hole and hold F.`;
+    point(s.x, s.z, 'the hole');
+  } else if (left && c.frame === FRAME.SHIP && !c.by && here === TREASURE) {
+    const s = digSite(site);
+    out.title = 'Bring the rest aboard'; out.text = `The chest is safe aboard. There ${left === 1 ? 'is' : 'are'} ${many(left)} by the hole.`;
+    point(s.x, s.z, 'the hole');
   } else if (held || c.frame === FRAME.SHIP) {
     const there = here === TRADER || islandAt(ship.x, ship.z, 20) === TRADER;
     point(TRADER_AT.x, TRADER_AT.z, TRADER.name);
