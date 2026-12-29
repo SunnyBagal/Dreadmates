@@ -1,12 +1,14 @@
 import {
-  ACT, BLOWS, CUTTER, DT, FRAME, GUARDS, HP, LAIR, SWEEP, groundHeight, landFloor, rng, stepPlayer, wrapAngle,
-  type PlayerInput, type Vec3,
+  ACT, BLOWS, BTN, CUTTER, DT, EYE, FOOD, FRAME, GUARDS, HP, ITEM, LAIR, PISTOL, RAIDER, RIFLE, SWEEP, SWORD, Sea, freshArms, groundHeight, landFloor, rng, stepPlayer, wrapAngle,
+  type PlayerInput,
 } from '@dreadmates/shared';
+import { Arsenal } from '../../server/src/arsenal.ts';
 import { Guards } from '../../server/src/guards.ts';
 import { PlayerSchema, VoyageState } from '../../server/src/schema.ts';
 
 /**
- * A fight on the black island between the real guardians and pretend players who walk by the real rules.
+ * A fight on the black island between the real guardians and pretend players who walk by the real rules and hold the real weapons:
+ * every shot, swing and reload goes through the shared step and the server's arsenal, as in a voyage.
  * They play carefully: they open with the rifle, wake as few as they can, keep their distance, step out of a blow when they
  * see it coming, strike while the thing stands open, and eat when there is room to. They are also human: it takes them about
  * a third of a second to react, they miss some of the signs, more of them behind their back, and not every shot goes home.
@@ -17,14 +19,15 @@ export const CAREFUL: Skill = { react: 0.36, sees: 0.85, blind: 0.4, aim: 0.75 }
 export const SHARP: Skill = { react: 0.28, sees: 0.95, blind: 0.5, aim: 0.88 };
 /** First evening with the game. */
 export const GREEN: Skill = { react: 0.45, sees: 0.7, blind: 0.25, aim: 0.6 };
-const HAND = { sword: { hurt: 25, every: 0.55, reach: 1.9 }, pistol: { hurt: 40, shots: 2, every: 0.45, load: 2.6 }, rifle: { hurt: 70, load: 3.2 }, swap: 0.35 };
+/** Seconds a person takes to settle their aim before a shot, on top of what the weapon needs. */
+const SETTLE = { rifle: 0.35, pistol: 0.15 } as const;
 
-interface Fighter { p: PlayerSchema; busy: number; pistol: number; rifle: number; bite: number; side: number; seen: Map<number, { id: number; at: number; sees: boolean }>; out: number }
+interface Fighter { p: PlayerSchema; busy: number; bite: number; side: number; seen: Map<number, { id: number; at: number; sees: boolean }>; out: number }
 export interface Result { won: boolean; seconds: number; falls: number; left: number; blows: number; landed: number }
 
 export function crewOf(st: VoyageState, slot: number, x: number, z: number): PlayerSchema {
   const p = new PlayerSchema();
-  Object.assign(p, { slot, frame: FRAME.LAND, x, y: landFloor(x, z, 9, 9), z, vx: 0, vy: 0, vz: 0, grounded: true, station: 0, ctl: 0, ctl2: 0, held: 0, load: 0, yaw: 0, pitch: 0 });
+  Object.assign(p, { slot, frame: FRAME.LAND, x, y: landFloor(x, z, 9, 9), z, vx: 0, vy: 0, vz: 0, grounded: true, station: 0, ctl: 0, ctl2: 0, held: 0, load: 0, yaw: 0, pitch: 0, ...freshArms() });
   st.players.set(`p${slot}`, p);
   return p;
 }
@@ -39,10 +42,10 @@ export function island(seed = 1, onHit: () => void = () => {}): { st: VoyageStat
 export function brawl(size: number, seed: number, skill = CAREFUL, fruit = 3 + size, limit = 420): Result {
   let landed = 0;
   const { st, guards } = island(seed, () => { landed++; }), r = rng(seed * 77 + 5), gs = st.guards;
-  const all: Fighter[] = Array.from({ length: size }, (_, i) => ({ p: crewOf(st, i, LAIR.x - 36, LAIR.z + (i - (size - 1) / 2) * 2), busy: 0, pistol: 2, rifle: 1, bite: 0, side: r() < 0.5 ? 1 : -1, seen: new Map(), out: 0 }));
-  const started = new Float64Array(gs.length), was = new Uint8Array(gs.length), from: Vec3 = { x: 0, y: 0, z: 0 }, to: Vec3 = { x: 0, y: 0, z: 0 };
+  const all: Fighter[] = Array.from({ length: size }, (_, i) => ({ p: crewOf(st, i, LAIR.x - 36, LAIR.z + (i - (size - 1) / 2) * 2), busy: 0, bite: 0, side: r() < 0.5 ? 1 : -1, seen: new Map(), out: 0 }));
+  const started = new Float64Array(gs.length), was = new Uint8Array(gs.length), arsenal = new Arsenal(CUTTER, RAIDER, [guards], () => {}), sea = new Sea().set(0, 0);
   let falls = 0, blows = 0;
-  const input: PlayerInput = { mx: 0, mz: 0, yaw: 0, pitch: 0, buttons: 0 };
+  const input: PlayerInput = { mx: 0, mz: 0, yaw: 0, pitch: 0, buttons: 0, item: ITEM.HANDS, aimYaw: 0, aimPitch: 0 };
 
   for (let n = 0; n < limit * 60; n++) {
     const t = n * DT;
@@ -51,11 +54,11 @@ export function brawl(size: number, seed: number, skill = CAREFUL, fruit = 3 + s
     if (all.every((f) => f.out > 0)) return { won: false, seconds: t, falls, left: guards.alive, blows, landed };
     for (const f of all) {
       const { p } = f, s = p.slot;
-      if (f.out > 0) { if ((f.out -= DT) <= 0) { st.hp[s] = HP.full; p.x = LAIR.x - 36; p.z = LAIR.z; p.y = landFloor(p.x, p.z, 9, 9); p.frame = FRAME.LAND; f.pistol = 2; f.rifle = 1; f.out = 0; } continue; }
+      if (f.out > 0) { if ((f.out -= DT) <= 0) { st.hp[s] = HP.full; p.x = LAIR.x - 36; p.z = LAIR.z; p.y = landFloor(p.x, p.z, 9, 9); p.frame = FRAME.LAND; Object.assign(p, freshArms()); f.out = 0; } continue; }
       // Four seconds on the floor, then over the side and back up the path.
       if (st.hp[s] <= 0) { falls++; f.out = HP.down + 14; p.frame = FRAME.SHIP; p.x = p.z = 0; f.bite = 0; continue; }
       f.busy = Math.max(0, f.busy - DT);
-      if (f.bite > 0 && (f.bite -= DT) <= 0) st.hp[s] = Math.min(HP.full, st.hp[s] + 40);
+      if (f.bite > 0 && (f.bite -= DT) <= 0) st.hp[s] = Math.min(HP.full, st.hp[s] + FOOD.heal);
 
       // Whom to fight: whatever is awake and nearest, or else the sleeper nearest the landing.
       let foe = -1, near = Infinity, awake = 0;
@@ -88,7 +91,7 @@ export function brawl(size: number, seed: number, skill = CAREFUL, fruit = 3 + s
           gx += cos * way + (h.act === ACT.SMASH ? hx / off * 0.6 : 0); gz += -sin * way + (h.act === ACT.SMASH ? hz / off * 0.6 : 0);
         }
       }
-      const resting = BLOWS[g.act] && t - started[foe] > BLOWS[g.act].wind + BLOWS[g.act].strike + 0.12, loaded = f.rifle + f.pistol, up = g.act >= ACT.WAKING;
+      const resting = BLOWS[g.act] && t - started[foe] > BLOWS[g.act].wind + BLOWS[g.act].strike + 0.12, balls = p.rifle + p.pistol, up = g.act >= ACT.WAKING;
       let swing = false;
       if (!dodge) {
         const go = (k: number) => { gx += Math.sin(at) * k; gz += Math.cos(at) * k; };
@@ -96,37 +99,40 @@ export function brawl(size: number, seed: number, skill = CAREFUL, fruit = 3 + s
           // Load everything and heal before starting on the next one.
           if (far > 12.5) go(1); else if (far < 11) go(-1);
         } else if (resting && reach < 3.6 && f.busy < 0.4) { if (reach > 1.2) go(1); swing = true; }
-        else if (far < (loaded ? 7.5 : 10)) { go(-1); gx += Math.cos(at) * f.side * 0.5; gz -= Math.sin(at) * f.side * 0.5; }
-        else if (loaded && far > 13) go(0.8);
+        else if (far < (balls ? 7.5 : 10)) { go(-1); gx += Math.cos(at) * f.side * 0.5; gz -= Math.sin(at) * f.side * 0.5; }
+        else if (balls && far > 13) go(0.8);
         // Never back into the sea, or into a corner, if they can help it.
         const ahead = groundHeight(p.x + gx * 2.5, p.z + gz * 2.5);
         if (up && ahead < 0.5) { const c = Math.atan2(LAIR.x - 14 - p.x, LAIR.z - p.z); gx = Math.sin(c + f.side); gz = Math.cos(c + f.side); }
         if (r() < DT * 0.4) f.side = -f.side;
       }
 
-      // Hands: one thing at a time.
-      const calm = far > 7.5 || (!up && awake === 0);
-      if (f.busy <= 0 && f.bite <= 0) {
-        if (st.hp[s] <= 60 && fruit > 0 && calm && !dodge) { fruit--; f.bite = 1.3; f.busy = 1.3; }
-        else if (swing && reach < HAND.sword.reach) { f.busy = HAND.sword.every; guards.strike(foe, HAND.sword.hurt, 0, 0, s); }
-        else if (!up && awake === 0 && (loaded < 3 || (st.hp[s] <= 60 && fruit > 0) || far > 13)) { if (f.rifle < 1) { f.rifle = 1; f.busy = HAND.rifle.load; } else if (f.pistol < 2) { f.pistol = 2; f.busy = HAND.pistol.load; } }
-        else if (loaded && far < 16) {
-          const long = f.rifle > 0, w = long ? HAND.rifle : HAND.pistol;
-          // Aim at the middle of it. Whatever stands in the way is hit instead.
-          from.x = p.x; from.y = p.y + 1.5; from.z = p.z;
-          const miss = r() > skill.aim ? 0.35 : 0; to.x = p.x + Math.sin(at + miss) * 40; to.z = p.z + Math.cos(at + miss) * 40;
-          to.y = from.y + (groundHeight(g.x, g.z) + 0.9 - from.y) * 40 / Math.max(far, 1);
-          const hit = guards.sweep(from, to, 0.05);
-          if (long) f.rifle = 0; else f.pistol--;
-          f.busy = (long ? HAND.swap : HAND.pistol.every);
-          if (hit) guards.strike(hit.id, w.hurt, 0, 0, s);
-        } else if (!loaded && far > 4) { if (awake > 1 || r() < 0.5) { f.pistol = 2; f.busy = HAND.pistol.load; } else { f.rifle = 1; f.busy = HAND.rifle.load; } }
+      // Hands: one thing at a time. A gun being loaded stays in hand until it is done, unless there is a chance to strike.
+      const calm = far > 7.5 || (!up && awake === 0), quiet = !up && awake === 0;
+      let item = p.item, press = 0, aim = at;
+      if (f.bite <= 0) {
+        if (st.hp[s] <= 60 && fruit > 0 && calm && !dodge && p.charge === 0) { fruit--; f.bite = FOOD.bite; }
+        else if (swing) { item = ITEM.SWORD; if (p.item === item && reach < SWORD.reach) press = BTN.FIRE; }
+        else if (p.charge > 0) { /* still loading */ }
+        else if (quiet && (p.rifle < RIFLE.holds || p.pistol < PISTOL.holds)) { item = p.rifle < RIFLE.holds ? ITEM.RIFLE : ITEM.PISTOL; press = BTN.LOAD; }
+        else if (quiet && ((st.hp[s] <= 60 && fruit > 0) || far > 13)) { /* not yet */ }
+        else if (balls && far < 16) {
+          item = p.rifle > 0 ? ITEM.RIFLE : ITEM.PISTOL;
+          if (p.item !== item || p.wait > 0) f.busy = item === ITEM.RIFLE ? SETTLE.rifle : SETTLE.pistol;
+          else if (f.busy <= 0) { press = BTN.FIRE; if (r() > skill.aim) aim += 0.35; }
+        } else if (!balls && far > 4) { if (p.item !== ITEM.PISTOL && p.item !== ITEM.RIFLE) item = awake > 1 || r() < 0.5 ? ITEM.PISTOL : ITEM.RIFLE; press = BTN.LOAD; }
       }
       const len = Math.hypot(gx, gz);
-      p.yaw = at; input.yaw = at; input.buttons = 0;
+      input.yaw = at; input.item = item; input.aimYaw = aim;
+      // Aim at the middle of it. Whatever stands in the way is hit instead.
+      input.aimPitch = Math.atan2(groundHeight(g.x, g.z) + 0.9 - p.y - EYE, Math.max(far, 1));
+      // A trigger has to be let go before it can be pulled again.
+      input.buttons = press && !(p.held & press && press !== BTN.FIRE) && !(item !== ITEM.SWORD && p.held & BTN.FIRE) ? press : 0;
       input.mz = input.mx = 0;
       if (len > 0.1) { const k = wrapAngle(Math.atan2(gx, gz) - at); input.mz = Math.round(Math.cos(k)); input.mx = -Math.round(Math.sin(k)); }
+      const blown = p.blows;
       stepPlayer(CUTTER, p, input, DT);
+      if (p.blows !== blown) arsenal.blow(p, input, n * DT, sea);
       if (p.frame === FRAME.LAND && groundHeight(p.x, p.z) < -1) { p.x -= p.vx * DT; p.z -= p.vz * DT; }
     }
     guards.step(DT);
