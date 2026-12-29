@@ -89,6 +89,13 @@ describe('flooding', () => {
 });
 
 describe('the enemy', () => {
+  it('keeps up with a ship at full sail', () => {
+    for (let i = 0; i < 8; i++) {
+      const { st, b, ours } = fight(i, 60, 0, 1);
+      if (st.foe && ours.flood < 1) expect(Math.hypot(b.foe.x - ours.x, b.foe.z - ours.z)).toBeLessThan(90);
+    }
+  });
+
   it.each([[0, 0, 1], [0, 1, 1], [1, 0.5, 1], [0, 0, 0], [1, 0, 0]])('closes, lies alongside, hits some and misses some, and stays off the rocks (storm %d, pace %d, sail %d)', (storm, pace, sail) => {
     const runs = Array.from({ length: 12 }, (_, i) => fight(i, 100, storm, pace, sail));
     const fired = runs.reduce((s, r) => s + r.fired, 0), hits = runs.reduce((s, r) => s + r.hits, 0);

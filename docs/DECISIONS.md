@@ -24,7 +24,7 @@
 
 **Your own gun answers at once; the ball waits for the server.** Recoil, smoke and sound play on the click. The ball appears when the server's shot arrives, hidden in the smoke for that moment. Hits, splashes and holes are only ever the server's word.
 
-**The enemy lies alongside a moving ship and circles a stopped one.** Her first shots go wide and then she finds the range. She hits about four times in ten. In simulated fights a ship nobody tends stays up for at least 50 seconds.
+**The enemy lies alongside a moving ship and circles a stopped one.** She keeps up with a ship at full sail, but slows as she floods, so a hurt raider can be left behind. Her first shots go wide and then she finds the range. She hits about four times in ten. In simulated fights a ship nobody tends stays up for at least 50 seconds.
 
 **Water below pumps itself out once every hole is closed.** A separate bailing job would be dull for a crew of one.
 

@@ -8,8 +8,8 @@ test('man a cannon and sink a raider with 150 ms of delay, while a mate watches'
   const faults: string[] = [];
   const a = await open(browser, 'seed=5&port=2569', faults);
   const b = await open(browser, `room=${new URL(a.url()).searchParams.get('room')}&port=2569`, faults);
-  // Under sail: she lies alongside a moving ship, but circles one that is stopped.
-  await send(a, { anchor: 0, sail: 1, speed: 7, pace: 1, trim: 0.25, holdFire: true, place: [0.8, 1.5, 0.85], foe: { far: 36, bearing: 1.5, heading: 0, flood: 0.7 } }); await face(a, Math.PI / 2);
+  // At a cruise: she circles a stopped ship, and half sunk like this she cannot keep up with full sail.
+  await send(a, { anchor: 0, sail: 1, speed: 5, trim: 0.25, holdFire: true, place: [0.8, 1.5, 0.85], foe: { far: 36, bearing: 1.5, heading: 0, flood: 0.85 } }); await face(a, Math.PI / 2);
   await expect(b.locator('#news')).toContainText('Raiders to the left! Man the cannons.');
   await expect(b.locator('#foe-line')).toContainText(/^Raider \d+ m/);
   await expect(a.locator('#prompt')).toContainText('Man the cannon');
@@ -33,7 +33,9 @@ test('man a cannon and sink a raider with 150 ms of delay, while a mate watches'
     const d = window.__dm, f = d.fight(), turn = (v: number) => Math.atan2(Math.sin(v), Math.cos(v));
     window.dispatchEvent(new MouseEvent('mousedown', { button: 0 }));
     setInterval(() => {
-      const dx = f.pose.x - d.pose.x, dz = f.pose.z - d.pose.z;
+      // Aim where she will be, as a gunner has to.
+      const T = d.net().timeline.now, time = Math.hypot(f.pose.x - d.pose.x, f.pose.z - d.pose.z) / 46 + 0.3;
+      const dx = f.pose.x - d.pose.x + (Math.sin(T[15]) * T[16] - Math.sin(T[4]) * T[5]) * time, dz = f.pose.z - d.pose.z + (Math.cos(T[15]) * T[16] - Math.cos(T[4]) * T[5]) * time;
       d.controls.yaw = turn(Math.atan2(dx, dz) - d.pose.heading);
       d.controls.pitch = 0.5 * Math.asin(Math.min(1, 12 * Math.hypot(dx, dz) / 46 ** 2)) - 0.1;
     }, 50);
