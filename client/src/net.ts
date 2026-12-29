@@ -1,0 +1,97 @@
+import { Client, Predict, type Reconciler, type Room } from '@colyseus/sdk';
+import { MAX_CREW, PORT, ROOM, stepPlayer, type PlayerInput, type PlayerState, type ShipState } from '@dreadmates/shared';
+import { C, S, Timeline } from './timeline.ts';
+
+type Crew = PlayerState & { slot: number };
+interface Voyage { t: number; storm: number; ship: ShipState; players: Map<string, Crew> }
+type Input = { data: PlayerInput; send(): number };
+
+export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number }
+
+/** The connection: sends inputs, predicts our own player, and feeds everyone else to the timeline. */
+export class Net {
+  readonly timeline = new Timeline();
+  readonly room: Room;
+  readonly slot: number;
+  onLost: () => void = () => {};
+  private predict: ReturnType<typeof Predict.get>;
+  private me: Reconciler<Crew, PlayerInput>;
+  private input: Input;
+  private seenReconcile = 0;
+  /** Largest recent correction to our own position, in metres. Fades over a few seconds. */
+  correction = 0;
+
+  private constructor(room: Room) {
+    this.room = room;
+    const state = room.state as Voyage;
+    const self = state.players.get(room.sessionId);
+    if (!self) throw new Error('Joined, but the server did not give us a place on the ship');
+    this.slot = self.slot;
+    const input = room.input({ mode: 'reliable' });
+    this.input = input as unknown as Input;
+    this.predict = Predict.get(room);
+    this.me = this.predict.reconciler(self as never, {
+      input,
+      step: (ctx, s, i) => stepPlayer(s as Crew, i as PlayerInput, ctx.dt),
+      smoothMs: 70,
+      // Changing frame moves `frame` by 1000, so it cuts cleanly. The renderer glides it in world space.
+      snap: 40,
+    }) as unknown as Reconciler<Crew, PlayerInput>;
+    room.onStateChange(() => this.record());
+    room.onLeave(() => this.onLost());
+    this.record();
+  }
+
+  static async join(o: JoinOptions): Promise<Net> {
+    const secure = location.protocol === 'https:';
+    const client = new Client(`${secure ? 'https' : 'http'}://${location.hostname}:${o.port ?? PORT}`);
+    const options = { seed: o.seed, storm: o.storm };
+    const room = o.roomId ? await client.joinById(o.roomId, options) : await client.create(ROOM, options);
+    await new Promise<void>((resolve) => {
+      const ready = () => (room.state as Voyage)?.players?.get(room.sessionId);
+      if (ready()) return resolve();
+      room.onStateChange(() => { if (ready()) resolve(); });
+    });
+    return new Net(room);
+  }
+
+  private record(): void {
+    const v = this.room.state as Voyage, o = this.timeline.next, s = v.ship;
+    o[S.t] = v.t; o[S.storm] = v.storm;
+    o[S.x] = s.x; o[S.z] = s.z; o[S.heading] = s.heading; o[S.speed] = s.speed; o[S.flood] = s.flood;
+    o[S.wheel] = s.wheel; o[S.sail] = s.sail; o[S.trim] = s.trim; o[S.anchor] = s.anchor;
+    for (let i = 0; i < MAX_CREW; i++) o[S.crew + i * C.size] = 0;
+    v.players.forEach((p) => {
+      const at = S.crew + p.slot * C.size;
+      o[at + C.on] = 1; o[at + C.frame] = p.frame;
+      o[at + C.x] = p.x; o[at + C.y] = p.y; o[at + C.z] = p.z;
+      o[at + C.yaw] = p.yaw; o[at + C.pitch] = p.pitch;
+      o[at + C.station] = p.station; o[at + C.ctl] = p.ctl; o[at + C.ctl2] = p.ctl2;
+      o[at + C.grounded] = p.grounded ? 1 : 0;
+      o[at + C.vx] = p.vx; o[at + C.vz] = p.vz;
+    });
+    this.timeline.commit(performance.now() / 1000);
+  }
+
+  /** Once per frame: send one input per fixed step, then move the timeline on. */
+  update(now: number, dt: number, fill: (i: PlayerInput) => void): void {
+    const due = this.predict.tick(now);
+    for (let n = 0; n < due; n++) {
+      fill(this.input.data);
+      this.input.send();
+    }
+    if (this.me.reconcileSeq !== this.seenReconcile) {
+      this.seenReconcile = this.me.reconcileSeq;
+      const c = this.me.lastCorrection;
+      if (Math.abs(c.frame ?? 0) < 1) this.correction = Math.max(this.correction, Math.hypot(c.x ?? 0, c.y ?? 0, c.z ?? 0));
+    }
+    this.correction *= Math.exp(-dt * 0.8);
+    this.timeline.update(now / 1000, dt);
+  }
+
+  /** Our own predicted player. Read positions through `value` so they are smooth between steps. */
+  get self(): Crew { return this.me.state; }
+  value(f: 'x' | 'y' | 'z' | 'ctl' | 'ctl2'): number { return this.me.value(f); }
+  get ping(): number { return this.room.clock.smoothedRtt(); }
+  weather(v: number): void { this.room.send('weather', v); }
+}

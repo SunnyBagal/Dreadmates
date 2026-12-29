@@ -1,0 +1,170 @@
+import * as THREE from 'three';
+import { SHIP, Sea, WAVES, WAVE_COUNT, hullHalfWidthGLSL, hullSectionGLSL, waveBodyGLSL } from '@dreadmates/shared';
+import { SKY_GLSL, type Env } from './env.ts';
+import { WAKE_SIZE, type Wake } from './wake.ts';
+
+const CELL = 0.6, CELLS = 96, LEVELS = 7;
+/** Every vertex always lands on the same world grid, because the mesh moves in steps of its coarsest cell. */
+const SNAP = CELL * 2 ** (LEVELS - 2);
+
+/** Rings of grid, each twice as coarse as the last, joined without gaps. One draw call out to the horizon. */
+function rings(): THREE.BufferGeometry {
+  const pos: number[] = [], idx: number[] = [];
+  for (let l = 0; l < LEVELS; l++) {
+    const c = CELL * 2 ** l, h = CELLS / 2, base = pos.length / 3, n = CELLS + 1;
+    for (let j = 0; j <= CELLS; j++) for (let i = 0; i <= CELLS; i++) pos.push((i - h) * c, 0, (j - h) * c);
+    const id = (i: number, j: number): number => {
+      // On the outer edge, odd vertices fold onto their neighbour to match the coarser ring outside.
+      if (l < LEVELS - 1) {
+        if ((j === 0 || j === CELLS) && i % 2) i--;
+        if ((i === 0 || i === CELLS) && j % 2) j--;
+      }
+      return base + j * n + i;
+    };
+    for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) {
+      if (l > 0 && i >= h / 2 && i < h * 1.5 && j >= h / 2 && j < h * 1.5) continue;
+      const a = id(i, j), b = id(i + 1, j), d = id(i, j + 1), e = id(i + 1, j + 1);
+      if (a !== d && d !== b && a !== b) idx.push(a, d, b);
+      if (b !== d && d !== e && b !== e) idx.push(b, d, e);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+const slopes = (): string => WAVES.map((w, i) => {
+  const kx = (w.k * w.dx).toFixed(8), kz = (w.k * w.dz).toFixed(8);
+  return `{ float s = sin(a${i}) * uAmp[${i}], c = c${i};
+    dx += vec3(-(${w.dx.toFixed(8)}) * (${kx}) * c, -(${kx}) * s, -(${w.dz.toFixed(8)}) * (${kx}) * c);
+    dz += vec3(-(${w.dx.toFixed(8)}) * (${kz}) * c, -(${kz}) * s, -(${w.dz.toFixed(8)}) * (${kz}) * c); }`;
+}).join('\n');
+
+export class Ocean {
+  readonly mesh: THREE.Mesh;
+  private u: Record<string, THREE.IUniform>;
+  private inverse = new THREE.Matrix4();
+
+  constructor(env: Env, wake: Wake) {
+    this.u = {
+      ...env.u, ...wake.u,
+      uAmpW: { value: new Float32Array(WAVE_COUNT) }, uPhase: { value: new Float32Array(WAVE_COUNT) },
+      uLength: { value: WAVES.map((w) => w.length) },
+      uOrigin: { value: new THREE.Vector2() }, uShipInv: { value: this.inverse }, uFog: { value: 0 }, uUnder: { value: 0 },
+    };
+    const m = new THREE.ShaderMaterial({
+      uniforms: this.u, side: THREE.DoubleSide,
+      vertexShader: /* glsl */ `
+        uniform float uAmpW[${WAVE_COUNT}]; uniform float uPhase[${WAVE_COUNT}]; uniform float uLength[${WAVE_COUNT}];
+        uniform vec2 uOrigin;
+        varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold;
+        void main() {
+          float px = position.x + uOrigin.x, pz = position.z + uOrigin.y;
+          float dist = length(vec2(px, pz) - cameraPosition.xz);
+          float uAmp[${WAVE_COUNT}];
+          // Drop each wave before the grid gets too coarse to draw it.
+          for (int i = 0; i < ${WAVE_COUNT}; i++) uAmp[i] = uAmpW[i] * (1.0 - smoothstep(uLength[i] * 11.0, uLength[i] * 19.0, dist));
+          ${waveBodyGLSL()}
+          vec3 dx = vec3(1.0, 0.0, 0.0), dz = vec3(0.0, 0.0, 1.0);
+          ${slopes()}
+          vN = normalize(cross(dz, dx));
+          vFold = dx.x * dz.z - dx.z * dz.x;
+          vRest = vec2(px, pz);
+          vWorld = vec3(px + ox, oy, pz + oz);
+          gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+        }`,
+      fragmentShader: /* glsl */ `
+        ${SKY_GLSL}
+        uniform vec3 uDeep, uShallow; uniform sampler2D uRipple, uWake; uniform vec2 uWakeOrigin; uniform mat4 uShipInv; uniform float uFog, uUnder;
+        varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold;
+        ${hullHalfWidthGLSL}
+        ${hullSectionGLSL}
+        void main() {
+          vec3 view = cameraPosition - vWorld;
+          float dist = length(view);
+          view /= dist;
+          // No sea inside the ship: cut it away wherever this point is within the hull, up to above head height.
+          float hug = 0.0;
+          if (dist < 260.0) {
+            vec3 s = (uShipInv * vec4(vWorld, 1.0)).xyz;
+            if (abs(s.x) < ${(SHIP.beam + 3).toFixed(1)} && s.z > ${(SHIP.stern - 3).toFixed(1)} && s.z < ${(SHIP.bow + 2).toFixed(1)} && s.y < 7.0) {
+              float w = hullSection(s.z, s.y);
+              if (abs(s.x) < w - 0.05 && s.y > ${(SHIP.keel - 0.2).toFixed(1)}) discard;
+              float over = max(max(${SHIP.stern.toFixed(1)} - s.z, s.z - ${(SHIP.bow - 1.2).toFixed(1)}), 0.0);
+              hug = 1.0 - smoothstep(0.0, 1.0, length(vec2(max(abs(s.x) - w, 0.0), over)));
+            }
+          }
+          float near = 1.0 / (1.0 + dist * 0.012);
+          vec2 drift = uWind * uTime;
+          vec2 r1 = texture2D(uRipple, vRest * 0.12 + drift * 0.016).xy * 2.0 - 1.0;
+          vec2 r2 = texture2D(uRipple, vRest.yx * 0.047 - drift.yx * 0.009).xy * 2.0 - 1.0;
+          vec2 r3 = texture2D(uRipple, vRest * 0.37 + drift.yx * 0.035).xy * 2.0 - 1.0;
+          vec2 rip = (r1 * 0.55 + r2 * 0.6 + r3 * 0.3 * near) * mix(0.24, 0.46, uStorm) * mix(0.3, 1.0, near);
+          vec3 n = normalize(vN + vec3(rip.x, 0.0, rip.y));
+          if (!gl_FrontFacing) n = -n;
+
+          float clear = 1.0 - smoothstep(0.1, 0.7, uStorm);
+          float facing = max(dot(n, view), 0.0);
+          float fresnel = 0.03 + 0.97 * pow(1.0 - facing, 5.0);
+          vec3 refl = reflect(-view, n);
+          refl.y = abs(refl.y) + 0.02;
+          vec3 sky = skyBase(normalize(refl));
+
+          // Body of the water: deep blue, turning turquoise where light passes through a crest.
+          float scale = mix(0.85, 4.2, uStorm);
+          float crest = smoothstep(-0.25, 1.0, vWorld.y / scale);
+          float towardSun = pow(max(dot(-view, normalize(vec3(uSunDir.x, 0.05, uSunDir.z))), 0.0), 2.5);
+          float tilt = pow(clamp(1.0 - vN.y, 0.0, 1.0) * mix(26.0, 6.0, uStorm), 0.8);
+          float through = clamp(crest * crest * (0.32 + 1.25 * towardSun) * (0.35 + tilt) + (1.0 - facing) * crest * 0.12, 0.0, 1.0);
+          float patches = texture2D(uNoise, vRest * 0.0042 + drift * 0.0004).a;
+          vec3 body = mix(uDeep * (0.78 + patches * 0.6), uShallow, clamp(through + smoothstep(0.42, 0.8, patches) * 0.34 * clear, 0.0, 1.0));
+          body += uShallow * uSun * through * through * 0.42 * clear;
+          float light = 0.68 + 0.4 * max(dot(n, uSunDir), 0.0) * (0.3 + clear);
+          vec3 c = mix(body * light, sky, fresnel * mix(0.82, 0.68, uStorm));
+
+          // Sun path: broken into brush-stroke glints.
+          vec3 hv = normalize(uSunDir + view);
+          float g = max(dot(n, hv), 0.0);
+          c += uSun * (pow(g, 420.0) * 3.4 + pow(g, 60.0) * 0.26) * clear;
+
+          // Foam: lace on breaking crests, a churned wake, and a collar around the hull.
+          vec2 wuv = (vWorld.xz - uWakeOrigin) / ${WAKE_SIZE}.0 + 0.5;
+          float edge = step(0.0, min(min(wuv.x, wuv.y), min(1.0 - wuv.x, 1.0 - wuv.y)));
+          float wake = texture2D(uWake, wuv).r * edge;
+          float lace = texture2D(uNoise, vRest * 0.115 + rip * 0.05).r;
+          float fine = texture2D(uNoise, vRest * 0.37 - drift * 0.004).r;
+          float pattern = lace * 0.66 + fine * 0.34;
+          float breaking = smoothstep(mix(0.90, 0.86, uStorm), mix(0.77, 0.52, uStorm), vFold + (patches - 0.5) * 0.18) * smoothstep(-0.05, 0.5, vWorld.y / scale);
+          float streak = texture2D(uNoise, vec2(dot(vRest, uWind) * 0.012, dot(vRest, vec2(-uWind.y, uWind.x)) * 0.09)).b;
+          float amount = max(max(breaking, wake), hug * (0.62 + 0.2 * sin(uTime * 1.7 + vRest.x)));
+          float foam = smoothstep(1.02 - amount * 1.05, 1.2 - amount * 0.95, pattern + 0.16 * amount);
+          vec3 foamColor = mix(vec3(0.66, 0.76, 0.78), vec3(1.0, 0.95, 0.86), clear) * (0.92 + 0.45 * max(dot(vN, uSunDir), 0.0));
+          c = mix(c, uShallow * mix(0.75, 1.15, clear), clamp(wake * 0.65 + hug * 0.3 + breaking * 0.3, 0.0, 0.7) * (1.0 - fresnel));
+          // Wind-torn threads of old foam, thin enough to see the water through.
+          float threads = smoothstep(0.5, 0.85, streak) * smoothstep(0.35, 0.8, pattern) * uStorm;
+          c = mix(c, foamColor, max(foam * 0.95, threads * 0.42));
+
+          if (uUnder > 0.5) c = mix(uShallow, uDeep, 0.35) + uSun * pow(max(dot(-view, uSunDir), 0.0), 6.0) * 0.4;
+          // Haze takes the colour of the sky behind it, so the far edge melts into the horizon.
+          vec3 haze = skyBase(normalize(vec3(-view.x, 0.012, -view.z)));
+          c = mix(c, haze, 1.0 - exp(-pow(dist * uFog, 1.6)));
+          gl_FragColor = vec4(c, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    });
+    this.mesh = new THREE.Mesh(rings(), m);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 4;
+  }
+
+  update(sea: Sea, camera: THREE.Vector3, ship: THREE.Matrix4, storm: number, under: boolean): void {
+    (this.u.uAmpW.value as Float32Array).set(sea.amp);
+    (this.u.uPhase.value as Float32Array).set(sea.phase);
+    (this.u.uOrigin.value as THREE.Vector2).set(Math.round(camera.x / SNAP) * SNAP, Math.round(camera.z / SNAP) * SNAP);
+    this.inverse.copy(ship).invert();
+    this.u.uFog.value = 0.00085 + storm * 0.0026;
+    this.u.uUnder.value = under ? 1 : 0;
+  }
+}

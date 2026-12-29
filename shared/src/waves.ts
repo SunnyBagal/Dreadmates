@@ -1,0 +1,90 @@
+import { clamp } from './constants.ts';
+
+/**
+ * The one wave table. The ocean shader, the client and the server all read it.
+ * `calm` and `storm` are amplitudes in metres; weather blends between them. Wavelength,
+ * direction and speed never change, so weather can shift without the sea jumping.
+ */
+interface Wave { length: number; dir: number; calm: number; storm: number }
+const TABLE: Wave[] = [
+  { length: 92, dir: 0.35, calm: 0.34, storm: 1.75 },
+  { length: 61, dir: -0.22, calm: 0.27, storm: 1.15 },
+  { length: 39, dir: 0.78, calm: 0.18, storm: 0.62 },
+  { length: 26, dir: -0.65, calm: 0.13, storm: 0.36 },
+  { length: 17.5, dir: 1.25, calm: 0.09, storm: 0.2 },
+  { length: 12.1, dir: 0.1, calm: 0.06, storm: 0.12 },
+  { length: 8.6, dir: -1.1, calm: 0.045, storm: 0.07 },
+  { length: 6.3, dir: 0.6, calm: 0.03, storm: 0.04 },
+];
+export const WAVE_COUNT = TABLE.length;
+const G = 9.81;
+export const WAVES = TABLE.map((w) => {
+  const k = (Math.PI * 2) / w.length;
+  return { ...w, k, dx: Math.sin(w.dir), dz: Math.cos(w.dir), omega: Math.sqrt(G * k) };
+});
+
+export const waveAmplitude = (i: number, storm: number): number =>
+  WAVES[i].calm + (WAVES[i].storm - WAVES[i].calm) * clamp(storm, 0, 1);
+/** Phase is wrapped here in double precision, so the shader stays accurate in long sessions. */
+export const wavePhase = (i: number, t: number): number => (WAVES[i].omega * t) % (Math.PI * 2);
+
+/**
+ * GLSL for the summed displacement, unrolled to plain scalar maths. Keeping it scalar lets the
+ * unit test run this exact text as JavaScript and compare it with `displace`.
+ * Inputs: px, pz, uAmp[], uPhase[]. Outputs: ox, oy, oz.
+ */
+export function waveBodyGLSL(): string {
+  const f = (n: number) => { const s = n.toPrecision(9); return /[.e]/.test(s) ? s : `${s}.0`; };
+  let s = 'float ox = 0.0; float oy = 0.0; float oz = 0.0;\n';
+  WAVES.forEach((w, i) => {
+    s += `float a${i} = ${f(w.k * w.dx)} * px + ${f(w.k * w.dz)} * pz - uPhase[${i}];\n`;
+    s += `float c${i} = cos(a${i}) * uAmp[${i}];\n`;
+    s += `ox -= ${f(w.dx)} * sin(a${i}) * uAmp[${i}]; oz -= ${f(w.dz)} * sin(a${i}) * uAmp[${i}]; oy += c${i};\n`;
+  });
+  return s;
+}
+
+/** Weather and time folded into the numbers every wave sample needs. */
+export class Sea {
+  readonly amp = new Float64Array(WAVE_COUNT);
+  readonly phase = new Float64Array(WAVE_COUNT);
+  t = 0;
+  storm = 0;
+
+  set(t: number, storm: number): this {
+    this.t = t;
+    this.storm = storm;
+    for (let i = 0; i < WAVE_COUNT; i++) {
+      this.amp[i] = waveAmplitude(i, storm);
+      this.phase[i] = wavePhase(i, t);
+    }
+    return this;
+  }
+
+  /** Where the water particle that rests at (px, pz) is now, relative to rest. */
+  displace(px: number, pz: number, out: { x: number; y: number; z: number }): void {
+    let x = 0, y = 0, z = 0;
+    for (let i = 0; i < WAVE_COUNT; i++) {
+      const w = WAVES[i];
+      const a = w.k * w.dx * px + w.k * w.dz * pz - this.phase[i];
+      const s = Math.sin(a) * this.amp[i];
+      x -= w.dx * s;
+      z -= w.dz * s;
+      y += Math.cos(a) * this.amp[i];
+    }
+    out.x = x; out.y = y; out.z = z;
+  }
+
+  /** Surface height directly above a world position (particles move sideways, so solve for it). */
+  height(x: number, z: number): number {
+    let px = x, pz = z;
+    for (let n = 0; n < 4; n++) {
+      this.displace(px, pz, tmp);
+      px = x - tmp.x;
+      pz = z - tmp.z;
+    }
+    this.displace(px, pz, tmp);
+    return tmp.y;
+  }
+}
+const tmp = { x: 0, y: 0, z: 0 };

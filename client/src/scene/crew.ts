@@ -1,0 +1,148 @@
+import * as THREE from 'three';
+import { FRAME, STATION, isClimbing } from '@dreadmates/shared';
+import { Builder } from './build.ts';
+
+const B = { hips: 0, torso: 1, head: 2, armL: 3, handL: 4, armR: 5, handR: 6, legL: 7, footL: 8, legR: 9, footR: 10 } as const;
+/** Joint positions in the standing pose, and each joint's parent. */
+const JOINTS: [number, number, number, number][] = [
+  [0, 0.7, 0, -1], [0, 0.78, 0, 0], [0, 1.2, 0, 1],
+  [0.31, 1.13, 0, 1], [0.36, 0.86, 0, 3], [-0.31, 1.13, 0, 1], [-0.36, 0.86, 0, 5],
+  [0.13, 0.68, 0, 0], [0.13, 0.37, 0, 7], [-0.13, 0.68, 0, 0], [-0.13, 0.37, 0, 9],
+];
+
+interface Look { skin: number; coat: number; trim: number; legs: number; hair: number; belly: number }
+const LOOKS: Look[] = [
+  { skin: 0xd99a6c, coat: 0xa52e2b, trim: 0xe8b04a, legs: 0x2d3040, hair: 0x2a1a14, belly: 1 }, // Rook: long coat, wide hat
+  { skin: 0x8d5534, coat: 0xe07b2a, trim: 0x3b2a22, legs: 0x5b4030, hair: 0xd8481f, belly: 0.95 }, // Ember: apron, goggles, wild hair
+  { skin: 0xe3b189, coat: 0x1d8f8c, trim: 0xf0dfb8, legs: 0x20474f, hair: 0x18222c, belly: 0.88 }, // Nix: striped shirt, scarf
+  { skin: 0xc98560, coat: 0x55713a, trim: 0xc79a5c, legs: 0x6d4a30, hair: 0xe6e0d2, belly: 1.28 }, // Tully: big belly, beard, cap
+];
+
+function model(slot: number): THREE.BufferGeometry {
+  const L = LOOKS[slot % LOOKS.length], b = new Builder();
+  const w = L.belly;
+  // Legs and boots.
+  for (const s of [1, -1]) {
+    b.currentBone = s > 0 ? B.legL : B.legR; b.color(L.legs); b.bar([s * 0.13, 0.72, 0], [s * 0.13, 0.36, 0], 0.13, 0.11, 8);
+    b.currentBone = s > 0 ? B.footL : B.footR;
+    b.color(0x3a271c); b.bar([s * 0.13, 0.38, 0], [s * 0.13, 0.05, 0], 0.115, 0.1, 8); b.ball([s * 0.13, 0.07, 0.06], 0.11, 0.08, 0.18, 8, 4);
+    b.color(0x6b4a30); b.bar([s * 0.13, 0.33, 0], [s * 0.13, 0.4, 0], 0.13, 0.135, 8);
+  }
+  // Body.
+  b.currentBone = B.torso;
+  b.color(L.coat); b.spin([0, 0.66, 0], [0, 1, 0], [[0, 0.24 * w], [0.12, 0.27 * w], [0.3, 0.27 * w], [0.46, 0.25], [0.55, 0.13]], 10);
+  b.color(0x33231a); b.bar([0, 0.74, 0], [0, 0.82, 0], 0.285 * w, 0.285 * w, 10);
+  b.color(0xe8b04a); b.boxAt(0.12, 0.1, 0.04, 0, 0.78, 0.285 * w, 0, 0.01);
+  if (slot === 0) {
+    b.currentBone = B.hips; b.color(L.coat, 0.85); b.spin([0, 0.76, -0.02], [0, -1, 0], [[0, 0.27], [0.36, 0.36]], 10);
+    b.currentBone = B.torso; b.color(L.trim); for (const s of [1, -1]) { b.boxAt(0.05, 0.36, 0.03, s * 0.09, 1, 0.262); b.ball([s * 0.31, 1.18, 0], 0.13, 0.05, 0.13, 8, 4); }
+  } else if (slot === 1) { b.color(L.trim); b.boxAt(0.32, 0.5, 0.05, 0, 0.9, 0.25, 0, 0.02); }
+  else if (slot === 2) {
+    b.color(L.trim); for (const y of [0.88, 0.98, 1.08]) b.bar([0, y, 0], [0, y + 0.045, 0], 0.255, 0.25, 10, false);
+    b.color(0xd5472f); b.spin([0, 1.13, 0], [0, 1, 0], [[0, 0.17], [0.05, 0.2], [0.1, 0.14]], 10); b.boxAt(0.09, 0.3, 0.04, 0.1, 1.02, -0.26, 0.2);
+  } else { b.color(L.trim); for (const s of [1, -1]) b.boxAt(0.06, 0.4, 0.04, s * 0.13, 0.98, 0.27); }
+  // Arms.
+  for (const s of [1, -1]) {
+    b.currentBone = s > 0 ? B.armL : B.armR; b.color(L.coat, 0.93); b.ball([s * 0.31, 1.12, 0], 0.115, 0.115, 0.115, 8, 5); b.bar([s * 0.31, 1.13, 0], [s * 0.36, 0.86, 0], 0.1, 0.085, 8);
+    b.currentBone = s > 0 ? B.handL : B.handR; b.color(slot === 0 ? L.trim : L.coat, slot === 0 ? 1 : 0.8); b.bar([s * 0.36, 0.88, 0], [s * 0.38, 0.68, 0], 0.09, 0.1, 8);
+    b.color(L.skin); b.ball([s * 0.385, 0.61, 0.01], 0.085, 0.095, 0.085, 8, 5);
+  }
+  // Head: big and friendly.
+  b.currentBone = B.head;
+  b.color(L.skin); b.ball([0, 1.42, 0], 0.235, 0.245, 0.225, 12, 8); b.ball([0, 1.39, 0.23], 0.05, 0.045, 0.06, 6, 4);
+  for (const s of [1, -1]) {
+    b.color(L.skin, 0.92); b.ball([s * 0.235, 1.41, 0], 0.04, 0.06, 0.04, 6, 4);
+    b.color(0xfff8ea); b.ball([s * 0.088, 1.455, 0.19], 0.05, 0.055, 0.04, 7, 5);
+    b.color(0x1b1512); b.ball([s * 0.085, 1.45, 0.222], 0.024, 0.03, 0.02, 6, 4);
+    b.color(L.hair); b.boxAt(0.11, 0.03, 0.04, s * 0.09, 1.54, 0.2, 0, 0.005);
+  }
+  b.color(L.hair);
+  if (slot === 0) {
+    b.ball([0, 1.43, -0.05], 0.245, 0.24, 0.215, 10, 6); b.color(0x2b2028); b.disc([0, 1.585, 0], [0, 1, 0], 0, 0.43, 14); b.disc([0, 1.575, 0], [0, -1, 0], 0, 0.43, 14); b.bar([0, 1.56, 0], [0, 1.6, 0], 0.43, 0.43, 14, false);
+    b.spin([0, 1.59, 0], [0, 1, 0], [[0, 0.25], [0.17, 0.21], [0.2, 0.14], [0.2, 0]], 12); b.color(L.trim); b.bar([0, 1.6, 0], [0, 1.65, 0], 0.255, 0.25, 12, false);
+    b.color(0xf3ead6); b.bar([-0.24, 1.66, 0], [-0.42, 1.95, -0.2], 0.05, 0.015, 5);
+  } else if (slot === 1) {
+    for (let i = 0; i < 13; i++) { const a = i * 2.4, h = i / 13; b.ball([Math.cos(a) * 0.17 * (1.1 - h * 0.6), 1.53 + h * 0.2, Math.sin(a) * 0.17 * (1.1 - h * 0.6) - 0.05], 0.12, 0.12, 0.12, 6, 4); }
+    b.color(0x3b2a22); b.bar([0, 1.56, 0], [0, 1.61, 0], 0.235, 0.225, 12, false); for (const s of [1, -1]) { b.color(0xe0a43a); b.bar([s * 0.09, 1.585, 0.19], [s * 0.09, 1.59, 0.27], 0.075, 0.07, 9); b.color(0x8fe0dc); b.disc([s * 0.09, 1.59, 0.273], [0, 0, 1], 0, 0.052, 9); }
+  } else if (slot === 2) {
+    b.ball([0, 1.45, -0.03], 0.25, 0.25, 0.23, 10, 6, 0, 0.55); b.bar([0, 1.46, -0.2], [0, 1.1, -0.29], 0.09, 0.035, 7); b.color(0xd5472f); b.bar([0, 1.54, 0], [0, 1.6, 0], 0.247, 0.222, 12, false);
+  } else {
+    b.ball([0, 1.3, 0.1], 0.215, 0.2, 0.17, 10, 6); b.ball([0.08, 1.355, 0.225], 0.09, 0.035, 0.05, 6, 4); b.ball([-0.08, 1.355, 0.225], 0.09, 0.035, 0.05, 6, 4);
+    b.color(0xb5512c); b.ball([0, 1.5, -0.02], 0.255, 0.24, 0.245, 10, 6, 0, 0.5); b.color(0xd98a4a); b.bar([0, 1.49, -0.02], [0, 1.55, -0.02], 0.265, 0.26, 12, false);
+  }
+  return b.build(true);
+}
+
+export interface CrewView { frame: number; speed: number; forward: number; station: number; grounded: boolean; ctl: number; pitch: number; time: number }
+
+export class CrewMesh {
+  readonly group = new THREE.Group();
+  readonly mesh: THREE.SkinnedMesh;
+  private bones: THREE.Bone[];
+  private rot = new Float32Array(33);
+  private want = new Float32Array(33);
+  private stride = 0;
+  private static material: THREE.MeshStandardMaterial | undefined;
+
+  constructor(slot: number) {
+    CrewMesh.material ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
+    this.bones = JOINTS.map(() => new THREE.Bone());
+    JOINTS.forEach(([x, y, z, parent], i) => {
+      const p = parent >= 0 ? JOINTS[parent] : [0, 0, 0];
+      this.bones[i].position.set(x - p[0], y - p[1], z - p[2]);
+      if (parent >= 0) this.bones[parent].add(this.bones[i]);
+    });
+    this.mesh = new THREE.SkinnedMesh(model(slot), CrewMesh.material);
+    this.mesh.add(this.bones[0]);
+    this.mesh.bind(new THREE.Skeleton(this.bones));
+    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.mesh.frustumCulled = false;
+    this.group.add(this.mesh);
+  }
+
+  /** Pose from what they are doing. No animation files: every joint eases toward a target angle. */
+  animate(v: CrewView, dt: number): void {
+    const w = this.want.fill(0);
+    const set = (bone: number, x: number, y = 0, z = 0) => { w[bone * 3] = x; w[bone * 3 + 1] = y; w[bone * 3 + 2] = z; };
+    const t = v.time, walk = Math.min(1, v.speed / 4.6);
+    this.stride += dt * v.speed * 2.55 * (v.forward < -0.2 ? -1 : 1);
+    const s = Math.sin(this.stride), c = Math.cos(this.stride);
+    let bob = 0, tip = 0;
+    if (v.frame === FRAME.WATER) {
+      const k = Math.sin(t * (2.2 + walk * 3)), q = Math.cos(t * (2.2 + walk * 3));
+      tip = walk * 1.05;
+      set(B.head, -walk * 0.85);
+      set(B.armL, -0.5 - walk * 1.9 + k * 0.7, 0, 0.95 + q * 0.4); set(B.armR, -0.5 - walk * 1.9 - k * 0.7, 0, -0.95 - q * 0.4);
+      set(B.legL, k * 0.55); set(B.legR, -k * 0.55); set(B.footL, 0.35 + q * 0.2); set(B.footR, 0.35 - q * 0.2);
+    } else if (isClimbing(v.station)) {
+      const k = Math.sin(t * 9);
+      set(B.armL, -2.5 + k * 0.45); set(B.armR, -2.5 - k * 0.45); set(B.handL, -0.4); set(B.handR, -0.4);
+      set(B.legL, -0.75 - k * 0.5); set(B.legR, -0.75 + k * 0.5); set(B.footL, 1.1); set(B.footR, 1.1); set(B.head, -0.4);
+    } else if (v.station === STATION.HELM) {
+      const k = Math.sin(v.ctl * 9), q = Math.cos(v.ctl * 9);
+      set(B.armL, -1.35 - k * 0.32, -0.12, 0.1); set(B.armR, -1.35 + k * 0.32, 0.12, -0.1); set(B.handL, -0.25 - q * 0.12); set(B.handR, -0.25 + q * 0.12);
+      set(B.torso, 0.06, v.ctl * 0.12, -v.ctl * 0.1); set(B.legL, -0.12, 0, 0.12); set(B.legR, 0.1, 0, -0.12);
+    } else if (v.station === STATION.SAIL) {
+      const k = Math.sin(t * 5) * walk;
+      set(B.armL, -1.5 + k * 0.7, -0.2); set(B.armR, -1.5 - k * 0.7, 0.2); set(B.handL, -0.7); set(B.handR, -0.7); set(B.torso, 0.1 + Math.abs(k) * 0.12); set(B.legL, -0.25); set(B.legR, 0.25);
+    } else if (v.station === STATION.CAPSTAN) {
+      set(B.armL, -1.45); set(B.armR, -1.45); set(B.torso, 0.38 + Math.sin(t * 4) * 0.05 * walk); set(B.head, -0.3); set(B.legL, -0.4); set(B.legR, 0.45); set(B.footR, 0.2);
+    } else if (!v.grounded) {
+      set(B.armL, -0.6, 0, 1.25); set(B.armR, -0.6, 0, -1.25); set(B.legL, -0.75); set(B.footL, 0.95); set(B.legR, 0.2); set(B.footR, 0.65);
+    } else {
+      const breathe = Math.sin(t * 2.1) * (1 - walk);
+      set(B.legL, s * 0.8 * walk); set(B.legR, -s * 0.8 * walk);
+      set(B.footL, Math.max(0, c) * 1.1 * walk); set(B.footR, Math.max(0, -c) * 1.1 * walk);
+      set(B.armL, -s * 0.75 * walk, 0, 0.14 + breathe * 0.02); set(B.armR, s * 0.75 * walk, 0, -0.14 - breathe * 0.02);
+      set(B.handL, -0.25 - walk * 0.5); set(B.handR, -0.25 - walk * 0.5);
+      set(B.torso, 0.03 + walk * 0.12 + breathe * 0.015, -s * 0.12 * walk, s * 0.04 * walk);
+      bob = Math.abs(c) * 0.05 * walk;
+    }
+    if (v.frame !== FRAME.WATER) w[B.head * 3] += -v.pitch * 0.65;
+    const k = 1 - Math.exp(-dt * 16);
+    for (let i = 0; i < 33; i++) this.rot[i] += (w[i] - this.rot[i]) * k;
+    for (let i = 0; i < 11; i++) this.bones[i].rotation.set(this.rot[i * 3], this.rot[i * 3 + 1], this.rot[i * 3 + 2]);
+    this.bones[0].position.y += (0.7 + bob - this.bones[0].position.y) * k;
+    this.bones[0].rotation.x += tip;
+  }
+}

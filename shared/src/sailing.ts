@@ -1,0 +1,112 @@
+import { WORLD_RADIUS, approach, clamp, lerp, wrapAngle } from './constants.ts';
+import { SHIP } from './ship.ts';
+import type { Sea } from './waves.ts';
+
+export interface ShipState {
+  x: number; z: number; heading: number; speed: number; flood: number;
+  wheel: number; sail: number; trim: number; anchor: number;
+}
+export interface Pose { x: number; y: number; z: number; heading: number; pitch: number; roll: number }
+export interface Vec3 { x: number; y: number; z: number }
+
+/** Furthest the yard swings either way, in radians. */
+export const TRIM_MAX = 0.95;
+const TOP_SPEED = 10.5;
+
+/** The wind wanders slowly and freshens in a storm. Direction is where it blows TO. */
+export const windDirection = (t: number): number => 0.5 + Math.sin(t * 0.011) * 0.55 + Math.sin(t * 0.0047 + 1) * 0.5;
+export const windStrength = (storm: number): number => lerp(0.85, 1.25, storm);
+
+/** 0..1, how well the sail is set. Never zero: a badly set sail is slow, not stuck. */
+export function sailEfficiency(heading: number, trim: number, t: number): number {
+  const across = Math.cos(windDirection(t) - (heading + trim * TRIM_MAX));
+  return clamp(0.32 + 0.68 * Math.max(0, across) * Math.cos(trim * TRIM_MAX * 0.6), 0, 1);
+}
+
+export interface Rock { x: number; z: number; r: number; h: number }
+/** Sea stacks: something to steer by until the islands arrive in milestone 4. */
+export const ROCKS: Rock[] = [
+  { x: 95, z: 190, r: 13, h: 26 }, { x: 122, z: 214, r: 8, h: 14 }, { x: -170, z: 260, r: 17, h: 34 },
+  { x: -148, z: 232, r: 7, h: 10 }, { x: 250, z: 20, r: 15, h: 22 }, { x: -230, z: -60, r: 12, h: 30 },
+  { x: -252, z: -44, r: 7, h: 12 }, { x: 60, z: -240, r: 16, h: 24 }, { x: 20, z: 430, r: 20, h: 42 },
+  { x: 46, z: 408, r: 9, h: 16 }, { x: -380, z: 330, r: 18, h: 30 }, { x: 390, z: 300, r: 16, h: 36 },
+];
+
+/** Advance the ship one step. `turn` (rad/s) is the server's private memory of how fast it swings. */
+export function stepShip(s: ShipState & { turn: number }, t: number, storm: number, dt: number): void {
+  const down = s.anchor > 0.6;
+  const drive = s.sail * sailEfficiency(s.heading, s.trim, t) * windStrength(storm) * (1 - s.flood * 0.6);
+  const target = down ? 0 : TOP_SPEED * drive;
+  const rate = down ? 1.1 : target > s.speed ? 0.24 : 0.14;
+  s.speed += (target - s.speed) * (1 - Math.exp(-rate * dt));
+
+  // The rudder needs water moving past it, but a stopped ship can still be nudged round.
+  const bite = down ? 0.03 : lerp(0.07, 0.3, clamp(s.speed / 7, 0, 1));
+  s.turn += (-s.wheel * bite - s.turn) * (1 - Math.exp(-0.9 * dt));
+  s.heading = wrapAngle(s.heading + s.turn * dt);
+  s.x += Math.sin(s.heading) * s.speed * dt;
+  s.z += Math.cos(s.heading) * s.speed * dt;
+
+  for (const r of ROCKS) pushOut(s, r.x, r.z, r.r + 5);
+  const d = Math.hypot(s.x, s.z);
+  if (d > WORLD_RADIUS) {
+    s.x *= WORLD_RADIUS / d;
+    s.z *= WORLD_RADIUS / d;
+    s.speed *= 1 - dt;
+  }
+}
+function pushOut(s: ShipState, x: number, z: number, r: number): void {
+  const dx = s.x - x, dz = s.z - z, d = Math.hypot(dx, dz);
+  if (d >= r || d < 1e-6) return;
+  s.x = x + (dx / d) * r;
+  s.z = z + (dz / d) * r;
+  s.speed = approach(s.speed, 1, 0.12);
+}
+
+const PX = [-0.8, 0, 0.8], PZ = [-0.9, -0.45, 0, 0.45, 0.9];
+/**
+ * Height and tilt from the waves: average the surface over the hull and fit a plane.
+ * A pure function of its inputs, so every machine works out the same ship.
+ */
+export function shipPose(s: { x: number; z: number; heading: number; speed: number; flood: number }, turn: number, sea: Sea, out: Pose): Pose {
+  const sin = Math.sin(s.heading), cos = Math.cos(s.heading);
+  const hl = (SHIP.bow - SHIP.stern) / 2, mid = (SHIP.bow + SHIP.stern) / 2;
+  let sum = 0, mz = 0, mx = 0, zz = 0, xx = 0;
+  for (const pz of PZ) for (const px of PX) {
+    const lx = px * SHIP.beam, lz = pz * hl;
+    const h = sea.height(s.x + cos * lx + sin * (lz + mid), s.z - sin * lx + cos * (lz + mid));
+    sum += h; mz += h * lz; mx += h * lx; zz += lz * lz; xx += lx * lx;
+  }
+  out.x = s.x;
+  out.z = s.z;
+  out.heading = s.heading;
+  out.y = sum / 15 - s.flood * 1.9;
+  // Bow lifts a touch with speed; the ship leans out of a turn.
+  out.pitch = -Math.atan(mz / zz) * 0.85 - clamp(s.speed / TOP_SPEED, 0, 1) * 0.012;
+  out.roll = Math.atan(mx / xx) * 0.55 + turn * s.speed * 0.02;
+  return out;
+}
+
+/** Rotation is heading, then pitch, then roll (Three.js order 'YXZ'). */
+function basis(p: Pose): void {
+  const a = Math.cos(p.pitch), b = Math.sin(p.pitch), c = Math.cos(p.heading), d = Math.sin(p.heading), e = Math.cos(p.roll), f = Math.sin(p.roll);
+  m[0] = c * e + d * b * f; m[1] = d * b * e - c * f; m[2] = a * d;
+  m[3] = a * f; m[4] = a * e; m[5] = -b;
+  m[6] = c * b * f - d * e; m[7] = d * f + c * b * e; m[8] = a * c;
+}
+const m = new Float64Array(9);
+export function shipToWorld(p: Pose, x: number, y: number, z: number, out: Vec3): Vec3 {
+  basis(p);
+  out.x = p.x + m[0] * x + m[1] * y + m[2] * z;
+  out.y = p.y + m[3] * x + m[4] * y + m[5] * z;
+  out.z = p.z + m[6] * x + m[7] * y + m[8] * z;
+  return out;
+}
+export function worldToShip(p: Pose, wx: number, wy: number, wz: number, out: Vec3): Vec3 {
+  basis(p);
+  const x = wx - p.x, y = wy - p.y, z = wz - p.z;
+  out.x = m[0] * x + m[3] * y + m[6] * z;
+  out.y = m[1] * x + m[4] * y + m[7] * z;
+  out.z = m[2] * x + m[5] * y + m[8] * z;
+  return out;
+}

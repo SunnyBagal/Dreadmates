@@ -1,0 +1,52 @@
+// Frame rate in a visible Chrome window on the real GPU, at 1920x1080 with four players in a storm.
+// node tools/measure.mjs [seconds] [cpuSlowdown]
+import { chromium } from '@playwright/test';
+const seconds = Number(process.argv[2] ?? 25), slow = Number(process.argv[3] ?? 1);
+const URL_ = process.env.URL ?? 'http://localhost:4173', PORT = process.env.PORT ?? '2567';
+const browser = await chromium.launch({ channel: 'chrome', headless: false, args: ['--window-size=1920,1200', '--window-position=0,0', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] });
+const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })).newPage();
+const faults = [];
+page.on('console', (m) => { if (m.type() === 'error') faults.push(m.text()); });
+page.on('pageerror', (e) => faults.push(e.message));
+let bytes = 0;
+const cdp = await page.context().newCDPSession(page);
+await cdp.send('Network.enable');
+cdp.on('Network.loadingFinished', (e) => { bytes += e.encodedDataLength; });
+let wsBytes = 0;
+cdp.on('Network.webSocketFrameReceived', (e) => { wsBytes += e.response.payloadData.length * (e.response.opcode === 2 ? 0.75 : 1); });
+const t0 = Date.now();
+await page.goto(`${URL_}/?test=1&seed=5&storm=1&port=${PORT}`);
+await page.waitForFunction(() => window.__dm?.ready(), null, { timeout: 60000 });
+const ready = Date.now() - t0, loaded = bytes;
+const room = new URL(page.url()).searchParams.get('room');
+// Three more crew from a headless browser with tiny windows, and with drawing switched off:
+// real friends would be on other computers.
+const extra = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal'] });
+for (let i = 0; i < 3; i++) {
+  const p = await (await extra.newContext({ viewport: { width: 64, height: 64 } })).newPage();
+  await p.goto(`${URL_}/?test=1&dpr=1&room=${room}&port=${PORT}`);
+  await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 60000 });
+  await p.evaluate((n) => { const d = window.__dm; d.board(); d.renderer.render = () => {}; setInterval(() => { d.controls.yaw = Math.sin(performance.now() / 900 + n) * 3; }, 50); }, i);
+  await p.keyboard.down('w');
+}
+await page.evaluate(() => { const d = window.__dm; d.board(); d.net().room.send('test', { sail: 1, anchor: 0, speed: 9, wheel: 0.4, place: [1.4, 4.2, -10.6] }); d.controls.yaw = 0.05; d.controls.pitch = -0.08; });
+if (slow > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow });
+await page.waitForTimeout(3000);
+const mem = () => page.evaluate(() => ({ heapMB: Math.round(performance.memory.usedJSHeapSize / 1e6), meshes: window.__dm.renderer.info.memory.geometries, textures: window.__dm.renderer.info.memory.textures }));
+const before = await mem();
+// GPU cost: time a frame drawn and fully finished, with parts switched off in turn.
+const gpu = await page.evaluate(() => {
+  const d = window.__dm, r = d.renderer, g = r.getContext(), px = new Uint8Array(4), out = {};
+  const time = () => { const a = []; for (let i = 0; i < 25; i++) { const t = performance.now(); d.draw(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); a.push(performance.now() - t); } return +a.sort((x, y) => x - y)[12].toFixed(1); };
+  out.all = time();
+  for (const [k, o] of Object.entries(d.parts)) { o.visible = false; out['without_' + k] = time(); o.visible = true; }
+  r.shadowMap.autoUpdate = false; out.without_shadow_pass = time(); r.shadowMap.autoUpdate = true;
+  return out;
+});
+await page.waitForTimeout(500);
+await page.evaluate(() => window.__dm.stats.reset());
+const ws0 = wsBytes;
+await page.waitForTimeout(seconds * 1000);
+const r = await page.evaluate(() => { const d = window.__dm, s = d.stats; const g = d.renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return { ...s.summary(), script: s.cpu, calls: s.calls, triangles: s.triangles, canvas: d.renderer.domElement.width + 'x' + d.renderer.domElement.height, gpu: x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '?', players: d.net().room.state.players.size, correction: d.net().correction }; });
+console.log(JSON.stringify({ slowdown: slow, seconds, ready_ms: ready, loaded_MB: +(loaded / 1e6).toFixed(2), down_KBps: +((wsBytes - ws0) / 1024 / seconds).toFixed(1), gpu_ms: gpu, ...r, before, after: await mem(), faults }, null, 1));
+await browser.close(); await extra.close();

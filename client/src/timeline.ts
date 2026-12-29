@@ -1,0 +1,93 @@
+import { MAX_CREW, clamp, wrapAngle } from '@dreadmates/shared';
+
+/** Fields per snapshot. The ship and all crew are kept in one flat array, reused forever. */
+export const S = { t: 0, storm: 1, x: 2, z: 3, heading: 4, speed: 5, flood: 6, wheel: 7, sail: 8, trim: 9, anchor: 10, crew: 11 } as const;
+export const C = { on: 0, frame: 1, x: 2, y: 3, z: 4, yaw: 5, pitch: 6, station: 7, ctl: 8, ctl2: 9, grounded: 10, vx: 11, vz: 12, size: 13 } as const;
+export const SNAPSHOT_SIZE = S.crew + MAX_CREW * C.size;
+const RING = 32;
+/** Crew fields copied from the newer side instead of blended. */
+const STEPPED = new Set<number>([C.on, C.frame, C.station, C.grounded]);
+
+/**
+ * Plays server snapshots back slightly in the past, on one smooth clock. Ship, sea and other
+ * players are all read at `time`, so a ship can never be drawn against a different moment's waves.
+ */
+export class Timeline {
+  readonly now = new Float64Array(SNAPSHOT_SIZE);
+  /** Render time in simulated seconds. */
+  time = 0;
+  /** How far behind the newest snapshot we aim to be, in seconds. Grows on uneven connections. */
+  delay = 0.1;
+  jitter = 0;
+  /** Frames drawn with no newer snapshot to blend toward. */
+  starved = 0;
+  private ring = Array.from({ length: RING }, () => new Float64Array(SNAPSHOT_SIZE));
+  private count = 0;
+  private offset = 0;
+  private lastArrival = 0;
+  private relock = false;
+
+  /** The slot to fill with the next snapshot. Call `commit` when done. */
+  get next(): Float64Array { return this.ring[this.count % RING]; }
+
+  commit(localNow: number): void {
+    const t = this.next[S.t];
+    if (this.count > 0 && t <= this.ring[(this.count - 1) % RING][S.t]) return;
+    const sample = t - localNow;
+    if (this.count === 0 || this.relock || Math.abs(sample - this.offset) > 1) {
+      this.relock = false;
+      this.delay = 0.1;
+      this.offset = sample;
+      this.time = t - this.delay;
+      this.jitter = 0;
+    } else {
+      const late = Math.abs(sample - this.offset);
+      // Remember a bad moment for a while; forget it slowly.
+      this.jitter = late > this.jitter ? this.jitter + (late - this.jitter) * 0.3 : this.jitter * 0.985;
+      this.offset += (sample - this.offset) * 0.04;
+    }
+    this.lastArrival = localNow;
+    this.count++;
+  }
+
+  /** Advance the clock and blend the two snapshots around it into `now`. */
+  update(localNow: number, dt: number): void {
+    if (this.count === 0) return;
+    this.delay += (clamp(0.062 + this.jitter * 2, 0.07, 0.3) - this.delay) * (1 - Math.exp(-dt * 1.5));
+    const want = localNow + this.offset - this.delay;
+    const error = want - this.time;
+    // Never jump: run up to 8% fast or slow until we are back in step.
+    if (Math.abs(error) > 0.6) this.time = want;
+    else this.time += dt * (1 + clamp(error * 1.5, -0.08, 0.08));
+
+    const newest = this.count - 1, oldest = Math.max(0, this.count - RING + 1);
+    let i = newest;
+    while (i > oldest && this.ring[i % RING][S.t] > this.time) i--;
+    const a = this.ring[i % RING], b = this.ring[Math.min(i + 1, newest) % RING];
+    const span = b[S.t] - a[S.t];
+    if (i === newest && this.time > a[S.t]) this.starved++;
+    this.blend(a, b, span > 0 ? clamp((this.time - a[S.t]) / span, 0, 1) : 0);
+    // Keep the sea moving through a gap in the data.
+    this.now[S.t] = this.time;
+  }
+
+  private blend(a: Float64Array, b: Float64Array, k: number): void {
+    const o = this.now;
+    for (let i = 0; i < S.crew; i++) o[i] = a[i] + (b[i] - a[i]) * k;
+    o[S.heading] = a[S.heading] + wrapAngle(b[S.heading] - a[S.heading]) * k;
+    for (let p = 0; p < MAX_CREW; p++) {
+      const at = S.crew + p * C.size;
+      const same = a[at + C.on] === b[at + C.on] && a[at + C.frame] === b[at + C.frame];
+      const from = same || k < 0.5 ? a : b, to = same || k >= 0.5 ? b : a;
+      for (let f = 0; f < C.size; f++) {
+        const i = at + f;
+        o[i] = STEPPED.has(f) ? (k < 0.5 ? a[i] : b[i]) : from[i] + (to[i] - from[i]) * k;
+      }
+      o[at + C.yaw] = from[at + C.yaw] + wrapAngle(to[at + C.yaw] - from[at + C.yaw]) * k;
+    }
+  }
+  /** Forget timing learned while the page was busy or hidden, and lock on again from the next snapshot. */
+  resync(): void { this.relock = true; }
+  /** Seconds since anything arrived. */
+  silence(localNow: number): number { return localNow - this.lastArrival; }
+}

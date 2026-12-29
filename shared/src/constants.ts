@@ -1,0 +1,42 @@
+export const TICK_RATE = 60;
+export const DT = 1 / TICK_RATE;
+/** State goes out every other tick. */
+export const PATCH_MS = 1000 / 30;
+export const GRAVITY = 17;
+export const PORT = 2567;
+export const ROOM = 'voyage';
+export const MAX_CREW = 4;
+export const WORLD_RADIUS = 1100;
+
+/**
+ * Which space a player's x/y/z are measured in. The gap between values is deliberate:
+ * the reconciler sees a frame change as a 1000-unit jump and cuts instead of gliding.
+ */
+export const FRAME = { SHIP: 0, WATER: 1000 } as const;
+
+export const BTN = { JUMP: 1, USE: 2 } as const;
+
+export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
+export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+export const smoothstep = (a: number, b: number, v: number): number => {
+  const t = clamp((v - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+export const approach = (v: number, target: number, step: number): number =>
+  v < target ? Math.min(v + step, target) : Math.max(v - step, target);
+export const wrapAngle = (a: number): number => {
+  const t = (a + Math.PI) % (Math.PI * 2);
+  return (t < 0 ? t + Math.PI * 2 : t) - Math.PI;
+};
+
+/** Seeded generator, so a test world is the same every time. */
+export function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}

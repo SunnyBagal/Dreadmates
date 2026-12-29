@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dreadmates</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="under"></div>
+<div id="hud" hidden>
+  <div id="dot"></div>
+  <div id="prompt"></div>
+  <div id="gauge" hidden><span id="gauge-name"></span><i><b></b></i><span id="gauge-text"></span></div>
+  <div id="keys">WASD move&ensp; Space jump&ensp; F use&ensp; V view&ensp; B weather&ensp; Esc menu</div>
+</div>
+<pre id="stats" hidden></pre>
+<main id="menu">
+  <h1>Dreadmates</h1>
+  <p id="status">Getting the ship ready</p>
+  <button id="board" disabled>Come aboard</button>
+  <div id="extras" hidden>
+    <button id="invite">Copy invite link</button>
+    <label>Camera sway <select id="motion"><option value="1">Full</option><option value="0.5">Gentle</option><option value="0">Steady</option></select></label>
+    <label>Mouse speed <input id="sens" type="range" min="0.3" max="2.5" step="0.1"></label>
+  </div>
+</main>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

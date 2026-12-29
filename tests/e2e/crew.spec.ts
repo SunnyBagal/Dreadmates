@@ -1,0 +1,133 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+
+const BASE = 'http://localhost:4173';
+declare const window: any;
+
+/** Opens the game and fails the test on any console error or failed request. */
+async function open(browser: Browser, query: string, faults: string[]): Promise<Page> {
+  const ctx = await browser.newContext({ viewport: { width: 960, height: 540 } });
+  const p = await ctx.newPage();
+  p.on('console', (m) => { if (m.type() === 'error') faults.push(m.text()); });
+  p.on('pageerror', (e) => faults.push(e.message));
+  p.on('requestfailed', (r) => faults.push(`failed: ${r.url()}`));
+  await p.goto(`${BASE}/?test=1&dpr=0.5&${query}`);
+  await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 });
+  await p.evaluate(() => window.__dm.board());
+  return p;
+}
+const self = (p: Page) => p.evaluate(() => window.__dm.self());
+const send = (p: Page, m: object) => p.evaluate((x) => window.__dm.net().room.send('test', x), m);
+const face = (p: Page, yaw: number) => p.evaluate((y) => { window.__dm.controls.yaw = y; }, yaw);
+const ship = (p: Page) => p.evaluate(() => { const n = window.__dm.net().timeline.now; return { x: n[2], z: n[3], speed: n[5], wheel: n[7], sail: n[8], anchor: n[10] }; });
+
+test('two friends join by link and sail the ship together', async ({ browser }) => {
+  const faults: string[] = [];
+  const a = await open(browser, 'seed=5&port=2568', faults);
+  const room = new URL(a.url()).searchParams.get('room');
+  const b = await open(browser, `room=${room}&port=2568`, faults);
+  await expect.poll(() => a.evaluate(() => window.__dm.net().room.state.players.size)).toBe(2);
+  // Everyone aboard is drawn whole: one bad number in a joint would make a head or arm vanish.
+  await a.waitForTimeout(500);
+  expect(await a.evaluate(() => window.__dm.crew.filter((c: any) => c.group.visible).map((c: any) =>
+    [...c.group.quaternion.toArray(), ...c.group.position.toArray(), ...c.rot].every(Number.isFinite)))).toEqual([true, true]);
+
+  // Friend B walks to the capstan and hauls the anchor. Friend A walks to the mast and drops the sail.
+  await send(b, { place: [0, 2.6, 7.4] }); await face(b, 0);
+  await send(a, { place: [0, 2.2, -0.4] }); await face(a, 0);
+  await expect(b.locator('#prompt')).toContainText('Work the anchor');
+  await expect(a.locator('#prompt')).toContainText('Work the sail');
+  await b.keyboard.press('f'); await a.keyboard.press('f');
+  await expect.poll(async () => (await self(b)).station).toBe(3);
+  await expect.poll(async () => (await self(a)).station).toBe(2);
+  await b.keyboard.down('w'); await a.keyboard.down('w');
+  await expect.poll(async () => (await ship(a)).anchor, { timeout: 9000 }).toBeLessThan(0.1);
+  await expect.poll(async () => (await ship(b)).sail, { timeout: 9000 }).toBeGreaterThan(0.9);
+  await b.keyboard.up('w'); await a.keyboard.up('w');
+  await expect.poll(async () => (await ship(b)).speed, { timeout: 15000 }).toBeGreaterThan(3);
+
+  // Only one pair of hands at a time.
+  await send(b, { place: [0, 2.2, -0.4] }); await face(b, 0);
+  await expect(b.locator('#prompt')).toContainText('A mate has this');
+  await a.keyboard.press('f');
+  await expect.poll(async () => (await self(a)).station).toBe(0);
+  expect(faults).toEqual([]);
+});
+
+test('fall overboard, swim, and climb back aboard with 150 ms of delay', async ({ browser }) => {
+  const faults: string[] = [];
+  const p = await open(browser, 'seed=5&port=2569', faults);
+  await send(p, { place: [2.3, 2.2, 0.4] }); await face(p, Math.PI / 2);
+  await expect.poll(async () => (await self(p)).x).toBeGreaterThan(2);
+  await p.keyboard.down('w'); await p.keyboard.down('Space');
+  await expect.poll(async () => (await self(p)).frame, { timeout: 8000 }).toBe(1000);
+  await p.keyboard.up('Space'); await p.keyboard.up('w');
+  // Turn round and swim back to the ladder.
+  await face(p, -Math.PI / 2);
+  await p.keyboard.down('w');
+  await expect(p.locator('#prompt')).toContainText('Climb aboard', { timeout: 8000 });
+  await p.keyboard.up('w');
+  await p.keyboard.press('f');
+  await expect.poll(async () => { const s = await self(p); return s.frame === 0 && s.station === 0 && s.grounded; }, { timeout: 8000 }).toBe(true);
+  expect((await self(p)).y).toBeGreaterThan(2);
+  expect(faults).toEqual([]);
+});
+
+/** Watch someone on a fast ship in a full storm, on a bad connection. */
+async function stormDeck(browser: Browser, jitter: boolean) {
+  const faults: string[] = [];
+  const a = await open(browser, 'seed=5&storm=1&port=2569', faults);
+  const b = await open(browser, `room=${new URL(a.url()).searchParams.get('room')}&port=2569`, faults);
+  if (jitter) for (const p of [a, b]) await p.evaluate(() => {
+    // Hold every message for 0 to 60 ms more, in order, as an uneven connection would.
+    const c = window.__dm.net().room.connection.transport.ws, real = c.onmessage; let free = 0;
+    c.onmessage = (e: any) => { const at = Math.max(free, performance.now() + Math.random() * 60); free = at; setTimeout(() => real.call(c, e), at - performance.now()); };
+  });
+  await send(a, { sail: 1, anchor: 0, speed: 9, wheel: 0.6 });
+  await a.waitForTimeout(3000);
+  const still = await a.evaluate(async () => {
+    const d = window.__dm, n = d.net(), other = 11 + ((n.slot + 1) % 4) * 13, s0 = d.self();
+    const o0 = [n.timeline.now[other + 2], n.timeline.now[other + 4]];
+    let own = 0, mate = 0, ship = 0; const h0 = n.timeline.now[2];
+    for (let i = 0; i < 300; i++) {
+      await new Promise(requestAnimationFrame);
+      const s = d.self();
+      own = Math.max(own, Math.hypot(s.x - s0.x, s.y - s0.y, s.z - s0.z));
+      mate = Math.max(mate, Math.hypot(n.timeline.now[other + 2] - o0[0], n.timeline.now[other + 4] - o0[1]));
+      ship = Math.max(ship, Math.abs(n.timeline.now[2] - h0));
+    }
+    return { own, mate, ship };
+  });
+  // Now B paces the deck while both sides measure the smoothness of what is drawn.
+  await send(b, { place: [0.9, 2.2, -2.2] });
+  await b.waitForTimeout(600);
+  await b.evaluate(() => { window.__dm.net().correction = 0; });
+  const watch = (p: Page, mine: boolean) => p.evaluate(async (me) => {
+    const d = window.__dm, n = d.net(), at = 11 + (me ? n.slot : (n.slot + 1) % 4) * 13;
+    let px = NaN, pz = 0, worst = 0, back = 0, moved = 0, last = performance.now();
+    for (let i = 0; i < 200; i++) {
+      await new Promise(requestAnimationFrame);
+      const now = performance.now(), dt = Math.max(0.008, (now - last) / 1000); last = now;
+      const x = me ? d.self().x : n.timeline.now[at + 2], z = me ? d.self().z : n.timeline.now[at + 4];
+      if (!Number.isNaN(px)) { const s = Math.hypot(x - px, z - pz); moved += s; worst = Math.max(worst, s / dt); if (z - pz < -0.01) back++; }
+      px = x; pz = z;
+    }
+    return { worst, back, moved, correction: n.correction, ping: n.ping, delay: n.timeline.delay, starved: n.timeline.starved };
+  }, mine);
+  await face(b, 0);
+  await b.keyboard.down('w');
+  const [own, mate] = await Promise.all([watch(b, true), watch(a, false)]);
+  await b.keyboard.up('w');
+  console.log(jitter ? 'uneven' : 'steady', JSON.stringify({ still, own, mate }));
+  expect(faults).toEqual([]);
+  expect(still.ship).toBeGreaterThan(5);
+  expect(still.own).toBeLessThan(0.01);
+  expect(still.mate).toBeLessThan(0.01);
+  expect(own.ping).toBeGreaterThan(120);
+  expect(own.moved).toBeGreaterThan(3);
+  expect(own.correction).toBeLessThan(0.05);
+  expect(own.back).toBe(0);
+  expect(mate.moved).toBeGreaterThan(3);
+  expect(mate.back).toBe(0);
+}
+test('nobody slides or snaps on deck in a storm with 150 ms of steady delay', ({ browser }) => stormDeck(browser, false));
+test('nobody slides or snaps on deck in a storm with uneven delay', ({ browser }) => stormDeck(browser, true));

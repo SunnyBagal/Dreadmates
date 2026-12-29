@@ -1,0 +1,5 @@
+{
+  "name": "@dreadmates/server", "private": true, "version": "0.0.0", "type": "module",
+  "scripts": { "dev": "node --watch src/main.ts", "start": "node src/main.ts" },
+  "dependencies": { "@dreadmates/shared": "workspace:*", "@colyseus/core": "0.18.31", "@colyseus/schema": "5.0.53", "@colyseus/ws-transport": "0.18.6" }
+}

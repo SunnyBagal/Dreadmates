@@ -1,0 +1,48 @@
+import { BTN, clamp, type PlayerInput } from '@dreadmates/shared';
+
+/** Keyboard and mouse. A tap shorter than one step is remembered, so a quick press is never lost. */
+export class Controls {
+  yaw = 0;
+  pitch = -0.05;
+  active = false;
+  sensitivity = 1;
+  onKey: (code: string) => void = () => {};
+  private down = new Set<string>();
+  private tapped = 0;
+
+  constructor() {
+    addEventListener('keydown', (e) => {
+      if (e.repeat) return;
+      this.onKey(e.code);
+      if (!this.active) return;
+      if (['Space', 'Tab', 'F3'].includes(e.code) || e.code.startsWith('Arrow')) e.preventDefault();
+      this.down.add(e.code);
+      if (e.code === 'Space') this.tapped |= BTN.JUMP;
+      if (e.code === 'KeyF') this.tapped |= BTN.USE;
+    });
+    addEventListener('keyup', (e) => this.down.delete(e.code));
+    addEventListener('blur', () => this.release());
+    addEventListener('mousemove', (e) => {
+      if (!this.active || !document.pointerLockElement) return;
+      // Some browsers report one huge jump when the pointer is first captured.
+      if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
+      this.yaw -= e.movementX * 0.0022 * this.sensitivity;
+      this.pitch = clamp(this.pitch - e.movementY * 0.0022 * this.sensitivity, -1.45, 1.45);
+    });
+  }
+  release(): void { this.down.clear(); this.tapped = 0; }
+  private axis(neg: string, pos: string, neg2: string, pos2: string): number {
+    const d = this.down;
+    return (d.has(pos) || d.has(pos2) ? 1 : 0) - (d.has(neg) || d.has(neg2) ? 1 : 0);
+  }
+  fill = (i: PlayerInput): void => {
+    const on = this.active;
+    i.mx = on ? this.axis('KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight') : 0;
+    i.mz = on ? this.axis('KeyS', 'KeyW', 'ArrowDown', 'ArrowUp') : 0;
+    const full = Math.PI * 2;
+    i.yaw = ((this.yaw % full) + full) % full;
+    i.pitch = this.pitch;
+    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | this.tapped : 0;
+    this.tapped = 0;
+  };
+}
