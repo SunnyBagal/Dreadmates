@@ -1,0 +1,36 @@
+import { expect, test } from '@playwright/test';
+import { TREASURE } from '@dreadmates/shared';
+import { open } from './helpers.ts';
+
+declare const window: any;
+
+test('from the spot where you start, turning to the island offers to sail there', async ({ browser }) => {
+  const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults), prompt = p.locator('#prompt');
+  // A cannon is within reach from here. That must not hide the first thing a new player is told to look for.
+  await expect(prompt).toContainText('Man the cannon');
+  await p.evaluate((t) => { const d = window.__dm; d.controls.yaw = Math.atan2(t.x - d.pose.x, t.z - d.pose.z) - d.pose.heading; }, { x: TREASURE.x, z: TREASURE.z });
+  await expect(prompt).toContainText('Sail to Gullbone Isle');
+  await p.keyboard.press('t');
+  await expect(p.locator('#bo')).toContainText('Gullbone Isle');
+  await expect(prompt).not.toContainText('Sail to');
+  expect(faults).toEqual([]);
+});
+
+test('the longest news keeps clear of the compass and the note', async ({ browser }) => {
+  const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults);
+  await p.evaluate(() => { document.getElementById('stats')!.hidden = true; });
+  for (const [width, height] of [[1024, 640], [1280, 720], [1512, 860], [1920, 1200]]) {
+    await p.setViewportSize({ width, height });
+    const over = await p.evaluate(() => {
+      const e = document.getElementById('news')!, was = e.textContent, r = document.createRange(), hit: string[] = [];
+      e.textContent = 'Widowmaw. The charts say nothing of it, and sailors will not speak of it.';
+      r.selectNodeContents(e);
+      const task = document.getElementById('task')!, hidden = task.hidden; task.hidden = false;
+      for (const id of ['compass', 'task']) { const b = document.getElementById(id)!.getBoundingClientRect(); for (const a of r.getClientRects()) if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) hit.push(id); }
+      task.hidden = hidden; e.textContent = was;
+      return hit;
+    });
+    expect(over, `${width} by ${height}`).toEqual([]);
+  }
+  expect(faults).toEqual([]);
+});
