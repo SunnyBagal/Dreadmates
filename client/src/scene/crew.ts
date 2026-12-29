@@ -21,11 +21,12 @@ const LOOKS: Look[] = [
   { skin: 0xc9956e, coat: 0x2b2430, trim: 0x8f1f1c, legs: 0x241c1c, hair: 0x15100f, belly: 1.05 }, // The raiders' captain
   { skin: 0x9a6a4a, coat: 0x6e2a26, trim: 0x2a2220, legs: 0x2e2826, hair: 0x201612, belly: 1.1 }, // A raider gunner
   { skin: 0xb9794f, coat: 0x2f5f8a, trim: 0xe9d3a4, legs: 0x3b3026, hair: 0xd8d2c4, belly: 1.12 }, // Bo, the helmsman
+  { skin: 0xa8653f, coat: 0x6b3f7a, trim: 0xf0c35a, legs: 0x3a2b3f, hair: 0xf0e8da, belly: 1.35 }, // The trader of Penny Cay
 ];
 
-/** Slots 0 to 3 are the crew. 4 and 5 are raiders, who borrow the wide hat and the scarf. 6 is Bo, in goggles. */
+/** Slots 0 to 3 are the crew. 4 and 5 are raiders, who borrow the wide hat and the scarf. 6 is Bo, in goggles, and 7 the trader. */
 function model(who: number): THREE.BufferGeometry {
-  const L = LOOKS[who % LOOKS.length], b = new Builder(), slot = [0, 1, 2, 3, 0, 2, 1][who];
+  const L = LOOKS[who % LOOKS.length], b = new Builder(), slot = [0, 1, 2, 3, 0, 2, 1, 3][who];
   const w = L.belly;
   // Legs and boots.
   for (const s of [1, -1]) {
@@ -79,11 +80,13 @@ function model(who: number): THREE.BufferGeometry {
   return b.build(true);
 }
 
-export interface CrewView { frame: number; speed: number; forward: number; station: number; grounded: boolean; ctl: number; pitch: number; time: number; y: number }
+export interface CrewView { frame: number; speed: number; forward: number; station: number; grounded: boolean; ctl: number; pitch: number; time: number; y: number; /** What the hands are busy with, and carrying. */ busy: number; load: number }
 
 export class CrewMesh {
   readonly group = new THREE.Group();
   readonly mesh: THREE.SkinnedMesh;
+  /** Moves with the right hand. */
+  readonly hand = new THREE.Group();
   private bones: THREE.Bone[];
   private rot = new Float32Array(33);
   private want = new Float32Array(33);
@@ -109,6 +112,7 @@ export class CrewMesh {
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
     this.group.add(this.mesh);
+    this.bones[B.handR].add(this.hand);
   }
 
   soak(on: boolean): void { this.mesh.material = (on ? CrewMesh.wet : CrewMesh.dry)!; }
@@ -160,6 +164,19 @@ export class CrewMesh {
       set(B.handL, -0.25 - walk * 0.5); set(B.handR, -0.25 - walk * 0.5);
       set(B.torso, 0.03 + walk * 0.12 + breathe * 0.015, -s * 0.12 * walk, s * 0.04 * walk);
       bob = Math.abs(c) * 0.05 * walk;
+    }
+    if (v.busy === 1 && v.station === STATION.NONE) {
+      // Digging: bend to it, drive the blade in, and throw the sand over a shoulder.
+      const k = Math.sin(t * 5.2), up = Math.max(0, k);
+      set(B.torso, 0.62 - up * 0.45, up * 0.5); set(B.head, -0.3); set(B.armL, -1.15 - up * 0.5, 0, -0.35); set(B.armR, -0.75 - up * 0.7, 0, 0.3); set(B.handL, -0.5); set(B.handR, -0.6 - up * 0.3);
+      set(B.legL, -0.45); set(B.footL, 0.6); set(B.legR, 0.3); set(B.footR, 0.3); bob = -0.08;
+    } else if (v.busy === 2) { const k = Math.sin(t * 6); set(B.armL, -1.5 + k * 0.6, -0.1); set(B.armR, -1.5 - k * 0.6, 0.1); set(B.handL, -0.6); set(B.handR, -0.6); }
+    else if (v.busy === 3) { set(B.armR, -1.25, 0.55, 0.25); set(B.handR, -1.65 + Math.sin(t * 13) * 0.12); w[B.head * 3] += 0.08; }
+    else if (v.busy === 4) set(B.armR, -2.5, 0, 0.35 + Math.sin(t * 5.5) * 0.35);
+    else if (v.load && v.station === STATION.NONE) {
+      // Both arms under it, leaning back against the weight.
+      const swim = v.frame === FRAME.WATER; set(B.armL, swim ? -1.6 : -0.95, 0, -0.12); set(B.armR, swim ? -1.6 : -0.95, 0, 0.12); set(B.handL, -0.75); set(B.handR, -0.75);
+      if (!swim) w[B.torso * 3] -= v.load === 1 ? 0.2 : 0.12;
     }
     if (v.frame !== FRAME.WATER) w[B.head * 3] += -v.pitch * 0.65;
     const k = 1 - Math.exp(-dt * 16);
