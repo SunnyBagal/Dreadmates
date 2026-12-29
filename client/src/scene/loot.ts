@@ -38,6 +38,26 @@ function chest(wood: Builder, metal: Builder): void {
   }
   metal.color(0xd3352c); metal.ball([0.2, H + 0.06, 0.13], 0.045, 0.04, 0.045, 6, 4); metal.color(0x2f9f8f); metal.ball([-0.17, H + 0.07, 0.15], 0.04, 0.035, 0.04, 6, 4);
 }
+/** The hoard: an iron-bound sea chest, burst open by what is in it, with a crown on top. Half as big again as an ordinary one. */
+function hoard(wood: Builder, metal: Builder): void {
+  const W = 1.3, D = 0.86, H = 0.52, r = rng(31);
+  for (const s of [1, -1]) for (let i = 0; i < 3; i++) { wood.color(0x4a2c26, 0.9 + (i % 2) * 0.25); wood.boxAt(W, H / 3 - 0.01, 0.06, 0, 0.04 + (i + 0.5) * H / 3, s * (D / 2 - 0.03), 0, 0.012); wood.boxAt(0.06, H / 3 - 0.01, D - 0.12, s * (W / 2 - 0.03), 0.04 + (i + 0.5) * H / 3, 0, 0, 0.012); }
+  // Lid thrown back.
+  const lid = new THREE.Matrix4().makeRotationX(-1.25).setPosition(0, H + 0.1, -D / 2 - 0.02);
+  for (let i = 0; i < 4; i++) { wood.color(0x573229, 0.9 + (i % 2) * 0.2); wood.box(W, 0.06, D / 4 - 0.01, new THREE.Matrix4().makeTranslation(0, 0.05 * Math.sin((i + 0.5) / 4 * Math.PI), (i + 0.5) * D / 4).premultiply(lid), 0.012); }
+  metal.color(0x2f3138);
+  for (const x of [-0.46, 0, 0.46]) { for (const s of [1, -1]) metal.boxAt(0.09, H + 0.03, 0.025, x, H / 2 + 0.03, s * (D / 2 + 0.008)); metal.box(0.09, 0.03, D, new THREE.Matrix4().makeTranslation(x, 0.09, D / 2).premultiply(lid), 0.004); }
+  for (const s of [1, -1]) for (const x of [1, -1]) metal.boxAt(0.1, H + 0.04, 0.1, x * (W / 2 - 0.03), H / 2 + 0.02, s * (D / 2 - 0.03));
+  metal.color(0xe8a72e); metal.ball([0, H - 0.08, 0.03], W / 2 - 0.08, 0.34, D / 2 - 0.08, 12, 5, 0, 0.5);
+  for (let i = 0; i < 60; i++) {
+    const spill = i > 46, g = r() * 6.28, k = Math.sqrt(r()), x = spill ? (r() - 0.5) * 1.5 : Math.cos(g) * k * (W / 2 - 0.1), z = spill ? D / 2 + 0.08 + r() * 0.35 : Math.sin(g) * k * (D / 2 - 0.1), y = spill ? 0.02 + r() * 0.02 : H - 0.06 + 0.34 * Math.sqrt(Math.max(0, 1 - k * k)), a: [number, number, number] = [(r() - 0.5) * (spill ? 0.3 : 1.1), 1, (r() - 0.5) * (spill ? 0.3 : 1.1)];
+    metal.color(r() < 0.5 ? 0xffc94d : 0xf0b035, 0.9 + r() * 0.35); metal.disc([x, y, z], a, 0, 0.055, 7);
+  }
+  for (const [x, y, z, c] of [[0.36, H + 0.14, 0.2, 0xd3352c], [-0.4, H + 0.12, 0.16, 0x2f9f8f], [-0.12, H + 0.21, 0.3, 0x7a3fc0], [0.5, H + 0.04, -0.05, 0x2f9f8f]]) { metal.color(c); metal.ball([x, y, z], 0.07, 0.06, 0.07, 6, 4); }
+  // The crown.
+  metal.color(0xffd257); metal.bar([0.04, H + 0.25, 0], [0.05, H + 0.35, 0.01], 0.19, 0.2, 10, false);
+  for (let i = 0; i < 7; i++) { const g = i / 7 * 6.283, c = Math.cos(g) * 0.195, s = Math.sin(g) * 0.195; metal.color(0xffd257); metal.bar([0.05 + c, H + 0.34, 0.01 + s], [0.05 + c * 1.12, H + 0.49, 0.01 + s * 1.12], 0.045, 0.006, 4); if (i % 2) { metal.color(0xd3352c); metal.ball([0.05 + c * 1.04, H + 0.31, 0.01 + s * 1.04], 0.032, 0.032, 0.032, 5, 3); } }
+}
 function crate(b: Builder): void {
   const s = 0.62;
   for (const [ax, sg] of [[0, 1], [0, -1], [1, 1], [1, -1]] as const) for (let i = 0; i < 4; i++) {
@@ -85,9 +105,9 @@ export class LootView {
       this.group.add(o);
       return o;
     };
-    const cw = new Builder(), cm = new Builder(), cr = new Builder(), bk = new Builder();
-    chest(cw, cm); crate(cr); basket(bk);
-    this.kinds = [{ kind: LOOT.CHEST, meshes: [many(cw, wood, 1), many(cm, metal, 1)], n: 0 }, { kind: LOOT.CRATE, meshes: [many(cr, wood, LOOT_SLOTS)], n: 0 }, { kind: LOOT.FRUIT, meshes: [many(bk, soft, LOOT_SLOTS)], n: 0 }];
+    const cw = new Builder(), cm = new Builder(), cr = new Builder(), bk = new Builder(), hw = new Builder(), hm = new Builder();
+    chest(cw, cm); hoard(hw, hm); crate(cr); basket(bk);
+    this.kinds = [{ kind: LOOT.CHEST, meshes: [many(cw, wood, 1), many(cm, metal, 1)], n: 0 }, { kind: LOOT.HOARD, meshes: [many(hw, wood, 1), many(hm, metal, 1)], n: 0 }, { kind: LOOT.CRATE, meshes: [many(cr, wood, LOOT_SLOTS)], n: 0 }, { kind: LOOT.FRUIT, meshes: [many(bk, soft, LOOT_SLOTS)], n: 0 }];
 
     // X marks the spot: two strokes of red paint that follow the ground.
     const g = new THREE.PlaneGeometry(1, 1, 12, 5);
@@ -147,7 +167,7 @@ export class LootView {
         const h = holders[a.by - 1];
         // Held low and well forward in your own hands, so you see where you are going.
         const near = h.mine && close;
-        lift.set(0, near ? 0.36 : 0.62, near ? 1.02 : a.kind === LOOT.CHEST ? 0.56 : 0.5).applyQuaternion(h.group.quaternion);
+        lift.set(0, near ? 0.36 : 0.62, near ? 1.02 : a.kind === LOOT.CHEST || a.kind === LOOT.HOARD ? 0.56 : 0.5).applyQuaternion(h.group.quaternion);
         m.compose(at.copy(h.group.position).add(lift), h.group.quaternion, size.setScalar(1));
       } else if (a.frame === FRAME.SHIP) { m.compose(at.set(a.x, a.y, a.z), q.setFromEuler(e.set(0, a.yaw, 0)), size.setScalar(1)); m.premultiply(ship); }
       else if (a.frame === FRAME.LAND) {
