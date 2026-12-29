@@ -361,7 +361,7 @@ function placeCamera(dt: number): void {
     camera.position.set(pose.x + Math.sin(g) * r, 0, pose.z + Math.cos(g) * r);
     camera.position.y = Math.max(2 + long * 0.14, sea.height(camera.position.x, camera.position.z) + 2.5);
     // Aim left of the ship, leaving room for the menu.
-    camera.lookAt(pose.x + Math.cos(g) * -r / 3, pose.y + def.mast.top * 0.36, pose.z + Math.sin(g) * r / 3);
+    camera.lookAt(pose.x + Math.cos(g) * -r / 2.3, pose.y + def.mast.top * 0.36, pose.z + Math.sin(g) * r / 2.3);
     return;
   }
   // Your feet always ride the ship. The setting decides how much of its tilt your view follows.
@@ -625,7 +625,7 @@ if (testing) {
   Object.assign(window, {
     __dm: {
       ready: () => !!net && !board.disabled,
-      net: () => net, draw: () => renderer.render(scene, camera), parts: () => ({ sky, ocean: ocean.mesh, ship: ship.group, enemy: fight.ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group }), def: () => def, stats, controls, renderer, fight: () => fight, sea, pose, memory, handy: () => reachable,
+      net: () => net, draw: () => renderer.render(scene, camera), parts: () => ({ sky, ocean: ocean.mesh, ship: ship.group, enemy: fight.ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group }), def: () => def, stats, controls, renderer, fight: () => fight, hud, sea, pose, memory, handy: () => reachable,
       invite: inviteLink, crew,
       loadMs: () => loadMs,
       board: () => setMode('playing'), pause: () => setMode('paused'),
