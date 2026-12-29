@@ -121,6 +121,17 @@ describe.each(SHIPS)('player step: $name', (D) => {
     for (let i = 0; i < 220; i++) stepPlayer(D, p, input({ mz: p.z < o.z1 + 0.4 ? 1 : 0 }), DT);
     expect(p.y).toBeCloseTo(D.deck, 5);
   });
+  it('stops cleanly at the bow, without stepping past the line and being pulled back', () => {
+    for (const x of [-0.6, -0.3, 0, 0.3, 0.6]) {
+      const p = player({ y: D.deck, x, z: D.bow - 1.8 });
+      for (let i = 0; i < 120; i++) {
+        const z = p.z;
+        stepPlayer(D, p, input({ mz: 1 }), DT);
+        expect(p.z).toBeGreaterThanOrEqual(z);
+      }
+      expect(p.z).toBeCloseTo(D.bow - 0.9, 5);
+    }
+  });
   it('climbs the mast to the crow\'s nest, stays in it, and climbs down', () => {
     const at = D.stations.find((s) => s.id === STATION.CLIMB_MAST)!, p = player({ x: at.x, y: D.deck, z: at.z, station: at.id });
     for (let i = 0; i < 20; i++) stepPlayer(D, p, input(), DT);

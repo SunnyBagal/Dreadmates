@@ -165,10 +165,10 @@ function collide(d: ShipDef, p: PlayerState): void {
   if (p.y < railTop(d, p.z) - 0.1 && p.z > d.stern - 0.4) p.z = Math.max(p.z, d.stern + 0.55);
   if (p.y >= railTop(d, p.z) - 0.1 || p.z >= d.bow) return;
   if (a < w) {
-    const lim = Math.max(0, w - 0.5);
+    // Close to the stem the deck runs out. Always stop on the same line, or you step over it and get pulled back.
+    if (p.z > d.bow - 0.9) { p.z = d.bow - 0.9; p.vz = Math.min(0, p.vz); }
+    const lim = Math.max(0, hullHalfWidth(d, p.z) - 0.5);
     if (a > lim) p.x = Math.sign(p.x) * lim;
-    // Close to the stem the deck runs out, so stop there instead of squeezing through.
-    if (w < 0.75) p.z = Math.min(p.z, d.bow - 0.9);
   } else if (a < w + r) p.x = Math.sign(p.x) * (w + r);
 }
 
