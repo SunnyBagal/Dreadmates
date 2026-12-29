@@ -1,0 +1,144 @@
+import { BTN, FRAME, ITEM, clamp } from './constants.ts';
+import { inHull, inRock } from './combat.ts';
+import { ISLANDS } from './islands.ts';
+import type { PlayerInput, PlayerState } from './player.ts';
+import { worldToShip, type Pose, type Vec3 } from './sailing.ts';
+import { STATION, type ShipDef } from './ship.ts';
+
+/** Times are in steps of a sixtieth, whole numbers, so both ends always agree on which step a gun was ready. */
+export interface Gun { holds: number; again: number; load: number; range: number; damage: number; push: number; /** How near a ball need pass. */ ball: number }
+export const PISTOL: Gun = { holds: 2, again: 16, load: 75, range: 45, damage: 45, push: 2.5, ball: 0.16 };
+export const RIFLE: Gun = { holds: 1, again: 24, load: 160, range: 120, damage: 95, push: 4, ball: 0.12 };
+/** One swing: steps between swings, how far it reaches, how wide each of its three passes is, and how far to each side they go. */
+export const SWORD = { again: 24, reach: 2.5, wide: 0.75, sweep: 0.6, damage: 35, push: 5 } as const;
+/** Steps to bring another weapon up. */
+export const DRAW = 10;
+/** Height of the eyes, where every shot begins. */
+export const EYE = 1.54;
+
+/** What a player's weapons are doing. Part of their predicted state, so your own hand answers at once and always agrees with the server. */
+export interface Arms {
+  /** One of ITEM. */
+  item: number;
+  /** Balls loaded in each gun. */
+  pistol: number; rifle: number;
+  /** Steps before the hand is free again. */
+  wait: number;
+  /** Steps into loading the next ball, or 0. */
+  charge: number;
+  /** Counts every shot and swing, round and round from 0 to 255. A change is a blow struck. */
+  blows: number;
+}
+export const freshArms = (): Arms => ({ item: ITEM.HANDS, pistol: PISTOL.holds, rifle: RIFLE.holds, wait: 0, charge: 0, blows: 0 });
+export const gunOf = (item: number): Gun | undefined => (item === ITEM.PISTOL ? PISTOL : item === ITEM.RIFLE ? RIFLE : undefined);
+export const loaded = (a: Partial<Arms>, item: number): number => (item === ITEM.PISTOL ? a.pistol : item === ITEM.RIFLE ? a.rifle : 0) ?? 0;
+
+/** What is really in their hand. Full arms, a station, a climb or a swim all leave it empty. */
+export const wields = (p: PlayerState): number =>
+  p.station === STATION.NONE && !p.load && p.frame !== FRAME.WATER ? p.item ?? ITEM.HANDS : ITEM.HANDS;
+
+/** One step of whatever is in hand. `pressed` holds the buttons that went down this step. */
+export function stepArms(p: PlayerState, i: PlayerInput, pressed: number): void {
+  if (p.item === undefined) return;
+  const a = p as PlayerState & Arms, want = clamp(i.item ?? ITEM.HANDS, ITEM.HANDS, ITEM.RIFLE);
+  if (want !== a.item) { a.item = want; a.charge = 0; a.wait = Math.max(a.wait, DRAW); }
+  if (a.wait > 0) a.wait--;
+  const item = wields(p), gun = gunOf(item);
+  if (item === ITEM.SWORD && i.buttons & BTN.FIRE && a.wait === 0) { a.wait = SWORD.again; a.blows = (a.blows + 1) & 255; }
+  if (!gun) { a.charge = 0; return; }
+  const full = item === ITEM.PISTOL ? 'pistol' : 'rifle';
+  if (pressed & BTN.FIRE && a.wait === 0 && a[full] > 0) {
+    // A pistol with one ball in it still fires while you are loading the other.
+    a[full]--; a.charge = 0; a.wait = gun.again; a.blows = (a.blows + 1) & 255;
+    return;
+  }
+  if (a.charge > 0) {
+    // Asked for while the gun was still kicking, or being drawn: it starts as soon as the hand is free.
+    if (a.wait === 0 && ++a.charge > gun.load) { a[full]++; a.charge = a[full] < gun.holds ? 1 : 0; }
+  } else if ((pressed & BTN.LOAD && a[full] < gun.holds) || (pressed & BTN.FIRE && a[full] === 0)) a.charge = 1;
+}
+
+/** The way someone aims, from the two angles sent with their input. */
+export function aimAt(yaw: number, pitch: number, out: Vec3): Vec3 {
+  const c = Math.cos(pitch);
+  out.x = Math.sin(yaw) * c; out.y = Math.sin(pitch); out.z = Math.cos(yaw) * c;
+  return out;
+}
+
+export type Struck = 'none' | 'sea' | 'ground' | 'wood';
+/** Something of timber a ball can bury itself in. */
+export interface Timber { def: ShipDef; pose: Pose }
+const at: Vec3 = { x: 0, y: 0, z: 0 }, l: Vec3 = { x: 0, y: 0, z: 0 };
+/** How far along a line the first wall or roof ashore is, or Infinity. They are thinner than a ball's step, so this is worked out exactly. */
+function wallAhead(from: Vec3, dir: Vec3, range: number): number {
+  let near = Infinity;
+  for (const isle of ISLANDS) {
+    if (Math.hypot(isle.x - from.x, isle.z - from.z) > isle.r + range) continue;
+    for (const set of [isle.walls, isle.roofs]) for (const b of set) {
+      let s0 = 0, s1 = range;
+      for (const [o, v, lo, hi] of [[from.x, dir.x, b.x0, b.x1], [from.y, dir.y, b.bot, b.top], [from.z, dir.z, b.z0, b.z1]]) {
+        if (Math.abs(v) < 1e-9) { if (o <= lo || o >= hi) s1 = -1; continue; }
+        const p = (lo - o) / v, q = (hi - o) / v;
+        s0 = Math.max(s0, Math.min(p, q)); s1 = Math.min(s1, Math.max(p, q));
+      }
+      if (s0 <= s1) near = Math.min(near, s0);
+    }
+  }
+  return near;
+}
+
+/**
+ * Follow a ball in a straight line until it meets the sea, land or a ship, or runs out of range. `end` is where it stopped.
+ * A ship you begin inside, as in the hold, stops it at once.
+ */
+export function flyBall(from: Vec3, dir: Vec3, range: number, sea: (x: number, z: number) => number, ships: readonly Timber[], end: Vec3): Struck {
+  const wall = wallAhead(from, dir, range), reach = Math.min(range, wall);
+  let k: Struck = 'none', far = 0;
+  const hit = (d: number): Struck => {
+    at.x = from.x + dir.x * d; at.y = from.y + dir.y * d; at.z = from.z + dir.z * d;
+    for (const s of ships) {
+      if (Math.abs(at.x - s.pose.x) > 20 || Math.abs(at.z - s.pose.z) > 20) continue;
+      worldToShip(s.pose, at.x, at.y, at.z, l);
+      if (inHull(s.def, l.x, l.y, l.z)) return 'wood';
+    }
+    if (inRock(at)) return 'ground';
+    return at.y < sea(at.x, at.z) ? 'sea' : 'none';
+  };
+  for (; far < reach && k === 'none'; ) { far = Math.min(reach, far + 0.4); k = hit(far); }
+  // Close in on the surface, so splinters and splashes sit where they should.
+  if (k !== 'none') for (let lo = Math.max(0, far - 0.4), n = 0; n < 5; n++) { const mid = (lo + far) / 2, m = hit(mid); if (m === 'none') lo = mid; else { far = mid; k = m; } }
+  if (k === 'none' && wall < range) k = 'wood';
+  end.x = from.x + dir.x * far; end.y = from.y + dir.y * far; end.z = from.z + dir.z * far;
+  return k;
+}
+
+/** Does the line from `a` to `b` pass within `r` of an upright post at (x, z) from `y0` to `y1`? How far along, 0 to 1, or -1. */
+export function passes(a: Vec3, b: Vec3, x: number, z: number, y0: number, y1: number, r: number): number {
+  const dx = b.x - a.x, dz = b.z - a.z, fx = a.x - x, fz = a.z - z, A = dx * dx + dz * dz, B = fx * dx + fz * dz, C = fx * fx + fz * fz - r * r;
+  // The stretch of the line that is inside the post's circle.
+  let s0 = 0, s1 = 1;
+  if (A < 1e-9) { if (C > 0) return -1; }
+  else {
+    const D = B * B - A * C;
+    if (D < 0) return -1;
+    const q = Math.sqrt(D);
+    s0 = Math.max(0, (-B - q) / A); s1 = Math.min(1, (-B + q) / A);
+    if (s0 > s1) return -1;
+  }
+  // And of that, the stretch between its foot and its head.
+  const dy = b.y - a.y, lo = y0 - r, hi = y1 + r;
+  if (Math.abs(dy) < 1e-9) return a.y >= lo && a.y <= hi ? s0 : -1;
+  const t0 = (lo - a.y) / dy, t1 = (hi - a.y) / dy;
+  s0 = Math.max(s0, Math.min(t0, t1)); s1 = Math.min(s1, Math.max(t0, t1));
+  return s0 <= s1 ? s0 : -1;
+}
+
+/** Raiders on foot: how tough, how often each musket speaks (seconds, and how much that varies), how long he takes aim, how far he will try, how badly he shoots, and what it costs you. */
+export const RAIDERS = { health: 60, every: 5.5, vary: 4, aim: 1, range: 48, spread: 0.045, damage: 8, walk: 2.4, girth: 0.42, tall: 1.6 } as const;
+/** Where they stand on her deck: the captain at his wheel, and two who cross to whichever side you are on. */
+export const RAIDER_POSTS = (d: ShipDef): { x: number; y: number; z: number; crosses: boolean }[] => {
+  const helm = d.stations[0];
+  return [{ x: helm.x, y: helm.y, z: helm.z, crosses: false }, { x: 1.35, y: d.deck, z: -2.35, crosses: true }, { x: 1.05, y: d.deck, z: 4.25, crosses: true }];
+};
+/** The synced byte about them: a bit for each still standing, one for which side they are on, and one each while they take aim. */
+export const MEN = { all: 7, port: 8, aim: 16 } as const;

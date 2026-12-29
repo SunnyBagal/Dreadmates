@@ -111,3 +111,4 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #pause [type="reset"] { margin-top: auto; align-self: flex-start; }
 .panel h3 { margin: 0 0 -1cqh; font: 800 1.35em/1.1 var(--carved); color: var(--sun); }
 .panel dl { display: grid; grid-template-columns: 6.5em 1fr; gap: 1.1cqh 14px; margin: 0; } .panel dd { margin: 0; font-weight: 500; }
+#dot.hit { width: 17px; height: 17px; margin: -8.5px; border-radius: 0; box-shadow: none; background: linear-gradient(45deg, transparent 45%, #fff 45% 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, #fff 45% 55%, transparent 55%); }

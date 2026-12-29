@@ -3,8 +3,9 @@ import { STATION, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth, mastLad
 import { islandAt, landFloor, groundHeight } from './islands.ts';
 import { ROCKS } from './sailing.ts';
 import { layOf, traverseOf } from './combat.ts';
+import { stepArms, type Arms } from './weapons.ts';
 
-export interface PlayerState {
+export interface PlayerState extends Partial<Arms> {
   frame: number;
   /** Feet. On the ship: ship-local. In the water: world x and z, with y measured from the wave surface. Ashore: world, with y from the resting sea. */
   x: number; y: number; z: number;
@@ -21,7 +22,15 @@ export interface PlayerState {
   /** Where they are looking, relative to the frame they are in. */
   yaw: number; pitch: number;
 }
-export interface PlayerInput { mx: number; mz: number; yaw: number; pitch: number; buttons: number }
+export interface PlayerInput {
+  mx: number; mz: number; yaw: number; pitch: number; buttons: number;
+  /** What they want in hand, one of ITEM. */
+  item?: number;
+  /** The way their crosshair points in the world, whatever their view does about the ship's tilt. */
+  aimYaw?: number; aimPitch?: number;
+  /** The moment they were looking at, in sixtieths of a second, wrapped at 65536. A shot is judged against that moment. */
+  seen?: number;
+}
 
 export const PLAYER = {
   height: 1.7, radius: 0.3, step: 0.45, walk: 4.6, jump: 6.4, swim: 3.4,
@@ -33,7 +42,7 @@ const WHEEL_RATE = 1.9, SPRING_RATE = 2.6, SAIL_RATE = 0.42, TRIM_RATE = 0.7, HA
 
 /** What can be in someone's arms, and how much of their speed it leaves them. */
 export const LOAD = { NONE: 0, CHEST: 1, CRATE: 2, /** Goods to sell. */ BARREL: 4, /** Gunpowder: worth a lot, and it goes up. */ POWDER: 5, /** The bailing bucket, empty and full. Never sold. */ BUCKET: 6, BUCKET_FULL: 7, /** A small chest. */ COFFER: 8, /** The guarded hoard of the black island. */ HOARD: 9 } as const;
-const PACE: Record<number, number> = { [LOAD.CHEST]: 0.6, [LOAD.HOARD]: 0.6, [LOAD.CRATE]: 0.78 };
+const PACE: Record<number, number> = { [LOAD.CHEST]: 0.9, [LOAD.CRATE]: 0.9, [LOAD.BARREL]: 0.9, [LOAD.POWDER]: 0.9, [LOAD.COFFER]: 0.95, [LOAD.HOARD]: 0.75, [LOAD.BUCKET_FULL]: 0.95 };
 const ease = (p: PlayerState): number => PACE[p.load] ?? 1;
 
 export const isClimbing = (station: number): boolean => station >= STATION.CLIMB_PORT;
@@ -50,12 +59,17 @@ export function stepPlayer(d: ShipDef, p: PlayerState, i: PlayerInput, dt: numbe
   p.held = i.buttons;
   p.yaw = i.yaw;
   p.pitch = i.pitch;
+  stepArms(p, i, pressed);
   if (p.frame === FRAME.WATER) return stepSwimmer(p, i, pressed, dt);
   if (p.frame === FRAME.LAND) return stepLand(p, p.station === STATION.DOWN ? limp(i) : i, dt);
   if (p.station === STATION.DOWN) return stepDeck(d, p, limp(i), dt);
   if (p.station === STATION.CLIMB_MAST) {
     if (pressed & (BTN.USE | BTN.JUMP)) p.station = STATION.NONE;
     else return stepMast(d, p, i, dt);
+  }
+  if (p.station === STATION.CLIMB_HULL) {
+    if (i.mz < 0 && !(i.buttons & BTN.JUMP) && p.y < railTop(d, p.z)) p.station = STATION.NONE;
+    else return stepHull(d, p, dt);
   }
   if (isClimbing(p.station)) return stepClimb(d, p, dt);
   if (p.station !== STATION.NONE) {
@@ -115,6 +129,46 @@ function stepClimb(d: ShipDef, p: PlayerState, dt: number): void {
   }
   p.x -= l.side * 3.4 * dt;
   if (Math.abs(p.x) <= hullHalfWidth(d, l.z) - 0.75) p.station = STATION.NONE;
+}
+
+/** Going up the side: metres a second up, sideways to find a handhold, and in over the rail. Together under 10 cm a step. */
+const HULL = { up: 4.8, along: 3, over: 4.8, off: 0.32, grab: 0.8 } as const;
+/** The nearest spot on deck to someone outside, a pace in from the rail. */
+export function aboardAt(d: ShipDef, x: number, z: number, out: { x: number; z: number }): { x: number; z: number } {
+  out.z = clamp(z, d.stern + 0.7, d.bow - 1);
+  const w = Math.max(0, hullHalfWidth(d, out.z) - 0.6);
+  out.x = clamp(x, -w, w);
+  return out;
+}
+const spot = { x: 0, z: 0 };
+/**
+ * Has a swimmer here, in the ship's own space, got hold of the hull? They need only touch it and want to go up:
+ * swim at it (`dx`, `dz` is where they are heading), or hold `jump` without swimming away.
+ */
+export function grabsHull(d: ShipDef, p: { x: number; y: number; z: number }, dx: number, dz: number, jump: boolean): boolean {
+  if (p.y < d.keel - 1.5 || p.y > railTop(d, p.z)) return false;
+  const z = clamp(p.z, d.stern + 0.01, d.bow - 0.01), far = Math.hypot(Math.max(0, Math.abs(p.x) - hullHalfWidth(d, z)), p.z - z);
+  if (far > HULL.grab) return false;
+  aboardAt(d, p.x, p.z, spot);
+  const to = dx * (spot.x - p.x) + dz * (spot.z - p.z);
+  return to > 0.2 * Math.hypot(spot.x - p.x, spot.z - p.z) || (jump && to >= 0);
+}
+/** Straight up the side from wherever you took hold, over the rail, and down onto the deck. */
+function stepHull(d: ShipDef, p: PlayerState, dt: number): void {
+  const over = railTop(d, p.z) + 0.05, side = p.x < 0 ? -1 : 1;
+  p.vx = p.vy = p.vz = 0;
+  p.grounded = false;
+  if (p.y < over) {
+    if (p.z < d.stern) p.z = approach(p.z, d.stern - HULL.off, HULL.along * dt);
+    else if (p.z < d.bow) p.x = approach(p.x, side * (hullHalfWidth(d, p.z) + HULL.off), HULL.along * dt);
+    p.y = Math.min(over, p.y + HULL.up * dt);
+    return;
+  }
+  aboardAt(d, p.x, p.z, spot);
+  const dx = spot.x - p.x, dz = spot.z - p.z, far = Math.hypot(dx, dz), by = HULL.over * dt;
+  if (far > by) { p.x += (dx / far) * by; p.z += (dz / far) * by; return; }
+  p.x = spot.x; p.z = spot.z;
+  p.station = STATION.NONE;
 }
 
 /** Walk direction from the view angle. The view looks along (sin yaw, cos yaw), and +x is to the left. */
@@ -177,6 +231,15 @@ function collide(d: ShipDef, p: PlayerState, x: number, z: number): void {
   if (!out) for (const s of d.solids) {
     if (p.x <= s.x0 - r || p.x >= s.x1 + r || p.z <= s.z0 - r || p.z >= s.z1 + r) continue;
     if (p.y + PLAYER.height <= s.bot || p.y >= solidTop(s, p.z) - PLAYER.step) continue;
+    // Corners are round, so you slide off them instead of catching.
+    const cx = p.x - clamp(p.x, s.x0, s.x1), cz = p.z - clamp(p.z, s.z0, s.z1);
+    if (cx !== 0 && cz !== 0) {
+      const far = Math.hypot(cx, cz), nx = cx / far, nz = cz / far, into = p.vx * nx + p.vz * nz, by = Math.min(r - far, EASE);
+      if (by <= 0) continue;
+      p.x += nx * by; p.z += nz * by;
+      if (into < 0) { p.vx -= nx * into; p.vz -= nz * into; }
+      continue;
+    }
     const l = p.x - (s.x0 - r), rt = s.x1 + r - p.x, b = p.z - (s.z0 - r), f = s.z1 + r - p.z;
     const min = Math.min(l, rt, b, f), by = Math.min(min, EASE);
     if (min === l) { p.x -= by; p.vx = Math.min(0, p.vx); }

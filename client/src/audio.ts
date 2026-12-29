@@ -47,6 +47,25 @@ export class Audio {
     this.tone(1.1 * v, 118, 30, 0.62, late);
     this.hiss(0.75 * v, 900 * dull + 160, 55, 1.5, late + 0.02);
   }
+  /** A flintlock: the snap of the lock, then the charge. The rifle is deeper and rolls away longer. */
+  shot(far: number, big: boolean): void {
+    const v = this.near(far, 30); if (v < 0.01) return;
+    const late = Math.min(0.5, far / 340), dull = 1 / (1 + far / 60);
+    this.hiss(0.3 * v * dull, 7000, 3000, 0.03, late, 'highpass');
+    this.hiss(0.85 * v * dull, big ? 4600 : 6200, big ? 260 : 420, big ? 0.17 : 0.11, late + 0.012);
+    this.tone((big ? 0.75 : 0.5) * v, big ? 170 : 230, big ? 44 : 70, big ? 0.24 : 0.14, late + 0.012);
+    this.hiss((big ? 0.4 : 0.22) * v, 1100 * dull + 200, 90, big ? 0.9 : 0.5, late + 0.03);
+  }
+  swish(): void { if (!this.near(0, 1)) return; this.hiss(0.26, 900, 3200, 0.16, 0, 'bandpass'); }
+  /** A blade or a ball striking home. */
+  smack(far: number): void { const v = this.near(far, 14); if (v < 0.03) return; this.hiss(0.45 * v, 2100, 300, 0.09); this.tone(0.4 * v, 190, 70, 0.12, 0, 'triangle'); }
+  /** Loading: a pour, a push of the rod, and the lock drawn back. `part` is 0, 1 or 2. */
+  ram(part: number): void {
+    if (!this.near(0, 1)) return;
+    if (part === 0) this.hiss(0.1, 5200, 2600, 0.22, 0, 'bandpass');
+    else if (part === 1) { this.hiss(0.16, 1500, 700, 0.13, 0, 'bandpass'); this.tone(0.1, 320, 220, 0.06, 0.12, 'triangle'); }
+    else for (const w of [0, 0.07]) { this.tone(0.13, 1900, 1200, 0.025, w, 'square'); this.hiss(0.16, 4200, 1800, 0.03, w); }
+  }
   splash(far: number): void {
     const v = this.near(far, 22); if (v < 0.02) return;
     this.hiss(0.4 * v, 2600, 420, 0.8, 0, 'bandpass'); this.hiss(0.3 * v, 700, 120, 0.5);

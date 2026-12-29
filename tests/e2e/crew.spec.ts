@@ -88,6 +88,53 @@ test('fall overboard, swim, and climb back aboard with 150 ms of delay', async (
   expect(faults).toEqual([]);
 });
 
+for (const [ship, name] of [[1, 'cutter'], [2, 'brig']] as const) test(`swim at the side of a moving ${name} and be back on deck, chest in arms, with 150 ms of delay and no snap`, async ({ browser }) => {
+  const faults: string[] = [];
+  const p = await open(browser, `seed=5&port=2569&ship=${ship}`, faults);
+  await outToSea(p);
+  const deck = await p.evaluate(() => window.__dm.def().deck);
+  for (const z of [6, 1]) {
+    // Over the side with the chest, while she makes way slowly enough to be caught.
+    await send(p, { anchor: 0, sail: 0, speed: 3, pace: 0.09, place: [0, deck, 0.9] });
+    await p.waitForTimeout(300);
+    await send(p, { hands: 1 });
+    await expect.poll(async () => (await self(p)).load).toBe(1);
+    await send(p, { swim: true, over: z });
+    await expect.poll(async () => (await self(p)).frame).toBe(1000);
+    await p.waitForTimeout(400);
+    // Look at her side and hold W. Watch where we are drawn, against the ship, every frame until we stand on deck.
+    const r = await p.evaluate(async () => {
+      const d = window.__dm, n = d.net(), t0 = performance.now(), key = (type: string) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyW' }));
+      const local = () => { const f = d.memory[n.slot].feet, dx = f.x - d.pose.x, dz = f.z - d.pose.z, s = Math.sin(d.pose.heading), c = Math.cos(d.pose.heading); return { x: c * dx - s * dz, y: f.y - d.pose.y, z: s * dx + c * dz }; };
+      key('keydown'); n.correction = 0;
+      let was = local(), worst = 0, climbed = 0, last = 0, gap = 0, worstAt = '';
+      const look = () => { const f = d.self(); d.controls.yaw = f.frame === 0 ? -Math.PI / 2 : d.pose.heading - Math.PI / 2; };
+      while (performance.now() - t0 < 6000) {
+        look();
+        // The picture's own clock, and the frame before's length too: this may run either side of the game's own frame.
+        const now: number = await new Promise(requestAnimationFrame), l = local(), one = last ? (now - last) / 1000 : 0.1, dt = Math.max(0.012, one, gap); last = now; gap = one;
+        const s = d.self(), v = Math.hypot(l.x - was.x, l.y - was.y, l.z - was.z) / dt;
+        if (v > worst) { worst = v; worstAt = `${Math.round(now - t0)} ms, frame ${s.frame}, station ${s.station}, dt ${dt.toFixed(3)}, moved ${(l.x - was.x).toFixed(2)} ${(l.y - was.y).toFixed(2)} ${(l.z - was.z).toFixed(2)}, ship ${n.timeline.now[5].toFixed(1)} m/s`; }
+        was = l;
+        if (s.station === 103) climbed ||= now - t0;
+        if (s.frame === 0 && s.station === 0 && s.grounded) break;
+      }
+      key('keyup');
+      const s = d.self();
+      return { took: performance.now() - t0, climbed, worst, worstAt, load: s.load, y: s.y, x: s.x, station: s.station, frame: s.frame, correction: n.correction, ping: n.ping };
+    });
+    console.log(name, JSON.stringify(r));
+    expect(r.ping).toBeGreaterThan(120);
+    expect(r.climbed).toBeGreaterThan(0);
+    expect(r.frame).toBe(0); expect(r.station).toBe(0); expect(r.load).toBe(1);
+    expect(r.y).toBeGreaterThan(deck - 0.1);
+    expect(r.took).toBeLessThan(3600);
+    // Metres a second across the picture. Climbing is about 5, falling to the deck about the same: a snap would be far more.
+    expect(r.worst).toBeLessThan(11);
+  }
+  expect(faults).toEqual([]);
+});
+
 test('climb to the lookout, go below, and use the Esc panel', async ({ browser }) => {
   const faults: string[] = [];
   const p = await open(browser, 'seed=5&port=2568', faults);

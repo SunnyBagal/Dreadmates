@@ -135,6 +135,23 @@ const SHOTS = {
   // What it is like to stand there with all of them up.
   brawl: { at: 'lair', storm: 0, wait: 1200, land: [LAIR.x + 3, LAIR.z], yaw: Math.PI / 2, pitch: -0.05, after2: { guards: 'wake' }, then: 3300 },
   brighome: { level: 2, at: 'home', storm: 0, wait: 2500, cam: ship([-24, 9, -24], [2, 3, 2]) },
+  // Weapons, in the hand and in a mate's. `click` is how long after the trigger the picture is taken.
+  sword: { storm: 0, wait: 1800, item: 1, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.1 },
+  swing: { storm: 0, wait: 1800, item: 1, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.1, click: 60 },
+  pistol: { storm: 0, wait: 1800, item: 2, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.05 },
+  pistolfire: { storm: 0, wait: 1800, item: 2, place: [0, 1.5, -1.3], yaw: 1.2, pitch: -0.05, click: 30 },
+  rifle: { storm: 0, wait: 1800, item: 3, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.05 },
+  riflefire: { storm: 0, wait: 1800, item: 3, place: [1.4, 1.5, -0.4], yaw: 1.5, pitch: 0, click: 30, foe: { far: 24, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  riflesmoke: { storm: 0, wait: 1800, item: 3, place: [1.4, 1.5, -0.4], yaw: 1.5, pitch: 0, click: 200, foe: { far: 24, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  ram: { storm: 0, wait: 1800, item: 3, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.05, click: 60, key: 'KeyR', hold: 1200 },
+  tsword: { storm: 0, wait: 1800, item: 1, place: [0, 1.5, 0.95], cam: ship([1.6, 3, 3.4], [0, 2.4, 0.95]), yaw: 0.3, pitch: 0 },
+  tswing: { storm: 0, wait: 1800, item: 1, place: [0, 1.5, 0.95], cam: ship([1.6, 3, 3.4], [0, 2.4, 0.95]), yaw: 0.3, pitch: 0, click: 100 },
+  tpistol: { storm: 0, wait: 1800, item: 2, place: [0, 1.5, 0.95], cam: ship([2, 3, 2.6], [0, 2.4, 1.2]), yaw: 0, pitch: 0 },
+  trifle: { storm: 0, wait: 1800, item: 3, place: [0, 1.5, 0.95], cam: ship([2.2, 3, 2.2], [0, 2.4, 1.3]), yaw: 0, pitch: 0 },
+  tram: { storm: 0, wait: 1800, item: 3, place: [0, 1.5, 0.95], cam: ship([1.6, 3, 3.4], [0, 2.4, 0.95]), yaw: 0.3, pitch: 0, click: 60, key: 'KeyR', hold: 1000 },
+  behind: { storm: 0, wait: 1800, item: 3, third: true, place: [1.2, 1.5, -0.4], yaw: 1.4, pitch: 0, foe: { far: 24, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  raiders: { storm: 0, wait: 1000, foe: { far: 20, bearing: 1.5, heading: 0 }, test: { anchor: 1 }, cam: ship([10, 4.6, 5], [20, 2.4, 5]) },
+  climbing: { storm: 0, wait: 900, place: [0, 1.5, 0.95], yaw: 0, pitch: 0, cam: ship([7, 3.2, 4], [2.4, 1.2, 0]), climb: 1000 },
   brigcannon: { level: 2, storm: 0, wait: 1500, cam: ship([0.2, 4.4, -0.6], [2.9, 2.8, 2.6]) },
 };
 const want = process.argv.slice(2);
@@ -178,10 +195,12 @@ async function one(name) {
   }
   if (s.pose) await p.evaluate((h) => { window.__dm.guards.hold = h; }, s.pose);
   if (s.land) await p.evaluate(([land, yaw, pitch]) => { const d = window.__dm; d.net().room.send('test', { land }); setTimeout(() => { d.controls.yaw = yaw; d.controls.pitch = pitch; }, 700); }, [s.land, s.yaw, s.pitch]);
-  if (s.hud) await p.evaluate((h) => { const d = window.__dm; d.hud.arms(...h); d.hud.monster('Something stirs, 60 m', 60, 20); }, s.hud);
+  if (s.hud) await p.evaluate((h) => { const d = window.__dm; d.controls.item = h[0]; d.hud.monster('Something stirs, 60 m', 60, 20); }, s.hud);
   if (s.cam) await p.evaluate((c) => window.__dm.cam(c), { ship: false, ...s.cam });
   await p.waitForTimeout(s.wait ?? 1000);
   if (s.after2) { await p.evaluate((m) => window.__dm.net().room.send('test', m), s.after2); await p.waitForTimeout(s.then); }
+  if (s.item) { await p.evaluate((n) => { window.__dm.controls.item = n; }, s.item); await p.waitForTimeout(600); }
+  if (s.climb) { await p.evaluate(() => { const d = window.__dm; d.net().room.send('test', { swim: true, over: 1 }); d.controls.yaw = d.pose.heading - Math.PI / 2; }); await p.keyboard.down('w'); await p.waitForTimeout(s.climb); }
   if (s.click) { await p.mouse.move(800, 450); await p.mouse.down(); await p.waitForTimeout(s.click); await p.mouse.up(); }
   if (s.key) { await p.keyboard.down(s.key); await p.waitForTimeout(s.hold); }
   if (s.after) { await p.keyboard.up(s.key); await p.waitForTimeout(s.after); }
