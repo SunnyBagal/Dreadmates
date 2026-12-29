@@ -12,6 +12,16 @@
 
 **Every ship comes from one definition** (`shared/src/ship.ts`). The crew starts on the Cutter (level 1, 14.5 m). The first ship built is kept as the Brig (level 2, 24.5 m) and opens with `?ship=2` until there is a way to earn it. The rules, the mesh and the sea's cut-out all take a definition, so the enemy ship can use them too.
 
+**The helm has a throttle.** W and S at the wheel set a pace from stop to full. With the sail furled she makes 30% of top speed at most; a well-set sail supplies the rest. Letting out sail also raises the pace, so a crew without anyone at the wheel still gets going.
+
+**The drawn wheel turns two and a half times from straight to hard over.** Only the drawing changed. The rudder command and its rate are the same as before.
+
+**Esc closes the panel but cannot hand the mouse back.** Browsers only allow that on a click or another key, so play resumes at once and the next click or key captures it.
+
+**The correction meter needs `warnOnDivergence`.** Without it the SDK never fills in `lastCorrection`, so our meter read zero whatever happened. Correction figures from before this change mean nothing.
+
+**Barrels and crates have no collision.** They are dressing, and on a small ship they only got in the way.
+
 **The hold is part of the deck step, not a separate space.** Solids have an underside, so cannons on deck do not block someone below. Its lantern light is painted into the wood, which costs nothing to draw.
 
 **The crow's nest sits above the yard**, not below it as first drawn, so the set sail never blocks the lookout's view.
