@@ -9,6 +9,8 @@ export const PlayerSchema = schema({
   station: t.uint8(),
   ctl: t.float32(), ctl2: t.float32(),
   held: t.uint8(),
+  /** What is in their arms: 0 nothing, 1 the chest, 2 a crate. */
+  load: t.uint8(),
   yaw: t.float32(), pitch: t.float32(),
 }, 'Player');
 export type PlayerSchema = SchemaType<typeof PlayerSchema>;
@@ -28,6 +30,14 @@ export const HoleSchema = schema({
 }, 'Hole');
 export type HoleSchema = SchemaType<typeof HoleSchema>;
 
+/** One thing worth having. See `Loot` in the shared rules. */
+export const LootSchema = schema({
+  kind: t.uint8(), frame: t.uint16(),
+  x: t.float32(), y: t.float32(), z: t.float32(), yaw: t.float32(),
+  by: t.uint8(), deep: t.boolean(), work: t.float32(),
+}, 'Loot');
+export type LootSchema = SchemaType<typeof LootSchema>;
+
 export const VoyageState = schema({
   /** Simulated seconds. Waves, ship and crew are all drawn against this one clock. */
   t: t.float64(),
@@ -41,8 +51,15 @@ export const VoyageState = schema({
   holes: t.array(HoleSchema),
   /** Health by crew slot. Kept off the player so that being hurt never disturbs prediction. */
   hp: t.array('uint8'),
-  /** What the helmsman is doing: 0 waiting, 1 sailing, 2 fighting, 3 stopping. */
+  /** What each crew slot's hands are busy with: 0 nothing, 1 digging, 2 hauling, 3 eating. */
+  busy: t.array('uint8'),
+  loot: t.array(LootSchema),
+  /** The crew's shared purse and larder, how many chests they have sold, and which spot this map marks. */
+  gold: t.uint32(), food: t.uint8(), voyage: t.uint8(), site: t.uint8(),
+  /** What the helmsman is doing: 0 waiting, 1 sailing, 2 fighting, 3 stopping, 4 coming alongside. */
   mate: t.uint8(),
+  /** The island he is bound for, plus one. 0 for none. */
+  bound: t.uint8(),
   players: t.map(PlayerSchema),
 }, 'Voyage');
 export type VoyageState = SchemaType<typeof VoyageState>;
