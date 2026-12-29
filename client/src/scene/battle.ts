@@ -54,19 +54,22 @@ export class BattleFx {
     this.attrs = [new THREE.InstancedBufferAttribute(this.puffA, 4), new THREE.InstancedBufferAttribute(this.puffB, 4)];
     this.attrs.forEach((a, i) => { a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(i ? 'b' : 'a', a); });
     this.smoke = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: env.u, transparent: true, depthWrite: false,
-      vertexShader: /* glsl */ `attribute vec4 a, b; varying vec2 vP; varying vec4 vB;
+      uniforms: env.u, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: /* glsl */ `attribute vec4 a, b; varying vec2 vP; varying vec4 vB; varying float vHalo; uniform float uDark;
         void main() {
-          vP = position.xy; vB = b;
+          vB = b;
+          // In the dark, fire throws a glow far wider than itself.
+          vHalo = uDark * smoothstep(0.1, 0.8, b.y);
+          vP = position.xy * (1.0 + 3.0 * vHalo);
           float c = cos(b.z), s = sin(b.z);
           vec4 m = viewMatrix * vec4(a.xyz, 1.0);
-          m.xy += mat2(c, s, -s, c) * position.xy * a.w;
+          m.xy += mat2(c, s, -s, c) * vP * a.w;
           gl_Position = b.x <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * m;
         }`,
       // b: how much is left of its life, how hot (below zero is sooty), how turned, how thick.
-      fragmentShader: /* glsl */ `uniform vec3 uHorizon, uAir; uniform float uDark; uniform sampler2D uNoise; varying vec2 vP; varying vec4 vB;
+      fragmentShader: /* glsl */ `uniform vec3 uHorizon, uAir; uniform float uDark; uniform sampler2D uNoise; varying vec2 vP; varying vec4 vB; varying float vHalo;
         void main() {
-          float r = length(vP); if (r > 1.0) discard;
+          float r = length(vP), wide = 1.0 + 3.0 * vHalo; if (r > wide) discard;
           float n = texture2D(uNoise, vP * 0.15 + vB.z).g;
           float curl = texture2D(uNoise, vP * 0.05 - vB.z).a;
           float body = smoothstep(1.0, 0.45, r + 0.12 + (n - 0.5) * 2.6 + (curl - 0.5) * 0.8);
@@ -78,6 +81,8 @@ export class BattleFx {
           gl_FragColor = vec4(c, body * vB.w * smoothstep(0.0, 0.55, vB.x));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
+          float glow = 1.0 - r / wide;
+          gl_FragColor.rgb = gl_FragColor.rgb * gl_FragColor.a + vec3(1.0, 0.52, 0.18) * glow * glow * vHalo * 0.6 * smoothstep(0.0, 0.7, vB.x);
         }`,
     }));
     this.smoke.frustumCulled = false;
