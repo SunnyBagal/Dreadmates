@@ -1,11 +1,12 @@
 import { BTN, FRAME, GRAVITY, approach, clamp } from './constants.ts';
 import { STATION, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth, mastLadder, overOpening, railTop, solidTop, stationById, type Ladder, type ShipDef, type Station } from './ship.ts';
+import { islandAt, landFloor, groundHeight } from './islands.ts';
 import { ROCKS } from './sailing.ts';
 import { rangeOf, traverseOf } from './combat.ts';
 
 export interface PlayerState {
   frame: number;
-  /** Feet. On the ship: ship-local. In the water: world x and z, with y measured from the wave surface. */
+  /** Feet. On the ship: ship-local. In the water: world x and z, with y measured from the wave surface. Ashore: world, with y from the resting sea. */
   x: number; y: number; z: number;
   vx: number; vy: number; vz: number;
   grounded: boolean;
@@ -15,6 +16,8 @@ export interface PlayerState {
   ctl: number; ctl2: number;
   /** Buttons held last step, to spot a fresh press. */
   held: number;
+  /** What they are carrying, one of LOAD. It slows them down, so prediction has to know. */
+  load: number;
   /** Where they are looking, relative to the frame they are in. */
   yaw: number; pitch: number;
 }
@@ -28,6 +31,11 @@ export const PLAYER = {
 } as const;
 const WHEEL_RATE = 1.9, SPRING_RATE = 2.6, SAIL_RATE = 0.42, TRIM_RATE = 0.7, HAUL_RATE = 0.24, DROP_RATE = 0.9, CLIMB_RATE = 3.3, PEDAL_RATE = 4;
 
+/** What can be in someone's arms, and how much of their speed it leaves them. */
+export const LOAD = { NONE: 0, CHEST: 1, CRATE: 2 } as const;
+const PACE = [1, 0.6, 0.78];
+const ease = (p: PlayerState): number => PACE[p.load] ?? 1;
+
 export const isClimbing = (station: number): boolean => station >= STATION.CLIMB_PORT;
 
 /**
@@ -40,6 +48,7 @@ export function stepPlayer(d: ShipDef, p: PlayerState, i: PlayerInput, dt: numbe
   p.yaw = i.yaw;
   p.pitch = i.pitch;
   if (p.frame === FRAME.WATER) return stepSwimmer(p, i, pressed, dt);
+  if (p.frame === FRAME.LAND) return stepLand(p, p.station === STATION.DOWN ? { ...i, mx: 0, mz: 0, buttons: 0 } : i, dt);
   if (p.station === STATION.DOWN) return stepDeck(d, p, { ...i, mx: 0, mz: 0, buttons: 0 }, dt);
   if (p.station === STATION.CLIMB_MAST) {
     if (pressed & (BTN.USE | BTN.JUMP)) p.station = STATION.NONE;
@@ -126,7 +135,7 @@ function stepDeck(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number): void 
     p.grounded = false;
     return;
   }
-  wish(p, i, PLAYER.walk, p.grounded ? 16 : 3.5, dt);
+  wish(p, i, PLAYER.walk * ease(p), p.grounded ? 16 : 3.5, dt);
   if (p.grounded && i.buttons & BTN.JUMP) { p.vy = PLAYER.jump; p.grounded = false; }
   const x = p.x, y = p.y, z = p.z;
   p.vy -= GRAVITY * dt;
@@ -135,7 +144,10 @@ function stepDeck(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number): void 
   p.y += p.vy * dt;
   collide(d, p, x, z);
 
-  const floor = floorAt(d, p.x, p.z, p.y);
+  settle(p, y, floorAt(d, p.x, p.z, p.y));
+}
+/** Come to rest on `floor`, or keep falling. `y` is where this step began. */
+function settle(p: PlayerState, y: number, floor: number): void {
   if (p.y <= floor || (p.grounded && p.vy <= 0 && p.y - floor < PLAYER.step)) {
     // Landing stops you dead. Steps up and down are eased, so you never pop from one height to another.
     p.y = y >= floor - 1e-4 ? Math.max(floor, p.grounded ? y - EASE : floor) : Math.min(floor, Math.max(p.y, y + EASE));
@@ -231,10 +243,10 @@ function stepSwimmer(p: PlayerState, i: PlayerInput, pressed: number, dt: number
   p.station = STATION.NONE;
   p.grounded = false;
   if (p.y > -0.5) {
-    wish(p, i, PLAYER.walk, 0.8, dt);
+    wish(p, i, PLAYER.walk * ease(p), 0.8, dt);
     p.vy -= GRAVITY * dt;
   } else {
-    wish(p, i, PLAYER.swim, 2.6, dt);
+    wish(p, i, PLAYER.swim * ease(p), 2.6, dt);
     p.vy += ((PLAYER.float - p.y) * 9 - p.vy * 3.6) * dt;
     if (pressed & BTN.JUMP && p.y > PLAYER.float - 0.35) p.vy = 3.6;
   }
@@ -245,6 +257,58 @@ function stepSwimmer(p: PlayerState, i: PlayerInput, pressed: number, dt: number
     const dx = p.x - r.x, dz = p.z - r.z, d = Math.hypot(dx, dz), lim = r.r + 1;
     if (d < lim && d > 1e-6) { p.x = r.x + (dx / d) * lim; p.z = r.z + (dz / d) * lim; }
   }
+  // Over the shallows the bottom comes up to meet your feet. The server then stands you on it.
+  const bed = groundHeight(p.x, p.z);
+  if (p.y < bed) { p.y = Math.min(bed, p.y + EASE); p.vy = Math.max(0, p.vy); }
+}
+
+/** Depth at which you start to float, and the shallower one where a swimmer can stand again. */
+export const WADE = { float: -1.3, stand: -1.1 } as const;
+
+/** Ashore: the ground, the piers, and whatever stands on them. Islands never move, so this replays exactly too. */
+function stepLand(p: PlayerState, i: PlayerInput, dt: number): void {
+  if (p.station !== STATION.DOWN) p.station = STATION.NONE;
+  if (p.y < -0.9 && landFloor(p.x, p.z, p.y) < WADE.float) {
+    // Out of our depth, but the server has not moved us to the water frame yet. Float and wait.
+    p.vx *= 0.9; p.vz *= 0.9; p.vy = 0;
+    p.y = p.y < PLAYER.float ? Math.min(PLAYER.float, p.y + EASE) : approach(p.y, PLAYER.float, 2 * dt);
+    p.grounded = false;
+    return;
+  }
+  const still = i.mx === 0 && i.mz === 0, wet = clamp((-p.y - 0.2) / 0.9, 0, 1);
+  // A jump carries: only steering in the air takes your way off.
+  wish(p, i, PLAYER.walk * ease(p) * (1 - wet * 0.4), p.grounded ? 16 : still ? 0.3 : 3.5, dt);
+  if (p.grounded && i.buttons & BTN.JUMP) { p.vy = PLAYER.jump * (1 - wet * 0.35); p.grounded = false; }
+  const y = p.y, r = PLAYER.radius;
+  p.vy -= GRAVITY * dt;
+  p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.vy * dt;
+  const isle = islandAt(p.x, p.z);
+  if (isle) {
+    // However many things press on you at once, together they only move you so far.
+    let spare = EASE;
+    for (const o of isle.posts) {
+      if (p.y > o.top - PLAYER.step) continue;
+      const dx = p.x - o.x, dz = p.z - o.z, lim = o.r + r;
+      if (Math.abs(dx) >= lim || Math.abs(dz) >= lim) continue;
+      const far = Math.hypot(dx, dz);
+      if (far >= lim || far < 1e-6) continue;
+      const by = Math.min(lim - far, spare), nx = dx / far, nz = dz / far, into = p.vx * nx + p.vz * nz;
+      p.x += nx * by; p.z += nz * by; spare -= by;
+      if (into < 0) { p.vx -= nx * into; p.vz -= nz * into; }
+    }
+    // A pier is a wall to anyone lower than its planks and too tall to go under.
+    for (const b of isle.boxes) {
+      if (p.x <= b.x0 - r || p.x >= b.x1 + r || p.z <= b.z0 - r || p.z >= b.z1 + r) continue;
+      if (p.y + PLAYER.height <= b.bot || p.y >= b.top - PLAYER.step) continue;
+      const l = p.x - (b.x0 - r), rt = b.x1 + r - p.x, k = p.z - (b.z0 - r), f = b.z1 + r - p.z, min = Math.min(l, rt, k, f), by = Math.min(min, spare);
+      spare -= by;
+      if (min === l) { p.x -= by; p.vx = Math.min(0, p.vx); }
+      else if (min === rt) { p.x += by; p.vx = Math.max(0, p.vx); }
+      else if (min === k) { p.z -= by; p.vz = Math.min(0, p.vz); }
+      else { p.z += by; p.vz = Math.max(0, p.vz); }
+    }
+  }
+  settle(p, y, landFloor(p.x, p.z, p.y));
 }
 
 /** The station within reach that you are most nearly facing, or undefined. */

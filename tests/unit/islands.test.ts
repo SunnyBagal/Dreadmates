@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import {
+  BASKETS, BTN, CUTTER, DT, FRAME, ISLANDS, PIER, PLAYER, SHIPS, STATION, Sea, TRADER, TRADER_AT, berthOf, digSite, groundHeight, inland, islandAt, islandInSight, keepAfloat, landFloor, rng, shelter, siteCount, stepPlayer, stepShip,
+  type PlayerInput, type PlayerState,
+} from '@dreadmates/shared';
+
+const ashore = (x: number, z: number, o: Partial<PlayerState> = {}): PlayerState => ({
+  frame: FRAME.LAND, x, y: landFloor(x, z, 9, 9), z, vx: 0, vy: 0, vz: 0, grounded: true, station: 0, ctl: 0, ctl2: 0, held: 0, load: 0, yaw: 0, pitch: 0, ...o,
+});
+const input = (o: Partial<PlayerInput> = {}): PlayerInput => ({ mx: 0, mz: 0, yaw: 0, pitch: 0, buttons: 0, ...o });
+const blocked = (x: number, z: number): boolean => islandAt(x, z)!.posts.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + PLAYER.radius + 0.05);
+
+describe.each(ISLANDS)('$name', (isle) => {
+  it('is nowhere too steep to walk', () => {
+    let worst = 0;
+    for (let x = -70; x < 70; x += 0.7) for (let z = -70; z < 70; z += 0.7) {
+      const X = isle.x + x, Z = isle.z + z;
+      if (inland(isle, X, Z) < 0) continue;
+      worst = Math.max(worst, Math.hypot(groundHeight(X + 0.05, Z) - groundHeight(X - 0.05, Z), groundHeight(X, Z + 0.05) - groundHeight(X, Z - 0.05)) / 0.1);
+    }
+    expect(worst).toBeLessThan(1.05);
+  });
+
+  it('never skips: walking and jumping anywhere, no step moves you further than your own speed could', () => {
+    const r = rng(isle.id + 5), skips: string[] = [];
+    for (let k = 0; k < 900; k++) {
+      const g = r() * 6.283, far = isle.r * 1.15 * Math.sqrt(r());
+      // Half of them start by something solid or on the pier, where it is easiest to go wrong. Some drop in from above.
+      const o = isle.posts[Math.floor(r() * isle.posts.length)], q = isle.piers.posts[Math.floor(r() * isle.piers.posts.length)];
+      const pick = r(), [x, z] = pick < 0.35 ? [o.x + (r() - 0.5) * 5, o.z + (r() - 0.5) * 5] : pick < 0.6 && q ? [q.x + (r() - 0.5) * 6, q.z + (r() - 0.5) * 6] : [isle.x + Math.sin(g) * far, isle.z + Math.cos(g) * far];
+      const p = ashore(x, z, { grounded: false });
+      p.y = Math.max(-1, p.y) + r() * 2.5;
+      let yaw = r() * 6.28;
+      for (let i = 0; i < 150; i++) {
+        if (i % 40 === 0) yaw += (r() - 0.5) * 3;
+        const was = { ...p };
+        stepPlayer(CUTTER, p, input({ mz: 1, yaw, buttons: i % 24 < 12 ? BTN.JUMP : 0 }), DT);
+        const across = Math.hypot(p.x - was.x, p.z - was.z), up = p.y - was.y;
+        if (across > 0.19 || up > 0.13 || up < Math.min(was.vy, 0) * DT - 0.105) skips.push(`${was.x.toFixed(2)},${was.y.toFixed(2)},${was.z.toFixed(2)} moved ${across.toFixed(2)} up ${up.toFixed(2)}`);
+      }
+    }
+    expect(skips.length, skips.slice(0, 12).join('\n')).toBe(0);
+  });
+
+  it('replays to the identical result', () => {
+    const r = rng(3), inputs = Array.from({ length: 2000 }, () => input({ mx: Math.round(r() * 2 - 1), mz: 1, yaw: r() * 6.28, buttons: r() < 0.05 ? BTN.JUMP : 0 }));
+    const run = () => { const p = ashore(isle.x, isle.z); for (const i of inputs) stepPlayer(CUTTER, p, i, DT); return p; };
+    expect(run()).toEqual(run());
+  });
+
+  it('can be crossed on foot from the landing to everywhere that matters', () => {
+    const size = 0.5, n = 280, seen = new Uint8Array(n * n), key = (x: number, z: number) => Math.round((x - isle.x) / size + n / 2) * n + Math.round((z - isle.z) / size + n / 2);
+    const sx = isle.quay.x - isle.side * (isle.pier ? 1 : 2.5), stack: [number, number][] = [[sx, isle.quay.z]];
+    seen[key(sx, isle.quay.z)] = 1;
+    while (stack.length) {
+      const [x, z] = stack.pop()!, y = landFloor(x, z, 2, 2);
+      for (const [a, b] of [[size, 0], [-size, 0], [0, size], [0, -size]]) {
+        const X = x + a, Z = z + b, k = key(X, Z);
+        if (seen[k] || Math.hypot(X - isle.x, Z - isle.z) > 68) continue;
+        const f = landFloor(X, Z, y, 0.6);
+        if (f < -1 || f - y > 0.45 || blocked(X, Z)) continue;
+        seen[k] = 1;
+        stack.push([X, Z]);
+      }
+    }
+    const goals = [...BASKETS.filter((b) => islandAt(b.x, b.z) === isle), ...(isle.sites.length ? Array.from({ length: siteCount }, (_, i) => digSite(i)) : []), ...(isle.trader ? [{ x: TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 1.6, z: TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 1.6 }] : [])];
+    expect(goals.length).toBeGreaterThan(0);
+    for (const g of goals) { expect(blocked(g.x, g.z), JSON.stringify(g)).toBe(false); expect(seen[key(g.x, g.z)], JSON.stringify(g)).toBe(1); }
+  });
+
+  it.each(SHIPS)('keeps the $name out of the shallows and off the pier from every side', (d) => {
+    for (let k = 0; k < 40; k++) {
+      const g = (k / 40) * 6.283, s = { x: isle.x + Math.sin(g) * 130, z: isle.z + Math.cos(g) * 130, heading: g + Math.PI, speed: 9, flood: 0, wheel: 0, sail: 1, trim: 0, anchor: 0, pace: 1, turn: 0 };
+      for (let i = 0; i < 30 * 60; i++) {
+        const { x, z } = s;
+        stepShip(d, s, i * DT, 0, DT);
+        expect(Math.hypot(s.x - x, s.z - z)).toBeLessThan(0.7);
+      }
+      // Still afloat: nothing under her but water, all along the keel.
+      for (const l of [-0.5, 0, 0.5]) expect(groundHeight(s.x + Math.sin(s.heading) * l * d.bow, s.z + Math.cos(s.heading) * l * d.bow)).toBeLessThan(d.keel);
+      for (const b of isle.boxes) expect(s.x > b.x0 && s.x < b.x1 && s.z > b.z0 && s.z < b.z1).toBe(false);
+    }
+  });
+
+  it.each(SHIPS)('has a berth the $name can lie in, with the shore in reach', (d) => {
+    const b = berthOf(isle, d.beam), s = { ...b, heading: 0 };
+    expect(keepAfloat(d, s)).toBe(false);
+    expect(groundHeight(b.x, b.z)).toBeLessThan(d.keel);
+    expect(shelter(b.x, b.z)).toBeLessThan(0.15);
+    if (isle.pier) expect(landFloor(b.x - isle.side * (d.beam + 1.5), b.z + d.ladderZ, 9, 9)).toBe(PIER.top);
+  });
+});
+
+describe('the lie of the land', () => {
+  it('gives open water its full waves, and harbours almost none', () => {
+    expect(shelter(0, 0)).toBe(1);
+    const sea = new Sea().set(100, 1), b = berthOf(TRADER, 2.45);
+    let most = 0;
+    for (let i = 0; i < 400; i++) { sea.set(i, 1); most = Math.max(most, Math.abs(sea.height(b.x, b.z))); }
+    expect(most).toBeLessThan(0.45);
+  });
+  it('knows which island you are looking at', () => {
+    for (const a of ISLANDS) for (const b of ISLANDS) {
+      if (a === b) continue;
+      const p = berthOf(a, 2.45), yaw = Math.atan2(b.x - p.x, b.z - p.z);
+      expect(islandInSight(p.x, p.z, yaw)).toBe(b);
+      expect(islandInSight(p.x, p.z, yaw + 0.3)).toBeUndefined();
+    }
+  });
+  it('carries someone slowly with the chest, and not at all while knocked out', () => {
+    const far = (o: Partial<PlayerState>) => { const s = digSite(1), p = ashore(s.x, s.z, o); for (let i = 0; i < 60; i++) stepPlayer(CUTTER, p, input({ mz: 1, yaw: 2.2 }), DT); return Math.hypot(p.x - s.x, p.z - s.z); };
+    expect(far({ load: 1 })).toBeLessThan(far({}) * 0.7);
+    expect(far({ station: STATION.DOWN })).toBeLessThan(0.01);
+  });
+});
