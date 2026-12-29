@@ -6,8 +6,9 @@ import {
 } from '@dreadmates/shared';
 import { Battle, FOE, freshShip, type Sim } from './battle.ts';
 import { Haul } from './haul.ts';
+import { Mate } from './mate.ts';
 import { Helmsman, MATE, berthNear, warp } from './pilot.ts';
-import { InputSchema, PlayerSchema, ShipSchema, VoyageState } from './schema.ts';
+import { InputSchema, MateSchema, PlayerSchema, ShipSchema, VoyageState } from './schema.ts';
 
 const finite = (v: unknown, lo: number, hi: number, or: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : or;
@@ -35,6 +36,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private raids = true;
   private tempted = false;
   private bo = new Helmsman();
+  /** The rest of Bo: where he stands, and his work at the guns. */
+  private mate!: Mate;
   /** Seconds left on the floor, by slot. */
   private downed = new Float32Array(MAX_CREW);
   private stormTarget = 0;
@@ -54,6 +57,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.foe = FOE.NONE;
     this.state.mate = MATE.WAITING;
     this.state.enemy = new ShipSchema();
+    this.mate = new Mate(this.ship);
+    this.state.bo = new MateSchema();
     for (let i = 0; i < MAX_CREW; i++) this.state.hp.push(HP.full);
     this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at));
     this.haul = new Haul(this.state, this.ship, (type, m) => this.tell(type, m));
@@ -175,6 +180,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (!this.haul.aboard) this.tempted = false;
     else if (!this.tempted && !haven) { this.tempted = true; if (this.raids) this.battle.next = Math.min(this.battle.next, GREED); }
     this.battle.step(this.sim, this.pose, this.sea, dt);
+    this.gunner(dt);
     if (foe === FOE.SAILING && st.foe === FOE.SINKING) this.spoils();
     this.haul.step(this.sim, this.pose, dt);
     // Half-finished repairs work loose once nobody is at them.
@@ -247,6 +253,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     const { x, z, heading } = s;
     Object.assign(s, freshShip(), { x, z, heading, anchor: 0 });
     this.battle.patchAll();
+    this.mate.reset();
     if (this.state.foe !== FOE.NONE) this.battle.gone(50);
     shipPose(this.ship, s, 0, this.sea, this.pose);
     for (const p of this.state.players.values()) { if (p.frame !== FRAME.LAND) this.placeOnDeck(p); this.state.hp[p.slot] = HP.full; }
@@ -295,9 +302,12 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       else if (p.station === STATION.SAIL) trimmed = true;
       else if (p.station === STATION.CAPSTAN) hauling = true;
     }
-    if (steered) { this.bo.rest(s); this.state.mate = MATE.WAITING; }
+    this.steered = steered;
+    if (steered) { this.bo.rest(s); this.state.mate = this.mate.gun >= 0 ? MATE.GUNNING : MATE.WAITING; }
     else if (s.flood >= 1) this.state.mate = MATE.WAITING;
     else if (this.testPace) { s.pace = this.testPace; this.bo.rest(s); }
+    // On his way back to the wheel she runs on by herself.
+    else if (this.mate.station !== STATION.HELM) { s.pace = 0; s.wheel = approach(s.wheel, 0, dt); }
     else this.state.mate = this.bo.step(this.ship, s, this.state.foe === FOE.SAILING && !this.battle.haven ? this.battle.foe : undefined, { sail: !trimmed, anchor: !hauling }, this.state.t, dt);
     this.state.bound = this.bo.bound ? this.bo.bound.id + 1 : 0;
     // Anchor dropped close to a berth: she is hauled the rest of the way in.
@@ -306,6 +316,15 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       if (s.pace > 0.1) s.sail = approach(s.sail, 1, HELM_SAIL.out * dt);
       else if (s.pace < -0.1) s.sail = approach(s.sail, 0, HELM_SAIL.in * dt);
     }
+  }
+
+  private steered = false;
+  private manned = (gun: number): boolean => { for (const p of this.state.players.values()) if (p.station === STATION.CANNON + gun) return true; return false; };
+  /** Bo's feet and his gun. */
+  private gunner(dt: number): void {
+    const m = this.mate, to = this.state.bo, b = this.battle;
+    if (this.sim.flood < 1) m.step(this.steered, this.manned, this.sim, this.pose, this.state.foe === FOE.SAILING && !b.haven ? b.foe : undefined, b.foePose, b, dt);
+    to.x = m.x; to.y = m.y; to.z = m.z; to.yaw = m.yaw; to.station = m.station; to.ctl = m.ctl; to.ctl2 = m.ctl2;
   }
 
   private toShip(p: PlayerSchema): Vec3 {

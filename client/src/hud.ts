@@ -118,6 +118,7 @@ export class Hud {
   private mate(net: Net, now: Float64Array, mine: number): void {
     let held = mine === STATION.HELM ? 'you have the wheel' : '';
     for (let i = 0; i < MAX_CREW; i++) { const at = S.crew + i * C.size; if (i !== net.slot && now[at + C.on] && now[at + C.station] === STATION.HELM) held = 'a mate has the wheel'; }
+    if (held && net.mate === 5) held = now[S.bstation] >= STATION.CANNON ? 'at the guns' : 'running to the guns';
     const text = held || ['waiting for orders', net.voyage.bound ? `bound for ${islandName(net.voyage.bound - 1)}` : `sailing ${pointName(now[S.heading])}`, 'bringing the guns to bear', 'stopping the ship', 'coming alongside'][net.mate];
     if (text !== this.bo) { this.bo = text; $('bo').textContent = text; }
   }

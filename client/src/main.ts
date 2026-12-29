@@ -54,7 +54,7 @@ trader.group.position.set(TRADER_AT.x, groundHeight(TRADER_AT.x, TRADER_AT.z), T
 trader.group.rotation.y = TRADER_AT.yaw;
 scene.add(trader.group);
 const audio = new Audio(), controls = new Controls();
-const bo = new CrewMesh(6, env), boAt = new THREE.Vector3(), gunView = new GunView();
+const bo = new CrewMesh(6, env), gunView = new GunView();
 /** Built once we know which ship this crew sails. */
 let def: ShipDef, wake: Wake, ocean: Ocean, ship: ShipMesh, fight: Fight;
 function launch(d: ShipDef): void {
@@ -65,7 +65,6 @@ function launch(d: ShipDef): void {
   ship.group.matrixAutoUpdate = false;
   fight = new Fight(env, d, spray, wake, audio);
   ship.group.add(fight.hold.group, bo.group);
-  boAt.set(1.15, d.quarterdeck, d.helmZ - 0.9);
   scene.add(ocean.mesh, ship.group, fight.ship.group, fight.fx.group, fight.ladder.mesh);
 }
 
@@ -252,17 +251,12 @@ function drawVoyage(t: number, dt: number): void {
   trader.animate(view, dt);
 }
 
-/** Bo stands at the wheel, or steps aside for whoever wants it. */
+/** Bo, where the server has him: at the wheel, at a gun, or on his way. */
 function drawBo(t: number, dt: number): void {
-  const n = net!, T = n.timeline.now;
-  let taken = n.self.station === STATION.HELM;
-  for (let i = 0; i < MAX_CREW; i++) { const o = S.crew + i * C.size; if (i !== n.slot && T[o + C.on] && T[o + C.station] === STATION.HELM) taken = true; }
-  const helm = def.stations[0], tx = taken ? 1.15 : helm.x, tz = taken ? def.helmZ - 0.9 : helm.z, dx = tx - boAt.x, dz = tz - boAt.z, far = Math.hypot(dx, dz), step = Math.min(far, dt * 2.2);
-  if (far > 1e-3) { boAt.x += (dx / far) * step; boAt.z += (dz / far) * step; }
-  const walking = far > 0.02;
-  bo.group.position.copy(boAt);
-  bo.group.rotation.y += wrapAngle((walking ? Math.atan2(dx, dz) : taken ? 0.25 : 0) - bo.group.rotation.y) * (1 - Math.exp(-dt * 8));
-  Object.assign(view, { frame: FRAME.SHIP, speed: walking ? 2.2 : 0, forward: 1, station: walking || taken ? STATION.NONE : STATION.HELM, grounded: true, ctl: T[S.wheel], pitch: 0, time: t + 9, y: 0, busy: 0, load: 0 });
+  const T = net!.timeline.now, dx = T[S.bx] - bo.group.position.x, dz = T[S.bz] - bo.group.position.z, speed = Math.min(5, Math.hypot(dx, dz) / dt);
+  bo.group.position.set(T[S.bx], T[S.by], T[S.bz]);
+  bo.group.rotation.y = T[S.byaw];
+  Object.assign(view, { frame: FRAME.SHIP, speed, forward: 1, station: T[S.bstation], grounded: true, ctl: T[S.bstation] === STATION.HELM ? T[S.wheel] : 0, pitch: 0, time: t + 9, y: 0, busy: 0, load: 0 });
   bo.animate(view, dt);
 }
 

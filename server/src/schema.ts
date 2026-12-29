@@ -38,6 +38,13 @@ export const LootSchema = schema({
 }, 'Loot');
 export type LootSchema = SchemaType<typeof LootSchema>;
 
+/** Bo, wherever he is on deck. `station` and the two controls are as for a player. */
+export const MateSchema = schema({
+  x: t.float32(), y: t.float32(), z: t.float32(), yaw: t.float32(),
+  station: t.uint8(), ctl: t.float32(), ctl2: t.float32(),
+}, 'Mate');
+export type MateSchema = SchemaType<typeof MateSchema>;
+
 export const VoyageState = schema({
   /** Simulated seconds. Waves, ship and crew are all drawn against this one clock. */
   t: t.float64(),
@@ -56,8 +63,9 @@ export const VoyageState = schema({
   loot: t.array(LootSchema),
   /** The crew's shared purse and larder, how many chests they have sold, and which spot this map marks. */
   gold: t.uint32(), food: t.uint8(), voyage: t.uint8(), site: t.uint8(),
-  /** What the helmsman is doing: 0 waiting, 1 sailing, 2 fighting, 3 stopping, 4 coming alongside. */
+  /** What the helmsman is doing: 0 waiting, 1 sailing, 2 fighting, 3 stopping, 4 coming alongside, 5 at the guns while someone else steers. */
   mate: t.uint8(),
+  bo: MateSchema,
   /** The island he is bound for, plus one. 0 for none. */
   bound: t.uint8(),
   players: t.map(PlayerSchema),

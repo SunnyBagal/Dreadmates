@@ -35,7 +35,7 @@ export function alongside(s: Sim, other: Sim, range: number, side: number): { wa
   return { want: to + side * (Math.PI / 2 - clamp((far - range) / 30, -1, 1) * 0.9), side, far };
 }
 
-export const MATE = { WAITING: 0, SAILING: 1, FIGHTING: 2, STOPPING: 3, MOORING: 4 } as const;
+export const MATE = { WAITING: 0, SAILING: 1, FIGHTING: 2, STOPPING: 3, MOORING: 4, GUNNING: 5 } as const;
 
 /** Haul a slow ship gently into her berth beside an island. True once she lies there. */
 export function warp(d: ShipDef, s: Sim, isle: Island, dt: number): boolean {
