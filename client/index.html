@@ -40,31 +40,35 @@
 </main>
 <section id="pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
   <div class="panel">
-    <header><h2 id="pause-title">Dreadmates</h2><p id="pause-crew"></p></header>
-    <nav data-page="home">
-      <button id="resume" class="main">Resume</button>
+    <nav>
+      <h2 id="pause-title">Dreadmates</h2>
+      <p id="pause-crew"></p>
+      <button id="resume" class="main">Resume <kbd>Esc</kbd></button>
       <button data-go="settings">Settings</button>
-      <button class="invite" data-label="Invite a mate">Invite a mate</button>
       <button data-go="controls">Controls</button>
+      <button class="invite" data-label="Invite a mate">Invite a mate</button>
       <button id="exit">Exit to title</button>
+      <p id="pause-hint" role="status"></p>
     </nav>
-    <div data-page="settings" hidden>
-      <label>Camera sway <select id="motion"><option value="1">Full</option><option value="0.5">Gentle</option><option value="0">Steady</option></select></label>
-      <label>Mouse speed <input id="sens" type="range" min="0.3" max="2.5" step="0.1"></label>
-      <button data-go="home">Back</button>
-    </div>
+    <form data-page="settings">
+      <fieldset><legend>Camera sway</legend><small>How much your view rocks with the ship</small>
+        <div class="seg"><label><input type="radio" name="motion" value="0"><span>Steady</span></label><label><input type="radio" name="motion" value="0.5"><span>Gentle</span></label><label><input type="radio" name="motion" value="1"><span>Full</span></label></div></fieldset>
+      <fieldset><legend>Picture</legend><small>Choose Fast if the game stutters</small>
+        <div class="seg"><label><input type="radio" name="picture" value="0.6"><span>Fast</span></label><label><input type="radio" name="picture" value="0.8"><span>Balanced</span></label><label><input type="radio" name="picture" value="1"><span>Sharp</span></label></div></fieldset>
+      <label class="row"><span>Mouse speed</span><input name="sens" type="range" min="0.3" max="2.5" step="0.1"><output></output></label>
+      <label class="row"><span>Field of view</span><input name="fov" type="range" min="60" max="100" step="1"><output></output></label>
+      <label class="row"><span>Invert up and down</span><input name="invert" type="checkbox" class="switch"></label>
+      <label class="row"><span>Show key hints</span><input name="hints" type="checkbox" class="switch"></label>
+      <button type="reset">Reset to defaults</button>
+    </form>
     <div data-page="controls" hidden>
-      <dl>
-        <dt>W A S D</dt><dd>Move, or work what you are holding</dd>
-        <dt>Mouse</dt><dd>Look around</dd>
-        <dt>Space</dt><dd>Jump, or push up in the water</dd>
-        <dt>F</dt><dd>Use, climb, let go</dd>
-        <dt>V</dt><dd>First or third person</dd>
-        <dt>B</dt><dd>Calm or storm</dd>
-      </dl>
-      <button data-go="home">Back</button>
+      <h3>On foot</h3>
+      <dl><dt>W A S D</dt><dd>Move</dd><dt>Mouse</dt><dd>Look around</dd><dt>Space</dt><dd>Jump, or push up in the water</dd><dt>F</dt><dd>Use, climb, let go</dd></dl>
+      <h3>At the wheel</h3>
+      <dl><dt>W</dt><dd>Go faster</dd><dt>S</dt><dd>Slow down and stop</dd><dt>A D</dt><dd>Turn left or right</dd></dl>
+      <h3>Any time</h3>
+      <dl><dt>V</dt><dd>First or third person</dd><dt>B</dt><dd>Calm or storm</dd><dt>Esc</dt><dd>Open or close this panel</dd></dl>
     </div>
-    <p id="pause-hint" role="status"></p>
   </div>
 </section>
 <script type="module" src="/src/main.ts"></script>

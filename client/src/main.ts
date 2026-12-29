@@ -47,11 +47,12 @@ function launch(d: ShipDef): void {
   scene.add(ocean.mesh, ship.group);
 }
 
+let picture = 1, baseFov = 74;
 /** Sharp on small screens, but never more than about 3.7 million pixels. */
 const MAX_PIXELS = 3.7e6;
 function resize(): void {
   const w = innerWidth, h = innerHeight;
-  renderer.setPixelRatio(num('dpr') ?? Math.min(devicePixelRatio, Math.sqrt(MAX_PIXELS / (w * h))));
+  renderer.setPixelRatio(num('dpr') ?? Math.min(devicePixelRatio, Math.sqrt(MAX_PIXELS / (w * h))) * picture);
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
@@ -188,9 +189,9 @@ function drawRig(t: number, storm: number, dt: number): void {
   rig.trim = me.station === STATION.SAIL ? n.value('ctl2') : T[S.trim];
   rig.anchor = me.station === STATION.CAPSTAN ? n.value('ctl') : T[S.anchor];
   const fill = 0.2 + sailEfficiency(T[S.heading], rig.trim, t) * 0.8;
-  rig.fill += (fill - rig.fill) * (1 - Math.exp(-dt * 2.5));
   rig.heading = T[S.heading];
   rig.wind = windDirection(t);
+  rig.fill += (fill - rig.fill) * (1 - Math.exp(-dt * 2.5));
   ship.update(rig, storm);
   wake.ship(pose.x, pose.z, pose.heading, T[S.speed], dt);
 
@@ -245,7 +246,7 @@ function placeCamera(dt: number): void {
   // Stand a little taller at the wheel, to see over it.
   tall += ((n.self.station === STATION.HELM ? 0.16 : 0) - tall) * (1 - Math.exp(-dt * 6));
   eye.y += PLAYER.height - 0.16 + tall;
-  const speed = n.timeline.now[S.speed], fov = 74 + clamp(speed, 0, 11) * 0.45;
+  const speed = n.timeline.now[S.speed], fov = baseFov + clamp(speed, 0, 11) * 0.45;
   if (Math.abs(camera.fov - fov) > 0.02) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-dt * 3)); camera.updateProjectionMatrix(); }
   if (first) camera.position.copy(eye);
   else {
@@ -278,15 +279,18 @@ function setMode(to: typeof mode): void {
   pause.hidden = to !== 'paused';
   hint.textContent = '';
   if (to === 'paused') {
-    page('home');
+    pausedAt = performance.now();
+    page('settings');
+    $('resume').focus();
     const n = net?.crewSize ?? 1;
     $('pause-crew').textContent = `${def.name}, ${n === 1 ? 'sailing alone' : `crew of ${n}`}`;
   }
 }
-/** The panel's pages: home, settings, controls. */
+let pausedAt = 0;
+/** The panel's right-hand side: settings or controls. */
 function page(name: string): void {
   for (const p of pause.querySelectorAll<HTMLElement>('[data-page]')) p.hidden = p.dataset.page !== name;
-  pause.querySelector<HTMLElement>(`[data-page="${name}"] button`)?.focus();
+  for (const b of pause.querySelectorAll<HTMLElement>('[data-go]')) b.setAttribute('aria-current', String(b.dataset.go === name));
 }
 for (const b of pause.querySelectorAll<HTMLElement>('[data-go]')) b.onclick = () => page(b.dataset.go!);
 
@@ -305,7 +309,19 @@ $('resume').onclick = () => grabMouse(hint);
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement === canvas) setMode('playing');
   else if (mode === 'playing') setMode('paused');
+  grab.hidden = !!document.pointerLockElement;
 });
+/**
+ * Esc closes the panel too, but browsers will not hand the mouse back on an Esc press.
+ * So play carries on, and the next click or key captures it.
+ */
+const grab = $('grab');
+const regrab = (e: Event): void => {
+  if (testing || mode !== 'playing' || document.pointerLockElement || (e as KeyboardEvent).code === 'Escape') return;
+  Promise.resolve(canvas.requestPointerLock()).catch(() => {});
+};
+addEventListener('keydown', regrab);
+addEventListener('mousedown', regrab);
 $('exit').onclick = async () => {
   await net?.leave().catch(() => {});
   const u = new URL(location.href);
@@ -326,16 +342,41 @@ for (const b of document.querySelectorAll<HTMLElement>('.invite')) b.onclick = a
 };
 const saved = (k: string, or: string) => { try { return localStorage.getItem(`dm-${k}`) ?? or; } catch { return or; } };
 const save = (k: string, v: string) => { try { localStorage.setItem(`dm-${k}`, v); } catch { /* Private windows may refuse. */ } };
-const motion = $<HTMLSelectElement>('motion'), sens = $<HTMLInputElement>('sens');
-motion.value = saved('motion', '0.5'); sway = Number(motion.value);
-sens.value = saved('sens', '1'); controls.sensitivity = Number(sens.value);
-motion.onchange = () => { sway = Number(motion.value); save('motion', motion.value); };
-sens.oninput = () => { controls.sensitivity = Number(sens.value); save('sens', sens.value); };
+const DEFAULTS: Record<string, string> = { motion: '0.5', picture: '1', sens: '1', fov: '74', invert: '0', hints: '1' };
+const form = pause.querySelector<HTMLFormElement>('form')!;
+const field = (k: string) => form.elements.namedItem(k) as HTMLInputElement | RadioNodeList;
+function apply(k: string, v: string): void {
+  if (k === 'motion') sway = Number(v);
+  else if (k === 'picture') { if (picture !== Number(v)) { picture = Number(v); resize(); } }
+  else if (k === 'sens') controls.sensitivity = Number(v);
+  else if (k === 'fov') { baseFov = Number(v); if (mode !== 'title') { camera.fov = baseFov; camera.updateProjectionMatrix(); } }
+  else if (k === 'invert') controls.invert = v === '1';
+  else if (k === 'hints') $('keys').hidden = v !== '1';
+  const f = field(k);
+  if (f instanceof HTMLInputElement && f.type === 'range') f.nextElementSibling!.textContent = k === 'fov' ? `${v}°` : Number(v).toFixed(1);
+}
+function show(k: string, v: string): void {
+  const f = field(k);
+  if (f instanceof HTMLInputElement && f.type === 'checkbox') f.checked = v === '1'; else f.value = v;
+  apply(k, v);
+}
+for (const k of Object.keys(DEFAULTS)) show(k, saved(k, DEFAULTS[k]));
+form.oninput = (e) => {
+  const f = e.target as HTMLInputElement, v = f.type === 'checkbox' ? (f.checked ? '1' : '0') : f.value;
+  apply(f.name, v);
+  save(f.name, v);
+};
+form.onreset = (e) => { e.preventDefault(); for (const k of Object.keys(DEFAULTS)) { show(k, DEFAULTS[k]); save(k, DEFAULTS[k]); } };
+form.onsubmit = (e) => e.preventDefault();
 
 let stormy = (num('storm') ?? 0) > 0.5;
 controls.onKey = (code) => {
   if (code === 'F3' || code === 'Backquote') stats.toggle();
-  if (mode === 'paused' && code === 'Escape' && testing) return setMode('playing');
+  // The same Esc that opened the panel must not close it again.
+  if (mode === 'paused' && code === 'Escape') {
+    if (performance.now() - pausedAt > 200) { setMode('playing'); grab.hidden = testing; }
+    return;
+  }
   if (mode !== 'playing') return;
   // With the mouse captured the browser takes Esc itself, and the lock change above opens the panel.
   if (code === 'Escape') return setMode('paused');

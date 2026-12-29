@@ -6,6 +6,7 @@ export class Controls {
   pitch = -0.05;
   active = false;
   sensitivity = 1;
+  invert = false;
   onKey: (code: string) => void = () => {};
   private down = new Set<string>();
   private tapped = 0;
@@ -27,7 +28,7 @@ export class Controls {
       // Some browsers report one huge jump when the pointer is first captured.
       if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
       this.yaw -= e.movementX * 0.0022 * this.sensitivity;
-      this.pitch = clamp(this.pitch - e.movementY * 0.0022 * this.sensitivity, -1.45, 1.45);
+      this.pitch = clamp(this.pitch - e.movementY * 0.0022 * this.sensitivity * (this.invert ? -1 : 1), -1.45, 1.45);
     });
   }
   release(): void { this.down.clear(); this.tapped = 0; }

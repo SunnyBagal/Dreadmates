@@ -116,21 +116,25 @@ test('climb to the lookout, go below, and use the Esc panel', async ({ browser }
   await p.keyboard.up('w');
   expect(await p.locator('#under').evaluate((e) => (e as HTMLElement).style.opacity)).not.toBe('1');
 
-  // The panel: 12 by 8, see-through, and the game carries on behind it.
+  // Esc opens the 12 by 10 panel on its settings, and Esc closes it again.
   await p.keyboard.press('Escape');
   const panel = p.locator('.panel');
   await expect(panel).toBeVisible();
   const size = (await panel.boundingBox())!;
-  expect(size.width / size.height).toBeCloseTo(1.5, 1);
-  await p.getByRole('button', { name: 'Settings' }).click();
-  await p.getByLabel('Camera sway').selectOption('0');
-  await p.getByRole('button', { name: 'Back' }).click();
+  expect(size.width / size.height).toBeCloseTo(1.2, 1);
+  await p.getByText('Steady', { exact: true }).click();
+  await p.getByLabel('Field of view').fill('90');
+  await p.getByLabel('Invert up and down').check();
+  expect(await p.evaluate(() => window.__dm.controls.invert)).toBe(true);
+  expect(await p.evaluate(() => window.localStorage.getItem('dm-motion'))).toBe('0');
+  await p.getByRole('button', { name: 'Reset to defaults' }).click();
+  await expect(p.getByLabel('Field of view')).toHaveValue('74');
   await p.getByRole('button', { name: 'Controls' }).click();
-  await expect(p.getByText('Look around')).toBeVisible();
-  await p.getByRole('button', { name: 'Back' }).click();
-  await p.getByRole('button', { name: 'Resume' }).click();
+  await expect(p.getByText('Slow down and stop')).toBeVisible();
+  await p.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await p.keyboard.press('Escape');
+  await expect(panel).toBeVisible();
   const old = new URL(p.url()).searchParams.get('room');
   await p.getByRole('button', { name: 'Exit to title' }).click();
   await expect(p.getByRole('button', { name: 'Come aboard' })).toBeEnabled({ timeout: 25000 });

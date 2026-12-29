@@ -39,17 +39,29 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 
 #pause { position: fixed; inset: 0; display: grid; place-items: center; background: #0a1c2433; }
 #pause[hidden], #pause [hidden] { display: none; }
-/* A 12 by 8 banner, as large as the window comfortably allows. */
-.panel { container-type: size; width: min(780px, 86vw, 126vh); aspect-ratio: 12 / 8; display: flex; flex-direction: column; padding: 30px 40px 14px; border: 1px solid #fff3dc4d; border-radius: 18px; background: #0c2731a6; box-shadow: 0 24px 80px #0007; }
-.panel header { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; }
-.panel h2 { margin: 0; font: 700 clamp(26px, 9cqh, 48px)/1 "Rockwell", "Roboto Slab", Georgia, serif; letter-spacing: -.02em; }
-.panel header p { margin: 0; opacity: .85; }
-.panel nav { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1.15fr 1fr 1fr; gap: 14px; margin-top: 22px; }
-#pause nav button { font-size: clamp(15px, 4.4cqh, 21px); text-align: left; padding: 0 1.2em; }
-#pause nav .main { grid-column: 1 / -1; color: var(--ink); background: var(--sun); border-color: var(--sun); font-size: clamp(17px, 5.4cqh, 26px); }
-.panel div[data-page] { flex: 1; display: flex; flex-direction: column; gap: 4cqh; margin-top: 6cqh; font-size: clamp(14px, 4cqh, 18px); }
-.panel div[data-page] > button { margin-top: auto; align-self: flex-start; }
-.panel label { display: grid; grid-template-columns: 9em 1fr; align-items: center; gap: 16px; }
-.panel input, .panel select { width: 100%; accent-color: var(--sun); }
-.panel dl { display: grid; grid-template-columns: 7em 1fr; gap: 1.6cqh 16px; margin: 0; } .panel dt { color: var(--sun); } .panel dd { margin: 0; }
-#pause-hint { height: 1.4em; margin: 8px 0 0; font-size: 14px; }
+/* A 12 by 10 panel, as large as the window comfortably allows. */
+.panel { container-type: size; width: min(860px, 92vw, 110vh); aspect-ratio: 12 / 10; display: grid; grid-template-columns: 33% 1fr; overflow: hidden; border: 1px solid #fff3dc4d; border-radius: 18px; background: #0c2731b0; box-shadow: 0 24px 80px #0007; font-size: clamp(12px, 2.4cqh, 16px); }
+.panel nav { display: flex; flex-direction: column; gap: 1.5cqh; padding: 5cqh 3cqw 3cqh; background: #06181f66; border-right: 1px solid #fff3dc26; }
+.panel h2 { margin: 0; font: 700 min(6.2cqh, 4.4cqw)/1 "Rockwell", "Roboto Slab", Georgia, serif; letter-spacing: -.02em; }
+.panel nav p { margin: 0 0 2cqh; opacity: .85; }
+#pause nav button { padding: 1.7cqh 1.1em; text-align: left; font-size: 1.06em; background: none; border-color: transparent; }
+#pause nav button:hover { background: #fff3dc1c; filter: none; }
+#pause nav button[aria-current="true"] { background: #fff3dc26; border-color: #fff3dc55; }
+#pause nav .main { display: flex; justify-content: space-between; align-items: center; color: var(--ink); background: var(--sun); padding-block: 2.3cqh; } #pause nav .main:hover { background: #ffd07a; }
+.main kbd { font: inherit; font-size: .78em; padding: .1em .5em; border-radius: 4px; background: #1d2a3022; }
+#pause nav #exit { margin-top: auto; }
+#pause nav #pause-hint { margin: 0; min-height: 1.4em; font-size: .85em; }
+.panel [data-page] { padding: 5cqh 4cqw 4cqh; overflow: auto; display: flex; flex-direction: column; gap: 2.6cqh; }
+.panel fieldset { border: 0; margin: 0; padding: 0; } .panel legend { padding: 0; font-size: 1.1em; } .panel small { display: block; margin: 0 0 1.2cqh; font-size: .88em; font-weight: 500; opacity: .8; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 10px; background: #06181f80; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg span { display: block; text-align: center; padding: 1.4cqh 0; border-radius: 7px; cursor: pointer; } .seg span:hover { background: #fff3dc1a; }
+.seg input:checked + span { background: var(--sun); color: var(--ink); } .seg input:focus-visible + span { outline: 3px solid var(--cream); }
+.row { display: grid; grid-template-columns: 11em 1fr 3em; gap: 14px; align-items: center; min-height: 4.4cqh; }
+.row input[type="range"] { width: 100%; accent-color: var(--sun); } .row output { text-align: right; font-variant-numeric: tabular-nums; }
+.switch { appearance: none; justify-self: end; grid-column: 2 / -1; width: 46px; height: 26px; margin: 0; border-radius: 13px; background: #06181fb0; border: 1px solid #fff3dc66; cursor: pointer; position: relative; }
+.switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--cream); transition: transform .12s; }
+.switch:checked { background: var(--sun); } .switch:checked::after { transform: translateX(20px); background: var(--ink); }
+#pause [type="reset"] { margin-top: auto; align-self: flex-start; }
+.panel h3 { margin: 0 0 -1cqh; font-size: 1.1em; color: var(--sun); }
+.panel dl { display: grid; grid-template-columns: 6.5em 1fr; gap: 1.1cqh 14px; margin: 0; } .panel dd { margin: 0; font-weight: 500; }
