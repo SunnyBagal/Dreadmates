@@ -17,6 +17,7 @@ export class HoldDamage {
   private breaches: THREE.InstancedMesh;
   private patches: THREE.InstancedMesh;
   private jets: THREE.InstancedMesh;
+  private glows: THREE.InstancedMesh;
   private state = new Int8Array(HOLES).fill(-1);
   private level = 0;
 
@@ -57,6 +58,13 @@ export class HoldDamage {
     this.breaches = many(hole, wood);
     this.patches = many(patch, wood);
     this.jets = many(jet, new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xbfe9ea, roughness: 0.2, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, emissive: 0x3f7f82, emissiveIntensity: 0.4 }));
+    // Warm light round the broken edge, brightest at the rim and soon gone. It stands clear of the curving planks. Drawn after the water, so a flooded hole still shows.
+    const halo = new THREE.BufferGeometry(), hp: number[] = [], hc: number[] = [], hi: number[] = [], RIM: [number, number][] = [[0.2, 0], [0.32, 0.62], [0.42, 0.24], [0.62, 0]];
+    for (let i = 0; i <= 20; i++) for (const [r, v] of RIM) { const g = (i / 20) * Math.PI * 2; hp.push(-0.24, Math.cos(g) * r, Math.sin(g) * r); hc.push(v, v, v); }
+    for (let i = 0; i < 20; i++) for (let k = 0; k < 3; k++) { const o = i * 4 + k; hi.push(o, o + 4, o + 1, o + 1, o + 4, o + 5); }
+    halo.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3)); halo.setAttribute('color', new THREE.Float32BufferAttribute(hc, 3)); halo.setIndex(hi);
+    this.glows = many(halo, new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xff9a3c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }));
+    this.glows.renderOrder = 4;
 
     const g = new THREE.BufferGeometry(), idx: number[] = [], nor: number[] = [];
     for (let i = 0; i <= ROWS; i++) { nor.push(0, 1, 0, 0, 1, 0); if (i < ROWS) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); }
@@ -66,7 +74,7 @@ export class HoldDamage {
     g.setIndex(idx);
     this.ripple = (env.u.uRipple.value as THREE.Texture).clone();
     this.ripple.wrapS = this.ripple.wrapT = THREE.RepeatWrapping;
-    this.water = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x1b6f78, emissive: 0x0d4a52, emissiveIntensity: 0.5, roughness: 0.12, transparent: true, opacity: 0.84, side: THREE.DoubleSide, normalMap: this.ripple, normalScale: new THREE.Vector2(0.5, 0.5) }));
+    this.water = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x1b6f78, emissive: 0x0d4a52, emissiveIntensity: 0.5, roughness: 0.12, transparent: true, opacity: 0.84, side: THREE.DoubleSide, normalMap: this.ripple, normalScale: new THREE.Vector2(0.5, 0.5), depthWrite: false }));
     this.water.frustumCulled = false;
     this.water.renderOrder = 3;
     this.group.add(this.water);
@@ -75,6 +83,7 @@ export class HoldDamage {
   /** `ship` is her tilt. The water in her stays level with the world, so it runs to the low side. */
   update(holes: ArrayLike<Hole>, flood: number, ship: THREE.Quaternion, t: number, dt: number): void {
     const d = this.def, h = d.hold, full = Math.min(1, flood);
+    let lit = false;
     this.level += (full - this.level) * (1 - Math.exp(-dt * 4));
     const y0 = h.floor - 0.04, top = d.deck - 0.16, y = y0 + this.level * (top - y0);
     this.water.visible = this.level > 0.004;
@@ -91,6 +100,7 @@ export class HoldDamage {
     }
     for (let i = 0; i < HOLES; i++) {
       const a = holes[i];
+      if (a?.open) lit = true;
       if (!a) continue;
       const now = a.open ? 1 : a.x !== 0 ? 2 : 0;
       if (now !== this.state[i]) {
@@ -98,6 +108,8 @@ export class HoldDamage {
         this.place(a, 1, 1);
         this.breaches.setMatrixAt(i, now === 1 ? m : NOWHERE);
         this.patches.setMatrixAt(i, now === 2 ? m : NOWHERE);
+        this.glows.setMatrixAt(i, now === 1 ? m : NOWHERE);
+        this.glows.instanceMatrix.needsUpdate = true;
         this.jets.setMatrixAt(i, NOWHERE);
         this.breaches.instanceMatrix.needsUpdate = this.patches.instanceMatrix.needsUpdate = this.jets.instanceMatrix.needsUpdate = true;
       }
@@ -108,6 +120,12 @@ export class HoldDamage {
       this.jets.setMatrixAt(i, k ? m : NOWHERE);
       this.jets.instanceMatrix.needsUpdate = true;
     }
+    this.breathe(lit, t);
+  }
+  /** A slow breath of light, a little stronger when the hole is under water. */
+  private breathe(lit: boolean, t: number): void {
+    this.glows.visible = lit;
+    (this.glows.material as THREE.MeshBasicMaterial).opacity = 0.6 + Math.sin(t * 3.2) * 0.14 + Math.min(0.2, this.level * 0.5);
   }
   private place(a: Hole, thick: number, reach: number): void {
     const s = a.x < 0 ? -1 : 1, slope = (holdHalfWidth(this.def, a.z, a.y + 0.2) - holdHalfWidth(this.def, a.z, a.y - 0.2)) / 0.4;
