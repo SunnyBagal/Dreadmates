@@ -168,6 +168,16 @@ describe('the pit', () => {
     }
   });
 
+  it('lets you lift the one you look at, even while standing on another', () => {
+    haul.bury(0);
+    const s = digSite(0), p = crew(0, {});
+    st.loot.slice(0, PIT).forEach((a, i) => Object.assign(a, { deep: false, x: s.x + [1.1, -1.1, 0][i], z: s.z, y: groundHeight(s.x, s.z) }));
+    land(p, s.x + 0.3, s.z);
+    p.yaw = Math.PI / 2; expect(haul.handyFor(p, pose, sea).item).toBe(0);
+    p.yaw = -Math.PI / 2; expect(haul.handyFor(p, pose, sea).item).toBe(1);
+    p.yaw = 0; expect(haul.handyFor(p, pose, sea).item).toBe(2);
+  });
+
   it('goes four times as fast with four digging, but the breath between finds is the same', () => {
     const dig = (n: number) => {
       log.length = 0;

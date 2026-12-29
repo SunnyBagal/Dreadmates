@@ -134,7 +134,8 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
     }
     if (a.frame === FRAME.WATER && aboard) { if (far < hookFar) { hookFar = far; hook = i; } continue; }
     if (far >= reach || (a.frame !== FRAME.WATER && Math.abs(o.y - wy) > 1.6)) continue;
-    const facing = far < 0.6 ? 1 : (Math.sin(yaw) * (aboard ? a.x - p.x : o.x - wx) + Math.cos(yaw) * (aboard ? a.z - p.z : o.z - wz)) / far;
+    // What you are standing on is yours, unless you look at something else.
+    const facing = far < 0.6 ? 0.7 : (Math.sin(yaw) * (aboard ? a.x - p.x : o.x - wx) + Math.cos(yaw) * (aboard ? a.z - p.z : o.z - wz)) / far;
     // On deck a lever or a gun may be what you are looking at. Ashore nothing else is, so whatever you just dug up is yours.
     // Where several lie together, the one you look at counts for more than the one you stand nearest.
     const off = far + (1 - facing) * 6;
