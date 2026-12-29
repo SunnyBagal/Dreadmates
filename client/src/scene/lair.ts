@@ -50,6 +50,15 @@ function stake(b: Builder): void {
   b.color(0x7a1f1c); b.quad([-0.38, 1.52, 0.03], [0.02, 1.55, 0.03], [-0.05, 0.86, 0.1], [-0.3, 1.02, 0.07], [0, 0, 1]); b.quad([-0.38, 1.52, 0.03], [0.02, 1.55, 0.03], [-0.05, 0.86, 0.1], [-0.3, 1.02, 0.07], [0, 0, -1]);
 }
 const MAKERS: Record<string, (b: Builder) => void> = { spire, ribs, 'dead-tree': deadTree, stake };
+/** Where the fire in a spire's crack throws its light from, in the spire's own space. */
+export const SEAM = { y: 1.5, z: 1.75 } as const;
+/** The cracks burn by themselves. `lamp` holds the painted light of a mesh. */
+export function embers(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const c = g.getAttribute('color'), l = g.getAttribute('lamp') as THREE.BufferAttribute;
+  // Nothing else on the black island is nearly so red.
+  for (let i = 0; i < c.count; i++) if (c.getX(i) > 0.25 && c.getY(i) < c.getX(i) * 0.3) l.setX(i, 2.4);
+  return g;
+}
 const made = new Map<string, Piece>();
 export function lairPiece(kind: string): Piece | undefined {
   if (!MAKERS[kind]) return undefined;
@@ -67,7 +76,9 @@ export function lairPiece(kind: string): Piece | undefined {
 export class LairSmoke {
   readonly group = new THREE.Group();
   private sparks: THREE.Mesh;
+  private env: Env; private sight = { value: 1e4 };
   constructor(env: Env) {
+    this.env = env;
     const quads = (n: number): THREE.InstancedBufferGeometry => {
       const g = new THREE.InstancedBufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
@@ -79,7 +90,7 @@ export class LairSmoke {
       return g;
     };
     const vent = new THREE.Vector3(LAIR.x + 31, groundHeight(LAIR.x + 31, LAIR.z + 4) - 0.5, LAIR.z + 4);
-    const uniforms = { ...env.u, uVent: { value: vent }, uFog: { value: env.fog.color } };
+    const uniforms = { ...env.u, uVent: { value: vent }, uFog: { value: env.fog.color }, uSight: this.sight };
     const smoke = new THREE.Mesh(quads(30), new THREE.ShaderMaterial({
       uniforms, transparent: true, depthWrite: false,
       vertexShader: /* glsl */ `attribute vec4 a; uniform float uTime, uStorm; uniform vec2 uWind; uniform vec3 uVent; varying vec2 vP; varying vec3 vK; varying float vFar;
@@ -93,14 +104,16 @@ export class LairSmoke {
           vP = position.xy; vK = vec3(k, a.y, a.z);
           gl_Position = projectionMatrix * m;
         }`,
-      fragmentShader: /* glsl */ `uniform sampler2D uNoise; uniform vec3 uHorizon, uFog; uniform float uTime; varying vec2 vP; varying vec3 vK; varying float vFar;
+      fragmentShader: /* glsl */ `uniform sampler2D uNoise; uniform vec3 uHorizon, uFog; uniform float uTime, uDark, uSight; varying vec2 vP; varying vec3 vK; varying float vFar;
         void main() {
           float d = length(vP), n = texture2D(uNoise, vP * 0.16 + vK.yz).g;
           float a = smoothstep(1.0, 0.25, d + (n - 0.5) * 0.9) * smoothstep(0.0, 0.06, vK.x) * (1.0 - smoothstep(0.45, 1.0, vK.x)) * 0.62;
           vec3 c = mix(vec3(0.045, 0.035, 0.045), vec3(dot(uHorizon, vec3(0.3, 0.5, 0.2))) * vec3(0.17, 0.15, 0.19), 0.25 + n * 0.5 + vK.x * 0.2);
           c += vec3(1.0, 0.22, 0.04) * exp(-vK.x * 16.0) * (0.6 + 0.4 * sin(uTime * 3.0 + vK.y * 6.0));
           c = mix(uFog, c, exp(-vFar * vFar * 0.0000009));
-          gl_FragColor = vec4(c, a);
+          // By day it towers over the haze. By night the dark takes it, like everything else.
+          float hid = vFar * 2.05 / uSight;
+          gl_FragColor = vec4(c, a * mix(1.0, exp(-hid * hid), uDark));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -125,5 +138,10 @@ export class LairSmoke {
     for (const o of [smoke, this.sparks]) { o.matrixAutoUpdate = false; this.group.add(o); }
     smoke.renderOrder = 6; this.sparks.renderOrder = 7;
   }
-  update(eye: THREE.Vector3): void { const far = Math.hypot(eye.x - LAIR.x, eye.z - LAIR.z); this.group.visible = far < 1300; this.sparks.visible = far < 140; }
+  update(eye: THREE.Vector3, sight: number): void {
+    const far = Math.hypot(eye.x - LAIR.x, eye.z - LAIR.z);
+    this.sight.value = sight;
+    this.group.visible = far < (this.env.dark === 1 ? Math.min(1300, sight + 140) : 1300);
+    this.sparks.visible = far < 140;
+  }
 }

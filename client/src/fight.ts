@@ -62,10 +62,10 @@ export class Fight {
   private turn = 0; private lastHeading = 0; private wasOpen = 0;
   private def: ShipDef; private spray: Spray; private wake: Wake; private audio: Audio;
 
-  constructor(env: Env, def: ShipDef, spray: Spray, wake: Wake, audio: Audio) {
+  constructor(env: Env, def: ShipDef, spray: Spray, wake: Wake, audio: Audio, foeLight?: THREE.IUniform) {
     this.def = def; this.spray = spray; this.wake = wake; this.audio = audio;
     this.fx = new BattleFx(env);
-    this.ship = new ShipMesh(env, RAIDER, true);
+    this.ship = new ShipMesh(env, RAIDER, true, foeLight);
     this.ship.group.matrixAutoUpdate = false;
     this.hold = new HoldDamage(env, def);
     this.loading = def.cannons.map(() => 0);
@@ -74,7 +74,7 @@ export class Fight {
     // Her captain at the wheel and a gunner on each side.
     const helm = RAIDER.stations[0], posts: [number, number, number, number][] = [[helm.x, RAIDER.quarterdeck, helm.z, 0], ...[2, 3].map((i): [number, number, number, number] => { const s = RAIDER.stations.find((o) => o.id === STATION.CANNON + i)!; return [s.x, RAIDER.deck, s.z, RAIDER.cannons[i].side * Math.PI / 2]; })];
     this.crew = posts.map(([x, y, z, yaw], i) => {
-      const c = new CrewMesh(i ? 5 : 4, env);
+      const c = new CrewMesh(i ? 5 : 4, env, foeLight);
       c.group.position.set(x, y, z); c.group.rotation.y = yaw;
       this.ship.group.add(c.group);
       return c;

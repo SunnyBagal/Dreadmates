@@ -6,12 +6,44 @@ import { submerge } from './water.ts';
 
 const STONE = [0x9c7a66, 0xb8937a, 0x86685c, 0xa98570], WET = 0x3f3833, GRASS = [0x7f9a3e, 0x647f35], SAND = 0xffe3a6, WEED = 0x4f7a5a;
 
+/** Beyond this a rock is drawn with a quarter of the triangles and without its reef, which the sea hides by then. */
+const FAR = 230;
+
 /**
  * Sea stacks: layered cliffs with buttresses and ledges, undercut by the waves, grass on their crowns,
- * fallen blocks round their feet and a reef below. One mesh for all of them.
+ * fallen blocks round their feet and a reef below. Rocks that stand together share a mesh, so those behind you cost nothing.
  */
-export function createRocks(env: Env): THREE.Mesh {
-  const r = rng(77), pos: number[] = [], col: number[] = [], idx: number[] = [], c = new THREE.Color(), d = new THREE.Color();
+export class Rocks {
+  readonly group = new THREE.Group();
+  private parts: { mesh: THREE.Mesh; near: THREE.BufferGeometry; far: THREE.BufferGeometry; x: number; z: number; r: number }[] = [];
+
+  constructor(env: Env) {
+    const material = stone(env);
+    for (const { x, z, r, near, far } of build()) {
+      const mesh = new THREE.Mesh(near, material);
+      mesh.name = 'rock';
+      mesh.matrixAutoUpdate = false;
+      this.group.add(mesh);
+      this.parts.push({ mesh, near, far, x, z, r });
+    }
+  }
+  /** `sight` is how far off the haze or the dark hides everything. */
+  update(eye: THREE.Vector3, sight: number): void {
+    for (const p of this.parts) {
+      const away = Math.hypot(eye.x - p.x, eye.z - p.z) - p.r;
+      p.mesh.visible = away < sight;
+      p.mesh.geometry = away > FAR ? p.far : p.near;
+    }
+  }
+  /** Everything at once, for drawing each material before play. */
+  all(): void { for (const p of this.parts) p.mesh.visible = true; }
+}
+
+interface Cluster { x: number; z: number; r: number; near: THREE.BufferGeometry; far: THREE.BufferGeometry }
+function build(): Cluster[] {
+  let standing: typeof ROCKS = [];
+  let pos: number[] = [], col: number[] = [], idx: number[] = [], thin: number[] = [];
+  const r = rng(77), c = new THREE.Color(), d = new THREE.Color();
   const n1 = lattice(8, 41), n2 = lattice(16, 42), n3 = lattice(32, 43);
   const paint = (i: number) => { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; };
 
@@ -54,6 +86,11 @@ export function createRocks(env: Env): THREE.Mesh {
       const p = base + j * seg + i, q = base + j * seg + (i + 1) % seg;
       idx.push(p, p + seg, q, q, p + seg, q + seg);
     }
+    // The same corners, every second one skipped.
+    for (let j = 0; j < rows; j += 2) for (let i = 0; i < seg; i += 2) {
+      const p = base + j * seg + i, q = base + j * seg + (i + 2) % seg;
+      thin.push(p, p + seg * 2, q, q, p + seg * 2, q + seg * 2);
+    }
   };
   /** Pale sand and weed sloping away into the deep. */
   const reef = (x: number, z: number, rad: number) => {
@@ -71,7 +108,15 @@ export function createRocks(env: Env): THREE.Mesh {
     }
   };
 
-  for (const k of ROCKS) {
+  const out: Cluster[] = [];
+  const finish = (g0: THREE.BufferGeometry, index: number[]): THREE.BufferGeometry => {
+    const g = new THREE.BufferGeometry();
+    for (const k of ['position', 'color', 'normal']) g.setAttribute(k, g0.getAttribute(k));
+    g.setIndex(index);
+    g.boundingSphere = g0.boundingSphere;
+    return g;
+  };
+  ROCKS.forEach((k, n) => {
     stack(k.x, k.z, k.r * 0.92, k.h, 56, 40, -9);
     // Smaller stacks leaning on the big one, and blocks that have fallen from it. All stay inside its collision circle.
     for (let i = 0, n = 2 + Math.floor(r() * 2); i < n; i++) {
@@ -80,13 +125,25 @@ export function createRocks(env: Env): THREE.Mesh {
     }
     for (let i = 0; i < 6; i++) { const g = r() * 6.283, s = 0.12 + r() * 0.1; stack(k.x + Math.cos(g) * k.r * 0.9, k.z + Math.sin(g) * k.r * 0.9, k.r * s, 1.2 + r() * 2.4, 12, 10, -4); }
     reef(k.x, k.z, k.r);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  const m = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }), env, {
+    standing.push(k);
+    const next = ROCKS[n + 1];
+    if (next && Math.hypot(next.x - k.x, next.z - k.z) < 60) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    // Measured to the stone itself: the reef reaches further, but is lost in the water long before the rock is lost in the haze.
+    const x = standing.reduce((s, o) => s + o.x, 0) / standing.length, z = standing.reduce((s, o) => s + o.z, 0) / standing.length;
+    out.push({ x, z, r: Math.max(...standing.map((o) => Math.hypot(o.x - x, o.z - z) + o.r)), near: g, far: finish(g, thin) });
+    pos = []; col = []; idx = []; thin = []; standing = [];
+  });
+  return out;
+}
+
+function stone(env: Env): THREE.MeshStandardMaterial {
+  return submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }), env, {
     key: 'rock',
     // Stone grain from the shared noise, laid on from three sides so it never stretches.
     head: /* glsl */ `
@@ -106,7 +163,4 @@ export function createRocks(env: Env): THREE.Mesh {
         vec3 grad = sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2);
         normal = normalize(abs(det) * normal - grad * 0.16 * near); }`,
   });
-  const mesh = new THREE.Mesh(g, m);
-  mesh.matrixAutoUpdate = false;
-  return mesh;
 }

@@ -5,12 +5,20 @@ import type { Env } from './env.ts';
 export const DEPTHS_GLSL = /* glsl */ `
 vec3 depths(float down) { return mix(uShallow * 0.62, mix(uDeep, uShallow, 0.1) * 0.85, 1.0 - exp(-down * 0.22)); }`;
 
+/** Adds the light of nearby lanterns, worked out once for every corner when the mesh was built. No real light is needed. */
+export function lamplit(s: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }, env: Env, light: THREE.IUniform = env.u.uLamplight): void {
+  s.uniforms.uLamplight = light;
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float lamp; varying float vLamp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLamp = lamp;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLamp; uniform vec3 uLamplight;')
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uLamplight * vLamp;');
+}
+
 /**
  * Makes a material fade into the sea below the surface. The sea itself is drawn see-through on top,
  * so hulls, legs, anchors and reefs show near the surface and are lost with depth.
  * `extra` adds more code in the same place, with `vSea` holding the world position.
  */
-export function submerge<T extends THREE.Material>(mat: T, env: Env, extra?: { key: string; color?: string; normal?: string; head?: string; /** Move with the wind by each corner's own `sway`. */ sway?: boolean }): T {
+export function submerge<T extends THREE.Material>(mat: T, env: Env, extra?: { key: string; color?: string; normal?: string; head?: string; /** Move with the wind by each corner's own `sway`. */ sway?: boolean; /** Lantern light baked in each corner's own `lamp`, shown after dark. `true` is the common lantern colour. */ lamp?: true | THREE.IUniform }): T {
   mat.onBeforeCompile = (s) => {
     const { uDeep, uShallow, uSeaY, uUnder, uNoise } = env.u;
     Object.assign(s.uniforms, { uDeep, uShallow, uSeaY, uUnder, uNoise });
@@ -23,6 +31,7 @@ export function submerge<T extends THREE.Material>(mat: T, env: Env, extra?: { k
           float gust = sin(uTime * (1.1 + uStorm) + position.x * 0.21 + position.z * 0.17) + 0.4 * sin(uTime * 3.7 + position.x * 1.3 + position.y);
           transformed.xz += uWind * sway * (uStorm * 1.6 + gust * (0.6 + uStorm)); transformed.y -= abs(gust) * sway * 0.25;`);
     }
+    if (extra?.lamp) lamplit(s, env, extra.lamp === true ? undefined : extra.lamp);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vSea; uniform vec3 uDeep, uShallow; uniform float uSeaY, uUnder; uniform sampler2D uNoise;\n${DEPTHS_GLSL}\n${extra?.head ?? ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${extra?.color ?? ''}`)
@@ -36,6 +45,6 @@ export function submerge<T extends THREE.Material>(mat: T, env: Env, extra?: { k
         }
         #include <tonemapping_fragment>`);
   };
-  mat.customProgramCacheKey = () => `sea-${extra?.key ?? ''}`;
+  mat.customProgramCacheKey = () => `sea-${extra?.key ?? ''}${extra?.lamp ? '-lamp' : ''}`;
   return mat;
 }

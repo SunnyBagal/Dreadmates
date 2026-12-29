@@ -2,7 +2,7 @@
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { ACT, COUNTER_AT, GUARD_POSTS, HOARD_AT, ISLANDS, LAIR, SHIPS, groundHeight, TRADER, TRADER_AT, berthOf, digSite } from '../shared/src/index.ts';
-const OUT = new URL('../.shots/', import.meta.url).pathname;
+const OUT = process.env.OUT ?? new URL('../.shots/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 const ship = (from, to) => ({ ship: true, from: { x: from[0], y: from[1], z: from[2] }, to: { x: to[0], y: to[1], z: to[2] } });
 // On the black island: a camera `far` metres in front of a guardian, `turn` round it, looking at it, and that guardian held in an act.
@@ -135,6 +135,24 @@ const SHOTS = {
   // What it is like to stand there with all of them up.
   brawl: { at: 'lair', storm: 0, wait: 1200, land: [LAIR.x + 3, LAIR.z], yaw: Math.PI / 2, pitch: -0.05, after2: { guards: 'wake' }, then: 3300 },
   brighome: { level: 2, at: 'home', storm: 0, wait: 2500, cam: ship([-24, 9, -24], [2, 3, 2]) },
+  // Night and the hours between. Everything above is shot in the golden evening; HOUR=23 takes any of them at another hour.
+  nightdeck: { hour: 23, storm: 0, wait: 2500, cam: ship([-1, 4.4, -6.2], [0.1, 1.9, 2.5]) },
+  nighthelm: { hour: 23, storm: 0, sail: 1, wait: 4000, station: 1 },
+  nightside: { hour: 23, storm: 0, sail: 1, wait: 5000, cam: ship([-15, 4, 9], [0, 3.4, 0]) },
+  nightmoon: { hour: 23.4, storm: 0, wait: 2500, cam: { from: { x: 6, y: 4, z: -16 }, to: { x: 10, y: 8, z: 30 } } },
+  nighthome: { hour: 23, at: 'home', storm: 0, wait: 2500, cam: ship([-13, 5, -13], [2, 2, 2]) },
+  nightfar: { hour: 23, at: 'home', storm: 0, wait: 2500, cam: { from: { x: 110, y: 5, z: -220 }, to: { x: -30, y: 4, z: -400 } } },
+  nighttrader: { hour: 23, at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 5, pitch: 0.02 },
+  nightfoe: { hour: 23, storm: 0, wait: 3000, foe: { far: 38, bearing: 1.5, heading: 0 }, test: { holdFire: true }, cam: ship([4, 3.6, 4], [24, 3, 0]) },
+  nightstorm: { hour: 23, storm: 1, sail: 0.7, wait: 5000, station: 1 },
+  nightstormside: { hour: 23, storm: 1, sail: 0.7, wait: 5000, cam: ship([-17, 5, 8], [0, 4, 0]) },
+  nightflash: { hour: 23, storm: 1, sail: 0.7, wait: 3000, flash: true, cam: ship([-17, 5, 8], [0, 4, 0]) },
+  nighthold: { hour: 23, storm: 0, wait: 1500, test: { breach: 3 }, cam: ship([-0.3, 1.0, 1.2], [0.8, 0.1, -3]) },
+  nighthatch: { hour: 23, storm: 0, wait: 1500, cam: ship([-1.2, 3.6, 5.3], [0, 0.6, 1.8]) },
+  dawn: { hour: 5.6, storm: 0, wait: 2500, cam: ship([10, 4, -12], [-2, 4, 0]) },
+  morning: { hour: 7, at: 'home', storm: 0, wait: 2500 },
+  noon: { hour: 12, storm: 0, sail: 1, wait: 5000, cam: ship([-15, 4, 9], [0, 3.4, 0]) },
+  dusk: { hour: 20.4, storm: 0, wait: 2500, cam: ship([-10, 4, -12], [2, 4, 0]) },
   // Weapons, in the hand and in a mate's. `click` is how long after the trigger the picture is taken.
   sword: { storm: 0, wait: 1800, item: 1, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.1 },
   swing: { storm: 0, wait: 1800, item: 1, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.1, click: 60 },
@@ -175,7 +193,7 @@ async function one(name) {
     return p;
   };
   const isle = ISLANDS[['home', 'treasure', 'trader', 'lair'].indexOf(s.at)], berth = isle && berthOf(isle, SHIPS[(s.level ?? 1) - 1].beam);
-  const p = await open(`seed=7&storm=${s.storm}&ship=${s.level ?? 1}`);
+  const p = await open(`seed=7&storm=${s.storm}&ship=${s.level ?? 1}&hour=${s.hour ?? process.env.HOUR ?? 18}`);
   const room = new URL(p.url()).searchParams.get('room');
   for (let i = 0; i < (s.crew ?? 0); i++) await open(`room=${room}`);
   if (name !== 'menu') await p.evaluate((at) => window.__dm.net().room.send('test', { at }), berth ? [berth.x, berth.z, berth.heading] : [0, 0, 0]);
@@ -200,6 +218,8 @@ async function one(name) {
   if (s.hud) await p.evaluate((h) => { const d = window.__dm; d.controls.item = h[0]; d.hud.monster('Something stirs, 60 m', 60, 20); }, s.hud);
   if (s.cam) await p.evaluate((c) => window.__dm.cam(c), { ship: false, ...s.cam });
   await p.waitForTimeout(s.wait ?? 1000);
+  // Catch the lightning, which comes round every 11.3 seconds of the shared clock.
+  if (s.flash) await p.waitForFunction(() => window.__dm.net().timeline.now[0] % 11.3 < 0.12, null, { polling: 'raf', timeout: 20000 });
   if (s.after2) { await p.evaluate((m) => window.__dm.net().room.send('test', m), s.after2); await p.waitForTimeout(s.then); }
   if (s.item) { await p.evaluate((n) => { window.__dm.controls.item = n; }, s.item); await p.waitForTimeout(600); }
   if (s.climb) { await p.evaluate(() => { const d = window.__dm; d.net().room.send('test', { swim: true, over: 1 }); d.controls.yaw = d.pose.heading - Math.PI / 2; }); await p.keyboard.down('w'); await p.waitForTimeout(s.climb); }
@@ -213,6 +233,7 @@ async function one(name) {
   for (const q of pages) await q.context().close();
 }
 const list = want.length ? want : Object.keys(SHOTS);
-for (let i = 0; i < list.length; i += 3) await Promise.all(list.slice(i, i + 3).map((n) => one(n).catch((e) => console.log(n, 'FAILED', e.message.slice(0, 300)))));
+const AT_ONCE = Number(process.env.AT_ONCE ?? 3);
+for (let i = 0; i < list.length; i += AT_ONCE) await Promise.all(list.slice(i, i + AT_ONCE).map((n) => one(n).catch((e) => console.log(n, 'FAILED', e.message.slice(0, 300)))));
 await browser.close();
 if (bad.length) console.log([...new Set(bad)].slice(0, 12).join('\n'));

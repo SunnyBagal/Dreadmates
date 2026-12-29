@@ -84,6 +84,18 @@ export interface CrewView { frame: number; speed: number; forward: number; stati
   /** The weapon in hand, seconds since its last blow, how far along loading is, and whether a gun is levelled or at rest. */
   item?: number; blow?: number; charge?: number; aim?: boolean; odd?: boolean }
 
+/** Lit from above by a painted lantern. */
+function underLamps(lamp: THREE.IUniform): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uLamplight = lamp;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLamplight;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uLamplight * (0.5 + 0.4 * dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));');
+  };
+  m.customProgramCacheKey = () => 'under lamps';
+  return m;
+}
+
 export class CrewMesh {
   readonly group = new THREE.Group();
   readonly mesh: THREE.SkinnedMesh;
@@ -99,7 +111,8 @@ export class CrewMesh {
   private static dry: THREE.MeshStandardMaterial | undefined;
   private static wet: THREE.MeshStandardMaterial | undefined;
 
-  constructor(slot: number, env: Env) {
+  /** `lamp` is the colour of lantern light painted on someone who stands under lanterns that are not real lights. */
+  constructor(slot: number, env: Env, lamp?: THREE.IUniform) {
     CrewMesh.dry ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
     CrewMesh.wet ??= submerge(CrewMesh.dry.clone(), env);
     this.bones = JOINTS.map(() => new THREE.Bone());
@@ -108,11 +121,12 @@ export class CrewMesh {
       this.bones[i].position.set(x - p[0], y - p[1], z - p[2]);
       if (parent >= 0) this.bones[parent].add(this.bones[i]);
     });
-    this.mesh = new THREE.SkinnedMesh(model(slot), CrewMesh.dry);
+    this.mesh = new THREE.SkinnedMesh(model(slot), lamp ? underLamps(lamp) : CrewMesh.dry);
     this.mesh.add(this.bones[0]);
     this.mesh.bind(new THREE.Skeleton(this.bones));
     this.mesh.castShadow = this.mesh.receiveShadow = true;
-    this.mesh.frustumCulled = false;
+    // One ball round every pose there is, so whoever is out of the picture is not drawn. Their shadow is asked about by itself.
+    this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.9);
     this.group.add(this.mesh);
     this.bones[B.handR].add(this.hand);
   }

@@ -24,9 +24,9 @@ export class Spray {
       vertexShader: /* glsl */ `attribute vec4 drop; varying float vA;
         void main() { vec4 m = viewMatrix * vec4(drop.xyz, 1.0); vA = min(1.0, drop.w * 1.6); gl_Position = projectionMatrix * m;
           gl_PointSize = drop.w <= 0.0 ? 0.0 : clamp((0.16 + (1.0 - vA) * 0.4) * 900.0 / -m.z, 1.0, 90.0); }`,
-      fragmentShader: /* glsl */ `uniform vec3 uSun, uHorizon; varying float vA;
+      fragmentShader: /* glsl */ `uniform vec3 uSun, uHorizon, uAir; varying float vA;
         void main() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0 || vA <= 0.0) discard;
-          gl_FragColor = vec4(mix(vec3(0.85, 0.93, 0.95), uSun, 0.35) * (0.35 + 0.65 * uHorizon), (1.0 - d * d) * vA * 0.62);
+          gl_FragColor = vec4(mix(vec3(0.85, 0.93, 0.95) * uAir, uSun, 0.35) * (0.35 + 0.65 * uHorizon), (1.0 - d * d) * vA * 0.62);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -52,7 +52,7 @@ export class Spray {
           vA = smoothstep(0.35, 0.95, uStorm) * (1.0 - tip) * step(position.z, smoothstep(0.3, 0.9, uStorm));
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
-      fragmentShader: 'varying float vA; void main() { gl_FragColor = vec4(0.72, 0.82, 0.86, vA * 0.34); }',
+      fragmentShader: 'varying float vA; uniform vec3 uAir; uniform float uFlash, uDark; void main() { gl_FragColor = vec4(vec3(0.72, 0.82, 0.86) * mix(vec3(1.0), uAir + uFlash * 0.6, uDark), vA * 0.34); }',
     }));
     this.rain.frustumCulled = false;
     this.rain.renderOrder = 9;
