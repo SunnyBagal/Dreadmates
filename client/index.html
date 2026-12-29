@@ -20,21 +20,15 @@
   <div id="news" role="status"></div>
   <div id="prompt"></div>
   <div id="hold-all">
+    <div id="arms" hidden><b id="arms-name"></b><span id="shots" role="img"></span><i id="reload" hidden><b></b></i></div>
     <div id="vitals">
-      <div class="gauge" id="health" hidden><span></span><i><b></b></i><span></span></div>
-      <div class="gauge" id="water" hidden><span></span><i><b></b></i><span></span></div>
+      <div class="bar ship" id="ship"><span class="name">Ship</span><i><b></b></i><span class="pct"></span><span class="note" id="water" hidden></span></div>
+      <div class="bar me" id="health"><span class="name">You</span><i><b></b></i><span class="pct"></span><span class="note" id="eat" hidden><kbd>E</kbd>Eat to heal</span></div>
     </div>
-    <div id="arms" class="wood" hidden>
-      <svg viewBox="0 0 132 44" aria-hidden="true"><use id="arms-icon" href="#i-pistol"/></svg>
-      <div><b id="arms-name"></b><span id="shots" role="img"></span><i id="reload" hidden><b></b></i></div>
-    </div>
-    <div class="stores">
-      <div id="purse" class="wood">
-        <span class="store" title="Gold"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-coin"/></svg><b id="gold">0</b><span class="sr">gold</span></span>
-        <span class="store" title="Fruit"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-fruit"/></svg><b id="food">0</b><span class="sr">fruit</span></span>
-        <span class="store" title="Barrels aboard"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-barrel"/></svg><b id="barrels">0</b><span class="sr">barrels aboard</span></span>
-      </div>
-      <span id="eat" hidden><kbd>E</kbd>Eat to heal</span>
+    <div id="purse">
+      <span class="store"><b id="gold">0</b>gold</span>
+      <span class="store"><b id="food">0</b>fruit</span>
+      <span class="store"><b id="barrels">0</b>barrels aboard</span>
     </div>
   </div>
   <div id="gauges">
@@ -43,27 +37,33 @@
   </div>
   <div id="compass">
     <div class="dial">
-      <svg class="bezel" viewBox="-80 -80 160 160" aria-hidden="true">
-        <defs>
-          <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe7a6"/><stop offset=".3" stop-color="#d79a35"/><stop offset=".62" stop-color="#8a5518"/><stop offset="1" stop-color="#e0ab4c"/></linearGradient>
-          <radialGradient id="glass" cy="35%"><stop offset="0" stop-color="#245a68"/><stop offset=".75" stop-color="#0d2c38"/><stop offset="1" stop-color="#061820"/></radialGradient>
-        </defs>
-        <circle r="78" fill="#1a0c07"/><circle r="75.5" fill="url(#brass)"/><circle r="66" fill="none" stroke="#4d2a0b" stroke-opacity=".28" stroke-width="13"/><circle r="58" fill="#1a0c07"/><circle r="56" fill="url(#glass)"/>
-        <path d="M-6-79H6L0-62Z" fill="#fff3dc" stroke="#1a0c07" stroke-width="2"/>
+      <svg class="bezel" viewBox="-88 -88 176 176" aria-hidden="true">
+        <path d="M-86-9-70-13V14L-86 10ZM86-9 70-13V14L86 10Z" fill="#6b4626" stroke="#2a190e" stroke-width="1.8"/><path d="M-84-6-72-9V-3L-84-1ZM84-6 72-9V-3L84-1Z" fill="#a8764a"/>
+        <path d="M0.0 -74.6 17.8 -72.6 34.8 -65.0 48.6 -56.4 60.8 -42.0 70.8 -26.4 74.8 -9.0 74.3 8.9 70.0 26.7 61.4 42.6 49.7 55.0 34.9 66.2 17.7 71.2 0.0 74.4 -18.0 73.2 -34.9 66.9 -49.2 56.3 -61.2 42.9 -70.5 26.1 -73.1 8.9 -75.1 -9.0 -69.9 -26.2 -61.3 -42.2 -49.2 -55.9 -34.7 -66.8 -17.9 -73.3Z" fill="#8c5c33" stroke="#2a190e" stroke-width="2"/>
+        <path d="M-51-51A72 72 0 0 1 46-55.500L41-49.500A64.500 64.500 0 0 0-45.500-45.500Z" fill="#bb864f"/><path d="M-72-6A72 72 0 0 1-53.500-48.500L-48-43.500A64.500 64.500 0 0 0-64.500-6Z" fill="#a47142"/><path d="M71 14A72 72 0 0 1 20 69.500L18 62A64.500 64.500 0 0 0 63.500 12.500Z" fill="#6d4524"/>
+        <path d="M-66-29-59-26M49-52 45-46M69 20 61 18M-40 60-36 54M12-72 11-66" stroke="#3b2413" stroke-width="1.6"/>
+        <g transform="rotate(142)"><path d="M-9-79 6-82 10-60-7-58Z" fill="#a06c3e" stroke="#2a190e" stroke-width="1.6"/><path d="M-4.5-73 0-75.5 4.5-73V-67.5L0-65-4.5-67.5Z" fill="#5a3b20" stroke="#2a190e" stroke-width="1.2"/><path d="M-3-72.5 0-74 3-72.5" fill="none" stroke="#c99560" stroke-width="1"/></g><g transform="rotate(218)"><path d="M-9-79 6-82 10-60-7-58Z" fill="#a06c3e" stroke="#2a190e" stroke-width="1.6"/><path d="M-4.5-73 0-75.5 4.5-73V-67.5L0-65-4.5-67.5Z" fill="#5a3b20" stroke="#2a190e" stroke-width="1.2"/><path d="M-3-72.5 0-74 3-72.5" fill="none" stroke="#c99560" stroke-width="1"/></g>
+        <circle r="60.500" fill="#2a190e"/>
       </svg>
-      <svg class="marks" viewBox="-80 -80 160 160" aria-hidden="true">
-        <g id="card"><path class="rose2" d="M0 0 21-21 6-15M0 0 21 21 15 6M0 0-21 21-6 15M0 0-21-21-15-6Z"/><path class="rose" d="M0-32 6-6 32 0 6 6 0 32-6 6-32 0-6-6Z"/><path class="rose1" d="M0-32V0L6-6ZM32 0H0L6 6ZM0 32V0L-6 6ZM-32 0H0L-6-6Z"/></g>
-        <g id="wind"><path d="M-8-15.5 0-23 8-15.5V-10L0-17.5-8-10Z" opacity=".55"/><path d="M-9-23 0-31.5 9-23V-17L0-25.5-9-17Z" opacity=".8"/><path d="M-10.5-31 0-41 10.5-31V-24.5L0-34.5-10.5-24.5Z"/></g>
-        <g id="hull"><path d="M0-19C7-10 8 2 6 14H-6C-8 2-7-10 0-19Z"/><path class="keel" d="M0-10V9M-4 3H4"/></g>
-        <g id="goal" style="display:none"><path d="M0-79 3.9-70.4 13.3-69.3 6.4-62.9 8.2-53.7 0-58.3-8.2-53.7-6.4-62.9-13.3-69.3-3.9-70.4Z"/></g>
-        <g id="foe" style="display:none"><path d="M0-78 11-56H-11Z"/></g>
-        <g id="beast" style="display:none"><path d="M-14-66C-8-76 8-76 14-66 8-56-8-56-14-66Z"/><path class="slit" d="M0-73C3-69 3-63 0-59-3-63-3-69 0-73Z"/></g>
+      <svg class="marks" viewBox="-88 -88 176 176" aria-hidden="true">
+        <g id="card"><path class="main" d="M0 0L-21.81 -52.66A57 57 0 0 1 21.81 -52.66Z"/><path class="mid" d="M0 0L21.81 -52.66A57 57 0 0 1 52.66 -21.81Z"/><path class="main" d="M0 0L52.66 -21.81A57 57 0 0 1 52.66 21.81Z"/><path class="mid" d="M0 0L52.66 21.81A57 57 0 0 1 21.81 52.66Z"/><path class="main" d="M0 0L21.81 52.66A57 57 0 0 1 -21.81 52.66Z"/><path class="mid" d="M0 0L-21.81 52.66A57 57 0 0 1 -52.66 21.81Z"/><path class="main" d="M0 0L-52.66 21.81A57 57 0 0 1 -52.66 -21.81Z"/><path class="mid" d="M0 0L-52.66 -21.81A57 57 0 0 1 -21.81 -52.66Z"/><circle class="band" r="25"/><g class="star"><path d="M0 0L-3.44 -8.31L0.00 -27.00L3.44 -8.31Z"/><path d="M0 0L3.44 -8.31L14.85 -14.85L8.31 -3.44Z"/><path d="M0 0L8.31 -3.44L27.00 -0.00L8.31 3.44Z"/><path d="M0 0L8.31 3.44L14.85 14.85L3.44 8.31Z"/><path d="M0 0L3.44 8.31L0.00 27.00L-3.44 8.31Z"/><path d="M0 0L-3.44 8.31L-14.85 14.85L-8.31 3.44Z"/><path d="M0 0L-8.31 3.44L-27.00 0.00L-8.31 -3.44Z"/><path d="M0 0L-8.31 -3.44L-14.85 -14.85L-3.44 -8.31Z"/></g><path class="lines" d="M5.36 -12.93L21.81 -52.66M12.93 -5.36L52.66 -21.81M12.93 5.36L52.66 21.81M5.36 12.93L21.81 52.66M-5.36 12.93L-21.81 52.66M-12.93 5.36L-52.66 21.81M-12.93 -5.36L-52.66 -21.81M-5.36 -12.93L-21.81 -52.66"/><text class="main" transform="rotate(0)" y="-37">N</text><text class="mid" transform="rotate(45)" y="-39">NE</text><text class="main" transform="rotate(90)" y="-37">E</text><text class="mid" transform="rotate(135)" y="-39">SE</text><text class="main" transform="rotate(180)" y="-37">S</text><text class="mid" transform="rotate(225)" y="-39">SW</text><text class="main" transform="rotate(270)" y="-37">W</text><text class="mid" transform="rotate(315)" y="-39">NW</text></g>
+        <circle class="shade" r="56"/>
+        <g id="wind"><path d="M0-86 5-73 0-76-5-73Z"/></g>
+        <g id="goal" style="display:none"><path d="M0-81 6-70 0-59-6-70Z"/></g>
+        <g id="beast" style="display:none"><path d="M0-81 6-70 0-59-6-70Z"/></g>
+        <g id="foe" style="display:none"><path d="M0-81 6-70 0-59-6-70Z"/></g>
+      </svg>
+      <svg class="needle" viewBox="-88 -88 176 176" aria-hidden="true">
+        <path d="M0-88 7-73 0-58-7-73Z" fill="#b57e49" stroke="#2a190e" stroke-width="1.8"/><path d="M0-85V-61L-5-73Z" fill="#d8a56c"/>
+        <path d="M0-53A16 16 0 0 1 9-24L7-10 20 0 7 6 0 27-7 6-20 0-7-10-9-24A16 16 0 0 1 0-53ZM0-48.500A11.500 11.500 0 0 0 0-25.500 11.500 11.500 0 0 0 0-48.500Z" fill="#93623a" fill-rule="evenodd" stroke="#2a190e" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M-20 0-7-10-6-22-1-21V0ZM0 0V27L-7 6Z" fill="#b8834f"/><path d="M-11-45A13.700 13.700 0 0 1 9-47" fill="none" stroke="#d09b63" stroke-width="2"/>
+        <circle r="5.200" fill="#33241a" stroke="#1b100a" stroke-width="1.200"/><circle cx="-1.300" cy="-1.500" r="1.500" fill="#8b7360"/>
       </svg>
     </div>
-    <div class="wood board">
+    <div class="log">
       <div class="pair">
-        <p><b id="wind-speed"></b><span id="wind-to"></span></p>
         <p><b id="ship-speed"></b><span>ship speed</span></p>
+        <p><b id="wind-speed"></b><span id="wind-to"></span></p>
       </div>
       <p class="line mate"><b>Bo</b><span id="bo"></span></p>
       <p class="line" id="goal-line" style="display:none"></p>
@@ -75,35 +75,6 @@
   <div id="keys">WASD move&ensp; Space jump&ensp; F use&ensp; E eat&ensp; R repair, reload&ensp; 1 to 4 weapons&ensp; T tell Bo where to sail&ensp; V view&ensp; B weather&ensp; Esc settings</div>
 </div>
 <pre id="stats" hidden></pre>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-coin" viewBox="0 0 48 48">
-    <ellipse cx="26" cy="38" rx="17" ry="7" fill="#7a470c"/><ellipse cx="26" cy="35.5" rx="17" ry="7" fill="#d8942a" stroke="#3b1d08" stroke-width="1.6"/>
-    <circle cx="22" cy="21" r="19" fill="#b3701a" stroke="#3b1d08" stroke-width="2"/><circle cx="21.4" cy="20.2" r="16.8" fill="#ffc945"/><circle cx="22" cy="21" r="13.6" fill="#eba52c" stroke="#a86512" stroke-width="1.4"/>
-    <path d="M22 11.5c5.6 0 9 3.6 9 8 0 2.6-1.1 4.4-2.8 5.6v3.4c0 1.3-1 2-2.2 2h-8c-1.3 0-2.2-.7-2.2-2v-3.4C14 23.9 13 22 13 19.5c0-4.4 3.4-8 9-8Z" fill="#ffe08a" stroke="#8d520d" stroke-width="1.3"/>
-    <g fill="#8d520d"><circle cx="18.3" cy="20.2" r="2.5"/><circle cx="25.7" cy="20.2" r="2.5"/><path d="m22 22.7 1.4 2.6h-2.8ZM19.4 27.3h1v3h-1ZM21.5 27.3h1v3h-1ZM23.6 27.3h1v3h-1Z"/></g>
-    <path d="M7.5 15.5C9.5 10 13.5 6.7 18.5 5.8" fill="none" stroke="#fff6cf" stroke-width="2.4" stroke-linecap="round"/>
-  </symbol>
-  <symbol id="i-fruit" viewBox="0 0 48 48">
-    <circle cx="23" cy="28" r="17" fill="#f07c22" stroke="#4a1a06" stroke-width="2"/><path d="M36 17.5C40 31 33 43 18 43.5 32 47 41 36 39.5 25Z" fill="#b9430f"/><path d="M36 17.5C38 32 31 41 14 42 28 47.5 41 38 39.2 24.5Z" fill="#b9430f" opacity=".45"/>
-    <path d="M12 23C14 18.5 17.5 16.5 21.5 16.3" fill="none" stroke="#ffe0a6" stroke-width="3" stroke-linecap="round"/><g fill="#c9540f"><circle cx="17" cy="31" r="1"/><circle cx="23" cy="35" r="1"/><circle cx="26" cy="27" r="1"/><circle cx="13" cy="28" r=".9"/><circle cx="30" cy="33" r="1"/></g>
-    <path d="M23.5 13C23 9 24.5 6 27.5 3.5" fill="none" stroke="#4a2a10" stroke-width="3" stroke-linecap="round"/><path d="M25 12C29 4 38 3 45 7 41 14.5 32 16.5 25 12Z" fill="#6fae3a" stroke="#1f3d12" stroke-width="1.8"/><path d="M27 11.5C32 9 37 8 42 8" fill="none" stroke="#cbe68a" stroke-width="1.4"/>
-  </symbol>
-  <symbol id="i-barrel" viewBox="0 0 48 48">
-    <path d="M11 7C6 18 6 32 11 42 19 46 29 46 37 42 42 32 42 18 37 7Z" fill="#a4632f" stroke="#2c1207" stroke-width="2"/><path d="M29 8C32 20 32 32 29 44.5 32 44 35 43 37 42 42 32 42 18 37 7Z" fill="#6f3a18"/><path d="M12.5 10C9.5 20 9.5 31 12.5 41L16.5 42.5C14 31 14 20 16.5 9Z" fill="#cf8c4c"/><path d="M19 9C17.5 20 17.5 32 19 44M29 9C31 20 31 32 29 44" fill="none" stroke="#4a210d" stroke-width="1.2"/>
-    <ellipse cx="24" cy="7.5" rx="13" ry="4" fill="#c98648" stroke="#2c1207" stroke-width="2"/><path d="M8.8 14.5C17 19 31 19 39.2 14.5L40.2 19.5C31 24 17 24 7.8 19.5ZM7.8 31C17 35.5 31 35.5 40.2 31L39 36.5C31 41 17 41 9 36.5Z" fill="#69747c" stroke="#1d1512" stroke-width="1.3"/><path d="M10 16.3C12 17.3 14 18 16.5 18.5M9 32.8C11 33.9 13.5 34.7 16 35.2" stroke="#cfd8da" stroke-width="1.5"/>
-  </symbol>
-  <symbol id="i-pistol" viewBox="0 0 132 44">
-    <path d="M24 16C16 20 10 28 6 38 9 42 16 43 20 40 24 32 30 27 40 26L92 24V15L40 13Z" fill="#8a4b22" stroke="#1c0c06" stroke-width="2"/><path d="M6 38C9 42 16 43 20 40L22 35C17 37 12 36 8.5 33Z" fill="#dca03a" stroke="#1c0c06" stroke-width="1.6"/><path d="M38 8H122V16H38Z" fill="#97a3a8" stroke="#1c0c06" stroke-width="2"/><path d="M40 10H120" stroke="#eaf0ee" stroke-width="2"/><path d="M118 6H126V18H118Z" fill="#dca03a" stroke="#1c0c06" stroke-width="1.6"/><path d="M76 13H82V26H76Z" fill="#dca03a" stroke="#1c0c06" stroke-width="1.4"/>
-    <path d="M44 27C45 36 57 36 58 26" fill="none" stroke="#dca03a" stroke-width="2.6"/><path d="M50 26C50 29 49 31 47 32" fill="none" stroke="#d6dcdc" stroke-width="2.2"/><path d="M34 14C32 7 26 7 25 2L32 1C33 5 40 7 42 14ZM48 13 50 3H57L54 13Z" fill="#b9c3c6" stroke="#1c0c06" stroke-width="1.6"/>
-  </symbol>
-  <symbol id="i-rifle" viewBox="0 0 132 44">
-    <path d="M44 17C36 19 28 22 20 25L4 27 3 41 16 40C28 36 38 30 50 28L108 25V18Z" fill="#8a4b22" stroke="#1c0c06" stroke-width="2"/><path d="M3 27H8L7 41H2Z" fill="#dca03a" stroke="#1c0c06" stroke-width="1.6"/><path d="M46 13H128V19H46Z" fill="#97a3a8" stroke="#1c0c06" stroke-width="1.8"/><path d="M48 14.8H126" stroke="#eaf0ee" stroke-width="1.5"/><path d="M78 12H82V27H78ZM100 12H104V26H100Z" fill="#dca03a" stroke="#1c0c06" stroke-width="1.2"/>
-    <path d="M50 28C51 35 60 35 61 27" fill="none" stroke="#dca03a" stroke-width="2.4"/><path d="M42 18C40 12 35 12 34 8L40 7C41 10 47 12 49 17ZM54 14 56 6H62L59 14Z" fill="#b9c3c6" stroke="#1c0c06" stroke-width="1.5"/>
-  </symbol>
-  <symbol id="i-sword" viewBox="0 0 132 44">
-    <path d="M34 25C64 28 98 24 128 7 118 6 112 8 106 10 82 17 60 18 34 16Z" fill="#aeb9bd" stroke="#1c0c06" stroke-width="2"/><path d="M36 18C62 20 86 18 110 10.5" fill="none" stroke="#f3f7f2" stroke-width="2.2"/><path d="M8 17H34V25H8Z" fill="#5b2a17" stroke="#1c0c06" stroke-width="2"/><path d="M14 17 12 25M20 17 18 25M26 17 24 25" stroke="#dca03a" stroke-width="1.8"/><path d="M33 9C39 13 39 29 33 36 24 40 12 36 6 27L10 25C15 31 23 33 28 30 31 25 31 16 30 11Z" fill="#dca03a" stroke="#1c0c06" stroke-width="1.8"/><circle cx="6.5" cy="21" r="5" fill="#dca03a" stroke="#1c0c06" stroke-width="1.8"/>
-  </symbol>
-</svg>
 <main id="menu">
   <h1><img src="/logo.webp" width="2240" height="864" alt="Dreadmates"></h1>
   <p id="status">Getting the ship ready</p>

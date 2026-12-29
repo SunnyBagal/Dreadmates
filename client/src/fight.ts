@@ -109,11 +109,14 @@ export class Fight {
   }
   private tell(text: string): void { this.news = text; this.newsFor = 4.5; }
 
+  /** Seconds since the raider last fired and gave herself away. */
+  flashed = 99;
   update(net: Net, controls: Controls, sea: Sea, ours: Pose, shipMesh: ShipMesh, tilt: THREE.Quaternion, camera: THREE.Vector3, playing: boolean, dt: number): void {
     const T = net.timeline.now, t = T[S.t], me = net.self, gun = me.station - STATION.CANNON, manned = this.def.cannons[gun] !== undefined;
     this.newsFor -= dt; if (this.newsFor <= 0) this.news = '';
     this.shake *= Math.exp(-dt * 5);
     this.sloshed = Math.max(0, this.sloshed - dt);
+    this.flashed += dt;
     for (let i = 0; i < this.loading.length; i++) this.loading[i] = Math.max(0, this.loading[i] - dt);
     for (const g of this.since) for (let i = 0; i < g.length; i++) g[i] += dt;
 
@@ -258,6 +261,7 @@ export class Fight {
     if (type === 'fire') {
       const s = m as Shot;
       this.fx.shoot(s);
+      if (s.ship) this.flashed = 0;
       if (s.ship === 0 && this.shown[s.gun] > 0) { this.shown[s.gun] = 0; return; }
       const d = s.ship ? RAIDER : this.def, p = s.ship ? this.pose : ours, g = (s.ship ? this.ship : mesh).guns[s.gun];
       if (s.ship === 0) this.loading[s.gun] = reloadOf(this.def.cannons[s.gun]);

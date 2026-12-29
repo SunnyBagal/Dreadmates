@@ -12,9 +12,13 @@ test('Cmd lends the mouse back for a screenshot, and a click returns it', async 
   await expect.poll(held).toBe(true);
 
   // Walking, looking and holding F when Cmd goes down. The Mac never reports those keys coming up.
-  await p.keyboard.down('w');
+  // F goes down in mid jump, where it reaches nothing: a cannon stands within reach of this spot, and a gunner does not walk.
+  await p.keyboard.press('Space');
+  await expect.poll(async () => (await self(p)).grounded, { intervals: [20] }).toBe(false);
   await p.keyboard.down('f');
+  await p.keyboard.down('w');
   await expect.poll(async () => Math.hypot((await self(p)).vx, (await self(p)).vz)).toBeGreaterThan(1);
+  expect((await self(p)).station).toBe(0);
   await p.keyboard.down('Meta');
   await expect.poll(held).toBe(false);
   await p.keyboard.down('Shift');
@@ -23,7 +27,7 @@ test('Cmd lends the mouse back for a screenshot, and a click returns it', async 
   await p.keyboard.up('Meta');
   expect(await p.evaluate(() => window.__dm.controls.item)).toBe(0); // That 4 was not for the rifle.
   expect(await buttons()).toEqual([0, 0, 0]);
-  await expect.poll(async () => Math.hypot((await self(p)).vx, (await self(p)).vz)).toBeLessThan(0.1);
+  await expect.poll(async () => Math.hypot((await self(p)).vx, (await self(p)).vz), { intervals: [30] }).toBeLessThan(0.1); // Often, as the quiet time below runs from Cmd.
   await expect(p.locator('#pause')).toBeHidden();
   await expect(p.locator('#hud')).toBeVisible();
   // Nothing about the mouse in the picture. The reminder comes once it is moving over the page again.

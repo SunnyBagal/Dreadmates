@@ -3,14 +3,13 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { SHOP, TRADER, groundHeight, rng } from '@dreadmates/shared';
 import { Builder, type V } from './build.ts';
 import { bakeLamps } from './bake.ts';
-import { Heap, plain, type Kit, type Piece } from './kit.ts';
 import type { Env } from './env.ts';
+import { barrel, cutlass, itemMaterial, powderKeg, rifle } from './models/index.ts';
 import { lamplit } from './water.ts';
-import { barrel, cutlass, itemMaterial, pistol, powderKeg, rifle } from './models/index.ts';
 
 const S = SHOP, H = S.high, W = S.wall, WIDE = S.z1 - S.z0, MID = (S.x0 - S.eaves.back + S.x1 + S.eaves.front) / 2;
-/** Bare weathered timber, old sailcloth, tarred rope and dull brass. Nothing is painted but the sign. */
-const PLANK = 0x9c7a55, GREY = 0x857059, OAK = 0x8a6038, DARK = 0x5a3c24, SAIL = 0xcdbd98, PATCH = 0xb39d74, ROPE = 0xa88a5a, BRASS = 0xb08a42;
+/** Bare weathered timber, old sailcloth and tarred rope. Nothing is painted but the sign. */
+const PLANK = 0x9c7a55, GREY = 0x857059, OAK = 0x8a6038, DARK = 0x5a3c24, SAIL = 0xcdbd98, PATCH = 0xb39d74, ROPE = 0xa88a5a;
 /** Lamps hang here. Their light is painted into the wood, so it costs nothing to draw. */
 const LAMPS: V[] = [[10.75, 2.2, -1.35], [10.75, 2.2, 1.35]];
 /** The same lamps, where they hang in the world. */
@@ -34,7 +33,7 @@ export class Shop {
   readonly group = new THREE.Group();
   private shell: THREE.Mesh[]; private inner: THREE.Object3D[];
 
-  constructor(env: Env, wood: THREE.Material, paint: THREE.Material, kit: Kit) {
+  constructor(env: Env, wood: THREE.Material, paint: THREE.Material) {
     const shell = new Builder(), cloth = new Builder(), fit = new Builder(), glow = new Builder();
     shell.light = cloth.light = fit.light = lamplight;
     walls(shell); canopy(cloth, shell); fittings(fit);
@@ -50,7 +49,7 @@ export class Shop {
     const board = add(face, paper, false);
     board.position.set(MID + 0.075, BOARD.y, 0); board.rotation.y = Math.PI / 2;
     const lit = add(glow.build(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: true }), false);
-    this.inner = [add(warm(fit.build()), wood, false), add(warm(wares(kit)), paint, false), add(stock(), itemMaterial(), false), lit];
+    this.inner = [add(warm(fit.build()), wood, false), add(warm(wares()), paint, false), add(stock(), itemMaterial(), false), lit];
     this.group.position.set(TRADER.x, groundHeight(TRADER.x + (S.x0 + S.x1) / 2, TRADER.z), TRADER.z);
     this.group.updateMatrixWorld(true);
     this.group.traverse((o) => { o.matrixAutoUpdate = false; });
@@ -131,12 +130,12 @@ function fittings(b: Builder): void {
   b.color(DARK); for (const y of [0.08, top - 0.14]) b.boxAt(0.08, 0.11, wide, c.x1 - 0.05, y, 0, 0, 0.01);
   b.color(0xa8794a); for (const k of [0, 1]) b.boxAt((c.x1 - c.x0) / 2 + 0.03, 0.07, wide, c.x0 + (c.x1 - c.x0) * (0.24 + k * 0.53), top - 0.035, 0, 0, 0.015);
   b.color(DARK, 0.7); b.boxAt(0.04, top - 0.1, wide, c.x0 + 0.03, top / 2 - 0.05, 0, 0, 0);
-  b.color(OAK, 1.05); for (let i = 0; i <= 4; i++) b.boxAt(x1 - x0, 0.045, z1 - z0, cx, shelf(i) - 0.0225, 0, 0, 0.01);
+  b.color(OAK, 1.05); for (let i = 0; i <= 3; i++) b.boxAt(x1 - x0, 0.045, z1 - z0, cx, shelf(i) - 0.0225, 0, 0, 0.01);
   b.color(DARK); for (const u of [-1, 0, 1]) b.boxAt(x1 - x0 + 0.02, h - S.dais, 0.06, cx, (h + S.dais) / 2, u * (z1 - 0.03), 0, 0.01);
   for (let i = 0, n = 5, w = (c.x0 - S.x0 - W) / n; i < n; i++) { b.color(0xa8733f, 0.85 + r() * 0.2); b.boxAt(w - 0.012, S.dais, wide, S.x0 + W + (i + 0.5) * w, S.dais / 2, 0, 0, 0.008); }
 }
 /** The top of a shelf, from the bottom one up. */
-const shelf = (i: number): number => S.dais + 0.05 + (S.shelves[4] - S.dais - 0.05) * (i / 4);
+const shelf = (i: number): number => S.dais + 0.05 + (S.shelves[4] - S.dais - 0.05) * (i / 3);
 
 function lamp(b: Builder, glow: Builder, x: number, y: number, z: number): void {
   b.color(0x3a3d44); b.bar([x, y + 0.2, z], [x, S.ridge - 0.2, z], 0.012, 0.012, 4);
@@ -145,7 +144,7 @@ function lamp(b: Builder, glow: Builder, x: number, y: number, z: number): void 
   glow.color(0xffc65c, 1.25); glow.ball([x, y - 0.01, z], 0.068, 0.1, 0.068, 8, 6);
 }
 
-/** The very things players carry, for sale: casks and kegs along the bottom shelf, blades and guns on the walls either side of him. */
+/** The very things players carry, for sale: a cask and a keg on the bottom shelf, a rifle on one wall and a blade on the other. */
 function stock(): THREE.BufferGeometry {
   const all: THREE.BufferGeometry[] = [], x = (S.shelves[0] + S.shelves[1]) / 2;
   const put = (g: THREE.BufferGeometry, px: number, y: number, z: number, yaw: number, size: number): void => {
@@ -153,53 +152,34 @@ function stock(): THREE.BufferGeometry {
     for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * l[0], c.getY(i) * l[1], c.getZ(i) * l[2]);
     all.push(g.applyMatrix4(new THREE.Matrix4().makeRotationY(yaw).scale(new THREE.Vector3(size, size, size)).setPosition(px, y, z)));
   };
-  for (let i = 0; i < 6; i++) put(i % 3 === 1 ? powderKeg() : barrel(), x, shelf(0), -1.5 + i * 0.6, i % 3 === 1 ? Math.PI / 2 : i, 0.48);
-  for (const s of [1, -1]) { const z = s * (S.z1 - W - 0.06); put(rifle(), 10.35, 1.95, z, Math.PI / 2, 1); put(cutlass(), 10.3, 1.62, z, Math.PI / 2, 0.95); put(pistol(), 10.6, 1.36, z, Math.PI / 2, 1.1); }
+  put(barrel(), x, shelf(0), -1.25, 0, 0.55); put(powderKeg(), x, shelf(0), 1.25, Math.PI / 2, 0.55);
+  const side = S.z1 - W - 0.06;
+  put(rifle(), 10.35, 1.8, side, Math.PI / 2, 1); put(cutlass(), 10.3, 1.8, -side, Math.PI / 2, 0.95);
   return mergeGeometries(all);
 }
 
-/** Everything else for sale, in one mesh. */
-function wares(kit: Kit): THREE.BufferGeometry {
-  const heap = new Heap(), r = rng(31), b = new Builder(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+/** The few other things for sale, in one mesh. He keeps little out: it is all drawn whenever he is near. */
+function wares(): THREE.BufferGeometry {
+  const r = rng(31), b = new Builder();
   b.light = lamplight;
-  /** A model stood here, warmed by the lamps. */
-  const put = (k: Piece | undefined, x: number, y: number, z: number, yaw: number, size: number, tilt = 0, roll = 0): void => {
-    if (!k) return;
-    const l = lamplight(x, y + 0.3, z);
-    m.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(tilt, yaw, roll, 'YXZ')), new THREE.Vector3(size, size, size));
-    heap.add(k, m, (cr, cg, cb, _y, out) => { out[0] = cr * l[0]; out[1] = cg * l[1]; out[2] = cb * l[2]; });
-  };
   const bottle = (x: number, y: number, z: number, hue: number, s = 1) => { b.color(hue); b.spin([x, y, z], [0, 1, 0], [[0, 0.052 * s], [0.17 * s, 0.055 * s], [0.22 * s, 0.02 * s], [0.31 * s, 0.018 * s]], 7); b.color(0xc99a62); b.bar([x, y + 0.3 * s, z], [x, y + 0.34 * s, z], 0.016 * s, 0.016 * s, 5); };
   const coil = (x: number, y: number, z: number) => { b.color(0xcfae74); for (let i = 0; i < 3; i++) b.path(Array.from({ length: 11 }, (_, k): V => { const g = k / 10 * 6.283; return [x + Math.cos(g) * 0.14, y + 0.03 + i * 0.05, z + Math.sin(g) * 0.14]; }), 0.027, 4); };
   const jar = (x: number, y: number, z: number, hue: number) => { b.color(hue); b.spin([x, y, z], [0, 1, 0], [[0, 0.08], [0.06, 0.12], [0.18, 0.115], [0.25, 0.07], [0.29, 0.08]], 9); b.color(0xe9d9b2); b.disc([x, y + 0.29, z], [0, 1, 0], 0, 0.08, 9); };
   const books = (x: number, y: number, z: number, ax: boolean) => { for (let i = 0; i < 5; i++) { b.color([0x6e3029, 0x35464d, 0x8f7040, 0x4a5638, 0x5a3c24][i]); const o = (i - 2) * 0.065, h = 0.2 + r() * 0.07; b.boxAt(ax ? 0.055 : 0.18, h, ax ? 0.18 : 0.055, x + (ax ? o : 0), y + h / 2, z + (ax ? 0 : o), 0, 0.006); } };
   const cloth = (x: number, y: number, z: number, ax: boolean) => { for (let i = 0; i < 3; i++) { b.color([0xb89a66, 0x7d3f34, 0x50636a][i], 0.95); b.boxAt(ax ? 0.42 : 0.3, 0.085, ax ? 0.3 : 0.42, x, y + 0.045 + i * 0.09, z, (r() - 0.5) * 0.12, 0.03); } };
-  const shot = (x: number, y: number, z: number) => { b.color(0x34373d); for (const [i, j, k] of [[-1, 0, -1], [1, 0, -1], [-1, 0, 1], [1, 0, 1], [0, 1, 0]]) b.ball([x + i * 0.085, y + 0.085 + j * 0.12, z + k * 0.085], 0.083, 0.083, 0.083, 8, 6); };
   const HUES = [0x3d5a3c, 0x6b4224, 0x46564f, 0x59331f, 0x56633a];
 
-  // Behind him, above the casks: a bit of everything.
-  const x = (S.shelves[0] + S.shelves[1]) / 2;
-  for (let i = 1; i <= 4; i++) for (let k = 0; k < 6; k++) {
-    const z = -1.5 + k * 0.6, y = shelf(i), what = (k * 3 + i * 5) % 8;
-    if (what === 0) coil(x, y, z); else if (what === 1) books(x, y, z, false); else if (what === 2) { jar(x, y, z - 0.13, 0x96603f); jar(x, y, z + 0.13, 0x7f7a68); } else if (what === 3) cloth(x, y, z, false);
-    else if (what === 4) put(kit.get('crate-bottles'), x, y, z, 0, 0.32); else if (what === 5) shot(x, y, z); else for (let j = 0; j < 4; j++) bottle(x + (j % 2 ? 0.05 : -0.04), y, z - 0.19 + j * 0.125, HUES[(i + j + k) % 5], 0.9 + r() * 0.15);
-  }
-  // On the counter: scales, his ledger, a heap of coin and a bottle. The middle is clear for what you bring.
-  const top = S.counter.high, cx = (S.counter.x0 + S.counter.x1) / 2, sc = 1.2;
-  b.color(BRASS); b.spin([cx, top, sc], [0, 1, 0], [[0, 0.13], [0.03, 0.11], [0.05, 0.02], [0.42, 0.016]], 9); b.bar([cx, top + 0.39, sc - 0.3], [cx, top + 0.43, sc + 0.3], 0.013, 0.013, 5);
-  for (const [z, y] of [[sc - 0.3, 0.12], [sc + 0.3, 0.16]]) { b.spin([cx, top + y, z], [0, 1, 0], [[0, 0.04], [0.04, 0.13]], 9); b.disc([cx, top + y + 0.03, z], [0, 1, 0], 0, 0.12, 9); for (const o of [-0.11, 0.11]) b.bar([cx + o, top + y + 0.04, z], [cx, top + y + 0.27, z], 0.005, 0.005, 3, false); }
+  const x = (S.shelves[0] + S.shelves[1]) / 2, row = (y: number, z: number, n: number) => { for (let j = 0; j < n; j++) bottle(x, y, z + (j - (n - 1) / 2) * 0.16, HUES[(j + n) % 5], 0.95 + r() * 0.15); };
+  books(x, shelf(1), -1.2, false); jar(x, shelf(1), 1.2, 0x96603f);
+  row(shelf(2), -1.15, 3); cloth(x, shelf(2), 1.15, false);
+  jar(x, shelf(3), -1.2, 0x7f7a68); coil(x, shelf(3), 0); row(shelf(3), 1.2, 2);
+  // On the counter: his ledger, a heap of coin and a bottle. The rest is clear for what you bring.
+  const top = S.counter.high, cx = (S.counter.x0 + S.counter.x1) / 2;
   b.color(0x5b2c22); b.boxAt(0.36, 0.035, 0.5, cx, top + 0.02, -0.95, 0.15, 0.008); b.color(0xf0e2c0); for (const o of [-0.12, 0.12]) b.boxAt(0.31, 0.03, 0.22, cx, top + 0.05, -0.95 + o, 0.15, 0.01);
   b.color(0xf2b93c); for (let i = 0; i < 9; i++) b.spin([cx + 0.02 + (i % 3) * 0.09, top, 0.52 + Math.floor(i / 3) * 0.09], [0, 1, 0], [[0, 0.04], [0.03 + ((i * 5) % 4) * 0.022, 0.04], [0.03 + ((i * 5) % 4) * 0.022, 0]], 8);
-  bottle(cx - 0.05, top, -1.4, 0x3d5a3c, 1.1); jar(cx + 0.05, top, -1.65, 0x96603f);
-  heap.add(piece(b.build()), new THREE.Matrix4(), plain);
-  return heap.build();
+  bottle(cx - 0.05, top, -1.4, 0x3d5a3c, 1.1);
+  return b.build();
 }
-/** The bare numbers of a shape, to copy into a bigger mesh. */
-function piece(g: THREE.BufferGeometry): Piece {
-  const f = g.index ? g.toNonIndexed() : g, a = (k: string) => (f.getAttribute(k) as THREE.BufferAttribute).array as Float32Array;
-  return { pos: a('position'), nor: a('normal'), col: a('color') };
-}
-
 /** His name, lettered by hand on old planks, and worn by the weather. */
 function sign(): THREE.Texture {
   const c = document.createElement('canvas');
