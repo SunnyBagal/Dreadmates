@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BASKETS, BTN, CUTTER, DT, FRAME, ISLANDS, PIER, PLAYER, SHIPS, STATION, Sea, TRADER, TRADER_AT, berthOf, digSite, groundHeight, inland, islandAt, islandInSight, keepAfloat, landFloor, rng, shelter, siteCount, stepPlayer, stepShip,
+  BASKETS, BRIG, BTN, CUTTER, DT, FRAME, ISLANDS, PIER, PLAYER, SHIPS, STATION, Sea, TRADER, TRADER_AT, ashoreFrom, berthOf, deckHeight, digSite, groundHeight, hopAshore, hullHalfWidth, inland, islandAt, islandInSight, keepAfloat, landFloor, rng, shelter, shipPose, siteCount, stepPlayer, stepShip,
   type PlayerInput, type PlayerState,
 } from '@dreadmates/shared';
 
@@ -111,5 +111,28 @@ describe('the lie of the land', () => {
     const far = (o: Partial<PlayerState>) => { const s = digSite(1), p = ashore(s.x, s.z, o); for (let i = 0; i < 60; i++) stepPlayer(CUTTER, p, input({ mz: 1, yaw: 2.2 }), DT); return Math.hypot(p.x - s.x, p.z - s.z); };
     expect(far({ load: 1 })).toBeLessThan(far({}) * 0.7);
     expect(far({ station: STATION.DOWN })).toBeLessThan(0.01);
+  });
+});
+
+describe.each([CUTTER, BRIG])('stepping off the $name at a pier', (d) => {
+  it('is offered along the rail, and always lands on something dry', () => {
+    const sea = new Sea();
+    for (const isle of ISLANDS.filter((i) => i.pier)) for (const heading of [0, Math.PI]) {
+      let offered = 0;
+      for (let z = d.stern + 0.6; z < d.bow - 0.6; z += 0.2) for (const t of [3, 11, 27]) {
+        const pose = shipPose(d, { ...berthOf(isle, d.beam), heading, speed: 0, flood: 0 }, 0, sea.set(t, 1), { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 });
+        // The island lies on this side of her.
+        const side = -isle.side * Math.cos(heading), p = ashore(side * (hullHalfWidth(d, z) - 0.7), z);
+        p.frame = FRAME.SHIP; p.y = deckHeight(d, z);
+        const l = ashoreFrom(d, pose, p, side * Math.PI / 2);
+        if (!l) continue;
+        offered++;
+        hopAshore(pose, p, l.side);
+        for (let i = 0; i < 180; i++) stepPlayer(d, p, input({}), DT);
+        expect(p.grounded, `${isle.name} z ${z.toFixed(1)}`).toBe(true);
+        expect(p.y, `${isle.name} z ${z.toFixed(1)}`).toBeGreaterThan(0.8);
+      }
+      expect(offered).toBeGreaterThan(20);
+    }
   });
 });

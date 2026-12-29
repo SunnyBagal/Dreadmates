@@ -41,7 +41,7 @@ describe('the chest', () => {
     expect(haul.chest.deep).toBe(false);
     expect(news()).toEqual(['dug']);
     expect(a.load).toBe(0);
-    a.yaw = Math.PI * 1.5; // Facing it.
+    a.yaw = Math.PI / 2; // Whichever way you were facing while you dug.
     expect(press(a)).toBe('lift');
     expect(a.load).toBe(LOOT.CHEST);
     expect(haul.chest.by).toBe(1);

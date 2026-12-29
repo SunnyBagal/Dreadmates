@@ -23,7 +23,7 @@ export interface Loot extends Vec3 {
 export const TOIL = { dig: 5, haul: 5 } as const;
 export const FOOD = { start: 3, most: 9, heal: 40, bite: 1.3, basket: 3 } as const;
 /** How near things must be: at your feet, at the end of a boathook, over a sunk chest, and the trader's counter. */
-const REACH = { lift: 1.9, swim: 2.6, hook: 7.5, haul: 8, dig: 2.2, trader: 3.4 } as const;
+const REACH = { lift: 2.2, swim: 2.6, hook: 7.5, haul: 8, dig: 2.2, trader: 3.4 } as const;
 
 /** What the trader gives. Each map leads to a richer chest than the last. */
 export const chestValue = (voyage: number): number => 250 + voyage * 50;
@@ -41,14 +41,26 @@ export interface Handy { act: Act; item: number; station?: Station; ladder?: Lad
 const RESCUE = 26;
 const w: Vec3 = { x: 0, y: 0, z: 0 }, l: Vec3 = { x: 0, y: 0, z: 0 }, o: Vec3 = { x: 0, y: 0, z: 0 };
 
-/** Somewhere dry to step to over the side, straight out from a ladder, if you are at the rail facing it. */
+/** Somewhere dry to step to, straight out over the side, if you are at the rail facing it. Gives the ladder on that side. */
 export function ashoreFrom(d: ShipDef, pose: Pose, p: Vec3, yaw: number): Ladder | undefined {
   for (const a of d.ladders) {
-    if (Math.abs(p.z - a.z) > 1.1 || a.side * p.x < hullHalfWidth(d, a.z) - 1.5 || Math.sin(yaw) * a.side < 0.6 || p.y < d.deck - 0.3) continue;
-    shipToWorld(pose, a.side * (hullHalfWidth(d, a.z) + 2), 0, a.z, w);
-    if (landFloor(w.x, w.z, 9, 9) > 0.8) return a;
+    if (a.side * p.x < hullHalfWidth(d, p.z) - 1.5 || Math.sin(yaw) * a.side < 0.6 || p.y < d.deck - 0.3) continue;
+    // Room to land on either side of the spot too, so nobody misses the end of a pier.
+    let dry = true;
+    for (const z of [p.z - 0.8, p.z + 0.8]) { shipToWorld(pose, a.side * (hullHalfWidth(d, p.z) + 2), 0, z, w); if (landFloor(w.x, w.z, 9, 9) <= 0.8) dry = false; }
+    if (dry) return a;
   }
   return undefined;
+}
+
+const HOP = { out: 4.4, up: 6.2 } as const;
+/** Over the rail and onto the pier in one bound. */
+export function hopAshore(pose: Pose, p: PlayerState, side: number): void {
+  shipToWorld(pose, p.x, p.y, p.z, w);
+  p.frame = FRAME.LAND;
+  p.x = w.x; p.y = w.y; p.z = w.z;
+  p.vx = Math.cos(pose.heading) * side * HOP.out; p.vz = -Math.sin(pose.heading) * side * HOP.out; p.vy = HOP.up;
+  p.grounded = false;
 }
 
 /**
@@ -88,7 +100,8 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
     if (a.frame === FRAME.WATER && aboard) { if (far < hookFar) { hookFar = far; hook = i; } continue; }
     if (far >= reach || (a.frame !== FRAME.WATER && Math.abs(o.y - wy) > 1.6)) continue;
     const facing = far < 0.6 ? 1 : (Math.sin(yaw) * (aboard ? a.x - p.x : o.x - wx) + Math.cos(yaw) * (aboard ? a.z - p.z : o.z - wz)) / far;
-    if (facing > 0.2 && far - facing < near) { near = far - facing; out.item = i; }
+    // On deck a lever or a gun may be what you are looking at. Ashore nothing else is, so whatever you just dug up is yours.
+    if ((!aboard || facing > 0.2) && far - facing < near) { near = far - facing; out.item = i; }
   }
   if (out.item >= 0) { out.act = 'lift'; return out; }
   if (aboard) {

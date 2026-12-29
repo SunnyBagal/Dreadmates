@@ -1,6 +1,6 @@
 import { Room, type Client } from '@colyseus/core';
 import {
-  BTN, CUTTER, HELM_SAIL, HOME, HP, LEAK, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, deckHeight, groundHeight,
+  hopAshore,  BTN, CUTTER, HELM_SAIL, HOME, HP, LEAK, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, deckHeight, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, shipPose, shipToWorld, stepPlayer, stepShip, worldToShip, wrapAngle,
   type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
@@ -14,8 +14,6 @@ const finite = (v: unknown, lo: number, hi: number, or: number): number =>
 
 /** Seconds before raiders find a ship that has left harbour with a chest aboard. */
 const GREED = 9;
-/** The push that carries someone over the rail and onto a pier. */
-const HOP = { out: 4.4, up: 6.2 } as const;
 
 export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }> {
   maxClients = MAX_CREW;
@@ -267,12 +265,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       return;
     }
     if (h.act === 'ashore') {
-      const w = shipToWorld(this.pose, p.x, p.y, p.z, this.w), side = h.ladder!.side;
-      p.frame = FRAME.LAND;
-      p.x = w.x; p.y = w.y; p.z = w.z;
-      p.vx = Math.cos(this.sim.heading) * side * HOP.out; p.vz = -Math.sin(this.sim.heading) * side * HOP.out; p.vy = HOP.up;
-      p.grounded = false;
-      return;
+      return hopAshore(this.pose, p, h.ladder!.side);
     }
     if (h.act === 'rescue') return this.placeOnDeck(p);
     if (h.act !== 'station') return this.haul.use(p, h);
