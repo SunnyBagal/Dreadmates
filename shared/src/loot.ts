@@ -5,7 +5,7 @@ import { shipToWorld, worldToShip, type Pose, type Vec3 } from './sailing.ts';
 import { hullHalfWidth, type Ladder, type ShipDef, type Station } from './ship.ts';
 
 /** Kinds of loot. The first two match LOAD, because they are carried in the arms. */
-export const LOOT = { NONE: 0, CHEST: LOAD.CHEST, CRATE: LOAD.CRATE, FRUIT: 3 } as const;
+export const LOOT = { NONE: 0, CHEST: LOAD.CHEST, CRATE: LOAD.CRATE, FRUIT: 3, BARREL: LOAD.BARREL, POWDER: LOAD.POWDER } as const;
 export const LOOT_SLOTS = 12;
 export interface Loot extends Vec3 {
   kind: number;

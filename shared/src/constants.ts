@@ -14,7 +14,10 @@ export const WORLD_RADIUS = 1100;
  */
 export const FRAME = { SHIP: 0, WATER: 1000, LAND: 2000 } as const;
 
-export const BTN = { JUMP: 1, USE: 2, FIRE: 4, MEND: 8, EAT: 16 } as const;
+export const BTN = { JUMP: 1, USE: 2, FIRE: 4, MEND: 8, EAT: 16, /** Reload the gun in hand. */ LOAD: 32 } as const;
+
+/** What a player has out. Number keys 1 to 4 choose it. */
+export const ITEM = { HANDS: 0, SWORD: 1, PISTOL: 2, RIFLE: 3 } as const;
 
 export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;

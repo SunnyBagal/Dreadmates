@@ -3,7 +3,8 @@ import { clamp, lerp } from './constants.ts';
 export const STATION = { NONE: 0, HELM: 1, SAIL: 2, CAPSTAN: 3, /** One for each cannon, counting up. */ CANNON: 10, /** Knocked out for a few seconds. */ DOWN: 50, CLIMB_PORT: 100, CLIMB_STARBOARD: 101, CLIMB_MAST: 102 } as const;
 /** Where you stand to use something, and where the thing itself is. */
 export interface Station { id: number; name: string; x: number; y: number; z: number; prop: { x: number; z: number }; hint: string }
-export interface CannonSpot { x: number; z: number; side: 1 | -1 }
+/** A cannon fires where the barrel points. A mortar is told where the ball should land: it is kept for bigger ships. */
+export interface CannonSpot { x: number; z: number; side: 1 | -1; kind?: 'cannon' | 'mortar' }
 /**
  * Something solid. `top0`/`top1` are heights at z0 and z1, so stairs are just a sloped solid.
  * `bot` is its underside: things standing on deck do not get in the way of someone in the hold below.
