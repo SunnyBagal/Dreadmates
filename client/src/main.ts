@@ -26,6 +26,8 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const params = new URLSearchParams(location.search);
 const num = (k: string): number | undefined => { const v = params.get(k); return v === null || v === '' || Number.isNaN(Number(v)) ? undefined : Number(v); };
 const testing = params.get('test') === '1';
+/** Tests play without catching the mouse, unless they ask for it. */
+const loose = testing && params.get('mouse') !== '1';
 
 const canvas = $<HTMLCanvasElement>('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -81,7 +83,7 @@ function resize(): void {
 addEventListener('resize', resize);
 resize();
 
-controls.free = testing;
+controls.free = loose;
 const hud = new Hud();
 const stats = new Stats();
 const sea = new Sea();
@@ -425,7 +427,7 @@ function setMode(to: typeof mode): void {
   mode = to;
   const on = to === 'playing';
   controls.active = on;
-  if (!on) controls.release();
+  if (!on) { controls.release(); lent = false; }
   $('menu').hidden = to !== 'title';
   $('hud').hidden = !on;
   pause.hidden = to !== 'paused';
@@ -439,6 +441,8 @@ function setMode(to: typeof mode): void {
 }
 /** When the browser last let go of the mouse because of an Esc press. */
 let pausedAt = -1e9;
+/** We gave the mouse back on purpose because Cmd was pressed. */
+let lent = false;
 /** The panel's right-hand side: settings or controls. */
 function page(name: string): void {
   for (const p of pause.querySelectorAll<HTMLElement>('[data-page]')) p.hidden = p.dataset.page !== name;
@@ -448,7 +452,7 @@ for (const b of pause.querySelectorAll<HTMLElement>('[data-go]')) b.onclick = ()
 
 /** Without a captured mouse you could not look around, so play starts once we have it. */
 async function grabMouse(say: HTMLElement): Promise<void> {
-  if (testing) return setMode('playing');
+  if (loose) return setMode('playing');
   // Browsers refuse for about a second after Esc, so keep asking for a moment.
   for (let i = 0; i < 6; i++) {
     try { await canvas.requestPointerLock(); return; }
@@ -459,7 +463,8 @@ async function grabMouse(say: HTMLElement): Promise<void> {
 board.onclick = () => grabMouse(status);
 $('resume').onclick = () => grabMouse(hint);
 document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement === canvas) setMode('playing');
+  if (document.pointerLockElement === canvas) { lent = false; setMode('playing'); }
+  else if (mode === 'playing' && lent) return;
   else if (mode === 'playing') { setMode('paused'); pausedAt = performance.now(); }
   grab.hidden = !!document.pointerLockElement;
 });
@@ -469,11 +474,24 @@ document.addEventListener('pointerlockchange', () => {
  */
 const grab = $('grab');
 const regrab = (e: Event): void => {
-  if (testing || mode !== 'playing' || document.pointerLockElement || (e as KeyboardEvent).code === 'Escape') return;
+  if (loose || mode !== 'playing' || document.pointerLockElement || (e as KeyboardEvent).code === 'Escape' || (e as KeyboardEvent).metaKey) return;
+  // Lent for a screenshot: only a click takes it back, so keys can still be used.
+  if (lent && e.type !== 'mousedown') return;
   Promise.resolve(canvas.requestPointerLock()).catch(() => {});
 };
 addEventListener('keydown', regrab);
 addEventListener('mousedown', regrab);
+/**
+ * While we hold the mouse, the Mac's Cmd+Shift+4 crosshair cannot move. So Cmd lends it back without stopping play.
+ * The reminder to click waits until the mouse moves over the page again, which keeps it out of the picture.
+ */
+controls.onCommand = () => {
+  orderAt = 0;
+  if (!document.pointerLockElement || mode !== 'playing') return;
+  lent = true;
+  document.exitPointerLock();
+};
+addEventListener('mousemove', (e) => { if (lent && grab.hidden && mode === 'playing' && !document.pointerLockElement && !e.metaKey && (e.movementX || e.movementY)) grab.hidden = false; });
 // Browsers only let sound start from a click or a key.
 for (const e of ['mousedown', 'keydown']) addEventListener(e, () => { if (!document.hidden) audio.wake(); });
 $('exit').onclick = async () => {
@@ -538,7 +556,7 @@ controls.onKey = (code) => {
   if (code === 'F3' || code === 'Backquote') stats.toggle();
   // The same Esc that opened the panel must not close it again.
   if (mode === 'paused' && code === 'Escape') {
-    if (performance.now() - pausedAt > 200) { setMode('playing'); grab.hidden = testing; }
+    if (performance.now() - pausedAt > 200) { setMode('playing'); grab.hidden = loose; }
     return;
   }
   if (mode !== 'playing') return;
