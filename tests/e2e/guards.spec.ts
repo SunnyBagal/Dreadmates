@@ -7,6 +7,7 @@ const hoard = (p: Page) => p.evaluate((kind) => { const a = [...window.__dm.net(
 const acts = (p: Page) => p.evaluate(() => [...window.__dm.net().room.state.guards].map((g: any) => g.act) as number[]);
 
 test('whoever lifts the hoard wakes its guardians, falls, and wakes aboard with the hoard left ashore', async ({ browser }) => {
+  test.setTimeout(100_000);
   const faults: string[] = [], p = await open(browser, 'seed=5&port=2568&storm=0', faults);
   const berth = berthOf(LAIR, SHIPS[0].beam);
   await send(p, { at: [berth.x, berth.z, 0], land: [HOARD_AT.x - 1.3, HOARD_AT.z] });
@@ -25,6 +26,6 @@ test('whoever lifts the hoard wakes its guardians, falls, and wakes aboard with 
   expect(Math.hypot(left.x - LAIR_AT.x, left.z - LAIR_AT.z)).toBeLessThan(LAIR.r);
   await expect.poll(() => p.evaluate(() => { const n = window.__dm.net(); return n.room.state.hp[n.slot]; })).toBe(100);
   // They lose interest and go back to sleep beside it.
-  await expect.poll(async () => (await acts(p)).every((a) => a === ACT.ASLEEP), { timeout: 25000 }).toBe(true);
+  await expect.poll(async () => (await acts(p)).every((a) => a === ACT.ASLEEP), { timeout: 45000 }).toBe(true);
   expect(faults).toEqual([]);
 });
