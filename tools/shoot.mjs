@@ -82,6 +82,8 @@ const SHOTS = {
   sold: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 2, pitch: -0.05, test: { hands: 1 }, key: 'KeyF', hold: 700 },
   eat: { at: 'home', storm: 0, wait: 2500, test: { hurt: 50 }, key: 'KeyE', hold: 700 },
   flotsam: { storm: 0, wait: 3000, swim: true, afloat: [[2, 9, 2], [3, 8, 5], [2, 11, 6]], cam: ship([4, 3, 0], [9, 0, 4]) },
+  // Let go of in deep water: gulls, bubbles, and a rope to haul it up.
+  sunk: { storm: 0, wait: 3000, swim: true, hands: true, key: 'KeyF', hold: 200, after: 2500, third: true, yaw: 0.6, pitch: -0.25 },
   chestdeck: { storm: 0, wait: 3000, place: [0, 2.2, 1], pitch: -0.3, test: { hands: 1 }, third: true },
   brighome: { level: 2, at: 'home', storm: 0, wait: 2500, cam: ship([-24, 9, -24], [2, 3, 2]) },
   brigcannon: { level: 2, storm: 0, wait: 1500, cam: ship([0.2, 4.4, -0.6], [2.9, 2.8, 2.6]) },
@@ -117,6 +119,7 @@ async function one(name) {
   if (s.third && s.yaw === undefined) await p.evaluate(() => { window.__dm.controls.yaw = 0.35; window.__dm.controls.pitch = -0.12; });
   else if (s.yaw !== undefined) await p.evaluate(([y, q]) => { window.__dm.controls.yaw = y; window.__dm.controls.pitch = q; }, [s.yaw, s.pitch]);
   if (s.foe || s.test) await p.evaluate((m) => window.__dm.net().room.send('test', m), { ...s.test, ...(s.foe ? { foe: s.foe } : {}) });
+  if (s.hands) { await p.waitForTimeout(400); await p.evaluate(() => window.__dm.net().room.send('test', { hands: 1 })); }
   for (const f of s.afloat ?? []) await p.evaluate((f) => window.__dm.net().room.send('test', { afloat: f }), f);
   if (s.ashore) {
     // Stand a few steps seaward of the place, facing it.
@@ -127,6 +130,7 @@ async function one(name) {
   await p.waitForTimeout(s.wait ?? 1000);
   if (s.click) { await p.mouse.move(800, 450); await p.mouse.down(); await p.waitForTimeout(s.click); await p.mouse.up(); }
   if (s.key) { await p.keyboard.down(s.key); await p.waitForTimeout(s.hold); }
+  if (s.after) { await p.keyboard.up(s.key); await p.waitForTimeout(s.after); }
   if (s.pause) await p.evaluate(() => window.__dm.pause());
   await p.screenshot({ path: `${OUT}${name}.png` });
   const info = await p.evaluate(() => { const d = window.__dm; return `calls ${d.stats.calls} tris ${d.stats.triangles} load ${Math.round(d.loadMs())} ms speed ${d.net().timeline.now[5].toFixed(1)} err ${d.renderer.getContext().getError()}`; });
