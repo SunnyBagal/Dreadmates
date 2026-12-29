@@ -1,17 +1,25 @@
 import * as THREE from 'three';
 import { Sea, WAVES, WAVE_COUNT, hullSectionGLSL, surfGLSL, waveBodyGLSL, type ShipDef } from '@dreadmates/shared';
 import { SKY_GLSL, type Env } from './env.ts';
+import { SLICES, arcOf, fanOf, sliceOf } from './fan.ts';
 import { WAKE_SIZE, type Wake } from './wake.ts';
 
 const CELL = 0.6, CELLS = 96, LEVELS = 7;
 /** Every vertex always lands on the same world grid, because the mesh moves in steps of its coarsest cell. */
 const SNAP = CELL * 2 ** (LEVELS - 2);
 
-/** Rings of grid, each twice as coarse as the last, joined without gaps. One draw call out to the horizon. */
-function rings(): THREE.BufferGeometry {
-  const pos: number[] = [], idx: number[] = [];
+/** How far a wave may carry a corner of the grid sideways, in metres. */
+const SPILL = 5;
+/** Which grids are drawn together. The first lies round the camera and is always drawn; the rest only where you look, and only as far as you can see. */
+const RINGS = [[0, 0], [1, 3], [4, 4], [5, 6]] as const;
+/** How far a level's grid reaches from its middle, and where it begins. */
+const reach = (l: number): number => (CELL * CELLS / 2) * 2 ** l, begins = (l: number): number => (l ? reach(l - 1) : 0);
+
+/** Rings of grid, each twice as coarse as the last, joined without gaps. All share one set of corners. */
+function rings(): { geometry: THREE.BufferGeometry; starts: number[] }[] {
+  const pos: number[] = [], levels: number[][] = [];
   for (let l = 0; l < LEVELS; l++) {
-    const c = CELL * 2 ** l, h = CELLS / 2, base = pos.length / 3, n = CELLS + 1;
+    const c = CELL * 2 ** l, h = CELLS / 2, base = pos.length / 3, n = CELLS + 1, idx: number[] = (levels[l] = []);
     for (let j = 0; j <= CELLS; j++) for (let i = 0; i <= CELLS; i++) pos.push((i - h) * c, 0, (j - h) * c);
     const id = (i: number, j: number): number => {
       // On the outer edge, odd vertices fold onto their neighbour to match the coarser ring outside.
@@ -28,10 +36,22 @@ function rings(): THREE.BufferGeometry {
       if (b !== d && d !== e && b !== e) idx.push(b, d, e);
     }
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  return g;
+  const position = new THREE.Float32BufferAttribute(pos, 3);
+  return RINGS.map(([from, to]) => {
+    const geometry = new THREE.BufferGeometry(), starts: number[] = [0];
+    geometry.setAttribute('position', position);
+    if (to === 0) { geometry.setIndex(levels[0]); return { geometry, starts }; }
+    // Sort the triangles into slices, nearest first in each, and go round twice: any run of slices is then one piece of the list.
+    const slices: number[][] = Array.from({ length: SLICES }, () => []);
+    for (let l = from; l <= to; l++) for (let k = 0; k < levels[l].length; k += 3) {
+      const t = levels[l].slice(k, k + 3);
+      slices[sliceOf(t.reduce((s, i) => s + pos[i * 3], 0), t.reduce((s, i) => s + pos[i * 3 + 2], 0))].push(...t);
+    }
+    const idx: number[] = [];
+    for (let turn = 0; turn < 2; turn++) for (const s of slices) { for (const i of s) idx.push(i); starts.push(idx.length); }
+    geometry.setIndex(idx);
+    return { geometry, starts };
+  });
 }
 
 const slopes = (): string => WAVES.map((w, i) => {
@@ -42,7 +62,9 @@ const slopes = (): string => WAVES.map((w, i) => {
 }).join('\n');
 
 export class Ocean {
-  readonly mesh: THREE.Mesh;
+  readonly mesh = new THREE.Group();
+  private rings: { mesh: THREE.Mesh; starts: number[]; from: number; to: number }[];
+  private arc = { mid: 0, left: 0, right: 0 }; private fan = { from: 0, n: 0 };
   private u: Record<string, THREE.IUniform>;
   private inverse = new THREE.Matrix4();
 
@@ -169,9 +191,32 @@ export class Ocean {
           #include <colorspace_fragment>
         }`,
     });
-    this.mesh = new THREE.Mesh(rings(), m);
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 4;
+    this.rings = rings().map(({ geometry, starts }, i) => {
+      const mesh = new THREE.Mesh(geometry, m);
+      mesh.name = `sea${i}`;
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 4;
+      this.mesh.add(mesh);
+      return { mesh, starts, from: begins(RINGS[i][0]), to: reach(RINGS[i][1]) };
+    });
+  }
+
+  /** Draw only what lies in the picture, and no further out than you can see. Returns how far out the sea is drawn. Call once the camera is placed. */
+  look(camera: THREE.PerspectiveCamera, sight: number): number {
+    camera.updateMatrixWorld();
+    const o = this.u.uOrigin.value as THREE.Vector2, x = camera.position.x - o.x, z = camera.position.z - o.y;
+    arcOf(camera, this.arc);
+    let far = 0;
+    for (const r of this.rings) {
+      r.mesh.visible = r.from < sight + SNAP;
+      if (!r.mesh.visible) break;
+      far = r.to;
+      if (r.from === 0) continue;
+      const f = fanOf(this.arc, x, z, r.from, SPILL, this.fan);
+      if (f.n === SLICES) r.mesh.geometry.setDrawRange(0, r.starts[SLICES]);
+      else r.mesh.geometry.setDrawRange(r.starts[f.from], r.starts[f.from + f.n] - r.starts[f.from]);
+    }
+    return far;
   }
 
   update(sea: Sea, camera: THREE.Vector3, ship: THREE.Matrix4, storm: number, sunk: boolean): void {

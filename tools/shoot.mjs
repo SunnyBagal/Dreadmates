@@ -2,7 +2,7 @@
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { ISLANDS, SHIPS, TRADER_AT, berthOf, digSite } from '../shared/src/index.ts';
-const OUT = new URL('../.shots/', import.meta.url).pathname;
+const OUT = process.env.OUT ?? new URL('../.shots/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 const ship = (from, to) => ({ ship: true, from: { x: from[0], y: from[1], z: from[2] }, to: { x: to[0], y: to[1], z: to[2] } });
 // Cameras are placed for the cutter. Shots starting with "brig" sail the second ship.
@@ -138,6 +138,7 @@ async function one(name) {
   for (const q of pages) await q.context().close();
 }
 const list = want.length ? want : Object.keys(SHOTS);
-for (let i = 0; i < list.length; i += 3) await Promise.all(list.slice(i, i + 3).map((n) => one(n).catch((e) => console.log(n, 'FAILED', e.message.slice(0, 300)))));
+const AT_ONCE = Number(process.env.AT_ONCE ?? 3);
+for (let i = 0; i < list.length; i += AT_ONCE) await Promise.all(list.slice(i, i + AT_ONCE).map((n) => one(n).catch((e) => console.log(n, 'FAILED', e.message.slice(0, 300)))));
 await browser.close();
 if (bad.length) console.log([...new Set(bad)].slice(0, 12).join('\n'));

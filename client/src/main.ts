@@ -17,7 +17,7 @@ import { loadKit } from './scene/kit.ts';
 import { LootView, type Holder } from './scene/loot.ts';
 import { Ocean } from './scene/ocean.ts';
 import { Tools } from './scene/tools.ts';
-import { createRocks } from './scene/rocks.ts';
+import { Rocks } from './scene/rocks.ts';
 import { ShipMesh, type ShipPose } from './scene/shipmesh.ts';
 import { Spray } from './scene/spray.ts';
 import { Wake } from './scene/wake.ts';
@@ -40,8 +40,8 @@ const camera = new THREE.PerspectiveCamera(74, 1, 0.08, 4000);
 const env = new Env(scene);
 const spray = new Spray(env);
 const crew = Array.from({ length: MAX_CREW }, (_, i) => new CrewMesh(i, env));
-const sky = createSky(env);
-scene.add(camera, sky, createRocks(env), spray.group, ...crew.map((c) => c.group));
+const sky = createSky(env), rocks = new Rocks(env);
+scene.add(camera, sky, rocks.group, spray.group, ...crew.map((c) => c.group));
 /** The islands and everything on them. Their models arrive while we are connecting. */
 let islands: Islands, loot: LootView, tools: Tools;
 const kitReady = loadKit().then((kit) => {
@@ -160,6 +160,8 @@ function frame(now: number): void {
   spray.update(dt, storm);
   env.follow(net.self.frame === FRAME.LAND && away > 14 ? mine : shipAt);
   islands.update(camera.position);
+  rocks.update(camera.position, env.sight);
+  ocean.look(camera, env.sight);
 
   renderer.info.reset();
   wake.render(renderer, camera.position.x, camera.position.z, dt);
@@ -486,7 +488,7 @@ declare const __LAN__: string;
 function inviteLink(): string {
   const u = new URL(location.href);
   if (__LAN__ && /^(localhost|127\.)/.test(u.hostname)) u.hostname = __LAN__;
-  for (const k of ['test', 'dpr', 'view', 'storm', 'seed']) u.searchParams.delete(k);
+  for (const k of ['test', 'dpr', 'view', 'storm', 'seed', 'hour']) u.searchParams.delete(k);
   return u.href;
 }
 for (const b of document.querySelectorAll<HTMLElement>('.invite')) b.onclick = async () => {
@@ -554,7 +556,7 @@ async function start(): Promise<void> {
   const began = performance.now();
   const roomId = params.get('room');
   let note = '';
-  const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe') };
+  const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour') };
   let joined: Net;
   try { joined = await Net.join({ roomId, ...options }); }
   catch (e) {
@@ -580,9 +582,9 @@ async function start(): Promise<void> {
   // Draw every material and effect once before play, so nothing compiles mid-voyage.
   for (const c of crew) { c.group.visible = c.mesh.visible = true; c.soak(c === crew[0]); }
   spray.group.children.forEach((c) => { c.visible = true; });
-  islands.all(); loot.all(); tools.all();
+  islands.all(); rocks.all(); loot.all(); tools.all();
   // The enemy and the islands too, wherever the camera points, so they never hitch the game when they come into view.
-  const cull = (on: boolean) => [fight.ship.group, islands.group].forEach((g) => g.traverse((o) => { if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) o.frustumCulled = on; }));
+  const cull = (on: boolean) => [fight.ship.group, islands.group, rocks.group].forEach((g) => g.traverse((o) => { if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) o.frustumCulled = on; }));
   cull(false);
   env.follow(shipAt);
   await renderer.compileAsync(scene, camera);
@@ -607,7 +609,7 @@ if (testing) {
   Object.assign(window, {
     __dm: {
       ready: () => !!net && !board.disabled,
-      net: () => net, draw: () => renderer.render(scene, camera), parts: () => ({ sky, ocean: ocean.mesh, ship: ship.group, enemy: fight.ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group }), def: () => def, stats, controls, renderer, fight: () => fight, sea, pose, memory, handy: () => reachable,
+      net: () => net, draw: () => renderer.render(scene, camera), parts: () => ({ sky, ocean: ocean.mesh, ship: ship.group, enemy: fight.ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group }), env, def: () => def, stats, controls, renderer, fight: () => fight, sea, pose, memory, handy: () => reachable,
       invite: inviteLink, crew,
       loadMs: () => loadMs,
       board: () => setMode('playing'), pause: () => setMode('paused'),

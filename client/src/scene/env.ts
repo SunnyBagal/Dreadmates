@@ -59,6 +59,8 @@ export class Env {
     this.fog.color.copy(u.uHorizon.value).lerp(u.uZenith.value, 0.25);
     this.fog.density = 0.0011 + k * 0.0032;
   }
+  /** How far off the haze hides everything, in metres. What lies beyond need not be drawn. */
+  get sight(): number { return 2 / this.fog.density; }
   /** Keep the shadow area over whatever the player is standing on. */
   follow(p: THREE.Vector3): void {
     this.sun.target.position.copy(p);
