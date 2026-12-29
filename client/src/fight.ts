@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  GUN, MAX_CREW, RAIDER, STATION, ballAt, clamp, hullHalfWidth, launch, muzzle, sailEfficiency, shipPose, shipToWorld, smoothstep, sweepShip, windDirection, wrapAngle,
+  GUN, MAX_CREW, RAIDER, STATION, ballAt, clamp, hullHalfWidth, launch, muzzle, rangeOf, sailEfficiency, shipPose, shipToWorld, smoothstep, sweepShip, traverseOf, windDirection, wrapAngle,
   type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
@@ -82,10 +82,10 @@ export class Fight {
     // Guns point where their gunners look; an untended one settles level.
     shipMesh.guns.forEach((g, i) => {
       let to = 0, up: number = GUN.rest, k = 1 - Math.exp(-dt * 3);
-      if (i === gun) { to = net.value('ctl'); up = net.value('ctl2'); k = 1 - Math.exp(-dt * 24); }
+      if (i === gun) { to = shown(net.value('ctl')); up = raise(net.value('ctl2')); k = 1 - Math.exp(-dt * 24); }
       else for (let p = 0; p < MAX_CREW; p++) {
         const o = S.crew + p * C.size;
-        if (p !== net.slot && T[o + C.on] && T[o + C.station] === STATION.CANNON + i) { to = T[o + C.ctl]; up = T[o + C.ctl2]; k = 1 - Math.exp(-dt * 24); }
+        if (p !== net.slot && T[o + C.on] && T[o + C.station] === STATION.CANNON + i) { to = shown(T[o + C.ctl]); up = raise(T[o + C.ctl2]); k = 1 - Math.exp(-dt * 24); }
       }
       g.traverse += (to - g.traverse) * k; g.lift += (up - g.lift) * k; g.kick = kick(this.since[0][i]);
     });
@@ -94,8 +94,7 @@ export class Fight {
     if (manned && playing && (controls.firing || controls.clicked) && this.loading[gun] <= 0 && T[S.flood] < 1) {
       this.loading[gun] = GUN.reload + 0.06;
       this.shown[gun]++;
-      const g = shipMesh.guns[gun];
-      this.blaze(0, this.def, ours, T[S.speed], gun, g.traverse, g.lift, camera);
+      this.blaze(0, this.def, ours, T[S.speed], gun, shipMesh.guns[gun].traverse, camera);
       this.shake = Math.max(this.shake, 0.5);
     }
     controls.clicked = false;
@@ -103,7 +102,7 @@ export class Fight {
     while (this.queue.length && this.queue[0].m.t <= t) this.play(this.queue.shift()!, net, ours, sea, camera, shipMesh);
 
     if (manned && playing && T[S.flood] < 1) {
-      launch(this.def, ours, T[S.speed], gun, net.value('ctl'), net.value('ctl2'), this.aim);
+      launch(this.def, ours, gun, traverseOf(this.def.cannons[gun], controls.yaw), rangeOf(controls.pitch), this.aim);
       this.fx.arc(this.aim, this.landing(sea, T[S.foe] > 0), camera);
     } else this.fx.arc(this.aim, -1, camera);
 
@@ -139,7 +138,7 @@ export class Fight {
     // Her guns follow us round.
     const to = Math.atan2(ours.x - this.pose.x, ours.z - this.pose.z) - this.pose.heading;
     this.ship.guns.forEach((g, i) => {
-      const off = wrapAngle(to - d.cannons[i].side * Math.PI / 2), aim = Math.abs(off) < 1 ? clamp(off, -GUN.traverse, GUN.traverse) : 0;
+      const off = wrapAngle(to - d.cannons[i].side * Math.PI / 2), aim = Math.abs(off) < 1 ? shown(off) : 0;
       g.traverse += (aim - g.traverse) * (1 - Math.exp(-dt * 2)); g.lift += ((Math.abs(off) < 1 ? 0.12 : GUN.rest) - g.lift) * (1 - Math.exp(-dt * 2)); g.kick = kick(this.since[1][i]);
     });
     this.ship.update(r, T[S.storm]);
@@ -164,9 +163,11 @@ export class Fight {
     this.spray.splash(this.a.x, sea.height(this.a.x, this.a.z), this.a.z, 3, 4);
   }
 
-  private blaze(who: number, d: ShipDef, pose: Pose, speed: number, gun: number, traverse: number, lift: number, camera: THREE.Vector3): void {
+  private blaze(who: number, d: ShipDef, pose: Pose, speed: number, gun: number, traverse: number, camera: THREE.Vector3): void {
     this.since[who][gun] = 0;
-    muzzle(d, d.cannons[gun], traverse, lift, this.a, this.b);
+    const yaw = d.cannons[gun].side * Math.PI / 2 + traverse;
+    muzzle(d, d.cannons[gun], traverse, this.a);
+    this.b.x = Math.sin(yaw) * 0.96; this.b.y = 0.27; this.b.z = Math.cos(yaw) * 0.96;
     shipToWorld(pose, this.a.x, this.a.y, this.a.z, this.c);
     shipToWorld(pose, this.a.x + this.b.x, this.a.y + this.b.y, this.a.z + this.b.z, this.d);
     this.d.x -= this.c.x; this.d.y -= this.c.y; this.d.z -= this.c.z;
@@ -191,7 +192,7 @@ export class Fight {
       if (s.ship === 0 && this.shown[s.gun] > 0) { this.shown[s.gun] = 0; return; }
       const d = s.ship ? RAIDER : this.def, p = s.ship ? this.pose : ours, g = (s.ship ? this.ship : mesh).guns[s.gun];
       if (s.ship === 0) this.loading[s.gun] = GUN.reload;
-      this.blaze(s.ship, d, p, T[s.ship ? S.fspeed : S.speed], s.gun, g.traverse, g.lift, camera);
+      this.blaze(s.ship, d, p, T[s.ship ? S.fspeed : S.speed], s.gun, g.traverse, camera);
       return;
     }
     const h = m as Hit;
@@ -225,6 +226,10 @@ export class Fight {
     return 5;
   }
 }
+
+/** How the gun itself is shown pointing. It has less room in its port than its aim has at sea. */
+const shown = (traverse: number): number => clamp(traverse, -GUN.traverse, GUN.traverse) * 0.55;
+const raise = (range: number): number => 0.04 + 0.24 * (range / GUN.far);
 
 /** Thrown back in a blink, then hauled slowly forward as it is loaded. */
 const kick = (age: number): number => (age < 0.07 ? age / 0.07 : 1 - smoothstep(0.7, 2.5, age));

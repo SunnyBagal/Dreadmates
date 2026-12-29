@@ -37,6 +37,7 @@ export class ShipMesh {
   private winch: THREE.Mesh;
   private lever: THREE.Mesh;
   private needle: THREE.Mesh;
+  private jib: THREE.Mesh | undefined;
   private pennant = new THREE.Group();
   private rig = new THREE.Group();
   private anchor: THREE.Mesh;
@@ -205,6 +206,7 @@ export class ShipMesh {
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       (kind === 'main' ? this.rig : this.group).add(mesh);
+      if (kind === 'jib') this.jib = mesh;
     }
   }
 
@@ -221,6 +223,9 @@ export class ShipMesh {
     });
     this.carriages.instanceMatrix.needsUpdate = this.barrels.instanceMatrix.needsUpdate = true;
   }
+
+  /** Take the sails out of the picture for someone aiming a cannon. */
+  furlFor(gunner: boolean): void { this.rig.visible = this.pennant.visible = !gunner; if (this.jib) this.jib.visible = !gunner; }
 
   update(p: ShipPose, storm: number): void {
     this.aimGuns();

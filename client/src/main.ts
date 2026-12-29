@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  FRAME, MAX_CREW, PLAYER, STATION, Sea, clamp, lerp, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER,
+  FRAME, GUN, MAX_CREW, PLAYER, STATION, Sea, clamp, lerp, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, overOpening, pitchFor, rangeOf, sailEfficiency, shipPose, shipToWorld, traverseOf, windDirection, worldToShip, wrapAngle, MAST_LADDER,
   type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { Audio } from './audio.ts';
@@ -39,6 +39,7 @@ const crew = Array.from({ length: MAX_CREW }, (_, i) => new CrewMesh(i, env));
 const sky = createSky(env);
 scene.add(sky, createRocks(env), spray.group, ...crew.map((c) => c.group));
 const audio = new Audio(), controls = new Controls();
+const bo = new CrewMesh(6, env), boAt = new THREE.Vector3();
 /** Built once we know which ship this crew sails. */
 let def: ShipDef, wake: Wake, ocean: Ocean, ship: ShipMesh, fight: Fight;
 function launch(d: ShipDef): void {
@@ -48,7 +49,8 @@ function launch(d: ShipDef): void {
   ship = new ShipMesh(env, d);
   ship.group.matrixAutoUpdate = false;
   fight = new Fight(env, d, spray, wake, audio);
-  ship.group.add(fight.hold.group);
+  ship.group.add(fight.hold.group, bo.group);
+  boAt.set(1.15, d.quarterdeck, d.helmZ - 0.9);
   scene.add(ocean.mesh, ship.group, fight.ship.group, fight.fx.group);
 }
 
@@ -80,7 +82,7 @@ let net: Net | undefined;
 /** `title` drifts round the ship; `paused` keeps your own view behind the panel. */
 let mode: 'title' | 'playing' | 'paused' = 'title';
 let first = !testing || params.get('view') !== '3';
-let turn = 0, lastHeading = 0, sway = 0.5, bowWas = 0, tall = 0, low = 0, crouch = 0, under = false;
+let turn = 0, lastHeading = 0, sway = 0.5, bowWas = 0, tall = 0, low = 0, mortar = 0, under = false;
 let fixedCamera: { from: Vec3; to: Vec3; ship: boolean } | undefined;
 let last = performance.now();
 
@@ -115,7 +117,9 @@ function frame(now: number): void {
 
   drawCrew(t, dt);
   fight.update(net, controls, sea, pose, ship, qShip, camera.position, mode === 'playing', dt);
+  drawBo(t, dt);
   drawRig(t, storm, dt);
+  if (orderAt && now - orderAt > 450) order(true);
   placeCamera(dt);
 
   const level = sea.height(camera.position.x, camera.position.z);
@@ -189,6 +193,20 @@ function drawCrew(t: number, dt: number): void {
   }
 }
 
+/** Bo stands at the wheel, or steps aside for whoever wants it. */
+function drawBo(t: number, dt: number): void {
+  const n = net!, T = n.timeline.now;
+  let taken = n.self.station === STATION.HELM;
+  for (let i = 0; i < MAX_CREW; i++) { const o = S.crew + i * C.size; if (i !== n.slot && T[o + C.on] && T[o + C.station] === STATION.HELM) taken = true; }
+  const helm = def.stations[0], tx = taken ? 1.15 : helm.x, tz = taken ? def.helmZ - 0.9 : helm.z, dx = tx - boAt.x, dz = tz - boAt.z, far = Math.hypot(dx, dz), step = Math.min(far, dt * 2.2);
+  if (far > 1e-3) { boAt.x += (dx / far) * step; boAt.z += (dz / far) * step; }
+  const walking = far > 0.02;
+  bo.group.position.copy(boAt);
+  bo.group.rotation.y += wrapAngle((walking ? Math.atan2(dx, dz) : taken ? 0.25 : 0) - bo.group.rotation.y) * (1 - Math.exp(-dt * 8));
+  Object.assign(view, { frame: FRAME.SHIP, speed: walking ? 2.2 : 0, forward: 1, station: walking || taken ? STATION.NONE : STATION.HELM, grounded: true, ctl: T[S.wheel], pitch: 0, time: t + 9, y: 0 });
+  bo.animate(view, dt);
+}
+
 function drawRig(t: number, storm: number, dt: number): void {
   const n = net!, T = n.timeline.now, me = n.self;
   // Your own hands move the wheel and sail at once; everyone else's arrive with the timeline.
@@ -245,6 +263,29 @@ function indoors(e: Vec3, back: Vec3, dt: number): void {
   const mx = cam.x - def.mast.x, mz = cam.z - def.mast.z, near = Math.hypot(mx, mz), keep = def.mast.r + 0.25;
   if (near < keep && near > 1e-3) { cam.x = def.mast.x + (mx / near) * keep; cam.z = def.mast.z + (mz / near) * keep; }
 }
+/** At a cannon the view rises over the ship's side and looks down on the ring where the ball will land. */
+function aimView(c: ShipDef['cannons'][number] | undefined, dt: number): void {
+  mortar = clamp(mortar + (c ? dt : -dt) * 3.2, 0, 1);
+  if (c) {
+    // Stop at the ends of the gun's swing, so the aim answers at once when you turn back.
+    controls.yaw = c.side * Math.PI / 2 + traverseOf(c, controls.yaw);
+    controls.pitch = clamp(controls.pitch, pitchFor(GUN.near), pitchFor(GUN.far));
+    const range = rangeOf(controls.pitch), yaw = pose.heading + controls.yaw, back = 1.2 + range * 0.02;
+    shipToWorld(pose, c.side * hullHalfWidth(def, c.z), 0, c.z, a);
+    mortarAt.set(a.x - Math.sin(yaw) * back, def.deck + 6.5 + range * 0.13, a.z - Math.cos(yaw) * back);
+    mortarTo.set(a.x + Math.sin(yaw) * range * 0.86, 0, a.z + Math.cos(yaw) * range * 0.86);
+  }
+  $('dot').hidden = mortar > 0.5;
+  // Our own sail would hang in the way.
+  ship.furlFor(mortar > 0.25);
+  if (mortar === 0) return;
+  const k = mortar * mortar * (3 - 2 * mortar), jolt = fight.shake * sway * 0.03, beat = performance.now() * 0.001;
+  qLook.setFromRotationMatrix(mLook.lookAt(mortarAt, mortarTo, camera.up));
+  camera.position.lerp(mortarAt, k);
+  camera.quaternion.slerp(qLook, k);
+  if (jolt > 1e-4) camera.quaternion.multiply(qLook.setFromEuler(euler.set(jolt * Math.sin(beat * 70), jolt * Math.sin(beat * 53), 0)));
+}
+const mortarAt = new THREE.Vector3(), mortarTo = new THREE.Vector3(), mLook = new THREE.Matrix4();
 function placeCamera(dt: number): void {
   const n = net!, m = memory[n.slot], onShip = n.self.frame === FRAME.SHIP;
   worldToShip(pose, m.feet.x, m.feet.y, m.feet.z, local);
@@ -279,11 +320,8 @@ function placeCamera(dt: number): void {
   // Guns and hits shake the view, as much as the sway setting allows.
   const jolt = fight.shake * sway * 0.05, beat = performance.now() * 0.001;
   if (jolt > 1e-4) camera.quaternion.multiply(qLook.setFromEuler(euler.set(jolt * (0.6 + Math.sin(beat * 71)), jolt * Math.sin(beat * 53) * 0.7, jolt * Math.sin(beat * 61) * 0.8)));
-  const speed = n.timeline.now[S.speed], gunning = at >= STATION.CANNON && at < STATION.DOWN, fov = gunning ? baseFov * 0.88 : baseFov + clamp(speed, 0, 11) * 0.45;
+  const speed = n.timeline.now[S.speed], fov = baseFov + clamp(speed, 0, 11) * 0.45;
   if (Math.abs(camera.fov - fov) > 0.02) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-dt * 3)); camera.updateProjectionMatrix(); }
-  // Crouch behind the breech, so you look along the barrel and over the rail.
-  crouch += ((gunning && first ? 1 : 0) - crouch) * (1 - Math.exp(-dt * 9));
-  if (crouch > 0.001) { eye.y -= crouch * 0.24; dir.set(0, 0, 1).applyQuaternion(camera.quaternion).setY(0).normalize(); eye.addScaledVector(dir, crouch * 0.38); }
   if (first) { camera.position.copy(eye); chase = sunk = 0; close = false; }
   else {
     const helm = n.self.station === STATION.HELM, below = onShip && local.y < def.deck - 0.5 && !(local.y + 1.5 > def.deck + 0.2 && overOpening(def, local.x, local.z, 0.1));
@@ -315,6 +353,7 @@ function placeCamera(dt: number): void {
     // Backed right up against a wall: hide your own head rather than look through it.
     close = camera.position.distanceTo(eye) < 0.8;
   }
+  aimView(def.cannons[at - STATION.CANNON], dt);
   worldToShip(pose, m.feet.x, m.feet.y, m.feet.z, local);
   hud.update(n, controls.yaw, controls.yaw + (onShip ? pose.heading : 0), local, Math.hypot(m.feet.x - pose.x, m.feet.z - pose.z), fight, camera.position, dt);
 }
@@ -426,6 +465,15 @@ form.oninput = (e) => {
 form.onreset = (e) => { e.preventDefault(); for (const k of Object.keys(DEFAULTS)) { show(k, DEFAULTS[k]); save(k, DEFAULTS[k]); } };
 form.onsubmit = (e) => e.preventDefault();
 
+/** Tap T to have Bo sail the way you are looking. Hold it and he stops the ship. */
+let orderAt = 0;
+function order(stop: boolean): void {
+  if (!orderAt || !net || mode !== 'playing') return;
+  orderAt = 0;
+  net.order(stop ? 'stop' : wrapAngle(controls.yaw + (net.self.frame === FRAME.SHIP ? pose.heading : 0)));
+}
+addEventListener('keyup', (e) => { if (e.code === 'KeyT') order(false); });
+addEventListener('blur', () => { orderAt = 0; });
 let stormy = (num('storm') ?? 0) > 0.5;
 controls.onKey = (code) => {
   if (code === 'F3' || code === 'Backquote') stats.toggle();
@@ -438,6 +486,7 @@ controls.onKey = (code) => {
   // With the mouse captured the browser takes Esc itself, and the lock change above opens the panel.
   if (code === 'Escape') return setMode('paused');
   if (code === 'KeyV') first = !first;
+  if (code === 'KeyT') orderAt = performance.now();
   if (code === 'KeyB') { stormy = !stormy; net?.weather(stormy ? 1 : 0); }
 };
 if (testing) stats.toggle();

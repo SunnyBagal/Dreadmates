@@ -6,7 +6,7 @@ const BALLS = 24, PUFFS = 180, CHIPS = 60, DOTS = 34;
 const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), at = new THREE.Vector3(), size = new THREE.Vector3(), turn = new THREE.Euler();
 const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0);
 
-/** Balls in flight, smoke, splinters and the aiming arc. All pooled: five draw calls, and nothing is created while playing. */
+/** Balls in flight, fire, splinters and the aiming arc. All pooled: five draw calls, and nothing is created while playing. */
 export class BattleFx {
   readonly group = new THREE.Group();
   private balls: THREE.InstancedMesh;
@@ -35,7 +35,7 @@ export class BattleFx {
       this.group.add(o);
       return o;
     };
-    this.balls = inst(new THREE.IcosahedronGeometry(0.17, 2), new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.45, metalness: 0.5 }), BALLS);
+    this.balls = inst(new THREE.IcosahedronGeometry(0.26, 2), new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.45, metalness: 0.5 }), BALLS);
     this.chips = inst(new THREE.BoxGeometry(0.07, 0.05, 0.55), new THREE.MeshStandardMaterial({ color: 0x9a6236, roughness: 0.9 }), CHIPS);
     this.dots = inst(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe2a6, transparent: true, opacity: 0.85, depthWrite: false, depthTest: false, fog: false, toneMapped: false }), DOTS);
     this.dots.renderOrder = 7;
@@ -100,14 +100,9 @@ export class BattleFx {
     this.puffV.set([vx, vy, vz, life], i);
     this.smoking = 6;
   }
-  /** Fire and smoke from a muzzle, rolling out along `d` and carried by the ship's own way (vx, vz). */
+  /** A short tongue of fire from a muzzle, along `d`, carried by the ship's own way (vx, vz). No smoke: it hid the target. */
   muzzle(p: Vec3, d: Vec3, vx: number, vz: number): void {
-    const r = Math.random;
-    for (let i = 0; i < 3; i++) this.puffAt(p.x + d.x * i * 0.35, p.y + d.y * i * 0.35, p.z + d.z * i * 0.35, vx + d.x * 9, d.y * 9, vz + d.z * 9, 0.35 + i * 0.12, 0.28, 1, 1);
-    for (let i = 0; i < 15; i++) {
-      const v = 2 + r() * 13;
-      this.puffAt(p.x + d.x * 0.3, p.y, p.z + d.z * 0.3, vx * 0.6 + d.x * v + (r() - 0.5) * 3, d.y * v + 0.3 + r() * 1.3, vz * 0.6 + d.z * v + (r() - 0.5) * 3, 0.3 + r() * 0.4, 1.8 + r() * 2.2, i < 6 ? 0.5 : 0, 0.75);
-    }
+    for (let i = 0; i < 4; i++) this.puffAt(p.x + d.x * i * 0.3, p.y + d.y * i * 0.3, p.z + d.z * i * 0.3, vx + d.x * 7, d.y * 7, vz + d.z * 7, 0.42 - i * 0.05, 0.13, 1, 1);
   }
   splinters(p: Vec3, nx: number, nz: number, n: number): void {
     const r = Math.random;
@@ -124,18 +119,18 @@ export class BattleFx {
   /** The path a shot fired now would take. `end` is the age where it lands, or below zero to hide it. */
   arc(s: Shot, end: number, eye: Vec3): void {
     for (let i = 0; i < DOTS; i++) {
-      const age = 0.16 + i * 0.06;
+      const age = 0.12 + i * 0.105;
       if (age > end - 0.03) { this.dots.setMatrixAt(i, NOWHERE); continue; }
       ballAt(s, age, this.p);
       // Sized by distance, so every dot looks the same on screen.
-      const k = 0.042 * Math.hypot(this.p.x - eye.x, this.p.y - eye.y, this.p.z - eye.z);
+      const k = 0.036 * Math.hypot(this.p.x - eye.x, this.p.y - eye.y, this.p.z - eye.z);
       this.dots.setMatrixAt(i, m4.compose(at.set(this.p.x, this.p.y, this.p.z), q4.identity(), size.setScalar(k)));
     }
     this.mark.visible = end >= 0;
     if (end >= 0) {
       ballAt(s, end, this.p);
       this.mark.position.set(this.p.x, this.p.y + 0.35, this.p.z);
-      this.mark.scale.setScalar(0.8 + 0.022 * Math.hypot(this.p.x - eye.x, this.p.z - eye.z));
+      this.mark.scale.setScalar(1.6 + 0.012 * Math.hypot(this.p.x - eye.x, this.p.z - eye.z));
     }
     this.dots.instanceMatrix.needsUpdate = true;
     this.dots.visible = end >= 0;
@@ -151,8 +146,6 @@ export class BattleFx {
       if (age < 0) return;
       ballAt(b.s!, age, this.p);
       this.balls.setMatrixAt(i, m4.makeTranslation(this.p.x, this.p.y, this.p.z));
-      // A thin trail makes the arc readable from the side.
-      if (age > 0.08 && Math.random() < dt * 40) this.puffAt(this.p.x, this.p.y, this.p.z, 0, 0.1, 0, 0.12, 0.7, 0, 0.3);
     });
     if (any) this.balls.instanceMatrix.needsUpdate = true;
 

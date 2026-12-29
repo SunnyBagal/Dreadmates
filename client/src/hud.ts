@@ -110,6 +110,14 @@ export class Hud {
     box.firstElementChild!.textContent = left <= 45 ? 'She is sinking!' : 'Repairs needed';
     box.lastElementChild!.textContent = text;
   }
+  /** What Bo is up to. */
+  private mate(net: Net, now: Float64Array, mine: number): void {
+    let held = mine === STATION.HELM ? 'you have the wheel' : '';
+    for (let i = 0; i < MAX_CREW; i++) { const at = S.crew + i * C.size; if (i !== net.slot && now[at + C.on] && now[at + C.station] === STATION.HELM) held = 'a mate has the wheel'; }
+    const text = held || ['waiting for orders', `sailing ${pointName(now[S.heading])}`, 'bringing the guns to bear', 'stopping the ship'][net.mate];
+    if (text !== this.bo) { this.bo = text; $('bo').textContent = text; }
+  }
+  private bo = '';
   private quiet(): void { this.one.hide(); this.two.hide(); }
 
   update(net: Net, yaw: number, view: number, shipLocal: Vec3, fromShip: number, fight: Fight, eye: Vec3, dt: number): void {
@@ -128,6 +136,7 @@ export class Hud {
     if (hp < 100) this.health.show('Health', 0, hp / 100, hp > 0 ? `${hp}` : 'knocked out'); else this.health.hide();
     if (open || wet > 0.01) this.water.show('Water', 0, Math.min(1, wet), wet >= 1 ? 'going down' : open ? `${open} ${open === 1 ? 'hole' : 'holes'} below` : 'pumping out'); else this.water.hide();
     this.warn(open, wet);
+    this.mate(net, now, p.station);
     if (p.station === STATION.DOWN) { this.quiet(); return this.say('', 'Knocked out. You will be back on your feet in a moment.'); }
     if (p.frame === FRAME.WATER) {
       this.quiet();
@@ -141,17 +150,17 @@ export class Hud {
     if (s?.id === STATION.CLIMB_MAST) { this.quiet(); return this.say('F', `Let go      ${s.hint}`); }
     if (s) {
       const c = net.value('ctl'), c2 = net.value('ctl2');
-      if (s.id !== STATION.HELM) this.two.hide();
-      else {
+      if (s.id === STATION.HELM) {
         const v = now[S.speed] / d.handling.top;
         this.two.show('Speed', 0, Math.min(1, Math.abs(v)), now[S.anchor] > 0.6 ? 'anchor is down' : v < -0.02 ? 'going astern' : c2 < -0.1 ? 'braking' : v < 0.03 ? 'stopped' : c2 > 0.1 ? v > 0.8 ? 'full sail' : 'gathering speed' : 'running on');
       }
-      if (s.id >= STATION.CANNON) { const left = fight.loading[s.id - STATION.CANNON]; this.one.show('Cannon', 0, clamp(1 - left / GUN.reload, 0, 1), left > 0 ? 'loading' : 'ready'); }
+      if (s.id >= STATION.CANNON) { const left = fight.loading[s.id - STATION.CANNON]; this.two.show('Range', 0, c2 / GUN.far, `${Math.round(c2 / 5) * 5} m`); this.one.show('Cannon', 0, clamp(1 - left / GUN.reload, 0, 1), left > 0 ? 'loading' : 'ready'); }
       else if (s.id === STATION.HELM) this.one.show('Wheel', 0.5, 0.5 + c / 2, Math.abs(c) < 0.04 ? 'straight' : c > 0 ? 'right' : 'left');
       else if (s.id === STATION.SAIL) {
+        this.two.hide();
         const off = wrapAngle(windDirection(now[S.t]) - now[S.heading] - c2 * TRIM_MAX);
         this.one.show('Sail', 0, c, c < 0.05 ? 'furled' : Math.abs(off) < 0.3 ? 'catching the wind' : off > 0 ? 'swing it left (A)' : 'swing it right (D)');
-      } else this.one.show('Anchor', 0, 1 - c, c < 0.03 ? 'up' : c > 0.97 ? 'on the bottom' : c > 0.6 ? 'holding' : 'coming up');
+      } else { this.two.hide(); this.one.show('Anchor', 0, 1 - c, c < 0.03 ? 'up' : c > 0.97 ? 'on the bottom' : c > 0.6 ? 'holding' : 'coming up'); }
       this.say('F', `Let go      ${s.hint}`);
       return;
     }
@@ -167,7 +176,7 @@ export class Hud {
       return this.say('F', near.name);
     }
     if (open && p.y > d.deck - 0.6) this.say('', 'Water is coming in. Go down the hatch and patch the holes.');
-    else if (now[S.anchor] > 0.6 && this.started > 2) this.say('', 'Anchor is down. The capstan is at the bow.');
+    else if (now[S.anchor] > 0.6 && this.started > 2) this.say('', 'Look where you want to go and press T. Bo will take her there.');
     else if (now[S.anchor] < 0.6 && now[S.sail] < 0.05 && now[S.speed] < 0.5) this.say('', 'Anchor is up. Take the wheel and hold W.');
     else this.say('', '');
   }

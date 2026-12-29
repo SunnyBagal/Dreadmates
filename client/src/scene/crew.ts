@@ -20,11 +20,12 @@ const LOOKS: Look[] = [
   { skin: 0xc98560, coat: 0x55713a, trim: 0xc79a5c, legs: 0x6d4a30, hair: 0xe6e0d2, belly: 1.28 }, // Tully: big belly, beard, cap
   { skin: 0xc9956e, coat: 0x2b2430, trim: 0x8f1f1c, legs: 0x241c1c, hair: 0x15100f, belly: 1.05 }, // The raiders' captain
   { skin: 0x9a6a4a, coat: 0x6e2a26, trim: 0x2a2220, legs: 0x2e2826, hair: 0x201612, belly: 1.1 }, // A raider gunner
+  { skin: 0xb9794f, coat: 0x2f5f8a, trim: 0xe9d3a4, legs: 0x3b3026, hair: 0xd8d2c4, belly: 1.12 }, // Bo, the helmsman
 ];
 
-/** Slots 0 to 3 are the crew. 4 and 5 are raiders, who borrow the wide hat and the scarf. */
+/** Slots 0 to 3 are the crew. 4 and 5 are raiders, who borrow the wide hat and the scarf. 6 is Bo, in goggles. */
 function model(who: number): THREE.BufferGeometry {
-  const L = LOOKS[who % LOOKS.length], b = new Builder(), slot = [0, 1, 2, 3, 0, 2][who];
+  const L = LOOKS[who % LOOKS.length], b = new Builder(), slot = [0, 1, 2, 3, 0, 2, 1][who];
   const w = L.belly;
   // Legs and boots.
   for (const s of [1, -1]) {

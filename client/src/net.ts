@@ -4,7 +4,7 @@ import { C, S, Timeline } from './timeline.ts';
 
 type Crew = PlayerState & { slot: number };
 export interface Hole { x: number; y: number; z: number; open: boolean; mend: number }
-interface Voyage { t: number; storm: number; level: number; ship: ShipState; foe: number; enemy: ShipState; holes: ArrayLike<Hole>; hp: ArrayLike<number>; players: Map<string, Crew> }
+interface Voyage { t: number; storm: number; level: number; ship: ShipState; foe: number; enemy: ShipState; holes: ArrayLike<Hole>; hp: ArrayLike<number>; mate: number; players: Map<string, Crew> }
 type Input = { data: PlayerInput; send(): number };
 
 export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number }
@@ -107,6 +107,9 @@ export class Net {
   get self(): Crew { return this.me.state; }
   value(f: 'x' | 'y' | 'z' | 'ctl' | 'ctl2'): number { return this.me.value(f); }
   get ping(): number { return this.room.clock.smoothedRtt(); }
+  /** Tell the helmsman where to go, or to stop. */
+  order(o: number | 'stop'): void { this.room.send('order', o); }
+  get mate(): number { return (this.room.state as Voyage).mate ?? 0; }
   get hp(): number { return (this.room.state as Voyage).hp[this.slot] ?? 100; }
   get holes(): ArrayLike<Hole> { return (this.room.state as Voyage).holes; }
   get crewSize(): number { return (this.room.state as Voyage).players.size; }
