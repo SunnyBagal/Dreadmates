@@ -1,5 +1,6 @@
-import { FRAME, GUN, STATION, LEAK, clamp, holeInReach, ladderInReach, stationById, stationInReach, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, type Vec3 } from '@dreadmates/shared';
+import { FOOD, FRAME, GUN, LOOT, STATION, LEAK, TRADER_AT, atTrader, clamp, holeInReach, islandAt, islandInSight, offer, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, type Handy, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
+import { islandName, nextGoal, type Goal } from './goal.ts';
 import type { Net } from './net.ts';
 import { C, S } from './timeline.ts';
 import { MAX_CREW } from '@dreadmates/shared';
@@ -45,13 +46,14 @@ class Dial {
       card.append(g);
     });
   }
-  /** Red marker for the enemy, `at` being her direction. Pass undefined to hide it. */
-  foe(view: number, at: number | undefined, text: string): void {
-    if (at !== undefined) this.set('foe', (((view - at) * 180) / Math.PI).toFixed(0), true);
-    if (this.seen.get('foe-line') === text) return;
-    this.seen.set('foe-line', text);
-    $('foe-line').textContent = text;
-    $('foe').style.display = $('foe-line').style.display = text ? '' : 'none';
+  /** Something to steer by: the red mark is the enemy, the star is where we are bound. `at` is its direction. Pass undefined to hide it. */
+  mark(id: 'foe' | 'goal', view: number, at: number | undefined, text: string): void {
+    if (at !== undefined) this.set(id, (((view - at) * 180) / Math.PI).toFixed(0), true);
+    const line = `${id}-line`;
+    if (this.seen.get(line) === text) return;
+    this.seen.set(line, text);
+    $(line).textContent = text;
+    $(id).style.display = $(line).style.display = text ? '' : 'none';
   }
   private set(id: string, value: string, turn: boolean): void {
     if (this.seen.get(id) === value) return;
@@ -86,13 +88,14 @@ export class Hud {
   private last = '';
   private started = 0;
 
-  private say(key: string, text: string): void {
-    const id = key + text;
+  private say(key: string, text: string, key2 = '', text2 = ''): void {
+    const id = key + text + key2 + text2;
     if (id === this.last) return;
     this.last = id;
     this.prompt.classList.toggle('on', text !== '');
     if (!text) return;
-    this.prompt.replaceChildren(...(key ? [Object.assign(document.createElement('kbd'), { textContent: key })] : []), text);
+    const cap = (k: string) => (k ? [Object.assign(document.createElement('kbd'), { textContent: k })] : []);
+    this.prompt.replaceChildren(...cap(key), text, ...(key2 ? [document.createElement('i'), ...cap(key2), text2] : []));
   }
   /** Top left while she is leaking: what to do about it, and how long there is to do it. */
   private warn(open: number, wet: number): void {
@@ -114,20 +117,68 @@ export class Hud {
   private mate(net: Net, now: Float64Array, mine: number): void {
     let held = mine === STATION.HELM ? 'you have the wheel' : '';
     for (let i = 0; i < MAX_CREW; i++) { const at = S.crew + i * C.size; if (i !== net.slot && now[at + C.on] && now[at + C.station] === STATION.HELM) held = 'a mate has the wheel'; }
-    const text = held || ['waiting for orders', `sailing ${pointName(now[S.heading])}`, 'bringing the guns to bear', 'stopping the ship'][net.mate];
+    const text = held || ['waiting for orders', net.voyage.bound ? `bound for ${islandName(net.voyage.bound - 1)}` : `sailing ${pointName(now[S.heading])}`, 'bringing the guns to bear', 'stopping the ship', 'coming alongside'][net.mate];
     if (text !== this.bo) { this.bo = text; $('bo').textContent = text; }
   }
   private bo = '';
   private quiet(): void { this.one.hide(); this.two.hide(); }
 
-  update(net: Net, yaw: number, view: number, shipLocal: Vec3, fromShip: number, fight: Fight, eye: Vec3, dt: number): void {
+  private goal: Goal = { title: '', text: '', x: 0, z: 0, place: '' };
+  private purse = [-1, -1];
+  private task = '';
+  /** The next thing to do, the star on the compass, and what is in the purse and the larder. */
+  private voyage(net: Net, view: number, me: Vec3, now: Float64Array): void {
+    const v = net.voyage, g = nextGoal(v.loot, v.site, v.bound, net.slot, net.self.frame, me, { x: now[S.x], z: now[S.z] }, this.goal);
+    if (this.task !== g.title + g.text) {
+      this.task = g.title + g.text;
+      const box = $('task');
+      box.hidden = !g.title;
+      box.firstElementChild!.textContent = g.title; box.lastElementChild!.textContent = g.text;
+    }
+    const dx = g.x - me.x, dz = g.z - me.z, far = Math.hypot(dx, dz);
+    this.dial.mark('goal', view, g.title ? Math.atan2(dx, dz) : undefined, g.title ? `${g.place[0].toUpperCase()}${g.place.slice(1)} ${far < 20 ? Math.round(far) : Math.round(far / 10) * 10} m` : '');
+    [v.gold, v.food].forEach((n, i) => {
+      if (this.purse[i] === n) return;
+      const e = $(i ? 'food' : 'gold');
+      e.textContent = `${n}`;
+      if (this.purse[i] >= 0 && n > this.purse[i]) { e.classList.remove('up'); void e.offsetWidth; e.classList.add('up'); }
+      this.purse[i] = n;
+    });
+    const eat = net.hp < 100 && net.hp > 0 && v.food > 0 && !net.self.load;
+    if (eat === $('eat').hidden) $('eat').hidden = !eat;
+  }
+  /** What F, or E, would do here. True if there was something to say. */
+  private offer(net: Net, h: Handy): boolean {
+    const v = net.voyage, a = v.loot[h.item], load = net.self.load, thing = load === LOOT.CHEST ? 'the chest' : 'the crate';
+    switch (h.act) {
+      case 'climb': this.say('F', load ? `Carry ${thing} aboard` : 'Climb aboard'); return true;
+      case 'rescue': this.say('F', 'Get hauled back to the ship'); return true;
+      case 'ashore': this.say('F', load ? `Carry ${thing} ashore` : 'Step ashore'); return true;
+      case 'drop': this.say('F', net.self.frame === FRAME.WATER ? `Let go of ${thing}${load === LOOT.CHEST ? '. It will sink' : ''}` : `Put ${thing} down`); return true;
+      case 'sell': {
+        const gold = offer(load, v.voyage, false), food = offer(load, v.voyage, true);
+        this.say('F', `Sell for ${gold.gold} gold`, 'E', v.food >= FOOD.most ? 'The larder is full' : `Swap for ${food.gold ? `${food.gold} gold and ` : ''}${food.food} fruit`);
+        return true;
+      }
+      case 'lift': this.say('F', a.kind === LOOT.CHEST ? 'Lift the chest' : a.kind === LOOT.CRATE ? 'Pick up the crate' : 'Take the fruit'); return true;
+      case 'hook': this.say('F', a.kind === LOOT.CRATE ? 'Hook the floating crate' : 'Hook the floating fruit'); return true;
+      case 'dig': case 'haul':
+        this.one.show(h.act === 'dig' ? 'Digging' : 'Hauling', 0, a.work, a.work > 0.55 ? 'nearly there' : a.work > 0 ? 'keep at it' : '');
+        this.say('F', h.act === 'dig' ? 'Hold to dig' : 'Hold to haul up the chest');
+        return true;
+      default: return false;
+    }
+  }
+
+  update(net: Net, handy: Handy, me: Vec3, view: number, fight: Fight, eye: Vec3, dt: number): void {
     const p = net.self, now = net.timeline.now, d = net.ship;
     this.started += dt;
     this.dial.update(view, now);
-    if (now[S.foe] === 0) this.dial.foe(view, undefined, '');
+    this.voyage(net, view, me, now);
+    if (now[S.foe] === 0) this.dial.mark('foe', view, undefined, '');
     else {
       const dx = now[S.fx] - eye.x, dz = now[S.fz] - eye.z, hurt = now[S.fflood];
-      this.dial.foe(view, Math.atan2(dx, dz), hurt >= 1 ? 'Raider sinking' : `Raider ${Math.round(Math.hypot(dx, dz) / 5) * 5} m${hurt > 0.02 ? `, ${Math.round(hurt * 100)}% flooded` : ''}`);
+      this.dial.mark('foe', view, Math.atan2(dx, dz), hurt >= 1 ? 'Raider sinking' : `Raider ${Math.round(Math.hypot(dx, dz) / 5) * 5} m${hurt > 0.02 ? `, ${Math.round(hurt * 100)}% flooded` : ''}`);
     }
     if (fight.news !== this.told) { this.told = fight.news; $('news').textContent = this.told; $('news').classList.toggle('on', this.told !== ''); }
     let open = 0;
@@ -140,11 +191,18 @@ export class Hud {
     if (p.station === STATION.DOWN) { this.quiet(); return this.say('', 'Knocked out. You will be back on your feet in a moment.'); }
     if (p.frame === FRAME.WATER) {
       this.quiet();
+      if (this.offer(net, handy)) return;
       if (wet >= 1) this.say('', 'Swim clear. A new ship is on its way.');
-      else if (ladderInReach(d, shipLocal.x, shipLocal.y, shipLocal.z)) this.say('F', 'Climb aboard');
-      else if (fromShip > 26) this.say('F', 'Get hauled back to the ship');
-      else this.say('', 'Swim to a ladder on the side of the ship');
+      else this.say('', islandAt(me.x, me.z, 12) ? 'Swim for the beach, or a ladder on the side of the ship' : 'Swim to a ladder on the side of the ship');
       return;
+    }
+    if (p.frame === FRAME.LAND) {
+      this.quiet();
+      if (this.offer(net, handy)) return;
+      if (atTrader(me.x, me.z) || Math.hypot(me.x - TRADER_AT.x, me.z - TRADER_AT.z) < 5) return this.say('', '“Bring me a chest, or anything you fish out of the sea. I pay in gold or fruit.”');
+      const isle = islandAt(me.x, me.z);
+      if (isle && Math.hypot(now[S.x] - me.x, now[S.z] - me.z) > 110 && net.voyage.bound !== isle.id + 1) return this.say('T', 'Call Bo to bring the ship here');
+      return this.say('', '');
     }
     const s = stationById(d, p.station);
     if (s?.id === STATION.CLIMB_MAST) { this.quiet(); return this.say('F', `Let go      ${s.hint}`); }
@@ -167,7 +225,7 @@ export class Hud {
     const hole = holeInReach(net.holes, { x: net.value('x'), y: net.value('y'), z: net.value('z') });
     if (hole) { this.two.hide(); this.one.show('Patch', 0, hole.mend, hole.mend > 0 ? 'hammering' : 'leaking'); return this.say('R', 'Hold to patch the hole'); }
     this.quiet();
-    const near = stationInReach(d, p, yaw);
+    const near = handy.act === 'station' ? handy.station : undefined;
     if (near) {
       if (near.id < STATION.CLIMB_PORT) for (let i = 0; i < MAX_CREW; i++) {
         const at = S.crew + i * C.size;
@@ -175,8 +233,12 @@ export class Hud {
       }
       return this.say('F', near.name);
     }
+    if (this.offer(net, handy)) return;
+    // Looking at an island: Bo can take her there.
+    const isle = islandInSight(me.x, me.z, view), moored = now[S.anchor] > 0.6 && isle !== undefined && Math.hypot(now[S.x] - isle.x, now[S.z] - isle.z) < isle.r + 32;
     if (open && p.y > d.deck - 0.6) this.say('', 'Water is coming in. Go down the hatch and patch the holes.');
-    else if (now[S.anchor] > 0.6 && this.started > 2) this.say('', 'Look where you want to go and press T. Bo will take her there.');
+    else if (isle && !moored && net.voyage.bound !== isle.id + 1 && now[S.foe] !== 1) this.say('T', `Sail to ${isle.name}`);
+    else if (now[S.anchor] > 0.6 && this.started > 2) this.say('', 'Find the star on the compass, look that way and press T. Bo will take her there.');
     else if (now[S.anchor] < 0.6 && now[S.sail] < 0.05 && now[S.speed] < 0.5) this.say('', 'Anchor is up. Take the wheel and hold W.');
     else this.say('', '');
   }
