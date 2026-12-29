@@ -5,6 +5,8 @@ import {
 import { GuardSchema, type PlayerSchema, type VoyageState } from './schema.ts';
 import type { Targets } from './targets.ts';
 
+/** Steps of their movements kept, for `sweep` to look back on. */
+const PAST = 32;
 /** The gap they leave between themselves and somebody's middle, in metres. */
 const ROOM = 0.9;
 /** Knocked back by a blow: never more than 10 cm a step, like everything that moves a player. */
@@ -43,7 +45,7 @@ export class Guards implements Targets {
 
   /** All of them back at their posts, whole and asleep. */
   revive(): void {
-    this.quiet = false;
+    this.quiet = false; this.kept = 0;
     GUARD_POSTS.forEach((o, i) => {
       const g = this.st.guards[i], m = this.minds[i];
       g.x = o.x; g.z = o.z; g.yaw = o.yaw;
@@ -77,6 +79,7 @@ export class Guards implements Targets {
     this.held = hoard;
     for (let i = 0; i < this.minds.length; i++) this.think(i, dt);
     this.spread();
+    this.remember();
   }
   private held = true;
 
@@ -226,6 +229,20 @@ export class Guards implements Targets {
     }
     g.x = x; g.z = z;
   }
+  /** Where one stood `ago` steps back, so that a shot goes where the shooter saw it stand. */
+  private was(i: number, ago: number): readonly [number, number] {
+    const g = this.st.guards[i], n = Math.min(Math.round(ago), PAST - 1, this.kept - 1);
+    if (!(n > 0)) return [g.x, g.z];
+    const at = (((this.head - n + PAST) % PAST) * GUARD_POSTS.length + i) * 2;
+    return [this.trail[at], this.trail[at + 1]];
+  }
+  private trail = new Float64Array(PAST * GUARD_POSTS.length * 2);
+  private head = 0;
+  private kept = 0;
+  private remember(): void {
+    this.head = (this.head + 1) % PAST; this.kept = Math.min(PAST, this.kept + 1);
+    this.st.guards.forEach((g, i) => { const at = (this.head * GUARD_POSTS.length + i) * 2; this.trail[at] = g.x; this.trail[at + 1] = g.z; });
+  }
   /** They do not stand in one another, nor so close to you that there is nothing to see but skull. It is they who give way. */
   private spread(): void {
     const all = this.st.guards;
@@ -262,13 +279,13 @@ export class Guards implements Targets {
 
   // What a blade or a ball can do to them.
 
-  sweep(from: Vec3, to: Vec3, radius: number): { id: number; along: number } | undefined {
+  sweep(from: Vec3, to: Vec3, radius: number, ago = 0): { id: number; along: number } | undefined {
     let id = -1, along = Infinity;
     const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z, a = dx * dx + dz * dz;
     for (let i = 0; i < this.minds.length; i++) {
       const g = this.st.guards[i], k = GUARDS[g.kind];
       if (g.act === ACT.DEAD) continue;
-      const fx = from.x - g.x, fz = from.z - g.z, r = k.r + radius, foot = groundHeight(g.x, g.z), low = foot + k.low - radius, high = foot + k.high * (g.act <= ACT.STIRRING ? 0.75 : 1) + radius;
+      const [gx, gz] = this.was(i, ago), fx = from.x - gx, fz = from.z - gz, r = k.r + radius, foot = groundHeight(gx, gz), low = foot + k.low - radius, high = foot + k.high * (g.act <= ACT.STIRRING ? 0.75 : 1) + radius;
       const b = fx * dx + fz * dz, c = fx * fx + fz * fz - r * r;
       let t0 = 0, t1 = 1;
       if (a < 1e-9) { if (c > 0) continue; }

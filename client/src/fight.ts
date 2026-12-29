@@ -7,6 +7,7 @@ import type { Audio } from './audio.ts';
 import type { Controls } from './controls.ts';
 import type { Net } from './net.ts';
 import { BattleFx, Ladder } from './scene/battle.ts';
+import { explode } from './scene/blast.ts';
 import { CrewMesh, type CrewView } from './scene/crew.ts';
 import type { Env } from './scene/env.ts';
 import { HoldDamage } from './scene/hold.ts';
@@ -14,15 +15,16 @@ import { ShipMesh, type ShipPose } from './scene/shipmesh.ts';
 import type { Spray } from './scene/spray.ts';
 import type { Wake } from './scene/wake.ts';
 import { islandName } from './goal.ts';
+import { dugUp } from './goods.ts';
 import { C, S } from './timeline.ts';
 
 interface Hit { id: number; t: number; k: 'ship' | 'rock' | 'sea' | 'flesh'; ship: number; x: number; y: number; z: number }
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const NEWS: Record<string, string> = {
   'foe-sunk': 'She is going down!', sunk: 'The ship is lost. Swim clear!', 'new-ship': 'A new ship, and a fresh start.', tight: 'All patched. The pumps will clear the water.', 'tight-full': 'All patched, but there is too much water for the pumps. Fetch the bucket from the mast!',
-  'foe-leaves': 'The raiders turn away. They keep clear of the islands.', dug: 'Treasure! Lift it with F.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
-  'lair-found': 'Widowmaw. The charts say nothing of it, and sailors will not speak of it.', 'lair-quiet': 'The island is quiet. For now.',
-  fruit: 'Fruit for the larder.', 'larder-full': 'The larder is full.',
+  'foe-leaves': 'The raiders turn away. They keep clear of the islands.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
+  'lair-found': 'Widowmaw. The charts say nothing of it, and sailors will not speak of it.', 'lair-quiet': 'The island is quiet. For now.', 'hoard-sunk': 'The hoard has gone to the bottom!',
+  'coffer-sunk': 'A small chest has gone to the bottom.', fruit: 'Fruit for the larder.', 'larder-full': 'The larder is full.',
 };
 const POINTS = ['ahead', 'off the left bow', 'to the left', 'off the left quarter', 'astern', 'off the right quarter', 'to the right', 'off the right bow'];
 
@@ -225,7 +227,7 @@ export class Fight {
     const T = net.timeline.now;
     if (type === 'sold') {
       const next = m.kind === LOOT.CHEST;
-      this.tell(`Sold for ${[m.gold ? `${m.gold} gold` : '', m.food ? `${m.food} fruit` : ''].filter(Boolean).join(' and ')}!${next ? ` Here is another map to ${islandName(1)}.` : ''}`);
+      this.tell(`${m.n ? `His lads fetch ${m.n === 1 ? 'it' : `all ${m.n}`} from the ship. ` : ''}Sold for ${[m.gold ? `${m.gold} gold` : '', m.food ? `${m.food} fruit` : ''].filter(Boolean).join(' and ')}!${next ? ` Here is another map to ${islandName(1)}.` : ''}`);
       if (next) this.newsFor = 7;
       this.audio.coins(next);
       this.onSold(m);
@@ -236,11 +238,16 @@ export class Fight {
         const to = wrapAngle(Math.atan2(T[S.fx] - T[S.x], T[S.fz] - T[S.z]) - T[S.heading]);
         this.tell(`Raiders ${POINTS[(Math.round(to / (Math.PI / 4)) + 8) % 8]}! Man the cannons.`);
         this.audio.bell(3);
+      } else if (m.id.startsWith('dug:')) {
+        const [, kind, left] = m.id.split(':').map(Number);
+        this.tell(dugUp(kind, left));
+        this.audio.find(kind === LOOT.CHEST, kind === LOOT.CHEST || kind === LOOT.COFFER);
       } else { this.tell(NEWS[m.id] ?? ''); if (m.id === 'sunk') this.audio.bell(5); }
-      if (m.id === 'dug' || m.id === 'raised') this.audio.coins(false);
+      if (m.id === 'raised') this.audio.coins(false);
       if (m.id === 'new-ship') this.loading.fill(0);
       return;
     }
+    if (type === 'blast') { this.shake = Math.max(this.shake, explode(m, this.fx, this.spray, this.wake, this.audio, sea, camera)); return; }
     if (type === 'bail') {
       if (m.slot === net.slot && this.sloshed > 0) this.sloshed = 0;
       else this.water(ours, m.x, m.y, m.z, m.yaw);
@@ -258,6 +265,8 @@ export class Fight {
     const h = m as Hit;
     this.fx.stop(h.id, 0);
     const p = this.a;
+    // It struck a keg, or someone: that has its own news to tell.
+    if (h.k === 'flesh') return;
     if (h.k === 'ship') {
       const pose = h.ship ? this.pose : ours, s = h.x < 0 ? -1 : 1;
       shipToWorld(pose, h.x + s * 0.1, h.y, h.z, p);

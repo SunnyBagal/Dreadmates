@@ -3,11 +3,13 @@ import { bucketAct, type Bailing } from './bail.ts';
 import { ISLANDS, TRADER, TREASURE, islandAt, landFloor } from './islands.ts';
 import { LOAD, isClimbing, ladderInReach, stationInReach, type PlayerState } from './player.ts';
 import { shipToWorld, worldToShip, type Pose, type Vec3 } from './sailing.ts';
+import { SHOP } from './shop.ts';
 import { hullHalfWidth, type Ladder, type ShipDef, type Station } from './ship.ts';
 
-/** Kinds of loot. The first two match LOAD, because they are carried in the arms. */
-export const LOOT = { NONE: 0, CHEST: LOAD.CHEST, CRATE: LOAD.CRATE, FRUIT: 3, BARREL: LOAD.BARREL, POWDER: LOAD.POWDER, HOARD: LOAD.HOARD } as const;
-export const LOOT_SLOTS = 12;
+/** Kinds of loot. All but fruit match LOAD, because they are carried in the arms. */
+export const LOOT = { NONE: 0, CHEST: LOAD.CHEST, FRUIT: 3, BARREL: LOAD.BARREL, POWDER: LOAD.POWDER, COFFER: LOAD.COFFER, HOARD: LOAD.HOARD } as const;
+/** Room for a voyage's finds, a raider's cargo and whatever is already aboard. */
+export const LOOT_SLOTS = 24;
 export interface Loot extends Vec3 {
   kind: number;
   /** The space x, y and z are measured in, as for players. Afloat, y is measured from the wave surface. */
@@ -15,16 +17,29 @@ export interface Loot extends Vec3 {
   yaw: number;
   /** Who carries it: crew slot + 1, or 0. */
   by: number;
-  /** Buried, or on the sea bed: it takes work to get at. `work` is how far along that is, 0 to 1. */
+  /**
+   * Buried, or on the sea bed: it takes work to get at. `work` is how far along that is, 0 to 1.
+   * Below 0 it has only just been uncovered: everyone catches their breath and looks at the last find while it climbs to 0.
+   */
   deep: boolean;
   work: number;
 }
 
-/** Seconds of digging to reach a chest, and of hauling to raise a sunk one. More hands share the work. */
-export const TOIL = { dig: 5, haul: 5 } as const;
+/** Seconds of digging to reach the chest and each find below it, of rest between them, and of hauling to raise a sunk one. More hands share the work, but not the rest. */
+export const TOIL = { dig: 5, deeper: 3.4, rest: 1.1, haul: 5 } as const;
+/** What lies in one pit: the chest in the first slot, and the finds below it in the next two. */
+export const PIT = 3;
+export const toilOf = (slot: number): number => (slot === 0 ? TOIL.dig : TOIL.deeper);
 export const FOOD = { start: 3, most: 9, heal: 40, bite: 1.3, basket: 3 } as const;
 /** How near things must be: at your feet, at the end of a boathook, over a sunk chest, and the trader's counter. */
 const REACH = { lift: 2.2, swim: 2.6, hook: 7.5, haul: 8, dig: 2.2, trader: 3.4 } as const;
+
+/**
+ * A keg of gunpowder. How big a mark it is, on deck or ashore and afloat; how near a fire lights it, and how long you then have to run;
+ * how far the blast is felt, what it does at its heart, how hard it throws; and how close beside a hull it opens `holes`.
+ * A blow lighter than `tough` does not set it off, so a stray cutlass is no disaster.
+ */
+export const KEG = { r: 0.45, afloat: 0.75, fire: 1, fuse: 1.8, reach: 6, harm: 95, throw: 5, breach: 3.2, holes: 3, tough: 40 } as const;
 
 /** What the trader gives. Each map leads to a richer chest than the last. */
 export const chestValue = (voyage: number): number => 250 + voyage * 50;
@@ -34,11 +49,29 @@ export interface Deal { gold: number; food: number }
 export function offer(kind: number, voyage: number, forFood: boolean): Deal {
   if (kind === LOOT.CHEST) return forFood ? { gold: chestValue(voyage) - 100, food: 6 } : { gold: chestValue(voyage), food: 0 };
   if (kind === LOOT.HOARD) return forFood ? { gold: chestValue(voyage) * HOARD_WORTH - 100, food: 6 } : { gold: chestValue(voyage) * HOARD_WORTH, food: 0 };
-  if (kind === LOOT.CRATE) return forFood ? { gold: 0, food: 4 } : { gold: 60, food: 0 };
-  return { gold: 0, food: 0 };
+  const gold = kind === LOOT.BARREL ? 70 : kind === LOOT.COFFER ? 130 + voyage * 20 : kind === LOOT.POWDER ? 220 : 0;
+  return forFood && gold ? { gold: gold - 70, food: 4 } : { gold, food: 0 };
 }
 
-export type Act = '' | 'climb' | 'rescue' | 'drop' | 'sell' | 'lift' | 'ashore' | 'station' | 'hook' | 'dig' | 'haul' | 'bucket' | 'fill' | 'throw' | 'hang';
+/**
+ * What the trader will send his lads to fetch when you ask: goods lying aboard a ship at his pier, or about his island.
+ * The great chest and the hoard are the exceptions. He wants to see those on the counter.
+ */
+export function fetchable(a: Loot, pose: Pose): boolean {
+  if (a.by || a.deep || a.kind === LOOT.CHEST || a.kind === LOOT.HOARD || !offer(a.kind, 0, false).gold) return false;
+  if (a.frame === FRAME.SHIP) return Math.hypot(pose.x - TRADER.quay.x, pose.z - TRADER.quay.z) < MOORED;
+  return a.frame === FRAME.LAND && Math.hypot(a.x - TRADER.x, a.z - TRADER.z) < TRADER.r * 1.3;
+}
+/** How near his quay a ship must lie. */
+const MOORED = 16;
+/** Everything he would fetch, how many and for how much. */
+export function haulage(loot: ArrayLike<Loot>, pose: Pose, voyage: number, out: { n: number; gold: number }): { n: number; gold: number } {
+  out.n = out.gold = 0;
+  for (let i = 0; i < loot.length; i++) if (fetchable(loot[i], pose)) { out.n++; out.gold += offer(loot[i].kind, voyage, false).gold; }
+  return out;
+}
+
+export type Act = '' | 'climb' | 'rescue' | 'drop' | 'sell' | 'sellall' | 'lift' | 'ashore' | 'station' | 'hook' | 'dig' | 'haul' | 'bucket' | 'fill' | 'throw' | 'hang';
 export interface Handy { act: Act; item: number; station?: Station; ladder?: Ladder }
 
 /** Metres from the ship at which someone left behind may be hauled back aboard. */
@@ -70,8 +103,9 @@ export function hopAshore(pose: Pose, p: PlayerState, side: number): void {
 /**
  * What F would do for someone standing here, looking that way. The server acts on it and the prompt is written from it,
  * so the two always agree. `level` is the height of the sea at the player. `bail` is how things stand with the bucket and the water below.
+ * `digging` is true while they are still holding on from the last find, so that what they just dug up does not take their hands off the spade.
  */
-export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw: number, loot: ArrayLike<Loot>, out: Handy, bail?: Bailing): Handy {
+export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw: number, loot: ArrayLike<Loot>, out: Handy, bail?: Bailing, digging = false): Handy {
   out.act = ''; out.item = -1; out.station = undefined; out.ladder = undefined;
   if (p.station !== 0) return out;
   const aboard = p.frame === FRAME.SHIP, full = p.load > 0;
@@ -82,7 +116,7 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
   const wx = w.x, wy = w.y, wz = w.z, fromShip = Math.hypot(wx - pose.x, wz - pose.z);
 
   if (full) {
-    if (p.frame === FRAME.LAND && atTrader(wx, wz)) { out.act = 'sell'; return out; }
+    if (p.frame === FRAME.LAND && atTrader(wx, wz) && offer(p.load, 0, false).gold) { out.act = 'sell'; return out; }
     if (!aboard && (out.ladder = ladderInReach(d, l.x, l.y, l.z))) { out.act = 'climb'; return out; }
     if (aboard && (out.ladder = ashoreFrom(d, pose, p, yaw))) { out.act = 'ashore'; return out; }
     out.act = 'drop';
@@ -90,7 +124,7 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
   }
 
   // Loot within arm's reach, then loot that needs a hook or a rope.
-  let near = 99, hook = -1, hookFar: number = REACH.hook, haul = -1;
+  let near = 99, dig = -1, hole = 0, straight = 0, hook = -1, hookFar: number = REACH.hook, haul = -1;
   const reach = p.frame === FRAME.WATER ? REACH.swim : REACH.lift;
   for (let i = 0; i < loot.length; i++) {
     const a = loot[i];
@@ -98,16 +132,24 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
     if (a.frame === FRAME.SHIP) { shipToWorld(pose, a.x, a.y, a.z, o); if (aboard && Math.abs(a.y - p.y) > 1.2) continue; } else { o.x = a.x; o.y = a.y; o.z = a.z; }
     const far = Math.hypot(o.x - wx, o.z - wz);
     if (a.deep) {
-      if (a.frame === FRAME.LAND && p.frame === FRAME.LAND && far < REACH.dig) { out.act = 'dig'; out.item = i; return out; }
+      // One at a time, from the top.
+      if (dig < 0 && a.frame === FRAME.LAND && p.frame === FRAME.LAND && far < REACH.dig) { dig = i; hole = far < 0.6 ? 0.8 : (Math.sin(yaw) * (o.x - wx) + Math.cos(yaw) * (o.z - wz)) / far; }
       if (a.frame === FRAME.WATER && p.frame !== FRAME.LAND && far < (aboard ? REACH.haul : REACH.haul / 2)) haul = i;
       continue;
     }
     if (a.frame === FRAME.WATER && aboard) { if (far < hookFar) { hookFar = far; hook = i; } continue; }
     if (far >= reach || (a.frame !== FRAME.WATER && Math.abs(o.y - wy) > 1.6)) continue;
-    const facing = far < 0.6 ? 1 : (Math.sin(yaw) * (aboard ? a.x - p.x : o.x - wx) + Math.cos(yaw) * (aboard ? a.z - p.z : o.z - wz)) / far;
+    // What you are standing on is yours, unless you look at something else.
+    const facing = far < 0.6 ? 0.7 : (Math.sin(yaw) * (aboard ? a.x - p.x : o.x - wx) + Math.cos(yaw) * (aboard ? a.z - p.z : o.z - wz)) / far;
     // On deck a lever or a gun may be what you are looking at. Ashore nothing else is, so whatever you just dug up is yours.
-    if ((!aboard || facing > 0.2) && far - facing < near) { near = far - facing; out.item = i; }
+    // Where several lie together, the one you look at counts for more than the one you stand nearest.
+    const off = far + (1 - facing) * 6;
+    if ((!aboard || facing > 0.2) && off < near) { near = off; out.item = i; straight = facing; }
   }
+  // With more still buried, you dig, unless you turn to face something that is already out.
+  if (dig >= 0 && (digging || out.item < 0 || straight < Math.max(0.8, hole))) { out.act = 'dig'; out.item = dig; return out; }
+  // Empty-handed at the counter: everything else he can have fetched. A chest at your feet still comes first.
+  if (p.frame === FRAME.LAND && atTrader(wx, wz) && !(out.item >= 0 && (loot[out.item].kind === LOOT.CHEST || loot[out.item].kind === LOOT.HOARD))) for (let i = 0; i < loot.length; i++) if (fetchable(loot[i], pose)) { out.act = 'sellall'; out.item = -1; return out; }
   if (out.item >= 0) { out.act = 'lift'; return out; }
   if (aboard) {
     if (!p.grounded) return out;
@@ -125,16 +167,24 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
 
 const T = TRADER.trader!;
 export const TRADER_AT = { x: TRADER.x + T.x, z: TRADER.z + T.z, yaw: T.yaw } as const;
-export const atTrader = (x: number, z: number): boolean => Math.hypot(x - TRADER_AT.x, z - TRADER_AT.z) < REACH.trader;
+/** Where a customer stands, facing him across the counter. */
+export const COUNTER_AT = { x: TRADER.x + SHOP.stand, z: TRADER_AT.z } as const;
+/** In front of the stall, or up against the counter between its walls. */
+export const atTrader = (x: number, z: number): boolean => x > TRADER.x + (Math.abs(z - TRADER.z) < SHOP.z1 ? SHOP.counter.x1 : SHOP.x1) && Math.hypot(x - TRADER_AT.x, z - TRADER_AT.z) < REACH.trader;
 export const digSite = (n: number): { x: number; z: number; clue: string } => { const s = TREASURE.sites[n % TREASURE.sites.length]; return { x: TREASURE.x + s.x, z: TREASURE.z + s.z, clue: s.clue }; };
 export const siteCount = TREASURE.sites.length;
+/** Open fires, in the world. */
+export const FIRES = ISLANDS.flatMap((i) => i.props.filter((o) => o.kind === 'fire').map((o) => ({ x: i.x + o.x, z: i.z + o.z })));
 /** Baskets of fruit: where they stand, in the world. */
 export const BASKETS = ISLANDS.flatMap((i) => i.fruit.map((f) => ({ x: i.x + f.x, z: i.z + f.z })));
 
-/** Where something let go of comes to rest: a step in front if there is room, or at your feet. */
-export function setDown(p: PlayerState, yaw: number, fits: (x: number, z: number) => boolean): { x: number; z: number } {
-  const x = p.x + Math.sin(yaw) * 0.85, z = p.z + Math.cos(yaw) * 0.85;
-  return fits(x, z) ? { x, z } : { x: p.x, z: p.z };
+/** Where something let go of comes to rest: a step in front, or as near to that as there is room, or at your feet. `clear` is how far from other things it should lie. */
+export function setDown(p: PlayerState, yaw: number, fits: (x: number, z: number, clear: number) => boolean): { x: number; z: number } {
+  for (const clear of [0.66, 0.4, 0]) for (const turn of [0, 0.7, -0.7, 1.4, -1.4]) {
+    const x = p.x + Math.sin(yaw + turn) * 0.85, z = p.z + Math.cos(yaw + turn) * 0.85;
+    if (fits(x, z, clear)) return { x, z };
+  }
+  return { x: p.x, z: p.z };
 }
 /** Can someone in this state keep hold of what they carry? */
 export const canHold = (p: PlayerState): boolean => p.station === 0 || isClimbing(p.station);

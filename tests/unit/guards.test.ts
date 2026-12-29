@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ACT, BLOWS, CUTTER, DT, FRAME, GUARD, GUARDS, GUARD_POSTS, GUARD_SHORE, HOARD_AT, HOARD_WORTH, HP, LAIR, LOOT, STATION, Sea, TRADER_AT, berthOf, chestValue, groundHeight, landFloor, offer, rng, shipPose, stepPlayer,
+  ACT, BLOWS, CUTTER, DT, FRAME, GUARD, GUARDS, GUARD_POSTS, GUARD_SHORE, HOARD_AT, HOARD_WORTH, HP, LAIR, LOOT, STATION, Sea, COUNTER_AT, berthOf, chestValue, groundHeight, landFloor, offer, rng, shipPose, stepPlayer,
   type PlayerInput,
 } from '@dreadmates/shared';
 import { freshShip } from '../../server/src/battle.ts';
@@ -148,6 +148,18 @@ describe('the guardians awake', () => {
     w.guards.strike(CRAB, 9999, 0, 0, -1);
     expect(w.guards.sweep(at(6), at(1.5), 0.6)).toBeUndefined();
   });
+  it('answer for where they stood when the shooter saw them', () => {
+    const w = island(), p = crewOf(w.st, 0, ...beside(CRAB, 7)), high = { x: 0, y: 0, z: 0 };
+    w.guards.rouse();
+    const seen: { x: number; z: number }[] = [];
+    run(w, 6, () => { const g = w.st.guards[CRAB]; seen.push({ x: g.x, z: g.z }); return seen.length > 30 && Math.hypot(g.x - seen[seen.length - 26].x, g.z - seen[seen.length - 26].z) > 2; });
+    expect(p.frame).toBe(FRAME.LAND);
+    const g = w.st.guards[CRAB], then = seen[seen.length - 26], up = groundHeight(then.x, then.z);
+    expect(Math.hypot(g.x - then.x, g.z - then.z)).toBeGreaterThan(2);
+    const from = { ...high, x: then.x, y: up + 6, z: then.z }, to = { ...from, y: up };
+    expect(w.guards.sweep(from, to, 0.05, 25)?.id).toBe(CRAB);
+    expect(w.guards.sweep(from, to, 0.05)?.id).not.toBe(CRAB);
+  });
   it('get up again once nobody has been ashore for a while', () => {
     const w = island(), p = crewOf(w.st, 0, LAIR.x - 30, LAIR.z);
     for (let i = 0; i < GUARD_POSTS.length; i++) w.guards.strike(i, 9999, 0, 0, 0);
@@ -198,7 +210,7 @@ describe('the hoard', () => {
   it('is lifted, stays where you fall, and sells without moving the map on', () => {
     const w = world(), p = crewOf(w.st, 0, HOARD_AT.x - 1, HOARD_AT.z);
     p.yaw = Math.PI / 2;
-    w.haul.use(p, w.haul.handyFor(p, w.pose, w.sea));
+    w.haul.use(p, w.haul.handyFor(p, w.pose, w.sea), w.pose);
     expect(p.load).toBe(LOOT.HOARD);
     p.x -= 12; p.y = landFloor(p.x, p.z, 9, 9);
     p.station = STATION.DOWN;
@@ -208,9 +220,9 @@ describe('the hoard', () => {
     expect(w.item.frame).toBe(FRAME.LAND);
     expect(Math.hypot(w.item.x - p.x, w.item.z - p.z)).toBeLessThan(1.2);
     p.station = STATION.NONE;
-    w.haul.use(p, w.haul.handyFor(p, w.pose, w.sea));
-    p.x = TRADER_AT.x + 1; p.z = TRADER_AT.z + 1; p.y = landFloor(p.x, p.z, 9, 9);
-    w.haul.use(p, w.haul.handyFor(p, w.pose, w.sea));
+    w.haul.use(p, w.haul.handyFor(p, w.pose, w.sea), w.pose);
+    p.x = COUNTER_AT.x; p.z = COUNTER_AT.z; p.y = landFloor(p.x, p.z, 9, 9);
+    w.haul.use(p, w.haul.handyFor(p, w.pose, w.sea), w.pose);
     expect(w.st.gold).toBe(chestValue(0) * HOARD_WORTH);
     expect(w.st.voyage).toBe(0);
     expect(w.item.kind).toBe(LOOT.NONE);
@@ -218,7 +230,7 @@ describe('the hoard', () => {
   it('sinks in deep water and can be hauled up, like any full chest', () => {
     const w = world(), p = crewOf(w.st, 0, HOARD_AT.x - 1, HOARD_AT.z);
     p.yaw = Math.PI / 2;
-    w.haul.use(p, w.haul.handyFor(p, w.pose, w.sea));
+    w.haul.use(p, w.haul.handyFor(p, w.pose, w.sea), w.pose);
     p.frame = FRAME.WATER; p.x = w.pose.x - 12; p.z = w.pose.z; p.y = -1.2;
     w.haul.drop(p);
     expect(w.item.deep).toBe(true);

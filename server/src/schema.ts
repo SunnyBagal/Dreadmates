@@ -10,7 +10,7 @@ export const PlayerSchema = schema({
   station: t.uint8(),
   ctl: t.float32(), ctl2: t.float32(),
   held: t.uint8(),
-  /** What is in their arms: 0 nothing, 1 the chest, 2 a crate. See `LOAD`. */
+  /** What is in their arms: one of LOAD. */
   load: t.uint8(),
   yaw: t.float32(), pitch: t.float32(),
 }, 'Player');

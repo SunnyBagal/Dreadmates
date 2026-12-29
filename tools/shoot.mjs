@@ -1,7 +1,7 @@
 // Takes screenshots of a running dev game: node tools/shoot.mjs [shot ...]
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { ACT, GUARD_POSTS, HOARD_AT, ISLANDS, LAIR, SHIPS, groundHeight, TRADER_AT, berthOf, digSite } from '../shared/src/index.ts';
+import { ACT, COUNTER_AT, GUARD_POSTS, HOARD_AT, ISLANDS, LAIR, SHIPS, groundHeight, TRADER, TRADER_AT, berthOf, digSite } from '../shared/src/index.ts';
 const OUT = new URL('../.shots/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 const ship = (from, to) => ({ ship: true, from: { x: from[0], y: from[1], z: from[2] }, to: { x: to[0], y: to[1], z: to[2] } });
@@ -109,8 +109,21 @@ const SHOTS = {
   carrythird: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 4, pitch: -0.15, test: { hands: 1 }, third: true },
   shop: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 3, pitch: -0.05, test: { hands: 1 } },
   sold: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 2, pitch: -0.05, test: { hands: 1 }, key: 'KeyF', hold: 700 },
+  shopfront: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: TRADER.x + 19.5, y: 3.7, z: TRADER.z + 2.6 }, to: { x: TRADER.x + 11, y: 4, z: TRADER.z } } },
+  shopside: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: TRADER.x + 17, y: 5, z: TRADER.z - 7 }, to: { x: TRADER.x + 11, y: 3.5, z: TRADER.z } } },
+  shopin: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: TRADER.x + 12.9, y: 3.6, z: TRADER.z + 0.7 }, to: { x: TRADER.x + 9.5, y: 3.3, z: TRADER.z - 0.3 } } },
+  carrybarrel: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 9, pitch: -0.05, test: { hands: 4 } },
+  carrykeg: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 9, pitch: -0.1, test: { hands: 5 }, third: true },
+  shopthird: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 0.2, pitch: -0.1, test: { hands: 1 }, third: true },
   eat: { at: 'home', storm: 0, wait: 2500, test: { hurt: 50 }, key: 'KeyE', hold: 700 },
-  flotsam: { storm: 0, wait: 3000, swim: true, afloat: [[2, 9, 2], [3, 8, 5], [2, 11, 6]], cam: ship([4, 3, 0], [9, 0, 4]) },
+  // Three finds from one pit: digging the second, and all three out.
+  dug: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 1.4, pitch: -0.45, key: 'KeyF', hold: 5550 },
+  deeper: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 1.4, pitch: -0.45, key: 'KeyF', hold: 8600 },
+  alldug: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 1.4, pitch: -0.45, key: 'KeyF', hold: 15600 },
+  stowed: { storm: 0, wait: 2000, place: [0, 1.5, 5], yaw: 0, pitch: 0, test: { stow: [4, 8, 4, 5, 4, 8, 4, 4] }, cam: ship([1.2, 3.6, 2.6], [-0.1, 1, -2.4]) },
+  stowedbelow: { storm: 0, wait: 2000, test: { stow: [4, 8, 4, 5, 4, 4], under: [-0.45, -1.9] }, cam: ship([0.1, 1.05, 1.1], [-0.1, 0.1, -3.4]) },
+  keg: { storm: 0, wait: 3000, afloat: [[5, 9, 4]], test: { spark: 2.7 }, cam: ship([3, 3.4, -3], [9, 0.5, 4]) },
+  flotsam: { storm: 0, wait: 3000, swim: true, afloat: [[4, 9, 2], [3, 8, 5], [8, 11, 6], [5, 10, 4]], cam: ship([4, 3, 0], [9, 0, 4]) },
   // Let go of in deep water: gulls, bubbles, and a rope to haul it up.
   sunk: { storm: 0, wait: 3000, swim: true, hands: true, key: 'KeyF', hold: 200, after: 2500, third: true, yaw: 0.6, pitch: -0.25 },
   chestdeck: { storm: 0, wait: 3000, place: [0, 2.2, 1], pitch: -0.3, test: { hands: 1 }, third: true },
@@ -160,7 +173,7 @@ async function one(name) {
   for (const f of s.afloat ?? []) await p.evaluate((f) => window.__dm.net().room.send('test', { afloat: f }), f);
   if (s.ashore) {
     // Stand a few steps seaward of the place, facing it.
-    const to = s.ashore === 'shop' ? TRADER_AT : digSite(0), a = s.ashore === 'shop' ? TRADER_AT.yaw : Math.atan2(to.x - isle.x, to.z - isle.z);
+    const to = s.ashore === 'shop' ? COUNTER_AT : digSite(0), a = s.ashore === 'shop' ? TRADER_AT.yaw : Math.atan2(to.x - isle.x, to.z - isle.z);
     await p.evaluate(([land, yaw, pitch, held]) => { const d = window.__dm; d.net().room.send('test', held ? { land } : { land, site: 0 }); setTimeout(() => { d.controls.yaw = yaw; d.controls.pitch = pitch; }, 900); }, [[to.x + Math.sin(a) * s.back, to.z + Math.cos(a) * s.back], a + Math.PI, s.pitch ?? 0, !!s.test?.hands]);
   }
   if (s.pose) await p.evaluate((h) => { window.__dm.guards.hold = h; }, s.pose);

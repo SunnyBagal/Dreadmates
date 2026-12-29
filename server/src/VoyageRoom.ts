@@ -2,13 +2,14 @@ import { Room, type Client } from '@colyseus/core';
 import {
   hopAshore,  BAIL, BTN, CUTTER, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LEAK, LOAD, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, deckHeight, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, worldToShip, wrapAngle,
-  type Pose, type ShipDef, type Vec3,
+  RAIDER, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { Battle, FOE, freshShip, type Sim } from './battle.ts';
 import { Guards } from './guards.ts';
 import { Haul } from './haul.ts';
 import { Mate } from './mate.ts';
 import { Helmsman, MATE, berthNear, warp } from './pilot.ts';
+import { Powder } from './powder.ts';
 import { InputSchema, MateSchema, PlayerSchema, ShipSchema, VoyageState } from './schema.ts';
 import type { Targets } from './targets.ts';
 
@@ -36,7 +37,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private haul!: Haul;
   private guards!: Guards;
   /** Everything a blade, a ball or a blast can hurt. */
-  private targets: Targets[] = [];
+  readonly targets: Targets[] = [];
+  private powder!: Powder;
   /** Raiders may come. Off in tests, until one asks for them. */
   private raids = true;
   private tempted = false;
@@ -67,10 +69,15 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     for (let i = 0; i < MAX_CREW; i++) this.state.hp.push(HP.full);
     this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at));
     this.haul = new Haul(this.state, this.ship, (type, m) => this.tell(type, m));
+    this.powder = new Powder({
+      st: this.state, def: this.ship, pose: this.pose, sea: this.sea, targets: this.targets,
+      foe: () => (this.state.foe === FOE.SAILING ? { def: RAIDER, pose: this.battle.foePose } : undefined),
+      holeOurs: (x, z) => this.battle.breach(x, z), holeFoe: () => this.battle.batter(), hurt: (p, by) => this.hurt(p, by), send: (type, m) => this.tell(type, m),
+    });
+    this.targets.push(this.powder);
+    this.battle.targets = this.targets;
     this.guards = new Guards(this.state, (p, by) => this.hurt(p as PlayerSchema, by), (type, m) => this.tell(type, m));
     this.targets.push(this.guards);
-    // The same list, not a copy: what a blade can hurt, a cannonball can too.
-    this.battle.targets = this.targets;
     this.state.lair = false;
     this.layHoard();
     this.state.bound = 0;
@@ -136,7 +143,11 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (Array.isArray(m.at)) { s.x = Number(m.at[0]); s.z = Number(m.at[1]); s.heading = Number(m.at[2] ?? s.heading); s.turn = 0; shipPose(this.ship, s, 0, this.sea, this.pose); this.bo.rest(s); }
     if (m.foe) { const f = m.foe as Record<string, unknown>; this.battle.arrive(s, finite(f.far, 20, 600, 210), s.heading + finite(f.bearing, -4, 4, 0)); this.battle.foe.heading = s.heading + finite(f.heading, -4, 4, Math.PI); this.battle.foe.flood = finite(f.flood, 0, 2, 0); }
     if (m.site !== undefined) this.haul.bury(finite(m.site, 0, 20, 0));
-    if (m.hands) { const c = this.haul.chest; if (m.hands === 1) { this.haul.drop(p); c.by = p.slot + 1; c.deep = false; p.load = LOOT.CHEST; } }
+    if (m.hands) { const c = this.haul.chest; if (m.hands === 1) { this.haul.drop(p); c.by = p.slot + 1; c.deep = false; p.load = LOOT.CHEST; } else this.haul.give(p, Number(m.hands)); }
+    if (Array.isArray(m.stow)) this.haul.stow(m.stow.map(Number), ...(Array.isArray(m.under) ? m.under.map(Number) : []));
+    // A keg against the raider's side, and lit.
+    if (m.mine) { const f = this.battle.foe, off = RAIDER.beam + 1.6; this.haul.float(LOOT.POWDER, f.x + Math.cos(f.heading) * off, f.z - Math.sin(f.heading) * off); this.powder.jolt(this.battle.foePose, 12); }
+    if (m.spark) this.clock.setTimeout(() => this.powder.jolt(this.pose, 1e4), finite(m.spark, 0, 20, 0) * 1000);
     if (m.bucket !== undefined) p.load = m.bucket === 2 ? LOAD.BUCKET_FULL : m.bucket === 1 ? LOAD.BUCKET : LOAD.NONE;
     if (Array.isArray(m.afloat)) this.haul.float(Number(m.afloat[0]), Number(m.afloat[1]), Number(m.afloat[2]));
     if (Array.isArray(m.land)) { p.station = STATION.NONE; p.frame = FRAME.LAND; p.x = Number(m.land[0]); p.z = Number(m.land[1]); p.y = landFloor(p.x, p.z, 9, 9); p.vx = p.vy = p.vz = 0; p.grounded = true; }
@@ -197,8 +208,9 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     else if (!this.tempted && !haven) { this.tempted = true; if (this.raids) this.battle.next = Math.min(this.battle.next, GREED); }
     this.battle.step(this.sim, this.pose, this.sea, dt);
     this.gunner(dt);
-    if (foe === FOE.SAILING && st.foe === FOE.SINKING) this.spoils();
+    if (foe === FOE.SAILING && st.foe === FOE.SINKING) this.haul.spill(this.battle.foe.x, this.battle.foe.z);
     this.haul.step(this.sim, this.pose, dt);
+    this.powder.step(dt);
     // Half-finished repairs work loose once nobody is at them.
     for (const h of st.holes) if (h.open && h.mend > 0) h.mend = Math.max(0, h.mend - dt * 0.25);
     this.watch(dt);
@@ -217,11 +229,6 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.guards.step(dt, there, any, this.layHoard);
   }
   private layHoard = (): boolean => this.haul.lodge(LOOT.HOARD, HOARD_AT.x, HOARD_AT.z, HOARD_AT.yaw) >= 0;
-  /** What a beaten raider leaves behind. */
-  private spoils(): void {
-    const f = this.battle.foe;
-    [LOOT.CRATE, LOOT.FRUIT, LOOT.CRATE].forEach((kind, i) => this.haul.float(kind, f.x + (i - 1) * 7, f.z + (i === 1 ? 6 : -3)));
-  }
   /** News carries its moment, so it is never told before what it is about can be seen. */
   private tell(type: string, m: unknown): void { this.broadcast(type, type === 'news' ? { t: this.state.t, id: m } : m); }
   private mend(h: { open: boolean; mend: number }, dt: number): void {
@@ -233,6 +240,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
 
   /** A ball has come aboard. Anyone close to it is hurt and thrown. */
   private blast(at: Vec3): void {
+    this.powder.jolt(shipToWorld(this.pose, at.x, at.y, at.z, this.w), 1.9);
     for (const p of this.state.players.values()) {
       if (p.frame !== FRAME.SHIP) continue;
       const dx = p.x - at.x, dz = p.z - at.z, far = Math.hypot(dx, p.y + 0.9 - at.y, dz);
@@ -303,7 +311,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     }
     if (h.act === 'rescue') return this.placeOnDeck(p);
     if (h.act === 'bucket' || h.act === 'fill' || h.act === 'throw' || h.act === 'hang') return this.bail(p, h.act);
-    if (h.act !== 'station') return this.haul.use(p, h);
+    if (h.act !== 'station') return this.haul.use(p, h, this.pose);
     const s = h.station!;
     if (!isClimbing(s.id)) for (const o of this.state.players.values()) if (o.station === s.id) return;
     if (isBucket(p.load)) p.load = LOAD.NONE;

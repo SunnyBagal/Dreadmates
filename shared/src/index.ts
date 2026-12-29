@@ -1,5 +1,6 @@
 export * from './constants.ts';
 export * from './islands.ts';
+export * from './shop.ts';
 export * from './waves.ts';
 export * from './ship.ts';
 export * from './sailing.ts';

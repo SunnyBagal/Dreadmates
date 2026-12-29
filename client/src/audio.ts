@@ -64,6 +64,14 @@ export class Audio {
   dig(): void { if (!this.near(0, 1)) return; this.hiss(0.3, 2400, 500, 0.16, 0, 'bandpass'); this.tone(0.16, 150, 80, 0.08); this.hiss(0.14, 3800, 1500, 0.3, 0.3, 'bandpass'); }
   /** Something heavy lifted or set down. */
   thud(): void { if (!this.near(0, 1)) return; this.tone(0.45, 140, 62, 0.16, 0, 'triangle'); this.hiss(0.3, 1300, 260, 0.12); for (let i = 0; i < 3; i++) this.tone(0.035, 3100 + i * 500, 3000 + i * 500, 0.09, 0.04 + i * 0.035); }
+  /** The spade knocks on wood, and something heaves up out of the sand. `rich` when it chinks. */
+  find(great: boolean, rich: boolean): void {
+    if (!this.near(0, 1)) return;
+    for (const t of [0, 0.13]) { this.tone(0.4, 260, 130, 0.09, t, 'triangle'); this.hiss(0.2, 1800, 600, 0.05, t); }
+    this.hiss(0.34, 500, 2200, 0.4, 0.1, 'bandpass'); this.tone(0.45, 120, 58, 0.2, 0.62, 'triangle');
+    if (rich) for (let i = 0; i < (great ? 14 : 7); i++) { const f = 2600 + Math.random() * 2600; this.tone(0.05, f, f * 0.98, 0.2, 0.3 + i * 0.04); }
+    (great ? [392, 494, 587] : [440, 587]).forEach((f, i) => this.tone(0.13, f, f, 0.4, 0.3 + i * 0.12, 'triangle'));
+  }
   munch(): void { if (!this.near(0, 1)) return; for (let i = 0; i < 4; i++) this.hiss(0.26, 2600 - i * 200, 700, 0.07, 0.08 + i * 0.28, 'bandpass'); }
   /** A purse filling up, and a short rising tune when it was the chest. */
   coins(rich: boolean): void {
