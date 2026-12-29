@@ -6,7 +6,7 @@ export type Kit = Map<string, Piece>;
 
 const NAMES = [
   'palm-detailed-bend', 'palm-detailed-straight', 'rocks-sand-a', 'rocks-sand-b', 'rocks-sand-c', 'structure-roof', 'structure', 'structure-fence', 'tower-watch', 'boat-row-small', 'boat-row-large',
-  'barrel', 'crate', 'crate-bottles', 'flag-high-pennant', 'flag-pirate-high', 'ship-wreck', 'grass-patch', 'grass-plant', 'grass', 'tool-shovel', 'hole',
+  'barrel', 'crate', 'crate-bottles', 'flag-high-pennant', 'flag-pirate-high', 'ship-wreck', 'grass-plant', 'grass', 'tool-shovel', 'hole',
 ];
 
 /** The kit paints everything from one small picture. Reading it here means no texture, and one draw call for a whole island. */
