@@ -4,9 +4,10 @@ import { LOAD, isClimbing, ladderInReach, stationInReach, type PlayerState } fro
 import { shipToWorld, worldToShip, type Pose, type Vec3 } from './sailing.ts';
 import { hullHalfWidth, type Ladder, type ShipDef, type Station } from './ship.ts';
 
-/** Kinds of loot. The first two match LOAD, because they are carried in the arms. */
-export const LOOT = { NONE: 0, CHEST: LOAD.CHEST, CRATE: LOAD.CRATE, FRUIT: 3, BARREL: LOAD.BARREL, POWDER: LOAD.POWDER } as const;
-export const LOOT_SLOTS = 12;
+/** Kinds of loot. All but fruit match LOAD, because they are carried in the arms. */
+export const LOOT = { NONE: 0, CHEST: LOAD.CHEST, FRUIT: 3, BARREL: LOAD.BARREL, POWDER: LOAD.POWDER, COFFER: LOAD.COFFER } as const;
+/** Room for a voyage's finds, a raider's cargo and whatever is already aboard. */
+export const LOOT_SLOTS = 24;
 export interface Loot extends Vec3 {
   kind: number;
   /** The space x, y and z are measured in, as for players. Afloat, y is measured from the wave surface. */
@@ -30,8 +31,8 @@ export const chestValue = (voyage: number): number => 250 + voyage * 50;
 export interface Deal { gold: number; food: number }
 export function offer(kind: number, voyage: number, forFood: boolean): Deal {
   if (kind === LOOT.CHEST) return forFood ? { gold: chestValue(voyage) - 100, food: 6 } : { gold: chestValue(voyage), food: 0 };
-  if (kind === LOOT.CRATE) return forFood ? { gold: 0, food: 4 } : { gold: 60, food: 0 };
-  return { gold: 0, food: 0 };
+  const gold = kind === LOOT.BARREL ? 70 : kind === LOOT.COFFER ? 130 + voyage * 20 : kind === LOOT.POWDER ? 220 : 0;
+  return forFood && gold ? { gold: gold - 70, food: 4 } : { gold, food: 0 };
 }
 
 export type Act = '' | 'climb' | 'rescue' | 'drop' | 'sell' | 'lift' | 'ashore' | 'station' | 'hook' | 'dig' | 'haul';

@@ -1,5 +1,6 @@
 import { FOOD, FRAME, GUN, LOOT, STATION, LEAK, TRADER_AT, atTrader, clamp, holeInReach, islandAt, islandInSight, offer, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, type Handy, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
+import { goods } from './goods.ts';
 import { islandName, nextGoal, type Goal } from './goal.ts';
 import type { Net } from './net.ts';
 import { C, S } from './timeline.ts';
@@ -149,22 +150,22 @@ export class Hud {
   }
   /** What F, or E, would do here. True if there was something to say. */
   private offer(net: Net, h: Handy): boolean {
-    const v = net.voyage, a = v.loot[h.item], load = net.self.load, thing = load === LOOT.CHEST ? 'the chest' : 'the crate';
+    const v = net.voyage, a = v.loot[h.item], load = net.self.load, thing = goods(load).the, sinks = load === LOOT.CHEST || load === LOOT.COFFER;
     switch (h.act) {
       case 'climb': this.say('F', load ? `Carry ${thing} aboard` : 'Climb aboard'); return true;
       case 'rescue': this.say('F', 'Get hauled back to the ship'); return true;
       case 'ashore': this.say('F', load ? `Carry ${thing} ashore` : 'Step ashore'); return true;
-      case 'drop': this.say('F', net.self.frame === FRAME.WATER ? `Let go of ${thing}${load === LOOT.CHEST ? '. It will sink' : ''}` : `Put ${thing} down`); return true;
+      case 'drop': this.say('F', net.self.frame === FRAME.WATER ? `Let go of ${thing}${sinks ? '. It will sink' : ''}` : `Put ${thing} down`); return true;
       case 'sell': {
         const gold = offer(load, v.voyage, false), food = offer(load, v.voyage, true);
         this.say('F', `Sell for ${gold.gold} gold`, 'E', v.food >= FOOD.most ? 'The larder is full' : `Swap for ${food.gold ? `${food.gold} gold and ` : ''}${food.food} fruit`);
         return true;
       }
-      case 'lift': this.say('F', a.kind === LOOT.CHEST ? 'Lift the chest' : a.kind === LOOT.CRATE ? 'Pick up the crate' : 'Take the fruit'); return true;
-      case 'hook': this.say('F', a.kind === LOOT.CRATE ? 'Hook the floating crate' : 'Hook the floating fruit'); return true;
+      case 'lift': this.say('F', goods(a.kind).lift); return true;
+      case 'hook': this.say('F', `Hook the floating ${goods(a.kind).afloat}`); return true;
       case 'dig': case 'haul':
         this.one.show(h.act === 'dig' ? 'Digging' : 'Hauling', 0, a.work, a.work > 0.55 ? 'nearly there' : a.work > 0 ? 'keep at it' : '');
-        this.say('F', h.act === 'dig' ? 'Hold to dig' : 'Hold to haul up the chest');
+        this.say('F', h.act === 'dig' ? 'Hold to dig' : `Hold to haul up ${goods(a.kind).the}`);
         return true;
       default: return false;
     }

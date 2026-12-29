@@ -3,10 +3,13 @@ import { FRAME, LOOT, LOOT_SLOTS, clamp, digSite, groundHeight, rng, type Loot, 
 import { Builder } from './build.ts';
 import type { Env } from './env.ts';
 import type { Kit } from './kit.ts';
+import { barrel, powderKeg } from './models/index.ts';
 import { woodTextures } from './textures.ts';
 import { submerge } from './water.ts';
 
 const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0), COINS = 44, GULLS = 5;
+/** Size of a small chest beside the great one. */
+const SMALL = 0.68;
 const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), at = new THREE.Vector3(), size = new THREE.Vector3(1, 1, 1), lift = new THREE.Vector3();
 
 /** The full chest: planks, iron bands with rivets, a domed lid held ajar by the gold inside it. 0.95 m wide. */
@@ -38,18 +41,6 @@ function chest(wood: Builder, metal: Builder): void {
   }
   metal.color(0xd3352c); metal.ball([0.2, H + 0.06, 0.13], 0.045, 0.04, 0.045, 6, 4); metal.color(0x2f9f8f); metal.ball([-0.17, H + 0.07, 0.15], 0.04, 0.035, 0.04, 6, 4);
 }
-function crate(b: Builder): void {
-  const s = 0.62;
-  for (const [ax, sg] of [[0, 1], [0, -1], [1, 1], [1, -1]] as const) for (let i = 0; i < 4; i++) {
-    b.color(0xc08a50, 0.85 + ((i * 7) % 3) * 0.12);
-    const y = 0.02 + (i + 0.5) * s / 4;
-    if (ax) b.boxAt(0.04, s / 4 - 0.012, s - 0.02, sg * (s / 2 - 0.02), y, 0, 0, 0.01); else b.boxAt(s - 0.02, s / 4 - 0.012, 0.04, 0, y, sg * (s / 2 - 0.02), 0, 0.01);
-  }
-  for (let i = 0; i < 4; i++) { b.color(0xcf9a5e, 0.9 + (i % 2) * 0.12); b.boxAt(s, 0.04, s / 4 - 0.012, 0, s + 0.02, -s / 2 + (i + 0.5) * s / 4, 0, 0.01); }
-  b.color(0x8a5a34);
-  for (const x of [1, -1]) for (const z of [1, -1]) b.boxAt(0.08, s + 0.03, 0.08, x * (s / 2), s / 2 + 0.02, z * (s / 2), 0, 0.015);
-  b.color(0xd8b98a); b.path([[-s / 2 - 0.03, 0.02, 0.05], [-s / 2 - 0.03, s + 0.06, 0.05], [s / 2 + 0.03, s + 0.06, 0.05], [s / 2 + 0.03, 0.02, 0.05]], 0.022, 5);
-}
 /** A half barrel of fruit. Afloat or ashore, you can tell what it is by the colours. */
 function basket(b: Builder): void {
   for (let i = 0; i < 12; i++) { const g = i / 12 * 6.283, c = Math.cos(g), s = Math.sin(g); b.color(0xa06a3a, 0.85 + (i % 3) * 0.12); b.quad([c * 0.27, 0, s * 0.27], [Math.cos(g + 0.5) * 0.27, 0, Math.sin(g + 0.5) * 0.27], [Math.cos(g + 0.5) * 0.36, 0.4, Math.sin(g + 0.5) * 0.36], [c * 0.36, 0.4, s * 0.36], [c, 0, s]); }
@@ -60,12 +51,14 @@ function basket(b: Builder): void {
   b.color(0x4f8f2f); for (let i = 0; i < 4; i++) { const g = i * 1.7; b.bar([Math.cos(g) * 0.08, 0.5, Math.sin(g) * 0.08], [Math.cos(g) * 0.24, 0.63, Math.sin(g) * 0.24], 0.035, 0.006, 4); }
 }
 
+/** Everything drawn with the same shapes, and how many there are this frame. */
+interface Stack { meshes: THREE.InstancedMesh[]; n: number }
 export interface Holder { group: THREE.Object3D; mine: boolean }
 
 /** Draws everything that can be carried, and the marks that show where to look for it. All pooled: nothing is made while playing. */
 export class LootView {
   readonly group = new THREE.Group();
-  private kinds: { kind: number; meshes: THREE.InstancedMesh[]; n: number }[] = [];
+  private stacks: Stack[] = []; private stackOf: Record<number, Stack> = {};
   private mark: THREE.Mesh; private hole: THREE.Mesh; private marked = -1;
   private coins: THREE.InstancedMesh; private coin = Array.from({ length: COINS }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 })); private flying = 0;
   private gulls: THREE.InstancedMesh; private gullAt = new THREE.Vector3(NaN); private wing = { value: 0 };
@@ -77,17 +70,20 @@ export class LootView {
     const tex = woodTextures();
     const wood = submerge(new THREE.MeshStandardMaterial({ ...tex, vertexColors: true, roughness: 0.8, normalScale: new THREE.Vector2(0.6, 0.6) }), env);
     const metal = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.45, emissive: 0x3a2205, emissiveIntensity: 0.5 }), env), soft = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), env);
-    const many = (b: Builder, mat: THREE.Material, n: number, shadow = true): THREE.InstancedMesh => {
-      const o = new THREE.InstancedMesh(b.build(), mat, n);
+    const many = (shape: Builder | THREE.BufferGeometry, mat: THREE.Material, n: number, shadow = true): THREE.InstancedMesh => {
+      const o = new THREE.InstancedMesh(shape instanceof Builder ? shape.build() : shape, mat, n);
       for (let i = 0; i < n; i++) o.setMatrixAt(i, NOWHERE);
       o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       o.frustumCulled = false; o.castShadow = shadow; o.receiveShadow = true;
       this.group.add(o);
       return o;
     };
-    const cw = new Builder(), cm = new Builder(), cr = new Builder(), bk = new Builder();
-    chest(cw, cm); crate(cr); basket(bk);
-    this.kinds = [{ kind: LOOT.CHEST, meshes: [many(cw, wood, 1), many(cm, metal, 1)], n: 0 }, { kind: LOOT.CRATE, meshes: [many(cr, wood, LOOT_SLOTS)], n: 0 }, { kind: LOOT.FRUIT, meshes: [many(bk, soft, LOOT_SLOTS)], n: 0 }];
+    const cw = new Builder(), cm = new Builder(), bk = new Builder();
+    chest(cw, cm); basket(bk);
+    const chests = { meshes: [many(cw, wood, LOOT_SLOTS), many(cm, metal, LOOT_SLOTS)], n: 0 }, one = (g: Builder | THREE.BufferGeometry) => ({ meshes: [many(g, soft, LOOT_SLOTS)], n: 0 });
+    // A small chest is the same chest, smaller, so both draw in one call.
+    this.stacks = [chests, one(bk), one(barrel()), one(powderKeg())];
+    this.stackOf = { [LOOT.CHEST]: chests, [LOOT.COFFER]: chests, [LOOT.FRUIT]: this.stacks[1], [LOOT.BARREL]: this.stacks[2], [LOOT.POWDER]: this.stacks[3] };
 
     // X marks the spot: two strokes of red paint that follow the ground.
     const g = new THREE.PlaneGeometry(1, 1, 12, 5);
@@ -138,29 +134,31 @@ export class LootView {
 
   /** `holders` are the crew by slot. `ship` places what lies on our own deck. */
   update(loot: ArrayLike<Loot>, site: number, holders: Holder[], ship: THREE.Matrix4, sea: Sea, eye: THREE.Vector3, close: boolean, bubble: (x: number, z: number) => void, dt: number): void {
-    for (const k of this.kinds) k.n = 0;
+    for (const k of this.stacks) k.n = 0;
     this.sunk = undefined;
     for (let i = 0; i < loot.length; i++) {
-      const a = loot[i], k = this.kinds.find((o) => o.kind === a.kind);
+      const a = loot[i], k = this.stackOf[a.kind];
       if (!k) continue;
+      const big = a.kind === LOOT.COFFER ? SMALL : 1;
       if (a.by) {
         const h = holders[a.by - 1];
         // Held low and well forward in your own hands, so you see where you are going.
         const near = h.mine && close;
         lift.set(0, near ? 0.36 : 0.62, near ? 1.02 : a.kind === LOOT.CHEST ? 0.56 : 0.5).applyQuaternion(h.group.quaternion);
-        m.compose(at.copy(h.group.position).add(lift), h.group.quaternion, size.setScalar(1));
-      } else if (a.frame === FRAME.SHIP) { m.compose(at.set(a.x, a.y, a.z), q.setFromEuler(e.set(0, a.yaw, 0)), size.setScalar(1)); m.premultiply(ship); }
+        m.compose(at.copy(h.group.position).add(lift), h.group.quaternion, size.setScalar(big));
+      } else if (a.frame === FRAME.SHIP) { m.compose(at.set(a.x, a.y, a.z), q.setFromEuler(e.set(0, a.yaw, 0)), size.setScalar(big)); m.premultiply(ship); }
       else if (a.frame === FRAME.LAND) {
         if (a.deep && a.work <= 0.02) continue;
-        m.compose(at.set(a.x, a.y - (a.deep ? 0.85 * (1 - a.work) : 0), a.z), q.setFromEuler(e.set(a.deep ? 0.25 : 0, a.yaw, 0)), size.setScalar(1));
+        m.compose(at.set(a.x, a.y - (a.deep ? 0.85 * (1 - a.work) : 0), a.z), q.setFromEuler(e.set(a.deep ? 0.25 : 0, a.yaw, 0)), size.setScalar(big));
       } else if (a.deep) { this.sunk = a; continue; }
       else {
         const y = sea.height(a.x, a.z), s = Math.sin(sea.t * 1.3 + i * 2), c = Math.cos(sea.t * 0.9 + i);
-        m.compose(at.set(a.x, y - 0.26 + s * 0.04, a.z), q.setFromEuler(e.set(s * 0.16, a.yaw + sea.t * 0.05, c * 0.2)), size.setScalar(1));
+        m.compose(at.set(a.x, y - 0.26 + s * 0.04, a.z), q.setFromEuler(e.set(s * 0.16, a.yaw + sea.t * 0.05, c * 0.2)), size.setScalar(big));
       }
-      if (k.n < k.meshes[0].count) { for (const o of k.meshes) o.setMatrixAt(k.n, m); k.n++; }
+      for (const o of k.meshes) o.setMatrixAt(k.n, m);
+      k.n++;
     }
-    for (const k of this.kinds) for (const o of k.meshes) { for (let i = k.n; i < o.count; i++) o.setMatrixAt(i, NOWHERE); o.instanceMatrix.needsUpdate = true; o.visible = k.n > 0; }
+    for (const k of this.stacks) for (const o of k.meshes) { o.count = k.n; o.instanceMatrix.needsUpdate = true; o.visible = k.n > 0; }
 
     const c = loot[0], buried = c.kind === LOOT.CHEST && c.deep && c.frame === FRAME.LAND, s = digSite(site);
     if (this.marked !== site) { this.marked = site; this.stroke(s.x, s.z); this.hole.position.set(s.x, groundHeight(s.x, s.z) - 0.05, s.z); this.hole.scale.setScalar(0.72); }

@@ -188,7 +188,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   /** What a beaten raider leaves behind. */
   private spoils(): void {
     const f = this.battle.foe;
-    [LOOT.CRATE, LOOT.FRUIT, LOOT.CRATE].forEach((kind, i) => this.haul.float(kind, f.x + (i - 1) * 7, f.z + (i === 1 ? 6 : -3)));
+    [LOOT.BARREL, LOOT.FRUIT, LOOT.BARREL].forEach((kind, i) => this.haul.float(kind, f.x + (i - 1) * 7, f.z + (i === 1 ? 6 : -3)));
   }
   /** News carries its moment, so it is never told before what it is about can be seen. */
   private tell(type: string, m: unknown): void { this.broadcast(type, type === 'news' ? { t: this.state.t, id: m } : m); }

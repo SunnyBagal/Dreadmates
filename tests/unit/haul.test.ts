@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  BTN, CUTTER, DT, FOOD, FRAME, HOME, HP, LOOT, Sea, TOIL, TRADER_AT, berthOf, chestValue, digSite, groundHeight, landFloor, offer, rng, shipPose, type Pose,
+  BTN, CUTTER, DT, FOOD, FRAME, HOME, HP, LOOT, LOOT_SLOTS, Sea, TOIL, TRADER_AT, berthOf, chestValue, digSite, groundHeight, landFloor, offer, rng, shipPose, type Pose,
 } from '@dreadmates/shared';
 import { freshShip } from '../../server/src/battle.ts';
 import { BUSY, Haul } from '../../server/src/haul.ts';
@@ -73,7 +73,7 @@ describe('the chest', () => {
     expect(st.gold).toBe(0); expect(haul.chest.frame).toBe(FRAME.LAND); expect(haul.chest.y).toBeCloseTo(groundHeight(haul.chest.x, haul.chest.z), 3);
   });
 
-  it('rests on the deck, goes down with the ship while crates float off, and can be raised again', () => {
+  it('rests on the deck, goes down with the ship while barrels float off, and can be raised again', () => {
     const p = crew(0, { frame: FRAME.SHIP, x: 0, y: CUTTER.deck, z: -2.6 });
     haul.chest.by = 1; haul.chest.deep = false; p.load = LOOT.CHEST;
     haul.step(ship, pose, DT);
@@ -81,16 +81,16 @@ describe('the chest', () => {
     expect(press(p)).toBe('drop');
     expect(haul.chest.frame).toBe(FRAME.SHIP); expect(haul.chest.y).toBeCloseTo(CUTTER.deck, 5); expect(Math.abs(haul.chest.x)).toBeLessThan(CUTTER.beam);
     Object.assign(pose, { x: 0, z: 0 }); // Out at sea.
-    haul.float(LOOT.CRATE, 5, 5);
-    const crate = st.loot.find((a) => a.kind === LOOT.CRATE)!;
-    Object.assign(crate, { frame: FRAME.SHIP, x: 0.5, y: CUTTER.deck, z: -2 });
+    haul.float(LOOT.BARREL, 5, 5);
+    const barrel = st.loot.find((a) => a.kind === LOOT.BARREL)!;
+    Object.assign(barrel, { frame: FRAME.SHIP, x: 0.5, y: CUTTER.deck, z: -2 });
     haul.founder(pose);
     expect(haul.chest).toMatchObject({ frame: FRAME.WATER, deep: true });
-    expect(crate).toMatchObject({ frame: FRAME.WATER, deep: false });
+    expect(barrel).toMatchObject({ frame: FRAME.WATER, deep: false });
     expect(news()).toContain('chest-sunk');
     // Swim over the bubbles and hold F.
     Object.assign(p, { frame: FRAME.WATER, x: haul.chest.x + 1, y: -1.2, z: haul.chest.z });
-    Object.assign(pose, { x: 60, z: 0 }); crate.kind = LOOT.NONE;
+    Object.assign(pose, { x: 60, z: 0 }); barrel.kind = LOOT.NONE;
     expect(haul.handyFor(p, pose, sea).act).toBe('haul');
     hold([p], BTN.USE, TOIL.haul + 0.1);
     expect(p.load).toBe(LOOT.CHEST); expect(haul.chest.deep).toBe(false);
@@ -111,16 +111,16 @@ describe('floating loot and food', () => {
   it('is hooked from the deck, but not from too far away', () => {
     const p = crew(0, { frame: FRAME.SHIP, x: 1.7, y: CUTTER.deck, z: 3.2, yaw: 0.9 });
     Object.assign(pose, { x: 0, z: 0 });
-    haul.float(LOOT.CRATE, 7, 4);
+    haul.float(LOOT.BARREL, 7, 4);
     expect(press(p)).toBe('hook');
-    expect(p.load).toBe(LOOT.CRATE);
-    p.load = 0; st.loot.forEach((a) => { if (a.kind === LOOT.CRATE) { a.by = 0; a.frame = FRAME.WATER; a.x = 14; } });
+    expect(p.load).toBe(LOOT.BARREL);
+    p.load = 0; st.loot.forEach((a) => { if (a.kind === LOOT.BARREL) { a.by = 0; a.frame = FRAME.WATER; a.x = 14; } });
     expect(press(p)).not.toBe('hook');
   });
   it('sinks at last if nobody wants it, and the sea never overfills', () => {
-    for (let i = 0; i < 40; i++) haul.float(LOOT.CRATE, i * 3, 0);
+    for (let i = 0; i < 40; i++) haul.float(LOOT.BARREL, i * 3, 0);
     const afloat = () => st.loot.filter((a) => a.frame === FRAME.WATER && a.kind).length;
-    expect(afloat()).toBeGreaterThan(4); expect(st.loot).toHaveLength(12); expect(haul.chest.kind).toBe(LOOT.CHEST);
+    expect(afloat()).toBeGreaterThan(4); expect(st.loot).toHaveLength(LOOT_SLOTS); expect(haul.chest.kind).toBe(LOOT.CHEST);
     for (let i = 0; i < 260 * 10; i++) haul.step(ship, pose, 0.1);
     expect(afloat()).toBe(0);
   });

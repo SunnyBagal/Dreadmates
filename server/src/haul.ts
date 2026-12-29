@@ -8,6 +8,9 @@ import { LootSchema, type PlayerSchema, type VoyageState } from './schema.ts';
 export const BUSY = { NONE: 0, DIGGING: 1, HAULING: 2, EATING: 3 } as const;
 /** Seconds before fruit grows back, that flotsam stays afloat, and between finds on the open sea. */
 const FRUIT_AGAIN = 100, AFLOAT = 240, FIND = 45;
+/** Seconds a small chest can be raised from the sea bed before the sand has it. The great chest waits for ever. */
+const SUNK = 900;
+const sinks = (kind: number): boolean => kind === LOOT.CHEST || kind === LOOT.COFFER;
 /** The chest always has the first slot, then the fruit, then whatever is found floating. */
 const FLOTSAM = 1 + BASKETS.length;
 
@@ -84,7 +87,7 @@ export class Haul {
     a.by = p.slot + 1; a.deep = false; a.work = 0;
     p.load = a.kind;
   }
-  /** Put it down here. In deep water a crate floats, but a full chest goes straight to the bottom. */
+  /** Put it down here. In deep water a barrel floats, but a chest goes straight to the bottom. */
   drop(p: PlayerSchema): void {
     const a = this.carried(p);
     p.load = 0;
@@ -104,8 +107,8 @@ export class Haul {
     const f = landFloor(x, z, y);
     if (f > WADE.float) return this.lay(a, a.kind, FRAME.LAND, x, f, z, yaw);
     this.lay(a, a.kind, FRAME.WATER, x, 0, z, yaw);
-    if (a.kind === LOOT.CHEST) { a.deep = true; this.send('news', 'chest-sunk'); }
-    else this.timer[this.st.loot.indexOf(a)] = AFLOAT;
+    if (sinks(a.kind)) { a.deep = true; this.send('news', a.kind === LOOT.CHEST ? 'chest-sunk' : 'coffer-sunk'); }
+    this.timer[this.st.loot.indexOf(a)] = a.deep ? SUNK : AFLOAT;
   }
 
   private sell(p: PlayerSchema, forFood: boolean): void {
@@ -174,10 +177,10 @@ export class Haul {
     const yaw = ship.heading + (this.random() - 0.5) * 0.35, far = 110 + this.random() * 40;
     const x = ship.x + Math.sin(yaw) * far, z = ship.z + Math.cos(yaw) * far;
     if (inHaven(x, z) || inRock({ x, y: 0, z })) return;
-    this.float(this.random() < 0.6 ? LOOT.CRATE : LOOT.FRUIT, x, z);
+    this.float(this.random() < 0.6 ? LOOT.BARREL : LOOT.FRUIT, x, z);
   }
 
-  /** The ship is going under. Crates float off her; the full chest goes down with her. */
+  /** The ship is going under. Barrels float off her; chests go down with her. */
   founder(pose: Pose): void {
     for (const a of this.st.loot) {
       if (!a.kind || a.by || a.frame !== FRAME.SHIP) continue;
