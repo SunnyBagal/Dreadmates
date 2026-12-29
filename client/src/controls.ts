@@ -7,6 +7,12 @@ export class Controls {
   active = false;
   sensitivity = 1;
   invert = false;
+  /** Tests have no captured mouse, but still need to click. */
+  free = false;
+  /** The left button is down: fire, and keep firing as each shot is loaded. */
+  firing = false;
+  /** Pressed since it was last looked at. */
+  clicked = false;
   onKey: (code: string) => void = () => {};
   private down = new Set<string>();
   private tapped = 0;
@@ -22,6 +28,12 @@ export class Controls {
       if (e.code === 'KeyF') this.tapped |= BTN.USE;
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
+    addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || !this.active || !(document.pointerLockElement || this.free)) return;
+      this.firing = this.clicked = true;
+      this.tapped |= BTN.FIRE;
+    });
+    addEventListener('mouseup', (e) => { if (e.button === 0) this.firing = false; });
     addEventListener('blur', () => this.release());
     addEventListener('mousemove', (e) => {
       if (!this.active || !document.pointerLockElement) return;
@@ -31,7 +43,7 @@ export class Controls {
       this.pitch = clamp(this.pitch - e.movementY * 0.0022 * this.sensitivity * (this.invert ? -1 : 1), -1.45, 1.45);
     });
   }
-  release(): void { this.down.clear(); this.tapped = 0; }
+  release(): void { this.down.clear(); this.tapped = 0; this.firing = false; }
   private axis(neg: string, pos: string, neg2: string, pos2: string): number {
     const d = this.down;
     return (d.has(pos) || d.has(pos2) ? 1 : 0) - (d.has(neg) || d.has(neg2) ? 1 : 0);
@@ -43,7 +55,7 @@ export class Controls {
     const full = Math.PI * 2;
     i.yaw = ((this.yaw % full) + full) % full;
     i.pitch = this.pitch;
-    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | this.tapped : 0;
+    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.firing ? BTN.FIRE : 0) | this.tapped : 0;
     this.tapped = 0;
   };
 }
