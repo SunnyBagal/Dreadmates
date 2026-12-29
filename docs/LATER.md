@@ -6,12 +6,17 @@
 - Earning the Brig, and a third ship between or beyond the two.
 - Fish and wrecks to spot through the clearer water.
 - Use the captain's chart table for the treasure map and changing ships.
-- Boarding the raider, and her crew reacting when she is hit.
+- Boarding the raider, and shooting her crew slowing her sails and guns.
 - Different enemies: bigger, faster, or two at once.
 - Shot marks and torn sails on the outside of both ships.
-- Being slowed by deep water in the hold.
 - Something to spend gold on, and banking it at home.
 - Two people carrying the chest together, faster than one.
 - A ladder on each pier for swimmers.
 - More treasure islands, and maps that say less.
 - Moving fruit and crates between hands without putting them down.
+- Mortars on a bigger ship: the aiming is built and tested, no ship carries one.
+- Do not send a raider or loot that the dark hides: about 46% less data for a lone player at sea, measured.
+- One shared sea with several crews, starting at 24 players: see HUNDRED_PLAYERS.md for the order of work.
+- Keep the finds left in a pit when the great chest is sold. Today they are lost with the old map.
+- Draw a ramrod while the rifle is loaded.
+- The grey barrels on the islands are scenery from the kit and do not match the barrels you carry.
