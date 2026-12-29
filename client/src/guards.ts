@@ -42,8 +42,8 @@ export class GuardsView {
     for (let i = 0; i < this.meshes.length; i++) { const g = v.guards[i], at = 1 + i * FIELDS; o[at] = g.act; o[at + 1] = g.x; o[at + 2] = g.z; o[at + 3] = g.yaw; o[at + 4] = g.hp; }
   }
 
-  update(t: number, eye: THREE.Vector3, fight: Fight, audio: Audio, dt: number): void {
-    this.group.visible = this.count > 0 && Math.hypot(eye.x - LAIR.x, eye.z - LAIR.z) < SEEN;
+  update(t: number, eye: THREE.Vector3, sight: number, fight: Fight, audio: Audio, dt: number): void {
+    this.group.visible = this.count > 0 && Math.hypot(eye.x - LAIR.x, eye.z - LAIR.z) < Math.min(SEEN, sight + LAIR.r);
     if (!this.count) return;
     let n = this.count - 1;
     const oldest = Math.max(0, this.count - RING + 1);

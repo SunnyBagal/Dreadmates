@@ -7,7 +7,7 @@ export interface Hole { x: number; y: number; z: number; open: boolean; mend: nu
 interface Voyage { t: number; storm: number; level: number; ship: ShipState; foe: number; enemy: ShipState; men: number; holes: ArrayLike<Hole>; hp: ArrayLike<number>; mate: number; bo: { x: number; y: number; z: number; yaw: number; station: number; ctl: number; ctl2: number }; bound: number; busy: ArrayLike<number>; loot: ArrayLike<Loot>; gold: number; food: number; voyage: number; site: number; lair: boolean; players: Map<string, Crew> }
 type Input = { data: PlayerInput; send(): number };
 
-export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number }
+export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number }
 
 /** The connection: sends inputs, predicts our own player, and feeds everyone else to the timeline. */
 export class Net {
@@ -57,7 +57,7 @@ export class Net {
   static async join(o: JoinOptions): Promise<Net> {
     const secure = location.protocol === 'https:';
     const client = new Client(`${secure ? 'https' : 'http'}://${location.hostname}:${o.port ?? PORT}`);
-    const options = { seed: o.seed, storm: o.storm, level: o.level, foe: o.foe };
+    const options = { seed: o.seed, storm: o.storm, level: o.level, foe: o.foe, hour: o.hour };
     const room = o.roomId ? await client.joinById(o.roomId, options) : await client.create(ROOM, options);
     await new Promise<void>((resolve) => {
       const ready = () => (room.state as Voyage)?.players?.get(room.sessionId);

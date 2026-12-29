@@ -1,7 +1,7 @@
 import { BAIL, FOOD, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, TRADER_AT, atTrader, carry, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, offer, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import { goods } from './goods.ts';
-import { islandLabel, nextGoal, type Goal } from './goal.ts';
+import { glimpse, islandLabel, nextGoal, type Goal } from './goal.ts';
 import type { Net } from './net.ts';
 import { C, S } from './timeline.ts';
 import { MAX_CREW } from '@dreadmates/shared';
@@ -66,6 +66,13 @@ class Dial {
     this.seen.set(line, text);
     $(line).textContent = text;
     $(id).style.display = $(line).style.display = text ? '' : 'none';
+  }
+  /** Let a mark and its line show only as plainly as this, from 0 to 1. */
+  fade(id: string, to: number): void {
+    const text = to.toFixed(1), key = `${id}-fade`;
+    if (this.seen.get(key) === text) return;
+    this.seen.set(key, text);
+    $(id).style.opacity = $(`${id}-line`).style.opacity = text;
   }
   private set(id: string, value: string, turn: boolean): void {
     if (this.seen.get(id) === value) return;
@@ -244,7 +251,7 @@ export class Hud {
     }
   }
 
-  update(net: Net, handy: Handy, me: Vec3, view: number, fight: Fight, ours: Pose, eye: Vec3, dt: number): void {
+  update(net: Net, handy: Handy, me: Vec3, view: number, fight: Fight, ours: Pose, eye: Vec3, sight: number, dt: number): void {
     const p = net.self, now = net.timeline.now, d = net.ship;
     this.started += dt;
     this.dial.update(view, now);
@@ -253,9 +260,12 @@ export class Hud {
     // The black island is on no chart: it shows once the crew have been there, or while it is close.
     const wide = Math.hypot(LAIR.x - me.x, LAIR.z - me.z), known = v.lair && wide > LAIR.r + 10;
     this.monster(known || (wide < 260 && wide > LAIR.r + 10) ? `${v.lair ? LAIR.name : 'Unknown island'} ${Math.round(wide / 10) * 10} m` : '', LAIR.x, LAIR.z);
-    if (now[S.foe] === 0) this.dial.mark('foe', view, undefined, '');
+    // Dark or haze that hides her from the eye hides her here too, and she fades in and out with it.
+    const dx = now[S.fx] - eye.x, dz = now[S.fz] - eye.z, plain = now[S.foe] === 0 ? 0 : glimpse(Math.hypot(dx, dz), sight, fight.flashed);
+    if (plain === 0) this.dial.mark('foe', view, undefined, '');
     else {
-      const dx = now[S.fx] - eye.x, dz = now[S.fz] - eye.z, hurt = now[S.fflood];
+      const hurt = now[S.fflood];
+      this.dial.fade('foe', plain);
       this.dial.mark('foe', view, Math.atan2(dx, dz), hurt >= 1 ? 'Raider sinking' : `Raider ${Math.round(Math.hypot(dx, dz) / 5) * 5} m${hurt > 0.02 ? `, ${Math.round(hurt * 100)}% flooded` : ''}`);
     }
     const beast = this.beast;

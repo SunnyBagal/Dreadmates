@@ -4,7 +4,8 @@ import { Builder, type V } from './build.ts';
 import { CARD, cardTexture, compassCard, helmCompass, itemMaterial } from './models/index.ts';
 import type { Env } from './env.ts';
 import { sailTexture, woodTextures } from './textures.ts';
-import { submerge } from './water.ts';
+import { bakeLamps } from './bake.ts';
+import { lamplit, submerge } from './water.ts';
 
 const OAK = 0xa9693a, OAK_DARK = 0x6b3d22, DECK = 0xc79a62, TAR = 0x2f211c, RED = 0x9c2f26, GOLD = 0xe0a43a, ROPE = 0xc9a86a, PINE = 0xd9b27a;
 
@@ -46,6 +47,10 @@ export class ShipMesh {
   private cable: THREE.Mesh;
   private sailU = { uSet: { value: 0 }, uFill: { value: 0.5 }, uFlap: { value: 0 } };
   private lamp: THREE.MeshStandardMaterial;
+  /** How far her lanterns are opened, 0 to 1. */
+  lit = 1;
+  /** The hold and all that stands in it. */
+  private below: THREE.Mesh | undefined;
 
   private env: Env;
   private def: ShipDef;
@@ -59,7 +64,7 @@ export class ShipMesh {
   private barrels: THREE.InstancedMesh;
 
   /** The enemy is only seen from outside, so her hold is left out and her hatch is covered. */
-  constructor(env: Env, def: ShipDef, enemy = false) {
+  constructor(env: Env, def: ShipDef, enemy = false, /** Colour of the lamplight painted on her, for a ship without real lights. */ painted?: THREE.IUniform) {
     this.env = env;
     this.def = D = def;
     const tex = woodTextures();
@@ -68,7 +73,8 @@ export class ShipMesh {
     this.lamp = new THREE.MeshStandardMaterial({ color: 0xffb14a, emissive: 0xff9a34, emissiveIntensity: 1.6, roughness: 0.3 });
 
     // What sits in the sea takes on its colour. What is inside the ship does not.
-    const wetWood = submerge(wood.clone(), env), wetMetal = submerge(metal.clone(), env);
+    const lamp = painted && { key: 'ship', lamp: painted }, wetWood = submerge(wood.clone(), env, lamp), wetMetal = submerge(metal.clone(), env, lamp);
+    if (painted) for (const m of [wood, metal]) { m.onBeforeCompile = (s) => lamplit(s, env, painted); m.customProgramCacheKey = () => 'lamplit'; }
 
     const w = new Builder(), m = new Builder(), glow = new Builder(), out = new Builder(), below = new Builder();
     hull(out, w); transom(out, w, m); ladders(out);
@@ -76,11 +82,10 @@ export class ShipMesh {
     if (enemy) { const o = def.hold.open; w.color(OAK_DARK); w.boxAt(o.x * 2 + 0.2, 0.12, o.z1 - o.z0 + 0.2, 0, def.deck + 0.04, (o.z0 + o.z1) / 2); }
     else hold(below, m, glow);
     for (const c of def.cannons) gunport(w, m, c);
-    const lamp = D.rail + 0.1, lx = hullHalfWidth(D.stern + 0.35) * 0.62;
-    lantern(m, glow, -lx, D.quarterdeck + lamp, D.stern + 0.35);
-    lantern(m, glow, lx, D.quarterdeck + lamp, D.stern + 0.35);
-    lantern(m, glow, 0, D.deck + 2.35, D.mast.z + D.mast.r + 0.28);
-    this.add(w, wood); this.add(out, wetWood); if (!enemy) this.add(below, wood); this.add(m, metal); this.add(glow, this.lamp, false);
+    for (const [x, y, z] of lanternsOf(D)) lantern(m, glow, x, y - 0.36, z);
+    this.add(w, wood).name = 'deck'; this.add(out, wetWood).name = 'hull'; this.add(m, metal).name = 'iron'; this.add(glow, this.lamp, false).name = 'lamps';
+    if (!enemy) { this.below = this.add(below, this.warm(wood, env)); this.below.name = 'hold'; }
+    if (painted) for (const o of this.group.children) if (o instanceof THREE.Mesh) bakeLamps(o.geometry, lanternsOf(D).map(([x, y, z]) => ({ x, y, z, size: 1.25 })), 9);
 
     const wh = new Builder(); wheelParts(wh);
     this.wheel = this.add(wh, wood);
@@ -122,6 +127,7 @@ export class ShipMesh {
       return o;
     };
     this.carriages = many(car, wood); this.barrels = many(bar, metal);
+    this.carriages.name = 'carriages'; this.barrels.name = 'barrels';
     this.ghosts = [car, bar].map((b, i) => {
       const o = new THREE.Mesh(i ? this.barrels.geometry : this.carriages.geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: i ? 0.5 : 0.85, transparent: true }));
       o.matrixAutoUpdate = false; o.frustumCulled = false; o.renderOrder = 6;
@@ -132,6 +138,18 @@ export class ShipMesh {
     this.aimGuns();
     this.group.add(this.rig);
     this.sails();
+  }
+
+  /** The hold's own lantern light is painted in its colours already. By night those colours glow by themselves, since no daylight brings them out. */
+  private warm(wood: THREE.MeshStandardMaterial, env: Env): THREE.MeshStandardMaterial {
+    const m = wood.clone();
+    m.onBeforeCompile = (s) => {
+      s.uniforms.uDark = env.u.uDark;
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDark;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.72, 0.42) * uDark * 0.75;');
+    };
+    m.customProgramCacheKey = () => 'hold';
+    return m;
   }
 
   private add(b: Builder, mat: THREE.Material, cast = true): THREE.Mesh {
@@ -253,6 +271,8 @@ export class ShipMesh {
     this.carriages.instanceMatrix.needsUpdate = this.barrels.instanceMatrix.needsUpdate = true;
   }
 
+  /** The hold's own walls keep the sun out of it. That only needs drawing for someone near enough to look inside. */
+  peek(eye: THREE.Vector3): void { if (this.below) this.below.castShadow = eye.distanceTo(this.group.getWorldPosition(gunAt)) < 13; }
   /** Let the gun we aim fade until it is nearly clear, so it hides nothing. -1 for none. */
   fade(gun: number, dt: number): void {
     if (gun !== this.faded) { this.faded = gun; this.clear = 0; }
@@ -280,8 +300,14 @@ export class ShipMesh {
     this.sailU.uSet.value = p.sail;
     this.sailU.uFill.value = p.fill;
     this.sailU.uFlap.value = 0.25 + (1 - p.fill) * 1.4 + storm * 0.6;
-    this.lamp.emissiveIntensity = 1.4 + storm * 2.4;
+    this.lamp.emissiveIntensity = (1.4 + Math.max(storm, this.env.dark) * 2.4) * this.lit;
   }
+}
+
+/** The flames of a ship's lanterns, in her own space: port and starboard at the stern, then the mast. */
+export function lanternsOf(d: ShipDef): [number, number, number][] {
+  const x = halfWidth(d, d.stern + 0.35) * 0.62, y = d.quarterdeck + d.rail + 0.46;
+  return [[-x, y, d.stern + 0.35], [x, y, d.stern + 0.35], [0, d.deck + 2.71, d.mast.z + d.mast.r + 0.28]];
 }
 
 export const WHEEL_TURNS = Math.PI * 3;
@@ -366,7 +392,7 @@ function hull(b: Builder, inner: Builder): void {
   for (const s of [1, -1]) for (let i = 0; i < 4; i++) b.bar(g(s * 0.16, 3.35 - i * 0.1, 13.3), g(s * (0.5 - i * 0.03), 3.7 - i * 0.2, 12.2 + i * 0.12), 0.08 * f, 0.02, 5);
 }
 const NO_GUN = new THREE.Matrix4().makeScale(0, 0, 0);
-const gunM = new THREE.Matrix4(), gunT = new THREE.Matrix4();
+const gunAt = new THREE.Vector3(), gunM = new THREE.Matrix4(), gunT = new THREE.Matrix4();
 const tA = new THREE.Vector3(), tB = new THREE.Vector3();
 const deckY = (z: number): number => deckHeight(D, z);
 
@@ -520,6 +546,8 @@ function hold(b: Builder, m: Builder, glow: Builder): void {
     const Y = holdCeiling(D, z), u = lerp(y0, Y, k / 7), v = lerp(y0, Y, (k + 1) / 7);
     b.color(OAK, 0.72 + r() * 0.25); b.quad([-half(z, u), u, z], [half(z, u), u, z], [half(z, v), v, z], [-half(z, v), v, z], [0, 0, n], undefined, [0.75, 0.75, 1.05, 1.05]);
   }
+  // The foot of the mast.
+  b.color(PINE); b.bar([0, y0, D.mast.z], [0, D.deck, D.mast.z], D.mast.r, D.mast.r, 14, false);
   // Stairs, boarded in at the sides so the space beneath is a locker.
   const n = Math.round((D.deck - y0) / 0.24), l = o.z1 - o.z0;
   for (let i = 0; i < n; i++) {
@@ -664,7 +692,6 @@ function mast(b: Builder, m: Builder): void {
   // Taper: full width at the deck, slimmer where you stand in the nest.
   const rad = (h: number) => lerp(M.r, thin, clamp((h - y) / (N.y - y), 0, 1));
   b.color(PINE);
-  b.bar([0, D.hold.floor, M.z], [0, y, M.z], M.r, M.r, 14, false);
   b.bar([0, y, M.z], [0, N.y, M.z], M.r, thin, 14); b.bar([0, N.y, M.z], [0, M.top, M.z], thin, 0.07, 12);
   m.color(0x35353a); for (const t of [0.06, 0.2, 0.38, 0.58, 0.78]) { const h = lerp(y, N.y, t); m.bar([0, h, M.z], [0, h + 0.14, M.z], rad(h) + 0.025, rad(h) + 0.025, 14); }
   b.color(OAK_DARK); b.spin([0, y, M.z], [0, 1, 0], [[0, M.r + 0.28], [0.2, M.r + 0.26], [0.28, M.r + 0.06]], 10);
@@ -793,13 +820,13 @@ function barrelParts(m: Builder): void {
 /** From the ship's side in to the middle of a gun. */
 const gunBack = (d: ShipDef): number => halfWidth(d, d.cannons[0].z) - Math.abs(d.cannons[0].x);
 
-function lantern(m: Builder, glow: Builder, x: number, y: number, z: number): void {
+export function lantern(m: Builder, glow: Builder, x: number, y: number, z: number): void {
   m.color(0x3b3126);
   m.bar([x, y - 0.1, z], [x, y + 0.12, z], 0.05, 0.05, 6);
   m.spin([x, y + 0.12, z], [0, 1, 0], [[0, 0.02], [0.01, 0.17], [0.06, 0.17]], 6);
   m.spin([x, y + 0.55, z], [0, 1, 0], [[0, 0.19], [0.05, 0.17], [0.17, 0.05], [0.25, 0.03]], 6);
   for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; m.bar([x + Math.cos(a) * 0.15, y + 0.17, z + Math.sin(a) * 0.15], [x + Math.cos(a) * 0.15, y + 0.56, z + Math.sin(a) * 0.15], 0.014, 0.014, 4, false); }
-  glow.bar([x, y + 0.19, z], [x, y + 0.54, z], 0.115, 0.115, 8);
+  glow.color(0xffc46a).bar([x, y + 0.19, z], [x, y + 0.54, z], 0.115, 0.115, 8);
 }
 
 function wheelParts(b: Builder): void {

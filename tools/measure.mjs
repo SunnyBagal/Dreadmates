@@ -1,12 +1,16 @@
 // Frame rate in a visible Chrome window on the real GPU, at 1920x1080 with four players in a storm,
 // three of them firing the cannons at a raider who fires back.
-// node tools/measure.mjs [seconds] [cpuSlowdown] [ship level] [place]
+// node tools/measure.mjs [seconds] [cpuSlowdown] [ship level] [place] [hour] [storm]
 // place: sea (the default) is that fight, out in the open. home, treasure and trader walk about ashore instead.
 // lair does too, with every guardian up and hunting.
+// hour: 0 to 24, 18 (the golden evening) unless told. 23 is deep night. storm: 0 to 1, 1 unless told.
+// Only believe it on a quiet machine: the load average is printed with the result. QUERY='&pace=0' holds full quality on a slow machine. PROFILE=1 adds where the script time goes.
 import { chromium } from '@playwright/test';
+import { loadavg } from 'node:os';
 import { ISLANDS, SHIPS, berthOf } from '../shared/src/index.ts';
-const seconds = Number(process.argv[2] ?? 25), slow = Number(process.argv[3] ?? 1), ship = Number(process.argv[4] ?? 1), place = process.argv[5] ?? 'sea';
+const seconds = Number(process.argv[2] ?? 25), slow = Number(process.argv[3] ?? 1), ship = Number(process.argv[4] ?? 1), place = process.argv[5] ?? 'sea', hour = Number(process.argv[6] ?? 18), storm = Number(process.argv[7] ?? 1);
 const URL_ = process.env.URL ?? 'http://localhost:4173', PORT = process.env.PORT;
+const quiet = loadavg()[0];
 if (!PORT) { console.error('Say which server: PORT=<port> node tools/measure.mjs. 2567 is the game people play on.'); process.exit(1); }
 const browser = await chromium.launch({ channel: 'chrome', headless: false, args: ['--window-size=1920,1200', '--window-position=0,0', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] });
 const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })).newPage();
@@ -20,7 +24,7 @@ cdp.on('Network.loadingFinished', (e) => { bytes += e.encodedDataLength; });
 let wsBytes = 0;
 cdp.on('Network.webSocketFrameReceived', (e) => { wsBytes += e.response.payloadData.length * (e.response.opcode === 2 ? 0.75 : 1); });
 const t0 = Date.now();
-await page.goto(`${URL_}/?test=1&seed=5&storm=1&ship=${ship}&port=${PORT}`);
+await page.goto(`${URL_}/?test=1&seed=5&hour=${hour}&storm=${storm}&ship=${ship}&port=${PORT}${process.env.QUERY ?? ''}`);
 await page.waitForFunction(() => window.__dm?.ready(), null, { timeout: 60000 });
 const ready = Date.now() - t0, loaded = bytes;
 const room = new URL(page.url()).searchParams.get('room');
@@ -61,7 +65,15 @@ const gpu = await page.evaluate(() => {
 await page.waitForTimeout(500);
 await page.evaluate(() => { window.__dm.stats.reset(); window.seen.fire = window.seen.hit = 0; });
 const ws0 = wsBytes;
+if (process.env.PROFILE) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.start'); }
 await page.waitForTimeout(seconds * 1000);
-const r = await page.evaluate(() => { const d = window.__dm, s = d.stats; const g = d.renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return { ...s.summary(), script: s.cpu, calls: s.calls, triangles: s.triangles, canvas: d.renderer.domElement.width + 'x' + d.renderer.domElement.height, gpu: x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '?', players: d.net().room.state.players.size, correction: d.net().correction, battle: window.seen, raider_m: Math.round(Math.hypot(d.fight().pose.x - d.pose.x, d.fight().pose.z - d.pose.z)) }; });
-console.log(JSON.stringify({ ship, place, slowdown: slow, seconds, ready_ms: ready, loaded_MB: +(loaded / 1e6).toFixed(2), down_KBps: +((wsBytes - ws0) / 1024 / seconds).toFixed(1), gpu_ms: gpu, ...r, before, after: await mem(), faults }, null, 1));
+let profile;
+if (process.env.PROFILE) {
+  const { profile: p } = await cdp.send('Profiler.stop'), self = {}, by = new Map(p.nodes.map((n) => [n.id, n]));
+  p.samples.forEach((id, i) => { const f = by.get(id).callFrame, k = `${f.functionName || '?'} ${f.url.split('/').pop().split('?')[0]}:${f.lineNumber}`; self[k] = (self[k] ?? 0) + p.timeDeltas[i]; });
+  const all = p.samples.length && Object.values(self).reduce((a, b) => a + b);
+  profile = Object.fromEntries(Object.entries(self).sort((a, b) => b[1] - a[1]).slice(0, 28).map(([k, v]) => [k, `${(v / all * 100).toFixed(1)}%`]));
+}
+const r = await page.evaluate(() => { const d = window.__dm, s = d.stats; const g = d.renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return { ...s.summary(), script: s.cpu, calls: s.calls, triangles: s.triangles, eased: d.pace?.(), canvas: d.renderer.domElement.width + 'x' + d.renderer.domElement.height, gpu: x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '?', players: d.net().room.state.players.size, correction: d.net().correction, battle: window.seen, raider_m: Math.round(Math.hypot(d.fight().pose.x - d.pose.x, d.fight().pose.z - d.pose.z)) }; });
+console.log(JSON.stringify({ ship, place, hour, storm, load_average: +quiet.toFixed(1), slowdown: slow, seconds, ready_ms: ready, loaded_MB: +(loaded / 1e6).toFixed(2), down_KBps: +((wsBytes - ws0) / 1024 / seconds).toFixed(1), gpu_ms: gpu, ...r, before, after: await mem(), profile, faults }, null, 1));
 await browser.close(); await extra.close();

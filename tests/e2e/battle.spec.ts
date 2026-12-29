@@ -182,3 +182,16 @@ test('Bo hauls the anchor and sails where you look, stops when told, and hands o
   await expect(p.locator('#bo')).toHaveText('you have the wheel');
   expect(faults).toEqual([]);
 });
+
+test('at night a raider is on the display only while she could be seen', async ({ browser }) => {
+  const faults: string[] = [];
+  const p = await open(browser, 'seed=5&port=2568&hour=23', faults);
+  await outToSea(p);
+  await send(p, { holdFire: true, anchor: 1, foe: { far: 500, bearing: 1.5, heading: 0 } });
+  await expect.poll(() => p.evaluate(() => window.__dm.net().timeline.now[12])).toBe(1);
+  await expect(p.locator('#foe-line')).toBeHidden();
+  await send(p, { holdFire: true, foe: { far: 30, bearing: 1.5, heading: 0 } });
+  await expect(p.locator('#foe-line')).toContainText(/^Raider \d+ m/);
+  await expect(p.locator('#foe-line')).toBeVisible();
+  expect(faults).toEqual([]);
+});

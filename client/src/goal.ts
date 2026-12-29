@@ -1,4 +1,4 @@
-import { FRAME, ISLANDS, LAIR, LOOT, PIT, TRADER, TREASURE, COUNTER_AT, digSite, haulage, islandAt, type Loot, type Pose, type Vec3 } from '@dreadmates/shared';
+import { clamp, FRAME, ISLANDS, LAIR, LOOT, PIT, TRADER, TREASURE, COUNTER_AT, digSite, haulage, islandAt, type Loot, type Pose, type Vec3 } from '@dreadmates/shared';
 
 /** What the crew should do next, in words, and where the gold mark on the compass points. */
 export interface Goal { title: string; text: string; x: number; z: number; place: string }
@@ -45,3 +45,10 @@ export function nextGoal(loot: ArrayLike<Loot>, site: number, bound: number, slo
 export const islandName = (id: number): string => ISLANDS[id]?.name ?? '';
 /** What the crew call an island. The black one has no name until they have been close to it. */
 export const islandLabel = (id: number, found: boolean): string => (id === LAIR.id && !found ? 'the black island' : islandName(id));
+
+/** How plainly the raider can be made out, from 0 to 1, `far` metres off when the haze or the dark hides everything beyond `sight`. Her own guns give her away for six seconds. */
+export function glimpse(far: number, sight: number, flashed: number): number {
+  return Math.max(clamp((sight + RAIDER_SIZE - far) / 10, 0, 1), clamp((6 - flashed) * 2, 0, 1));
+}
+/** Half her length: main.ts stops drawing her this far past the end of sight. */
+export const RAIDER_SIZE = 12;

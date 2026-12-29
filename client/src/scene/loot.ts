@@ -85,6 +85,8 @@ export class LootView {
   private mark: THREE.Mesh; private hole: THREE.Mesh; private marked = -1; private pit = digSite(0);
   private coins: THREE.InstancedMesh; private coin = Array.from({ length: COINS }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 })); private flying = 0;
   private gulls: THREE.InstancedMesh; private gullAt = new THREE.Vector3(NaN); private wing = { value: 0 };
+  /** How far off things can be seen, and how dark it is. */
+  sight = 1e3; dark = 0;
   /** Where a sunk chest lies, or undefined. */
   sunk: Loot | undefined;
 
@@ -189,6 +191,7 @@ export class LootView {
     for (let i = 0; i < loot.length; i++) {
       const a = loot[i], k = this.stackOf[a.kind];
       if (!k) continue;
+      if (!a.by && a.frame !== FRAME.SHIP && !(a.deep && a.frame === FRAME.WATER) && Math.hypot(a.x - eye.x, a.z - eye.z) > Math.min(this.sight, 220)) continue;
       const big = a.kind === LOOT.COFFER ? SMALL : 1;
       if (a.by) {
         const h = holders[a.by - 1];
@@ -215,11 +218,12 @@ export class LootView {
       for (const o of k.meshes) o.setMatrixAt(k.n, m);
       k.n++;
     }
+    // Only the slots in use are drawn.
     for (const k of this.stacks) for (const o of k.meshes) { o.count = k.n; o.instanceMatrix.needsUpdate = true; o.visible = k.n > 0; }
 
     const c = loot[0], buried = c.kind === LOOT.CHEST && c.deep && c.frame === FRAME.LAND;
     if (this.marked !== site) { this.marked = site; this.stroke(s.x, s.z); this.hole.position.set(s.x, groundHeight(s.x, s.z) - 0.05, s.z); this.hole.scale.setScalar(0.72); }
-    const near = Math.hypot(eye.x - s.x, eye.z - s.z) < 260;
+    const near = Math.hypot(eye.x - s.x, eye.z - s.z) < Math.min(this.sight, 260);
     this.mark.visible = near && buried && c.work < 0.35;
     this.hole.visible = near && (!buried || c.work >= 0.35);
 
@@ -246,12 +250,14 @@ export class LootView {
     const to = this.sunk ? at.set(this.sunk.x, 0, this.sunk.z) : at.copy(this.home), t = sea.t;
     if (Number.isNaN(this.gullAt.x) || this.gullAt.distanceTo(to) > 250) this.gullAt.copy(to); else this.gullAt.lerp(to, 1 - Math.exp(-dt * 0.6));
     this.wing.value += dt * 8.5;
-    this.gulls.visible = Math.hypot(eye.x - this.gullAt.x, eye.z - this.gullAt.z) < 420;
+    // By dark they have gone to roost, unless something in the water keeps them up.
+    const awake = this.sunk ? 1 : 1 - this.dark;
+    this.gulls.visible = awake > 0.05 && Math.hypot(eye.x - this.gullAt.x, eye.z - this.gullAt.z) < Math.min(this.sight + 20, 420);
     if (!this.gulls.visible) return;
     const wide = this.sunk ? 7 : 24, high = this.sunk ? 7 : 17;
     for (let i = 0; i < GULLS; i++) {
       const g = t * (0.5 - i * 0.04) * (i % 2 ? -1 : 1) * (this.sunk ? 1 : 0.5) + i * 1.3, r = wide * (0.7 + (i % 3) * 0.28), way = i % 2 ? -1 : 1;
-      this.gulls.setMatrixAt(i, m.compose(at.set(this.gullAt.x + Math.sin(g) * r, high + i * 0.9 + Math.sin(t * 0.7 + i) * 0.8, this.gullAt.z + Math.cos(g) * r), q.setFromEuler(e.set(0, g + way * Math.PI / 2, -way * 0.35)), size.setScalar(1.15)));
+      this.gulls.setMatrixAt(i, m.compose(at.set(this.gullAt.x + Math.sin(g) * r, high + i * 0.9 + Math.sin(t * 0.7 + i) * 0.8, this.gullAt.z + Math.cos(g) * r), q.setFromEuler(e.set(0, g + way * Math.PI / 2, -way * 0.35)), size.setScalar(1.15 * Math.min(1, awake * 1.6))));
     }
     this.gulls.instanceMatrix.needsUpdate = true;
   }
