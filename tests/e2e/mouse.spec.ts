@@ -28,7 +28,10 @@ test('Cmd lends the mouse back for a screenshot, and a click returns it', async 
   // Nothing about the mouse in the picture. The reminder comes once it is moving over the page again.
   await expect(p.locator('#grab')).toBeHidden();
   await p.mouse.move(300, 200);
+  await expect(p.locator('#grab')).toBeHidden();
+  await p.waitForTimeout(900);
   await p.mouse.move(340, 230);
+  await p.mouse.move(420, 300);
   await expect(p.locator('#grab')).toBeVisible();
 
   // Keys still walk, but only a click takes the mouse, and that click does not fire.

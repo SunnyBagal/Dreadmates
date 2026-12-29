@@ -442,7 +442,7 @@ function setMode(to: typeof mode): void {
 /** When the browser last let go of the mouse because of an Esc press. */
 let pausedAt = -1e9;
 /** We gave the mouse back on purpose because Cmd was pressed. */
-let lent = false;
+let lent = false, lentAt = 0, moved = 0;
 /** The panel's right-hand side: settings or controls. */
 function page(name: string): void {
   for (const p of pause.querySelectorAll<HTMLElement>('[data-page]')) p.hidden = p.dataset.page !== name;
@@ -489,9 +489,16 @@ controls.onCommand = () => {
   orderAt = 0;
   if (!document.pointerLockElement || mode !== 'playing') return;
   lent = true;
+  lentAt = performance.now();
+  moved = 0;
   document.exitPointerLock();
 };
-addEventListener('mousemove', (e) => { if (lent && grab.hidden && mode === 'playing' && !document.pointerLockElement && !e.metaKey && (e.movementX || e.movementY)) grab.hidden = false; });
+addEventListener('mousemove', (e) => {
+  // Letting go makes the browser report a small movement of its own, so wait a moment and for a real one.
+  if (!lent || !grab.hidden || e.metaKey || document.pointerLockElement || performance.now() - lentAt < 800) return;
+  moved += Math.abs(e.movementX) + Math.abs(e.movementY);
+  if (moved > 60) grab.hidden = false;
+});
 // Browsers only let sound start from a click or a key.
 for (const e of ['mousedown', 'keydown']) addEventListener(e, () => { if (!document.hidden) audio.wake(); });
 $('exit').onclick = async () => {
