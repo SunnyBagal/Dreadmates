@@ -3,10 +3,11 @@ import { MAX_CREW, PORT, ROOM, shipOfLevel, stepPlayer, type PlayerInput, type P
 import { C, S, Timeline } from './timeline.ts';
 
 type Crew = PlayerState & { slot: number };
-interface Voyage { t: number; storm: number; level: number; ship: ShipState; players: Map<string, Crew> }
+export interface Hole { x: number; y: number; z: number; open: boolean; mend: number }
+interface Voyage { t: number; storm: number; level: number; ship: ShipState; foe: number; enemy: ShipState; holes: ArrayLike<Hole>; hp: ArrayLike<number>; players: Map<string, Crew> }
 type Input = { data: PlayerInput; send(): number };
 
-export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number }
+export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number }
 
 /** The connection: sends inputs, predicts our own player, and feeds everyone else to the timeline. */
 export class Net {
@@ -17,6 +18,8 @@ export class Net {
   readonly slot: number;
   readonly ship: ShipDef;
   onLost: () => void = () => {};
+  /** Shots, hits and news, as they arrive. Draw them when the timeline reaches their moment. */
+  onBattle: (type: string, m: any) => void = () => {};
   private predict: ReturnType<typeof Predict.get>;
   private me: Reconciler<Crew, PlayerInput>;
   private input: Input;
@@ -45,6 +48,7 @@ export class Net {
       warnOnDivergence: 1e6,
     }) as unknown as Reconciler<Crew, PlayerInput>;
     room.onStateChange(() => this.record());
+    for (const type of ['fire', 'hit', 'news']) room.onMessage(type, (m: any) => this.onBattle(type, m));
     room.onLeave(() => this.onLost());
     this.record();
   }
@@ -52,7 +56,7 @@ export class Net {
   static async join(o: JoinOptions): Promise<Net> {
     const secure = location.protocol === 'https:';
     const client = new Client(`${secure ? 'https' : 'http'}://${location.hostname}:${o.port ?? PORT}`);
-    const options = { seed: o.seed, storm: o.storm, level: o.level };
+    const options = { seed: o.seed, storm: o.storm, level: o.level, foe: o.foe };
     const room = o.roomId ? await client.joinById(o.roomId, options) : await client.create(ROOM, options);
     await new Promise<void>((resolve) => {
       const ready = () => (room.state as Voyage)?.players?.get(room.sessionId);
@@ -67,6 +71,9 @@ export class Net {
     o[S.t] = v.t; o[S.storm] = v.storm;
     o[S.x] = s.x; o[S.z] = s.z; o[S.heading] = s.heading; o[S.speed] = s.speed; o[S.flood] = s.flood;
     o[S.wheel] = s.wheel; o[S.sail] = s.sail; o[S.trim] = s.trim; o[S.anchor] = s.anchor; o[S.pace] = s.pace;
+    const e = v.enemy;
+    o[S.foe] = v.foe ?? 0;
+    if (v.foe) { o[S.fx] = e.x; o[S.fz] = e.z; o[S.fheading] = e.heading; o[S.fspeed] = e.speed; o[S.fflood] = e.flood; o[S.fwheel] = e.wheel; o[S.fsail] = e.sail; o[S.ftrim] = e.trim; }
     for (let i = 0; i < MAX_CREW; i++) o[S.crew + i * C.size] = 0;
     v.players.forEach((p) => {
       const at = S.crew + p.slot * C.size;
@@ -100,6 +107,8 @@ export class Net {
   get self(): Crew { return this.me.state; }
   value(f: 'x' | 'y' | 'z' | 'ctl' | 'ctl2'): number { return this.me.value(f); }
   get ping(): number { return this.room.clock.smoothedRtt(); }
+  get hp(): number { return (this.room.state as Voyage).hp[this.slot] ?? 100; }
+  get holes(): ArrayLike<Hole> { return (this.room.state as Voyage).holes; }
   get crewSize(): number { return (this.room.state as Voyage).players.size; }
   /** Step off for good. Not the same as losing the connection. */
   async leave(): Promise<void> { this.onLost = () => {}; await this.room.leave(); }
