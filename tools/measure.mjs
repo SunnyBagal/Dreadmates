@@ -3,7 +3,7 @@
 // node tools/measure.mjs [seconds] [cpuSlowdown] [ship level] [place] [hour] [storm]
 // place: sea (the default) is that fight, out in the open. home, treasure and trader walk about ashore instead.
 // hour: 0 to 24, 18 (the golden evening) unless told. 23 is deep night. storm: 0 to 1, 1 unless told.
-// Only believe it on a quiet machine: the load average is printed with the result. PROFILE=1 adds where the script time goes.
+// Only believe it on a quiet machine: the load average is printed with the result. QUERY='&pace=0' holds full quality on a slow machine. PROFILE=1 adds where the script time goes.
 import { chromium } from '@playwright/test';
 import { loadavg } from 'node:os';
 import { ISLANDS, SHIPS, berthOf } from '../shared/src/index.ts';
@@ -22,7 +22,7 @@ cdp.on('Network.loadingFinished', (e) => { bytes += e.encodedDataLength; });
 let wsBytes = 0;
 cdp.on('Network.webSocketFrameReceived', (e) => { wsBytes += e.response.payloadData.length * (e.response.opcode === 2 ? 0.75 : 1); });
 const t0 = Date.now();
-await page.goto(`${URL_}/?test=1&seed=5&hour=${hour}&storm=${storm}&ship=${ship}&port=${PORT}`);
+await page.goto(`${URL_}/?test=1&seed=5&hour=${hour}&storm=${storm}&ship=${ship}&port=${PORT}${process.env.QUERY ?? ''}`);
 await page.waitForFunction(() => window.__dm?.ready(), null, { timeout: 60000 });
 const ready = Date.now() - t0, loaded = bytes;
 const room = new URL(page.url()).searchParams.get('room');

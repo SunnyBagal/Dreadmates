@@ -174,7 +174,9 @@ function frame(now: number): void {
   const foe = fight.ship.group;
   lamps.update(ourLamps, ship.group.matrix, !lost, foeLamps, foe.visible ? foe.matrix : undefined, mine, away, camera.position, dt);
   fight.ship.lit = lamps.foeLit;
-  if (Math.hypot(fight.pose.x - camera.position.x, fight.pose.z - camera.position.z) > sight + 12) foe.visible = false;
+  if (hidden(fight.pose.x, fight.pose.z, 12)) foe.visible = false;
+  if (hidden(pose.x, pose.z, 15)) ship.group.visible = false;
+  for (let i = 0; i < MAX_CREW; i++) if (i !== net.slot && hidden(memory[i].feet.x, memory[i].feet.z, 1)) crew[i].mesh.visible = false;
   ship.peek(camera.position);
 
   renderer.info.reset();
@@ -187,6 +189,9 @@ function frame(now: number): void {
   if (pace.frame(raw, script) && easing) resize();
   stats.show(now, net, renderer.info, `${canvas.width}x${canvas.height}`);
 }
+
+/** Too far off to be seen through the haze or the dark. */
+const hidden = (x: number, z: number, size: number): boolean => Math.hypot(x - camera.position.x, z - camera.position.z) > env.sight + size;
 
 function drawCrew(t: number, dt: number): void {
   const n = net!, T = n.timeline.now;
