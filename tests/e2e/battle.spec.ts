@@ -1,0 +1,92 @@
+import { expect, test, type Page } from '@playwright/test';
+import { face, open, self, send } from './helpers.ts';
+
+declare const window: any;
+const flood = (p: Page) => p.evaluate(() => window.__dm.net().timeline.now[6]);
+
+test('man a cannon and sink a raider with 150 ms of delay, while a mate watches', async ({ browser }) => {
+  const faults: string[] = [];
+  const a = await open(browser, 'seed=5&port=2569', faults);
+  const b = await open(browser, `room=${new URL(a.url()).searchParams.get('room')}&port=2569`, faults);
+  // Under sail: she lies alongside a moving ship, but circles one that is stopped.
+  await send(a, { anchor: 0, sail: 1, speed: 7, pace: 1, trim: 0.25, holdFire: true, place: [0.8, 1.5, 0.85], foe: { far: 36, bearing: 1.5, heading: 0, flood: 0.7 } }); await face(a, Math.PI / 2);
+  await expect(b.locator('#news')).toContainText('Raiders to the left! Man the cannons.');
+  await expect(b.locator('#foe-line')).toContainText(/^Raider \d+ m/);
+  await expect(a.locator('#prompt')).toContainText('Man the cannon');
+  await a.keyboard.press('f');
+  await expect.poll(async () => (await self(a)).station).toBe(12);
+  await expect(a.locator('#gauge')).toContainText('ready');
+
+  // Your own gun must answer the click at once, long before the server hears of it.
+  const answer = await a.evaluate(async () => {
+    const f = window.__dm.fight(), t0 = performance.now();
+    window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); window.dispatchEvent(new MouseEvent('mouseup', { button: 0 }));
+    while (f.since[0][2] > 5 && performance.now() - t0 < 2000) await new Promise(requestAnimationFrame);
+    return performance.now() - t0;
+  });
+  expect(answer).toBeLessThan(100);
+  // The mate sees it fired too.
+  await expect.poll(() => b.evaluate(() => window.__dm.fight().since[0][2])).toBeLessThan(2);
+
+  // Keep the gun on her, holding the button to fire as fast as it loads.
+  await a.evaluate(() => {
+    const d = window.__dm, f = d.fight(), turn = (v: number) => Math.atan2(Math.sin(v), Math.cos(v));
+    window.dispatchEvent(new MouseEvent('mousedown', { button: 0 }));
+    setInterval(() => {
+      const dx = f.pose.x - d.pose.x, dz = f.pose.z - d.pose.z;
+      d.controls.yaw = turn(Math.atan2(dx, dz) - d.pose.heading);
+      d.controls.pitch = 0.5 * Math.asin(Math.min(1, 12 * Math.hypot(dx, dz) / 46 ** 2)) - 0.1;
+    }, 50);
+  });
+  await expect(b.locator('#foe-line')).toContainText('sinking', { timeout: 32000 });
+  await expect(a.locator('#news')).toContainText('She is going down!');
+  await expect(a.locator('#foe-line')).toBeHidden({ timeout: 14000 });
+  expect(faults).toEqual([]);
+});
+
+test('a holed ship floods until the crew patch her, then pumps dry', async ({ browser }) => {
+  const faults: string[] = [];
+  const p = await open(browser, 'seed=5&port=2568', faults);
+  await send(p, { breach: 1, flood: 0.1, place: [0, 1.5, -1.3] });
+  await expect(p.locator('#news')).toContainText('We are holed!');
+  await expect(p.locator('#water')).toContainText('1 hole below');
+  const before = await flood(p);
+  await p.waitForTimeout(1500);
+  expect(await flood(p)).toBeGreaterThan(before + 0.005);
+  const hole = await p.evaluate(() => { const h = window.__dm.net().holes[0]; return { x: h.x, z: h.z }; });
+  await send(p, { place: [hole.x - Math.sign(hole.x) * 0.8, -0.45, hole.z] });
+  await expect(p.locator('#prompt')).toContainText('Hold to patch the hole');
+  await p.keyboard.down('f');
+  await p.waitForTimeout(600);
+  // Letting go too soon does not mend it.
+  await p.keyboard.up('f');
+  expect(await p.evaluate(() => window.__dm.net().holes[0].open)).toBe(true);
+  await p.keyboard.down('f');
+  await expect(p.locator('#news')).toContainText('All patched', { timeout: 6000 });
+  await p.keyboard.up('f');
+  await expect.poll(() => flood(p), { timeout: 12000 }).toBe(0);
+  await expect(p.locator('#water')).toBeHidden();
+  expect(faults).toEqual([]);
+});
+
+test('knocked out and back up, then sunk, swimming, and aboard a new ship', async ({ browser }) => {
+  const faults: string[] = [];
+  const p = await open(browser, 'seed=5&port=2568', faults);
+  await send(p, { hurt: 40 });
+  await expect(p.locator('#health')).toContainText('60');
+  await send(p, { hurt: 80 });
+  await expect(p.locator('#prompt')).toContainText('Knocked out');
+  await expect.poll(async () => (await self(p)).station, { timeout: 7000 }).toBe(0);
+  await expect(p.locator('#health')).toBeHidden();
+
+  await send(p, { breach: 3, flood: 0.999 });
+  await expect(p.locator('#news')).toContainText('The ship is lost');
+  await expect.poll(async () => (await self(p)).frame, { timeout: 9000 }).toBe(1000);
+  await expect(p.locator('#prompt')).toContainText('A new ship is on its way');
+  await expect.poll(async () => (await self(p)).frame, { timeout: 12000 }).toBe(0);
+  await expect(p.locator('#news')).toContainText('A new ship');
+  expect(await flood(p)).toBe(0);
+  expect((await self(p)).y).toBeGreaterThan(1.4);
+  await expect(p.locator('#water')).toBeHidden();
+  expect(faults).toEqual([]);
+});
