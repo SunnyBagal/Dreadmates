@@ -2,6 +2,7 @@
 // three of them firing the cannons at a raider who fires back.
 // node tools/measure.mjs [seconds] [cpuSlowdown] [ship level] [place]
 // place: sea (the default) is that fight, out in the open. home, treasure and trader walk about ashore instead.
+// lair does too, with every guardian up and hunting.
 import { chromium } from '@playwright/test';
 import { ISLANDS, SHIPS, berthOf } from '../shared/src/index.ts';
 const seconds = Number(process.argv[2] ?? 25), slow = Number(process.argv[3] ?? 1), ship = Number(process.argv[4] ?? 1), place = process.argv[5] ?? 'sea';
@@ -31,11 +32,12 @@ for (let i = 0; i < 3; i++) {
   await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 60000 });
   await p.evaluate((n) => { const d = window.__dm; d.board(); d.renderer.render = () => {}; d.net().room.send('test', { station: 10 + n }); d.controls.pitch = -0.02; d.controls.yaw = n % 2 ? -1.57 : 1.57; window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }, i);
 }
-const isle = ISLANDS[['home', 'treasure', 'trader'].indexOf(place)];
-if (isle) await page.evaluate(([at, land, x, z]) => { const d = window.__dm; d.board(); d.net().room.send('test', { at, land }); window.seen = { fire: 0, hit: 0 };
+const isle = ISLANDS[['home', 'treasure', 'trader', 'lair'].indexOf(place)];
+if (isle) await page.evaluate(([at, land, x, z, lair]) => { const d = window.__dm; d.board(); d.net().room.send('test', { at, land }); window.seen = { fire: 0, hit: 0 };
   // Walk a ring round the middle, looking across the island.
   let g = 0; setInterval(() => { const s = d.self(); g = Math.atan2(s.x - x, s.z - z); d.controls.yaw = g + Math.PI / 2 + 0.5 + Math.sin(performance.now() / 2500) * 1.2; d.controls.pitch = -0.08; }, 30);
-  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); }, [Object.values(berthOf(isle, SHIPS[ship - 1].beam)).concat(0), [isle.x + isle.side * 25, isle.z], isle.x, isle.z]);
+  if (lair) setInterval(() => d.net().room.send('test', { guards: 'wake', land }), 4000);
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); }, [Object.values(berthOf(isle, SHIPS[ship - 1].beam)).concat(0), [isle.x + isle.side * 25, isle.z], isle.x, isle.z, place === 'lair']);
 else await page.evaluate(() => { const d = window.__dm, s = d.def(); d.board(); d.net().room.send('test', { at: [0, 0, 0], sail: 1, anchor: 0, speed: 9, wheel: 0.1, pace: 1, foe: { far: 38, bearing: 1.5, heading: 0 }, place: [1.2, s.quarterdeck, s.stern + 1] }); d.controls.yaw = 0.05; d.controls.pitch = -0.08;
   // Keep the fight going: no sinking, and a new raider if one is lost.
   setInterval(() => { const n = d.net(); n.room.send('test', n.timeline.now[12] === 1 ? { flood: 0.3 } : { flood: 0.3, foe: { far: 38, bearing: 1.5, heading: 0 } }); }, 3000);
