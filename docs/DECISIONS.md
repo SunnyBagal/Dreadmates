@@ -20,6 +20,22 @@
 
 **Below deck the third-person camera is kept in a room, not cast along a ray.** Ceilings are too low for a ray: it always ended up inside the player's hat.
 
+**The gun follows your eyes, and the arc is drawn for you.** Balls fly at 46 m/s and fall a little slower than you do, so the arc is readable at the 30 to 50 metres where ships fight. The arc does not lead a moving target. That part is the skill.
+
+**Your own gun answers at once; the ball waits for the server.** Recoil, smoke and sound play on the click. The ball appears when the server's shot arrives, hidden in the smoke for that moment. Hits, splashes and holes are only ever the server's word.
+
+**The enemy lies alongside a moving ship and circles a stopped one.** Her first shots go wide and then she finds the range. She hits about four times in ten. In simulated fights a ship nobody tends stays up for at least 50 seconds.
+
+**Water below pumps itself out once every hole is closed.** A separate bailing job would be dull for a crew of one.
+
+**Losing the ship costs time, not the evening.** The crew swim for a few seconds and wake on a new ship in the same place. The raider leaves and another comes in under a minute.
+
+**Health is kept off the player's predicted state.** Otherwise every wound would look like a correction to the smoothness meter.
+
+**Raiders sail a repainted Cutter without a hold.** Nobody can board her yet, so what cannot be seen is not built.
+
+**All sound is made in code** (`client/src/audio.ts`). No files to load or credit.
+
 **No rigging nets.** They hung across the gunners' view. Two plain stays each side sit aft of the last cannon.
 
 **Esc closes the panel but cannot hand the mouse back.** Browsers only allow that on a click or another key, so play resumes at once and the next click or key captures it.

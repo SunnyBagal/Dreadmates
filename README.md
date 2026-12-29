@@ -2,7 +2,7 @@
 
 # Dreadmates
 
-A browser pirate game where 1 to 4 friends crew one ship. This is the first prototype, at milestone 2: sea, ship, sailing, swimming and climbing back aboard, together over the network.
+A browser pirate game where 1 to 4 friends crew one ship. This is the first prototype, at milestone 3: sail a ship together, fight raiders with four cannons, patch the holes they make, and start again on a new ship if she sinks.
 
 ## Play
 
@@ -18,6 +18,8 @@ Open http://localhost:5173 and use **Copy invite link**. A friend on the same ne
 | WASD, mouse, Space | Move, look, jump or push up in the water |
 | F | Use the wheel, sail or anchor, let go, climb aboard, climb the mast |
 | W A S D at the wheel | Hold to speed up, steer, brake and reverse |
+| Mouse and click at a cannon | Aim and fire. Hold to keep firing as it loads |
+| Hold F by a hole below deck | Patch it. The pumps clear the water once she is tight |
 | Esc | Open or close settings, controls, invite and exit |
 | V | First or third person |
 | B | Calm or storm (prototype only, takes about 25 seconds to build) |
@@ -35,6 +37,6 @@ pnpm test:e2e      # real browsers, including 150 ms of delay
 
 `tools/shoot.mjs` takes screenshots (start with `DM_TEST=1 pnpm dev`). `tools/measure.mjs` measures frame rate in a visible Chrome window against a preview build on port 4173.
 
-Page options: `?test=1` exposes a test hook, `?seed=5` fixes the starting wind and waves, `?storm=1` starts in a storm, `?ship=2` sails the Brig instead of the Cutter.
+Page options: `?test=1` exposes a test hook, `?seed=5` fixes the starting wind and waves, `?storm=1` starts in a storm, `?ship=2` sails the Brig instead of the Cutter, `?foe=0` sails without raiders. Raiders turn up about 40 seconds after the anchor is raised.
 
 Read next: [game plan](docs/GAME_PLAN.md), [decisions](docs/DECISIONS.md), [assets](docs/ASSETS.md), [later](docs/LATER.md).
