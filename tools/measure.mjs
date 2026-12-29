@@ -1,8 +1,10 @@
 // Frame rate in a visible Chrome window on the real GPU, at 1920x1080 with four players in a storm,
 // three of them firing the cannons at a raider who fires back.
-// node tools/measure.mjs [seconds] [cpuSlowdown] [ship level]
+// node tools/measure.mjs [seconds] [cpuSlowdown] [ship level] [place]
+// place: sea (the default) is that fight, out in the open. home, treasure and trader walk about ashore instead.
 import { chromium } from '@playwright/test';
-const seconds = Number(process.argv[2] ?? 25), slow = Number(process.argv[3] ?? 1), ship = Number(process.argv[4] ?? 1);
+import { ISLANDS, SHIPS, berthOf } from '../shared/src/index.ts';
+const seconds = Number(process.argv[2] ?? 25), slow = Number(process.argv[3] ?? 1), ship = Number(process.argv[4] ?? 1), place = process.argv[5] ?? 'sea';
 const URL_ = process.env.URL ?? 'http://localhost:4173', PORT = process.env.PORT ?? '2567';
 const browser = await chromium.launch({ channel: 'chrome', headless: false, args: ['--window-size=1920,1200', '--window-position=0,0', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] });
 const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })).newPage();
@@ -29,7 +31,12 @@ for (let i = 0; i < 3; i++) {
   await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 60000 });
   await p.evaluate((n) => { const d = window.__dm; d.board(); d.renderer.render = () => {}; d.net().room.send('test', { station: 10 + n }); d.controls.pitch = -0.02; d.controls.yaw = n % 2 ? -1.57 : 1.57; window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }, i);
 }
-await page.evaluate(() => { const d = window.__dm, s = d.def(); d.board(); d.net().room.send('test', { sail: 1, anchor: 0, speed: 9, wheel: 0.1, pace: 1, foe: { far: 38, bearing: 1.5, heading: 0 }, place: [1.2, s.quarterdeck, s.stern + 1] }); d.controls.yaw = 0.05; d.controls.pitch = -0.08;
+const isle = ISLANDS[['home', 'treasure', 'trader'].indexOf(place)];
+if (isle) await page.evaluate(([at, land, x, z]) => { const d = window.__dm; d.board(); d.net().room.send('test', { at, land }); window.seen = { fire: 0, hit: 0 };
+  // Walk a ring round the middle, looking across the island.
+  let g = 0; setInterval(() => { const s = d.self(); g = Math.atan2(s.x - x, s.z - z); d.controls.yaw = g + Math.PI / 2 + 0.5 + Math.sin(performance.now() / 2500) * 1.2; d.controls.pitch = -0.08; }, 30);
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); }, [Object.values(berthOf(isle, SHIPS[ship - 1].beam)).concat(0), [isle.x + isle.side * 25, isle.z], isle.x, isle.z]);
+else await page.evaluate(() => { const d = window.__dm, s = d.def(); d.board(); d.net().room.send('test', { at: [0, 0, 0], sail: 1, anchor: 0, speed: 9, wheel: 0.1, pace: 1, foe: { far: 38, bearing: 1.5, heading: 0 }, place: [1.2, s.quarterdeck, s.stern + 1] }); d.controls.yaw = 0.05; d.controls.pitch = -0.08;
   // Keep the fight going: no sinking, and a new raider if one is lost.
   setInterval(() => { const n = d.net(); n.room.send('test', n.timeline.now[12] === 1 ? { flood: 0.3 } : { flood: 0.3, foe: { far: 38, bearing: 1.5, heading: 0 } }); }, 3000);
   window.seen = { fire: 0, hit: 0 }; const on = d.net().onBattle; d.net().onBattle = (k, m) => { on(k, m); if (k in window.seen) window.seen[k]++; }; });
@@ -51,5 +58,5 @@ await page.evaluate(() => { window.__dm.stats.reset(); window.seen.fire = window
 const ws0 = wsBytes;
 await page.waitForTimeout(seconds * 1000);
 const r = await page.evaluate(() => { const d = window.__dm, s = d.stats; const g = d.renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return { ...s.summary(), script: s.cpu, calls: s.calls, triangles: s.triangles, canvas: d.renderer.domElement.width + 'x' + d.renderer.domElement.height, gpu: x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '?', players: d.net().room.state.players.size, correction: d.net().correction, battle: window.seen, raider_m: Math.round(Math.hypot(d.fight().pose.x - d.pose.x, d.fight().pose.z - d.pose.z)) }; });
-console.log(JSON.stringify({ ship, slowdown: slow, seconds, ready_ms: ready, loaded_MB: +(loaded / 1e6).toFixed(2), down_KBps: +((wsBytes - ws0) / 1024 / seconds).toFixed(1), gpu_ms: gpu, ...r, before, after: await mem(), faults }, null, 1));
+console.log(JSON.stringify({ ship, place, slowdown: slow, seconds, ready_ms: ready, loaded_MB: +(loaded / 1e6).toFixed(2), down_KBps: +((wsBytes - ws0) / 1024 / seconds).toFixed(1), gpu_ms: gpu, ...r, before, after: await mem(), faults }, null, 1));
 await browser.close(); await extra.close();
