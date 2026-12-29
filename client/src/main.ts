@@ -434,7 +434,8 @@ function setMode(to: typeof mode): void {
   hint.textContent = '';
   if (to === 'paused') {
     page('settings');
-    $('resume').focus();
+    // The panel itself, so no button wears a ring until Tab is pressed.
+    pause.focus();
     const n = net?.crewSize ?? 1;
     $('pause-crew').textContent = `${def.name}, ${n === 1 ? 'sailing alone' : `crew of ${n}`}`;
   }

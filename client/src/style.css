@@ -83,6 +83,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #extras { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; font-size: 15px; } #extras[hidden] { display: none; }
 
 #pause { position: fixed; inset: 0; display: grid; place-items: center; background: #0a1c2433; }
+#pause { outline: 0; }
 #pause[hidden], #pause [hidden] { display: none; }
 /* A 12 by 10 panel, as large as the window comfortably allows. */
 .panel { container-type: size; width: min(860px, 92vw, 110vh); aspect-ratio: 12 / 10; display: grid; grid-template-columns: 33% 1fr; overflow: hidden; border-radius: 16px; background: linear-gradient(#331c11dc, #1d0f09e6); box-shadow: 0 24px 80px #0009; font-size: clamp(12px, 2.4cqh, 16px); }
