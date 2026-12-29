@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { smoothstep, windDirection } from '@dreadmates/shared';
 import { noiseTexture, rippleNormals } from './textures.ts';
+import { DEPTHS_GLSL } from './water.ts';
 
 const c = (hex: number) => new THREE.Color(hex);
 const PALETTE = {
@@ -18,6 +19,8 @@ export class Env {
     uShallow: { value: c(0) }, uCloud: { value: c(0) }, uCloudShade: { value: c(0) },
     uNoise: { value: noiseTexture() }, uRipple: { value: rippleNormals() },
     uWind: { value: new THREE.Vector2() }, uFlash: { value: 0 },
+    /** Sea level near the ship, and whether the camera is under water. */
+    uSeaY: { value: 0 }, uUnder: { value: 0 },
   };
   readonly sun = new THREE.DirectionalLight(0xffffff, 3);
   readonly fill = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
@@ -94,13 +97,17 @@ export function createSky(env: Env): THREE.Mesh {
       }`,
     fragmentShader: /* glsl */ `
       ${SKY_GLSL}
+      uniform vec3 uDeep, uShallow;
+      ${DEPTHS_GLSL}
       varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir);
         vec3 c = skyBase(d);
         float clear = 1.0 - smoothstep(0.1, 0.7, uStorm);
         float s = max(dot(d, uSunDir), 0.0);
-        if (d.y > 0.0) {
+        // Below the horizon is the deep water you see down through the surface.
+        if (d.y < 0.0) c = mix(c, depths(60.0), smoothstep(-0.004, -0.03, d.y));
+        else {
           // Two sheets of brushed cloud, lit from the sun's side.
           vec2 p = d.xz / (d.y + 0.16);
           vec2 drift = uWind * uTime * 0.0016;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ROCKS, SHIP, hullHalfWidth } from '@dreadmates/shared';
+import { ROCKS, hullHalfWidth, type ShipDef } from '@dreadmates/shared';
 import type { Env } from './env.ts';
 
 export const WAKE_SIZE = 220;
@@ -24,7 +24,10 @@ export class Wake {
   private attr: THREE.BufferAttribute;
   private origin = new THREE.Vector2(NaN, NaN);
 
-  constructor(env: Env) {
+  private def: ShipDef;
+
+  constructor(env: Env, def: ShipDef) {
+    this.def = def;
     this.targets = [0, 1].map(() => new THREE.WebGLRenderTarget(TEXELS, TEXELS, { type: THREE.HalfFloatType, format: THREE.RedFormat, depthBuffer: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter }));
     this.fade = new THREE.ShaderMaterial({
       uniforms: { uPrev: { value: null }, uShift: { value: new THREE.Vector2() }, uDt: { value: 0 }, uNoise: env.u.uNoise, uAt: { value: new THREE.Vector2() } },
@@ -73,7 +76,7 @@ export class Wake {
   }
 
   ship(x: number, z: number, heading: number, speed: number, dt: number): void {
-    const sin = Math.sin(heading), cos = Math.cos(heading), k = Math.min(1, speed / 8);
+    const sin = Math.sin(heading), cos = Math.cos(heading), k = Math.min(1, speed / 8), d = this.def, f = d.beam / 3.7, bow = d.bow - 4 * f;
     this.emit += dt * Math.min(30, speed * 3.4);
     while (this.emit > 1) {
       this.emit -= 1;
@@ -82,11 +85,11 @@ export class Wake {
         const v = out * speed;
         this.puck(x + cos * lx + sin * lz, z - sin * lx + cos * lz, cos * v + sin * speed * 0.1, -sin * v + cos * speed * 0.1, size, a, life);
       };
-      put(j * 2.4, SHIP.stern - 0.6, j * 0.12, 1.9 + Math.random(), 0.55 + k * 0.45, 0.7);
+      put(j * 2.4 * f, d.stern - 0.6, j * 0.12, (1.9 + Math.random()) * f, 0.5 + k * 0.4, 0.7 * f);
       // Bow wave: foam thrown outward on both sides, which draws the V.
       for (const s of [1, -1]) {
-        put(s * (hullHalfWidth(8.5) * 0.72 + 0.3), 8.5, s * 0.36, 1.25 + Math.random() * 0.6, 0.6 + 0.5 * k, 4.2);
-        if (Math.random() < 0.35) put(s * (hullHalfWidth(0) * 0.8 + 0.4), 5 - Math.random() * 14, s * 0.07, 0.9, 0.55 * k, 1.1);
+        put(s * (hullHalfWidth(d, bow) * 0.72 + 0.3), bow, s * 0.36, (1.25 + Math.random() * 0.6) * Math.sqrt(f), (0.6 + 0.5 * k) * Math.sqrt(f), 4.2 * f);
+        if (Math.random() < 0.35) put(s * (hullHalfWidth(d, 0) * 0.8 + 0.4), d.bow * 0.4 + Math.random() * (d.stern * 0.75 - d.bow * 0.4), s * 0.07, 0.9, 0.55 * k, 1.1);
       }
     }
   }

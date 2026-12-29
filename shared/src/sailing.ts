@@ -1,5 +1,5 @@
 import { WORLD_RADIUS, approach, clamp, lerp, wrapAngle } from './constants.ts';
-import { SHIP } from './ship.ts';
+import type { ShipDef } from './ship.ts';
 import type { Sea } from './waves.ts';
 
 export interface ShipState {
@@ -11,7 +11,6 @@ export interface Vec3 { x: number; y: number; z: number }
 
 /** Furthest the yard swings either way, in radians. */
 export const TRIM_MAX = 0.95;
-const TOP_SPEED = 10.5;
 
 /** The wind wanders slowly and freshens in a storm. Direction is where it blows TO. */
 export const windDirection = (t: number): number => 0.5 + Math.sin(t * 0.011) * 0.55 + Math.sin(t * 0.0047 + 1) * 0.5;
@@ -33,21 +32,21 @@ export const ROCKS: Rock[] = [
 ];
 
 /** Advance the ship one step. `turn` (rad/s) is the server's private memory of how fast it swings. */
-export function stepShip(s: ShipState & { turn: number }, t: number, storm: number, dt: number): void {
-  const down = s.anchor > 0.6;
+export function stepShip(def: ShipDef, s: ShipState & { turn: number }, t: number, storm: number, dt: number): void {
+  const down = s.anchor > 0.6, hd = def.handling;
   const drive = s.sail * sailEfficiency(s.heading, s.trim, t) * windStrength(storm) * (1 - s.flood * 0.6);
-  const target = down ? 0 : TOP_SPEED * drive;
-  const rate = down ? 1.1 : target > s.speed ? 0.24 : 0.14;
+  const target = down ? 0 : hd.top * drive;
+  const rate = down ? 1.1 : target > s.speed ? hd.gather : hd.coast;
   s.speed += (target - s.speed) * (1 - Math.exp(-rate * dt));
 
   // The rudder needs water moving past it, but a stopped ship can still be nudged round.
-  const bite = down ? 0.03 : lerp(0.07, 0.3, clamp(s.speed / 7, 0, 1));
+  const bite = down ? 0.03 : lerp(hd.slow, hd.fast, clamp(s.speed / 7, 0, 1));
   s.turn += (-s.wheel * bite - s.turn) * (1 - Math.exp(-0.9 * dt));
   s.heading = wrapAngle(s.heading + s.turn * dt);
   s.x += Math.sin(s.heading) * s.speed * dt;
   s.z += Math.cos(s.heading) * s.speed * dt;
 
-  for (const r of ROCKS) pushOut(s, r.x, r.z, r.r + 5);
+  for (const r of ROCKS) pushOut(s, r.x, r.z, r.r + def.beam + 1.3);
   const d = Math.hypot(s.x, s.z);
   if (d > WORLD_RADIUS) {
     s.x *= WORLD_RADIUS / d;
@@ -68,21 +67,21 @@ const PX = [-0.8, 0, 0.8], PZ = [-0.9, -0.45, 0, 0.45, 0.9];
  * Height and tilt from the waves: average the surface over the hull and fit a plane.
  * A pure function of its inputs, so every machine works out the same ship.
  */
-export function shipPose(s: { x: number; z: number; heading: number; speed: number; flood: number }, turn: number, sea: Sea, out: Pose): Pose {
+export function shipPose(d: ShipDef, s: { x: number; z: number; heading: number; speed: number; flood: number }, turn: number, sea: Sea, out: Pose): Pose {
   const sin = Math.sin(s.heading), cos = Math.cos(s.heading);
-  const hl = (SHIP.bow - SHIP.stern) / 2, mid = (SHIP.bow + SHIP.stern) / 2;
+  const hl = (d.bow - d.stern) / 2, mid = (d.bow + d.stern) / 2;
   let sum = 0, mz = 0, mx = 0, zz = 0, xx = 0;
   for (const pz of PZ) for (const px of PX) {
-    const lx = px * SHIP.beam, lz = pz * hl;
+    const lx = px * d.beam, lz = pz * hl;
     const h = sea.height(s.x + cos * lx + sin * (lz + mid), s.z - sin * lx + cos * (lz + mid));
     sum += h; mz += h * lz; mx += h * lx; zz += lz * lz; xx += lx * lx;
   }
   out.x = s.x;
   out.z = s.z;
   out.heading = s.heading;
-  out.y = sum / 15 - s.flood * 1.9;
+  out.y = sum / 15 - s.flood * (d.deck - 0.3);
   // Bow lifts a touch with speed; the ship leans out of a turn.
-  out.pitch = -Math.atan(mz / zz) * 0.85 - clamp(s.speed / TOP_SPEED, 0, 1) * 0.012;
+  out.pitch = -Math.atan(mz / zz) * 0.85 - clamp(s.speed / d.handling.top, 0, 1) * 0.012;
   out.roll = Math.atan(mx / xx) * 0.55 + turn * s.speed * 0.02;
   return out;
 }

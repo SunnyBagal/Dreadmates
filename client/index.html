@@ -21,12 +21,37 @@
   <h1>Dreadmates</h1>
   <p id="status">Getting the ship ready</p>
   <button id="board" disabled>Come aboard</button>
-  <div id="extras" hidden>
-    <button id="invite">Copy invite link</button>
-    <label>Camera sway <select id="motion"><option value="1">Full</option><option value="0.5">Gentle</option><option value="0">Steady</option></select></label>
-    <label>Mouse speed <input id="sens" type="range" min="0.3" max="2.5" step="0.1"></label>
-  </div>
+  <div id="extras" hidden><button class="invite" data-label="Copy invite link">Copy invite link</button></div>
 </main>
+<section id="pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+  <div class="panel">
+    <header><h2 id="pause-title">Dreadmates</h2><p id="pause-crew"></p></header>
+    <nav data-page="home">
+      <button id="resume" class="main">Resume</button>
+      <button data-go="settings">Settings</button>
+      <button class="invite" data-label="Invite a mate">Invite a mate</button>
+      <button data-go="controls">Controls</button>
+      <button id="exit">Exit to title</button>
+    </nav>
+    <div data-page="settings" hidden>
+      <label>Camera sway <select id="motion"><option value="1">Full</option><option value="0.5">Gentle</option><option value="0">Steady</option></select></label>
+      <label>Mouse speed <input id="sens" type="range" min="0.3" max="2.5" step="0.1"></label>
+      <button data-go="home">Back</button>
+    </div>
+    <div data-page="controls" hidden>
+      <dl>
+        <dt>W A S D</dt><dd>Move, or work what you are holding</dd>
+        <dt>Mouse</dt><dd>Look around</dd>
+        <dt>Space</dt><dd>Jump, or push up in the water</dd>
+        <dt>F</dt><dd>Use, climb, let go</dd>
+        <dt>V</dt><dd>First or third person</dd>
+        <dt>B</dt><dd>Calm or storm</dd>
+      </dl>
+      <button data-go="home">Back</button>
+    </div>
+    <p id="pause-hint" role="status"></p>
+  </div>
+</section>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

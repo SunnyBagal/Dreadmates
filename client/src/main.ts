@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
-  FRAME, MAX_CREW, PLAYER, SHIP, STATION, Sea, clamp, deckHeight, hullHalfWidth, sailEfficiency, shipPose, shipToWorld, worldToShip, wrapAngle,
-  type Pose, type Vec3,
+  FRAME, MAX_CREW, PLAYER, STATION, Sea, clamp, deckHeight, holdHalfWidth, hullHalfWidth, keelLine, overOpening, sailEfficiency, shipPose, shipToWorld, worldToShip, wrapAngle,
+  type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { Controls } from './controls.ts';
 import { Hud } from './hud.ts';
@@ -32,14 +32,20 @@ renderer.info.autoReset = false;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(74, 1, 0.08, 4000);
 const env = new Env(scene);
-const wake = new Wake(env);
-const ocean = new Ocean(env, wake);
-const ship = new ShipMesh(env);
 const spray = new Spray(env);
-const crew = Array.from({ length: MAX_CREW }, (_, i) => new CrewMesh(i));
-ship.group.matrixAutoUpdate = false;
+const crew = Array.from({ length: MAX_CREW }, (_, i) => new CrewMesh(i, env));
 const sky = createSky(env);
-scene.add(sky, ocean.mesh, ship.group, createRocks(), spray.group, ...crew.map((c) => c.group));
+scene.add(sky, createRocks(env), spray.group, ...crew.map((c) => c.group));
+/** Built once we know which ship this crew sails. */
+let def: ShipDef, wake: Wake, ocean: Ocean, ship: ShipMesh;
+function launch(d: ShipDef): void {
+  def = d;
+  wake = new Wake(env, d);
+  ocean = new Ocean(env, wake, d);
+  ship = new ShipMesh(env, d);
+  ship.group.matrixAutoUpdate = false;
+  scene.add(ocean.mesh, ship.group);
+}
 
 /** Sharp on small screens, but never more than about 3.7 million pixels. */
 const MAX_PIXELS = 3.7e6;
@@ -59,13 +65,14 @@ const stats = new Stats();
 const sea = new Sea();
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
 const rig: ShipPose = { wheel: 0, sail: 0, trim: 0, anchor: 1, fill: 0.5 };
-const view: CrewView = { frame: 0, speed: 0, forward: 1, station: 0, grounded: true, ctl: 0, pitch: 0, time: 0 };
+const view: CrewView = { frame: 0, speed: 0, forward: 1, station: 0, grounded: true, ctl: 0, pitch: 0, time: 0, y: 0 };
 
 /** What each crew member needs remembered between frames: last drawn place, and the glide after changing frame. */
 const memory = Array.from({ length: MAX_CREW }, () => ({ seen: false, frame: 0, feet: new THREE.Vector3(), glide: new THREE.Vector3() }));
 
 let net: Net | undefined;
-let playing = false;
+/** `title` drifts round the ship; `paused` keeps your own view behind the panel. */
+let mode: 'title' | 'playing' | 'paused' = 'title';
 let first = !testing || params.get('view') !== '3';
 let turn = 0, lastHeading = 0, sway = 0.5, bowWas = 0, tall = 0, under = false;
 let fixedCamera: { from: Vec3; to: Vec3; ship: boolean } | undefined;
@@ -92,7 +99,7 @@ function frame(now: number): void {
   const swing = wrapAngle(T[S.heading] - lastHeading) / dt;
   lastHeading = T[S.heading];
   turn += (clamp(swing, -0.5, 0.5) - turn) * (1 - Math.exp(-dt * 5));
-  shipPose({ x: T[S.x], z: T[S.z], heading: T[S.heading], speed: T[S.speed], flood: T[S.flood] }, turn, sea, pose);
+  shipPose(def, { x: T[S.x], z: T[S.z], heading: T[S.heading], speed: T[S.speed], flood: T[S.flood] }, turn, sea, pose);
   shipAt.set(pose.x, pose.y, pose.z);
   qShip.setFromEuler(euler.set(pose.pitch, pose.heading, pose.roll));
   ship.group.matrix.compose(shipAt, qShip, one);
@@ -103,9 +110,14 @@ function frame(now: number): void {
   placeCamera(dt);
 
   const level = sea.height(camera.position.x, camera.position.z);
-  const nowUnder = camera.position.y < level - 0.02;
+  // Below the waterline but inside the hull is the hold, which is dry.
+  worldToShip(pose, camera.position.x, camera.position.y, camera.position.z, local);
+  const inside = local.y > keelLine(def, local.z) && Math.abs(local.x) < hullHalfWidth(def, local.z);
+  const nowUnder = camera.position.y < level - 0.02 && !inside;
   if (nowUnder !== under) { under = nowUnder; $('under').style.opacity = under ? '1' : '0'; }
-  ocean.update(sea, camera.position, ship.group.matrix, storm, under);
+  env.u.uUnder.value = under ? 1 : 0;
+  env.u.uSeaY.value = sea.height(pose.x, pose.z);
+  ocean.update(sea, camera.position, ship.group.matrix, storm);
   if (under) { env.fog.color.setHex(0x0b4a56); env.fog.density = 0.05; }
   // Distant lightning, timed by the shared clock so everyone sees the same flash.
   const beat = t % 11.3;
@@ -157,12 +169,14 @@ function drawCrew(t: number, dt: number): void {
     view.ctl = mine ? n.value('ctl') : T[at + C.ctl];
     view.pitch = mine ? controls.pitch : T[at + C.pitch];
     view.time = t + i * 1.7;
+    view.y = y;
+    crew[i].soak(f === FRAME.WATER);
     // At a station the body faces the work while the head stays free.
     const face = view.station === STATION.NONE ? own : view.station === STATION.CLIMB_PORT ? -Math.PI / 2 : view.station === STATION.CLIMB_STARBOARD ? Math.PI / 2 : 0;
     qLook.setFromEuler(euler.set(0, face, 0));
     g.quaternion.copy(f === FRAME.SHIP ? qShip : qFrame.identity()).multiply(qLook);
     crew[i].animate(view, dt);
-    crew[i].mesh.visible = !(mine && first && !fixedCamera && playing);
+    crew[i].mesh.visible = !(mine && first && !fixedCamera && mode !== 'title');
   }
 }
 
@@ -179,20 +193,26 @@ function drawRig(t: number, storm: number, dt: number): void {
   wake.ship(pose.x, pose.z, pose.heading, T[S.speed], dt);
 
   // Spray when the bow drops into a wave.
-  shipToWorld(pose, 0, 0.6, 11.2, a);
+  shipToWorld(pose, 0, 0.6, def.bow - 1.3, a);
   const depth = sea.height(a.x, a.z) - a.y, rush = (depth - bowWas) / dt;
   bowWas = depth;
   const hit = clamp(rush * 0.35, 0, 1.4) * (depth > -0.4 ? 1 : 0) * clamp(0.25 + T[S.speed] * 0.12, 0, 1.4);
   if (hit > 0.12) {
     const sin = Math.sin(pose.heading), cos = Math.cos(pose.heading);
     for (const s of [1, -1]) for (let i = 0; i < hit * 7; i++) {
-      const lx = s * (hullHalfWidth(9.6) * 0.8 + Math.random() * 0.5), lz = 8.8 + Math.random() * 3, out = s * (1.5 + Math.random() * 4) * hit;
+      const lx = s * (hullHalfWidth(def, def.bow * 0.77) * 0.8 + Math.random() * 0.5), lz = def.bow * (0.7 + Math.random() * 0.24), out = s * (1.5 + Math.random() * 4) * hit;
       const x = pose.x + cos * lx + sin * lz, z = pose.z - sin * lx + cos * lz;
       spray.drop(x, sea.height(x, z) + 0.1, z, cos * out + sin * T[S.speed] * 0.5, (2.5 + Math.random() * 5) * Math.min(1.2, hit + 0.3), -sin * out + cos * T[S.speed] * 0.5, 0.6 + Math.random() * 0.9);
     }
   }
 }
 
+/** Is this point past the walls or ceiling, for a camera that starts in the hold? */
+function walled(p: Vec3): boolean {
+  const h = def.hold;
+  if (p.y > def.deck - 0.3) return !overOpening(def, p.x, p.z, -0.15);
+  return p.y < h.floor + 0.2 || p.z < h.z0 + 0.2 || p.z > h.z1 - 0.2 || Math.abs(p.x) > holdHalfWidth(def, p.z, p.y) - 0.2;
+}
 function placeCamera(dt: number): void {
   const n = net!, m = memory[n.slot], onShip = n.self.frame === FRAME.SHIP;
   worldToShip(pose, m.feet.x, m.feet.y, m.feet.z, local);
@@ -204,13 +224,13 @@ function placeCamera(dt: number): void {
     camera.lookAt(look);
     return;
   }
-  if (!playing) {
+  if (mode === 'title') {
     // Slow drift round the ship behind the menu.
-    const g = pose.heading + 2.5 + Math.sin(performance.now() * 0.00006) * 0.35, r = 27;
+    const g = pose.heading + 2.5 + Math.sin(performance.now() * 0.00006) * 0.35, long = def.bow - def.stern, r = long * 0.78 + 8;
     camera.position.set(pose.x + Math.sin(g) * r, 0, pose.z + Math.cos(g) * r);
-    camera.position.y = Math.max(5.5, sea.height(camera.position.x, camera.position.z) + 2.5);
+    camera.position.y = Math.max(2 + long * 0.14, sea.height(camera.position.x, camera.position.z) + 2.5);
     // Aim left of the ship, leaving room for the menu.
-    camera.lookAt(pose.x + Math.cos(g) * -9, pose.y + 7, pose.z + Math.sin(g) * 9);
+    camera.lookAt(pose.x + Math.cos(g) * -r / 3, pose.y + def.mast.top * 0.36, pose.z + Math.sin(g) * r / 3);
     return;
   }
   // Your feet always ride the ship. The setting decides how much of its tilt your view follows.
@@ -228,10 +248,11 @@ function placeCamera(dt: number): void {
   else {
     dir.set(0.1, 0.09, 1).applyQuaternion(camera.quaternion).normalize();
     let far = 4.4;
-    // Pull in rather than pass through the deck or cabin.
+    const below = onShip && local.y < def.deck - 0.5;
+    // Pull in rather than pass through the deck, the cabin or the side of the hold.
     for (let d = 0.4; d <= 4.4; d += 0.4) {
       worldToShip(pose, eye.x + dir.x * d, eye.y + dir.y * d, eye.z + dir.z * d, local);
-      if (Math.abs(local.x) < hullHalfWidth(local.z) && local.y > SHIP.keel && local.y < deckHeight(local.z) + 0.25) { far = Math.max(0.4, d - 0.4); break; }
+      if (below ? walled(local) : Math.abs(local.x) < hullHalfWidth(def, local.z) && local.y > def.keel && local.y < deckHeight(def, local.z) + 0.25) { far = Math.max(0.4, d - 0.4); break; }
     }
     camera.position.copy(eye).addScaledVector(dir, far);
     if (onShip || camera.position.y > 0) camera.position.y = Math.max(camera.position.y, sea.height(camera.position.x, camera.position.z) + 0.35);
@@ -242,21 +263,52 @@ function placeCamera(dt: number): void {
 
 // --- Menu, settings and start-up ---
 
-const status = $('status'), board = $<HTMLButtonElement>('board');
-function setPlaying(on: boolean): void {
-  if (on === playing) return;
-  playing = on;
+const status = $('status'), board = $<HTMLButtonElement>('board'), pause = $('pause'), hint = $('pause-hint');
+function setMode(to: typeof mode): void {
+  if (to === mode) return;
+  mode = to;
+  const on = to === 'playing';
   controls.active = on;
   if (!on) controls.release();
-  $('menu').hidden = on;
+  $('menu').hidden = to !== 'title';
   $('hud').hidden = !on;
+  pause.hidden = to !== 'paused';
+  hint.textContent = '';
+  if (to === 'paused') {
+    page('home');
+    const n = net?.crewSize ?? 1;
+    $('pause-crew').textContent = `${def.name}, ${n === 1 ? 'sailing alone' : `crew of ${n}`}`;
+  }
 }
-board.onclick = () => {
-  if (testing) return setPlaying(true);
-  // Without a captured mouse you could not look around, so wait for it.
-  Promise.resolve(canvas.requestPointerLock()).catch(() => { status.textContent = 'Your browser is not letting go of the mouse yet. Wait a second and try again.'; });
+/** The panel's pages: home, settings, controls. */
+function page(name: string): void {
+  for (const p of pause.querySelectorAll<HTMLElement>('[data-page]')) p.hidden = p.dataset.page !== name;
+  pause.querySelector<HTMLElement>(`[data-page="${name}"] button`)?.focus();
+}
+for (const b of pause.querySelectorAll<HTMLElement>('[data-go]')) b.onclick = () => page(b.dataset.go!);
+
+/** Without a captured mouse you could not look around, so play starts once we have it. */
+async function grabMouse(say: HTMLElement): Promise<void> {
+  if (testing) return setMode('playing');
+  // Browsers refuse for about a second after Esc, so keep asking for a moment.
+  for (let i = 0; i < 6; i++) {
+    try { await canvas.requestPointerLock(); return; }
+    catch { say.textContent = 'One moment'; await new Promise((r) => setTimeout(r, 350)); }
+  }
+  say.textContent = 'Your browser is still holding the mouse. Click again.';
+}
+board.onclick = () => grabMouse(status);
+$('resume').onclick = () => grabMouse(hint);
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement === canvas) setMode('playing');
+  else if (mode === 'playing') setMode('paused');
+});
+$('exit').onclick = async () => {
+  await net?.leave().catch(() => {});
+  const u = new URL(location.href);
+  u.searchParams.delete('room');
+  location.assign(u.href);
 };
-document.addEventListener('pointerlockchange', () => setPlaying(document.pointerLockElement === canvas));
 declare const __LAN__: string;
 function inviteLink(): string {
   const u = new URL(location.href);
@@ -264,11 +316,10 @@ function inviteLink(): string {
   for (const k of ['test', 'dpr', 'view', 'storm', 'seed']) u.searchParams.delete(k);
   return u.href;
 }
-$('invite').onclick = async () => {
-  const b = $('invite');
+for (const b of document.querySelectorAll<HTMLElement>('.invite')) b.onclick = async () => {
   try { await navigator.clipboard.writeText(inviteLink()); b.textContent = 'Link copied'; }
   catch { b.textContent = 'Copy the address bar instead'; }
-  setTimeout(() => { b.textContent = 'Copy invite link'; }, 2500);
+  setTimeout(() => { b.textContent = b.dataset.label!; }, 2500);
 };
 const saved = (k: string, or: string) => { try { return localStorage.getItem(`dm-${k}`) ?? or; } catch { return or; } };
 const save = (k: string, v: string) => { try { localStorage.setItem(`dm-${k}`, v); } catch { /* Private windows may refuse. */ } };
@@ -281,7 +332,10 @@ sens.oninput = () => { controls.sensitivity = Number(sens.value); save('sens', s
 let stormy = (num('storm') ?? 0) > 0.5;
 controls.onKey = (code) => {
   if (code === 'F3' || code === 'Backquote') stats.toggle();
-  if (!playing) return;
+  if (mode === 'paused' && code === 'Escape' && testing) return setMode('playing');
+  if (mode !== 'playing') return;
+  // With the mouse captured the browser takes Esc itself, and the lock change above opens the panel.
+  if (code === 'Escape') return setMode('paused');
   if (code === 'KeyV') first = !first;
   if (code === 'KeyB') { stormy = !stormy; net?.weather(stormy ? 1 : 0); }
 };
@@ -291,7 +345,7 @@ async function start(): Promise<void> {
   const began = performance.now();
   const roomId = params.get('room');
   let note = '';
-  const options = { port: num('port'), seed: num('seed'), storm: num('storm') };
+  const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship') };
   let joined: Net;
   try { joined = await Net.join({ roomId, ...options }); }
   catch (e) {
@@ -303,15 +357,16 @@ async function start(): Promise<void> {
   history.replaceState(null, '', `?${params}`);
   joined.onLost = () => {
     document.exitPointerLock?.();
-    setPlaying(false);
+    setMode('title');
     status.textContent = 'Lost the connection to the ship. Reload the page to sail again.';
     board.disabled = true;
   };
   joined.timeline.update(performance.now() / 1000, 0.001);
+  launch(joined.ship);
   net = joined;
 
   // Draw every material and effect once before play, so nothing compiles mid-voyage.
-  for (const c of crew) c.group.visible = c.mesh.visible = true;
+  for (const c of crew) { c.group.visible = c.mesh.visible = true; c.soak(c === crew[0]); }
   spray.group.children.forEach((c) => { c.visible = true; });
   env.follow(shipAt);
   await renderer.compileAsync(scene, camera);
@@ -335,10 +390,10 @@ if (testing) {
   Object.assign(window, {
     __dm: {
       ready: () => !!net && !board.disabled,
-      net: () => net, draw: () => renderer.render(scene, camera), parts: { sky, ocean: ocean.mesh, ship: ship.group }, stats, controls, renderer, sea, pose, memory,
+      net: () => net, draw: () => renderer.render(scene, camera), parts: () => ({ sky, ocean: ocean.mesh, ship: ship.group }), def: () => def, stats, controls, renderer, sea, pose, memory,
       invite: inviteLink, crew,
       loadMs: () => loadMs,
-      board: () => setPlaying(true),
+      board: () => setMode('playing'), pause: () => setMode('paused'),
       thirdPerson: (on: boolean) => { first = !on; },
       sway: (v: number) => { sway = v; },
       cam: (c: typeof fixedCamera) => { fixedCamera = c; },

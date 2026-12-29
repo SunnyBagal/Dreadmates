@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { rng } from '@dreadmates/shared';
 
 /** Repeating value noise on an n-by-n lattice. */
-function lattice(n: number, seed: number): (x: number, y: number) => number {
+export function lattice(n: number, seed: number): (x: number, y: number) => number {
   const r = rng(seed), g = Float32Array.from({ length: n * n }, () => r());
   const s = (t: number) => t * t * (3 - 2 * t);
   return (x, y) => {

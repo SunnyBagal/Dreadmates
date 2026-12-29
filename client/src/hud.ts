@@ -37,16 +37,17 @@ export class Hud {
   }
 
   update(net: Net, yaw: number, shipLocal: Vec3, fromShip: number, dt: number): void {
-    const p = net.self, now = net.timeline.now;
+    const p = net.self, now = net.timeline.now, d = net.ship;
     this.started += dt;
     if (p.frame === FRAME.WATER) {
       this.meter('', 0, 0, '');
-      if (ladderInReach(shipLocal.x, shipLocal.y, shipLocal.z)) this.say('F', 'Climb aboard');
+      if (ladderInReach(d, shipLocal.x, shipLocal.y, shipLocal.z)) this.say('F', 'Climb aboard');
       else if (fromShip > 26) this.say('F', 'Get hauled back to the ship');
       else this.say('', 'Swim to a ladder on the side of the ship');
       return;
     }
-    const s = stationById(p.station);
+    const s = stationById(d, p.station);
+    if (s?.id === STATION.CLIMB_MAST) { this.meter('', 0, 0, ''); return this.say('F', `Let go      ${s.hint}`); }
     if (s) {
       const c = net.value('ctl'), c2 = net.value('ctl2');
       if (s.id === STATION.HELM) this.meter('Wheel', 0.5, 0.5 + c / 2, Math.abs(c) < 0.04 ? 'straight' : c > 0 ? 'right' : 'left');
@@ -58,9 +59,9 @@ export class Hud {
       return;
     }
     this.meter('', 0, 0, '');
-    const near = stationInReach(p, yaw);
+    const near = stationInReach(d, p, yaw);
     if (near) {
-      for (let i = 0; i < MAX_CREW; i++) {
+      if (near.id < STATION.CLIMB_PORT) for (let i = 0; i < MAX_CREW; i++) {
         const at = S.crew + i * C.size;
         if (i !== net.slot && now[at + C.on] && now[at + C.station] === near.id) return this.say('', 'A mate has this');
       }

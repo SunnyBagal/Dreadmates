@@ -18,11 +18,27 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #menu[hidden] { display: none; }
 #menu h1 { margin: 0; font: 700 clamp(52px, 9vw, 128px)/.95 "Rockwell", "Roboto Slab", Georgia, serif; letter-spacing: -.02em; text-shadow: 0 4px 24px #0006; }
 #menu p { margin: 0; max-width: 34em; font-size: 18px; }
-#menu button, #menu select { font: inherit; color: var(--cream); background: #fff3dc22; border: 1px solid #fff3dc66; border-radius: 8px; padding: 9px 16px; cursor: pointer; }
+#menu button, #pause button, #pause select { font: inherit; color: var(--cream); background: #fff3dc22; border: 1px solid #fff3dc66; border-radius: 8px; padding: 9px 16px; cursor: pointer; }
 #menu #board { font-size: 21px; padding: 13px 28px; color: var(--ink); background: var(--sun); border-color: var(--sun); }
-#menu button:hover { filter: brightness(1.1); } #menu button:active { transform: translateY(1px); }
+#menu button:hover, #pause button:hover { filter: brightness(1.1); } #menu button:active, #pause button:active { transform: translateY(1px); }
 #menu button:disabled { opacity: .5; cursor: default; }
-#menu :focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }
-#menu option { color: #000; }
+#menu :focus-visible, #pause :focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }
+#pause option { color: #000; }
 #extras { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; font-size: 15px; } #extras[hidden] { display: none; }
-#extras label { display: flex; gap: 8px; align-items: center; }
+
+#pause { position: fixed; inset: 0; display: grid; place-items: center; background: #0a1c2433; }
+#pause[hidden], #pause [hidden] { display: none; }
+/* A 12 by 8 banner, as large as the window comfortably allows. */
+.panel { container-type: size; width: min(780px, 86vw, 126vh); aspect-ratio: 12 / 8; display: flex; flex-direction: column; padding: 30px 40px 14px; border: 1px solid #fff3dc4d; border-radius: 18px; background: #0c2731a6; box-shadow: 0 24px 80px #0007; }
+.panel header { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; }
+.panel h2 { margin: 0; font: 700 clamp(26px, 9cqh, 48px)/1 "Rockwell", "Roboto Slab", Georgia, serif; letter-spacing: -.02em; }
+.panel header p { margin: 0; opacity: .85; }
+.panel nav { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1.15fr 1fr 1fr; gap: 14px; margin-top: 22px; }
+#pause nav button { font-size: clamp(15px, 4.4cqh, 21px); text-align: left; padding: 0 1.2em; }
+#pause nav .main { grid-column: 1 / -1; color: var(--ink); background: var(--sun); border-color: var(--sun); font-size: clamp(17px, 5.4cqh, 26px); }
+.panel div[data-page] { flex: 1; display: flex; flex-direction: column; gap: 4cqh; margin-top: 6cqh; font-size: clamp(14px, 4cqh, 18px); }
+.panel div[data-page] > button { margin-top: auto; align-self: flex-start; }
+.panel label { display: grid; grid-template-columns: 9em 1fr; align-items: center; gap: 16px; }
+.panel input, .panel select { width: 100%; accent-color: var(--sun); }
+.panel dl { display: grid; grid-template-columns: 7em 1fr; gap: 1.6cqh 16px; margin: 0; } .panel dt { color: var(--sun); } .panel dd { margin: 0; }
+#pause-hint { height: 1.4em; margin: 8px 0 0; font-size: 14px; }

@@ -1,132 +1,189 @@
 import { clamp } from './constants.ts';
 
+export const STATION = { NONE: 0, HELM: 1, SAIL: 2, CAPSTAN: 3, CLIMB_PORT: 100, CLIMB_STARBOARD: 101, CLIMB_MAST: 102 } as const;
+/** Where you stand to use something, and where the thing itself is. */
+export interface Station { id: number; name: string; x: number; y: number; z: number; prop: { x: number; z: number }; hint: string }
+export interface CannonSpot { x: number; z: number; side: 1 | -1 }
 /**
- * The ship, defined once. Local space: +z is the bow, +x is port, y = 0 is the resting waterline.
- * The hull mesh, deck, stations, colliders and the sea's hull cut-out are all generated from this.
+ * Something solid. `top0`/`top1` are heights at z0 and z1, so stairs are just a sloped solid.
+ * `bot` is its underside: things standing on deck do not get in the way of someone in the hold below.
  */
-export const SHIP = {
-  stern: -12,
-  bow: 12.5,
+export interface Solid { x0: number; x1: number; z0: number; z1: number; top0: number; top1: number; bot: number }
+export interface Clutter { kind: 'barrel' | 'crate'; x: number; z: number; size: number; deck: number }
+export interface Ladder { id: number; side: 1 | -1; x: number; z: number }
+
+/** What a ship designer chooses. Everything else is worked out from it. */
+interface Plan {
+  name: string; level: number;
+  stern: number; bow: number;
   /** Where the hull is widest, and how wide (half). */
-  widest: -2,
-  beam: 3.7,
-  sternTaper: 0.24,
-  keel: -2.1,
-  deck: 2.2,
-  quarterdeck: 4.2,
+  widest: number; beam: number; sternTaper: number;
+  keel: number; deck: number; quarterdeck: number;
   /** Front edge of the raised quarterdeck. */
-  quarterZ: -5.6,
-  forecastle: 2.6,
-  forecastleZ: 7,
-  rail: 0.92,
-  mast: { x: 0, z: 1.4, r: 0.34, top: 19 },
-  stairs: { x0: 1.25, x1: 2.45, z0: -5.6, z1: -3.2 },
-  hatch: { x: 0, z: 4.6, w: 2.1, l: 2.3, h: 0.22 },
-  ladderZ: 0.4,
-} as const;
+  quarterZ: number;
+  forecastle: number; forecastleZ: number;
+  rail: number;
+  /** The rail climbs between these, so you cannot stroll overboard from the upper steps. */
+  railSlope: { z0: number; z1: number };
+  mast: { x: number; z: number; r: number; top: number };
+  /** Height of the yard, how far the sail drops, and half the yard's length. */
+  sail: { yard: number; drop: number; half: number };
+  nest: { y: number; r: number; rail: number };
+  stairs: { z0: number; z1: number; x: [number, number][] };
+  /** Railings along the front of the quarterdeck. */
+  frontRails: [number, number][];
+  /** The space below deck, and the opening whose stairs lead down to it (low end at z0, high end at z1). */
+  hold: { z0: number; z1: number; floor: number; open: { x: number; z0: number; z1: number } };
+  helmZ: number; capstanZ: number; ladderZ: number;
+  /** Size of cannons and other fittings against the brig's. */
+  fit: number;
+  cannonZ: number[];
+  clutter: Clutter[];
+  spawns: { x: number; z: number }[];
+  /** Top speed, how fast it gathers and loses way, and rudder bite when slow and fast. */
+  handling: { top: number; gather: number; coast: number; slow: number; fast: number };
+  paint: { hull: number; band: number; inside: number; trim: number };
+}
+export interface ShipDef extends Plan { stations: Station[]; cannons: CannonSpot[]; solids: Solid[]; ladders: Ladder[] }
 
 /** Half width of the hull at deck level. */
-export function hullHalfWidth(z: number): number {
-  const s = SHIP;
-  if (z <= s.stern || z >= s.bow) return 0;
-  if (z > s.widest) {
-    const t = (z - s.widest) / (s.bow - s.widest);
-    return s.beam * Math.pow(1 - Math.pow(t, 2.5), 0.82);
+export function hullHalfWidth(d: Plan, z: number): number {
+  if (z <= d.stern || z >= d.bow) return 0;
+  if (z > d.widest) {
+    const t = (z - d.widest) / (d.bow - d.widest);
+    return d.beam * Math.pow(1 - Math.pow(t, 2.5), 0.82);
   }
-  const t = (s.widest - z) / (s.widest - s.stern);
-  return s.beam * (1 - s.sternTaper * t * t);
+  const t = (d.widest - z) / (d.widest - d.stern);
+  return d.beam * (1 - d.sternTaper * t * t);
 }
-export const hullHalfWidthGLSL = /* glsl */ `
-float hullHalfWidth(float z) {
-  if (z <= ${SHIP.stern.toFixed(1)} || z >= ${SHIP.bow.toFixed(1)}) return 0.0;
-  if (z > ${SHIP.widest.toFixed(1)}) {
-    float t = (z - (${SHIP.widest.toFixed(1)})) / ${(SHIP.bow - SHIP.widest).toFixed(2)};
-    return ${SHIP.beam.toFixed(3)} * pow(max(0.0, 1.0 - pow(t, 2.5)), 0.82);
-  }
-  float t = (${SHIP.widest.toFixed(1)} - z) / ${(SHIP.widest - SHIP.stern).toFixed(2)};
-  return ${SHIP.beam.toFixed(3)} * (1.0 - ${SHIP.sternTaper.toFixed(3)} * t * t);
-}`;
-
-export const deckHeight = (z: number): number =>
-  z < SHIP.quarterZ ? SHIP.quarterdeck : z > SHIP.forecastleZ ? SHIP.forecastle : SHIP.deck;
-/** Top of the rail. It climbs beside the stairs, so you cannot stroll overboard from the upper steps. */
-export function railTop(z: number): number {
-  const { z0, z1 } = SHIP.stairs;
-  if (z > z0 && z < z1) return SHIP.quarterdeck + SHIP.rail + (SHIP.deck - SHIP.quarterdeck) * ((z - z0) / (z1 - z0));
-  return deckHeight(z) + SHIP.rail;
+export const deckHeight = (d: Plan, z: number): number =>
+  z < d.quarterZ ? d.quarterdeck : z > d.forecastleZ ? d.forecastle : d.deck;
+/** Top of the rail. */
+export function railTop(d: Plan, z: number): number {
+  const { z0, z1 } = d.railSlope;
+  if (z > z0 && z < z1) return d.quarterdeck + d.rail + (d.deck - d.quarterdeck) * ((z - z0) / (z1 - z0));
+  return deckHeight(d, z) + d.rail;
 }
-
 /** Bottom edge of the hull. It sweeps up into the stem at the bow. */
-export const keelLine = (z: number): number => {
-  const t = clamp((z - SHIP.widest) / (SHIP.bow - SHIP.widest), 0, 1);
-  return SHIP.keel + (SHIP.deck + 0.9 - SHIP.keel) * Math.pow(t, 6);
-};
+export const keelLine = (d: Plan, z: number): number =>
+  d.keel + (d.deck + d.rail - d.keel) * Math.pow(clamp((z - d.widest) / (d.bow - d.widest), 0, 1), 6);
 /** Fraction of full width at height fraction v (0 keel, 1 rail). */
 export const hullProfile = (v: number): number => Math.pow(clamp(v, 0, 1), 0.28);
+/** Half width of the inside of the hold at a height. */
+export const holdHalfWidth = (d: Plan, z: number, y: number): number => {
+  const k = keelLine(d, z);
+  return Math.max(0, hullHalfWidth(d, z) * hullProfile((y - k) / (d.deck + d.rail - k)) - 0.14);
+};
+/** True over the opening in the deck. */
+export const overOpening = (d: Plan, x: number, z: number, pad = 0): boolean =>
+  Math.abs(x) < d.hold.open.x + pad && z > d.hold.open.z0 - pad && z < d.hold.open.z1 + pad;
+
 /** Half width of the hull at any height, for cutting the sea out of the inside of the ship. */
-export const hullSectionGLSL = /* glsl */ `
+export const hullSectionGLSL = (d: Plan): string => /* glsl */ `
+float hullHalfWidth(float z) {
+  if (z <= ${d.stern.toFixed(2)} || z >= ${d.bow.toFixed(2)}) return 0.0;
+  if (z > ${d.widest.toFixed(2)}) {
+    float t = (z - (${d.widest.toFixed(2)})) / ${(d.bow - d.widest).toFixed(2)};
+    return ${d.beam.toFixed(3)} * pow(max(0.0, 1.0 - pow(t, 2.5)), 0.82);
+  }
+  float t = (${d.widest.toFixed(2)} - z) / ${(d.widest - d.stern).toFixed(2)};
+  return ${d.beam.toFixed(3)} * (1.0 - ${d.sternTaper.toFixed(3)} * t * t);
+}
 float hullSection(float z, float y) {
-  float t = clamp((z - (${SHIP.widest.toFixed(1)})) / ${(SHIP.bow - SHIP.widest).toFixed(2)}, 0.0, 1.0);
-  float k = ${SHIP.keel.toFixed(2)} + ${(SHIP.deck + 0.9 - SHIP.keel).toFixed(2)} * pow(t, 6.0);
-  float v = clamp((y - k) / (${(SHIP.deck + SHIP.rail).toFixed(2)} - k), 0.0, 1.0);
+  float t = clamp((z - (${d.widest.toFixed(2)})) / ${(d.bow - d.widest).toFixed(2)}, 0.0, 1.0);
+  float k = ${d.keel.toFixed(2)} + ${(d.deck + d.rail - d.keel).toFixed(2)} * pow(t, 6.0);
+  float v = clamp((y - k) / (${(d.deck + d.rail).toFixed(2)} - k), 0.0, 1.0);
   return hullHalfWidth(z) * pow(v, 0.28);
 }`;
 
-export const STATION = { NONE: 0, HELM: 1, SAIL: 2, CAPSTAN: 3, CLIMB_PORT: 100, CLIMB_STARBOARD: 101 } as const;
-export interface Station { id: number; name: string; x: number; y: number; z: number; prop: { x: number; z: number }; hint: string }
-/** Where you stand to use something, and where the thing itself is. */
-export const STATIONS: Station[] = [
-  { id: STATION.HELM, name: 'Take the wheel', x: 0, y: SHIP.quarterdeck, z: -8.95, prop: { x: 0, z: -7.7 }, hint: 'A D  turn the wheel' },
-  { id: STATION.SAIL, name: 'Work the sail', x: 0, y: SHIP.deck, z: 0, prop: { x: 0, z: 0.75 }, hint: 'W S  more or less sail     A D  swing it to the wind' },
-  { id: STATION.CAPSTAN, name: 'Work the anchor', x: 0, y: SHIP.forecastle, z: 7.7, prop: { x: 0, z: 8.7 }, hint: 'W  haul it up     S  let it go' },
-];
-export const stationById = (id: number): Station | undefined => STATIONS.find((s) => s.id === id);
+const box = (x: number, z: number, w: number, l: number, top: number, bot: number): Solid =>
+  ({ x0: x - w / 2, x1: x + w / 2, z0: z - l / 2, z1: z + l / 2, top0: top, top1: top, bot });
 
-export interface CannonSpot { x: number; z: number; side: 1 | -1 }
-export const CANNONS: CannonSpot[] = [
-  { x: 2.35, z: 2.6, side: 1 }, { x: -2.35, z: 2.6, side: -1 },
-  { x: 2.45, z: -1.9, side: 1 }, { x: -2.45, z: -1.9, side: -1 },
-];
+function design(p: Plan): ShipDef {
+  const { deck, quarterdeck, mast, hold, fit } = p, o = hold.open, foreY = deckHeight(p, p.capstanZ);
+  const stations: Station[] = [
+    { id: STATION.HELM, name: 'Take the wheel', x: 0, y: quarterdeck, z: p.helmZ - 1.25, prop: { x: 0, z: p.helmZ }, hint: 'A D  turn the wheel' },
+    { id: STATION.SAIL, name: 'Work the sail', x: 0.95, y: deck, z: mast.z - 1.35, prop: { x: 0.95, z: mast.z - 0.6 }, hint: 'W S  more or less sail     A D  swing it to the wind' },
+    { id: STATION.CAPSTAN, name: 'Work the anchor', x: 0, y: foreY, z: p.capstanZ - 1, prop: { x: 0, z: p.capstanZ }, hint: 'W  haul it up     S  let it go' },
+    { id: STATION.CLIMB_MAST, name: "Climb to the crow's nest", x: 0, y: deck, z: mast.z - mast.r - 0.36, prop: { x: 0, z: mast.z - mast.r }, hint: 'W S  climb up and down' },
+    { id: STATION.CLIMB_MAST, name: 'Climb down', x: 0, y: p.nest.y, z: mast.z - mast.r - 0.36, prop: { x: 0, z: mast.z - mast.r }, hint: 'W S  climb up and down' },
+  ];
+  // Run out: the carriage sits against the ship's side, so the muzzle clears the port.
+  const cannons = p.cannonZ.flatMap((z) => ([1, -1] as const).map((side): CannonSpot => ({ x: side * (hullHalfWidth(p, z) - 0.24 - 0.62 * fit), z, side })));
+  const solids: Solid[] = [
+    { x0: -9, x1: 9, z0: p.stern - 1, z1: p.quarterZ, top0: quarterdeck, top1: quarterdeck, bot: deck - 0.1 },
+    ...p.stairs.x.map(([x0, x1]): Solid => ({ x0, x1, z0: p.stairs.z0, z1: p.stairs.z1, top0: quarterdeck, top1: deck, bot: deck - 0.1 })),
+    ...p.frontRails.map(([x0, x1]): Solid => ({ x0, x1, z0: p.quarterZ, z1: p.quarterZ + 0.12, top0: quarterdeck + p.rail, top1: quarterdeck + p.rail, bot: deck - 0.1 })),
+    // Stairs down to the hold, with a boarded side on each edge.
+    { x0: -o.x, x1: o.x, z0: o.z0, z1: o.z1, top0: hold.floor, top1: deck, bot: -9 },
+    ...[1, -1].map((s) => box(s * (o.x + 0.04), (o.z0 + o.z1) / 2, 0.08, o.z1 - o.z0, deck - 0.05, -9)),
+    box(0, p.helmZ, 0.9, 0.35, quarterdeck + 1.1, deck),
+    box(0, p.capstanZ, 0.9 * fit, 0.9 * fit, foreY + 1.1, deck),
+    box(mast.x, mast.z, mast.r * 2, mast.r * 2, p.nest.y - 0.2, -9),
+    box(mast.x, mast.z, 0.26, 0.26, 99, p.nest.y - 0.2),
+    ...cannons.map((c) => box(c.x, c.z, 1.24 * fit, 0.8 * fit, deck + 0.85 * fit, deck - 0.05)),
+    ...p.clutter.map((c) => { const w = c.size * (c.kind === 'crate' ? 1 : 1.7); return box(c.x, c.z, w, w, c.deck + c.size * (c.kind === 'crate' ? 1 : 2.4), c.deck); }),
+  ];
+  if (p.forecastleZ < p.bow) solids.push({ x0: -9, x1: 9, z0: p.forecastleZ, z1: p.bow + 1, top0: p.forecastle, top1: p.forecastle, bot: deck - 0.1 });
+  const lx = hullHalfWidth(p, p.ladderZ) + 0.35;
+  return {
+    ...p, stations, cannons, solids,
+    ladders: [{ id: STATION.CLIMB_PORT, side: 1, x: lx, z: p.ladderZ }, { id: STATION.CLIMB_STARBOARD, side: -1, x: -lx, z: p.ladderZ }],
+  };
+}
 
-/** Solid things on deck. `top0`/`top1` are heights at z0 and z1, so stairs are just a sloped solid. */
-export interface Solid { x0: number; x1: number; z0: number; z1: number; top0: number; top1: number }
-const box = (x: number, z: number, w: number, l: number, top: number): Solid =>
-  ({ x0: x - w / 2, x1: x + w / 2, z0: z - l / 2, z1: z + l / 2, top0: top, top1: top });
+/**
+ * The ships, each defined once. Local space: +z is the bow, +x is port, y = 0 is the resting waterline.
+ * Hull mesh, decks, stations, colliders and the sea's hull cut-out are all generated from these.
+ */
+export const CUTTER = design({
+  name: 'Cutter', level: 1,
+  stern: -7, bow: 7.5, widest: -1, beam: 2.45, sternTaper: 0.2,
+  keel: -1.6, deck: 1.5, quarterdeck: 2.3, quarterZ: -3.7, forecastle: 1.5, forecastleZ: 7.5,
+  rail: 0.78, railSlope: { z0: -3.7, z1: -1.9 },
+  mast: { x: 0, z: 0.2, r: 0.24, top: 12.9 }, sail: { yard: 9.7, drop: 5, half: 3.3 }, nest: { y: 10.5, r: 1.1, rail: 0.85 },
+  stairs: { z0: -3.7, z1: -2.8, x: [[-0.6, 0.6]] }, frontRails: [[0.6, 2.4], [-2.4, -0.6]],
+  hold: { z0: -3.6, z1: 4, floor: -0.45, open: { x: 0.55, z0: 1.5, z1: 3.5 } },
+  helmZ: -4.7, capstanZ: 5.3, ladderZ: -0.65, fit: 0.72, cannonZ: [-2, 0.85],
+  clutter: [
+    { kind: 'crate', x: 1.15, z: 4.2, size: 0.5, deck: 1.5 },
+    { kind: 'barrel', x: -1.45, z: -6.1, size: 0.28, deck: 2.3 },
+    // Below deck.
+    { kind: 'barrel', x: 1.15, z: -3.1, size: 0.34, deck: -0.45 }, { kind: 'barrel', x: 1.25, z: -2.3, size: 0.34, deck: -0.45 },
+    { kind: 'crate', x: -1.15, z: -3.05, size: 0.75, deck: -0.45 }, { kind: 'crate', x: -1.3, z: -2.2, size: 0.55, deck: -0.45 },
+    { kind: 'barrel', x: -1.2, z: 2.6, size: 0.32, deck: -0.45 }, { kind: 'crate', x: 1.2, z: 2.6, size: 0.6, deck: -0.45 },
+  ],
+  spawns: [{ x: 0, z: -2.2 }, { x: -0.75, z: -1 }, { x: 0.75, z: -1.9 }, { x: -0.8, z: 0.8 }],
+  handling: { top: 10.5, gather: 0.34, coast: 0.2, slow: 0.1, fast: 0.42 },
+  paint: { hull: 0xb87843, band: 0x24566e, inside: 0xc49a68, trim: 0xe9d3a4 },
+});
 
-export interface Clutter { kind: 'barrel' | 'crate'; x: number; z: number; size: number; deck: number }
-export const CLUTTER: Clutter[] = [
-  { kind: 'barrel', x: 0.55, z: -5.05, size: 0.4, deck: SHIP.deck },
-  { kind: 'barrel', x: -0.42, z: -5.1, size: 0.4, deck: SHIP.deck },
-  { kind: 'crate', x: 1.75, z: 6.2, size: 0.8, deck: SHIP.deck },
-  { kind: 'barrel', x: -1.8, z: 6.25, size: 0.42, deck: SHIP.deck },
-  { kind: 'crate', x: 1.9, z: -10.9, size: 0.7, deck: SHIP.quarterdeck },
-];
+/** The first ship built, kept as the crew's second one. */
+export const BRIG = design({
+  name: 'Brig', level: 2,
+  stern: -12, bow: 12.5, widest: -2, beam: 3.7, sternTaper: 0.24,
+  keel: -2.1, deck: 2.2, quarterdeck: 4.2, quarterZ: -5.6, forecastle: 2.6, forecastleZ: 7,
+  rail: 0.92, railSlope: { z0: -5.6, z1: -3.2 },
+  mast: { x: 0, z: 1.4, r: 0.34, top: 20.6 }, sail: { yard: 16.4, drop: 8.6, half: 5.3 }, nest: { y: 17.3, r: 1.3, rail: 0.9 },
+  stairs: { z0: -5.6, z1: -3.2, x: [[1.25, 2.45], [-2.45, -1.25]] }, frontRails: [[-1.25, 1.25]],
+  hold: { z0: -5.4, z1: 6.6, floor: 0, open: { x: 0.65, z0: 3.3, z1: 5.6 } },
+  helmZ: -7.7, capstanZ: 8.7, ladderZ: 0.4, fit: 1, cannonZ: [-1.9, 2.5],
+  clutter: [
+    { kind: 'barrel', x: 0.55, z: -5.05, size: 0.4, deck: 2.2 }, { kind: 'barrel', x: -0.42, z: -5.1, size: 0.4, deck: 2.2 },
+    { kind: 'crate', x: 1.75, z: 6.2, size: 0.8, deck: 2.2 }, { kind: 'barrel', x: -1.8, z: 6.25, size: 0.42, deck: 2.2 },
+    { kind: 'crate', x: 1.9, z: -10.9, size: 0.7, deck: 4.2 },
+    // Below deck.
+    { kind: 'barrel', x: 2.2, z: -4.7, size: 0.4, deck: 0 }, { kind: 'barrel', x: 2.3, z: -3.7, size: 0.4, deck: 0 }, { kind: 'barrel', x: 1.3, z: -4.8, size: 0.4, deck: 0 },
+    { kind: 'crate', x: -2.1, z: -4.6, size: 1, deck: 0 }, { kind: 'crate', x: -2.3, z: -3.4, size: 0.8, deck: 0 },
+    { kind: 'crate', x: 2.3, z: 1.6, size: 0.9, deck: 0 }, { kind: 'barrel', x: -2.3, z: 2, size: 0.4, deck: 0 }, { kind: 'barrel', x: -2.3, z: 3, size: 0.4, deck: 0 },
+  ],
+  spawns: [{ x: 0.9, z: -1.6 }, { x: -0.9, z: -1.6 }, { x: 1.6, z: 0.7 }, { x: -1.5, z: 0.6 }],
+  handling: { top: 10.5, gather: 0.24, coast: 0.14, slow: 0.07, fast: 0.3 },
+  paint: { hull: 0xa9693a, band: 0x1f6f73, inside: 0x9a3a2c, trim: 0xe0a43a },
+});
 
-const st = SHIP.stairs;
-export const SOLIDS: Solid[] = [
-  { x0: -9, x1: 9, z0: SHIP.stern - 1, z1: SHIP.quarterZ, top0: SHIP.quarterdeck, top1: SHIP.quarterdeck },
-  { x0: -9, x1: 9, z0: SHIP.forecastleZ, z1: SHIP.bow + 1, top0: SHIP.forecastle, top1: SHIP.forecastle },
-  { x0: st.x0, x1: st.x1, z0: st.z0, z1: st.z1, top0: SHIP.quarterdeck, top1: SHIP.deck },
-  { x0: -st.x1, x1: -st.x0, z0: st.z0, z1: st.z1, top0: SHIP.quarterdeck, top1: SHIP.deck },
-  // Railing along the front of the quarterdeck, between the stairs.
-  { x0: -st.x0, x1: st.x0, z0: SHIP.quarterZ, z1: SHIP.quarterZ + 0.12, top0: SHIP.quarterdeck + SHIP.rail, top1: SHIP.quarterdeck + SHIP.rail },
-  box(SHIP.hatch.x, SHIP.hatch.z, SHIP.hatch.w, SHIP.hatch.l, SHIP.deck + SHIP.hatch.h),
-  box(0, -7.7, 0.9, 0.35, SHIP.quarterdeck + 1.1), // wheel
-  box(0, 8.7, 0.9, 0.9, SHIP.forecastle + 1.1), // capstan
-  box(SHIP.mast.x, SHIP.mast.z, SHIP.mast.r * 2, SHIP.mast.r * 2, 99),
-  ...CANNONS.map((c) => box(c.x, c.z, 1.5, 0.8, SHIP.deck + 0.85)),
-  ...CLUTTER.map((c) => box(c.x, c.z, c.size * (c.kind === 'crate' ? 1 : 1.7), c.size * (c.kind === 'crate' ? 1 : 1.7), c.deck + c.size * (c.kind === 'crate' ? 1 : 2.4))),
-];
+export const SHIPS: ShipDef[] = [CUTTER, BRIG];
+export const shipOfLevel = (level: number): ShipDef => SHIPS.find((s) => s.level === level) ?? CUTTER;
+export const stationById = (d: ShipDef, id: number): Station | undefined => d.stations.find((s) => s.id === id);
 export const solidTop = (s: Solid, z: number): number =>
   s.top0 + (s.top1 - s.top0) * clamp((z - s.z0) / (s.z1 - s.z0), 0, 1);
-
-/** Ladders on both sides. Stand point is in the water beside the hull. */
-export const LADDERS = [
-  { id: STATION.CLIMB_PORT, side: 1, x: hullHalfWidth(SHIP.ladderZ) + 0.35, z: SHIP.ladderZ },
-  { id: STATION.CLIMB_STARBOARD, side: -1, x: -hullHalfWidth(SHIP.ladderZ) - 0.35, z: SHIP.ladderZ },
-];
-
-/** Where the crew appear, by join order. */
-export const SPAWNS = [
-  { x: 0.9, z: -1.6 }, { x: -0.9, z: -1.6 }, { x: 1.5, z: 0.6 }, { x: -1.5, z: 0.6 },
-];

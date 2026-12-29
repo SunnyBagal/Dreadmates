@@ -4,24 +4,39 @@ import { mkdirSync } from 'node:fs';
 const OUT = new URL('../.shots/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 const ship = (from, to) => ({ ship: true, from: { x: from[0], y: from[1], z: from[2] }, to: { x: to[0], y: to[1], z: to[2] } });
+// Cameras are placed for the cutter. Shots starting with "brig" sail the second ship.
 const SHOTS = {
   menu: { storm: 0 },
-  side: { storm: 0, sail: 1, wait: 5000, cam: ship([-24, 5, 14], [0, 5, 0]) },
-  stern: { storm: 0, sail: 1, wait: 5000, cam: ship([13, 7, -30], [0, 5, 4]) },
-  above: { storm: 0, sail: 1, wait: 5000, cam: ship([22, 40, -42], [0, 0, -12]) },
-  deck: { storm: 0, sail: 0.8, wait: 5000, cam: ship([-1.6, 6.2, -10.4], [0.4, 3.2, 6]) },
-  bow: { storm: 0, sail: 1, wait: 5000, cam: ship([1.4, 4.6, 9.8], [-0.4, 3.6, -6]) },
-  cannon: { storm: 0, wait: 1500, cam: ship([0.2, 4.4, -0.6], [2.7, 2.8, 2.8]) },
+  side: { storm: 0, sail: 1, wait: 5000, cam: ship([-15, 4, 9], [0, 3.4, 0]) },
+  stern: { storm: 0, sail: 1, wait: 5000, cam: ship([7, 4.5, -17], [0, 3, 2]) },
+  above: { storm: 0, sail: 1, wait: 5000, cam: ship([10, 22, -20], [0, 0, -4]) },
+  deck: { storm: 0, wait: 2000, cam: ship([-1, 4.4, -6.2], [0.1, 1.6, 2.5]) },
+  bow: { storm: 0, wait: 2000, cam: ship([0.5, 3.4, 6.4], [0, 1.6, -2]) },
+  cannon: { storm: 0, wait: 1500, cam: ship([-0.5, 3.1, -0.6], [2.1, 1.8, 0.9]) },
+  broadside: { storm: 0, wait: 1500, cam: ship([6, 2.6, 3.5], [1.8, 1.5, -0.6]) },
   helm: { storm: 0, sail: 1, wait: 4000, station: 1 },
-  crew: { storm: 0, wait: 1500, crew: 3, cam: ship([0.2, 4.1, -4.6], [0, 3.1, 0.2]) },
-  storm: { storm: 1, sail: 0.7, wait: 5000, cam: ship([-27, 7, 13], [0, 5, 0]) },
+  hold: { storm: 0, wait: 1500, cam: ship([0.1, 1.05, 1.1], [-0.1, 0.4, -3.4]) },
+  holdstairs: { storm: 0, wait: 1500, cam: ship([-0.4, 1.0, -3], [0.1, 0.5, 2.4]) },
+  hatch: { storm: 0, wait: 1500, cam: ship([-1.2, 3.6, 5.3], [0, 0.6, 1.8]) },
+  nest: { storm: 0, sail: 1, wait: 3000, place: [0, 10.5, 0.85], yaw: 0.5, pitch: -0.25 },
+  nestup: { storm: 0, wait: 2000, cam: ship([-1.6, 3, -3.6], [0, 9.5, 0.2]) },
+  water: { storm: 0, wait: 2500, swim: true, cam: ship([9.5, 4, 3], [2.4, -1, 0]) },
+  rock: { storm: 0, wait: 2000, cam: { ship: false, from: { x: 62, y: 9, z: 150 }, to: { x: 100, y: 9, z: 196 } } },
+  reef: { storm: 0, wait: 2000, cam: { ship: false, from: { x: 74, y: 9, z: 166 }, to: { x: 88, y: -3, z: 180 } } },
+  crew: { storm: 0, wait: 1500, crew: 3, cam: ship([0.4, 3.6, -4.6], [0, 2.3, 0.2]) },
+  storm: { storm: 1, sail: 0.7, wait: 5000, cam: ship([-17, 5, 8], [0, 4, 0]) },
   stormhelm: { storm: 1, sail: 0.7, wait: 5000, station: 1 },
-  stormdeck: { storm: 1, sail: 0.7, wait: 4000, cam: ship([1.6, 6, -9.8], [-0.4, 3.4, 6]) },
   third: { storm: 0, sail: 1, wait: 4000, station: 1, third: true },
   swim: { storm: 0, wait: 2500, swim: true },
+  pause: { storm: 0, wait: 1500, pause: true },
+  brigside: { level: 2, storm: 0, sail: 1, wait: 5000, cam: ship([-24, 5, 14], [0, 5, 0]) },
+  brigstern: { level: 2, storm: 0, sail: 1, wait: 5000, cam: ship([13, 7, -30], [0, 5, 4]) },
+  brigdeck: { level: 2, storm: 0, wait: 2000, cam: ship([-1.6, 6.2, -10.4], [0.4, 3.2, 6]) },
+  brighold: { level: 2, storm: 0, wait: 2000, cam: ship([0.1, 1.6, 2.9], [-0.1, 0.8, -5]) },
+  brigcannon: { level: 2, storm: 0, wait: 1500, cam: ship([0.2, 4.4, -0.6], [2.9, 2.8, 2.6]) },
 };
 const want = process.argv.slice(2);
-const base = process.env.URL ?? 'http://localhost:5173';
+const base = process.env.URL ?? 'http://localhost:5173', port = process.env.PORT ?? '2567';
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const bad = [];
 async function one(name) {
@@ -33,20 +48,22 @@ async function one(name) {
     p.on('console', (m) => { if (['error', 'warning'].includes(m.type())) bad.push(`${name}: ${m.text().slice(0, 600)}`); });
     p.on('pageerror', (e) => bad.push(`${name}: ${e.message}`));
     p.on('requestfailed', (r) => bad.push(`${name}: ${r.url()}`));
-    await p.goto(`${base}/?test=1&dpr=1&${q}`);
+    await p.goto(`${base}/?test=1&dpr=1&port=${port}&${q}`);
     await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 });
     pages.push(p);
     return p;
   };
-  const p = await open(`seed=7&storm=${s.storm}`);
+  const p = await open(`seed=7&storm=${s.storm}&ship=${s.level ?? 1}`);
   const room = new URL(p.url()).searchParams.get('room');
   for (let i = 0; i < (s.crew ?? 0); i++) await open(`room=${room}`);
   if (name !== 'menu') await p.evaluate(() => { window.__dm.board(); window.__dm.stats.toggle(); });
   if (s.sail !== undefined || s.station) await p.evaluate(([sail, station]) => window.__dm.net().room.send('test', { sail, anchor: 0, trim: 0.25, speed: sail ? 7 : 0, station }), [s.sail ?? 0, s.station ?? 0]);
+  if (s.place) await p.evaluate(([place, yaw, pitch]) => { const d = window.__dm; d.net().room.send('test', { place }); d.controls.yaw = yaw; d.controls.pitch = pitch; }, [s.place, s.yaw, s.pitch]);
   if (s.swim) await p.evaluate(() => window.__dm.net().room.send('test', { swim: true }));
   if (s.third) await p.evaluate(() => { window.__dm.thirdPerson(true); window.__dm.controls.yaw = 0.35; window.__dm.controls.pitch = -0.12; });
   if (s.cam) await p.evaluate((c) => window.__dm.cam(c), s.cam);
   await p.waitForTimeout(s.wait ?? 1000);
+  if (s.pause) await p.evaluate(() => window.__dm.pause());
   await p.screenshot({ path: `${OUT}${name}.png` });
   const info = await p.evaluate(() => { const d = window.__dm; return `calls ${d.stats.calls} tris ${d.stats.triangles} load ${Math.round(d.loadMs())} ms speed ${d.net().timeline.now[5].toFixed(1)} err ${d.renderer.getContext().getError()}`; });
   console.log(name, info);

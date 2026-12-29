@@ -32,8 +32,8 @@ test('two friends join by link and sail the ship together', async ({ browser }) 
     [...c.group.quaternion.toArray(), ...c.group.position.toArray(), ...c.rot].every(Number.isFinite)))).toEqual([true, true]);
 
   // Friend B walks to the capstan and hauls the anchor. Friend A walks to the mast and drops the sail.
-  await send(b, { place: [0, 2.6, 7.4] }); await face(b, 0);
-  await send(a, { place: [0, 2.2, -0.4] }); await face(a, 0);
+  await send(b, { place: [0, 1.5, 4.2] }); await face(b, 0);
+  await send(a, { place: [0.95, 1.5, -1.2] }); await face(a, 0);
   await expect(b.locator('#prompt')).toContainText('Work the anchor');
   await expect(a.locator('#prompt')).toContainText('Work the sail');
   await b.keyboard.press('f'); await a.keyboard.press('f');
@@ -46,7 +46,7 @@ test('two friends join by link and sail the ship together', async ({ browser }) 
   await expect.poll(async () => (await ship(b)).speed, { timeout: 15000 }).toBeGreaterThan(3);
 
   // Only one pair of hands at a time.
-  await send(b, { place: [0, 2.2, -0.4] }); await face(b, 0);
+  await send(b, { place: [0.95, 1.5, -1.2] }); await face(b, 0);
   await expect(b.locator('#prompt')).toContainText('A mate has this');
   await a.keyboard.press('f');
   await expect.poll(async () => (await self(a)).station).toBe(0);
@@ -56,8 +56,8 @@ test('two friends join by link and sail the ship together', async ({ browser }) 
 test('fall overboard, swim, and climb back aboard with 150 ms of delay', async ({ browser }) => {
   const faults: string[] = [];
   const p = await open(browser, 'seed=5&port=2569', faults);
-  await send(p, { place: [2.3, 2.2, 0.4] }); await face(p, Math.PI / 2);
-  await expect.poll(async () => (await self(p)).x).toBeGreaterThan(2);
+  await send(p, { place: [1.5, 1.5, -0.6] }); await face(p, Math.PI / 2);
+  await expect.poll(async () => (await self(p)).x).toBeGreaterThan(1.4);
   await p.keyboard.down('w'); await p.keyboard.down('Space');
   await expect.poll(async () => (await self(p)).frame, { timeout: 8000 }).toBe(1000);
   await p.keyboard.up('Space'); await p.keyboard.up('w');
@@ -68,7 +68,49 @@ test('fall overboard, swim, and climb back aboard with 150 ms of delay', async (
   await p.keyboard.up('w');
   await p.keyboard.press('f');
   await expect.poll(async () => { const s = await self(p); return s.frame === 0 && s.station === 0 && s.grounded; }, { timeout: 8000 }).toBe(true);
-  expect((await self(p)).y).toBeGreaterThan(2);
+  expect((await self(p)).y).toBeGreaterThan(1.4);
+  expect(faults).toEqual([]);
+});
+
+test('climb to the lookout, go below, and use the Esc panel', async ({ browser }) => {
+  const faults: string[] = [];
+  const p = await open(browser, 'seed=5&port=2568', faults);
+  await send(p, { place: [0, 1.5, -0.6] }); await face(p, 0);
+  await expect(p.locator('#prompt')).toContainText("Climb to the crow's nest");
+  await p.keyboard.press('f');
+  await expect.poll(async () => (await self(p)).station).toBe(102);
+  await p.keyboard.down('w');
+  await expect.poll(async () => { const s = await self(p); return s.station === 0 && s.y; }, { timeout: 9000 }).toBeCloseTo(10.5, 1);
+  await p.keyboard.up('w');
+  await expect(p.locator('#prompt')).toContainText('Climb down');
+
+  // Down the stairs into the hold. It is below the waterline, but dry.
+  await send(p, { place: [0, 1.5, 4] }); await face(p, Math.PI);
+  await p.keyboard.down('w');
+  await expect.poll(async () => (await self(p)).y, { timeout: 6000 }).toBeCloseTo(-0.45, 1);
+  await p.waitForTimeout(400);
+  await p.keyboard.up('w');
+  expect(await p.locator('#under').evaluate((e) => (e as HTMLElement).style.opacity)).not.toBe('1');
+
+  // The panel: 12 by 8, see-through, and the game carries on behind it.
+  await p.keyboard.press('Escape');
+  const panel = p.locator('.panel');
+  await expect(panel).toBeVisible();
+  const size = (await panel.boundingBox())!;
+  expect(size.width / size.height).toBeCloseTo(1.5, 1);
+  await p.getByRole('button', { name: 'Settings' }).click();
+  await p.getByLabel('Camera sway').selectOption('0');
+  await p.getByRole('button', { name: 'Back' }).click();
+  await p.getByRole('button', { name: 'Controls' }).click();
+  await expect(p.getByText('Look around')).toBeVisible();
+  await p.getByRole('button', { name: 'Back' }).click();
+  await p.getByRole('button', { name: 'Resume' }).click();
+  await expect(panel).toBeHidden();
+  await p.keyboard.press('Escape');
+  const old = new URL(p.url()).searchParams.get('room');
+  await p.getByRole('button', { name: 'Exit to title' }).click();
+  await expect(p.getByRole('button', { name: 'Come aboard' })).toBeEnabled({ timeout: 25000 });
+  expect(new URL(p.url()).searchParams.get('room')).not.toBe(old);
   expect(faults).toEqual([]);
 });
 
@@ -98,7 +140,7 @@ async function stormDeck(browser: Browser, jitter: boolean) {
     return { own, mate, ship };
   });
   // Now B paces the deck while both sides measure the smoothness of what is drawn.
-  await send(b, { place: [0.9, 2.2, -2.2] });
+  await send(b, { place: [0.9, 1.5, -2.2] });
   await b.waitForTimeout(600);
   await b.evaluate(() => { window.__dm.net().correction = 0; });
   const watch = (p: Page, mine: boolean) => p.evaluate(async (me) => {

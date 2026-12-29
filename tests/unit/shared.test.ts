@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BTN, CANNONS, DT, FRAME, LADDERS, SHIP, SPAWNS, STATION, STATIONS, Sea, WAVES, WAVE_COUNT, floorAt, hullHalfWidth, rng,
+  BTN, CUTTER, DT, FRAME, PLAYER, SHIPS, STATION, Sea, WAVES, WAVE_COUNT, floorAt, holdHalfWidth, hullHalfWidth, isClimbing, rng,
   shipPose, shipToWorld, stepPlayer, stepShip, waveAmplitude, waveBodyGLSL, worldToShip, type PlayerInput, type PlayerState,
 } from '@dreadmates/shared';
 
 const player = (o: Partial<PlayerState> = {}): PlayerState => ({
-  frame: FRAME.SHIP, x: 0.9, y: SHIP.deck, z: -1.6, vx: 0, vy: 0, vz: 0, grounded: true, station: 0, ctl: 0, ctl2: 0, held: 0, yaw: 0, pitch: 0, ...o,
+  frame: FRAME.SHIP, x: 0, y: CUTTER.deck, z: -2.2, vx: 0, vy: 0, vz: 0, grounded: true, station: 0, ctl: 0, ctl2: 0, held: 0, yaw: 0, pitch: 0, ...o,
 });
 const input = (o: Partial<PlayerInput> = {}): PlayerInput => ({ mx: 0, mz: 0, yaw: 0, pitch: 0, buttons: 0, ...o });
 
@@ -42,10 +42,10 @@ describe('waves', () => {
   });
 });
 
-describe('ship', () => {
+describe.each(SHIPS)('ship: $name', (D) => {
   it('converts to ship space and back exactly', () => {
     const sea = new Sea().set(40, 1), pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
-    shipPose({ x: 30, z: -80, heading: 2.2, speed: 8, flood: 0 }, 0.2, sea, pose);
+    shipPose(D, { x: 30, z: -80, heading: 2.2, speed: 8, flood: 0 }, 0.2, sea, pose);
     const a = { x: 0, y: 0, z: 0 }, b = { x: 0, y: 0, z: 0 };
     shipToWorld(pose, 1.5, 2.2, -7, a);
     worldToShip(pose, a.x, a.y, a.z, b);
@@ -53,72 +53,119 @@ describe('ship', () => {
   });
   it('stays put at anchor and sails once the anchor is up and sail is set', () => {
     const s = { x: 0, z: 0, heading: 0.5, speed: 0, flood: 0, wheel: 0, sail: 1, trim: 0, anchor: 1, turn: 0 };
-    for (let i = 0; i < 600; i++) stepShip(s, i * DT, 0, DT);
+    for (let i = 0; i < 600; i++) stepShip(D, s, i * DT, 0, DT);
     expect(Math.hypot(s.x, s.z)).toBeLessThan(0.01);
     s.anchor = 0;
-    for (let i = 0; i < 1200; i++) stepShip(s, i * DT, 0, DT);
+    for (let i = 0; i < 1200; i++) stepShip(D, s, i * DT, 0, DT);
     expect(s.speed).toBeGreaterThan(5);
   });
   it('turns right when the wheel goes right', () => {
     const s = { x: 0, z: 0, heading: 0, speed: 8, flood: 0, wheel: 1, sail: 1, trim: 0, anchor: 0, turn: 0 };
-    for (let i = 0; i < 120; i++) stepShip(s, i * DT, 0, DT);
+    for (let i = 0; i < 120; i++) stepShip(D, s, i * DT, 0, DT);
     expect(s.x).toBeLessThan(0); // starboard is -x when facing +z
   });
   it('keeps stations, spawns and cannons on the deck, with room to stand', () => {
-    for (const s of [...STATIONS, ...SPAWNS.map((p) => ({ ...p, y: SHIP.deck as number }))]) {
+    for (const s of [...D.stations.filter((s) => !isClimbing(s.id)), ...D.spawns.map((p) => ({ ...p, y: D.deck }))]) {
       const p = player({ x: s.x, y: s.y, z: s.z });
-      for (let i = 0; i < 60; i++) stepPlayer(p, input(), DT);
+      for (let i = 0; i < 60; i++) stepPlayer(D, p, input(), DT);
       expect(Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z)).toBeLessThan(0.01);
     }
-    for (const c of CANNONS) expect(Math.abs(c.x)).toBeLessThan(hullHalfWidth(c.z));
+    for (const c of D.cannons) expect(Math.abs(c.x)).toBeLessThan(hullHalfWidth(D, c.z));
+    expect(D.cannons).toHaveLength(4);
   });
 });
 
-describe('player step', () => {
+describe.each(SHIPS)('player step: $name', (D) => {
+  const spawn = { ...D.spawns[0], y: D.deck };
   it('replays to the identical result', () => {
     const r = rng(3), inputs = Array.from({ length: 3000 }, () => input({
       mx: Math.round(r() * 2 - 1), mz: Math.round(r() * 2 - 1), yaw: r() * 6.28, buttons: r() < 0.05 ? BTN.JUMP : 0,
     }));
-    const run = () => { const p = player(); for (const i of inputs) stepPlayer(p, i, DT); return p; };
+    const run = () => { const p = player(spawn); for (const i of inputs) stepPlayer(D, p, i, DT); return p; };
     expect(run()).toEqual(run());
   });
   it('never leaves the deck or goes through it by walking', () => {
-    const r = rng(4), p = player();
+    const r = rng(4), p = player(spawn);
+    let below = 0;
     let yaw = 0;
     for (let i = 0; i < 40000; i++) {
       if (i % 40 === 0) yaw = r() * 6.28;
-      stepPlayer(p, input({ mz: 1, yaw }), DT);
-      expect(Math.abs(p.x)).toBeLessThan(hullHalfWidth(p.z) + 0.001);
-      expect(p.y).toBeGreaterThan(SHIP.deck - 0.01);
+      stepPlayer(D, p, input({ mz: 1, yaw }), DT);
+      expect(Math.abs(p.x)).toBeLessThan(hullHalfWidth(D, p.z) + 0.001);
+      // Down in the hold you stay inside its walls, on its floor or its stairs.
+      expect(p.y).toBeGreaterThan(D.hold.floor - 0.01);
+      if (p.y < D.deck - PLAYER.step - 0.3) {
+        below++;
+        expect(Math.abs(p.x)).toBeLessThan(holdHalfWidth(D, p.z, D.hold.floor + 0.25));
+        expect(p.z).toBeGreaterThan(D.hold.z0); expect(p.z).toBeLessThan(D.hold.z1);
+      }
       expect(Number.isFinite(p.y)).toBe(true);
     }
+    expect(below).toBeGreaterThan(0); // The walk really did find the hold.
   });
-  it('walks up the stairs to the quarterdeck, on both sides', () => {
-    for (const side of [1, -1]) {
-      const p = player({ x: side * 1.85, z: -2.75 });
-      for (let i = 0; i < 90; i++) stepPlayer(p, input({ mz: 1, yaw: Math.PI }), DT);
-      expect(p.y).toBeCloseTo(SHIP.quarterdeck, 5);
-      expect(p.z).toBeLessThan(SHIP.quarterZ);
+  it('walks up every stair to the quarterdeck', () => {
+    for (const [x0, x1] of D.stairs.x) {
+      const p = player({ x: (x0 + x1) / 2, y: D.deck, z: D.stairs.z1 + 0.45 });
+      for (let i = 0; i < 90; i++) stepPlayer(D, p, input({ mz: 1, yaw: Math.PI }), DT);
+      expect(p.y).toBeCloseTo(D.quarterdeck, 5);
+      expect(p.z).toBeLessThan(D.quarterZ);
+    }
+  });
+  it('goes down to the hold and back up on deck', () => {
+    const o = D.hold.open, p = player({ x: 0, y: D.deck, z: o.z1 + 0.5 });
+    for (let i = 0; i < 150; i++) { stepPlayer(D, p, input({ mz: 1, yaw: Math.PI }), DT); expect(p.x).toBeCloseTo(0, 6); }
+    expect(p.y).toBeCloseTo(D.hold.floor, 5);
+    expect(p.z).toBeLessThan(o.z0);
+    // The deck is overhead: jumping does not take you through it.
+    for (let i = 0; i < 120; i++) { stepPlayer(D, p, input({ buttons: i % 20 < 10 ? BTN.JUMP : 0 }), DT); expect(p.y + PLAYER.height).toBeLessThan(D.deck); }
+    for (let i = 0; i < 220; i++) stepPlayer(D, p, input({ mz: p.z < o.z1 + 0.4 ? 1 : 0 }), DT);
+    expect(p.y).toBeCloseTo(D.deck, 5);
+  });
+  it('climbs the mast to the crow\'s nest, stays in it, and climbs down', () => {
+    const at = D.stations.find((s) => s.id === STATION.CLIMB_MAST)!, p = player({ x: at.x, y: D.deck, z: at.z, station: at.id });
+    for (let i = 0; i < 20; i++) stepPlayer(D, p, input(), DT);
+    expect(p.y).toBe(D.deck); // Waits for you.
+    for (let i = 0; i < 400; i++) stepPlayer(D, p, input({ mz: p.station ? 1 : 0 }), DT);
+    expect(p.station).toBe(STATION.NONE);
+    expect(p.y).toBeCloseTo(D.nest.y, 5);
+    const r = rng(6);
+    for (let i = 0; i < 3000; i++) {
+      stepPlayer(D, p, input({ mz: 1, yaw: Math.floor(i / 30) * r() * 6 }), DT);
+      expect(p.y).toBeCloseTo(D.nest.y, 5);
+      expect(Math.hypot(p.x - D.mast.x, p.z - D.mast.z)).toBeLessThan(D.nest.r);
+    }
+    p.station = at.id;
+    for (let i = 0; i < 400; i++) stepPlayer(D, p, input({ mz: p.station ? -1 : 0 }), DT);
+    expect(p.station).toBe(STATION.NONE);
+    expect(p.y).toBeCloseTo(D.deck, 5);
+  });
+  it('can dive from the crow\'s nest and land on deck or in the sea, never inside something', () => {
+    for (let k = 0; k < 24; k++) {
+      const yaw = (k / 24) * Math.PI * 2, p = player({ x: Math.sin(yaw) * 0.7, y: D.nest.y, z: D.mast.z + Math.cos(yaw) * 0.7 });
+      for (let i = 0; i < 400; i++) stepPlayer(D, p, input({ mz: i < 90 ? 1 : 0, yaw, buttons: i < 10 ? BTN.JUMP : 0 }), DT);
+      const onBoard = Math.abs(p.x) < hullHalfWidth(D, p.z);
+      expect(p.y).toBeLessThan(D.nest.y - 2);
+      if (onBoard) expect(p.y).toBeCloseTo(floorAt(D, p.x, p.z, p.y), 4); else expect(p.y).toBeLessThan(0);
     }
   });
   it('can jump the rail into the sea', () => {
-    const p = player({ x: 2.2, z: 0.4 });
-    for (let i = 0; i < 120; i++) stepPlayer(p, input({ mz: 1, yaw: Math.PI / 2, buttons: i % 20 < 10 ? BTN.JUMP : 0 }), DT);
-    expect(p.x).toBeGreaterThan(hullHalfWidth(p.z));
+    const p = player({ x: hullHalfWidth(D, D.ladderZ) - 0.9, y: D.deck, z: D.ladderZ });
+    for (let i = 0; i < 120; i++) stepPlayer(D, p, input({ mz: 1, yaw: Math.PI / 2, buttons: i % 20 < 10 ? BTN.JUMP : 0 }), DT);
+    expect(p.x).toBeGreaterThan(hullHalfWidth(D, p.z));
     expect(p.y).toBeLessThan(0);
   });
   it('climbs both ladders onto the deck', () => {
-    for (const l of LADDERS) {
+    for (const l of D.ladders) {
       const p = player({ x: l.x, y: -1.2, z: l.z, station: l.id, grounded: false });
-      for (let i = 0; i < 240; i++) stepPlayer(p, input(), DT);
+      for (let i = 0; i < 240; i++) stepPlayer(D, p, input(), DT);
       expect(p.station).toBe(STATION.NONE);
-      expect(p.y).toBeCloseTo(floorAt(p.x, p.z, p.y), 5);
-      expect(Math.abs(p.x)).toBeLessThan(hullHalfWidth(p.z) - 0.4);
+      expect(p.y).toBeCloseTo(floorAt(D, p.x, p.z, p.y), 5);
+      expect(Math.abs(p.x)).toBeLessThan(hullHalfWidth(D, p.z) - 0.4);
     }
   });
   it('floats at the surface and swims', () => {
     const p = player({ frame: FRAME.WATER, x: 0, y: 3, z: 0, grounded: false });
-    for (let i = 0; i < 400; i++) stepPlayer(p, input({ mz: 1 }), DT);
+    for (let i = 0; i < 400; i++) stepPlayer(D, p, input({ mz: 1 }), DT);
     expect(p.y).toBeCloseTo(-1.22, 1);
     expect(p.z).toBeGreaterThan(12);
   });

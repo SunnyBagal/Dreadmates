@@ -16,7 +16,8 @@ Open http://localhost:5173 and use **Copy invite link**. A friend on the same ne
 | Key | Does |
 |---|---|
 | WASD, mouse, Space | Move, look, jump or push up in the water |
-| F | Use the wheel, sail or anchor, let go, climb aboard |
+| F | Use the wheel, sail or anchor, let go, climb aboard, climb the mast |
+| Esc | Pause panel: resume, settings, invite, controls, exit |
 | V | First or third person |
 | B | Calm or storm (prototype only, takes about 25 seconds to build) |
 | ` or F3 | Frame times, draw calls, ping and correction size |
@@ -33,6 +34,6 @@ pnpm test:e2e      # real browsers, including 150 ms of delay
 
 `tools/shoot.mjs` takes screenshots (start with `DM_TEST=1 pnpm dev`). `tools/measure.mjs` measures frame rate in a visible Chrome window against a preview build on port 4173.
 
-Page options: `?test=1` exposes a test hook, `?seed=5` fixes the starting wind and waves, `?storm=1` starts in a storm.
+Page options: `?test=1` exposes a test hook, `?seed=5` fixes the starting wind and waves, `?storm=1` starts in a storm, `?ship=2` sails the Brig instead of the Cutter.
 
 Read next: [game plan](docs/GAME_PLAN.md), [decisions](docs/DECISIONS.md), [assets](docs/ASSETS.md), [later](docs/LATER.md).

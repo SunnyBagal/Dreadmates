@@ -10,6 +10,7 @@ export type { V };
 
 /** Metres of surface covered by one repeat of the wood texture. */
 const TILE = 2.2;
+const ONE: V = [1, 1, 1];
 
 /** Collects many small painted pieces into one mesh, so a whole ship is a handful of draw calls. */
 export class Builder {
@@ -22,10 +23,13 @@ export class Builder {
   private shift = 0;
   /** Bone index written to new vertices (crew only). */
   currentBone = 0;
+  /** Optional light baked into the paint, as a multiplier for red, green and blue at a point. */
+  light: ((x: number, y: number, z: number) => V) | undefined;
 
   private vert(p: V, n: V, u: number, v: number, shade: number): void {
     this.pos.push(...p); this.nor.push(...n); this.uv.push(u, v);
-    this.col.push(this.c.r * shade, this.c.g * shade, this.c.b * shade);
+    const l = this.light ? this.light(p[0], p[1], p[2]) : ONE;
+    this.col.push(this.c.r * shade * l[0], this.c.g * shade * l[1], this.c.b * shade * l[2]);
     this.bone.push(this.currentBone);
   }
   color(hex: number, shade = 1): this { this.c.setHex(hex).multiplyScalar(shade); return this; }

@@ -1,18 +1,19 @@
 import { Client, Predict, type Reconciler, type Room } from '@colyseus/sdk';
-import { MAX_CREW, PORT, ROOM, stepPlayer, type PlayerInput, type PlayerState, type ShipState } from '@dreadmates/shared';
+import { MAX_CREW, PORT, ROOM, shipOfLevel, stepPlayer, type PlayerInput, type PlayerState, type ShipDef, type ShipState } from '@dreadmates/shared';
 import { C, S, Timeline } from './timeline.ts';
 
 type Crew = PlayerState & { slot: number };
-interface Voyage { t: number; storm: number; ship: ShipState; players: Map<string, Crew> }
+interface Voyage { t: number; storm: number; level: number; ship: ShipState; players: Map<string, Crew> }
 type Input = { data: PlayerInput; send(): number };
 
-export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number }
+export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number }
 
 /** The connection: sends inputs, predicts our own player, and feeds everyone else to the timeline. */
 export class Net {
   readonly timeline = new Timeline();
   readonly room: Room;
   readonly slot: number;
+  readonly ship: ShipDef;
   onLost: () => void = () => {};
   private predict: ReturnType<typeof Predict.get>;
   private me: Reconciler<Crew, PlayerInput>;
@@ -27,12 +28,13 @@ export class Net {
     const self = state.players.get(room.sessionId);
     if (!self) throw new Error('Joined, but the server did not give us a place on the ship');
     this.slot = self.slot;
+    const ship = (this.ship = shipOfLevel(state.level));
     const input = room.input({ mode: 'reliable' });
     this.input = input as unknown as Input;
     this.predict = Predict.get(room);
     this.me = this.predict.reconciler(self as never, {
       input,
-      step: (ctx, s, i) => stepPlayer(s as Crew, i as PlayerInput, ctx.dt),
+      step: (ctx, s, i) => stepPlayer(ship, s as Crew, i as PlayerInput, ctx.dt),
       smoothMs: 70,
       // Changing frame moves `frame` by 1000, so it cuts cleanly. The renderer glides it in world space.
       snap: 40,
@@ -45,7 +47,7 @@ export class Net {
   static async join(o: JoinOptions): Promise<Net> {
     const secure = location.protocol === 'https:';
     const client = new Client(`${secure ? 'https' : 'http'}://${location.hostname}:${o.port ?? PORT}`);
-    const options = { seed: o.seed, storm: o.storm };
+    const options = { seed: o.seed, storm: o.storm, level: o.level };
     const room = o.roomId ? await client.joinById(o.roomId, options) : await client.create(ROOM, options);
     await new Promise<void>((resolve) => {
       const ready = () => (room.state as Voyage)?.players?.get(room.sessionId);
@@ -93,5 +95,8 @@ export class Net {
   get self(): Crew { return this.me.state; }
   value(f: 'x' | 'y' | 'z' | 'ctl' | 'ctl2'): number { return this.me.value(f); }
   get ping(): number { return this.room.clock.smoothedRtt(); }
+  get crewSize(): number { return (this.room.state as Voyage).players.size; }
+  /** Step off for good. Not the same as losing the connection. */
+  async leave(): Promise<void> { this.onLost = () => {}; await this.room.leave(); }
   weather(v: number): void { this.room.send('weather', v); }
 }

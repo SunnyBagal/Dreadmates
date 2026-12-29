@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { FRAME, STATION, isClimbing } from '@dreadmates/shared';
 import { Builder } from './build.ts';
+import type { Env } from './env.ts';
+import { submerge } from './water.ts';
 
 const B = { hips: 0, torso: 1, head: 2, armL: 3, handL: 4, armR: 5, handR: 6, legL: 7, footL: 8, legR: 9, footR: 10 } as const;
 /** Joint positions in the standing pose, and each joint's parent. */
@@ -73,7 +75,7 @@ function model(slot: number): THREE.BufferGeometry {
   return b.build(true);
 }
 
-export interface CrewView { frame: number; speed: number; forward: number; station: number; grounded: boolean; ctl: number; pitch: number; time: number }
+export interface CrewView { frame: number; speed: number; forward: number; station: number; grounded: boolean; ctl: number; pitch: number; time: number; y: number }
 
 export class CrewMesh {
   readonly group = new THREE.Group();
@@ -82,23 +84,28 @@ export class CrewMesh {
   private rot = new Float32Array(33);
   private want = new Float32Array(33);
   private stride = 0;
-  private static material: THREE.MeshStandardMaterial | undefined;
+  /** Dry on deck and in the hold; wet fades into the sea. */
+  private static dry: THREE.MeshStandardMaterial | undefined;
+  private static wet: THREE.MeshStandardMaterial | undefined;
 
-  constructor(slot: number) {
-    CrewMesh.material ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
+  constructor(slot: number, env: Env) {
+    CrewMesh.dry ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
+    CrewMesh.wet ??= submerge(CrewMesh.dry.clone(), env);
     this.bones = JOINTS.map(() => new THREE.Bone());
     JOINTS.forEach(([x, y, z, parent], i) => {
       const p = parent >= 0 ? JOINTS[parent] : [0, 0, 0];
       this.bones[i].position.set(x - p[0], y - p[1], z - p[2]);
       if (parent >= 0) this.bones[parent].add(this.bones[i]);
     });
-    this.mesh = new THREE.SkinnedMesh(model(slot), CrewMesh.material);
+    this.mesh = new THREE.SkinnedMesh(model(slot), CrewMesh.dry);
     this.mesh.add(this.bones[0]);
     this.mesh.bind(new THREE.Skeleton(this.bones));
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
     this.group.add(this.mesh);
   }
+
+  soak(on: boolean): void { this.mesh.material = (on ? CrewMesh.wet : CrewMesh.dry)!; }
 
   /** Pose from what they are doing. No animation files: every joint eases toward a target angle. */
   animate(v: CrewView, dt: number): void {
@@ -115,7 +122,8 @@ export class CrewMesh {
       set(B.armL, -0.5 - walk * 1.9 + k * 0.7, 0, 0.95 + q * 0.4); set(B.armR, -0.5 - walk * 1.9 - k * 0.7, 0, -0.95 - q * 0.4);
       set(B.legL, k * 0.55); set(B.legR, -k * 0.55); set(B.footL, 0.35 + q * 0.2); set(B.footR, 0.35 - q * 0.2);
     } else if (isClimbing(v.station)) {
-      const k = Math.sin(t * 9);
+      // On the mast, hands and feet move only as you do.
+      const k = Math.sin(v.station === STATION.CLIMB_MAST ? v.y * 4.8 : t * 9);
       set(B.armL, -2.5 + k * 0.45); set(B.armR, -2.5 - k * 0.45); set(B.handL, -0.4); set(B.handR, -0.4);
       set(B.legL, -0.75 - k * 0.5); set(B.legR, -0.75 + k * 0.5); set(B.footL, 1.1); set(B.footR, 1.1); set(B.head, -0.4);
     } else if (v.station === STATION.HELM) {

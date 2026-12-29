@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SHIP, Sea, WAVES, WAVE_COUNT, hullHalfWidthGLSL, hullSectionGLSL, waveBodyGLSL } from '@dreadmates/shared';
+import { Sea, WAVES, WAVE_COUNT, hullSectionGLSL, waveBodyGLSL, type ShipDef } from '@dreadmates/shared';
 import { SKY_GLSL, type Env } from './env.ts';
 import { WAKE_SIZE, type Wake } from './wake.ts';
 
@@ -46,15 +46,17 @@ export class Ocean {
   private u: Record<string, THREE.IUniform>;
   private inverse = new THREE.Matrix4();
 
-  constructor(env: Env, wake: Wake) {
+  constructor(env: Env, wake: Wake, d: ShipDef) {
     this.u = {
       ...env.u, ...wake.u,
       uAmpW: { value: new Float32Array(WAVE_COUNT) }, uPhase: { value: new Float32Array(WAVE_COUNT) },
       uLength: { value: WAVES.map((w) => w.length) },
-      uOrigin: { value: new THREE.Vector2() }, uShipInv: { value: this.inverse }, uFog: { value: 0 }, uUnder: { value: 0 },
+      uOrigin: { value: new THREE.Vector2() }, uShipInv: { value: this.inverse }, uFog: { value: 0 },
     };
     const m = new THREE.ShaderMaterial({
       uniforms: this.u, side: THREE.DoubleSide,
+      // See-through, but it still hides what is behind the nearest wave.
+      transparent: true, depthWrite: true,
       vertexShader: /* glsl */ `
         uniform float uAmpW[${WAVE_COUNT}]; uniform float uPhase[${WAVE_COUNT}]; uniform float uLength[${WAVE_COUNT}];
         uniform vec2 uOrigin;
@@ -78,8 +80,7 @@ export class Ocean {
         ${SKY_GLSL}
         uniform vec3 uDeep, uShallow; uniform sampler2D uRipple, uWake; uniform vec2 uWakeOrigin; uniform mat4 uShipInv; uniform float uFog, uUnder;
         varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold;
-        ${hullHalfWidthGLSL}
-        ${hullSectionGLSL}
+        ${hullSectionGLSL(d)}
         void main() {
           vec3 view = cameraPosition - vWorld;
           float dist = length(view);
@@ -88,10 +89,10 @@ export class Ocean {
           float hug = 0.0;
           if (dist < 260.0) {
             vec3 s = (uShipInv * vec4(vWorld, 1.0)).xyz;
-            if (abs(s.x) < ${(SHIP.beam + 3).toFixed(1)} && s.z > ${(SHIP.stern - 3).toFixed(1)} && s.z < ${(SHIP.bow + 2).toFixed(1)} && s.y < 7.0) {
+            if (abs(s.x) < ${(d.beam + 3).toFixed(1)} && s.z > ${(d.stern - 3).toFixed(1)} && s.z < ${(d.bow + 2).toFixed(1)} && s.y < 7.0) {
               float w = hullSection(s.z, s.y);
-              if (abs(s.x) < w - 0.05 && s.y > ${(SHIP.keel - 0.2).toFixed(1)}) discard;
-              float over = max(max(${SHIP.stern.toFixed(1)} - s.z, s.z - ${(SHIP.bow - 1.2).toFixed(1)}), 0.0);
+              if (abs(s.x) < w - 0.05 && s.y > ${(d.keel - 0.2).toFixed(1)}) discard;
+              float over = max(max(${d.stern.toFixed(1)} - s.z, s.z - ${(d.bow - 1.2).toFixed(1)}), 0.0);
               hug = 1.0 - smoothstep(0.0, 1.0, length(vec2(max(abs(s.x) - w, 0.0), over)));
             }
           }
@@ -145,11 +146,19 @@ export class Ocean {
           float threads = smoothstep(0.5, 0.85, streak) * smoothstep(0.35, 0.8, pattern) * uStorm;
           c = mix(c, foamColor, max(foam * 0.95, threads * 0.42));
 
+          // How much of what lies below shows through: most when looking straight down, close by, on a calm day.
+          float see = mix(0.77, 0.38, uStorm) * pow(1.0 - fresnel, 2.0) * smoothstep(0.02, 0.5, facing) * exp(-dist * 0.011);
+          see *= 1.0 - clamp(max(foam, threads * 0.6) + wake * 0.35, 0.0, 1.0);
+          // Threads of light wandering over whatever is below, so clear water still has a surface.
+          float web = texture2D(uNoise, vRest * 0.085 + rip * 0.16 + drift * 0.006).r * texture2D(uNoise, vRest * 0.061 - rip * 0.12 - drift * 0.005).r;
+          c += (uShallow * 1.5 + uSun * 0.25) * see * smoothstep(0.12, 0.85, web) * 0.2 * clear;
+          c += body * see * dot(rip, uSunDir.xz) * 2.4;
+          if (uUnder > 0.5) see = 0.0;
           if (uUnder > 0.5) c = mix(uShallow, uDeep, 0.35) + uSun * pow(max(dot(-view, uSunDir), 0.0), 6.0) * 0.4;
           // Haze takes the colour of the sky behind it, so the far edge melts into the horizon.
           vec3 haze = skyBase(normalize(vec3(-view.x, 0.012, -view.z)));
           c = mix(c, haze, 1.0 - exp(-pow(dist * uFog, 1.6)));
-          gl_FragColor = vec4(c, 1.0);
+          gl_FragColor = vec4(c, 1.0 - see);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -159,12 +168,11 @@ export class Ocean {
     this.mesh.renderOrder = 4;
   }
 
-  update(sea: Sea, camera: THREE.Vector3, ship: THREE.Matrix4, storm: number, under: boolean): void {
+  update(sea: Sea, camera: THREE.Vector3, ship: THREE.Matrix4, storm: number): void {
     (this.u.uAmpW.value as Float32Array).set(sea.amp);
     (this.u.uPhase.value as Float32Array).set(sea.phase);
     (this.u.uOrigin.value as THREE.Vector2).set(Math.round(camera.x / SNAP) * SNAP, Math.round(camera.z / SNAP) * SNAP);
     this.inverse.copy(ship).invert();
     this.u.uFog.value = 0.00085 + storm * 0.0026;
-    this.u.uUnder.value = under ? 1 : 0;
   }
 }

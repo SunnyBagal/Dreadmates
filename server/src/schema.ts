@@ -23,6 +23,8 @@ export const VoyageState = schema({
   /** Simulated seconds. Waves, ship and crew are all drawn against this one clock. */
   t: t.float64(),
   storm: t.float32(),
+  /** Which ship this crew sails. Fixed for the voyage. */
+  level: t.uint8(),
   ship: ShipSchema,
   players: t.map(PlayerSchema),
 }, 'Voyage');

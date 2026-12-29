@@ -1,8 +1,8 @@
 import { Room, type Client } from '@colyseus/core';
 import {
-  BTN, FRAME, LADDERS, MAX_CREW, PATCH_MS, PLAYER, SHIP, SPAWNS, STATION, Sea, TICK_RATE, approach, clamp,
-  hullHalfWidth, isClimbing, ladderInReach, railTop, shipPose, shipToWorld, stationInReach, stepPlayer, stepShip, worldToShip,
-  type Pose, type ShipState, type Vec3,
+  BTN, CUTTER, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, approach, clamp,
+  hullHalfWidth, isClimbing, ladderInReach, railTop, shipOfLevel, shipPose, shipToWorld, stationInReach, stepPlayer, stepShip, worldToShip,
+  type Pose, type ShipDef, type ShipState, type Vec3,
 } from '@dreadmates/shared';
 import { InputSchema, PlayerSchema, ShipSchema, VoyageState } from './schema.ts';
 
@@ -21,6 +21,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     sanitize: { mx: [-1, 1], mz: [-1, 1] },
   });
 
+  private ship: ShipDef = CUTTER;
   private sea = new Sea();
   private pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
   /** Full-precision ship. The synced copy is written from it each step. */
@@ -29,9 +30,11 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private v: Vec3 = { x: 0, y: 0, z: 0 };
   private w: Vec3 = { x: 0, y: 0, z: 0 };
 
-  onCreate(options: { t?: number; storm?: number; seed?: number } = {}): void {
+  onCreate(options: { t?: number; storm?: number; seed?: number; level?: number } = {}): void {
     // Seed only shifts where in the wind and wave pattern a voyage starts.
     this.state.t = finite(options.t, 0, 1e6, (finite(options.seed, 0, 1e6, Math.random() * 1000) * 7.3) % 3600);
+    this.ship = shipOfLevel(finite(options.level, 1, 9, 1));
+    this.state.level = this.ship.level;
     this.state.ship = new ShipSchema();
     this.stormTarget = finite(options.storm, 0, 1, 0);
     this.state.storm = this.stormTarget;
@@ -74,9 +77,9 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   }
 
   private placeOnDeck(p: PlayerSchema): void {
-    const s = SPAWNS[p.slot % SPAWNS.length];
+    const s = this.ship.spawns[p.slot % this.ship.spawns.length];
     p.frame = FRAME.SHIP;
-    p.x = s.x; p.y = SHIP.deck; p.z = s.z;
+    p.x = s.x; p.y = this.ship.deck; p.z = s.z;
     p.vx = p.vy = p.vz = 0;
     p.grounded = true;
     p.station = STATION.NONE;
@@ -94,23 +97,23 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       for (const input of this.inputs.get(id)) {
         const fresh = (input.buttons & ~p.held & BTN.USE) !== 0;
         const was = p.station;
-        stepPlayer(p, input, dt);
+        stepPlayer(this.ship, p, input, dt);
         if (fresh && was === STATION.NONE) this.use(p);
         if (++n >= 4) break;
       }
       this.applyStation(p);
     }
-    stepShip(this.sim, st.t, st.storm, dt);
+    stepShip(this.ship, this.sim, st.t, st.storm, dt);
     this.syncShip();
 
-    shipPose(this.sim, this.sim.turn, this.sea, this.pose);
+    shipPose(this.ship, this.sim, this.sim.turn, this.sea, this.pose);
     for (const p of st.players.values()) this.changeFrame(p, dt);
   }
 
   private use(p: PlayerSchema): void {
     if (p.frame === FRAME.WATER) {
       const l = this.toShip(p);
-      const ladder = ladderInReach(l.x, l.y, l.z);
+      const ladder = ladderInReach(this.ship, l.x, l.y, l.z);
       if (ladder) {
         p.frame = FRAME.SHIP;
         p.x = l.x; p.y = l.y; p.z = l.z;
@@ -119,9 +122,9 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       } else if (Math.hypot(p.x - this.sim.x, p.z - this.sim.z) > RESCUE_DISTANCE) this.placeOnDeck(p);
       return;
     }
-    const s = stationInReach(p, p.yaw);
+    const s = stationInReach(this.ship, p, p.yaw);
     if (!s || !p.grounded) return;
-    for (const o of this.state.players.values()) if (o.station === s.id) return;
+    if (!isClimbing(s.id)) for (const o of this.state.players.values()) if (o.station === s.id) return;
     p.station = s.id;
     const ship = this.sim;
     p.ctl = s.id === STATION.HELM ? ship.wheel : s.id === STATION.SAIL ? ship.sail : ship.anchor;
@@ -140,9 +143,10 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
 
   /** Only the server moves someone between ship and water. */
   private changeFrame(p: PlayerSchema, dt: number): void {
+    const d = this.ship;
     if (p.frame === FRAME.SHIP) {
-      if (isClimbing(p.station) || p.y > railTop(p.z)) return;
-      const out = Math.abs(p.x) > hullHalfWidth(p.z) + 0.15 || p.z < SHIP.stern || p.z > SHIP.bow;
+      if (isClimbing(p.station) || p.y > railTop(d, p.z)) return;
+      const out = Math.abs(p.x) > hullHalfWidth(d, p.z) + 0.15 || p.z < d.stern || p.z > d.bow;
       if (!out) return;
       const w = shipToWorld(this.pose, p.x, p.y, p.z, this.w);
       const y = w.y - this.sea.height(w.x, w.z);
@@ -158,9 +162,9 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     }
     // Keep swimmers out of the hull, pushing them to the nearer side.
     const l = this.toShip(p);
-    const w = hullHalfWidth(l.z) + PLAYER.radius + 0.1;
-    if (l.z < SHIP.stern || l.z > SHIP.bow || Math.abs(l.x) >= w || l.y > 2.5 || l.y < SHIP.keel - 2) return;
-    const side = l.x === 0 ? LADDERS[0].side : Math.sign(l.x);
+    const w = hullHalfWidth(d, l.z) + PLAYER.radius + 0.1;
+    if (l.z < d.stern || l.z > d.bow || Math.abs(l.x) >= w || l.y > 2.5 || l.y < d.keel - 2) return;
+    const side = l.x === 0 ? 1 : Math.sign(l.x);
     const push = approach(Math.abs(l.x), w, 14 * dt) * side - l.x;
     p.x += Math.cos(this.sim.heading) * push;
     p.z -= Math.sin(this.sim.heading) * push;

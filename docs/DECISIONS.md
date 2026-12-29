@@ -10,6 +10,14 @@
 
 **The ship syncs its controls too** (wheel, sail, trim, anchor), beyond the five fields in the brief, because everyone must see them move. Height, pitch, roll and turning are still worked out from the waves and heading.
 
+**Every ship comes from one definition** (`shared/src/ship.ts`). The crew starts on the Cutter (level 1, 14.5 m). The first ship built is kept as the Brig (level 2, 24.5 m) and opens with `?ship=2` until there is a way to earn it. The rules, the mesh and the sea's cut-out all take a definition, so the enemy ship can use them too.
+
+**The hold is part of the deck step, not a separate space.** Solids have an underside, so cannons on deck do not block someone below. Its lantern light is painted into the wood, which costs nothing to draw.
+
+**The crow's nest sits above the yard**, not below it as first drawn, so the set sail never blocks the lookout's view.
+
+**The sea is blended over what is below it.** Sunk things fade to the water's colour in their own shader (`client/src/scene/water.ts`), so there is no depth pass and no second render. The sky dome's lower half supplies the deep.
+
 **The sea is cut out of the hull in its shader, not with a depth-only lid.** A lid would also hide smoke, spray and players behind it. The cut uses the same hull formula as the mesh.
 
 **The crew are modelled and animated in code for now.** The CC0 pirates checked were 11,000 to 12,600 triangles against a budget of 1,500, and had no steering, climbing or swimming. Kits are still planned for the islands.

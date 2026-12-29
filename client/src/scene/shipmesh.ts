@@ -1,20 +1,31 @@
 import * as THREE from 'three';
-import { CANNONS, CLUTTER, LADDERS, SHIP, clamp, hullHalfWidth, hullProfile, keelLine, lerp, railTop, rng, smoothstep, TRIM_MAX } from '@dreadmates/shared';
+import { TRIM_MAX, clamp, deckHeight, holdHalfWidth, hullHalfWidth as halfWidth, hullProfile, keelLine as keelAt, lerp, overOpening, railTop as railAt, rng, smoothstep, type CannonSpot, type ShipDef } from '@dreadmates/shared';
 import { Builder, type V } from './build.ts';
 import type { Env } from './env.ts';
 import { sailTexture, woodTextures } from './textures.ts';
+import { submerge } from './water.ts';
 
-const OAK = 0xa9693a, OAK_DARK = 0x6b3d22, DECK = 0xc79a62, TAR = 0x2f211c, RED = 0x9c2f26, TEAL = 0x1f6f73, GOLD = 0xe0a43a, ROPE = 0xc9a86a, PINE = 0xd9b27a;
+const OAK = 0xa9693a, OAK_DARK = 0x6b3d22, DECK = 0xc79a62, TAR = 0x2f211c, RED = 0x9c2f26, GOLD = 0xe0a43a, ROPE = 0xc9a86a, PINE = 0xd9b27a;
+
+/** The ship being built. Building happens in one go, so the parts below can all read it. */
+let D: ShipDef;
+const hullHalfWidth = (z: number): number => halfWidth(D, z);
+const keelLine = (z: number): number => keelAt(D, z);
+const railTop = (z: number): number => railAt(D, z);
+const stepped = (): boolean => D.forecastleZ < D.bow;
 
 /** Top of the hull side as drawn: the collision rail, with its steps eased into curves. */
 const sheer = (z: number): number => {
-  const fore = lerp(SHIP.deck, SHIP.forecastle, smoothstep(6.2, 7.4, z)) + SHIP.rail + Math.pow(clamp((z - 7) / 5.5, 0, 1), 2) * 0.55;
-  return z < SHIP.stairs.z1 ? railTop(z) + Math.pow(clamp((-9 - z) / 3, 0, 1), 2) * 0.2 : fore;
+  if (z < D.railSlope.z1) return railTop(z) + Math.pow(clamp((D.quarterZ - 1 - z) / (D.quarterZ - 1 - D.stern), 0, 1), 2) * 0.2;
+  const step = stepped() ? lerp(D.deck, D.forecastle, smoothstep(D.forecastleZ - 0.8, D.forecastleZ + 0.4, z)) : D.deck;
+  return step + D.rail + Math.pow(clamp((z - D.bow * 0.56) / (D.bow * 0.44), 0, 1), 2) * 0.55 * D.fit;
 };
 const hullPoint = (z: number, v: number, side: number, out = 0): V => {
   const y = lerp(keelLine(z), sheer(z), v);
   return [side * (hullHalfWidth(z) * hullProfile(v) + out), y, z];
 };
+/** Half width of the hull's outside at a height. */
+const sideAt = (z: number, y: number): number => hullHalfWidth(z) * hullProfile((y - keelLine(z)) / (sheer(z) - keelLine(z)));
 
 export interface ShipPose { wheel: number; sail: number; trim: number; anchor: number; fill: number }
 
@@ -30,41 +41,51 @@ export class ShipMesh {
   private lamp: THREE.MeshStandardMaterial;
 
   private env: Env;
+  private def: ShipDef;
 
-  constructor(env: Env) {
+  constructor(env: Env, def: ShipDef) {
     this.env = env;
+    this.def = D = def;
     const tex = woodTextures();
     const wood = new THREE.MeshStandardMaterial({ ...tex, vertexColors: true, roughness: 0.78, normalScale: new THREE.Vector2(0.7, 0.7) });
     const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.55, normalMap: tex.normalMap, normalScale: new THREE.Vector2(0.25, 0.25) });
     this.lamp = new THREE.MeshStandardMaterial({ color: 0xffb14a, emissive: 0xff9a34, emissiveIntensity: 1.6, roughness: 0.3 });
 
-    const w = new Builder(), m = new Builder(), glow = new Builder();
-    hull(w); transom(w, m, glow); decks(w); rails(w); wheelStand(w); cabin(w, m, glow); stairs(w); mast(w, m); rigging(w); ladders(w); clutter(w, m);
-    for (const c of CANNONS) cannon(w, m, c.x, c.z, c.side);
-    lantern(m, glow, -1.7, SHIP.quarterdeck + SHIP.rail + 0.1, SHIP.stern + 0.35);
-    lantern(m, glow, 1.7, SHIP.quarterdeck + SHIP.rail + 0.1, SHIP.stern + 0.35);
-    lantern(m, glow, 0, SHIP.deck + 2.35, SHIP.mast.z - 0.62);
-    this.add(w, wood); this.add(m, metal); this.add(glow, this.lamp, false);
+    // What sits in the sea takes on its colour. What is inside the ship does not.
+    const wetWood = submerge(wood.clone(), env), wetMetal = submerge(metal.clone(), env);
+
+    const w = new Builder(), m = new Builder(), glow = new Builder(), out = new Builder(), below = new Builder();
+    hull(out, w); transom(out, w, m); ladders(out);
+    decks(w); rails(w); wheelStand(w); if (def.level > 1) cabin(w, m); stairs(w); mast(w, m); rigging(w); clutter(w, m, false);
+    hold(below, m, glow);
+    for (const c of def.cannons) cannon(w, m, c);
+    const lamp = D.rail + 0.1, lx = hullHalfWidth(D.stern + 0.35) * 0.62;
+    lantern(m, glow, -lx, D.quarterdeck + lamp, D.stern + 0.35);
+    lantern(m, glow, lx, D.quarterdeck + lamp, D.stern + 0.35);
+    lantern(m, glow, 0, D.deck + 2.35, D.mast.z + D.mast.r + 0.28);
+    this.add(w, wood); this.add(out, wetWood); this.add(below, wood); this.add(m, metal); this.add(glow, this.lamp, false);
 
     const wh = new Builder(); wheelParts(wh);
     this.wheel = this.add(wh, wood);
-    this.wheel.position.set(0, SHIP.quarterdeck + 0.93, -7.86);
+    this.wheel.position.set(0, D.quarterdeck + 0.93, D.helmZ - 0.16);
     this.wheel.scale.setScalar(0.72);
     const cap = new Builder(); capstanParts(cap);
     this.capstan = this.add(cap, wood);
-    this.capstan.position.set(0, SHIP.forecastle, 8.7);
+    this.capstan.position.set(0, deckY(D.capstanZ), D.capstanZ);
+    this.capstan.scale.setScalar(lerp(1, D.fit, 0.7));
 
     const an = new Builder(); anchorParts(an);
-    this.anchor = this.add(an, metal);
+    this.anchor = this.add(an, wetMetal);
+    this.anchor.scale.setScalar(D.fit);
 
     const cable = new Builder(); cable.color(0x8b7448).bar([0, 0, 0], [0, 1, 0], 0.045, 0.045, 6, false);
-    this.cable = this.add(cable, wood);
+    this.cable = this.add(cable, wetWood);
 
     const yard = new Builder(); yardParts(yard);
     const ym = new THREE.Mesh(yard.build(), wood);
     ym.castShadow = true;
     this.rig.add(ym);
-    this.rig.position.set(0, 0, SHIP.mast.z);
+    this.rig.position.set(0, 0, D.mast.z);
     this.group.add(this.rig);
     this.sails();
   }
@@ -79,6 +100,7 @@ export class ShipMesh {
 
   /** Mainsail and jib. The cloth is bent in the vertex shader: `uSet` lowers it, `uFill` is the wind in it. */
   private sails(): void {
+    const f = (n: number) => n.toFixed(3), level = D.level, S = D.sail, Y = S.yard, bow = D.bow, M = D.mast.z, foot = S.drop / 8.6;
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, side: THREE.DoubleSide });
     const u = { ...this.sailU, uTime: this.env.u.uTime, uSunDir: this.env.u.uSunDir, uSun: this.env.u.uSun };
     const shape = (kind: string) => /* glsl */ `
@@ -86,19 +108,19 @@ export class ShipMesh {
       vec3 cloth(vec2 q) {
         float u = q.x * 2.0 - 1.0, d = 1.0 - q.y;
         ${kind === 'main' ? /* glsl */ `
-        float drop = mix(0.9, 8.6, uSet);
-        float wide = mix(4.5, 5.3, d * uSet);
+        float drop = mix(${f(0.9 * D.fit)}, ${f(S.drop)}, uSet);
+        float wide = mix(${f(S.half * 0.85)}, ${f(S.half)}, d * uSet);
         float belly = sin(min(1.0, d * 0.92 + 0.06) * 3.1416) * (1.0 - u * u * 0.75);
-        float z = belly * uFill * 2.3 * uSet + 0.42;
+        float z = belly * uFill * ${f(2.3 * foot)} * uSet + ${f(D.mast.r + 0.1)};
         z += sin(u * 7.0 + uTime * 5.5 + d * 4.0) * 0.10 * uFlap * d * uSet;
         z += (1.0 - uSet) * sin(q.y * 18.8) * 0.2 * (0.8 + 0.2 * sin(u * 25.0));
-        float foot = (1.0 - u * u) * 0.7 * d * uSet;
-        return vec3(u * wide, 16.3 - d * drop + foot, z);` : /* glsl */ `
-        vec3 a = vec3(0.0, 4.0, 15.6), b = vec3(0.0, 14.6, 2.0), c = vec3(0.0, 4.5, 3.3);
+        float foot = (1.0 - u * u) * ${f(0.7 * foot)} * d * uSet;
+        return vec3(u * wide, ${f(Y - 0.1)} - d * drop + foot, z);` : /* glsl */ `
+        vec3 a = vec3(0.0, ${f(D.deck + D.rail + 0.9 * D.fit)}, ${f(bow + 3 * D.fit)}), b = vec3(0.0, ${f(Y - 1.6)}, ${f(M + 0.6)}), c = vec3(0.0, ${f(D.deck + 2.25)}, ${f(M + 1.6)});
         float open = mix(0.12, 1.0, uSet);
         c = mix(mix(a, b, 0.35), c, open);
         vec3 p = mix(mix(a, c, q.x), b, q.y);
-        p.x += sin(q.x * 3.1416) * (1.0 - q.y) * (1.3 * uFill + sin(uTime * 4.7 + q.y * 7.0) * 0.12 * uFlap) * uSet;
+        p.x += sin(q.x * 3.1416) * (1.0 - q.y) * (${f(1.3 * foot)} * uFill + sin(uTime * 4.7 + q.y * 7.0) * 0.12 * uFlap) * uSet;
         return p;`}
       }`;
     const patch = (kind: string) => (s: THREE.WebGLProgramParametersWithUniforms) => {
@@ -122,10 +144,10 @@ export class ShipMesh {
       const mm = mat.clone();
       mm.map = sailTexture(kind === 'main');
       mm.onBeforeCompile = patch(kind);
-      mm.customProgramCacheKey = () => `sail-${kind}`;
+      mm.customProgramCacheKey = () => `sail-${kind}-${level}`;
       const depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
       depth.onBeforeCompile = patch(kind);
-      depth.customProgramCacheKey = () => `sail-depth-${kind}`;
+      depth.customProgramCacheKey = () => `sail-depth-${kind}-${level}`;
       const mesh = new THREE.Mesh(g, mm);
       mesh.customDepthMaterial = depth;
       mesh.castShadow = mesh.receiveShadow = true;
@@ -138,9 +160,10 @@ export class ShipMesh {
     this.wheel.rotation.z = p.wheel * Math.PI * 1.5;
     this.capstan.rotation.y = p.anchor * Math.PI * 4;
     this.rig.rotation.y = p.trim * TRIM_MAX;
-    this.anchor.position.set(-hullHalfWidth(9.2) - 0.22, lerp(1.35, -7, p.anchor), 9.2);
-    this.cable.position.copy(this.anchor.position).setY(this.anchor.position.y + 1.7);
-    this.cable.scale.y = SHIP.forecastle + SHIP.rail + 0.1 - this.cable.position.y;
+    const d = this.def, az = d.capstanZ + 0.5;
+    this.anchor.position.set(-halfWidth(d, az) - 0.22, lerp(d.deck - 0.85 * d.fit, -7, p.anchor), az);
+    this.cable.position.copy(this.anchor.position).setY(this.anchor.position.y + 1.7 * d.fit);
+    this.cable.scale.y = deckHeight(d, az) + d.rail + 0.1 - this.cable.position.y;
     this.sailU.uSet.value = p.sail;
     this.sailU.uFill.value = p.fill;
     this.sailU.uFlap.value = 0.25 + (1 - p.fill) * 1.4 + storm * 0.6;
@@ -153,13 +176,13 @@ const zRange = (n: number): number[] => {
   for (let i = 0; i <= n; i++) {
     const t = i / n;
     // Closer together at the bow, where the curve is tight.
-    o.push(lerp(SHIP.stern, SHIP.bow - 0.02, 1 - Math.pow(1 - t, 1.35)));
+    o.push(lerp(D.stern + 0.001, D.bow - 0.02, 1 - Math.pow(1 - t, 1.35)));
   }
   return o;
 };
 
-function hull(b: Builder): void {
-  const zs = zRange(44), rows = 13, r = rng(7);
+function hull(b: Builder, inner: Builder): void {
+  const zs = zRange(stepped() ? 44 : 32), rows = 13, r = rng(7);
   for (const side of [1, -1]) {
     for (let k = 0; k < rows; k++) {
       const v0 = Math.pow(k / rows, 1.25), v1 = Math.pow((k + 1) / rows, 1.25);
@@ -167,11 +190,11 @@ function hull(b: Builder): void {
       let tone = 1, until = 0;
       for (let i = 0; i + 1 < zs.length; i++) {
         if (i >= until) { tone = 0.86 + r() * 0.28; until = i + 5 + Math.floor(r() * 8); }
-        b.color(k < 5 ? TAR : wale ? OAK_DARK : k === 11 ? TEAL : k === 12 ? OAK_DARK : OAK, tone);
+        b.color(k < 5 ? TAR : wale ? OAK_DARK : k === 11 ? D.paint.band : k === 12 ? OAK_DARK : D.paint.hull, tone);
         const z0 = zs[i], z1 = zs[i + 1];
         const a = hullPoint(z0, v0, side, lap), c = hullPoint(z1, v1, side, wale ? lap : 0), d = hullPoint(z0, v1, side, wale ? lap : 0), e = hullPoint(z1, v0, side, lap);
         const n = (z: number, v: number): V => {
-          const p = hullPoint(z, v, side), q = hullPoint(Math.min(z + 0.1, SHIP.bow - 0.001), v, side), s = hullPoint(z, v + 0.02, side);
+          const p = hullPoint(z, v, side), q = hullPoint(Math.min(z + 0.1, D.bow - 0.001), v, side), s = hullPoint(z, v + 0.02, side);
           tA.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]); tB.set(s[0] - p[0], s[1] - p[1], s[2] - p[2]);
           tA.cross(tB).normalize();
           if (tA.x * side < 0) tA.negate();
@@ -185,16 +208,17 @@ function hull(b: Builder): void {
       }
     }
     // Inside of the bulwark.
-    b.color(0x9a3a2c);
+    inner.color(D.paint.inside);
     for (let i = 0; i + 1 < zs.length; i++) {
       const p = (z: number, top: boolean): V => [side * Math.max(0, hullHalfWidth(z) - 0.2), top ? sheer(z) : deckY(z) - 0.05, z];
-      b.quad(p(zs[i], false), p(zs[i + 1], false), p(zs[i + 1], true), p(zs[i], true), [-side, 0, 0]);
+      inner.quad(p(zs[i], false), p(zs[i + 1], false), p(zs[i + 1], true), p(zs[i], true), [-side, 0, 0]);
     }
     // Ribs along the inside.
-    b.color(OAK_DARK);
-    for (let z = -11; z < 11.4; z += 1.15) {
+    inner.color(OAK_DARK);
+    for (let z = D.stern + 1; z < D.bow - 1.1; z += 1.15 * D.fit) {
+      if (D.cannons.some((c) => Math.abs(c.z - z) < 0.52 * D.fit)) continue; // Leave the gun ports clear.
       const y0 = deckY(z), h = sheer(z) - y0;
-      b.boxAt(0.12, h, 0.14, side * (hullHalfWidth(z) - 0.25), y0 + h / 2, z);
+      inner.boxAt(0.12, h, 0.14, side * (hullHalfWidth(z) - 0.25), y0 + h / 2, z);
     }
     // Capping rail.
     b.color(0x7d4826);
@@ -207,54 +231,55 @@ function hull(b: Builder): void {
     }
   }
   // Stem, keel and bowsprit.
+  const f = D.fit, B = D.bow, H = sheer(B - 0.1);
   b.color(OAK_DARK);
   const stem: V[] = [];
-  for (let z = 4; z <= 12.4; z += 0.6) stem.push([0, keelLine(z) - 0.08, z + 0.1]);
-  stem.push([0, 3.9, 12.75]);
-  for (let i = 0; i + 1 < stem.length; i++) b.bar(stem[i], stem[i + 1], 0.17, 0.17, 6);
-  b.bar([0, SHIP.keel, -11.9], [0, SHIP.keel - 0.05, 4], 0.17, 0.17, 6);
-  b.color(PINE); b.bar([0, 3.35, 9.4], [0, 4.15, 16], 0.24, 0.12, 10);
-  b.color(ROPE); for (const z of [11.5, 11.65, 11.8]) b.bar([0, 3.6, z], [0, 3.61, z + 0.1], 0.27, 0.27, 10, false);
+  for (let z = B * 0.32; z <= B - 0.1; z += 0.5) stem.push([0, keelLine(z) - 0.08, z + 0.1]);
+  stem.push([0, H + 0.2 * f, B + 0.25 * f]);
+  for (let i = 0; i + 1 < stem.length; i++) b.bar(stem[i], stem[i + 1], 0.17 * f, 0.17 * f, 6);
+  b.bar([0, D.keel, D.stern + 0.1], [0, D.keel - 0.05, B * 0.32], 0.17 * f, 0.17 * f, 6);
+  b.color(PINE); b.bar([0, H - 0.4 * f, B - 3.1 * f], [0, H + 0.45 * f, B + 3.5 * f], 0.24 * f, 0.12 * f, 10);
+  b.color(ROPE); for (const z of [-1, -0.85, -0.7]) b.bar([0, H - 0.12 * f, B + z * f], [0, H - 0.11 * f, B + (z + 0.1) * f], 0.27 * f, 0.27 * f, 10, false);
   // Figurehead: a gilded gull with its wings back.
+  const g = (x: number, y: number, z: number): V => [x * f, H + (y - 3.9) * f, B + (z - 12.5) * f];
   b.color(GOLD);
-  b.ball([0, 3.25, 13.2], 0.2, 0.26, 0.5, 8, 6);
-  b.ball([0, 3.6, 13.62], 0.15, 0.16, 0.19, 8, 6);
-  b.bar([0, 3.58, 13.75], [0, 3.5, 14.1], 0.07, 0.01, 6);
-  for (const s of [1, -1]) for (let i = 0; i < 4; i++) b.bar([s * 0.16, 3.35 - i * 0.1, 13.3], [s * (0.5 - i * 0.03), 3.7 - i * 0.2, 12.2 + i * 0.12], 0.08, 0.02, 5);
+  b.ball(g(0, 3.25, 13.2), 0.2 * f, 0.26 * f, 0.5 * f, 8, 6);
+  b.ball(g(0, 3.6, 13.62), 0.15 * f, 0.16 * f, 0.19 * f, 8, 6);
+  b.bar(g(0, 3.58, 13.75), g(0, 3.5, 14.1), 0.07 * f, 0.01, 6);
+  for (const s of [1, -1]) for (let i = 0; i < 4; i++) b.bar(g(s * 0.16, 3.35 - i * 0.1, 13.3), g(s * (0.5 - i * 0.03), 3.7 - i * 0.2, 12.2 + i * 0.12), 0.08 * f, 0.02, 5);
 }
 const tA = new THREE.Vector3(), tB = new THREE.Vector3();
-const deckY = (z: number): number => (z < SHIP.quarterZ ? SHIP.quarterdeck : z > SHIP.forecastleZ ? SHIP.forecastle : SHIP.deck);
+const deckY = (z: number): number => deckHeight(D, z);
 
-function transom(b: Builder, m: Builder, glow: Builder): void {
-  const z = SHIP.stern, rows = 11, half = (y: number) => { const v = (y - SHIP.keel) / (sheer(z) - SHIP.keel); return hullHalfWidth(z + 0.001) * hullProfile(v) + 0.03; };
-  const top = sheer(z) + 0.05;
+/** The flat stern: planked, with a carved board and the ship's badge. */
+function transom(b: Builder, inner: Builder, m: Builder): void {
+  const z = D.stern, rows = 13, f = D.fit, half = (y: number) => sideAt(z + 0.001, y) + 0.03;
+  const top = sheer(z) + 0.05, board = D.quarterdeck - 0.55 * f;
   for (let i = 0; i < rows; i++) {
-    const y0 = lerp(SHIP.keel, top, i / rows), y1 = lerp(SHIP.keel, top, (i + 1) / rows);
-    b.color(i < 4 ? TAR : i < 6 ? OAK : TEAL, 0.92 + (i % 3) * 0.08);
+    const y0 = lerp(D.keel, top, i / rows), y1 = lerp(D.keel, top, (i + 1) / rows);
+    b.color(y1 < 0.35 ? TAR : y0 > board ? D.paint.band : D.paint.hull, 0.9 + ((i * 5) % 4) * 0.07);
     b.quad([-half(y0), y0, z - 0.06], [half(y0), y0, z - 0.06], [half(y1), y1, z], [-half(y1), y1, z], [0, 0, -1], undefined, [0.65, 0.65, 1.05, 1.05]);
   }
-  b.color(0x9a3a2c);
-  b.quad([-half(top), SHIP.quarterdeck, z + 0.22], [half(top), SHIP.quarterdeck, z + 0.22], [half(top), top, z + 0.22], [-half(top), top, z + 0.22], [0, 0, 1]);
-  b.color(0x7d4826); b.boxAt(half(top) * 2 + 0.3, 0.14, 0.42, 0, top + 0.05, z + 0.1);
-  // Great cabin windows, lit from within.
-  for (const x of [-1.75, -0.6, 0.6, 1.75]) {
-    glow.quad([x - 0.4, 2.35, z - 0.09], [x + 0.4, 2.35, z - 0.09], [x + 0.4, 3.45, z - 0.06], [x - 0.4, 3.45, z - 0.06], [0, 0, -1]);
-    b.color(GOLD);
-    for (const s of [-0.44, 0, 0.44]) b.boxAt(s ? 0.09 : 0.05, 1.22, 0.1, x + s, 2.9, z - 0.1);
-    for (const y of [2.32, 2.9, 3.48]) b.boxAt(0.96, y === 2.9 ? 0.05 : 0.09, 0.1, x, y, z - 0.1);
-  }
-  b.color(GOLD);
-  b.boxAt(half(2) * 2 + 0.12, 0.13, 0.14, 0, 2.05, z - 0.08);
-  b.boxAt(half(3.9) * 2 + 0.12, 0.13, 0.14, 0, 3.85, z - 0.06);
-  b.ball([0, 4.5, z - 0.08], 0.36, 0.3, 0.1, 12, 6);
-  b.color(RED); b.ball([0, 4.5, z - 0.14], 0.24, 0.19, 0.08, 10, 5);
+  inner.color(D.paint.inside);
+  inner.quad([-half(top), D.quarterdeck, z + 0.22], [half(top), D.quarterdeck, z + 0.22], [half(top), top, z + 0.22], [-half(top), top, z + 0.22], [0, 0, 1]);
+  b.color(0x7d4826); b.boxAt(half(top) * 2 + 0.3 * f, 0.14, 0.42 * f, 0, top + 0.05, z + 0.1);
+  // Upright timbers either side of the rudder, and a carved board across the top.
+  b.color(OAK_DARK);
+  for (const t of [-0.78, -0.42, 0.42, 0.78]) { const x = t * half(0.6), h = board - 0.1; b.boxAt(0.13 * f, h, 0.1, x, h / 2, z - 0.07); }
+  b.color(D.paint.trim);
+  for (const y of [board, top - 0.12 * f]) b.boxAt(half(y) * 2 + 0.1, 0.1 * f, 0.13, 0, y, z - 0.07);
+  const mid = (board + top) / 2 - 0.02;
+  b.ball([0, mid, z - 0.08], 0.36 * f, 0.3 * f, 0.1, 12, 6);
+  for (const s of [1, -1]) for (let i = 0; i < 5; i++) b.ball([s * (0.6 + i * 0.27) * f, mid + Math.sin(i * 1.6) * 0.07 * f, z - 0.06], (0.17 - i * 0.02) * f, (0.1 - i * 0.01) * f, 0.06, 8, 4);
+  b.color(RED); b.ball([0, mid, z - 0.14], 0.24 * f, 0.19 * f, 0.08, 10, 5);
   // Rudder and its irons.
-  b.color(OAK_DARK); b.boxAt(0.2, 4, 0.75, 0, -0.3, z - 0.45);
-  m.color(0x3a3a3f); for (const y of [-1.2, 0.2, 1.4]) m.boxAt(0.27, 0.12, 0.9, 0, y, z - 0.4);
+  const rt = board - 0.3 * f, rb = D.keel - 0.1;
+  b.color(OAK_DARK); b.boxAt(0.2 * f, rt - rb, 0.75 * f, 0, (rt + rb) / 2, z - 0.45 * f);
+  m.color(0x3a3a3f); for (const t of [0.25, 0.55, 0.85]) m.boxAt(0.27 * f, 0.12 * f, 0.9 * f, 0, lerp(rb, rt, t), z - 0.4 * f);
 }
 
 function decks(b: Builder): void {
-  const r = rng(21), wide = 0.3;
+  const r = rng(21), o = D.hold.open, wide = o.x / 2; // A whole number of planks fits the opening.
   const plank = (z0: number, z1: number, y: number, x: number) => {
     const g = 0.014;
     // Clip each plank to the hull at both ends, so the edge follows the curve.
@@ -266,48 +291,147 @@ function decks(b: Builder): void {
   };
   const area = (from: number, to: number, y: number) => {
     b.color(0x33200f);
-    for (let z = from; z < to - 0.01; z += 0.5) {
-      const z1 = Math.min(to, z + 0.5), w0 = Math.max(0, hullHalfWidth(z + 0.001) - 0.15), w1 = Math.max(0, hullHalfWidth(z1 - 0.001) - 0.15);
-      b.quad([-w0, y - 0.015, z], [w0, y - 0.015, z], [w1, y - 0.015, z1], [-w1, y - 0.015, z1], [0, 1, 0]);
+    for (let z = from; z < to - 0.01;) {
+      // Break at the ends of the opening, so its edge is clean.
+      let z1 = Math.min(to, z + 0.5);
+      for (const e of [o.z0, o.z1]) if (z < e - 0.001 && z1 > e) z1 = e;
+      const w0 = Math.max(0, hullHalfWidth(z + 0.001) - 0.15), w1 = Math.max(0, hullHalfWidth(z1 - 0.001) - 0.15);
+      const strip = (l0: number, r0: number, l1: number, r1: number) => b.quad([l0, y - 0.015, z], [r0, y - 0.015, z], [r1, y - 0.015, z1], [l1, y - 0.015, z1], [0, 1, 0]);
+      if (y === D.deck && overOpening(D, 0, (z + z1) / 2)) { strip(-w0, -o.x, -w1, -o.x); strip(o.x, w0, o.x, w1); } else strip(-w0, w0, -w1, w1);
+      z = z1;
     }
-    for (let x = -3.9; x < 3.9; x += wide) {
-      let z = from - r() * 1.6;
-      while (z < to) {
-        const l = 2 + r() * 1.6;
-        // Short pieces, so curved edges stay smooth.
-        for (let s = Math.max(from, z); s < Math.min(to, z + l) - 0.02; s += 1.9) plank(s, Math.min(to, z + l, s + 1.9), y, x);
-        z += l;
+    const n = Math.ceil(D.beam / wide);
+    for (let k = -n; k < n; k++) {
+      const x = k * wide, split = y === D.deck && Math.abs(x + wide / 2) < o.x;
+      for (const [start, end] of split ? [[from, o.z0], [o.z1, to]] : [[from, to]]) {
+        let z = start - r() * 1.6;
+        while (z < end) {
+          const l = 2 + r() * 1.6;
+          // Short pieces, so curved edges stay smooth.
+          for (let s = Math.max(start, z); s < Math.min(end, z + l) - 0.02; s += 1.9) plank(s, Math.min(end, z + l, s + 1.9), y, x);
+          z += l;
+        }
       }
     }
   };
-  area(SHIP.stern + 0.2, SHIP.quarterZ, SHIP.quarterdeck);
-  area(SHIP.quarterZ, SHIP.forecastleZ, SHIP.deck);
-  area(SHIP.forecastleZ, SHIP.bow - 0.5, SHIP.forecastle);
+  area(D.stern + 0.2, D.quarterZ, D.quarterdeck);
+  area(D.quarterZ, stepped() ? D.forecastleZ : D.bow - 0.5, D.deck);
   // Beam ends where the levels step.
   b.color(OAK_DARK);
-  b.boxAt(hullHalfWidth(SHIP.quarterZ) * 2 - 0.4, 0.16, 0.2, 0, SHIP.quarterdeck - 0.07, SHIP.quarterZ + 0.02);
-  b.boxAt(hullHalfWidth(SHIP.forecastleZ) * 2 - 0.4, 0.42, 0.14, 0, SHIP.deck + 0.2, SHIP.forecastleZ - 0.02);
-  // Hatch: raised frame with a grating.
-  const h = SHIP.hatch, y = SHIP.deck + h.h;
+  b.boxAt(hullHalfWidth(D.quarterZ) * 2 - 0.4, 0.16, 0.2, 0, D.quarterdeck - 0.07, D.quarterZ + 0.02);
+  if (stepped()) {
+    area(D.forecastleZ, D.bow - 0.5, D.forecastle);
+    b.color(OAK_DARK);
+    b.boxAt(hullHalfWidth(D.forecastleZ) * 2 - 0.4, 0.42, 0.14, 0, D.deck + 0.2, D.forecastleZ - 0.02);
+  }
+  // Low frame round the way down, open at the end you step in from.
+  const y = D.deck + 0.07, l = o.z1 - o.z0;
   b.color(OAK_DARK);
-  for (const s of [1, -1]) { b.boxAt(0.16, h.h, h.l, h.x + s * (h.w / 2 - 0.08), SHIP.deck + h.h / 2, h.z); b.boxAt(h.w, h.h, 0.16, h.x, SHIP.deck + h.h / 2, h.z + s * (h.l / 2 - 0.08)); }
-  b.color(0x120c08); b.quad([-0.95, y - 0.12, h.z - 1.05], [0.95, y - 0.12, h.z - 1.05], [0.95, y - 0.12, h.z + 1.05], [-0.95, y - 0.12, h.z + 1.05], [0, 1, 0]);
+  for (const s of [1, -1]) b.boxAt(0.13, 0.2, l + 0.1, s * (o.x + 0.06), y, (o.z0 + o.z1) / 2);
+  b.boxAt(o.x * 2 + 0.25, 0.2, 0.13, 0, y, o.z0 - 0.06);
+  // Rope rail on two posts each side, so you can find the stairs from anywhere on deck.
+  for (const s of [1, -1]) {
+    const x = s * (o.x + 0.06), h = 0.8;
+    for (const z of [o.z0, o.z1]) { b.color(OAK_DARK); b.boxAt(0.1, h, 0.1, x, D.deck + h / 2, z); b.color(D.paint.trim); b.ball([x, D.deck + h + 0.05, z], 0.07, 0.07, 0.07, 8, 5); }
+    b.color(ROPE); b.path(Array.from({ length: 9 }, (_, i): V => { const t = i / 8; return [x, D.deck + h - 0.08 - Math.sin(t * Math.PI) * 0.16, lerp(o.z0, o.z1, t)]; }), 0.028, 5);
+  }
+}
+
+/** The hold: lined, beamed and lit by one lantern, with stairs up to the deck and room for cargo. */
+function hold(b: Builder, m: Builder, glow: Builder): void {
+  const h = D.hold, o = h.open, y0 = h.floor, y1 = D.deck - 0.1, r = rng(33), mid = (y0 + y1) / 2;
+  const lampZ = lerp(h.z0, o.z0, 0.55), lampY = y1 - 0.4, lampX = holdHalfWidth(D, lampZ, lampY) * 0.62;
+  // Lantern light is painted into the wood, so it costs nothing to draw.
+  b.light = (x, y, z) => {
+    const d = Math.hypot(x - lampX, y - lampY, z - lampZ), a = 1.5 / (1 + d * d * 0.32), day = 0.4 * Math.max(0, 1 - Math.hypot(x, z - (o.z0 + o.z1) / 2) / 2.4);
+    return [0.42 + a * 1.25 + day, 0.4 + a * 1.0 + day, 0.38 + a * 0.6 + day];
+  };
+  const half = (z: number, y: number) => holdHalfWidth(D, z, y);
+  const steps = 14, zs = Array.from({ length: steps + 1 }, (_, i) => lerp(h.z0, h.z1, i / steps));
+  for (let i = 0; i < steps; i++) {
+    const [a, c] = [zs[i], zs[i + 1]];
+    // Curved sides, one strake at a time.
+    for (const s of [1, -1]) for (let k = 0; k < 7; k++) {
+      const u = lerp(y0, y1, k / 7) - (k ? 0 : 0.08), v = lerp(y0, y1, (k + 1) / 7); // Tucked under the floor.
+      b.color(OAK, 0.8 + r() * 0.3);
+      b.quad([s * half(a, u), u, a], [s * half(c, u), u, c], [s * half(c, v), v, c], [s * half(a, v), v, a], [-s, 0, 0], undefined, [0.7, 0.7, 1.05, 1.05]);
+    }
+    // Floor boards.
+    const boards = 10;
+    for (let k = 0; k < boards; k++) {
+      const t0 = (k / boards) * 2 - 1 + 0.006, t1 = ((k + 1) / boards) * 2 - 1 - 0.006;
+      b.color(DECK, 0.62 + ((k * 7 + Math.floor((i + k) / 3) * 5) % 5) * 0.06);
+      b.quad([t0 * half(a, y0), y0, a], [t1 * half(a, y0), y0, a], [t1 * half(c, y0), y0, c], [t0 * half(c, y0), y0, c], [0, 1, 0]);
+    }
+    b.color(0x1a100a); b.quad([-half(a, y0), y0 - 0.02, a], [half(a, y0), y0 - 0.02, a], [half(c, y0), y0 - 0.02, c], [-half(c, y0), y0 - 0.02, c], [0, 1, 0]);
+  }
+  // Underside of the deck, in strips that stop at the opening.
+  const cuts = [...zs, o.z0, o.z1].sort((p, q) => p - q);
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const [a, c] = [cuts[i], cuts[i + 1]];
+    if (c - a < 1e-3) continue;
+    b.color(OAK_DARK, 0.9 + (i % 3) * 0.08);
+    const strip = (l0: number, r0: number, l1: number, r1: number) => b.quad([l0, y1, a], [r0, y1, a], [r1, y1, c], [l1, y1, c], [0, -1, 0]);
+    if (overOpening(D, 0, (a + c) / 2)) { strip(-half(a, y1), -o.x, -half(c, y1), -o.x); strip(o.x, half(a, y1), o.x, half(c, y1)); } else strip(-half(a, y1), half(a, y1), -half(c, y1), half(c, y1));
+  }
+  // Edges of the opening, seen from the stairs.
   b.color(OAK);
-  for (let x = -0.78; x < 0.9; x += 0.26) b.boxAt(0.09, 0.07, h.l - 0.3, x, y - 0.03, h.z, 0, 0.01);
-  for (let z = -0.88; z < 1; z += 0.29) b.boxAt(h.w - 0.3, 0.06, 0.09, 0, y - 0.045, h.z + z, 0, 0.01);
+  for (const s of [1, -1]) b.quad([s * o.x, y1, o.z0], [s * o.x, y1, o.z1], [s * o.x, D.deck, o.z1], [s * o.x, D.deck, o.z0], [-s, 0, 0]);
+  for (const [z, n] of [[o.z0, 1], [o.z1, -1]]) b.quad([-o.x, y1, z], [o.x, y1, z], [o.x, D.deck, z], [-o.x, D.deck, z], [0, 0, n]);
+  // Beams overhead, ribs down the sides, a bulkhead at each end.
+  for (let z = h.z0 + 0.6; z < h.z1 - 0.2; z += 1.1) {
+    b.color(OAK_DARK);
+    if (!overOpening(D, 0, z, 0.1)) b.boxAt(half(z, y1) * 2, 0.13, 0.16, 0, y1 - 0.06, z);
+    for (const s of [1, -1]) b.path([0, 0.33, 0.66, 1].map((t): V => { const y = lerp(y0, y1, t); return [s * (half(z, y) - 0.03), y, z]; }), 0.065, 5);
+  }
+  for (const [z, n] of [[h.z0, 1], [h.z1, -1]]) for (let k = 0; k < 7; k++) {
+    const u = lerp(y0, y1, k / 7), v = lerp(y0, y1, (k + 1) / 7);
+    b.color(OAK, 0.72 + r() * 0.25); b.quad([-half(z, u), u, z], [half(z, u), u, z], [half(z, v), v, z], [-half(z, v), v, z], [0, 0, n], undefined, [0.75, 0.75, 1.05, 1.05]);
+  }
+  // Stairs, boarded in at the sides so the space beneath is a locker.
+  const n = Math.round((D.deck - y0) / 0.24), l = o.z1 - o.z0;
+  for (let i = 0; i < n; i++) {
+    const y = lerp(y0, D.deck, (i + 1) / n), z = lerp(o.z0, o.z1, (i + 0.5) / n);
+    b.color(DECK, 0.85 + (i % 2) * 0.1); b.boxAt(o.x * 2, 0.07, l / n + 0.05, 0, y - 0.05, z);
+    b.color(OAK_DARK); b.quad([-o.x, y - 0.26, z - l / n / 2 + 0.03], [o.x, y - 0.26, z - l / n / 2 + 0.03], [o.x, y - 0.05, z - l / n / 2 + 0.03], [-o.x, y - 0.05, z - l / n / 2 + 0.03], [0, 0, -1]);
+    // Side boards follow the slope, leaving the top half open to the room.
+    b.color(OAK, 0.8 + (i % 3) * 0.08);
+    for (const s of [1, -1]) b.boxAt(0.07, y - y0, l / n - 0.015, s * (o.x + 0.04), (y0 + y) / 2, z);
+  }
+  b.color(OAK, 0.85); b.boxAt(o.x * 2 + 0.16, y1 - y0, 0.07, 0, mid, o.z1 + 0.02);
+  // A shelf of bottles and a rolled hammock, so it feels lived in.
+  const sz = lerp(h.z0, o.z0, 0.78);
+  for (const s of [1, -1]) {
+    const x = s * (half(sz, mid + 0.25) - 0.16);
+    b.color(PINE); b.boxAt(0.3, 0.05, 1.1, x, mid + 0.18, sz);
+    for (let i = 0; i < 5; i++) {
+      b.color([0x2f6b52, 0x7a3b22, 0x3b5f7a, 0xb98a3c, 0x2f6b52][(i + (s > 0 ? 2 : 0)) % 5]);
+      b.spin([x, mid + 0.2, sz - 0.42 + i * 0.2], [0, 1, 0], [[0, 0.055], [0.15, 0.055], [0.21, 0.022], [0.29, 0.022]], 7);
+    }
+  }
+  const hz = lerp(h.z0, o.z0, 0.42), hx = half(hz, y1 - 0.4) - 0.3;
+  b.color(0xd9c7a0); b.path(Array.from({ length: 9 }, (_, i): V => { const t = i / 8; return [-hx, y1 - 0.25 - Math.sin(t * Math.PI) * 0.32, hz - 0.9 + t * 1.8]; }), 0.11, 8);
+  b.color(ROPE); for (const s of [1, -1]) b.bar([-hx, y1 - 0.25, hz + s * 0.9], [-hx, y1, hz + s * 1.05], 0.02, 0.02, 4, false);
+  clutter(b, m, true);
+  m.color(0x3b3126); m.bar([lampX, y1, lampZ], [lampX, lampY + 0.2, lampZ], 0.014, 0.014, 4, false);
+  lantern(m, glow, lampX, lampY - 0.55, lampZ);
+  b.light = undefined;
 }
 
 function rails(b: Builder): void {
-  const x0 = SHIP.stairs.x0, y = SHIP.quarterdeck, z = SHIP.quarterZ + 0.06;
-  b.color(0x7d4826); b.boxAt(x0 * 2 + 0.2, 0.11, 0.2, 0, y + SHIP.rail, z);
-  for (let x = -x0 + 0.05; x <= x0; x += 0.3) baluster(b, x, y, z, SHIP.rail - 0.05);
-  for (const s of [1, -1]) {
-    b.color(OAK_DARK); b.boxAt(0.18, SHIP.rail + 0.25, 0.18, s * x0, y + SHIP.rail / 2 + 0.1, z);
-    b.color(GOLD); b.ball([s * x0, y + SHIP.rail + 0.3, z], 0.11, 0.11, 0.11, 8, 5);
+  const y = D.quarterdeck, z = D.quarterZ + 0.06, h = D.rail;
+  for (const [x0, x1] of D.frontRails) {
+    b.color(0x7d4826); b.boxAt(x1 - x0 + 0.1, 0.11, 0.2, (x0 + x1) / 2, y + h, z);
+    for (let x = x0 + 0.15; x < x1 - 0.1; x += 0.3) baluster(b, x, y, z, h - 0.05);
+    for (const x of [x0, x1]) {
+      if (Math.abs(x) > hullHalfWidth(z) - 0.4) continue; // This end meets the ship's side.
+      b.color(OAK_DARK); b.boxAt(0.18 * D.fit, h + 0.25, 0.18 * D.fit, x, y + h / 2 + 0.1, z);
+      b.color(D.paint.trim); b.ball([x, y + h + 0.3, z], 0.11 * D.fit, 0.11 * D.fit, 0.11 * D.fit, 8, 5);
+    }
   }
 }
 function wheelStand(b: Builder): void {
-  const y = SHIP.quarterdeck, z = -7.5;
+  const y = D.quarterdeck, z = D.helmZ + 0.2;
   b.color(OAK_DARK);
   for (const s of [1, -1]) b.boxAt(0.12, 1.0, 0.2, s * 0.2, y + 0.5, z);
   b.boxAt(0.62, 0.12, 0.42, 0, y + 0.06, z);
@@ -318,56 +442,73 @@ const baluster = (b: Builder, x: number, y: number, z: number, h: number) => {
   b.spin([x, y, z], [0, 1, 0], [[0, 0.05], [h * 0.25, 0.035], [h * 0.5, 0.065], [h * 0.75, 0.035], [h, 0.05]], 6);
 };
 
-function cabin(b: Builder, m: Builder, glow: Builder): void {
-  const z = SHIP.quarterZ, w = hullHalfWidth(z) - 0.2, y0 = SHIP.deck, y1 = SHIP.quarterdeck - 0.1;
+function cabin(b: Builder, m: Builder): void {
+  const z = D.quarterZ, w = hullHalfWidth(z) - 0.2, y0 = D.deck, y1 = D.quarterdeck - 0.1;
   for (let x = -w; x < w - 0.01; x += w / 8) {
-    b.color(TEAL, 0.9 + (Math.abs(Math.round(x * 7)) % 4) * 0.07);
+    b.color(D.paint.band, 0.9 + (Math.abs(Math.round(x * 7)) % 4) * 0.07);
     b.boxAt(w / 8 - 0.02, y1 - y0, 0.1, x + w / 16, (y0 + y1) / 2, z - 0.02);
   }
   b.color(OAK_DARK); b.boxAt(1.02, 1.82, 0.1, 0, y0 + 0.9, z + 0.05);
   b.color(OAK); for (let i = 0; i < 4; i++) b.boxAt(0.2, 1.62, 0.06, -0.315 + i * 0.21, y0 + 0.85, z + 0.11);
   m.color(0x3a3a3f); for (const y of [0.45, 1.3]) m.boxAt(0.8, 0.09, 0.03, 0, y0 + y, z + 0.155);
   m.color(0xd9a13a); m.ball([0.3, y0 + 0.9, z + 0.18], 0.05, 0.05, 0.05, 6, 4);
-  for (const s of [1, -1]) {
-    const x = s * 0.9;
-    glow.disc([x, y0 + 1.28, z + 0.04], [0, 0, 1], 0, 0.17, 12);
-    b.color(GOLD); b.disc([x, y0 + 1.28, z + 0.07], [0, 0, 1], 0.16, 0.24, 12);
-  }
 }
 
 function stairs(b: Builder): void {
-  const s = SHIP.stairs, n = 7, w = s.x1 - s.x0;
-  for (const side of [1, -1]) {
-    const x = side * (s.x0 + s.x1) / 2;
+  const { z0, z1, x: runs } = D.stairs, rise = D.quarterdeck - D.deck, n = Math.round(rise / 0.28);
+  for (const [x0, x1] of runs) {
+    const x = (x0 + x1) / 2;
     for (let i = 0; i < n; i++) {
-      const t = (i + 0.5) / n, y = lerp(SHIP.deck, SHIP.quarterdeck, (i + 1) / n) - 0.05;
-      b.color(DECK, 0.92 + (i % 2) * 0.1); b.boxAt(w - 0.12, 0.09, 0.42, x, y, lerp(s.z1, s.z0, t));
+      const t = (i + 0.5) / n, y = lerp(D.deck, D.quarterdeck, (i + 1) / n) - 0.05;
+      b.color(DECK, 0.92 + (i % 2) * 0.1); b.boxAt(x1 - x0 - 0.12, 0.09, (z1 - z0) / n + 0.08, x, y, lerp(z1, z0, t));
     }
-    for (const e of [s.x0 + 0.04, s.x1 - 0.04]) {
-      const r = new THREE.Matrix4().makeRotationX(Math.atan2(SHIP.quarterdeck - SHIP.deck, s.z1 - s.z0)).setPosition(side * e, (SHIP.deck + SHIP.quarterdeck) / 2 - 0.08, (s.z0 + s.z1) / 2);
-      b.color(OAK_DARK); b.box(0.09, 0.3, Math.hypot(2, 2.4) + 0.1, r);
+    for (const e of [x0 + 0.04, x1 - 0.04]) {
+      const m = new THREE.Matrix4().makeRotationX(Math.atan2(rise, z1 - z0)).setPosition(e, (D.deck + D.quarterdeck) / 2 - 0.08, (z0 + z1) / 2);
+      b.color(OAK_DARK); b.box(0.09, 0.3, Math.hypot(rise, z1 - z0) + 0.1, m);
     }
   }
+  if (D.level > 1) return;
+  // Small ships have no cabin: close the step up with boards.
+  const z = D.quarterZ, w = hullHalfWidth(z) - 0.2;
+  for (let x = -w; x < w - 0.01; x += w / 7) { b.color(D.paint.band, 0.9 + (Math.abs(Math.round(x * 7)) % 4) * 0.07); b.boxAt(w / 7 - 0.02, rise, 0.08, x + w / 14, D.deck + rise / 2 - 0.05, z - 0.02); }
 }
 
 function mast(b: Builder, m: Builder): void {
-  const M = SHIP.mast;
+  const M = D.mast, N = D.nest, y = D.deck, thin = 0.13;
+  // Taper: full width at the deck, slimmer where you stand in the nest.
+  const rad = (h: number) => lerp(M.r, thin, clamp((h - y) / (N.y - y), 0, 1));
   b.color(PINE);
-  b.bar([0, SHIP.deck - 0.1, M.z], [0, 12, M.z], M.r, 0.27, 14); b.bar([0, 12, M.z], [0, M.top, M.z], 0.24, 0.1, 12);
-  m.color(0x35353a); for (const y of [2.9, 4.6, 6.6, 9, 11.6]) m.bar([0, y, M.z], [0, y + 0.16, M.z], M.r + 0.03 - (y - 2) * 0.007, M.r + 0.03 - (y - 2) * 0.007, 14);
-  b.color(OAK_DARK); b.spin([0, SHIP.deck, M.z], [0, 1, 0], [[0, 0.62], [0.2, 0.6], [0.28, 0.4]], 10);
+  b.bar([0, D.hold.floor, M.z], [0, y, M.z], M.r, M.r, 14, false);
+  b.bar([0, y, M.z], [0, N.y, M.z], M.r, thin, 14); b.bar([0, N.y, M.z], [0, M.top, M.z], thin, 0.07, 12);
+  m.color(0x35353a); for (const t of [0.06, 0.2, 0.38, 0.58, 0.78]) { const h = lerp(y, N.y, t); m.bar([0, h, M.z], [0, h + 0.14, M.z], rad(h) + 0.025, rad(h) + 0.025, 14); }
+  b.color(OAK_DARK); b.spin([0, y, M.z], [0, 1, 0], [[0, M.r + 0.28], [0.2, M.r + 0.26], [0.28, M.r + 0.06]], 10);
   // Rack of belaying pins and coiled lines at the sail station.
-  b.color(OAK); b.boxAt(1.5, 0.11, 0.17, 0, SHIP.deck + 0.95, 0.82);
-  for (const s of [1, -1]) b.boxAt(0.12, 0.95, 0.12, s * 0.66, SHIP.deck + 0.47, 0.82);
-  for (let x = -0.45; x <= 0.46; x += 0.3) {
-    b.color(0xe3c08c); b.bar([x, SHIP.deck + 0.78, 0.82], [x, SHIP.deck + 1.18, 0.82], 0.022, 0.034, 6);
-    b.color(ROPE); for (let k = 0; k < 4; k++) loop(b, [x, SHIP.deck + 0.72 - k * 0.02, 0.73 - k * 0.012], 0.09 + k * 0.012, 0.2 + k * 0.03);
+  const s0 = D.stations[1].prop, rx = s0.x, rz = s0.z;
+  b.color(OAK); b.boxAt(0.95, 0.11, 0.17, rx, y + 0.95, rz);
+  for (const s of [1, -1]) b.boxAt(0.1, 0.95, 0.12, rx + s * 0.42, y + 0.47, rz);
+  for (const o of [-0.27, 0, 0.27]) {
+    const x = rx + o;
+    b.color(0xe3c08c); b.bar([x, y + 0.78, rz], [x, y + 1.18, rz], 0.022, 0.034, 6);
+    b.color(ROPE); for (let k = 0; k < 4; k++) loop(b, [x, y + 0.72 - k * 0.02, rz - 0.09 - k * 0.012], 0.09 + k * 0.012, 0.2 + k * 0.03);
   }
-  // Lookout platform.
-  b.color(OAK); b.disc([0, 14.05, M.z], [0, 1, 0], 0.2, 0.95, 14); b.disc([0, 14, M.z], [0, -1, 0], 0.2, 0.95, 14);
-  b.color(RED);
-  b.path(Array.from({ length: 15 }, (_, i): V => [Math.cos(i / 14 * 6.283) * 0.95, 14.75, M.z + Math.sin(i / 14 * 6.283) * 0.95]), 0.05, 5);
-  for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; b.color(OAK_DARK); b.bar([Math.cos(a) * 0.95, 14, M.z + Math.sin(a) * 0.95], [Math.cos(a) * 0.95, 14.75, M.z + Math.sin(a) * 0.95], 0.035, 0.035, 4); }
+  // Ladder up the back of the mast, through a gap in the lookout's floor.
+  const lz = (h: number) => M.z - rad(h) - 0.13;
+  b.color(OAK_DARK); for (const s of [1, -1]) b.bar([s * 0.2, y + 0.05, lz(y)], [s * 0.2, N.y + 0.75, lz(N.y)], 0.032, 0.032, 6);
+  for (let h = y + 0.35; h < N.y + 0.7; h += 0.33) {
+    b.color(PINE, 0.95); b.bar([-0.22, h, lz(h)], [0.22, h, lz(h)], 0.026, 0.026, 6);
+    if (Math.round((h - y) / 0.33) % 5 === 0) { b.color(OAK_DARK); for (const s of [1, -1]) b.bar([s * 0.16, h, lz(h)], [s * 0.05, h, M.z], 0.025, 0.025, 4, false); }
+  }
+  // The crow's nest.
+  const planks = 16, gap = (a: number) => Math.abs(Math.cos(a) * 0.8) < 0.3 && Math.sin(a) < 0; // Room for the ladder.
+  for (let i = 0; i < planks; i++) {
+    const a = (i / planks) * 6.2832, c = ((i + 1) / planks) * 6.2832, from = gap((a + c) / 2) ? 0.78 : 0.12;
+    const at = (g: number, r: number, h: number): V => [Math.cos(g) * r, h, M.z + Math.sin(g) * r];
+    for (const [h, n] of [[N.y, 1], [N.y - 0.09, -1]]) { b.color(n > 0 ? DECK : OAK_DARK, 0.85 + (i % 3) * 0.1); b.quad(at(a, from, h), at(a, N.r, h), at(c, N.r, h), at(c, from, h), [0, n, 0]); }
+    b.color(OAK_DARK); b.quad(at(a, N.r, N.y), at(c, N.r, N.y), at(c, N.r, N.y - 0.12), at(a, N.r, N.y - 0.12), [Math.cos(a), 0, Math.sin(a)]);
+    b.color(OAK_DARK); b.bar(at(a, N.r - 0.03, N.y), at(a, N.r + 0.03, N.y + N.rail), 0.035, 0.03, 5);
+    if (i % 4 === 0) b.bar(at(a, N.r - 0.1, N.y - 0.1), at(a, 0.14, N.y - 0.75), 0.05, 0.05, 5);
+  }
+  for (const [h, t] of [[N.rail, 0.055], [N.rail * 0.5, 0.03]]) { b.color(RED); b.path(Array.from({ length: 25 }, (_, i): V => [Math.cos(i / 24 * 6.2832) * (N.r + 0.02), N.y + h, M.z + Math.sin(i / 24 * 6.2832) * (N.r + 0.02)]), t, 6); }
 }
 function loop(b: Builder, o: V, rx: number, ry: number): void {
   const p: V[] = [];
@@ -376,43 +517,45 @@ function loop(b: Builder, o: V, rx: number, ry: number): void {
 }
 
 function rigging(b: Builder): void {
-  const M = SHIP.mast, top: V = [0, 13.7, M.z];
+  const M = D.mast, Y = D.sail.yard, top: V = [0, Y - 2.7 * D.fit, M.z], f = D.fit;
   for (const s of [1, -1]) {
-    const feet = [-1.1, -0.2, 0.7, 1.6].map((d): V => [s * (hullHalfWidth(M.z - 1 + d) + 0.12), 2.75, M.z - 1.1 + d]);
+    // Made fast to the rail beside and just ahead of the mast, clear of the side ladder.
+    const feet = [0.1, 0.65, 1.2, 1.75].map((d): V => { const z = M.z + d * f; return [s * (hullHalfWidth(z) + 0.06), sheer(z) + 0.05, z]; });
     b.color(0x3d2c1e);
-    b.boxAt(0.35, 0.1, 3.4, s * (hullHalfWidth(M.z) + 0.1), 2.7, M.z - 0.8);
-    for (const f of feet) b.bar(f, [s * 0.18, top[1], M.z], 0.035, 0.025, 4, false);
-    for (let k = 1; k < 20; k++) {
-      const t = k / 23, at = (f: V): V => [lerp(f[0], s * 0.18, t), lerp(f[1], top[1], t), lerp(f[2], M.z, t)];
+    for (const p of feet) b.ball([p[0], p[1] + 0.1, p[2]], 0.07 * f, 0.1 * f, 0.07 * f, 7, 5);
+    for (const p of feet) b.bar(p, [s * 0.18, top[1], M.z], 0.035 * f, 0.025 * f, 4, false);
+    const rows = Math.round((top[1] - D.deck) / 0.48);
+    for (let k = 1; k < rows - 3; k++) {
+      const t = k / rows, at = (p: V): V => [lerp(p[0], s * 0.18, t), lerp(p[1], top[1], t), lerp(p[2], M.z, t)];
       b.color(ROPE, 0.8); b.bar(at(feet[0]), at(feet[3]), 0.017, 0.017, 3, false);
     }
     b.color(ROPE, 0.7);
-    b.bar([s * 2.5, 5.2, -11.6], [0, 17.6, M.z], 0.022, 0.022, 4, false);
+    b.bar([s * hullHalfWidth(D.stern + 0.4) * 0.9, sheer(D.stern) + 0.08, D.stern + 0.4], [0, M.top - 0.5, M.z], 0.022, 0.022, 4, false);
   }
+  const tip = (o: number): V => [0, sheer(D.bow - 0.1) + 0.43 * f, D.bow + (3.35 + o) * f];
   b.color(ROPE, 0.75);
-  b.bar([0, 4.1, 15.8], [0, 14.9, M.z + 0.1], 0.028, 0.028, 4, false);
-  b.bar([0, 4.12, 15.95], [0, 18.6, M.z], 0.022, 0.022, 4, false);
+  b.bar(tip(0), [0, Y - 1.4, M.z + 0.1], 0.028 * f, 0.028 * f, 4, false);
+  b.bar(tip(0.1), [0, M.top - 0.4, M.z], 0.022, 0.022, 4, false);
   // Coils left on deck.
-  for (const [x, z, y] of [[-1.55, 4.9, SHIP.deck], [1.5, 7.9, SHIP.forecastle], [-1.5, -10.8, SHIP.quarterdeck]]) for (let k = 0; k < 4; k++) {
+  for (const [x, z, y] of [[-0.62 * hullHalfWidth(D.hold.open.z1), D.hold.open.z1 + 0.1, D.deck], [0.55 * hullHalfWidth(D.quarterZ - 1.4), D.stern + 1.3, D.quarterdeck]]) for (let k = 0; k < 4; k++) {
     b.color(ROPE, 0.85 + k * 0.07);
-    const r = 0.36 - (k % 2) * 0.05;
+    const r = (0.36 - (k % 2) * 0.05) * f;
     b.path(Array.from({ length: 13 }, (_, i): V => [x + Math.cos(i / 12 * 6.283) * r, y + 0.04 + k * 0.065, z + Math.sin(i / 12 * 6.283) * r]), 0.037, 5);
   }
 }
 
 function ladders(b: Builder): void {
-  for (const l of LADDERS) {
-    for (let y = -1.1; y < 3; y += 0.36) {
-      const v = clamp((y - SHIP.keel) / (sheer(l.z) - SHIP.keel), 0, 1), x = l.side * (hullHalfWidth(l.z) * hullProfile(v) + 0.13);
-      b.color(PINE); b.boxAt(0.16, 0.08, 0.72, x, y, l.z);
-    }
+  for (const l of D.ladders) {
+    const lip = sheer(l.z) + 0.12;
+    for (let y = -1.1; y < lip - 0.2; y += 0.36) { b.color(PINE); b.boxAt(0.16, 0.08, 0.72, l.side * (sideAt(l.z, y) + 0.13), y, l.z); }
     b.color(ROPE);
-    for (const s of [0.4, -0.4]) b.path(Array.from({ length: 8 }, (_, i): V => { const y = lerp(3.25, -1.3, i / 7), v = clamp((y - SHIP.keel) / (sheer(l.z) - SHIP.keel), 0, 1); return [l.side * (hullHalfWidth(l.z) * hullProfile(v) + 0.2), y, l.z + s]; }), 0.035, 5);
+    for (const s of [0.4, -0.4]) b.path(Array.from({ length: 8 }, (_, i): V => { const y = lerp(lip, -1.3, i / 7); return [l.side * (sideAt(l.z, y) + 0.2), y, l.z + s]; }), 0.035, 5);
   }
 }
 
-function clutter(b: Builder, m: Builder): void {
-  for (const c of CLUTTER) {
+function clutter(b: Builder, m: Builder, below: boolean): void {
+  for (const c of D.clutter) {
+    if ((c.deck < D.deck) !== below) continue;
     if (c.kind === 'crate') {
       b.color(0xb07c46); b.boxAt(c.size - 0.05, c.size - 0.05, c.size - 0.05, c.x, c.deck + c.size / 2, c.z);
       b.color(OAK_DARK);
@@ -432,39 +575,43 @@ function barrel(b: Builder, m: Builder, x: number, y: number, z: number, r: numb
   m.color(0x44434a); for (const t of [0.08, 0.3, 0.7, 0.92]) m.bar([x, y + h * t - 0.03, z], [x, y + h * t + 0.03, z], R(t) + 0.014, R(t) + 0.014, 14, false);
 }
 
-function cannon(b: Builder, m: Builder, x: number, z: number, side: number): void {
-  const y = SHIP.deck, at = (out: number): number => x + side * out;
+/** Run out for action: carriage hard up against the ship's side, muzzle well clear of the port. */
+function cannon(b: Builder, m: Builder, c: CannonSpot): void {
+  const { x, z, side } = c, f = D.fit, y = D.deck, at = (out: number): number => x + side * out * f;
   // Carriage: two stepped cheeks, axles and small iron-shod wheels.
   b.color(0x8c3a28);
   for (const s of [1, -1]) {
-    b.boxAt(1.2, 0.24, 0.1, x, y + 0.32, z + s * 0.24);
-    b.boxAt(0.78, 0.2, 0.1, at(0.2), y + 0.52, z + s * 0.24);
+    b.boxAt(1.2 * f, 0.24 * f, 0.1 * f, x, y + 0.32 * f, z + s * 0.24 * f);
+    b.boxAt(0.78 * f, 0.2 * f, 0.1 * f, at(0.2), y + 0.52 * f, z + s * 0.24 * f);
   }
-  b.color(OAK_DARK); b.boxAt(1.1, 0.08, 0.4, x, y + 0.26, z);
+  b.color(OAK_DARK); b.boxAt(1.1 * f, 0.08 * f, 0.4 * f, x, y + 0.26 * f, z);
   for (const o of [0.42, -0.42]) for (const s of [1, -1]) {
-    b.color(OAK); b.bar([at(o), y + 0.17, z + s * 0.31], [at(o), y + 0.17, z + s * 0.41], 0.17, 0.17, 12);
-    m.color(0x3c3c42); m.bar([at(o), y + 0.17, z + s * 0.32], [at(o), y + 0.17, z + s * 0.4], 0.185, 0.185, 12, false);
+    b.color(OAK); b.bar([at(o), y + 0.17 * f, z + s * 0.31 * f], [at(o), y + 0.17 * f, z + s * 0.41 * f], 0.17 * f, 0.17 * f, 12);
+    m.color(0x3c3c42); m.bar([at(o), y + 0.17 * f, z + s * 0.32 * f], [at(o), y + 0.17 * f, z + s * 0.4 * f], 0.185 * f, 0.185 * f, 12, false);
   }
-  // Barrel, muzzle toward the side.
-  const o: V = [at(-0.62), y + 0.68, z], d: V = [side, 0.03, 0];
+  // Barrel, long enough to reach out through the hull.
+  const hy = y + 0.68 * f, wall = sideAt(z, hy), L = (wall + 0.5 * f - Math.abs(x)) / f + 0.62, k = L / 1.52;
+  const o: V = [at(-0.62), hy, z], d: V = [side, 0.03, 0];
   m.color(0x2e3238);
-  m.ball([at(-0.72), y + 0.678, z], 0.075, 0.075, 0.075, 8, 6);
-  m.spin(o, d, [[-0.06, 0.05], [0, 0.17], [0.08, 0.2], [0.5, 0.18], [0.54, 0.2], [0.62, 0.2], [0.66, 0.165], [1.25, 0.13], [1.33, 0.13], [1.4, 0.18], [1.52, 0.16], [1.52, 0.085], [1.3, 0.07]], 16, [1, 1, 1, 1.5, 1.5, 1.5, 1, 1, 1.5, 1.5, 1.2, 0.2]);
-  m.bar([at(-0.02), y + 0.66, z - 0.3], [at(-0.02), y + 0.66, z + 0.3], 0.06, 0.06, 8);
+  m.ball([at(-0.72), hy, z], 0.075 * f, 0.075 * f, 0.075 * f, 8, 6);
+  const shape: [number, number][] = [[-0.06, 0.05], [0, 0.17], [0.08, 0.2], [0.5, 0.18], [0.54, 0.2], [0.62, 0.2], [0.66, 0.165], [1.25 * k, 0.13], [1.33 * k, 0.13], [1.4 * k, 0.18], [1.52 * k, 0.16], [1.52 * k, 0.085], [1.3 * k, 0.07]];
+  m.spin(o, d, shape.map(([h, r]): [number, number] => [h * f, r * f]), 16, [1, 1, 1, 1.5, 1.5, 1.5, 1, 1, 1.5, 1.5, 1.2, 0.2]);
+  m.bar([at(-0.02), y + 0.66 * f, z - 0.3 * f], [at(-0.02), y + 0.66 * f, z + 0.3 * f], 0.06 * f, 0.06 * f, 8);
   // Breeching rope to the ship's side.
-  b.color(ROPE);
-  for (const s of [1, -1]) b.path([[at(-0.72), y + 0.66, z], [at(-0.5), y + 0.42, z + s * 0.5], [at(0.35), y + 0.36, z + s * 0.7], [side * (hullHalfWidth(z + s * 0.7) - 0.28), y + 0.55, z + s * 0.7]], 0.03, 5);
-  // Gun port lid, propped open outside.
-  const wx = hullHalfWidth(z) * hullProfile(0.86);
-  b.color(0x120c08); b.boxAt(0.06, 0.56, 0.66, side * (wx + 0.05), y + 0.6, z, 0, 0);
-  b.color(GOLD); for (const s of [1, -1]) { b.boxAt(0.12, 0.66, 0.07, side * (wx + 0.07), y + 0.6, z + s * 0.36); b.boxAt(0.12, 0.07, 0.76, side * (wx + 0.07), y + 0.6 + s * 0.31, z); }
-  const lid = new THREE.Matrix4().makeRotationZ(side * 0.12).setPosition(side * (wx + 0.27), y + 0.83, z);
-  b.color(RED); b.box(0.44, 0.06, 0.66, lid);
-  // The same opening seen from on deck.
   const inner = hullHalfWidth(z) - 0.22;
-  b.color(0x0d0907); b.boxAt(0.05, 0.5, 0.56, side * inner, y + 0.6, z, 0, 0);
-  b.color(OAK_DARK); for (const s of [1, -1]) { b.boxAt(0.1, 0.62, 0.08, side * inner, y + 0.6, z + s * 0.31); b.boxAt(0.1, 0.08, 0.7, side * inner, y + 0.6 + s * 0.28, z); }
-  m.color(0x2e3238); m.bar([side * (wx - 0.1), y + 0.71, z], [side * (wx + 0.22), y + 0.72, z], 0.15, 0.17, 12);
+  b.color(ROPE);
+  for (const s of [1, -1]) b.path([[at(-0.72), y + 0.66 * f, z], [at(-0.55), y + 0.42 * f, z + s * 0.42 * f], [at(0.2), y + 0.34 * f, z + s * 0.58 * f], [side * inner, y + 0.5 * f, z + s * 0.62 * f]], 0.03 * f, 5);
+  // The port, framed on both sides of the planking.
+  const frame = (X: number, w: number, h: number, thick: number, color: number) => {
+    b.color(0x0d0907); b.boxAt(0.05, h, w, side * X, hy, z, 0, 0);
+    b.color(color); for (const s of [1, -1]) { b.boxAt(thick, h + 0.12 * f, 0.08 * f, side * X, hy, z + s * w / 2); b.boxAt(thick, 0.08 * f, w + 0.12 * f, side * X, hy + s * h / 2, z); }
+  };
+  frame(inner, 0.6 * f, 0.5 * f, 0.09, OAK_DARK);
+  frame(wall + 0.05, 0.62 * f, 0.5 * f, 0.12, D.paint.trim);
+  // Its lid, dropped open flat against the hull below.
+  const ly = hy - 0.56 * f, lx = sideAt(z, ly) + 0.09;
+  b.color(RED); b.boxAt(0.06, 0.46 * f, 0.6 * f, side * lx, ly, z);
+  m.color(0x2e3238); for (const s of [1, -1]) m.boxAt(0.05, 0.4 * f, 0.05, side * (lx + 0.03), ly + 0.05, z + s * 0.18 * f);
 }
 
 function lantern(m: Builder, glow: Builder, x: number, y: number, z: number): void {
@@ -508,8 +655,10 @@ function anchorParts(b: Builder): void {
   b.color(0x6b3d22); b.bar([-0.42, 1.36, 0], [0.42, 1.36, 0], 0.055, 0.055, 6);
 }
 function yardParts(b: Builder): void {
-  b.color(PINE); for (const s of [1, -1]) b.bar([0, 16.45, 0.36], [s * 5.4, 16.35, 0.36], 0.17, 0.08, 10);
+  const { yard: Y, half: H } = D.sail, z = D.mast.r + 0.06, f = D.fit;
+  b.color(PINE); for (const s of [1, -1]) b.bar([0, Y + 0.05, z], [s * (H + 0.1), Y - 0.05, z], 0.17 * f, 0.08 * f, 10);
   b.color(ROPE);
-  for (let x = -4.4; x <= 4.4; x += 0.8) b.bar([x - 0.06, 16.42, 0.36], [x + 0.06, 16.42, 0.36], 0.18, 0.18, 8, false);
-  for (const s of [1, -1]) { b.bar([s * 5.1, 16.4, 0.36], [0, 18.6, 0], 0.022, 0.022, 4, false); }
+  for (let x = -H * 0.83; x <= H * 0.84; x += H * 0.15) b.bar([x - 0.06, Y, z], [x + 0.06, Y, z], 0.18 * f, 0.18 * f, 8, false);
+  // Lifts from the yard's ends to the masthead, clear of the lookout's rail.
+  for (const s of [1, -1]) b.bar([s * (H - 0.2), Y, z], [0, D.mast.top - 0.4, 0], 0.022, 0.022, 4, false);
 }
