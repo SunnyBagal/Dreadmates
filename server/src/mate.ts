@@ -21,6 +21,9 @@ const port: Vec3 = { x: 0, y: 0, z: 0 };
 /** Bo at a cannon: how far off he opens fire and goes to stand by, seconds between his shots, and how unsteady his hand is, in radians. */
 const BO = { walk: 3.4, fire: 95, ready: 130, reload: 2.2, side: 0.16, up: 0.042 } as const;
 
+/** How far off the middle he keeps, to pass the wheel and the compass. */
+const CLEAR = 1.35;
+
 /** Bo on his feet. He has the wheel when nobody else does; when somebody has it and a raider is near he works the gun that bears on her. */
 export class Mate implements Vec3 {
   x = 0; y = 0; z = 0; yaw = 0;
@@ -95,6 +98,10 @@ export class Mate implements Vec3 {
       if (up) { if (on && this.z < foot + 0.05) { x = sx; z = top; } else { x = this.z > foot + 0.05 ? this.x : sx; z = foot; } }
       else { x = sx; z = on ? foot : top; }
     }
+    // Round the wheel and the compass, not through them.
+    const abaft = d.helmZ - 0.6;
+    if (high && this.z < abaft && z > abaft) { if (Math.abs(this.x - x) > 0.05) z = this.z; }
+    else if (high && this.z >= abaft && z < abaft) { if (Math.abs(this.x) < CLEAR) { x = sign * CLEAR; z = this.z; } else x = this.x; }
     const down = this.z >= d.stairs.z1 && !up;
     if (down) {
       // Inside the guns, along the deck, then across.
