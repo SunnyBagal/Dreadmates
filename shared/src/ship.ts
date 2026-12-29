@@ -141,7 +141,8 @@ function design(p: Plan): ShipDef {
     // Stairs down to the hold, with a boarded side on each edge.
     { x0: -o.x, x1: o.x, z0: o.z0, z1: o.z1, top0: hold.floor, top1: deck, bot: -9 },
     ...[1, -1].map((s) => box(s * (o.x + 0.04), (o.z0 + o.z1) / 2, 0.08, o.z1 - o.z0, deck - 0.05, -9)),
-    box(0, p.helmZ, 0.9, 0.35, quarterdeck + 1.1, quarterdeck),
+    // The wheel's stand, and the compass on its post beside it.
+    { x0: -1.01, x1: 0.45, z0: p.helmZ - 0.175, z1: p.helmZ + 0.175, top0: quarterdeck + 1.1, top1: quarterdeck + 1.1, bot: quarterdeck },
     box(0, mast.z - mast.r - 0.36, 0.7, 0.36, deck + 1.05, deck), // sail winch
     // Cabin wall either side of its door, then the captain's bunk and chart table against the walls.
     ...[1, -1].map((s) => { const w = hullHalfWidth(p, cabin.z) - cabin.door; return box(s * (cabin.door + w / 2), cabin.z, w, 0.1, deck - 0.05, -9); }),

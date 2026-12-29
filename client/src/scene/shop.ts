@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SHOP, TRADER, groundHeight, rng } from '@dreadmates/shared';
 import { Builder, type V } from './build.ts';
 import { Heap, plain, type Kit, type Piece } from './kit.ts';
-import { barrel, cutlass, pistol, powderKeg, rifle } from './models/index.ts';
+import { barrel, cutlass, itemMaterial, pistol, powderKeg, rifle } from './models/index.ts';
 
 const S = SHOP, H = S.high, W = S.wall, WIDE = S.z1 - S.z0, MID = (S.x0 - S.eaves.back + S.x1 + S.eaves.front) / 2;
 const TEAL = 0x3f7f7c, CREAM = 0xf0dfb8, RED = 0xb8322a, OAK = 0x9a6a3c, DARK = 0x6b4426, BRASS = 0xe0a43a;
@@ -38,7 +39,7 @@ export class Shop {
     const board = add(new THREE.PlaneGeometry(BOARD.wide, BOARD.high), new THREE.MeshStandardMaterial({ map: sign(), roughness: 0.8 }), false);
     board.position.set(MID + 0.075, BOARD.y, 0); board.rotation.y = Math.PI / 2;
     const lit = add(glow.build(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: true }), false);
-    this.inner = [add(fit.build(), wood, false), add(wares(kit), paint, false), lit];
+    this.inner = [add(fit.build(), wood, false), add(wares(kit), paint, false), add(stock(), itemMaterial(), false), lit];
     this.group.position.set(TRADER.x, groundHeight(TRADER.x + (S.x0 + S.x1) / 2, TRADER.z), TRADER.z);
     this.group.updateMatrixWorld(true);
     this.group.traverse((o) => { o.matrixAutoUpdate = false; });
@@ -140,7 +141,20 @@ function lamp(b: Builder, glow: Builder, x: number, y: number, z: number): void 
   glow.color(0xffc65c, 1.25); glow.ball([x, y - 0.01, z], 0.068, 0.1, 0.068, 8, 6);
 }
 
-/** Everything for sale, in one mesh. */
+/** The very things players carry, for sale: casks and kegs along the bottom shelf, blades and guns on the walls either side of him. */
+function stock(): THREE.BufferGeometry {
+  const all: THREE.BufferGeometry[] = [], x = (S.shelves[0] + S.shelves[1]) / 2;
+  const put = (g: THREE.BufferGeometry, px: number, y: number, z: number, yaw: number, size: number): void => {
+    const c = g.getAttribute('color') as THREE.BufferAttribute, l = lamplight(px, y + 0.2, z);
+    for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * l[0], c.getY(i) * l[1], c.getZ(i) * l[2]);
+    all.push(g.applyMatrix4(new THREE.Matrix4().makeRotationY(yaw).scale(new THREE.Vector3(size, size, size)).setPosition(px, y, z)));
+  };
+  for (let i = 0; i < 6; i++) put(i % 3 === 1 ? powderKeg() : barrel(), x, shelf(0), -1.5 + i * 0.6, i % 3 === 1 ? Math.PI / 2 : i, 0.48);
+  for (const s of [1, -1]) { const z = s * (S.z1 - W - 0.06); put(rifle(), 10.35, 1.95, z, Math.PI / 2, 1); put(cutlass(), 10.3, 1.62, z, Math.PI / 2, 0.95); put(pistol(), 10.6, 1.36, z, Math.PI / 2, 1.1); }
+  return mergeGeometries(all);
+}
+
+/** Everything else for sale, in one mesh. */
 function wares(kit: Kit): THREE.BufferGeometry {
   const heap = new Heap(), r = rng(31), b = new Builder(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   b.light = lamplight;
@@ -151,7 +165,6 @@ function wares(kit: Kit): THREE.BufferGeometry {
     m.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(tilt, yaw, roll, 'YXZ')), new THREE.Vector3(size, size, size));
     heap.add(k, m, (cr, cg, cb, _y, out) => { out[0] = cr * l[0]; out[1] = cg * l[1]; out[2] = cb * l[2]; });
   };
-  const cask = piece(barrel()), keg = piece(powderKeg());
   const bottle = (x: number, y: number, z: number, hue: number, s = 1) => { b.color(hue); b.spin([x, y, z], [0, 1, 0], [[0, 0.052 * s], [0.17 * s, 0.055 * s], [0.22 * s, 0.02 * s], [0.31 * s, 0.018 * s]], 7); b.color(0xc99a62); b.bar([x, y + 0.3 * s, z], [x, y + 0.34 * s, z], 0.016 * s, 0.016 * s, 5); };
   const coil = (x: number, y: number, z: number) => { b.color(0xcfae74); for (let i = 0; i < 3; i++) b.path(Array.from({ length: 11 }, (_, k): V => { const g = k / 10 * 6.283; return [x + Math.cos(g) * 0.14, y + 0.03 + i * 0.05, z + Math.sin(g) * 0.14]; }), 0.027, 4); };
   const jar = (x: number, y: number, z: number, hue: number) => { b.color(hue); b.spin([x, y, z], [0, 1, 0], [[0, 0.08], [0.06, 0.12], [0.18, 0.115], [0.25, 0.07], [0.29, 0.08]], 9); b.color(0xe9d9b2); b.disc([x, y + 0.29, z], [0, 1, 0], 0, 0.08, 9); };
@@ -160,17 +173,13 @@ function wares(kit: Kit): THREE.BufferGeometry {
   const shot = (x: number, y: number, z: number) => { b.color(0x34373d); for (const [i, j, k] of [[-1, 0, -1], [1, 0, -1], [-1, 0, 1], [1, 0, 1], [0, 1, 0]]) b.ball([x + i * 0.085, y + 0.085 + j * 0.12, z + k * 0.085], 0.083, 0.083, 0.083, 8, 6); };
   const HUES = [0x3f7d4a, 0x8a4a22, 0x2f6f7d, 0xb23a2c, 0x5a7a2f];
 
-  // Behind him: casks and kegs along the bottom, then a bit of everything.
+  // Behind him, above the casks: a bit of everything.
   const x = (S.shelves[0] + S.shelves[1]) / 2;
-  for (let i = 0; i < 6; i++) put(i % 3 === 1 ? keg : cask, x, shelf(0), -1.5 + i * 0.6, i, 0.48);
   for (let i = 1; i <= 4; i++) for (let k = 0; k < 6; k++) {
     const z = -1.5 + k * 0.6, y = shelf(i), what = (k * 3 + i * 5) % 8;
     if (what === 0) coil(x, y, z); else if (what === 1) books(x, y, z, false); else if (what === 2) { jar(x, y, z - 0.13, 0xb8663c); jar(x, y, z + 0.13, 0x4f7f8a); } else if (what === 3) cloth(x, y, z, false);
     else if (what === 4) put(kit.get('crate-bottles'), x, y, z, 0, 0.32); else if (what === 5) shot(x, y, z); else for (let j = 0; j < 4; j++) bottle(x + (j % 2 ? 0.05 : -0.04), y, z - 0.19 + j * 0.125, HUES[(i + j + k) % 5], 0.9 + r() * 0.15);
   }
-  // Blades and guns on the walls either side of him.
-  const sword = piece(cutlass()), gun = piece(rifle()), small = piece(pistol());
-  for (const s of [1, -1]) { const z = s * (S.z1 - W - 0.05); put(gun, 10.35, 1.95, z, Math.PI / 2, 1); put(sword, 10.3, 1.62, z, Math.PI / 2, 0.95); put(small, 10.6, 1.38, z, Math.PI / 2, 1.1); }
   // On the counter: scales, his ledger, a heap of coin and a bottle. The middle is clear for what you bring.
   const top = S.counter.high, cx = (S.counter.x0 + S.counter.x1) / 2, sc = 1.2;
   b.color(BRASS); b.spin([cx, top, sc], [0, 1, 0], [[0, 0.13], [0.03, 0.11], [0.05, 0.02], [0.42, 0.016]], 9); b.bar([cx, top + 0.39, sc - 0.3], [cx, top + 0.43, sc + 0.3], 0.013, 0.013, 5);
