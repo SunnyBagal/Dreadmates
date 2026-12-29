@@ -70,11 +70,14 @@ describe('the guardians awake', () => {
     }
   });
   it('leave room to see them, however long you stand there', () => {
-    const w = island(), p = crewOf(w.st, 0, LAIR.x + LAIR.lair!.x, LAIR.z + LAIR.lair!.z);
-    w.guards.rouse();
     let close = 0, steps = 0;
-    run(w, 30, () => { w.st.hp[0] = HP.full; for (const g of w.st.guards) { steps++; if (Math.hypot(g.x - p.x, g.z - p.z) < 1.35) close++; } });
-    expect(close / steps).toBeLessThan(0.03);
+    for (let seed = 1; seed <= 6; seed++) {
+      const w = island(seed), p = crewOf(w.st, 0, LAIR.x + LAIR.lair!.x, LAIR.z + LAIR.lair!.z);
+      w.guards.rouse();
+      // Nearer than this, the brow of a skull is all there is to see: it stands a metre out from its middle. A pounce does land on you.
+      run(w, 25, () => { w.st.hp[0] = HP.full; steps++; if (w.st.guards.some((g) => g.act !== ACT.POUNCE && Math.hypot(g.x - p.x, g.z - p.z) < 1.9)) close++; });
+    }
+    expect(close / steps).toBeLessThan(0.06);
   });
   it('miss someone who steps aside once the anchor is on its way', () => {
     const w = island(), g = GUARD_POSTS[WARDEN], p = crewOf(w.st, 0, ...beside(WARDEN, 9));
