@@ -595,6 +595,12 @@ function stairs(b: Builder): void {
       const m = new THREE.Matrix4().makeRotationX(Math.atan2(rise, z1 - z0)).setPosition(e, (D.deck + D.quarterdeck) / 2 - 0.08, (z0 + z1) / 2);
       b.color(OAK_DARK); b.box(0.09, 0.3, Math.hypot(rise, z1 - z0) + 0.1, m);
     }
+    // A handrail down the open side. The ship's own side guards the other.
+    const e = Math.abs(x0) < Math.abs(x1) ? x0 + 0.04 : x1 - 0.04, h = D.rail - 0.06, foot = z1 - 0.06, top = z0 + 0.1;
+    b.color(OAK_DARK); b.boxAt(0.12 * D.fit, h + 0.22, 0.12 * D.fit, e, D.deck + h / 2 + 0.1, foot);
+    b.color(D.paint.trim); b.ball([e, D.deck + h + 0.26, foot], 0.09 * D.fit, 0.09 * D.fit, 0.09 * D.fit, 8, 5);
+    b.color(0x7d4826); b.bar([e, D.deck + h + 0.1, foot], [e, D.quarterdeck + h + 0.02, top], 0.05, 0.05, 7);
+    for (const t of rise > 1 ? [0.2, 0.4, 0.6, 0.8] : [0.33, 0.66]) { const y = lerp(D.deck, D.quarterdeck, t); baluster(b, e, y, lerp(foot, top, t), h + 0.06); }
   }
   if (D.level > 1) return;
   // Small ships have no cabin: close the step up with boards.

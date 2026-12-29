@@ -168,10 +168,10 @@ export const CUTTER = design({
   keel: -1.6, deck: 1.5, quarterdeck: 2.3, quarterZ: -3.7, forecastle: 1.5, forecastleZ: 7.5,
   rail: 0.78, railSlope: { z0: -3.7, z1: -1.9 },
   mast: { x: 0, z: 0.2, r: 0.24, top: 12.9 }, sail: { yard: 9.7, drop: 5, half: 3.3 }, nest: { y: 10.5, r: 1.1, rail: 0.85 },
-  stairs: { z0: -3.7, z1: -2.8, x: [[-0.6, 0.6]] }, frontRails: [[0.6, 2.4], [-2.4, -0.6]],
+  stairs: { z0: -3.7, z1: -2.75, x: [[0.95, 1.95], [-1.95, -0.95]] }, frontRails: [[-0.95, 0.95]],
   hold: { z0: -6.5, z1: 4, floor: -0.45, open: { x: 0.55, z0: 1.5, z1: 3.5 } },
   cabin: { z: -2, ceiling: 2.2, door: 0.48 },
-  helmZ: -4.7, capstanZ: 5.3, ladderZ: -0.65, fit: 0.72, cannonZ: [-2, 0.85],
+  helmZ: -4.7, capstanZ: 5.3, ladderZ: -0.65, fit: 0.72, cannonZ: [-1.6, 0.95],
   clutter: [
     { kind: 'barrel', x: -1.45, z: -6.1, size: 0.28, deck: 2.3 },
     // Below deck.
