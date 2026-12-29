@@ -92,8 +92,8 @@ test('raiders on deck take aim, fire, and wound you, until they are shot down', 
   await outToSea(p);
   await send(p, { place: [1.2, 1.5, -0.4], foe: { far: 18, bearing: 1.5, heading: 0 } });
   // Hold the ship together, so only the muskets matter here.
-  await p.evaluate(() => { const n = window.__dm.net(); window.shots = 0; const on = n.onBattle; n.onBattle = (k: string, m: any) => { on(k, m); if (k === 'shot' && m.slot < 0) window.shots++; }; setInterval(() => n.room.send('test', { flood: 0 }), 1000); });
-  await expect.poll(() => p.evaluate(() => (window.__dm.net().voyage.men & 48) > 0), { timeout: 12000, intervals: [50] }).toBe(true);
+  await p.evaluate(() => { const n = window.__dm.net(); window.shots = 0; const on = n.onBattle; n.onBattle = (k: string, m: any) => { on(k, m); if (k === 'shot' && m.slot < 0) window.shots++; }; setInterval(() => n.room.send('test', { flood: 0 }), 1000); window.aimed = false; setInterval(() => { if ((n.voyage.men & 48) > 0) window.aimed = true; }, 20); });
+  await expect.poll(() => p.evaluate(() => window.aimed), { timeout: 12000 }).toBe(true);
   await expect.poll(() => p.evaluate(() => window.shots), { timeout: 20000 }).toBeGreaterThan(1);
   expect(faults).toEqual([]);
 });
