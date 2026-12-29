@@ -16,6 +16,7 @@ const RAID = { reload: 9, side: 0.15, up: 0.06, range: 38, reach: 85, traverse: 
 
 /** A click this many seconds before a gun is loaded still counts, and the wait is added to the next. The crew's own clocks run a little apart from ours. */
 const EARLY = 0.12;
+
 /** What a cannonball does to anything in `targets`, and how near it must pass. */
 const BALL = { harm: 100, radius: 0.3 } as const;
 
@@ -74,6 +75,9 @@ export class Battle {
     const { age: _, ...m } = s;
     this.send('fire', m);
   }
+
+  /** Gunpowder has gone up against her side. */
+  batter(): void { if (this.foe.flood >= 1) return; this.foeHoles += 4; this.foe.flood = Math.min(1, this.foe.flood + 0.4); }
 
   /** Open a hole in our own ship. */
   breach(x: number, z: number): void {

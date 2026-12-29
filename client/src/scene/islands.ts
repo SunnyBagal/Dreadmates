@@ -3,6 +3,7 @@ import { BASKETS, ISLANDS, PIER, clamp, groundHeight, inland, lerp, rng, smooths
 import { Builder } from './build.ts';
 import type { Env } from './env.ts';
 import { Heap, type Kit } from './kit.ts';
+import { Shop } from './shop.ts';
 import { lattice, woodTextures } from './textures.ts';
 import { submerge } from './water.ts';
 
@@ -18,6 +19,8 @@ const paint = (c: THREE.Color, r: number, g: number, b: number, k: number, out: 
 export class Islands {
   readonly group = new THREE.Group();
   private parts: { isle: Island; ground: THREE.Mesh; near: THREE.BufferGeometry; far: THREE.BufferGeometry; props: THREE.Mesh; small: THREE.Mesh; pier?: THREE.Mesh }[] = [];
+
+  private shop: Shop;
 
   constructor(env: Env, kit: Kit) {
     const ground = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), env, {
@@ -43,6 +46,8 @@ export class Islands {
       const p = this.add(big.build(), props, true), s = this.add(little.build(), props, false);
       this.parts.push({ isle, ground: g, near, far, props: p, small: s, pier: isle.pier ? this.add(pier(isle), wood, true) : undefined });
     }
+    this.shop = new Shop(wood, props, kit);
+    this.group.add(this.shop.group);
   }
   private add(g: THREE.BufferGeometry, m: THREE.Material, casts: boolean): THREE.Mesh {
     const o = new THREE.Mesh(g, m);
@@ -145,6 +150,7 @@ export class Islands {
 
   /** Far islands lose their small things and most of their triangles; only a near one casts shadows. */
   update(eye: THREE.Vector3): void {
+    this.shop.update(eye);
     for (const p of this.parts) {
       const far = Math.hypot(eye.x - p.isle.x, eye.z - p.isle.z);
       p.ground.geometry = far > FAR ? p.far : p.near;
@@ -154,7 +160,7 @@ export class Islands {
     }
   }
   /** Everything at once, for drawing each material before play. */
-  all(): void { for (const p of this.parts) { p.small.visible = p.props.castShadow = true; if (p.pier) p.pier.visible = true; } }
+  all(): void { this.shop.all(); for (const p of this.parts) { p.small.visible = p.props.castShadow = true; if (p.pier) p.pier.visible = true; } }
 }
 
 /** Planks on posts, with rope between the bollards. Made from the same boxes you stand on. */

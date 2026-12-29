@@ -1,4 +1,5 @@
 import { clamp, rng, smoothstep, wrapAngle } from './constants.ts';
+import { SHOP, shopWalls } from './shop.ts';
 
 /**
  * The islands, each defined once. The ground you walk on, what you bump into, where ships may go, where the sea
@@ -23,6 +24,7 @@ interface Plan {
   /** Which side ships come to (+1 is west, -1 is east), and whether there is a pier. */
   side: 1 | -1; pier: boolean;
   props: Prop[]; sites: Site[];
+  /** He keeps shop here. The building itself is in `shop.ts`. */
   trader?: { x: number; z: number; yaw: number };
   /** Where fruit can be picked up. */
   fruit: { x: number; z: number }[];
@@ -32,6 +34,8 @@ export interface Island extends Plan {
   /** Ships lie with their side to this line. `x` is where the quay, or the shallows, begin. */
   quay: { x: number; z: number; gap: number };
   piers: Pier; boxes: Box[]; posts: Post[];
+  /** Buildings: their walls, and roofs to keep a camera under. `solids` is all that stops your feet. */
+  walls: Box[]; roofs: Box[]; solids: Box[];
 }
 
 export const PIER = { top: 1.3, thick: 0.3, reach: 12, half: 1.4, head: 8 } as const;
@@ -101,7 +105,8 @@ function design(p: Plan): Island {
     for (const [px, pz, pr, h] of SHAPES[o.kind] ?? []) posts.push({ x: p.x + o.x + (px * c + pz * s) * o.size, z: p.z + o.z + (pz * c - px * s) * o.size, r: pr * o.size, top: y + h * o.size });
   }
   if (p.trader) posts.push({ x: p.x + p.trader.x, z: p.z + p.trader.z, r: 0.4, top: 6 });
-  return { ...p, props, quay: { x: quayX, z: p.z, gap: p.pier ? 0.9 : 0.3 }, piers, boxes: piers.boxes, posts };
+  const shop = p.trader ? shopWalls(p.x, p.z, heightOn(p, p.x + (SHOP.x0 + SHOP.x1) / 2, p.z)) : undefined, walls = shop?.walls ?? [];
+  return { ...p, props, walls, roofs: shop?.roofs ?? [], solids: [...piers.boxes, ...walls, ...(shop ? [shop.bar] : [])], quay: { x: quayX, z: p.z, gap: p.pier ? 0.9 : 0.3 }, piers, boxes: piers.boxes, posts };
 }
 
 export const HOME = design({
@@ -129,12 +134,12 @@ export const TREASURE = design({
 });
 export const TRADER = design({
   id: 2, name: 'Penny Cay', x: -560, z: -680, r: 38, wobble: [[2, 0.08, 1.4], [3, 0.05, 1], [5, 0.04, 2]],
-  hills: [{ x: -14, z: 6, r: 20, h: 5.5 }], flats: [{ x: 17, z: 0, r: 8, h: 1.9 }, { x: 6, z: 15, r: 4.5, h: 2.2 }, { x: 5, z: -16, r: 4.5, h: 2.2 }],
+  hills: [{ x: -14, z: 6, r: 20, h: 5.5 }], flats: [{ x: 13.5, z: 0, r: 9.5, h: 1.9 }, { x: 6, z: 15, r: 4.5, h: 2.2 }, { x: 5, z: -16, r: 4.5, h: 2.2 }],
   side: 1, pier: true, palms: 15, seed: 21, sites: [], fruit: [],
-  trader: { x: 15, z: -4.3, yaw: 0.6 },
+  trader: SHOP.trader,
   props: [
-    at('structure-roof', 13.6, -5.9, 0.6, 1.55), at('crate-bottles', 17.6, -6.6, 0.6, 1.1), at('crate', 10.8, -2.9, 0.9, 1.1), at('barrel', 18.7, -4.9, 0, 0.8), at('structure', 6, 15, 0.2, 1.5), at('crate', 9.6, 13.4, 0.3), at('barrel', 9.4, 16, 0, 0.8),
-    at('structure-fence', 5, -16, 1.2, 1.4), at('flag-high-pennant', 24, 3.4, 2, 1.7), at('boat-row-small', 27, 15, 0.7, 1.4), at('fire', 14.5, 5, 0, 1), at('rocks-sand-a', -25, -16, 0.3, 1.3), at('rocks-sand-c', 4, -30, 1.4, 1.2),
+    at('crate-bottles', 11.3, -3.1, 0.15, 1), at('barrel', 10.5, 3, 0, 0.8), at('barrel', 11.45, 2.85, 1, 0.65), at('crate', 9.9, -3.6, 0.2, 1.1), at('structure', 6, 15, 0.2, 1.5), at('crate', 9.6, 13.4, 0.3), at('barrel', 9.4, 16, 0, 0.8),
+    at('structure-fence', 5, -16, 1.2, 1.4), at('flag-high-pennant', 24, 3.4, 2, 1.7), at('boat-row-small', 27, 15, 0.7, 1.4), at('fire', 21, 6.8, 0, 1), at('rocks-sand-a', -25, -16, 0.3, 1.3), at('rocks-sand-c', 4, -30, 1.4, 1.2),
   ],
 });
 export const ISLANDS: Island[] = [HOME, TREASURE, TRADER];
@@ -150,8 +155,15 @@ export function landFloor(x: number, z: number, y: number, reach = 0.7): number 
   const i = islandAt(x, z);
   if (!i) return SEABED;
   let f = heightOn(i, x, z);
-  for (const b of i.boxes) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.top <= y + reach && b.top > f) f = b.top;
+  for (const b of i.solids) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.top <= y + reach && b.top > f) f = b.top;
   return f;
+}
+/** Is a point inside a wall, a shelf or a roof? For cameras, and for shots that should not pass through a building. */
+export function walledAt(x: number, y: number, z: number, pad = 0): boolean {
+  const i = islandAt(x, z);
+  if (!i) return false;
+  for (const set of [i.walls, i.roofs]) for (const b of set) if (x > b.x0 - pad && x < b.x1 + pad && z > b.z0 - pad && z < b.z1 + pad && y < b.top + pad && y > b.bot - pad) return true;
+  return false;
 }
 
 /** Raiders keep out of these waters, and nobody meets them there. */
