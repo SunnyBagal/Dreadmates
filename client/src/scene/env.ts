@@ -37,7 +37,7 @@ export class Env {
     const cam = s.shadow.camera;
     cam.left = -17; cam.right = 17; cam.top = 19; cam.bottom = -15; cam.near = 5; cam.far = 95;
     s.shadow.bias = -0.0006;
-    s.shadow.normalBias = 0.04;
+    s.shadow.normalBias = 0.07;
     s.shadow.radius = 3;
     scene.add(s, s.target, this.fill);
     scene.fog = this.fog;

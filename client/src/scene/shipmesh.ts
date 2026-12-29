@@ -604,15 +604,13 @@ function mast(b: Builder, m: Builder): void {
 function rigging(b: Builder): void {
   const M = D.mast, Y = D.sail.yard, top: V = [0, Y - 2.7 * D.fit, M.z], f = D.fit;
   for (const s of [1, -1]) {
-    // Made fast to the rail beside and just ahead of the mast, clear of the side ladder.
-    const feet = [0.1, 0.65, 1.2, 1.75].map((d): V => { const z = M.z + d * f; return [s * (hullHalfWidth(z) + 0.06), sheer(z) + 0.05, z]; });
-    b.color(0x3d2c1e);
-    for (const p of feet) b.ball([p[0], p[1] + 0.1, p[2]], 0.07 * f, 0.1 * f, 0.07 * f, 7, 5);
-    for (const p of feet) b.bar(p, [s * 0.18, top[1], M.z], 0.035 * f, 0.025 * f, 4, false);
-    const rows = Math.round((top[1] - D.deck) / 0.48);
-    for (let k = 1; k < rows - 3; k++) {
-      const t = k / rows, at = (p: V): V => [lerp(p[0], s * 0.18, t), lerp(p[1], top[1], t), lerp(p[2], M.z, t)];
-      b.color(ROPE, 0.8); b.bar(at(feet[0]), at(feet[3]), 0.017, 0.017, 3, false);
+    // Two plain stays, aft of the last cannon. Nothing crosses a gunner's view, or an enemy's view of the gunner.
+    const back = Math.min(...D.cannonZ) - 1.45 * f;
+    for (const z of [back, back - 0.4 * f]) {
+      const p: V = [s * (hullHalfWidth(z) + 0.06), sheer(z) + 0.05, z];
+      b.color(0x3d2c1e);
+      b.ball([p[0], p[1] + 0.1, p[2]], 0.07 * f, 0.1 * f, 0.07 * f, 7, 5);
+      b.bar(p, [s * 0.18, top[1], M.z], 0.03 * f, 0.025 * f, 5, false);
     }
     b.color(ROPE, 0.7);
     b.bar([s * hullHalfWidth(D.stern + 0.4) * 0.9, sheer(D.stern) + 0.08, D.stern + 0.4], [0, M.top - 0.5, M.z], 0.022, 0.022, 4, false);
