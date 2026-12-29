@@ -39,7 +39,7 @@ try {
   const [s, ...b] = await Promise.all(all);
   for (const k of kids) k.send('quit');
 
-  const step = Hist.merge([s.step]), patch = Hist.merge([s.patch]), between = Hist.merge([s.gap]), gap = Hist.merge(b.map((x) => x.gap)), rtt = Hist.merge(b.map((x) => x.rtt));
+  const step = Hist.merge([s.step]), patch = Hist.merge([s.patch]), between = Hist.merge([s.gap]), gap = Hist.merge(b.map((x) => x.gap)), rtt = Hist.merge(b.map((x) => x.rtt)), size = Hist.merge(b.map((x) => x.size));
   const every = b.flatMap((x) => x.bots), mean = (f) => every.reduce((n, x) => n + f(x), 0) / every.length, r = (v, d = 1) => +v.toFixed(d), seen = {};
   for (const x of b) for (const [k, n] of Object.entries(x.seen)) seen[k] = (seen[k] ?? 0) + n;
   const ours = s.cpu + b.reduce((n, x) => n + x.cpu, 0);
@@ -55,6 +55,7 @@ try {
     player: {
       update_gap_ms: gap.summary(1), over_70ms_pct: r(gap.over(70) * 100, 3), round_trip_ms: rtt.summary(1),
       down_KBps: r(mean((x) => x.down) / 1024, 2), down_most_KBps: r(Math.max(...every.map((x) => x.down)) / 1024, 2), up_KBps: r(mean((x) => x.up) / 1024, 2),
+      update_bytes: size.summary(0), updates_KBps: r(size.sum / s.seconds / every.length / 1024, 2),
       inputs_per_second: r(mean((x) => x.inputs)), lost: b.reduce((n, x) => n + x.gone, 0),
     },
     did: { ...seen, metres_walked_each: [0, 1, 2, 3].map((k) => r(every.filter((x) => x.slot === k).reduce((n, x) => n + x.metres, 0) / crews, 0)) },

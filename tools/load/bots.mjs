@@ -8,7 +8,7 @@ import { Hist } from './hist.mjs';
 const o = JSON.parse(process.argv[2]), TICK = 1000 / 60;
 /** Protocol codes: the low bits say what a frame is, the high ones that a clock reading comes first. */
 const PATCH = 15, CODE = 0x1f;
-const gap = new Hist(0.05), rtt = new Hist(0.05), bots = [];
+const gap = new Hist(0.05), rtt = new Hist(0.05), size = new Hist(1), bots = [];
 let live = false, skipped = 0;
 
 class Bot {
@@ -27,6 +27,7 @@ class Bot {
     const now = performance.now(), code = new Uint8Array(data)[0] & CODE;
     if (live) this.down += data.byteLength;
     if (code !== PATCH) return;
+    if (live) size.add(data.byteLength);
     if (live && this.last) gap.add(now - this.last);
     this.last = now;
   }
@@ -104,13 +105,13 @@ setInterval(() => { if (live) for (const b of bots) rtt.add(b.room.clock.smoothe
 
 let t0 = 0, elu0, cpu0;
 process.on('message', (m) => {
-  if (m === 'start') { live = true; skipped = 0; gap.reset(); rtt.reset(); for (const b of bots) { b.down = b.up = b.inputs = b.far = 0; b.seen = {}; } t0 = performance.now(); cpu0 = process.cpuUsage(); elu0 = performance.eventLoopUtilization(); }
+  if (m === 'start') { live = true; skipped = 0; gap.reset(); rtt.reset(); size.reset(); for (const b of bots) { b.down = b.up = b.inputs = b.far = 0; b.seen = {}; } t0 = performance.now(); cpu0 = process.cpuUsage(); elu0 = performance.eventLoopUtilization(); }
   if (m === 'stop') {
     live = false;
     const s = (performance.now() - t0) / 1000, seen = {}, cpu = process.cpuUsage(cpu0);
     for (const b of bots) for (const [k, n] of Object.entries(b.seen)) seen[k] = (seen[k] ?? 0) + n;
     process.send({ stats: {
-      gap: gap.pack(), rtt: rtt.pack(), skipped, gone: bots.filter((b) => b.gone).length, seen,
+      gap: gap.pack(), rtt: rtt.pack(), size: size.pack(), skipped, gone: bots.filter((b) => b.gone).length, seen,
       busy: performance.eventLoopUtilization(elu0).utilization, cpu: (cpu.user + cpu.system) / 1e6 / s,
       bots: bots.map((b) => ({ slot: b.slot, down: b.down / s, up: b.up / s, inputs: b.inputs / s, metres: b.far })),
     } });

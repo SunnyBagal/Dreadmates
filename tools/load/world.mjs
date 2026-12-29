@@ -2,7 +2,7 @@
 // Moving, sailing, waves, firing, hits, digging and mending are the game's own functions, and the synced classes are the game's own.
 // Left out: raiders, Bo, swords and guns, monsters, and boarding. Each would cost more on top.
 import { Room } from '../../server/node_modules/@colyseus/core/build/index.mjs';
-import { StateView, schema, t } from '../../server/node_modules/@colyseus/schema/build/index.mjs';
+import { Encoder, StateView, schema, t } from '../../server/node_modules/@colyseus/schema/build/index.mjs';
 import {
   BTN, CUTTER, FRAME, HELM_SAIL, HOLES, HP, GUN, LEAK, LOOT, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, ballAt, deckHeight, digSite, groundHeight, holeFor, holeInReach,
   hullHalfWidth, inRock, isClimbing, landFloor, launch, railTop, shipPose, shipToWorld, shipsApart, siteCount, stepFlood, stepPlayer, stepShip, sweepShip, worldToShip,
@@ -10,6 +10,9 @@ import {
 import { freshShip } from '../../server/src/battle.ts';
 import { Haul } from '../../server/src/haul.ts';
 import { HoleSchema, InputSchema, LootSchema, PlayerSchema, ShipSchema } from '../../server/src/schema.ts';
+
+// A hundred players do not fit in the default 16 KB: it overflowed, warned, and had to grow while running.
+Encoder.BUFFER_SIZE = 256 * 1024;
 
 /** Ships and people come into view inside the first distance and leave it beyond the second, in metres. */
 const NEAR = { in: 250, out: 300 };
