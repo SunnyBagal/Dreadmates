@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  FRAME, MAX_CREW, PLAYER, STATION, Sea, clamp, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER,
+  FRAME, MAX_CREW, PLAYER, STATION, Sea, clamp, lerp, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER,
   type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { Controls } from './controls.ts';
@@ -177,7 +177,7 @@ function drawCrew(t: number, dt: number): void {
     qLook.setFromEuler(euler.set(0, face, 0));
     g.quaternion.copy(f === FRAME.SHIP ? qShip : qFrame.identity()).multiply(qLook);
     crew[i].animate(view, dt);
-    crew[i].mesh.visible = !(mine && first && !fixedCamera && mode !== 'title');
+    crew[i].mesh.visible = !(mine && (first || close) && !fixedCamera && mode !== 'title');
   }
 }
 
@@ -210,12 +210,32 @@ function drawRig(t: number, storm: number, dt: number): void {
   }
 }
 
-/** Is this point past the walls or ceiling, for a camera that starts below deck at `from`? */
-function walled(p: Vec3, from: number): boolean {
-  const h = def.hold, c = def.cabin;
-  if ((from < c.z) !== (p.z < c.z) && Math.abs(p.x) > c.door - 0.1) return true;
-  if (p.y > holdCeiling(def, p.z) - 0.2) return !overOpening(def, p.x, p.z, -0.15);
-  return p.y < h.floor + 0.2 || p.z < h.z0 + 0.2 || p.z > h.z1 - 0.2 || Math.abs(p.x) > holdHalfWidth(def, p.z, p.y) - 0.2;
+/** The room the camera is kept in below deck. Its walls glide when you walk into the next room, so the view never jumps. */
+const room = { z0: 0, z1: 0, top: 0, live: false };
+const cam: Vec3 = { x: 0, y: 0, z: 0 }, behind = new THREE.Vector3();
+let reach = 4.4, sunk = 0, chase = 0, close = false;
+/** Third-person camera inside the hold or cabin: as far back as fits, slid along the walls instead of squashed into your head. */
+function indoors(e: Vec3, back: Vec3, dt: number): void {
+  const h = def.hold, c = def.cabin, aft = e.z < c.z, k = room.live ? 1 - Math.exp(-dt * 7) : 1;
+  room.live = true;
+  room.z0 += ((aft ? h.z0 + 0.3 : c.z + 0.2) - room.z0) * k;
+  room.z1 += ((aft ? c.z - 0.2 : h.z1 - 0.3) - room.z1) * k;
+  cam.z = clamp(e.z + back.z * 3, room.z0, room.z1);
+  cam.x = e.x + back.x * 3;
+  const open = overOpening(def, cam.x, cam.z, -0.1) && overOpening(def, e.x, e.z, 0.6);
+  room.top += ((open ? Math.max(e.y + 0.6, def.deck) : holdCeiling(def, cam.z) - 0.16) - room.top) * k;
+  cam.y = clamp(e.y + back.y * 3 + 0.1, h.floor + 0.3, Math.min(room.top, open ? 99 : holdCeiling(def, cam.z) - 0.12));
+  // The stairs fill the middle of the hold under the hatch, so ride up over them, and stop short of the top.
+  const o = h.open;
+  if (Math.abs(cam.x) < o.x + 0.3 && cam.z > o.z0 - 0.2) {
+    cam.z = Math.min(cam.z, Math.max(lerp(o.z0, o.z1, 0.5), Math.min(e.z, o.z1)));
+    cam.y = Math.max(cam.y, lerp(h.floor, def.deck, clamp((cam.z - o.z0) / (o.z1 - o.z0), 0, 1)) + 0.3);
+  }
+  const lim = Math.max(0, holdHalfWidth(def, cam.z, cam.y) - 0.3);
+  cam.x = clamp(cam.x, -lim, lim);
+  // The mast comes down through the hold.
+  const mx = cam.x - def.mast.x, mz = cam.z - def.mast.z, near = Math.hypot(mx, mz), keep = def.mast.r + 0.25;
+  if (near < keep && near > 1e-3) { cam.x = def.mast.x + (mx / near) * keep; cam.z = def.mast.z + (mz / near) * keep; }
 }
 function placeCamera(dt: number): void {
   const n = net!, m = memory[n.slot], onShip = n.self.frame === FRAME.SHIP;
@@ -248,18 +268,36 @@ function placeCamera(dt: number): void {
   eye.y += PLAYER.height - 0.16 + tall;
   const speed = n.timeline.now[S.speed], fov = baseFov + clamp(speed, 0, 11) * 0.45;
   if (Math.abs(camera.fov - fov) > 0.02) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-dt * 3)); camera.updateProjectionMatrix(); }
-  if (first) camera.position.copy(eye);
+  if (first) { camera.position.copy(eye); chase = sunk = 0; close = false; }
   else {
-    dir.set(0.1, 0.09, 1).applyQuaternion(camera.quaternion).normalize();
+    const helm = n.self.station === STATION.HELM, below = onShip && local.y < def.deck - 0.5 && !(local.y + 1.5 > def.deck + 0.2 && overOpening(def, local.x, local.z, 0.1));
+    chase += ((helm ? 1 : 0) - chase) * (1 - Math.exp(-dt * 3));
+    if (chase < 0.002) chase = 0;
+    // At the wheel the camera draws back to show the whole ship, riding high enough to see over the sail.
+    if (chase > 0) { shipToWorld(pose, 0, def.sail.yard + 0.5, def.mast.z, a); eye.lerp(look.set(a.x, a.y, a.z), chase); }
+    dir.set(0.1 * (1 - chase) + sunk * 0.18, 0.09, 1).applyQuaternion(camera.quaternion).normalize();
+    worldToShip(pose, eye.x, eye.y, eye.z, a);
+    const ex = a.x, ey = a.y, ez = a.z, long = (def.bow - def.stern) * 1.15;
+    worldToShip(pose, eye.x + dir.x, eye.y + dir.y, eye.z + dir.z, a);
+    a.x -= ex; a.y -= ey; a.z -= ez;
     let far = 4.4;
-    const below = onShip && local.y < def.deck - 0.5, from = local.z;
-    // Pull in rather than pass through the deck, the cabin or the side of the hold.
-    for (let d = 0.4; d <= 4.4; d += 0.4) {
-      worldToShip(pose, eye.x + dir.x * d, eye.y + dir.y * d, eye.z + dir.z * d, local);
-      if (below ? walled(local, from) : Math.abs(local.x) < hullHalfWidth(def, local.z) && local.y > def.keel && local.y < deckHeight(def, local.z) + 0.25) { far = Math.max(0.4, d - 0.4); break; }
+    // Pull in rather than pass through the deck or the ship's side.
+    if (!below && chase === 0) for (let d = 0.3; d <= 4.4; d += 0.15) {
+      const x = ex + a.x * d, y = ey + a.y * d, z = ez + a.z * d;
+      if (onShip && Math.abs(x) < hullHalfWidth(def, z) && y > def.keel && y < deckHeight(def, z) + 0.25) { far = Math.max(0.3, d - 0.15); break; }
     }
-    camera.position.copy(eye).addScaledVector(dir, far);
+    // In at once, out gently.
+    reach = Math.min(far, reach + (far - reach) * (1 - Math.exp(-dt * 6)));
+    camera.position.copy(eye).addScaledVector(dir, lerp(reach, long, chase));
     if (onShip || camera.position.y > 0) camera.position.y = Math.max(camera.position.y, sea.height(camera.position.x, camera.position.z) + 0.35);
+    sunk = clamp(sunk + (below ? dt : -dt) * 5, 0, 1);
+    if (sunk > 0) {
+      indoors({ x: ex, y: ey, z: ez }, a, dt);
+      shipToWorld(pose, cam.x, cam.y, cam.z, a);
+      camera.position.lerp(behind.set(a.x, a.y, a.z), sunk * sunk * (3 - 2 * sunk));
+    } else room.live = false;
+    // Backed right up against a wall: hide your own head rather than look through it.
+    close = camera.position.distanceTo(eye) < 0.8;
   }
   worldToShip(pose, m.feet.x, m.feet.y, m.feet.z, local);
   hud.update(n, controls.yaw, controls.yaw + (onShip ? pose.heading : 0), local, Math.hypot(m.feet.x - pose.x, m.feet.z - pose.z), dt);

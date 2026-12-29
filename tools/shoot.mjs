@@ -32,6 +32,12 @@ const SHOTS = {
   storm: { storm: 1, sail: 0.7, wait: 5000, cam: ship([-17, 5, 8], [0, 4, 0]) },
   stormhelm: { storm: 1, sail: 0.7, wait: 5000, station: 1 },
   third: { storm: 0, sail: 1, wait: 4000, station: 1, third: true },
+  chase: { storm: 0, sail: 1, wait: 4000, station: 1, third: true, yaw: 0, pitch: -0.12 },
+  tholdaft: { storm: 0, wait: 1500, third: true, place: [0, -0.45, 0.9], yaw: 3.14, pitch: -0.1 },
+  tholdfore: { storm: 0, wait: 1500, third: true, place: [0.6, -0.45, -1], yaw: 0, pitch: -0.1 },
+  tcabin: { storm: 0, wait: 1500, third: true, place: [0, -0.45, -3.4], yaw: 3.14, pitch: -0.15 },
+  tstairs: { storm: 0, wait: 1500, third: true, place: [0, 0.6, 2.6], yaw: 3.14, pitch: -0.2 },
+  tdoor: { storm: 0, wait: 1500, third: true, place: [0, -0.45, -2], yaw: 1.2, pitch: 0 },
   swim: { storm: 0, wait: 2500, swim: true },
   pause: { storm: 0, wait: 1500, pause: true },
   brigside: { level: 2, storm: 0, sail: 1, wait: 5000, cam: ship([-24, 5, 14], [0, 5, 0]) },
@@ -62,10 +68,12 @@ async function one(name) {
   const room = new URL(p.url()).searchParams.get('room');
   for (let i = 0; i < (s.crew ?? 0); i++) await open(`room=${room}`);
   if (name !== 'menu') await p.evaluate(() => { window.__dm.board(); window.__dm.stats.toggle(); });
-  if (s.sail !== undefined || s.station) await p.evaluate(([sail, station]) => window.__dm.net().room.send('test', { sail, anchor: 0, trim: 0.25, speed: sail ? 7 : 0, station }), [s.sail ?? 0, s.station ?? 0]);
+  if (s.sail !== undefined || s.station) await p.evaluate(([sail, station]) => window.__dm.net().room.send('test', { sail, anchor: 0, trim: 0.25, speed: sail ? 7 : 0, station, pace: 1 }), [s.sail ?? 0, s.station ?? 0]);
   if (s.place) await p.evaluate(([place, yaw, pitch]) => { const d = window.__dm; d.net().room.send('test', { place }); d.controls.yaw = yaw; d.controls.pitch = pitch; }, [s.place, s.yaw, s.pitch]);
   if (s.swim) await p.evaluate(() => window.__dm.net().room.send('test', { swim: true }));
-  if (s.third) await p.evaluate(() => { window.__dm.thirdPerson(true); window.__dm.controls.yaw = 0.35; window.__dm.controls.pitch = -0.12; });
+  if (s.third) await p.evaluate(() => { window.__dm.thirdPerson(true); });
+  if (s.third && s.yaw === undefined) await p.evaluate(() => { window.__dm.controls.yaw = 0.35; window.__dm.controls.pitch = -0.12; });
+  else if (s.yaw !== undefined) await p.evaluate(([y, q]) => { window.__dm.controls.yaw = y; window.__dm.controls.pitch = q; }, [s.yaw, s.pitch]);
   if (s.cam) await p.evaluate((c) => window.__dm.cam(c), s.cam);
   await p.waitForTimeout(s.wait ?? 1000);
   if (s.pause) await p.evaluate(() => window.__dm.pause());
