@@ -119,7 +119,10 @@ export class LairSmoke {
         }`,
       fragmentShader: /* glsl */ `varying vec2 vP; varying float vK; void main() { gl_FragColor = vec4(vec3(1.0, 0.42, 0.1) * 2.2, smoothstep(1.0, 0.1, length(vP)) * vK); }`,
     }));
-    for (const o of [smoke, this.sparks]) { o.frustumCulled = false; o.matrixAutoUpdate = false; this.group.add(o); }
+    // The shader moves them, so say where they can get to: otherwise they are dropped as if they lay at the middle of the world.
+    smoke.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(vent.x, vent.y + 23, vent.z), 105);
+    this.sparks.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(LAIR_AT.x, groundHeight(LAIR_AT.x, LAIR_AT.z) + 4, LAIR_AT.z), 22);
+    for (const o of [smoke, this.sparks]) { o.matrixAutoUpdate = false; this.group.add(o); }
     smoke.renderOrder = 6; this.sparks.renderOrder = 7;
   }
   update(eye: THREE.Vector3): void { const far = Math.hypot(eye.x - LAIR.x, eye.z - LAIR.z); this.group.visible = far < 1300; this.sparks.visible = far < 140; }
