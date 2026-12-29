@@ -41,6 +41,8 @@ export const VoyageState = schema({
   holes: t.array(HoleSchema),
   /** Health by crew slot. Kept off the player so that being hurt never disturbs prediction. */
   hp: t.array('uint8'),
+  /** What the helmsman is doing: 0 waiting, 1 sailing, 2 fighting, 3 stopping. */
+  mate: t.uint8(),
   players: t.map(PlayerSchema),
 }, 'Voyage');
 export type VoyageState = SchemaType<typeof VoyageState>;

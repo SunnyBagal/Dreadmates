@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CUTTER, DT, GUN, LEAK, RAIDER, ROCKS, SHIPS, STATION, Sea, ballAt, holdHalfWidth, holeFor, holeInReach, inHull, launch, liftFor, rng, shipPose, shipToWorld, stepFlood, stepShip, sweepShip, traverseOf, type Shot,
+  CUTTER, DT, GUN, LEAK, RAIDER, ROCKS, SHIPS, STATION, Sea, ballAt, flightTime, holdHalfWidth, holeFor, holeInReach, inHull, launch, pitchFor, rangeOf, rng, shipPose, shipToWorld, stepFlood, stepShip, sweepShip, traverseOf, type Shot,
 } from '@dreadmates/shared';
 import { Battle, FOE, freshShip } from '../../server/src/battle.ts';
 import { ShipSchema, VoyageState } from '../../server/src/schema.ts';
@@ -30,18 +30,24 @@ function fight(seed: number, seconds: number, storm: number, pace: number, sail 
 }
 
 describe('gunnery', () => {
-  it('lands the ball where the aiming angle says it should', () => {
-    for (const far of [15, 40, 80, 110]) for (const up of [-2, 0, 3]) {
-      const lift = liftFor(far, up), t = far / (GUN.speed * Math.cos(lift));
-      expect(GUN.speed * Math.sin(lift) * t - GUN.gravity * 0.5 * t * t).toBeCloseTo(up, 6);
+  it('drops the ball inside the ring, whatever the ship is doing', () => {
+    const s = shot0(), p = { x: 0, y: 0, z: 0 };
+    for (const roll of [-0.2, 0, 0.2]) for (const range of [GUN.near, 40, 90, GUN.far]) for (const turn of [-GUN.traverse, 0, GUN.traverse]) {
+      launch(CUTTER, { ...pose0(), heading: 0.7, roll, y: 0.5 }, 0, turn, range, s);
+      ballAt(s, flightTime(range, s.y), p);
+      expect(p.y).toBeCloseTo(0, 6);
+      expect(Math.hypot(p.x - s.x, p.z - s.z)).toBeCloseTo(range, 6);
+      expect(pitchFor(rangeOf(pitchFor(range)))).toBeCloseTo(pitchFor(range), 9);
     }
-    expect(liftFor(400, 0)).toBeNaN();
+    expect(rangeOf(-2)).toBe(GUN.near); expect(rangeOf(2)).toBe(GUN.far);
+    // Long shots must still arrive before the target is somewhere else entirely.
+    expect(flightTime(GUN.far)).toBeLessThan(3.6);
   });
   it.each(SHIPS)('fires outward from every gun of the $name, clear of her own side', (d) => {
     const pose = pose0(), s = shot0(), p = { x: 0, y: 0, z: 0 };
     d.cannons.forEach((c, gun) => {
       for (const turn of [-GUN.traverse, 0, GUN.traverse]) {
-        launch(d, pose, 0, gun, turn, 0.05, s);
+        launch(d, pose, gun, turn, GUN.near, s);
         expect(Math.sign(s.vx)).toBe(c.side);
         expect(inHull(d, s.x, s.y, s.z)).toBe(false);
         for (let a = 0; a < 0.3; a += 0.01) { ballAt(s, a, p); expect(inHull(d, p.x, p.y, p.z)).toBe(false); }
@@ -54,7 +60,7 @@ describe('gunnery', () => {
     const pose = { ...pose0(), x: 30, heading: 0.4, roll: 0.1 }, hit = { x: 0, y: 0, z: 0 };
     let hits = 0;
     for (let k = 0; k < 40; k++) {
-      const s = { ...shot0(), y: 1, z: (k - 20) * 0.2, vx: 60 };
+      const s = { ...shot0(), y: 1.9, z: (k - 20) * 0.2, vx: 60 };
       for (let i = 0; i < 90; i++) if (sweepShip(CUTTER, pose, s, i * DT, (i + 1) * DT, hit) >= 0) { hits++; expect(Math.abs(hit.x)).toBeGreaterThan(1); break; }
     }
     expect(hits).toBe(40);
@@ -119,7 +125,7 @@ describe('the enemy', () => {
       st.t += DT;
       shipPose(CUTTER, ours, 0, sea, pose);
       // Fix her broadside on, so this measures damage and not her sailing.
-      if (st.foe === FOE.SAILING && !sank) { Object.assign(b.foe, { x: 40, z: 0, heading: 0, speed: 0 }); if (i % 60 === 0) { const n = log.length; b.fire(i % 120 ? 0 : 2, 0, liftFor(38, -1), pose, ours); if (log.length > n) shots++; } }
+      if (st.foe === FOE.SAILING && !sank) { Object.assign(b.foe, { x: 40, z: 0, heading: 0, speed: 0 }); if (i % 60 === 0) { const n = log.length; b.fire(i % 120 ? 0 : 2, 0, 38, pose, ours); if (log.length > n) shots++; } }
       b.step(ours, pose, sea, DT);
       if (!sank && st.foe === FOE.SINKING) sank = shots;
     }

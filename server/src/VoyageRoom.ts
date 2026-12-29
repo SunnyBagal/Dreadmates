@@ -1,10 +1,11 @@
 import { Room, type Client } from '@colyseus/core';
 import {
   BTN, CUTTER, HELM_SAIL, HP, LEAK, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, approach, clamp,
-  holeInReach, hullHalfWidth, isClimbing, ladderInReach, railTop, shipOfLevel, shipPose, shipToWorld, stationInReach, stepPlayer, stepShip, worldToShip,
+  holeInReach, hullHalfWidth, isClimbing, ladderInReach, railTop, shipOfLevel, shipPose, shipToWorld, stationInReach, stepPlayer, stepShip, worldToShip, wrapAngle,
   type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { Battle, FOE, freshShip, type Sim } from './battle.ts';
+import { Helmsman, MATE } from './pilot.ts';
 import { InputSchema, PlayerSchema, ShipSchema, VoyageState } from './schema.ts';
 
 const finite = (v: unknown, lo: number, hi: number, or: number): number =>
@@ -28,6 +29,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   /** Full-precision ship. The synced copy is written from it each step. */
   private sim: Sim = freshShip();
   private battle!: Battle;
+  private bo = new Helmsman();
   /** Seconds left on the floor, by slot. */
   private downed = new Float32Array(MAX_CREW);
   private stormTarget = 0;
@@ -45,6 +47,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.stormTarget = finite(options.storm, 0, 1, 0);
     this.state.storm = this.stormTarget;
     this.state.foe = FOE.NONE;
+    this.state.mate = MATE.WAITING;
     this.state.enemy = new ShipSchema();
     for (let i = 0; i < MAX_CREW; i++) this.state.hp.push(HP.full);
     this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at));
@@ -53,6 +56,10 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (process.env.DM_TEST === '1' || options.foe === 0) this.battle.next = Infinity;
     this.syncShip();
     this.onMessage('weather', (_c, v: unknown) => { this.stormTarget = finite(v, 0, 1, this.stormTarget); });
+    this.onMessage('order', (_c, v: unknown) => {
+      if (v === 'stop') this.bo.stop();
+      else if (typeof v === 'number' && Number.isFinite(v)) this.bo.sail(wrapAngle(v), this.state.foe === FOE.SAILING);
+    });
     if (process.env.DM_TEST === '1') this.onMessage('test', (c, m: unknown) => this.testCommand(c, (m ?? {}) as Record<string, unknown>));
     this.setFixedTimestep((ctx) => this.step(ctx.dt), TICK_RATE);
   }
@@ -234,18 +241,20 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     else if (p.station === STATION.CAPSTAN) s.anchor = p.ctl;
   }
 
-  /** Speeding up lets the sail out and braking takes it in, unless a mate has the sail. With nobody at the wheel it swings straight. */
+  /** Speeding up lets the sail out and braking takes it in, unless a mate has the sail. With nobody at the wheel, Bo takes it. */
   private helm(dt: number): void {
     const s = this.sim;
-    let steered = false, trimmed = false;
+    let steered = false, trimmed = false, hauling = false;
     for (const p of this.state.players.values()) {
       if (p.station === STATION.HELM) steered = true;
       else if (p.station === STATION.SAIL) trimmed = true;
+      else if (p.station === STATION.CAPSTAN) hauling = true;
     }
-    if (!steered) {
-      s.pace = this.testPace;
-      if (!this.testPace) s.wheel = approach(s.wheel, 0, 2.6 * dt);
-    } else if (!trimmed && s.anchor < 0.6) {
+    if (steered) { this.bo.rest(s); this.state.mate = MATE.WAITING; }
+    else if (s.flood >= 1) this.state.mate = MATE.WAITING;
+    else if (this.testPace) { s.pace = this.testPace; this.bo.rest(s); }
+    else this.state.mate = this.bo.step(this.ship, s, this.state.foe === FOE.SAILING ? this.battle.foe : undefined, { sail: !trimmed, anchor: !hauling }, this.state.t, dt);
+    if (!trimmed && s.anchor < 0.6) {
       if (s.pace > 0.1) s.sail = approach(s.sail, 1, HELM_SAIL.out * dt);
       else if (s.pace < -0.1) s.sail = approach(s.sail, 0, HELM_SAIL.in * dt);
     }

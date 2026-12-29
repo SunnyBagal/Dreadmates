@@ -131,7 +131,7 @@ function design(p: Plan): ShipDef {
   const cannons = p.cannonZ.flatMap((z) => ([1, -1] as const).map((side): CannonSpot => ({ x: side * (hullHalfWidth(p, z) - 0.24 - 0.62 * fit), z, side })));
   cannons.forEach((c, i) => stations.push({
     id: STATION.CANNON + i, name: 'Man the cannon', x: c.x - c.side * (0.62 * fit + 0.42), y: deck, z: c.z, prop: { x: c.x - c.side * 0.3, z: c.z },
-    hint: 'Mouse  aim     Click  fire',
+    hint: 'Mouse  place the ring     Click  fire',
   }));
   const solids: Solid[] = [
     { x0: -9, x1: 9, z0: p.stern - 1, z1: p.quarterZ, top0: quarterdeck, top1: quarterdeck, bot: quarterdeck },

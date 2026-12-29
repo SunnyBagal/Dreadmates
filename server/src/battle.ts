@@ -1,7 +1,8 @@
 import {
-  GUN, HOLES, RAIDER, ROCKS, WORLD_RADIUS, ballAt, clamp, holeFor, inRock, launch, liftFor, muzzle, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip, worldToShip, wrapAngle,
+  GUN, HOLES, RAIDER, ROCKS, WORLD_RADIUS, ballAt, clamp, holeFor, flightTime, inRock, launch, shipPose, shipsApart, stepFlood, stepShip, sweepShip, wrapAngle,
   type Pose, type Sea, type ShipDef, type ShipState, type Shot, type Vec3,
 } from '@dreadmates/shared';
+import { alongside, safeHeading, steer } from './pilot.ts';
 import { HoleSchema, type VoyageState } from './schema.ts';
 
 export type Sim = ShipState & { turn: number };
@@ -9,7 +10,7 @@ export const freshShip = (): Sim => ({ x: 0, z: 0, heading: 0, speed: 0, flood: 
 export const FOE = { NONE: 0, SAILING: 1, SINKING: 2 } as const;
 
 /** How the enemy fights: seconds between shots from one gun, her gunners' spread in radians once they have the range (the first shots go wide), and how far off she likes to lie. */
-const RAID = { reload: 10, spread: 0.05, range: 38, reach: 85, damage: 0.075, leak: 0.0065, wait: 40, again: 75 };
+const RAID = { reload: 10, spread: 0.16, range: 38, reach: 85, traverse: 0.5, damage: 0.075, leak: 0.0065, wait: 40, again: 75 };
 
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const pose0 = (): Pose => ({ x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 });
@@ -48,14 +49,14 @@ export class Battle {
   get openHoles(): number { let n = 0; for (const h of this.st.holes) if (h.open) n++; return n; }
 
   /** Fire one of the crew's guns, if it is loaded and the ship still floats. */
-  fire(gun: number, traverse: number, lift: number, pose: Pose, ship: Sim): void {
+  fire(gun: number, traverse: number, range: number, pose: Pose, ship: Sim): void {
     if (this.loaded[gun] > 0 || ship.flood >= 1) return;
     this.loaded[gun] = GUN.reload;
-    this.shoot(0, this.def, pose, ship.speed, gun, traverse, lift);
+    this.shoot(0, this.def, pose, gun, traverse, range);
   }
-  private shoot(ship: number, d: ShipDef, pose: Pose, speed: number, gun: number, traverse: number, lift: number): void {
+  private shoot(ship: number, d: ShipDef, pose: Pose, gun: number, traverse: number, range: number): void {
     const s = { id: ++this.ids, ship, gun, t: this.st.t, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0 };
-    launch(d, pose, speed, gun, traverse, lift, s);
+    launch(d, pose, gun, traverse, range, s);
     this.shots.push(s);
     const { age: _, ...m } = s;
     this.send('fire', m);
@@ -116,26 +117,14 @@ export class Battle {
   private command(ours: Sim, pose: Pose, dt: number): void {
     const f = this.foe, dx = ours.x - f.x, dz = ours.z - f.z, far = Math.hypot(dx, dz), to = Math.atan2(dx, dz);
     if (this.st.foe === FOE.SINKING) { f.pace = 0; f.sail = Math.max(0, f.sail - dt * 0.3); return; }
-    let want = to;
+    let want = to + Math.PI; // Her work is done.
     f.pace = 1;
-    if (ours.flood >= 1) want = to + Math.PI; // Her work is done.
-    else if (far < 72) {
-      if (Math.abs(wrapAngle(to + this.side * Math.PI / 2 - f.heading)) > 2) this.side = -this.side;
-      want = to + this.side * (Math.PI / 2 - clamp((far - RAID.range) / 30, -1, 1) * 0.9);
-      // Match our speed, so she stays alongside instead of shooting past.
-      f.pace = clamp(ours.speed / 9 + (far - RAID.range) * 0.02, 0, 1);
+    if (ours.flood < 1) {
+      ({ want, side: this.side } = alongside(f, ours, RAID.range, this.side));
+      // Match our speed, so she stays with us instead of shooting past.
+      if (far < 72) f.pace = clamp(ours.speed / 9 + (far - RAID.range) * 0.02, 0, 1);
     }
-    if (Math.hypot(f.x, f.z) > WORLD_RADIUS - 90) want = Math.atan2(-f.x, -f.z);
-    // Pass every rock with room to spare: never point closer to it than the angle its width fills.
-    let worst = 60;
-    for (const r of ROCKS) {
-      const rx = r.x - f.x, rz = r.z - f.z, d = Math.hypot(rx, rz), gap = d - r.r;
-      if (gap > worst) continue;
-      const at = Math.atan2(rx, rz), clear = Math.asin(Math.min(1, (r.r + 9) / d)) + 0.12, off = wrapAngle(want - at);
-      if (Math.abs(off) < clear) { want = at + (wrapAngle(f.heading - at) < 0 ? -1 : 1) * clear; worst = gap; }
-    }
-    const steer = clamp(-wrapAngle(want - f.heading) * 1.8, -1, 1);
-    f.wheel += clamp(steer - f.wheel, -1.4 * dt, 1.4 * dt);
+    steer(f, safeHeading(RAIDER, f, want), dt);
 
     for (let g = 0; g < this.foeGuns.length; g++) {
       this.foeGuns[g] -= dt;
@@ -145,21 +134,14 @@ export class Battle {
 
   /** Aim where we will be when the ball gets there, with a gunner's unsteady hand. */
   private lay(gun: number, ours: Sim, pose: Pose): boolean {
-    const c = RAIDER.cannons[gun], f = this.foe, p = this.p, q = this.q;
-    muzzle(RAIDER, c, 0, 0, p, q);
-    shipToWorld(this.foePose, p.x, p.y, p.z, q);
-    const vx = Math.sin(ours.heading) * ours.speed - Math.sin(f.heading) * f.speed, vz = Math.cos(ours.heading) * ours.speed - Math.cos(f.heading) * f.speed;
-    const time = Math.hypot(pose.x - q.x, pose.z - q.z) / GUN.speed;
-    const tx = pose.x + vx * time - q.x, tz = pose.z + vz * time - q.z, along = Math.hypot(tx, tz);
-    const lift = liftFor(along, pose.y + 0.7 - q.y);
-    if (!Number.isFinite(lift)) return false;
-    // The same direction seen from her own tilting deck.
-    worldToShip(this.foePose, this.foePose.x + (tx / along) * Math.cos(lift), this.foePose.y + Math.sin(lift), this.foePose.z + (tz / along) * Math.cos(lift), p);
-    const turn = wrapAngle(Math.atan2(p.x, p.z) - c.side * Math.PI / 2), up = Math.asin(clamp(p.y, -1, 1));
-    if (Math.abs(turn) > GUN.traverse || up > GUN.high || up < GUN.low - 0.06) return false;
+    const c = RAIDER.cannons[gun], f = this.foe, vx = Math.sin(ours.heading) * ours.speed, vz = Math.cos(ours.heading) * ours.speed;
+    const sin = Math.sin(f.heading), cos = Math.cos(f.heading), px = f.x + cos * c.side * RAIDER.beam + sin * c.z, pz = f.z - sin * c.side * RAIDER.beam + cos * c.z;
+    const time = flightTime(Math.hypot(pose.x - px, pose.z - pz)), dx = pose.x + vx * time - px, dz = pose.z + vz * time - pz;
+    const turn = wrapAngle(Math.atan2(dx, dz) - f.heading - c.side * Math.PI / 2), range = Math.hypot(dx, dz);
+    if (Math.abs(turn) > RAID.traverse || range > RAID.reach) return false;
     const wild = 1 + 1.4 * Math.exp(-this.volleys++ / 5);
-    const shake = () => (this.random() + this.random() + this.random() - 1.5) * 1.6 * RAID.spread * wild;
-    this.shoot(1, RAIDER, this.foePose, f.speed, gun, turn + shake(), up + shake() * 0.8);
+    const shake = () => (this.random() + this.random() + this.random() - 1.5) * RAID.spread * wild;
+    this.shoot(1, RAIDER, this.foePose, gun, turn + shake() * 0.8, Math.max(GUN.near, range + 1 + shake() * 38));
     return true;
   }
 

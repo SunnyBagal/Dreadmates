@@ -2,8 +2,13 @@ import { clamp, wrapAngle } from './constants.ts';
 import { ROCKS, shipToWorld, worldToShip, type Pose, type Vec3 } from './sailing.ts';
 import { hullHalfWidth, hullProfile, holdHalfWidth, keelLine, railTop, type CannonSpot, type ShipDef } from './ship.ts';
 
-/** Cannon handling. Angles in radians, speeds in m/s. The ball falls slower than you do, so its arc is easy to read. */
-export const GUN = { speed: 46, gravity: 12, reload: 2.8, traverse: 0.4, low: -0.08, high: 0.3, rest: 0.05 } as const;
+/**
+ * Cannon handling, like a mortar: you choose where the ball comes down and the powder is measured to suit. Angles in radians, distances in metres.
+ * Every ball climbs at the same `lob`. `traverse` is how far the gun swings to each side.
+ */
+export const GUN = { gravity: 20, lob: 0.56, reload: 2.8, traverse: 0.95, near: 14, far: 170, rest: 0.05 } as const;
+/** Looking down this far aims at the near limit, and up this far at the far one. */
+const LOOK = { down: -0.5, up: 0.6 } as const;
 export const HOLES = 8;
 /** Water in the hold: per second per hole, pumped out per second once she is tight, and seconds of work to patch one. */
 export const LEAK = { rate: 0.0065, pump: 0.022, mend: 1.5, reach: 1.9 } as const;
@@ -11,30 +16,34 @@ export const LEAK = { rate: 0.0065, pump: 0.022, mend: 1.5, reach: 1.9 } as cons
 export const SINK_SECONDS = 9;
 export const HP = { full: 100, blast: 35, radius: 2.4, down: 4 } as const;
 
-/** Which way a gun points when you look this way. The gun follows your eyes, a little above where you look. */
+/** Which way a gun points when you look this way, and how far out it drops the ball. Close in, the aim is finer. */
 export const traverseOf = (c: CannonSpot, yaw: number): number => clamp(wrapAngle(yaw - c.side * Math.PI / 2), -GUN.traverse, GUN.traverse);
-export const liftOf = (pitch: number): number => clamp(pitch + 0.1, GUN.low, GUN.high);
+export const rangeOf = (pitch: number): number => GUN.near + (GUN.far - GUN.near) * Math.pow(clamp((pitch - LOOK.down) / (LOOK.up - LOOK.down), 0, 1), 1.5);
+export const pitchFor = (range: number): number => LOOK.down + (LOOK.up - LOOK.down) * Math.pow(clamp((range - GUN.near) / (GUN.far - GUN.near), 0, 1), 1 / 1.5);
 
-/** Where the ball leaves the barrel, and its direction, both in the ship's own space. */
-export function muzzle(d: ShipDef, c: CannonSpot, traverse: number, lift: number, at: Vec3, dir: Vec3): void {
-  // The gun swings about its port, so the barrel never cuts through the ship's side. It tips about its trunnions, further in.
-  const yaw = c.side * Math.PI / 2 + traverse, flat = Math.cos(lift), out = 0.5 * d.fit, wall = hullHalfWidth(d, c.z);
-  dir.x = Math.sin(yaw) * flat; dir.y = Math.sin(lift); dir.z = Math.cos(yaw) * flat;
-  at.x = c.side * wall + dir.x * out; at.y = d.deck + 0.68 * d.fit + dir.y * (out + wall - Math.abs(c.x)); at.z = c.z + dir.z * out;
+/** Where the ball leaves the barrel, in the ship's own space. */
+export function muzzle(d: ShipDef, c: CannonSpot, traverse: number, at: Vec3): void {
+  // The gun swings about its port, so the barrel never cuts through the ship's side.
+  const yaw = c.side * Math.PI / 2 + traverse, out = 0.5 * d.fit;
+  at.x = c.side * hullHalfWidth(d, c.z) + Math.sin(yaw) * out; at.y = d.deck + 0.74 * d.fit; at.z = c.z + Math.cos(yaw) * out;
 }
 
 /** A shot is one message. Everyone works out the same arc from it. */
 export interface Shot { id: number; ship: number; gun: number; t: number; x: number; y: number; z: number; vx: number; vy: number; vz: number }
-export function launch(d: ShipDef, pose: Pose, speed: number, gun: number, traverse: number, lift: number, out: Shot): void {
-  muzzle(d, d.cannons[gun], traverse, lift, at, dir);
+/** Drop a ball on the sea `range` metres from the muzzle. The ship's roll and speed are allowed for, so it lands where the ring was. */
+export function launch(d: ShipDef, pose: Pose, gun: number, traverse: number, range: number, out: Shot): void {
+  const c = d.cannons[gun], yaw = pose.heading + c.side * Math.PI / 2 + traverse;
+  muzzle(d, c, traverse, at);
   shipToWorld(pose, at.x, at.y, at.z, a);
-  shipToWorld(pose, at.x + dir.x, at.y + dir.y, at.z + dir.z, b);
+  const flat = powder(range, a.y);
   out.x = a.x; out.y = a.y; out.z = a.z;
-  out.vx = (b.x - a.x) * GUN.speed + Math.sin(pose.heading) * speed;
-  out.vy = (b.y - a.y) * GUN.speed;
-  out.vz = (b.z - a.z) * GUN.speed + Math.cos(pose.heading) * speed;
+  out.vx = Math.sin(yaw) * flat; out.vy = flat * Math.tan(GUN.lob); out.vz = Math.cos(yaw) * flat;
 }
-const at: Vec3 = { x: 0, y: 0, z: 0 }, dir: Vec3 = { x: 0, y: 0, z: 0 }, a: Vec3 = { x: 0, y: 0, z: 0 }, b: Vec3 = { x: 0, y: 0, z: 0 };
+/** Speed over the water that carries a ball from height `y` down to the sea `range` metres away. */
+const powder = (range: number, y: number): number => range * Math.sqrt(GUN.gravity / (2 * (range * Math.tan(GUN.lob) + Math.max(0, y))));
+/** Seconds in the air for a shot of this range. */
+export const flightTime = (range: number, y = 2): number => range / powder(range, y);
+const at: Vec3 = { x: 0, y: 0, z: 0 }, a: Vec3 = { x: 0, y: 0, z: 0 };
 export function ballAt(s: Shot, age: number, out: Vec3): Vec3 {
   out.x = s.x + s.vx * age;
   out.y = s.y + s.vy * age - GUN.gravity * 0.5 * age * age;
@@ -61,12 +70,6 @@ export function sweepShip(d: ShipDef, pose: Pose, s: Shot, from: number, to: num
   return -1;
 }
 export const inRock = (p: Vec3): boolean => ROCKS.some((r) => p.y < r.h && Math.hypot(p.x - r.x, p.z - r.z) < r.r);
-
-/** The low angle that carries a ball `far` metres along and `up` metres above the muzzle, or NaN if it is out of reach. */
-export function liftFor(far: number, up: number): number {
-  const v2 = GUN.speed ** 2, g = GUN.gravity;
-  return Math.atan((v2 - Math.sqrt(v2 * v2 - g * (g * far * far + 2 * up * v2))) / (g * far));
-}
 
 /** A hit opens a hole below deck, on the side it came from, where someone standing in the hold can reach it. */
 export function holeFor(d: ShipDef, x: number, z: number, jitter: number, out: Vec3): Vec3 {
