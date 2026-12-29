@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ACT, HOARD_AT, LAIR, LAIR_AT, LOOT, SHIPS, berthOf } from '../../shared/src/index.ts';
+import { ACT, EYE, GUARDS, GUARD_POSTS, HOARD_AT, LAIR, LAIR_AT, LOOT, RIFLE, SHIPS, berthOf, groundHeight } from '../../shared/src/index.ts';
 import { open, self, send } from './helpers.ts';
 
 declare const window: any;
@@ -27,5 +27,21 @@ test('whoever lifts the hoard wakes its guardians, falls, and wakes aboard with 
   await expect.poll(() => p.evaluate(() => { const n = window.__dm.net(); return n.room.state.hp[n.slot]; })).toBe(100);
   // They lose interest and go back to sleep beside it.
   await expect.poll(async () => (await acts(p)).every((a) => a === ACT.ASLEEP), { timeout: 45000 }).toBe(true);
+  expect(faults).toEqual([]);
+});
+
+test('a rifle ball bites a sleeping guardian, and wakes it', async ({ browser }) => {
+  const faults: string[] = [], p = await open(browser, 'seed=5&port=2568&storm=0', faults);
+  const berth = berthOf(LAIR, SHIPS[0].beam), g = GUARD_POSTS[1], x = g.x + Math.sin(g.yaw) * 9, z = g.z + Math.cos(g.yaw) * 9;
+  await send(p, { at: [berth.x, berth.z, 0], land: [x, z] });
+  await expect.poll(async () => (await self(p)).frame).toBe(2000);
+  await p.keyboard.press('4');
+  const rise = groundHeight(g.x, g.z) + 0.9 - groundHeight(x, z) - EYE;
+  await p.evaluate(([yaw, pitch]) => { const d = window.__dm; setInterval(() => { d.controls.yaw = yaw; d.controls.pitch = pitch; }, 10); }, [g.yaw + Math.PI, Math.atan2(rise, 9)]);
+  await p.waitForTimeout(600);
+  expect((await acts(p))[1]).toBeLessThan(ACT.WAKING);
+  await p.evaluate(() => { window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); window.dispatchEvent(new MouseEvent('mouseup', { button: 0 })); });
+  await expect.poll(async () => (await acts(p))[1]).toBeGreaterThanOrEqual(ACT.WAKING);
+  expect(await p.evaluate(() => window.__dm.net().room.state.guards[1].hp)).toBeCloseTo(1 - RIFLE.damage / GUARDS[g.kind].health, 1);
   expect(faults).toEqual([]);
 });
