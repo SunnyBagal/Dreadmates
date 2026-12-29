@@ -10,7 +10,7 @@ export interface PlayerState {
   grounded: boolean;
   /** Station in use, or one of the CLIMB values. */
   station: number;
-  /** What the hands are doing at a station: wheel angle and pace, sail amount and trim, or anchor. */
+  /** What the hands are doing at a station: wheel angle and throttle, sail amount and trim, or anchor. */
   ctl: number; ctl2: number;
   /** Buttons held last step, to spot a fresh press. */
   held: number;
@@ -25,7 +25,7 @@ export const PLAYER = {
   float: -1.22,
   reach: 1.9, ladderReach: 3.4,
 } as const;
-const WHEEL_RATE = 0.85, SAIL_RATE = 0.42, TRIM_RATE = 0.7, HAUL_RATE = 0.24, DROP_RATE = 0.9, CLIMB_RATE = 3.3, FASTER_RATE = 0.6, SLOWER_RATE = 1;
+const WHEEL_RATE = 1.9, SPRING_RATE = 2.6, SAIL_RATE = 0.42, TRIM_RATE = 0.7, HAUL_RATE = 0.24, DROP_RATE = 0.9, CLIMB_RATE = 3.3, PEDAL_RATE = 4;
 
 export const isClimbing = (station: number): boolean => station >= STATION.CLIMB_PORT;
 
@@ -58,8 +58,10 @@ function stepStation(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number): vo
   p.vx = p.vy = p.vz = 0;
   p.grounded = true;
   if (s.id === STATION.HELM) {
-    p.ctl = clamp(p.ctl + i.mx * WHEEL_RATE * dt, -1, 1);
-    p.ctl2 = clamp(p.ctl2 + (i.mz > 0 ? FASTER_RATE : i.mz < 0 ? -SLOWER_RATE : 0) * dt, 0, 1);
+    // Like driving: the wheel turns only while you hold it, and springs back when you let go.
+    const turning = Math.sign(i.mx);
+    p.ctl = approach(p.ctl, turning, (turning * p.ctl > 0 ? WHEEL_RATE : SPRING_RATE) * dt);
+    p.ctl2 = approach(p.ctl2, Math.sign(i.mz), PEDAL_RATE * dt);
   }
   else if (s.id === STATION.SAIL) {
     p.ctl = clamp(p.ctl + i.mz * SAIL_RATE * dt, 0, 1);
@@ -121,9 +123,9 @@ function stepDeck(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number): void 
   }
   wish(p, i, PLAYER.walk, p.grounded ? 16 : 3.5, dt);
   if (p.grounded && i.buttons & BTN.JUMP) { p.vy = PLAYER.jump; p.grounded = false; }
+  const x = p.x, y = p.y, z = p.z;
   p.vy -= GRAVITY * dt;
   p.x += p.vx * dt;
-  const x = p.x, y = p.y, z = p.z;
   p.z += p.vz * dt;
   p.y += p.vy * dt;
   collide(d, p, x, z);

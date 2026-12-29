@@ -53,26 +53,32 @@ test('two friends join by link and sail the ship together', async ({ browser }) 
   expect(faults).toEqual([]);
 });
 
-test('one friend alone can sail from the wheel: W goes, S stops, compass and wind shown', async ({ browser }) => {
+test('one friend alone can sail from the wheel: W goes, A steers, S brakes and reverses, compass and wind shown', async ({ browser }) => {
   const faults: string[] = [];
   const p = await open(browser, 'seed=5&port=2568', faults);
   await send(p, { anchor: 0, place: [0, 2.3, -5.9] }); await face(p, 0);
   await expect(p.locator('#prompt')).toContainText('Take the wheel');
   await p.keyboard.press('f');
   await expect.poll(async () => (await self(p)).station).toBe(1);
+  // Hold W to go: the sail lets itself out. A steers only while it is held.
   await p.keyboard.down('w');
-  await expect.poll(async () => (await ship(p)).speed, { timeout: 9000 }).toBeGreaterThan(2);
-  const crawl = (await ship(p)).speed;
-  await expect(p.locator('#gauge2')).toContainText('slow, sail is furled');
-  expect(crawl).toBeLessThan(4);
+  await expect.poll(async () => (await ship(p)).speed, { timeout: 9000 }).toBeGreaterThan(6);
+  expect((await ship(p)).sail).toBeGreaterThan(0.9);
+  await p.keyboard.down('a');
+  await expect.poll(async () => (await ship(p)).wheel).toBeLessThan(-0.9);
+  await p.keyboard.up('a');
+  await expect.poll(async () => Math.abs((await ship(p)).wheel)).toBeLessThan(0.01);
   await p.keyboard.up('w');
+  // Hold S to brake, take the sail in, and then go astern.
   await p.keyboard.down('s');
-  await expect.poll(async () => (await ship(p)).speed, { timeout: 9000 }).toBeLessThan(0.4);
+  await expect.poll(async () => (await ship(p)).speed, { timeout: 9000 }).toBeLessThan(-0.8);
+  await expect(p.locator('#gauge2')).toContainText('going astern');
+  expect((await ship(p)).sail).toBeLessThan(0.05);
   await p.keyboard.up('s');
   await expect(p.locator('#wind-speed')).toHaveText(/^\d+ kn$/);
   await expect(p.locator('#wind-to')).toHaveText(/^wind to [NESW]{1,2}$/);
   // Look a quarter turn right from north and the card shows east at the top.
-  await face(p, -Math.PI / 2);
+  await face(p, -Math.PI / 2 - await p.evaluate(() => window.__dm.pose.heading));
   await expect.poll(() => p.locator('#card').getAttribute('transform')).toMatch(/rotate\(-(8|9)\d\)/);
   expect(faults).toEqual([]);
 });
@@ -130,7 +136,7 @@ test('climb to the lookout, go below, and use the Esc panel', async ({ browser }
   await p.getByRole('button', { name: 'Reset to defaults' }).click();
   await expect(p.getByLabel('Field of view')).toHaveValue('74');
   await p.getByRole('button', { name: 'Controls' }).click();
-  await expect(p.getByText('Slow down and stop')).toBeVisible();
+  await expect(p.getByText('Hold to brake, then go astern')).toBeVisible();
   await p.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await p.keyboard.press('Escape');
@@ -158,10 +164,10 @@ async function stormDeck(browser: Browser, jitter: boolean) {
     }, queue[0].at - performance.now());
     c.onmessage = (e: any) => { last = Math.max(last, performance.now() + Math.random() * 60); if (queue.push({ e, at: last }) === 1) next(); };
   });
-  await send(a, { sail: 1, anchor: 0, speed: 9, wheel: 0.6 });
+  await send(a, { sail: 1, anchor: 0, speed: 9, wheel: 0.6, pace: 1 });
   await a.waitForTimeout(3000);
   const still = await a.evaluate(async () => {
-    const d = window.__dm, n = d.net(), other = 12 + ((n.slot + 1) % 4) * 13, s0 = d.self();
+    const d = window.__dm, n = d.net(), other = n.crewAt + ((n.slot + 1) % 4) * 13, s0 = d.self();
     const o0 = [n.timeline.now[other + 2], n.timeline.now[other + 4]];
     let own = 0, mate = 0, ship = 0; const h0 = n.timeline.now[2];
     for (let i = 0; i < 300; i++) {
@@ -178,7 +184,7 @@ async function stormDeck(browser: Browser, jitter: boolean) {
   await b.waitForTimeout(600);
   await b.evaluate(() => { window.__dm.net().correction = 0; });
   const watch = (p: Page, mine: boolean) => p.evaluate(async (me) => {
-    const d = window.__dm, n = d.net(), at = 12 + (me ? n.slot : (n.slot + 1) % 4) * 13;
+    const d = window.__dm, n = d.net(), at = n.crewAt + (me ? n.slot : (n.slot + 1) % 4) * 13;
     let px = NaN, pz = 0, worst = 0, back = 0, moved = 0, last = performance.now();
     for (let i = 0; i < 200; i++) {
       await new Promise(requestAnimationFrame);

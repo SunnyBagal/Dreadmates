@@ -1,6 +1,6 @@
 import { Room, type Client } from '@colyseus/core';
 import {
-  BTN, CUTTER, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, approach, clamp,
+  BTN, CUTTER, HELM_SAIL, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, approach, clamp,
   hullHalfWidth, isClimbing, ladderInReach, railTop, shipOfLevel, shipPose, shipToWorld, stationInReach, stepPlayer, stepShip, worldToShip,
   type Pose, type ShipDef, type ShipState, type Vec3,
 } from '@dreadmates/shared';
@@ -27,6 +27,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   /** Full-precision ship. The synced copy is written from it each step. */
   private sim: ShipState & { turn: number } = { x: 0, z: 0, heading: 0, speed: 0, flood: 0, wheel: 0, sail: 0, trim: 0, anchor: 1, pace: 0, turn: 0 };
   private stormTarget = 0;
+  /** Set by tests to sail on with nobody at the wheel, keeping the wheel where it is. */
+  private testPace = 0;
   private v: Vec3 = { x: 0, y: 0, z: 0 };
   private w: Vec3 = { x: 0, y: 0, z: 0 };
 
@@ -65,7 +67,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     const p = this.state.players.get(client.sessionId), s = this.sim;
     if (!p) return;
     s.sail = finite(m.sail, 0, 1, s.sail);
-    s.pace = finite(m.pace, 0, 1, s.sail > 0 ? 1 : s.pace);
+    if (m.pace !== undefined) this.testPace = finite(m.pace, -1, 1, 0);
     s.speed = finite(m.speed, 0, 12, s.speed);
     s.anchor = finite(m.anchor, 0, 1, s.anchor);
     s.trim = finite(m.trim, -1, 1, s.trim);
@@ -104,6 +106,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       }
       this.applyStation(p);
     }
+    this.helm(dt);
     stepShip(this.ship, this.sim, st.t, st.storm, dt);
     this.syncShip();
 
@@ -129,18 +132,33 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     p.station = s.id;
     const ship = this.sim;
     p.ctl = s.id === STATION.HELM ? ship.wheel : s.id === STATION.SAIL ? ship.sail : ship.anchor;
-    p.ctl2 = s.id === STATION.HELM ? ship.pace : ship.trim;
+    p.ctl2 = s.id === STATION.HELM ? 0 : ship.trim;
   }
 
   private applyStation(p: PlayerSchema): void {
     const s = this.sim;
     if (p.station === STATION.HELM) { s.wheel = p.ctl; s.pace = p.ctl2; }
     else if (p.station === STATION.SAIL) {
-      // Letting out sail gets the ship going by itself. Whoever has the wheel can still hold her back.
-      if (p.ctl > s.sail) s.pace = Math.max(s.pace, p.ctl);
       s.sail = p.ctl; s.trim = p.ctl2;
     }
     else if (p.station === STATION.CAPSTAN) s.anchor = p.ctl;
+  }
+
+  /** Speeding up lets the sail out and braking takes it in, unless a mate has the sail. With nobody at the wheel it swings straight. */
+  private helm(dt: number): void {
+    const s = this.sim;
+    let steered = false, trimmed = false;
+    for (const p of this.state.players.values()) {
+      if (p.station === STATION.HELM) steered = true;
+      else if (p.station === STATION.SAIL) trimmed = true;
+    }
+    if (!steered) {
+      s.pace = this.testPace;
+      if (!this.testPace) s.wheel = approach(s.wheel, 0, 2.6 * dt);
+    } else if (!trimmed && s.anchor < 0.6) {
+      if (s.pace > 0.1) s.sail = approach(s.sail, 1, HELM_SAIL.out * dt);
+      else if (s.pace < -0.1) s.sail = approach(s.sail, 0, HELM_SAIL.in * dt);
+    }
   }
 
   private toShip(p: PlayerSchema): Vec3 {

@@ -59,23 +59,36 @@ describe.each(SHIPS)('ship: $name', (D) => {
     for (let i = 0; i < 1200; i++) stepShip(D, s, i * DT, 0, DT);
     expect(s.speed).toBeGreaterThan(5);
   });
-  it('goes faster on W, slows on S, and only crawls with the sail furled', () => {
-    const run = (sail: number, pace: number, from: number) => {
-      const s = { x: 0, z: 0, heading: 0.5, speed: from, flood: 0, wheel: 0, sail, trim: 0, anchor: 0, pace, turn: 0 };
-      for (let i = 0; i < 900; i++) stepShip(D, s, i * DT, 0, DT);
-      return s.speed;
-    };
-    const slow = run(0, 1, 0), fast = run(1, 1, 0);
-    expect(slow).toBeGreaterThan(1.5);
-    expect(fast).toBeGreaterThan(slow * 2);
-    expect(run(1, 0, fast)).toBeLessThan(0.5); // Stops even with the sail set.
-    // Holding W then S at the wheel is what moves that lever.
+  it('drives like a car: W gathers speed, letting go runs on, S brakes and then goes astern', () => {
+    const s = { x: 0, z: 0, heading: 2.4, speed: 0, flood: 0, wheel: 0, sail: 1, trim: 0, anchor: 0, pace: 1, turn: 0 };
+    const run = (seconds: number, pace: number) => { s.pace = pace; for (let i = 0; i < seconds * 60; i++) stepShip(D, s, i * DT, 0, DT); return s.speed; };
+    const fast = run(14, 1);
+    expect(fast).toBeGreaterThan(D.handling.top * 0.7);
+    const easy = run(20, 0);
+    expect(easy).toBeLessThan(fast * 0.7); expect(easy).toBeGreaterThan(1); // Still sailing, so you can leave the wheel and fight.
+    run(14, 1);
+    expect(run(fast / D.handling.brake + 0.1, -1)).toBeLessThanOrEqual(0.01);
+    expect(run(8, -1)).toBeLessThan(-1.5);
+    s.sail = 0; run(30, 0);
+    expect(Math.abs(s.speed)).toBeLessThan(0.1);
+  });
+  it('steers only while you hold the key, and the pedals spring back too', () => {
     const helm = D.stations.find((s) => s.id === STATION.HELM)!, p = player({ x: helm.x, y: helm.y, z: helm.z, station: helm.id });
-    for (let i = 0; i < 150; i++) stepPlayer(D, p, input({ mz: 1 }), DT);
-    expect(p.ctl2).toBe(1);
-    for (let i = 0; i < 90; i++) stepPlayer(D, p, input({ mz: -1 }), DT);
-    expect(p.ctl2).toBe(0);
-    expect(p.ctl).toBe(0);
+    for (let i = 0; i < 40; i++) stepPlayer(D, p, input({ mx: 1, mz: 1 }), DT);
+    expect(p.ctl).toBe(1); expect(p.ctl2).toBe(1);
+    for (let i = 0; i < 30; i++) stepPlayer(D, p, input(), DT);
+    expect(p.ctl).toBe(0); expect(p.ctl2).toBe(0);
+    for (let i = 0; i < 30; i++) stepPlayer(D, p, input({ mz: -1 }), DT);
+    expect(p.ctl2).toBe(-1);
+  });
+  it('turns tighter at half speed than flat out, and the other way going astern', () => {
+    const radius = (speed: number) => {
+      const s = { x: 0, z: 0, heading: 0, speed, flood: 0, wheel: 1, sail: 1, trim: 0, anchor: 0, pace: speed < 0 ? -1 : 1, turn: 0 };
+      for (let i = 0; i < 240; i++) { s.speed = speed; stepShip(D, s, 0, 0, DT); }
+      return speed / -s.turn;
+    };
+    expect(radius(D.handling.top / 2)).toBeLessThan(radius(D.handling.top) * 0.6);
+    expect(radius(-2)).toBeGreaterThan(0); // Bow swings left with the wheel to the right.
   });
   it('turns right when the wheel goes right', () => {
     const s = { x: 0, z: 0, heading: 0, speed: 8, flood: 0, wheel: 1, sail: 1, trim: 0, anchor: 0, pace: 1, turn: 0 };
@@ -174,19 +187,6 @@ describe.each(SHIPS)('player step: $name', (D) => {
     }
     expect(cabin).toBeGreaterThan(0);
   });
-  it('climbs the mast to the crow\'s nest, stays in it, and climbs down', () => {
-    const at = D.stations.find((s) => s.id === STATION.CLIMB_MAST)!, p = player({ x: at.x, y: D.deck, z: at.z, station: at.id });
-    for (let i = 0; i < 20; i++) stepPlayer(D, p, input(), DT);
-    expect(p.y).toBe(D.deck); // Waits for you.
-    for (let i = 0; i < 400; i++) stepPlayer(D, p, input({ mz: p.station ? 1 : 0 }), DT);
-    expect(p.station).toBe(STATION.NONE);
-    expect(p.y).toBeCloseTo(D.nest.y, 5);
-    const r = rng(6);
-    for (let i = 0; i < 3000; i++) {
-      stepPlayer(D, p, input({ mz: 1, yaw: Math.floor(i / 30) * r() * 6 }), DT);
-      expect(p.y).toBeCloseTo(D.nest.y, 5);
-      expect(Math.hypot(p.x - D.mast.x, p.z - D.mast.z)).toBeLessThan(D.nest.r);
-    }
   it('never skips: jumping and walking anywhere, no step moves you further than your own speed could', () => {
     const r = rng(11), skips: string[] = [];
     for (let k = 0; k < 2500; k++) {
@@ -206,6 +206,19 @@ describe.each(SHIPS)('player step: $name', (D) => {
     }
     expect(skips.length, skips.slice(0, 12).join('\n')).toBe(0);
   });
+  it('climbs the mast to the crow\'s nest, stays in it, and climbs down', () => {
+    const at = D.stations.find((s) => s.id === STATION.CLIMB_MAST)!, p = player({ x: at.x, y: D.deck, z: at.z, station: at.id });
+    for (let i = 0; i < 20; i++) stepPlayer(D, p, input(), DT);
+    expect(p.y).toBe(D.deck); // Waits for you.
+    for (let i = 0; i < 400; i++) stepPlayer(D, p, input({ mz: p.station ? 1 : 0 }), DT);
+    expect(p.station).toBe(STATION.NONE);
+    expect(p.y).toBeCloseTo(D.nest.y, 5);
+    const r = rng(6);
+    for (let i = 0; i < 3000; i++) {
+      stepPlayer(D, p, input({ mz: 1, yaw: Math.floor(i / 30) * r() * 6 }), DT);
+      expect(p.y).toBeCloseTo(D.nest.y, 5);
+      expect(Math.hypot(p.x - D.mast.x, p.z - D.mast.z)).toBeLessThan(D.nest.r);
+    }
     p.station = at.id;
     for (let i = 0; i < 400; i++) stepPlayer(D, p, input({ mz: p.station ? -1 : 0 }), DT);
     expect(p.station).toBe(STATION.NONE);

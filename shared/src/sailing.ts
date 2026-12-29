@@ -5,7 +5,7 @@ import type { Sea } from './waves.ts';
 export interface ShipState {
   x: number; z: number; heading: number; speed: number; flood: number;
   wheel: number; sail: number; trim: number; anchor: number;
-  /** What the helm is asking for: 0 stop, 1 all she has. */
+  /** What the helm is asking for: 1 all she has, 0 let her run, -1 stop, then go astern. */
   pace: number;
 }
 export interface Pose { x: number; y: number; z: number; heading: number; pitch: number; roll: number }
@@ -21,8 +21,10 @@ export const windStrength = (storm: number): number => lerp(0.85, 1.25, storm);
 /** What the crew is told, gusts and all. */
 export const windKnots = (t: number, storm: number): number => lerp(12, 34, storm) + (Math.sin(t * 0.31) + Math.sin(t * 0.113 + 2)) * lerp(0.8, 2.5, storm);
 export const KNOTS = 1.944;
-/** Share of top speed you can make with the sail furled. */
-const BARE = 0.3;
+/** Shares of top speed: with the sail furled, left to run with the sail out, and going astern. */
+const BARE = 0.3, CRUISE = 0.42, ASTERN = 0.24;
+/** How fast the helm's own orders let the sail out and take it in, per second. */
+export const HELM_SAIL = { out: 0.45, in: 0.8 } as const;
 
 /** 0..1, how well the sail is set. Never zero: a badly set sail is slow, not stuck. */
 export function sailEfficiency(heading: number, trim: number, t: number): number {
@@ -42,15 +44,18 @@ export const ROCKS: Rock[] = [
 /** Advance the ship one step. `turn` (rad/s) is the server's private memory of how fast it swings. */
 export function stepShip(def: ShipDef, s: ShipState & { turn: number }, t: number, storm: number, dt: number): void {
   const down = s.anchor > 0.6, hd = def.handling;
-  const push = s.sail * sailEfficiency(s.heading, s.trim, t) * windStrength(storm);
-  const drive = s.pace * (BARE + (1 - BARE) * push) * (1 - s.flood * 0.6);
-  const target = down ? 0 : hd.top * drive;
-  const rate = down ? 1.1 : target > s.speed ? hd.gather : s.pace < 0.05 ? hd.coast * 3 : hd.coast;
-  s.speed += (target - s.speed) * (1 - Math.exp(-rate * dt));
+  // The wind helps or hinders, but never leaves you stuck: a well set sail is worth about a third more.
+  const pull = s.sail * (0.72 + 0.36 * sailEfficiency(s.heading, s.trim, t) * windStrength(storm));
+  const share = s.pace >= 0 ? lerp(CRUISE * s.sail, Math.max(BARE, pull), s.pace) : -ASTERN * -s.pace;
+  const target = down ? 0 : hd.top * share * (1 - s.flood * 0.5);
+  if (!down && s.pace < 0 && s.speed > 0) s.speed = Math.max(0, s.speed + s.pace * hd.brake * dt);
+  else s.speed += (target - s.speed) * (1 - Math.exp(-(down ? 1.1 : Math.abs(target) > Math.abs(s.speed) ? hd.gather : hd.coast) * dt));
 
-  // The rudder needs water moving past it, but a stopped ship can still be nudged round.
-  const bite = down ? 0.03 : lerp(hd.slow, hd.fast, clamp(s.speed / 7, 0, 1));
-  s.turn += (-s.wheel * bite - s.turn) * (1 - Math.exp(-0.9 * dt));
+  // Tightest at half speed, wider flat out. Going astern the rudder works the other way, as in a car.
+  const v = Math.abs(s.speed) / hd.top;
+  const bite = down ? 0.03 : lerp(hd.slow, hd.fast, clamp(v / 0.4, 0, 1)) * lerp(1, 0.78, clamp((v - 0.5) * 2, 0, 1));
+  const way = s.speed < 0 ? lerp(1, -1, clamp(-s.speed / 0.8, 0, 1)) : 1;
+  s.turn += (-s.wheel * bite * way - s.turn) * (1 - Math.exp(-hd.answer * dt));
   s.heading = wrapAngle(s.heading + s.turn * dt);
   s.x += Math.sin(s.heading) * s.speed * dt;
   s.z += Math.cos(s.heading) * s.speed * dt;
@@ -68,7 +73,7 @@ function pushOut(s: ShipState, x: number, z: number, r: number): void {
   if (d >= r || d < 1e-6) return;
   s.x = x + (dx / d) * r;
   s.z = z + (dz / d) * r;
-  s.speed = approach(s.speed, 1, 0.12);
+  s.speed = approach(s.speed, 0, 0.12);
 }
 
 const PX = [-0.8, 0, 0.8], PZ = [-0.9, -0.45, 0, 0.45, 0.9];

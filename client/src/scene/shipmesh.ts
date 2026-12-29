@@ -189,7 +189,7 @@ export class ShipMesh {
   }
 
   update(p: ShipPose, storm: number): void {
-    // Two and a half turns from straight to hard over. The rudder follows the same command as before.
+    // A turn and a half from straight to hard over, in about half a second.
     this.wheel.rotation.z = p.wheel * WHEEL_TURNS;
     this.winch.rotation.x = p.sail * Math.PI * 8;
     this.lever.rotation.z = -p.trim * 0.75;
@@ -208,7 +208,7 @@ export class ShipMesh {
   }
 }
 
-export const WHEEL_TURNS = Math.PI * 5;
+export const WHEEL_TURNS = Math.PI * 3;
 
 const zRange = (n: number): number[] => {
   const o: number[] = [];

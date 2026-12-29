@@ -29,7 +29,7 @@ for (let i = 0; i < 3; i++) {
   await p.evaluate((n) => { const d = window.__dm; d.board(); d.renderer.render = () => {}; setInterval(() => { d.controls.yaw = Math.sin(performance.now() / 900 + n) * 3; }, 50); }, i);
   await p.keyboard.down('w');
 }
-await page.evaluate(() => { const d = window.__dm, s = d.def(); d.board(); d.net().room.send('test', { sail: 1, anchor: 0, speed: 9, wheel: 0.4, place: [1.2, s.quarterdeck, s.stern + 1] }); d.controls.yaw = 0.05; d.controls.pitch = -0.08; });
+await page.evaluate(() => { const d = window.__dm, s = d.def(); d.board(); d.net().room.send('test', { sail: 1, anchor: 0, speed: 9, wheel: 0.4, pace: 1, place: [1.2, s.quarterdeck, s.stern + 1] }); d.controls.yaw = 0.05; d.controls.pitch = -0.08; });
 if (slow > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow });
 await page.waitForTimeout(3000);
 const mem = () => page.evaluate(() => ({ heapMB: Math.round(performance.memory.usedJSHeapSize / 1e6), meshes: window.__dm.renderer.info.memory.geometries, textures: window.__dm.renderer.info.memory.textures }));

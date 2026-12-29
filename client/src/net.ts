@@ -11,6 +11,8 @@ export interface JoinOptions { roomId: string | null; port?: number; seed?: numb
 /** The connection: sends inputs, predicts our own player, and feeds everyone else to the timeline. */
 export class Net {
   readonly timeline = new Timeline();
+  /** Where the crew start in a snapshot, for tests. */
+  readonly crewAt = S.crew;
   readonly room: Room;
   readonly slot: number;
   readonly ship: ShipDef;
@@ -39,7 +41,8 @@ export class Net {
       // Changing frame moves `frame` by 1000, so it cuts cleanly. The renderer glides it in world space.
       snap: 40,
       // Without this the SDK never fills in `lastCorrection`, and `correction` below would always read zero.
-      warnOnDivergence: 0.05,
+      // The tolerance only sets when it also prints a warning, which we never want.
+      warnOnDivergence: 1e6,
     }) as unknown as Reconciler<Crew, PlayerInput>;
     room.onStateChange(() => this.record());
     room.onLeave(() => this.onLost());

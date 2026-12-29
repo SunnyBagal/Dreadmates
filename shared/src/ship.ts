@@ -43,8 +43,8 @@ interface Plan {
   cannonZ: number[];
   clutter: Clutter[];
   spawns: { x: number; z: number }[];
-  /** Top speed, how fast it gathers and loses way, and rudder bite when slow and fast. */
-  handling: { top: number; gather: number; coast: number; slow: number; fast: number };
+  /** Top speed, how fast it gathers and loses way, braking (m/s²), turning (rad/s) when stopped and under way, and how soon it answers the wheel. */
+  handling: { top: number; gather: number; coast: number; brake: number; slow: number; fast: number; answer: number };
   paint: { hull: number; band: number; inside: number; trim: number };
 }
 export interface ShipDef extends Plan { stations: Station[]; cannons: CannonSpot[]; solids: Solid[]; ladders: Ladder[] }
@@ -121,7 +121,7 @@ export function cabinFurniture(d: Plan): Furniture[] {
 function design(p: Plan): ShipDef {
   const { deck, quarterdeck, mast, hold, cabin, fit } = p, o = hold.open, foreY = deckHeight(p, p.capstanZ), up = mastLadder(p);
   const stations: Station[] = [
-    { id: STATION.HELM, name: 'Take the wheel', x: 0, y: quarterdeck, z: p.helmZ - 1.25, prop: { x: 0, z: p.helmZ }, hint: 'W  go faster     S  slow down and stop     A D  turn' },
+    { id: STATION.HELM, name: 'Take the wheel', x: 0, y: quarterdeck, z: p.helmZ - 1.25, prop: { x: 0, z: p.helmZ }, hint: 'Hold W  speed up     Hold S  brake, then reverse     Hold A D  steer' },
     { id: STATION.SAIL, name: 'Work the sail', x: 0, y: deck, z: mast.z - mast.r - 1.1, prop: { x: 0, z: mast.z - mast.r - 0.36 }, hint: 'W S  more or less sail     A D  swing it to the wind' },
     { id: STATION.CAPSTAN, name: 'Work the anchor', x: 0, y: foreY, z: p.capstanZ - 1, prop: { x: 0, z: p.capstanZ }, hint: 'W  haul it up     S  let it go' },
     { id: STATION.CLIMB_MAST, name: "Climb to the crow's nest", x: up.x, y: deck, z: up.z, prop: { x: MAST_LADDER.x * mast.r, z: mast.z + MAST_LADDER.z * mast.r }, hint: 'W S  climb up and down' },
@@ -175,7 +175,7 @@ export const CUTTER = design({
     { kind: 'crate', x: -1.3, z: -1.3, size: 0.7, deck: -0.45 }, { kind: 'crate', x: 1.2, z: 2.6, size: 0.55, deck: -0.45 },
   ],
   spawns: [{ x: 0, z: -2.5 }, { x: -0.75, z: -1 }, { x: 0.75, z: -1.9 }, { x: -0.8, z: 0.8 }],
-  handling: { top: 10.5, gather: 0.42, coast: 0.2, slow: 0.1, fast: 0.42 },
+  handling: { top: 11.5, gather: 0.5, coast: 0.22, brake: 3.4, slow: 0.16, fast: 0.52, answer: 2 },
   paint: { hull: 0xb87843, band: 0x24566e, inside: 0xc49a68, trim: 0xe9d3a4 },
 });
 
@@ -198,7 +198,7 @@ export const BRIG = design({
     { kind: 'crate', x: 2.3, z: 1.6, size: 0.9, deck: 0 }, { kind: 'barrel', x: -2.3, z: 2, size: 0.4, deck: 0 }, { kind: 'barrel', x: -2.3, z: 3, size: 0.4, deck: 0 },
   ],
   spawns: [{ x: 0.9, z: -1.6 }, { x: -0.9, z: -1.6 }, { x: 1.6, z: 0.7 }, { x: -1.5, z: 0.6 }],
-  handling: { top: 10.5, gather: 0.24, coast: 0.14, slow: 0.07, fast: 0.3 },
+  handling: { top: 11, gather: 0.3, coast: 0.15, brake: 2.3, slow: 0.1, fast: 0.36, answer: 1.4 },
   paint: { hull: 0xa9693a, band: 0x1f6f73, inside: 0x9a3a2c, trim: 0xe0a43a },
 });
 

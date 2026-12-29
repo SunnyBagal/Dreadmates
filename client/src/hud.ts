@@ -99,7 +99,10 @@ export class Hud {
     if (s) {
       const c = net.value('ctl'), c2 = net.value('ctl2');
       if (s.id !== STATION.HELM) this.two.hide();
-      else this.two.show('Speed', 0, c2, now[S.anchor] > 0.6 ? 'anchor is down' : c2 < 0.03 ? 'stop' : now[S.sail] < 0.05 ? 'slow, sail is furled' : c2 > 0.97 ? 'full ahead' : 'under way');
+      else {
+        const v = now[S.speed] / d.handling.top;
+        this.two.show('Speed', 0, Math.min(1, Math.abs(v)), now[S.anchor] > 0.6 ? 'anchor is down' : v < -0.02 ? 'going astern' : c2 < -0.1 ? 'braking' : v < 0.03 ? 'stopped' : c2 > 0.1 ? v > 0.8 ? 'full sail' : 'gathering speed' : 'running on');
+      }
       if (s.id === STATION.HELM) this.one.show('Wheel', 0.5, 0.5 + c / 2, Math.abs(c) < 0.04 ? 'straight' : c > 0 ? 'right' : 'left');
       else if (s.id === STATION.SAIL) {
         const off = wrapAngle(windDirection(now[S.t]) - now[S.heading] - c2 * TRIM_MAX);
@@ -118,8 +121,7 @@ export class Hud {
       return this.say('F', near.name);
     }
     if (now[S.anchor] > 0.6 && this.started > 2) this.say('', 'Anchor is down. The capstan is at the bow.');
-    else if (now[S.anchor] < 0.6 && now[S.pace] < 0.05) this.say('', 'Anchor is up. Take the wheel and hold W, or set the sail at the mast.');
-    else if (now[S.anchor] < 0.6 && now[S.sail] < 0.05) this.say('', 'Set the sail at the mast to go faster.');
+    else if (now[S.anchor] < 0.6 && now[S.sail] < 0.05 && now[S.speed] < 0.5) this.say('', 'Anchor is up. Take the wheel and hold W.');
     else this.say('', '');
   }
 }
