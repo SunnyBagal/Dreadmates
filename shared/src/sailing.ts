@@ -5,6 +5,8 @@ import type { Sea } from './waves.ts';
 export interface ShipState {
   x: number; z: number; heading: number; speed: number; flood: number;
   wheel: number; sail: number; trim: number; anchor: number;
+  /** What the helm is asking for: 0 stop, 1 all she has. */
+  pace: number;
 }
 export interface Pose { x: number; y: number; z: number; heading: number; pitch: number; roll: number }
 export interface Vec3 { x: number; y: number; z: number }
@@ -15,6 +17,12 @@ export const TRIM_MAX = 0.95;
 /** The wind wanders slowly and freshens in a storm. Direction is where it blows TO. */
 export const windDirection = (t: number): number => 0.5 + Math.sin(t * 0.011) * 0.55 + Math.sin(t * 0.0047 + 1) * 0.5;
 export const windStrength = (storm: number): number => lerp(0.85, 1.25, storm);
+
+/** What the crew is told, gusts and all. */
+export const windKnots = (t: number, storm: number): number => lerp(12, 34, storm) + (Math.sin(t * 0.31) + Math.sin(t * 0.113 + 2)) * lerp(0.8, 2.5, storm);
+export const KNOTS = 1.944;
+/** Share of top speed you can make with the sail furled. */
+const BARE = 0.3;
 
 /** 0..1, how well the sail is set. Never zero: a badly set sail is slow, not stuck. */
 export function sailEfficiency(heading: number, trim: number, t: number): number {
@@ -34,9 +42,10 @@ export const ROCKS: Rock[] = [
 /** Advance the ship one step. `turn` (rad/s) is the server's private memory of how fast it swings. */
 export function stepShip(def: ShipDef, s: ShipState & { turn: number }, t: number, storm: number, dt: number): void {
   const down = s.anchor > 0.6, hd = def.handling;
-  const drive = s.sail * sailEfficiency(s.heading, s.trim, t) * windStrength(storm) * (1 - s.flood * 0.6);
+  const push = s.sail * sailEfficiency(s.heading, s.trim, t) * windStrength(storm);
+  const drive = s.pace * (BARE + (1 - BARE) * push) * (1 - s.flood * 0.6);
   const target = down ? 0 : hd.top * drive;
-  const rate = down ? 1.1 : target > s.speed ? hd.gather : hd.coast;
+  const rate = down ? 1.1 : target > s.speed ? hd.gather : s.pace < 0.05 ? hd.coast * 3 : hd.coast;
   s.speed += (target - s.speed) * (1 - Math.exp(-rate * dt));
 
   // The rudder needs water moving past it, but a stopped ship can still be nudged round.

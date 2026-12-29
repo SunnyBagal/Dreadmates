@@ -25,7 +25,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private sea = new Sea();
   private pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
   /** Full-precision ship. The synced copy is written from it each step. */
-  private sim: ShipState & { turn: number } = { x: 0, z: 0, heading: 0, speed: 0, flood: 0, wheel: 0, sail: 0, trim: 0, anchor: 1, turn: 0 };
+  private sim: ShipState & { turn: number } = { x: 0, z: 0, heading: 0, speed: 0, flood: 0, wheel: 0, sail: 0, trim: 0, anchor: 1, pace: 0, turn: 0 };
   private stormTarget = 0;
   private v: Vec3 = { x: 0, y: 0, z: 0 };
   private w: Vec3 = { x: 0, y: 0, z: 0 };
@@ -65,13 +65,14 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     const p = this.state.players.get(client.sessionId), s = this.sim;
     if (!p) return;
     s.sail = finite(m.sail, 0, 1, s.sail);
+    s.pace = finite(m.pace, 0, 1, s.sail > 0 ? 1 : s.pace);
     s.speed = finite(m.speed, 0, 12, s.speed);
     s.anchor = finite(m.anchor, 0, 1, s.anchor);
     s.trim = finite(m.trim, -1, 1, s.trim);
     s.wheel = finite(m.wheel, -1, 1, s.wheel);
     if (typeof m.storm === 'number') this.state.storm = this.stormTarget = finite(m.storm, 0, 1, 0);
     const station = finite(m.station, 0, 3, 0);
-    if (station) { p.station = station; p.ctl = station === STATION.HELM ? s.wheel : station === STATION.SAIL ? s.sail : s.anchor; p.ctl2 = s.trim; }
+    if (station) { p.station = station; p.ctl = station === STATION.HELM ? s.wheel : station === STATION.SAIL ? s.sail : s.anchor; p.ctl2 = station === STATION.HELM ? s.pace : s.trim; }
     if (Array.isArray(m.place)) { this.placeOnDeck(p); p.x = Number(m.place[0]); p.y = Number(m.place[1]); p.z = Number(m.place[2]); }
     if (m.swim) { const w = shipToWorld(this.pose, 9, 0, 0, this.w); p.frame = FRAME.WATER; p.x = w.x; p.y = PLAYER.float; p.z = w.z; p.station = STATION.NONE; }
   }
@@ -128,13 +129,18 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     p.station = s.id;
     const ship = this.sim;
     p.ctl = s.id === STATION.HELM ? ship.wheel : s.id === STATION.SAIL ? ship.sail : ship.anchor;
-    p.ctl2 = ship.trim;
+    p.ctl2 = s.id === STATION.HELM ? ship.pace : ship.trim;
   }
 
   private applyStation(p: PlayerSchema): void {
-    if (p.station === STATION.HELM) this.sim.wheel = p.ctl;
-    else if (p.station === STATION.SAIL) { this.sim.sail = p.ctl; this.sim.trim = p.ctl2; }
-    else if (p.station === STATION.CAPSTAN) this.sim.anchor = p.ctl;
+    const s = this.sim;
+    if (p.station === STATION.HELM) { s.wheel = p.ctl; s.pace = p.ctl2; }
+    else if (p.station === STATION.SAIL) {
+      // Letting out sail gets the ship going by itself. Whoever has the wheel can still hold her back.
+      if (p.ctl > s.sail) s.pace = Math.max(s.pace, p.ctl);
+      s.sail = p.ctl; s.trim = p.ctl2;
+    }
+    else if (p.station === STATION.CAPSTAN) s.anchor = p.ctl;
   }
 
   private toShip(p: PlayerSchema): Vec3 {
@@ -173,6 +179,6 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private syncShip(): void {
     const a = this.state.ship, b = this.sim;
     a.x = b.x; a.z = b.z; a.heading = b.heading; a.speed = b.speed; a.flood = b.flood;
-    a.wheel = b.wheel; a.sail = b.sail; a.trim = b.trim; a.anchor = b.anchor;
+    a.wheel = b.wheel; a.sail = b.sail; a.trim = b.trim; a.anchor = b.anchor; a.pace = b.pace;
   }
 }

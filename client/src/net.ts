@@ -63,7 +63,7 @@ export class Net {
     const v = this.room.state as Voyage, o = this.timeline.next, s = v.ship;
     o[S.t] = v.t; o[S.storm] = v.storm;
     o[S.x] = s.x; o[S.z] = s.z; o[S.heading] = s.heading; o[S.speed] = s.speed; o[S.flood] = s.flood;
-    o[S.wheel] = s.wheel; o[S.sail] = s.sail; o[S.trim] = s.trim; o[S.anchor] = s.anchor;
+    o[S.wheel] = s.wheel; o[S.sail] = s.sail; o[S.trim] = s.trim; o[S.anchor] = s.anchor; o[S.pace] = s.pace;
     for (let i = 0; i < MAX_CREW; i++) o[S.crew + i * C.size] = 0;
     v.players.forEach((p) => {
       const at = S.crew + p.slot * C.size;

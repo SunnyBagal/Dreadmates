@@ -52,15 +52,33 @@ describe.each(SHIPS)('ship: $name', (D) => {
     expect(b.x).toBeCloseTo(1.5, 9); expect(b.y).toBeCloseTo(2.2, 9); expect(b.z).toBeCloseTo(-7, 9);
   });
   it('stays put at anchor and sails once the anchor is up and sail is set', () => {
-    const s = { x: 0, z: 0, heading: 0.5, speed: 0, flood: 0, wheel: 0, sail: 1, trim: 0, anchor: 1, turn: 0 };
+    const s = { x: 0, z: 0, heading: 0.5, speed: 0, flood: 0, wheel: 0, sail: 1, trim: 0, anchor: 1, pace: 1, turn: 0 };
     for (let i = 0; i < 600; i++) stepShip(D, s, i * DT, 0, DT);
     expect(Math.hypot(s.x, s.z)).toBeLessThan(0.01);
     s.anchor = 0;
     for (let i = 0; i < 1200; i++) stepShip(D, s, i * DT, 0, DT);
     expect(s.speed).toBeGreaterThan(5);
   });
+  it('goes faster on W, slows on S, and only crawls with the sail furled', () => {
+    const run = (sail: number, pace: number, from: number) => {
+      const s = { x: 0, z: 0, heading: 0.5, speed: from, flood: 0, wheel: 0, sail, trim: 0, anchor: 0, pace, turn: 0 };
+      for (let i = 0; i < 900; i++) stepShip(D, s, i * DT, 0, DT);
+      return s.speed;
+    };
+    const slow = run(0, 1, 0), fast = run(1, 1, 0);
+    expect(slow).toBeGreaterThan(1.5);
+    expect(fast).toBeGreaterThan(slow * 2);
+    expect(run(1, 0, fast)).toBeLessThan(0.5); // Stops even with the sail set.
+    // Holding W then S at the wheel is what moves that lever.
+    const helm = D.stations.find((s) => s.id === STATION.HELM)!, p = player({ x: helm.x, y: helm.y, z: helm.z, station: helm.id });
+    for (let i = 0; i < 150; i++) stepPlayer(D, p, input({ mz: 1 }), DT);
+    expect(p.ctl2).toBe(1);
+    for (let i = 0; i < 90; i++) stepPlayer(D, p, input({ mz: -1 }), DT);
+    expect(p.ctl2).toBe(0);
+    expect(p.ctl).toBe(0);
+  });
   it('turns right when the wheel goes right', () => {
-    const s = { x: 0, z: 0, heading: 0, speed: 8, flood: 0, wheel: 1, sail: 1, trim: 0, anchor: 0, turn: 0 };
+    const s = { x: 0, z: 0, heading: 0, speed: 8, flood: 0, wheel: 1, sail: 1, trim: 0, anchor: 0, pace: 1, turn: 0 };
     for (let i = 0; i < 120; i++) stepShip(D, s, i * DT, 0, DT);
     expect(s.x).toBeLessThan(0); // starboard is -x when facing +z
   });

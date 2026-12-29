@@ -1,7 +1,7 @@
 import { MAX_CREW, clamp, wrapAngle } from '@dreadmates/shared';
 
 /** Fields per snapshot. The ship and all crew are kept in one flat array, reused forever. */
-export const S = { t: 0, storm: 1, x: 2, z: 3, heading: 4, speed: 5, flood: 6, wheel: 7, sail: 8, trim: 9, anchor: 10, crew: 11 } as const;
+export const S = { t: 0, storm: 1, x: 2, z: 3, heading: 4, speed: 5, flood: 6, wheel: 7, sail: 8, trim: 9, anchor: 10, pace: 11, crew: 12 } as const;
 export const C = { on: 0, frame: 1, x: 2, y: 3, z: 4, yaw: 5, pitch: 6, station: 7, ctl: 8, ctl2: 9, grounded: 10, vx: 11, vz: 12, size: 13 } as const;
 export const SNAPSHOT_SIZE = S.crew + MAX_CREW * C.size;
 const RING = 32;

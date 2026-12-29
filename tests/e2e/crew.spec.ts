@@ -133,7 +133,7 @@ async function stormDeck(browser: Browser, jitter: boolean) {
   await send(a, { sail: 1, anchor: 0, speed: 9, wheel: 0.6 });
   await a.waitForTimeout(3000);
   const still = await a.evaluate(async () => {
-    const d = window.__dm, n = d.net(), other = 11 + ((n.slot + 1) % 4) * 13, s0 = d.self();
+    const d = window.__dm, n = d.net(), other = 12 + ((n.slot + 1) % 4) * 13, s0 = d.self();
     const o0 = [n.timeline.now[other + 2], n.timeline.now[other + 4]];
     let own = 0, mate = 0, ship = 0; const h0 = n.timeline.now[2];
     for (let i = 0; i < 300; i++) {
@@ -150,7 +150,7 @@ async function stormDeck(browser: Browser, jitter: boolean) {
   await b.waitForTimeout(600);
   await b.evaluate(() => { window.__dm.net().correction = 0; });
   const watch = (p: Page, mine: boolean) => p.evaluate(async (me) => {
-    const d = window.__dm, n = d.net(), at = 11 + (me ? n.slot : (n.slot + 1) % 4) * 13;
+    const d = window.__dm, n = d.net(), at = 12 + (me ? n.slot : (n.slot + 1) % 4) * 13;
     let px = NaN, pz = 0, worst = 0, back = 0, moved = 0, last = performance.now();
     for (let i = 0; i < 200; i++) {
       await new Promise(requestAnimationFrame);

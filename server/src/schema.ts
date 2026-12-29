@@ -15,7 +15,7 @@ export type PlayerSchema = SchemaType<typeof PlayerSchema>;
 
 export const ShipSchema = schema({
   x: t.float32(), z: t.float32(), heading: t.float32(), speed: t.float32(), flood: t.float32(),
-  wheel: t.float32(), sail: t.float32(), trim: t.float32(), anchor: t.float32(),
+  wheel: t.float32(), sail: t.float32(), trim: t.float32(), anchor: t.float32(), pace: t.float32(),
 }, 'Ship');
 export type ShipSchema = SchemaType<typeof ShipSchema>;
 

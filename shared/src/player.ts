@@ -10,7 +10,7 @@ export interface PlayerState {
   grounded: boolean;
   /** Station in use, or one of the CLIMB values. */
   station: number;
-  /** What the hands are doing at a station: wheel angle, sail amount or anchor. */
+  /** What the hands are doing at a station: wheel angle and pace, sail amount and trim, or anchor. */
   ctl: number; ctl2: number;
   /** Buttons held last step, to spot a fresh press. */
   held: number;
@@ -25,7 +25,7 @@ export const PLAYER = {
   float: -1.22,
   reach: 1.9, ladderReach: 3.4,
 } as const;
-const WHEEL_RATE = 0.85, SAIL_RATE = 0.42, TRIM_RATE = 0.7, HAUL_RATE = 0.24, DROP_RATE = 0.9, CLIMB_RATE = 3.3;
+const WHEEL_RATE = 0.85, SAIL_RATE = 0.42, TRIM_RATE = 0.7, HAUL_RATE = 0.24, DROP_RATE = 0.9, CLIMB_RATE = 3.3, FASTER_RATE = 0.6, SLOWER_RATE = 1;
 
 export const isClimbing = (station: number): boolean => station >= STATION.CLIMB_PORT;
 
@@ -57,7 +57,10 @@ function stepStation(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number): vo
   p.x = s.x; p.y = s.y; p.z = s.z;
   p.vx = p.vy = p.vz = 0;
   p.grounded = true;
-  if (s.id === STATION.HELM) p.ctl = clamp(p.ctl + i.mx * WHEEL_RATE * dt, -1, 1);
+  if (s.id === STATION.HELM) {
+    p.ctl = clamp(p.ctl + i.mx * WHEEL_RATE * dt, -1, 1);
+    p.ctl2 = clamp(p.ctl2 + (i.mz > 0 ? FASTER_RATE : i.mz < 0 ? -SLOWER_RATE : 0) * dt, 0, 1);
+  }
   else if (s.id === STATION.SAIL) {
     p.ctl = clamp(p.ctl + i.mz * SAIL_RATE * dt, 0, 1);
     p.ctl2 = clamp(p.ctl2 - i.mx * TRIM_RATE * dt, -1, 1);
