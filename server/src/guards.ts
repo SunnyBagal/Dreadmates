@@ -5,6 +5,8 @@ import {
 import { GuardSchema, type PlayerSchema, type VoyageState } from './schema.ts';
 import type { Targets } from './targets.ts';
 
+/** The gap they leave between themselves and somebody's middle, in metres. */
+const ROOM = 0.9;
 /** Knocked back by a blow: never more than 10 cm a step, like everything that moves a player. */
 const THROWN = { out: 5.2, up: 3 } as const;
 /** Seconds it hunts without getting one blow in before it gives up, and looks about before going home. */
@@ -164,7 +166,7 @@ export class Guards implements Targets {
     if (t < -b.aim && this.prey(p)) this.face(i, Math.atan2(p.x - g.x, p.z - g.z), dt);
     if (t >= 0 && t < b.strike + dt) {
       const s = Math.min(1, t / b.strike);
-      if (g.act === ACT.POUNCE) { const was = leap(Math.max(0, t - dt) / b.strike), by = (leap(s) - was) * SWEEP.pounce; this.shift(i, Math.sin(g.yaw) * by, Math.cos(g.yaw) * by); }
+      if (g.act === ACT.POUNCE) { const was = leap(Math.max(0, t - dt) / b.strike), by = (leap(s) - was) * SWEEP.pounce * (m.hit ? 0.25 : 1); this.shift(i, Math.sin(g.yaw) * by, Math.cos(g.yaw) * by); }
       for (const q of this.crew) {
         if (!q || m.hit >> q.slot & 1 || q.frame !== FRAME.LAND || this.st.hp[q.slot] <= 0 || !this.lands(g, s, q)) continue;
         m.hit |= 1 << q.slot;
@@ -220,13 +222,25 @@ export class Guards implements Targets {
     if (!dry(x, z)) { if (dry(x, g.z)) z = g.z; else if (dry(g.x, z)) x = g.x; else return; }
     for (const o of LAIR.posts) {
       const px = x - o.x, pz = z - o.z, lim = o.r + k.body, far = Math.hypot(px, pz);
-      if (far < lim && far > 1e-6) { const by = Math.min(lim - far, 0.12); x += (px / far) * by; z += (pz / far) * by; }
+      if (far < lim && far > 1e-6) { x += (px / far) * (lim - far); z += (pz / far) * (lim - far); }
     }
     g.x = x; g.z = z;
   }
-  /** They do not stand in one another. */
+  /** They do not stand in one another, nor so close to you that there is nothing to see but skull. It is they who give way. */
   private spread(): void {
     const all = this.st.guards;
+    for (let a = 0; a < all.length; a++) {
+      const g = all[a], lim = GUARDS[g.kind].body + ROOM;
+      if (g.act < ACT.HUNTING || g.act === ACT.DEAD) continue;
+      for (const p of this.crew) {
+        if (!this.prey(p)) continue;
+        const dx = g.x - p.x, dz = g.z - p.z, far = Math.hypot(dx, dz);
+        if (far >= lim || far < 1e-6) continue;
+        const by = Math.min(0.06, lim - far), x = g.x + dx / far * by, z = g.z + dz / far * by;
+        // Not into a rock, though: with one at its back it stands its ground.
+        if (!LAIR.posts.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + GUARDS[g.kind].body)) this.shift(a, x - g.x, z - g.z);
+      }
+    }
     for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) {
       const g = all[a], h = all[b];
       if (g.act < ACT.HUNTING || h.act < ACT.HUNTING || g.act === ACT.DEAD || h.act === ACT.DEAD) continue;
