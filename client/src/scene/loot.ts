@@ -1,0 +1,224 @@
+import * as THREE from 'three';
+import { FRAME, LOOT, LOOT_SLOTS, clamp, digSite, groundHeight, rng, type Loot, type Sea } from '@dreadmates/shared';
+import { Builder } from './build.ts';
+import type { Env } from './env.ts';
+import type { Kit } from './kit.ts';
+import { woodTextures } from './textures.ts';
+import { submerge } from './water.ts';
+
+const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0), COINS = 44, GULLS = 5;
+const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), at = new THREE.Vector3(), size = new THREE.Vector3(1, 1, 1), lift = new THREE.Vector3();
+
+/** The full chest: planks, iron bands with rivets, a domed lid held ajar by the gold inside it. 0.95 m wide. */
+function chest(wood: Builder, metal: Builder): void {
+  const W = 0.94, D = 0.6, H = 0.4;
+  for (const s of [1, -1]) for (let i = 0; i < 3; i++) { wood.color(0x84603c, 0.9 + (i % 2) * 0.16); wood.boxAt(W, H / 3 - 0.008, 0.05, 0, 0.03 + (i + 0.5) * H / 3, s * (D / 2 - 0.025), 0, 0.012); }
+  for (const s of [1, -1]) for (let i = 0; i < 3; i++) { wood.color(0x755234, 0.95 + (i % 2) * 0.12); wood.boxAt(0.05, H / 3 - 0.008, D - 0.1, s * (W / 2 - 0.025), 0.03 + (i + 0.5) * H / 3, 0, 0, 0.012); }
+  wood.color(0x5d3419); wood.boxAt(W - 0.04, 0.05, D - 0.04, 0, 0.04, 0);
+  // Lid: seven staves in an arc, hinged at the back and tipped open a little.
+  const tip = 0.3, hinge = new THREE.Vector3(0, H + 0.03, -D / 2), n = 7, turn = new THREE.Matrix4().makeRotationX(-tip).setPosition(hinge);
+  const lid = (y: number, z: number, roll: number) => new THREE.Matrix4().makeRotationX(roll).setPosition(0, y, z + D / 2).premultiply(turn);
+  for (let i = 0; i < n; i++) { const g = ((i + 0.5) / n - 0.5) * Math.PI * 0.92, rr = D / 2 - 0.02; wood.color(0x8f6a42, 0.88 + (i % 2) * 0.18); wood.box(W, 0.045, 0.145, lid(Math.cos(g) * rr * 0.72, Math.sin(g) * rr, g), 0.012); }
+  // Iron.
+  metal.color(0x4a4d55);
+  for (const x of [-0.31, 0.31]) {
+    for (const s of [1, -1]) metal.boxAt(0.085, H + 0.02, 0.02, x, H / 2 + 0.02, s * (D / 2 + 0.004));
+    for (let i = 0; i < n; i++) { const g = ((i + 0.5) / n - 0.5) * Math.PI * 0.92, rr = D / 2 + 0.01, o = lid(Math.cos(g) * rr * 0.75, Math.sin(g) * rr, g); o.multiply(new THREE.Matrix4().makeTranslation(x, 0, 0)); metal.box(0.085, 0.022, 0.15, o, 0.004); }
+    metal.color(0x858992); for (const y of [0.09, 0.32]) metal.ball([x, y, D / 2 + 0.017], 0.018, 0.018, 0.014, 6, 4); metal.color(0x4a4d55);
+  }
+  for (const s of [1, -1]) for (const x of [1, -1]) metal.boxAt(0.07, H + 0.02, 0.07, x * (W / 2 - 0.02), H / 2 + 0.02, s * (D / 2 - 0.02));
+  metal.color(0xe0a43a); metal.boxAt(0.17, 0.17, 0.035, 0, H - 0.03, D / 2 + 0.02, 0, 0.015); metal.color(0x2b1c10); metal.boxAt(0.03, 0.07, 0.01, 0, H - 0.05, D / 2 + 0.04);
+  metal.color(0x5a5e66); for (const s of [1, -1]) metal.path([[s * (W / 2 + 0.01), 0.27, -0.1], [s * (W / 2 + 0.06), 0.2, -0.06], [s * (W / 2 + 0.06), 0.2, 0.06], [s * (W / 2 + 0.01), 0.27, 0.1]], 0.016, 5);
+  // Gold, heaped to the brim.
+  const r = rng(3);
+  metal.color(0xe8a72e); metal.ball([0, H - 0.05, 0.02], W / 2 - 0.07, 0.13, D / 2 - 0.07, 12, 5, 0, 0.5);
+  for (let i = 0; i < 46; i++) {
+    const x = (r() - 0.5) * (W - 0.2), z = (r() - 0.45) * (D - 0.18), y = H + 0.06 * (1 - (x / 0.42) ** 2) + r() * 0.03, a: [number, number, number] = [(r() - 0.5) * 0.9, 1, (r() - 0.5) * 0.9];
+    metal.color(r() < 0.5 ? 0xffc94d : 0xf0b035, 0.9 + r() * 0.3); metal.disc([x, y, z], a, 0, 0.045, 7);
+  }
+  metal.color(0xd3352c); metal.ball([0.2, H + 0.06, 0.13], 0.045, 0.04, 0.045, 6, 4); metal.color(0x2f9f8f); metal.ball([-0.17, H + 0.07, 0.15], 0.04, 0.035, 0.04, 6, 4);
+}
+function crate(b: Builder): void {
+  const s = 0.62;
+  for (const [ax, sg] of [[0, 1], [0, -1], [1, 1], [1, -1]] as const) for (let i = 0; i < 4; i++) {
+    b.color(0xc08a50, 0.85 + ((i * 7) % 3) * 0.12);
+    const y = 0.02 + (i + 0.5) * s / 4;
+    if (ax) b.boxAt(0.04, s / 4 - 0.012, s - 0.02, sg * (s / 2 - 0.02), y, 0, 0, 0.01); else b.boxAt(s - 0.02, s / 4 - 0.012, 0.04, 0, y, sg * (s / 2 - 0.02), 0, 0.01);
+  }
+  for (let i = 0; i < 4; i++) { b.color(0xcf9a5e, 0.9 + (i % 2) * 0.12); b.boxAt(s, 0.04, s / 4 - 0.012, 0, s + 0.02, -s / 2 + (i + 0.5) * s / 4, 0, 0.01); }
+  b.color(0x8a5a34);
+  for (const x of [1, -1]) for (const z of [1, -1]) b.boxAt(0.08, s + 0.03, 0.08, x * (s / 2), s / 2 + 0.02, z * (s / 2), 0, 0.015);
+  b.color(0xd8b98a); b.path([[-s / 2 - 0.03, 0.02, 0.05], [-s / 2 - 0.03, s + 0.06, 0.05], [s / 2 + 0.03, s + 0.06, 0.05], [s / 2 + 0.03, 0.02, 0.05]], 0.022, 5);
+}
+/** A half barrel of fruit. Afloat or ashore, you can tell what it is by the colours. */
+function basket(b: Builder): void {
+  for (let i = 0; i < 12; i++) { const g = i / 12 * 6.283, c = Math.cos(g), s = Math.sin(g); b.color(0xa06a3a, 0.85 + (i % 3) * 0.12); b.quad([c * 0.27, 0, s * 0.27], [Math.cos(g + 0.5) * 0.27, 0, Math.sin(g + 0.5) * 0.27], [Math.cos(g + 0.5) * 0.36, 0.4, Math.sin(g + 0.5) * 0.36], [c * 0.36, 0.4, s * 0.36], [c, 0, s]); }
+  b.color(0x4a4d55); b.bar([0, 0.09, 0], [0, 0.14, 0], 0.303, 0.314, 12, false); b.bar([0, 0.3, 0], [0, 0.35, 0], 0.35, 0.361, 12, false);
+  b.color(0x5b3a20); b.disc([0, 0.32, 0], [0, 1, 0], 0, 0.34, 12);
+  const r = rng(12), hues = [0xffa62b, 0xf2542d, 0xffd23f, 0x8cb83a, 0xff8b3d];
+  for (let i = 0; i < 15; i++) { const g = i * 2.4, f = 0.27 * Math.sqrt(i / 15); b.color(hues[i % 5]); b.ball([Math.cos(g) * f, 0.4 + (1 - f / 0.27) * 0.1 + r() * 0.03, Math.sin(g) * f], 0.092, 0.088, 0.092, 7, 5); }
+  b.color(0x4f8f2f); for (let i = 0; i < 4; i++) { const g = i * 1.7; b.bar([Math.cos(g) * 0.08, 0.5, Math.sin(g) * 0.08], [Math.cos(g) * 0.24, 0.63, Math.sin(g) * 0.24], 0.035, 0.006, 4); }
+}
+
+export interface Holder { group: THREE.Object3D; mine: boolean }
+
+/** Draws everything that can be carried, and the marks that show where to look for it. All pooled: nothing is made while playing. */
+export class LootView {
+  readonly group = new THREE.Group();
+  private kinds: { kind: number; meshes: THREE.InstancedMesh[]; n: number }[] = [];
+  private mark: THREE.Mesh; private hole: THREE.Mesh; private marked = -1;
+  private coins: THREE.InstancedMesh; private coin = Array.from({ length: COINS }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 })); private flying = 0;
+  private gulls: THREE.InstancedMesh; private gullAt = new THREE.Vector3(NaN); private wing = { value: 0 };
+  /** Where a sunk chest lies, or undefined. */
+  sunk: Loot | undefined;
+  private bubble = 0;
+
+  constructor(env: Env, kit: Kit) {
+    const tex = woodTextures();
+    const wood = submerge(new THREE.MeshStandardMaterial({ ...tex, vertexColors: true, roughness: 0.8, normalScale: new THREE.Vector2(0.6, 0.6) }), env);
+    const metal = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.45, emissive: 0x3a2205, emissiveIntensity: 0.5 }), env), soft = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), env);
+    const many = (b: Builder, mat: THREE.Material, n: number, shadow = true): THREE.InstancedMesh => {
+      const o = new THREE.InstancedMesh(b.build(), mat, n);
+      for (let i = 0; i < n; i++) o.setMatrixAt(i, NOWHERE);
+      o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      o.frustumCulled = false; o.castShadow = shadow; o.receiveShadow = true;
+      this.group.add(o);
+      return o;
+    };
+    const cw = new Builder(), cm = new Builder(), cr = new Builder(), bk = new Builder();
+    chest(cw, cm); crate(cr); basket(bk);
+    this.kinds = [{ kind: LOOT.CHEST, meshes: [many(cw, wood, 1), many(cm, metal, 1)], n: 0 }, { kind: LOOT.CRATE, meshes: [many(cr, wood, LOOT_SLOTS)], n: 0 }, { kind: LOOT.FRUIT, meshes: [many(bk, soft, LOOT_SLOTS)], n: 0 }];
+
+    // X marks the spot: two strokes of red paint that follow the ground.
+    const g = new THREE.PlaneGeometry(1, 1, 12, 5);
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2 * 3), 3));
+    const uv = g.attributes.uv as THREE.BufferAttribute, n = uv.count, uvs = new Float32Array(n * 4), idx = [...g.index!.array], nor = new Float32Array(n * 6);
+    for (let i = 0; i < n * 2; i++) { uvs[i * 2] = i >= n ? 1 - uv.getX(i % n) : uv.getX(i); uvs[i * 2 + 1] = uv.getY(i % n); nor[i * 3 + 1] = 1; }
+    g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex([...idx, ...idx.map((i) => i + n)]);
+    this.mark = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xc4231a, roughness: 0.9, transparent: true, alphaMap: strokes(), depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }));
+    this.mark.receiveShadow = true; this.mark.frustumCulled = false; this.mark.renderOrder = 1;
+    const h = kit.get('hole')!, hg = new THREE.BufferGeometry();
+    hg.setAttribute('position', new THREE.BufferAttribute(h.pos, 3)); hg.setAttribute('normal', new THREE.BufferAttribute(h.nor, 3)); hg.setAttribute('color', new THREE.BufferAttribute(Float32Array.from(h.col, (_, i) => { const k = i - i % 3, l = (h.col[k] + h.col[k + 1] + h.col[k + 2]) / 3; return (0.25 + l * 1.3) * [0.62, 0.44, 0.26][i % 3]; }), 3));
+    this.hole = new THREE.Mesh(hg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+    this.hole.receiveShadow = true;
+    this.group.add(this.mark, this.hole);
+
+    this.coins = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.06, 0.016, 10), new THREE.MeshStandardMaterial({ color: 0xffc23c, roughness: 0.3, metalness: 0.6, emissive: 0x8a5200, emissiveIntensity: 0.6 }), COINS);
+    for (let i = 0; i < COINS; i++) this.coins.setMatrixAt(i, NOWHERE);
+    this.coins.frustumCulled = false;
+    this.gulls = this.birds();
+    this.group.add(this.coins, this.gulls);
+  }
+
+  private birds(): THREE.InstancedMesh {
+    const b = new Builder();
+    b.color(0xf4efe2); b.ball([0, 0, 0], 0.11, 0.1, 0.3, 7, 5); b.ball([0, 0.06, 0.28], 0.075, 0.075, 0.09, 6, 4);
+    b.color(0xf0a030); b.bar([0, 0.05, 0.35], [0, 0.03, 0.47], 0.025, 0.006, 4);
+    for (const s of [1, -1]) {
+      b.color(0xf4efe2); b.quad([s * 0.06, 0.04, 0.14], [s * 0.06, 0.04, -0.14], [s * 0.55, 0.08, -0.12], [s * 0.55, 0.08, 0.13], [0, 1, 0]);
+      b.color(0xa9b0b5); b.quad([s * 0.55, 0.08, 0.13], [s * 0.55, 0.08, -0.12], [s * 1.02, 0.02, -0.2], [s * 1, 0.02, -0.08], [0, 1, 0]);
+    }
+    b.color(0xd9d5ca); b.quad([-0.05, 0.02, -0.24], [0.05, 0.02, -0.24], [0.13, 0.02, -0.46], [-0.13, 0.02, -0.46], [0, 1, 0]);
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
+    mat.onBeforeCompile = (s) => {
+      s.uniforms.uWing = this.wing;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWing;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat out1 = max(0.0, abs(position.x) - 0.06); transformed.y += out1 * sin(uWing + float(gl_InstanceID) * 1.7) * 0.55 * smoothstep(-0.3, 0.5, sin(uWing * 0.13 + float(gl_InstanceID)));');
+    };
+    const o = new THREE.InstancedMesh(b.build(), mat, GULLS);
+    o.frustumCulled = false;
+    return o;
+  }
+
+  /** Coins leap up from the trader's counter. */
+  burst(x: number, y: number, z: number): void {
+    const r = Math.random;
+    for (const c of this.coin) Object.assign(c, { life: 1.3 + r() * 0.7, x, y, z, vx: (r() - 0.5) * 3.4, vy: 3.2 + r() * 3.6, vz: (r() - 0.5) * 3.4, spin: r() * 18 });
+    this.flying = 2.2;
+  }
+
+  /** `holders` are the crew by slot. `ship` places what lies on our own deck. */
+  update(loot: ArrayLike<Loot>, site: number, holders: Holder[], ship: THREE.Matrix4, sea: Sea, eye: THREE.Vector3, close: boolean, bubble: (x: number, z: number) => void, dt: number): void {
+    for (const k of this.kinds) k.n = 0;
+    this.sunk = undefined;
+    for (let i = 0; i < loot.length; i++) {
+      const a = loot[i], k = this.kinds.find((o) => o.kind === a.kind);
+      if (!k) continue;
+      if (a.by) {
+        const h = holders[a.by - 1];
+        // Held low and well forward in your own hands, so you see where you are going.
+        const near = h.mine && close;
+        lift.set(0, near ? 0.36 : 0.62, near ? 1.02 : a.kind === LOOT.CHEST ? 0.56 : 0.5).applyQuaternion(h.group.quaternion);
+        m.compose(at.copy(h.group.position).add(lift), h.group.quaternion, size.setScalar(1));
+      } else if (a.frame === FRAME.SHIP) { m.compose(at.set(a.x, a.y, a.z), q.setFromEuler(e.set(0, a.yaw, 0)), size.setScalar(1)); m.premultiply(ship); }
+      else if (a.frame === FRAME.LAND) {
+        if (a.deep && a.work <= 0.02) continue;
+        m.compose(at.set(a.x, a.y - (a.deep ? 0.85 * (1 - a.work) : 0), a.z), q.setFromEuler(e.set(a.deep ? 0.25 : 0, a.yaw, 0)), size.setScalar(1));
+      } else if (a.deep) { this.sunk = a; continue; }
+      else {
+        const y = sea.height(a.x, a.z), s = Math.sin(sea.t * 1.3 + i * 2), c = Math.cos(sea.t * 0.9 + i);
+        m.compose(at.set(a.x, y - 0.26 + s * 0.04, a.z), q.setFromEuler(e.set(s * 0.16, a.yaw + sea.t * 0.05, c * 0.2)), size.setScalar(1));
+      }
+      if (k.n < k.meshes[0].count) { for (const o of k.meshes) o.setMatrixAt(k.n, m); k.n++; }
+    }
+    for (const k of this.kinds) for (const o of k.meshes) { for (let i = k.n; i < o.count; i++) o.setMatrixAt(i, NOWHERE); o.instanceMatrix.needsUpdate = true; o.visible = k.n > 0; }
+
+    const c = loot[0], buried = c.kind === LOOT.CHEST && c.deep && c.frame === FRAME.LAND, s = digSite(site);
+    if (this.marked !== site) { this.marked = site; this.stroke(s.x, s.z); this.hole.position.set(s.x, groundHeight(s.x, s.z) - 0.05, s.z); this.hole.scale.setScalar(0.72); }
+    const near = Math.hypot(eye.x - s.x, eye.z - s.z) < 260;
+    this.mark.visible = near && buried && c.work < 0.35;
+    this.hole.visible = near && (!buried || c.work >= 0.35);
+
+    // Bubbles over a sunk chest, with gulls wheeling above them. Otherwise the gulls keep to the nearest shore.
+    if (this.sunk && (this.bubble -= dt) < 0) { this.bubble = 0.09; bubble(this.sunk.x + (Math.random() - 0.5) * 1.6, this.sunk.z + (Math.random() - 0.5) * 1.6); }
+    this.fly(sea, eye, dt);
+
+    if (this.flying > 0) {
+      this.flying -= dt;
+      this.coin.forEach((o, i) => {
+        if (o.life <= 0) return;
+        o.life -= dt; o.vy -= 11 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt;
+        const g = groundHeight(o.x, o.z) + 0.02;
+        if (o.y < g) { o.y = g; o.vy *= -0.4; o.vx *= 0.6; o.vz *= 0.6; }
+        this.coins.setMatrixAt(i, o.life <= 0 ? NOWHERE : m.compose(at.set(o.x, o.y, o.z), q.setFromEuler(e.set(o.spin * o.life, o.spin, 0)), size.setScalar(clamp(o.life * 4, 0, 1))));
+      });
+      this.coins.instanceMatrix.needsUpdate = true;
+    }
+    this.coins.visible = this.flying > 0;
+  }
+  private home = new THREE.Vector3();
+  /** Where the gulls gather when there is nothing in the water to interest them. */
+  roost(x: number, z: number): void { this.home.set(x, 0, z); }
+  private fly(sea: Sea, eye: THREE.Vector3, dt: number): void {
+    const to = this.sunk ? at.set(this.sunk.x, 0, this.sunk.z) : at.copy(this.home), t = sea.t;
+    if (Number.isNaN(this.gullAt.x) || this.gullAt.distanceTo(to) > 250) this.gullAt.copy(to); else this.gullAt.lerp(to, 1 - Math.exp(-dt * 0.6));
+    this.wing.value += dt * 8.5;
+    this.gulls.visible = Math.hypot(eye.x - this.gullAt.x, eye.z - this.gullAt.z) < 420;
+    if (!this.gulls.visible) return;
+    const wide = this.sunk ? 7 : 24, high = this.sunk ? 7 : 17;
+    for (let i = 0; i < GULLS; i++) {
+      const g = t * (0.5 - i * 0.04) * (i % 2 ? -1 : 1) * (this.sunk ? 1 : 0.5) + i * 1.3, r = wide * (0.7 + (i % 3) * 0.28), way = i % 2 ? -1 : 1;
+      this.gulls.setMatrixAt(i, m.compose(at.set(this.gullAt.x + Math.sin(g) * r, high + i * 0.9 + Math.sin(t * 0.7 + i) * 0.8, this.gullAt.z + Math.cos(g) * r), q.setFromEuler(e.set(0, g + way * Math.PI / 2, -way * 0.35)), size.setScalar(1.15)));
+    }
+    this.gulls.instanceMatrix.needsUpdate = true;
+  }
+  private stroke(x: number, z: number): void {
+    const p = this.mark.geometry.attributes.position as THREE.BufferAttribute, n = p.count / 2;
+    for (let i = 0; i < p.count; i++) {
+      const k = i % n, u = (k % 13) / 12 - 0.5, v = Math.floor(k / 13) / 5 - 0.5, g = i < n ? 0.75 : 2.3, lx = u * 2.7, lz = v * 0.55;
+      const wx = x + Math.cos(g) * lx + Math.sin(g) * lz, wz = z - Math.sin(g) * lx + Math.cos(g) * lz;
+      p.setXYZ(i, wx, groundHeight(wx, wz) + 0.05, wz);
+    }
+    p.needsUpdate = true;
+  }
+  all(): void { this.group.traverse((o) => { o.visible = true; }); }
+}
+
+/** A dry brush stroke, ragged at both ends. */
+function strokes(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  const g = c.getContext('2d')!, r = rng(8);
+  g.fillStyle = '#000'; g.fillRect(0, 0, 256, 64);
+  for (let i = 0; i < 60; i++) { const y = 6 + r() * 52, edge = Math.abs(y - 32) * 0.7; g.strokeStyle = `rgba(255,255,255,${0.35 + r() * 0.6})`; g.lineWidth = 2 + r() * 4; g.beginPath(); g.moveTo(4 + edge + r() * 22, y); g.lineTo(252 - edge - r() * 30, y + (r() - 0.5) * 4); g.stroke(); }
+  return new THREE.CanvasTexture(c);
+}
