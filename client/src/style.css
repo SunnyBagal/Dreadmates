@@ -84,3 +84,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #pause [type="reset"] { margin-top: auto; align-self: flex-start; }
 .panel h3 { margin: 0 0 -1cqh; font-size: 1.1em; color: var(--sun); }
 .panel dl { display: grid; grid-template-columns: 6.5em 1fr; gap: 1.1cqh 14px; margin: 0; } .panel dd { margin: 0; font-weight: 500; }
+#arms { position: absolute; right: 24px; bottom: 52px; display: grid; gap: 3px; justify-items: end; font-size: 15px; transition: opacity .15s; } #arms.idle { opacity: .4; }
+#arms div { display: flex; align-items: center; gap: 7px; opacity: .6; } #arms div.on { opacity: 1; color: var(--sun); font-size: 19px; }
+#arms kbd { order: 9; min-width: 1.5em; text-align: center; border-radius: 5px; background: #0c2731b8; color: inherit; font: inherit; font-size: 13px; } #arms .on kbd { background: var(--sun); color: var(--ink); text-shadow: none; }
+#arms i { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid currentColor; background: linear-gradient(to top, currentColor var(--full, 0%), transparent var(--full, 0%)); }
+#arms p { margin: 0 0 4px; visibility: hidden; } #arms p kbd { display: inline-block; margin-right: .5em; background: var(--cream); color: var(--ink); text-shadow: none; } #arms.empty p { visibility: visible; }
+#dot.hit { width: 17px; height: 17px; margin: -8.5px; border-radius: 0; box-shadow: none; background: linear-gradient(45deg, transparent 45%, #fff 45% 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, #fff 45% 55%, transparent 55%); }
