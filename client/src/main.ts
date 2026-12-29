@@ -317,14 +317,14 @@ function setMode(to: typeof mode): void {
   pause.hidden = to !== 'paused';
   hint.textContent = '';
   if (to === 'paused') {
-    pausedAt = performance.now();
     page('settings');
     $('resume').focus();
     const n = net?.crewSize ?? 1;
     $('pause-crew').textContent = `${def.name}, ${n === 1 ? 'sailing alone' : `crew of ${n}`}`;
   }
 }
-let pausedAt = 0;
+/** When the browser last let go of the mouse because of an Esc press. */
+let pausedAt = -1e9;
 /** The panel's right-hand side: settings or controls. */
 function page(name: string): void {
   for (const p of pause.querySelectorAll<HTMLElement>('[data-page]')) p.hidden = p.dataset.page !== name;
@@ -346,7 +346,7 @@ board.onclick = () => grabMouse(status);
 $('resume').onclick = () => grabMouse(hint);
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement === canvas) setMode('playing');
-  else if (mode === 'playing') setMode('paused');
+  else if (mode === 'playing') { setMode('paused'); pausedAt = performance.now(); }
   grab.hidden = !!document.pointerLockElement;
 });
 /**
