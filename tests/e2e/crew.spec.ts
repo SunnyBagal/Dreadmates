@@ -120,9 +120,15 @@ async function stormDeck(browser: Browser, jitter: boolean) {
   const a = await open(browser, 'seed=5&storm=1&port=2569', faults);
   const b = await open(browser, `room=${new URL(a.url()).searchParams.get('room')}&port=2569`, faults);
   if (jitter) for (const p of [a, b]) await p.evaluate(() => {
-    // Hold every message for 0 to 60 ms more, in order, as an uneven connection would.
-    const c = window.__dm.net().room.connection.transport.ws, real = c.onmessage; let free = 0;
-    c.onmessage = (e: any) => { const at = Math.max(free, performance.now() + Math.random() * 60); free = at; setTimeout(() => real.call(c, e), at - performance.now()); };
+    // Hold every message for 0 to 60 ms more, as an uneven connection would. One queue, because a timer each
+    // can fire out of order (they round to whole milliseconds), and a WebSocket never delivers out of order.
+    const c = window.__dm.net().room.connection.transport.ws, real = c.onmessage, queue: { e: any; at: number }[] = [];
+    let last = 0;
+    const next = () => setTimeout(() => {
+      while (queue.length && queue[0].at <= performance.now()) real.call(c, queue.shift()!.e);
+      if (queue.length) next();
+    }, queue[0].at - performance.now());
+    c.onmessage = (e: any) => { last = Math.max(last, performance.now() + Math.random() * 60); if (queue.push({ e, at: last }) === 1) next(); };
   });
   await send(a, { sail: 1, anchor: 0, speed: 9, wheel: 0.6 });
   await a.waitForTimeout(3000);
@@ -166,7 +172,7 @@ async function stormDeck(browser: Browser, jitter: boolean) {
   expect(still.mate).toBeLessThan(0.01);
   expect(own.ping).toBeGreaterThan(120);
   expect(own.moved).toBeGreaterThan(3);
-  expect(own.correction).toBeLessThan(0.05);
+  expect(own.correction).toBeLessThan(0.01);
   expect(own.back).toBe(0);
   expect(mate.moved).toBeGreaterThan(3);
   expect(mate.back).toBe(0);

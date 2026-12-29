@@ -38,6 +38,8 @@ export class Net {
       smoothMs: 70,
       // Changing frame moves `frame` by 1000, so it cuts cleanly. The renderer glides it in world space.
       snap: 40,
+      // Without this the SDK never fills in `lastCorrection`, and `correction` below would always read zero.
+      warnOnDivergence: 0.05,
     }) as unknown as Reconciler<Crew, PlayerInput>;
     room.onStateChange(() => this.record());
     room.onLeave(() => this.onLost());
