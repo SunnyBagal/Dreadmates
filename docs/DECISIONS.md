@@ -12,7 +12,7 @@
 
 **Every ship comes from one definition** (`shared/src/ship.ts`). The crew starts on the Cutter (level 1, 14.5 m). The first ship built is kept as the Brig (level 2, 24.5 m) and opens with `?ship=2` until there is a way to earn it. The rules, the mesh and the sea's cut-out all take a definition, so the enemy ship can use them too.
 
-**The ship drives like a car, with Black Flag's rules on top.** W gathers speed while held, S brakes and then goes astern, A and D steer only while held. W lets the sail out and S takes it in, unless a mate is on the sail. Let go and she runs on at a cruise, so a lone captain can leave the wheel and fight. She turns tightest at about half speed. Wind helps or hinders by about a third and never stops her. In third person the wheel gives a wide chase view of the whole ship.
+**The ship drives like a car, with Black Flag's rules on top.** W gathers speed while held, S brakes and then goes astern, A and D steer only while held. W lets the sail out and S takes it in, unless a mate is on the sail. Let go and she runs on at a cruise, and Bo takes the wheel. She turns tightest at about half speed. Wind helps or hinders by about a third and never stops her. In third person the wheel gives a wide chase view of the whole ship.
 
 **The drawn wheel turns one and a half times to hard over.** It now gets there in half a second, and more turns than that only blurred.
 
@@ -20,9 +20,13 @@
 
 **Below deck the third-person camera is kept in a room, not cast along a ray.** Ceilings are too low for a ray: it always ended up inside the player's hat.
 
-**The gun follows your eyes, and the arc is drawn for you.** Balls fly at 46 m/s and fall a little slower than you do, so the arc is readable at the 30 to 50 metres where ships fight. The arc does not lead a moving target. That part is the skill.
+**Cannons aim like a mortar.** You place a ring on the sea and the powder is measured to suit, from 14 to 170 metres and 54 degrees to each side. The view rises over the ship's side so distance can be judged, and our own sails are hidden meanwhile. Roll and speed are allowed for, so the ball lands where the ring was. Leading a moving target is still the skill. The raider keeps to 85 metres and a narrower swing.
 
-**Your own gun answers at once; the ball waits for the server.** Recoil, smoke and sound play on the click. The ball appears when the server's shot arrives, hidden in the smoke for that moment. Hits, splashes and holes are only ever the server's word.
+**Bo steers whenever nobody else does.** T sends him the way you look, holding T stops the ship. He hauls the anchor, trims the sail, passes rocks and, when a raider is near, lies alongside with the guns bearing. An order during a raid means leave her. He uses the same seamanship as the enemy captain (`server/src/pilot.ts`), and takes no crew slot.
+
+**Repairing has its own key (R) and only works from below.** It used to share F and reach through the deck, right beside the cannons.
+
+**Your own gun answers at once; the ball waits for the server.** Recoil, fire and sound play on the click. The ball appears when the server's shot arrives. Hits, splashes and holes are only ever the server's word.
 
 **The enemy lies alongside a moving ship and circles a stopped one.** She keeps up with a ship at full sail, but slows as she floods, so a hurt raider can be left behind. Her first shots go wide and then she finds the range. She hits about four times in ten. In simulated fights a ship nobody tends stays up for at least 50 seconds.
 

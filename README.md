@@ -18,7 +18,8 @@ Open http://localhost:5173 and use **Copy invite link**. A friend on the same ne
 | WASD, mouse, Space | Move, look, jump or push up in the water |
 | F | Use the wheel, sail or anchor, let go, climb aboard, climb the mast |
 | W A S D at the wheel | Hold to speed up, steer, brake and reverse |
-| Mouse and click at a cannon | Aim and fire. Hold to keep firing as it loads |
+| Mouse and click at a cannon | Place the ring where the ball should land, and fire. Hold to keep firing as it loads |
+| T | Tell Bo, your helmsman, to sail the way you are looking. Hold T to stop the ship |
 | Hold R by a hole below deck | Patch it. The pumps clear the water once she is tight |
 | Esc | Open or close settings, controls, invite and exit |
 | V | First or third person |
