@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GUN, MAST_LADDER, TRIM_MAX, cabinFurniture, clamp, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth as halfWidth, hullProfile, keelLine as keelAt, lerp, overOpening, railTop as railAt, rng, smoothstep, type CannonSpot, type ShipDef } from '@dreadmates/shared';
 import { Builder, type V } from './build.ts';
+import { CARD, cardTexture, compassCard, helmCompass, itemMaterial } from './models/index.ts';
 import type { Env } from './env.ts';
 import { sailTexture, woodTextures } from './textures.ts';
 import { submerge } from './water.ts';
@@ -36,7 +37,8 @@ export class ShipMesh {
   private capstan: THREE.Mesh;
   private winch: THREE.Mesh;
   private lever: THREE.Mesh;
-  private needle: THREE.Mesh;
+  /** The compass card beside the wheel. */
+  private card: THREE.Mesh | undefined;
   private jib: THREE.Mesh | undefined;
   private pennant = new THREE.Group();
   private rig = new THREE.Group();
@@ -70,7 +72,7 @@ export class ShipMesh {
 
     const w = new Builder(), m = new Builder(), glow = new Builder(), out = new Builder(), below = new Builder();
     hull(out, w); transom(out, w, m); ladders(out);
-    decks(w); rails(w); wheelStand(w); if (def.level > 1) cabin(w, m); stairs(w); mast(w, m); rigging(w); clutter(w, m, false);
+    decks(w); rails(w); wheelStand(w); if (!enemy) compassPost(w); if (def.level > 1) cabin(w, m); stairs(w); mast(w, m); rigging(w); clutter(w, m, false);
     if (enemy) { const o = def.hold.open; w.color(OAK_DARK); w.boxAt(o.x * 2 + 0.2, 0.12, o.z1 - o.z0 + 0.2, 0, def.deck + 0.04, (o.z0 + o.z1) / 2); }
     else hold(below, m, glow);
     for (const c of def.cannons) gunport(w, m, c);
@@ -84,14 +86,14 @@ export class ShipMesh {
     this.wheel = this.add(wh, wood);
     this.wheel.position.set(0, D.quarterdeck + 0.93, D.helmZ - 0.16);
     this.wheel.scale.setScalar(0.72);
-    const s0 = def.stations[1].prop, wn = new Builder(), lv = new Builder(), cd = new Builder();
-    winchParts(wn); leverParts(lv); needleParts(cd);
+    const s0 = def.stations[1].prop, wn = new Builder(), lv = new Builder();
+    winchParts(wn); leverParts(lv);
     this.winch = this.add(wn, wood);
     this.winch.position.set(s0.x, D.deck + 0.72, s0.z);
     this.lever = this.add(lv, wood);
     this.lever.position.set(s0.x, D.deck + 1.02, s0.z);
-    this.needle = this.add(cd, wood, false);
-    this.needle.position.set(0, D.quarterdeck + 1.155, D.helmZ + 0.2);
+    // Raiders are never steered from close by, so theirs is left out.
+    if (!enemy) this.compass();
     this.flag();
     const cap = new Builder(); capstanParts(cap);
     this.capstan = this.add(cap, wood);
@@ -138,6 +140,21 @@ export class ShipMesh {
     mesh.receiveShadow = true;
     this.group.add(mesh);
     return mesh;
+  }
+
+  /** The compass on its post, to the right of the wheel and turned a little toward whoever steers. */
+  private compass(): void {
+    const at = new THREE.Group(), body = new THREE.Mesh(helmCompass(), itemMaterial());
+    at.position.set(HELM_COMPASS.x, D.quarterdeck + HELM_COMPASS.y, D.helmZ + HELM_COMPASS.z);
+    at.rotation.y = HELM_COMPASS.turn;
+    body.castShadow = body.receiveShadow = true;
+    const map = cardTexture();
+    // A little light of its own, so it can still be read at night and in a storm.
+    this.card = new THREE.Mesh(compassCard(), new THREE.MeshStandardMaterial({ map, roughness: 0.9, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.16 }));
+    this.card.receiveShadow = true;
+    this.card.position.set(0, CARD.y, CARD.z);
+    at.add(body, this.card);
+    this.group.add(at);
   }
 
   /** A long pennant at the masthead that always streams with the wind. */
@@ -251,7 +268,8 @@ export class ShipMesh {
     this.wheel.rotation.z = p.wheel * WHEEL_TURNS;
     this.winch.rotation.x = p.sail * Math.PI * 8;
     this.lever.rotation.z = -p.trim * 0.75;
-    this.needle.rotation.y = -p.heading;
+    // The mark at the top is the bow: the card turns under it until the heading is there.
+    this.card?.rotation.set(CARD.lean, 0, p.heading);
     this.pennant.rotation.y = p.wind - p.heading;
     this.capstan.rotation.y = p.anchor * Math.PI * 4;
     this.rig.rotation.y = p.trim * TRIM_MAX;
@@ -267,6 +285,8 @@ export class ShipMesh {
 }
 
 export const WHEEL_TURNS = Math.PI * 3;
+/** Foot of the compass, from the deck and the helm. */
+const HELM_COMPASS = { x: -0.86, y: 0.94, z: 0, turn: -0.46 } as const;
 
 const zRange = (n: number): number[] => {
   const o: number[] = [];
@@ -587,8 +607,15 @@ function wheelStand(b: Builder): void {
   for (const s of [1, -1]) b.boxAt(0.12, 1.0, 0.2, s * 0.2, y + 0.5, z);
   b.boxAt(0.62, 0.12, 0.42, 0, y + 0.06, z);
   b.color(OAK); b.boxAt(0.6, 0.12, 0.3, 0, y + 1.02, z);
-  // The ship's compass sits on top, in a brass bowl.
-  b.color(GOLD); b.spin([0, y + 1.08, z], [0, 1, 0], [[0, 0.15], [0.05, 0.19], [0.085, 0.19], [0.085, 0.165]], 18); b.color(0x14252c); b.disc([0, y + 1.14, z], [0, 1, 0], 0, 0.17, 18);
+  b.color(GOLD); b.spin([0, y + 1.08, z], [0, 1, 0], [[0, 0.09], [0.03, 0.085], [0.06, 0.04], [0.06, 0]], 10);
+}
+/** Turned post for the compass, tied to the wheel's stand by a rail. */
+function compassPost(b: Builder): void {
+  const y = D.quarterdeck, x = HELM_COMPASS.x, z = D.helmZ + 0.026, h = HELM_COMPASS.y;
+  b.color(OAK_DARK); b.boxAt(0.27, 0.09, 0.27, x, y + 0.045, z); b.boxAt(-x - 0.2, 0.07, 0.09, (x - 0.2) / 2, y + 0.62, z + 0.1);
+  b.color(OAK); b.spin([x, y + 0.09, z], [0, 1, 0], [[0, 0.09], [0.06, 0.1], [0.1, 0.06], [0.2, 0.05], [0.42, 0.075], [0.6, 0.055], [0.67, 0.05], [0.71, 0.085], [0.78, 0.085]], 10);
+  b.color(GOLD); b.spin([x, y + 0.26, z], [0, 1, 0], [[0, 0.055], [0.01, 0.065], [0.035, 0.065], [0.045, 0.058]], 10);
+  b.color(OAK_DARK); b.boxAt(0.24, 0.07, 0.24, x, y + h - 0.075 + 0.035, z, HELM_COMPASS.turn);
 }
 const baluster = (b: Builder, x: number, y: number, z: number, h: number) => {
   b.color(0xd9b88a);
@@ -811,15 +838,6 @@ function leverParts(b: Builder): void {
   b.color(GOLD); b.bar([0, 0, -0.07], [0, 0, 0.07], 0.06, 0.06, 12);
   b.color(0x4a4d53); b.bar([0, 0, 0], [0, 0.33, 0], 0.024, 0.02, 8);
   b.color(RED); b.bar([0, 0.3, 0], [0, 0.42, 0], 0.03, 0.034, 9); b.color(GOLD); b.ball([0, 0.44, 0], 0.04, 0.04, 0.04, 9, 6);
-}
-/** Compass needle: its red end always points north. Two flat halves on a pin, with nothing overlapping, so nothing flickers as it turns. */
-function needleParts(b: Builder): void {
-  const w = 0.03, l = 0.14;
-  for (const s of [1, -1]) {
-    b.color(s > 0 ? 0xd9301f : 0xf4ecd6);
-    b.quad([-w * s, 0.012, 0], [0, 0.012, l * s], [0, 0.012, l * s], [w * s, 0.012, 0], [0, 1, 0]);
-  }
-  b.color(GOLD); b.ball([0, 0.02, 0], 0.014, 0.012, 0.014, 8, 4);
 }
 function capstanParts(b: Builder): void {
   b.color(OAK); b.spin([0, 0, 0], [0, 1, 0], [[0, 0.44], [0.12, 0.42], [0.2, 0.28], [0.62, 0.24], [0.74, 0.36], [1, 0.38], [1.06, 0.3], [1.06, 0]], 12);
