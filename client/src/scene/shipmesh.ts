@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MAST_LADDER, TRIM_MAX, cabinFurniture, clamp, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth as halfWidth, hullProfile, keelLine as keelAt, lerp, overOpening, railTop as railAt, rng, smoothstep, type CannonSpot, type ShipDef } from '@dreadmates/shared';
+import { GUN, MAST_LADDER, TRIM_MAX, cabinFurniture, clamp, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth as halfWidth, hullProfile, keelLine as keelAt, lerp, overOpening, railTop as railAt, rng, smoothstep, type CannonSpot, type ShipDef } from '@dreadmates/shared';
 import { Builder, type V } from './build.ts';
 import type { Env } from './env.ts';
 import { sailTexture, woodTextures } from './textures.ts';
@@ -47,7 +47,13 @@ export class ShipMesh {
   private env: Env;
   private def: ShipDef;
 
-  constructor(env: Env, def: ShipDef) {
+  /** Where each gun points, and how far it has been thrown back (0 to 1). */
+  readonly guns: { traverse: number; lift: number; kick: number }[];
+  private carriages: THREE.InstancedMesh;
+  private barrels: THREE.InstancedMesh;
+
+  /** The enemy is only seen from outside, so her hold is left out and her hatch is covered. */
+  constructor(env: Env, def: ShipDef, enemy = false) {
     this.env = env;
     this.def = D = def;
     const tex = woodTextures();
@@ -61,13 +67,14 @@ export class ShipMesh {
     const w = new Builder(), m = new Builder(), glow = new Builder(), out = new Builder(), below = new Builder();
     hull(out, w); transom(out, w, m); ladders(out);
     decks(w); rails(w); wheelStand(w); if (def.level > 1) cabin(w, m); stairs(w); mast(w, m); rigging(w); clutter(w, m, false);
-    hold(below, m, glow);
-    for (const c of def.cannons) cannon(w, m, c);
+    if (enemy) { const o = def.hold.open; w.color(OAK_DARK); w.boxAt(o.x * 2 + 0.2, 0.12, o.z1 - o.z0 + 0.2, 0, def.deck + 0.04, (o.z0 + o.z1) / 2); }
+    else hold(below, m, glow);
+    for (const c of def.cannons) gunport(w, m, c);
     const lamp = D.rail + 0.1, lx = hullHalfWidth(D.stern + 0.35) * 0.62;
     lantern(m, glow, -lx, D.quarterdeck + lamp, D.stern + 0.35);
     lantern(m, glow, lx, D.quarterdeck + lamp, D.stern + 0.35);
     lantern(m, glow, 0, D.deck + 2.35, D.mast.z + D.mast.r + 0.28);
-    this.add(w, wood); this.add(out, wetWood); this.add(below, wood); this.add(m, metal); this.add(glow, this.lamp, false);
+    this.add(w, wood); this.add(out, wetWood); if (!enemy) this.add(below, wood); this.add(m, metal); this.add(glow, this.lamp, false);
 
     const wh = new Builder(); wheelParts(wh);
     this.wheel = this.add(wh, wood);
@@ -99,6 +106,18 @@ export class ShipMesh {
     ym.castShadow = true;
     this.rig.add(ym);
     this.rig.position.set(0, 0, D.mast.z);
+    const car = new Builder(), bar = new Builder();
+    carriageParts(car); barrelParts(bar);
+    const many = (b: Builder, mat: THREE.Material) => {
+      const o = new THREE.InstancedMesh(b.build(), mat, def.cannons.length);
+      o.castShadow = o.receiveShadow = true;
+      o.frustumCulled = false;
+      this.group.add(o);
+      return o;
+    };
+    this.carriages = many(car, wood); this.barrels = many(bar, metal);
+    this.guns = def.cannons.map(() => ({ traverse: 0, lift: GUN.rest, kick: 0 }));
+    this.aimGuns();
     this.group.add(this.rig);
     this.sails();
   }
@@ -174,7 +193,8 @@ export class ShipMesh {
       const g = new THREE.PlaneGeometry(1, 1, 22, 16);
       g.translate(0.5, 0.5, 0);
       const mm = mat.clone();
-      mm.map = sailTexture(kind === 'main');
+      mm.map = sailTexture(kind === 'main' && !D.paint.cloth);
+      if (D.paint.cloth) mm.color.setHex(D.paint.cloth);
       mm.onBeforeCompile = patch(kind);
       mm.customProgramCacheKey = () => `sail-${kind}-${level}`;
       const depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
@@ -188,7 +208,22 @@ export class ShipMesh {
     }
   }
 
+  private aimGuns(): void {
+    const d = this.def, f = d.fit, back = gunBack(d);
+    d.cannons.forEach((c, i) => {
+      const g = this.guns[i];
+      // Swing about the port, then run back along the gun's own line.
+      gunM.makeRotationY((c.side - 1) * Math.PI / 2 + g.traverse).setPosition(c.side * halfWidth(d, c.z), d.deck, c.z);
+      gunM.multiply(gunT.makeTranslation(-back - g.kick * 0.6 * f, 0, 0));
+      this.carriages.setMatrixAt(i, gunM);
+      gunM.multiply(gunT.makeRotationZ(g.lift + g.kick * 0.05).setPosition(0, 0.68 * f, 0));
+      this.barrels.setMatrixAt(i, gunM);
+    });
+    this.carriages.instanceMatrix.needsUpdate = this.barrels.instanceMatrix.needsUpdate = true;
+  }
+
   update(p: ShipPose, storm: number): void {
+    this.aimGuns();
     // A turn and a half from straight to hard over, in about half a second.
     this.wheel.rotation.z = p.wheel * WHEEL_TURNS;
     this.winch.rotation.x = p.sail * Math.PI * 8;
@@ -287,6 +322,7 @@ function hull(b: Builder, inner: Builder): void {
   b.bar(g(0, 3.58, 13.75), g(0, 3.5, 14.1), 0.07 * f, 0.01, 6);
   for (const s of [1, -1]) for (let i = 0; i < 4; i++) b.bar(g(s * 0.16, 3.35 - i * 0.1, 13.3), g(s * (0.5 - i * 0.03), 3.7 - i * 0.2, 12.2 + i * 0.12), 0.08 * f, 0.02, 5);
 }
+const gunM = new THREE.Matrix4(), gunT = new THREE.Matrix4();
 const tA = new THREE.Vector3(), tB = new THREE.Vector3();
 const deckY = (z: number): number => deckHeight(D, z);
 
@@ -658,44 +694,47 @@ function barrel(b: Builder, m: Builder, x: number, y: number, z: number, r: numb
   m.color(0x44434a); for (const t of [0.08, 0.3, 0.7, 0.92]) m.bar([x, y + h * t - 0.03, z], [x, y + h * t + 0.03, z], R(t) + 0.014, R(t) + 0.014, 14, false);
 }
 
-/** Run out for action: carriage hard up against the ship's side, muzzle well clear of the port. */
-function cannon(b: Builder, m: Builder, c: CannonSpot): void {
-  const { x, z, side } = c, f = D.fit, y = D.deck, at = (out: number): number => x + side * out * f;
-  // Carriage: two stepped cheeks, axles and small iron-shod wheels.
-  b.color(0x8c3a28);
-  for (const s of [1, -1]) {
-    b.boxAt(1.2 * f, 0.24 * f, 0.1 * f, x, y + 0.32 * f, z + s * 0.24 * f);
-    b.boxAt(0.78 * f, 0.2 * f, 0.1 * f, at(0.2), y + 0.52 * f, z + s * 0.24 * f);
-  }
-  b.color(OAK_DARK); b.boxAt(1.1 * f, 0.08 * f, 0.4 * f, x, y + 0.26 * f, z);
-  for (const o of [0.42, -0.42]) for (const s of [1, -1]) {
-    b.color(OAK); b.bar([at(o), y + 0.17 * f, z + s * 0.31 * f], [at(o), y + 0.17 * f, z + s * 0.41 * f], 0.17 * f, 0.17 * f, 12);
-    m.color(0x3c3c42); m.bar([at(o), y + 0.17 * f, z + s * 0.32 * f], [at(o), y + 0.17 * f, z + s * 0.4 * f], 0.185 * f, 0.185 * f, 12, false);
-  }
-  // Barrel, long enough to reach out through the hull.
-  const hy = y + 0.68 * f, wall = sideAt(z, hy), L = (wall + 0.5 * f - Math.abs(x)) / f + 0.62, k = L / 1.52;
-  const o: V = [at(-0.62), hy, z], d: V = [side, 0.03, 0];
-  m.color(0x2e3238);
-  m.ball([at(-0.72), hy, z], 0.075 * f, 0.075 * f, 0.075 * f, 8, 6);
-  const shape: [number, number][] = [[-0.06, 0.05], [0, 0.17], [0.08, 0.2], [0.5, 0.18], [0.54, 0.2], [0.62, 0.2], [0.66, 0.165], [1.25 * k, 0.13], [1.33 * k, 0.13], [1.4 * k, 0.18], [1.52 * k, 0.16], [1.52 * k, 0.085], [1.3 * k, 0.07]];
-  m.spin(o, d, shape.map(([h, r]): [number, number] => [h * f, r * f]), 16, [1, 1, 1, 1.5, 1.5, 1.5, 1, 1, 1.5, 1.5, 1.2, 0.2]);
-  m.bar([at(-0.02), y + 0.66 * f, z - 0.3 * f], [at(-0.02), y + 0.66 * f, z + 0.3 * f], 0.06 * f, 0.06 * f, 8);
-  // Breeching rope to the ship's side.
-  const inner = hullHalfWidth(z) - 0.22;
-  b.color(ROPE);
-  for (const s of [1, -1]) b.path([[at(-0.72), y + 0.66 * f, z], [at(-0.55), y + 0.42 * f, z + s * 0.42 * f], [at(0.2), y + 0.34 * f, z + s * 0.58 * f], [side * inner, y + 0.5 * f, z + s * 0.62 * f]], 0.03 * f, 5);
-  // The port, framed on both sides of the planking.
+/** The fixed parts of one gun: its port, framed on both sides of the planking, and the lid dropped open below. */
+function gunport(b: Builder, m: Builder, c: CannonSpot): void {
+  const { z, side } = c, f = D.fit, hy = D.deck + 0.68 * f, wall = sideAt(z, hy), inner = hullHalfWidth(z) - 0.22;
   const frame = (X: number, w: number, h: number, thick: number, color: number) => {
     b.color(0x0d0907); b.boxAt(0.05, h, w, side * X, hy, z, 0, 0);
     b.color(color); for (const s of [1, -1]) { b.boxAt(thick, h + 0.12 * f, 0.08 * f, side * X, hy, z + s * w / 2); b.boxAt(thick, 0.08 * f, w + 0.12 * f, side * X, hy + s * h / 2, z); }
   };
   frame(inner, 0.6 * f, 0.5 * f, 0.09, OAK_DARK);
   frame(wall + 0.05, 0.62 * f, 0.5 * f, 0.12, D.paint.trim);
-  // Its lid, dropped open flat against the hull below.
   const ly = hy - 0.56 * f, lx = sideAt(z, ly) + 0.09;
   b.color(RED); b.boxAt(0.06, 0.46 * f, 0.6 * f, side * lx, ly, z);
   m.color(0x2e3238); for (const s of [1, -1]) m.boxAt(0.05, 0.4 * f, 0.05, side * (lx + 0.03), ly + 0.05, z + s * 0.18 * f);
 }
+
+/** Two stepped cheeks, axles and small iron-shod wheels, with the breeching rope looped along it. Points along +x from its own middle. */
+function carriageParts(b: Builder): void {
+  const f = D.fit;
+  b.color(0x8c3a28);
+  for (const s of [1, -1]) {
+    b.boxAt(1.2 * f, 0.24 * f, 0.1 * f, 0, 0.32 * f, s * 0.24 * f);
+    b.boxAt(0.78 * f, 0.2 * f, 0.1 * f, 0.2 * f, 0.52 * f, s * 0.24 * f);
+  }
+  b.color(OAK_DARK); b.boxAt(1.1 * f, 0.08 * f, 0.4 * f, 0, 0.26 * f, 0);
+  for (const o of [0.42, -0.42]) for (const s of [1, -1]) {
+    b.color(0x3c3c42); b.bar([o * f, 0.17 * f, s * 0.31 * f], [o * f, 0.17 * f, s * 0.4 * f], 0.185 * f, 0.185 * f, 12);
+    b.color(OAK); b.bar([o * f, 0.17 * f, s * 0.4 * f], [o * f, 0.17 * f, s * 0.42 * f], 0.14 * f, 0.14 * f, 12);
+  }
+  b.color(ROPE);
+  for (const s of [1, -1]) b.path([[-0.72 * f, 0.6 * f, 0], [-0.62 * f, 0.4 * f, s * 0.34 * f], [-0.1 * f, 0.3 * f, s * 0.4 * f], [0.55 * f, 0.44 * f, s * 0.33 * f]], 0.03 * f, 5);
+}
+/** The barrel, along +x with its trunnions at the origin, long enough to reach out through the ship's side. */
+function barrelParts(m: Builder): void {
+  const f = D.fit, k = (gunBack(D) / f + 0.5 + 0.6) / 1.52, X = -0.6 * f;
+  m.color(0x2e3238);
+  m.ball([X - 0.1 * f, 0, 0], 0.075 * f, 0.075 * f, 0.075 * f, 8, 6);
+  const shape: [number, number][] = [[-0.06, 0.05], [0, 0.17], [0.08, 0.2], [0.5, 0.18], [0.54, 0.2], [0.62, 0.2], [0.66, 0.165], [1.25 * k, 0.13], [1.33 * k, 0.13], [1.4 * k, 0.18], [1.52 * k, 0.16], [1.52 * k, 0.085], [1.3 * k, 0.07]];
+  m.spin([X, 0, 0], [1, 0, 0], shape.map(([h, r]): [number, number] => [h * f, r * f]), 16, [1, 1, 1, 1.5, 1.5, 1.5, 1, 1, 1.5, 1.5, 1.2, 0.2]);
+  m.bar([0, -0.02 * f, -0.3 * f], [0, -0.02 * f, 0.3 * f], 0.06 * f, 0.06 * f, 8);
+}
+/** From the ship's side in to the middle of a gun. */
+const gunBack = (d: ShipDef): number => halfWidth(d, d.cannons[0].z) - Math.abs(d.cannons[0].x);
 
 function lantern(m: Builder, glow: Builder, x: number, y: number, z: number): void {
   m.color(0x3b3126);
