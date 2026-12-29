@@ -17,7 +17,12 @@ const SHOTS = {
   broadside: { storm: 0, wait: 1500, cam: ship([6, 2.6, 3.5], [1.8, 1.5, -0.6]) },
   stairs: { storm: 0, wait: 1500, cam: ship([0, 3.2, 0.4], [0, 1.9, -4]) },
   stairside: { storm: 0, wait: 1500, cam: ship([-0.7, 2.9, -1.6], [1.5, 1.7, -3.3]) },
-  compass: { storm: 0, wait: 1500, cam: ship([0.25, 3.95, -5.1], [0, 3.4, -4.5]) },
+  compass: { storm: 0, wait: 1500, cam: ship([-0.45, 3.85, -5.5], [-0.78, 3.5, -4.7]) },
+  // The compass from behind the wheel: under way, after a turn to port, looking down, and the same on the brig.
+  helmturn: { storm: 0, sail: 1, wait: 2000, station: 1, key: 'KeyA', hold: 3500 },
+  helmdown: { storm: 0, sail: 1, wait: 3000, station: 1, yaw: 0, pitch: -0.65 },
+  helmside: { storm: 0, wait: 1500, cam: ship([-2.1, 3.9, -6.4], [-0.3, 3, -4.6]) },
+  brighelm: { level: 2, storm: 0, sail: 1, wait: 4000, station: 1 },
   alarm: { storm: 0, wait: 1500, test: { breach: 3, flood: 0.3 } },
   helm: { storm: 0, sail: 1, wait: 4000, station: 1 },
   hold: { storm: 0, wait: 1500, cam: ship([0.1, 1.05, 1.1], [-0.1, 0.4, -3.4]) },
