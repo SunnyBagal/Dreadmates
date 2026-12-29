@@ -120,7 +120,7 @@ const reachable: Handy = { act: '', item: -1 };
 /** How long we have been eating, so it looks at once as it will be. */
 let eating = 0, loadWas = 0, busyFor = 0, digging = false;
 const up = { x: 0, z: 0 };
-const holders: Holder[] = crew.map((c) => ({ group: c.group, mine: false }));
+const holders: Holder[] = crew.map((c) => ({ group: c.group, mine: false, within: false }));
 
 /** What each crew member needs remembered between frames: last drawn place, and the glide after changing frame. */
 const memory = Array.from({ length: MAX_CREW }, () => ({ seen: false, frame: 0, feet: new THREE.Vector3(), glide: new THREE.Vector3(), /** How fast that glide closes: a share per second, and metres a second at most. */ ease: 9, most: Infinity }));
@@ -209,7 +209,13 @@ function frame(now: number): void {
   if (hidden(fight.pose.x, fight.pose.z, RAIDER_SIZE)) foe.visible = false;
   if (hidden(pose.x, pose.z, 15)) ship.group.visible = false;
   bucket.group.visible = ship.group.visible;
-  for (let i = 0; i < MAX_CREW; i++) if (i !== net.slot && hidden(memory[i].feet.x, memory[i].feet.z, 1)) crew[i].mesh.visible = false;
+  for (let i = 0; i < MAX_CREW; i++) {
+    const f = memory[i].feet, within = i !== net.slot && encloses(f.x, f.y, f.z);
+    holders[i].within = within;
+    if (i !== net.slot && (within || hidden(f.x, f.z, 1))) crew[i].mesh.visible = false;
+  }
+  const b = bo.group.matrixWorld.elements;
+  bo.mesh.visible = !encloses(b[12], b[13], b[14]);
   ship.peek(camera.position);
 
   renderer.info.reset();
@@ -225,6 +231,8 @@ function frame(now: number): void {
 
 /** Too far off to be seen through the haze or the dark. */
 const hidden = (x: number, z: number, size: number): boolean => Math.hypot(x - camera.position.x, z - camera.position.z) > env.sight + size;
+/** Is the camera inside someone whose feet are here? Nobody is solid to a mate, and the inside of a head is no sight for anyone. */
+const encloses = (x: number, y: number, z: number): boolean => { const c = camera.position; return Math.hypot(x - c.x, z - c.z) < 0.6 && c.y > y - 0.2 && c.y < y + 2.2; };
 
 function drawCrew(t: number, dt: number): void {
   const n = net!, T = n.timeline.now;

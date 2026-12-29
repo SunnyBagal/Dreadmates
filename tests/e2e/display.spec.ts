@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { TREASURE } from '@dreadmates/shared';
-import { open } from './helpers.ts';
+import { open, send } from './helpers.ts';
 
 declare const window: any;
 
@@ -32,5 +32,16 @@ test('the longest news keeps clear of the compass and the note', async ({ browse
     });
     expect(over, `${width} by ${height}`).toEqual([]);
   }
+  expect(faults).toEqual([]);
+});
+
+test('two who stand on the same spot do not see the inside of each other', async ({ browser }) => {
+  const faults: string[] = [], a = await open(browser, 'seed=5&port=2568', faults), b = await open(browser, `room=${new URL(a.url()).searchParams.get('room')}&port=2568`, faults);
+  const drawn = () => a.evaluate(() => window.__dm.crew[1].mesh.visible);
+  await expect.poll(drawn).toBe(true);
+  await send(a, { place: [0, 1.5, 3] }); await send(b, { place: [0.2, 1.5, 3.1] });
+  await expect.poll(drawn).toBe(false);
+  await send(b, { place: [0, 1.5, 4.2] });
+  await expect.poll(drawn).toBe(true);
   expect(faults).toEqual([]);
 });
