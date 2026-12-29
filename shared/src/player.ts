@@ -38,6 +38,9 @@ const ease = (p: PlayerState): number => PACE[p.load] ?? 1;
 
 export const isClimbing = (station: number): boolean => station >= STATION.CLIMB_PORT;
 
+/** The input of somebody knocked out. Field by field: the server's inputs are schema objects, and spreading one loses its fields. */
+const LIMP: PlayerInput = { mx: 0, mz: 0, yaw: 0, pitch: 0, buttons: 0 };
+const limp = (i: PlayerInput): PlayerInput => { LIMP.yaw = i.yaw; LIMP.pitch = i.pitch; return LIMP; };
 /**
  * One fixed step for one player. Depends only on the player's own state and input, and the shape of
  * their ship: never on where the ship is, so the client can replay it and always reach the server's answer.
@@ -48,8 +51,8 @@ export function stepPlayer(d: ShipDef, p: PlayerState, i: PlayerInput, dt: numbe
   p.yaw = i.yaw;
   p.pitch = i.pitch;
   if (p.frame === FRAME.WATER) return stepSwimmer(p, i, pressed, dt);
-  if (p.frame === FRAME.LAND) return stepLand(p, p.station === STATION.DOWN ? { ...i, mx: 0, mz: 0, buttons: 0 } : i, dt);
-  if (p.station === STATION.DOWN) return stepDeck(d, p, { ...i, mx: 0, mz: 0, buttons: 0 }, dt);
+  if (p.frame === FRAME.LAND) return stepLand(p, p.station === STATION.DOWN ? limp(i) : i, dt);
+  if (p.station === STATION.DOWN) return stepDeck(d, p, limp(i), dt);
   if (p.station === STATION.CLIMB_MAST) {
     if (pressed & (BTN.USE | BTN.JUMP)) p.station = STATION.NONE;
     else return stepMast(d, p, i, dt);

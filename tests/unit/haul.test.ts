@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  BTN, CUTTER, DT, FOOD, FRAME, HOME, HP, LOOT, Sea, TOIL, TRADER_AT, berthOf, chestValue, digSite, groundHeight, landFloor, offer, rng, shipPose, type Pose,
+  BTN, CUTTER, DT, FOOD, FRAME, HOARD_AT, HOME, HP, LOOT, STATION, Sea, TOIL, TRADER_AT, berthOf, chestValue, digSite, groundHeight, landFloor, offer, rng, shipPose, stepPlayer, type Pose,
 } from '@dreadmates/shared';
 import { freshShip } from '../../server/src/battle.ts';
 import { BUSY, Haul } from '../../server/src/haul.ts';
-import { PlayerSchema, VoyageState } from '../../server/src/schema.ts';
+import { InputSchema, PlayerSchema, VoyageState } from '../../server/src/schema.ts';
 
 let st: VoyageState, haul: Haul, log: { type: string; m: any }[], pose: Pose, sea: Sea;
 const ship = freshShip();
@@ -142,5 +142,20 @@ describe('floating loot and food', () => {
     expect(st.food).toBe(FOOD.basket);
     for (let i = 0; i < 101 * 10; i++) haul.step(ship, pose, 0.1);
     expect(a.kind).toBe(LOOT.FRUIT);
+  });
+});
+
+describe('knocked out', () => {
+  // The room hands over schema objects, not plain ones, and those cannot be spread.
+  it.each([['ashore', FRAME.LAND], ['on deck', FRAME.SHIP]])('lies still %s, somewhere that exists, whatever keys are held', (_, frame) => {
+    const p = new PlayerSchema(), i = new InputSchema() as InstanceType<typeof InputSchema>;
+    Object.assign(p, { frame, station: STATION.DOWN, x: 0, z: 0, y: frame === FRAME.SHIP ? CUTTER.deck : 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, held: 0, load: 0, grounded: true, ctl: 0, ctl2: 0 });
+    if (frame === FRAME.LAND) { p.x = HOARD_AT.x; p.z = HOARD_AT.z; p.y = groundHeight(p.x, p.z); }
+    const { x, z } = p;
+    i.mz = 1; i.mx = 1; i.yaw = 1; i.pitch = 0.2; i.buttons = BTN.JUMP;
+    for (let n = 0; n < 120; n++) stepPlayer(CUTTER, p, i, 1 / 60);
+    expect(Math.hypot(p.x - x, p.z - z)).toBeLessThan(0.3);
+    expect(Number.isFinite(p.y)).toBe(true);
+    expect(p.yaw).toBeCloseTo(1, 2);
   });
 });
