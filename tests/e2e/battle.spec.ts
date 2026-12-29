@@ -52,6 +52,8 @@ test('a holed ship floods until the crew patch her, then pumps dry', async ({ br
   await send(p, { breach: 1, flood: 0.1, place: [0, 1.5, -1.3] });
   await expect(p.locator('#news')).toContainText('We are holed!');
   await expect(p.locator('#water')).toContainText('1 hole below');
+  await expect(p.locator('#alarm')).toContainText('Repairs needed');
+  await expect(p.locator('#alarm')).toContainText(/1 hole below. Patch it or she sinks in \d min/);
   const before = await flood(p);
   await p.waitForTimeout(1500);
   expect(await flood(p)).toBeGreaterThan(before + 0.005);
@@ -66,6 +68,7 @@ test('a holed ship floods until the crew patch her, then pumps dry', async ({ br
   await p.keyboard.down('r');
   await expect(p.locator('#news')).toContainText('All patched', { timeout: 6000 });
   await p.keyboard.up('r');
+  await expect(p.locator('#alarm')).toBeHidden();
   await expect.poll(() => flood(p), { timeout: 12000 }).toBe(0);
   await expect(p.locator('#water')).toBeHidden();
   expect(faults).toEqual([]);

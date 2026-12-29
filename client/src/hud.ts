@@ -1,4 +1,4 @@
-import { FRAME, GUN, STATION, clamp, holeInReach, ladderInReach, stationById, stationInReach, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, type Vec3 } from '@dreadmates/shared';
+import { FRAME, GUN, STATION, LEAK, clamp, holeInReach, ladderInReach, stationById, stationInReach, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import type { Net } from './net.ts';
 import { C, S } from './timeline.ts';
@@ -82,6 +82,7 @@ export class Hud {
   private water = new Meter('water');
   private dial = new Dial();
   private told = '';
+  private alarm = '';
   private last = '';
   private started = 0;
 
@@ -92,6 +93,22 @@ export class Hud {
     this.prompt.classList.toggle('on', text !== '');
     if (!text) return;
     this.prompt.replaceChildren(...(key ? [Object.assign(document.createElement('kbd'), { textContent: key })] : []), text);
+  }
+  /** Top left while she is leaking: what to do about it, and how long there is to do it. */
+  private warn(open: number, wet: number): void {
+    let text = '', left = 0;
+    if (open && wet < 1) {
+      left = Math.ceil((1 - wet) / (open * LEAK.rate) / 5) * 5;
+      text = `${open} ${open === 1 ? 'hole' : 'holes'} below. Patch ${open === 1 ? 'it' : 'them'} or she sinks in ${left >= 60 ? `${Math.floor(left / 60)} min ${left % 60 ? `${left % 60} s` : ''}`.trim() : `${left} s`}.`;
+    }
+    if (text === this.alarm) return;
+    this.alarm = text;
+    const box = $('alarm');
+    box.hidden = !text;
+    if (!text) return;
+    box.classList.toggle('grave', left <= 45);
+    box.firstElementChild!.textContent = left <= 45 ? 'She is sinking!' : 'Repairs needed';
+    box.lastElementChild!.textContent = text;
   }
   private quiet(): void { this.one.hide(); this.two.hide(); }
 
@@ -110,6 +127,7 @@ export class Hud {
     const wet = now[S.flood], hp = net.hp;
     if (hp < 100) this.health.show('Health', 0, hp / 100, hp > 0 ? `${hp}` : 'knocked out'); else this.health.hide();
     if (open || wet > 0.01) this.water.show('Water', 0, Math.min(1, wet), wet >= 1 ? 'going down' : open ? `${open} ${open === 1 ? 'hole' : 'holes'} below` : 'pumping out'); else this.water.hide();
+    this.warn(open, wet);
     if (p.station === STATION.DOWN) { this.quiet(); return this.say('', 'Knocked out. You will be back on your feet in a moment.'); }
     if (p.frame === FRAME.WATER) {
       this.quiet();
