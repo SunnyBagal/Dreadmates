@@ -36,6 +36,10 @@ const testing = params.get('test') === '1';
 /** Tests play without catching the mouse, unless they ask for it. */
 const loose = testing && params.get('mouse') !== '1';
 
+/** Notes how far the start has got, for tools/cold.mjs. */
+const mark = (step: string): void => { performance.mark(`dm:${step}`); };
+mark('code');
+
 const canvas = $<HTMLCanvasElement>('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -54,6 +58,7 @@ scene.add(camera, sky, rocks.group, lamps.group, spray.group, ...crew.map((c) =>
 /** The islands and everything on them. Their models arrive while we are connecting. */
 let islands: Islands, loot: LootView, tools: Tools;
 const kitReady = loadKit().then((kit) => {
+  mark('files');
   islands = new Islands(env, kit); loot = new LootView(env, kit); tools = new Tools(kit, camera, crew);
   scene.add(islands.group, loot.group);
   // A lit fuse spits.
@@ -631,6 +636,7 @@ async function start(): Promise<void> {
     note = 'That voyage is over or full, so here is a fresh ship. ';
     joined = await Net.join({ roomId: null, ...options });
   }
+  mark('joined');
   params.set('room', joined.room.roomId);
   history.replaceState(null, '', `?${params}`);
   joined.onLost = () => {
@@ -643,7 +649,9 @@ async function start(): Promise<void> {
   launch(joined.ship, joined.slot);
   joined.onBattle = (type, m) => (type === 'shot' || type === 'cut' ? weapons : fight).receive(type, m);
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
+  mark('ship');
   await kitReady;
+  mark('islands');
   net = joined;
   guards.join(joined);
 
@@ -655,11 +663,14 @@ async function start(): Promise<void> {
   const cull = (on: boolean) => [fight.ship.group, islands.group, rocks.group, guards.group, trader.group, ...crew.map((c) => c.group)].forEach((g) => g.traverse((o) => { if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) o.frustumCulled = on; }));
   cull(false);
   env.follow(shipAt);
+  mark('built');
   await renderer.compileAsync(scene, camera);
+  mark('compiled');
   wake.render(renderer, 0, 0, 0.016);
   renderer.render(scene, camera);
   cull(true);
   ship.fade(-1, 0);
+  mark('drawn');
   joined.timeline.resync();
   last = performance.now();
   requestAnimationFrame(frame);

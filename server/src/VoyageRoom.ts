@@ -313,7 +313,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.mate.reset();
     if (this.state.foe !== FOE.NONE) this.battle.gone(50);
     shipPose(this.ship, s, 0, this.sea, this.pose);
-    for (const p of this.state.players.values()) { if (p.frame !== FRAME.LAND) this.placeOnDeck(p); this.state.hp[p.slot] = HP.full; }
+    // Those ashore stay there, unless they were knocked out: nobody else would ever get them up.
+    for (const p of this.state.players.values()) { if (p.frame !== FRAME.LAND || p.station === STATION.DOWN) this.placeOnDeck(p); this.state.hp[p.slot] = HP.full; }
     this.tell('news', 'new-ship');
   }
   private lost = false;
