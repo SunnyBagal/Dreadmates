@@ -1,6 +1,6 @@
 import { Room, type Client } from '@colyseus/core';
 import {
-  hopAshore,  BTN, CUTTER, HELM_SAIL, HOME, HP, LEAK, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, deckHeight, groundHeight,
+  hopAshore,  BTN, CUTTER, HELM_SAIL, HOME, HP, LEAK, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, shipPose, shipToWorld, stepPlayer, stepShip, worldToShip, wrapAngle,
   type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
@@ -43,9 +43,11 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private v: Vec3 = { x: 0, y: 0, z: 0 };
   private w: Vec3 = { x: 0, y: 0, z: 0 };
 
-  onCreate(options: { t?: number; storm?: number; seed?: number; level?: number; foe?: number } = {}): void {
+  onCreate(options: { t?: number; storm?: number; seed?: number; level?: number; foe?: number; hour?: number } = {}): void {
     // Seed only shifts where in the wind and wave pattern a voyage starts.
-    this.state.t = finite(options.t, 0, 1e6, (finite(options.seed, 0, 1e6, Math.random() * 1000) * 7.3) % 3600);
+    // Left to itself, every voyage sets out in the morning.
+    this.state.t = finite(options.t, 0, 1e6, options.seed === undefined ? Math.floor(Math.random() * 5) * DAY + Math.random() * 40 : (finite(options.seed, 0, 1e6, 0) * 7.3) % 3600);
+    if (options.hour !== undefined) this.state.t = whenHour(finite(options.hour, 0, 24, 8), this.state.t);
     this.ship = shipOfLevel(finite(options.level, 1, 9, 1));
     this.state.level = this.ship.level;
     this.state.ship = new ShipSchema();
@@ -114,6 +116,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     s.anchor = finite(m.anchor, 0, 1, s.anchor);
     s.trim = finite(m.trim, -1, 1, s.trim);
     s.wheel = finite(m.wheel, -1, 1, s.wheel);
+    if (typeof m.hour === 'number') this.state.t = whenHour(finite(m.hour, 0, 24, 8), this.state.t);
     if (typeof m.storm === 'number') this.state.storm = this.stormTarget = finite(m.storm, 0, 1, 0);
     s.flood = finite(m.flood, 0, 2, s.flood);
     if (typeof m.holdFire === 'boolean') this.battle.holdFire = m.holdFire;
