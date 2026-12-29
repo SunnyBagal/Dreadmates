@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { V } from '../build.ts';
 import { Parts, lathe, loft } from './shape.ts';
 
-const BRASS = 0xcb9238, DARK = 0x1c1a1c, RED = 0xc4261b;
+const BRASS = 0xa8713a, DARK = 0x1c1a1c;
 /** Where the card goes on the compass: its middle, and how far the whole face leans back. */
 export const CARD = { y: 0.215, z: -0.012, lean: 0.36 } as const;
 
@@ -18,10 +18,13 @@ export function helmCompass(): THREE.BufferGeometry {
   m.color(DARK); m.disc(on(0, 0, -0.006), out, 0, 0.172, n);
   // Studs round the ring, a bigger one at each quarter.
   for (let i = 0; i < 8; i++) { if (i === 2) continue; const g = (i / 8) * Math.PI * 2, q = on(Math.cos(g) * 0.182, Math.sin(g) * 0.182, 0.031); m.color(BRASS, 1.35); m.ball(q, i % 2 ? 0.006 : 0.009, i % 2 ? 0.006 : 0.009, 0.006, 6, 4); }
-  // The mark you steer by: a red-faced prow at the top, reaching in over the card.
-  const prow = (k: number, d: number, tip: number): V[] => [on(-0.034 * k, 0.212, d), on(0.034 * k, 0.212, d), on(0.028 * k, 0.176, d), on(0, tip, d), on(-0.028 * k, 0.176, d)];
-  m.color(BRASS, 1.15); loft(m, [prow(1, 0.014, 0.142), prow(1, 0.032, 0.142), prow(0.8, 0.036, 0.147)], { crease: 0.99, shade: (r) => (r ? 1.4 : 0.85) });
-  p.plain.color(RED, 1.1); const f = prow(0.62, 0.0375, 0.154); p.plain.quad(f[0], f[1], f[2], f[4], out); p.plain.quad(f[4], f[2], f[3], f[3], out);
+  // The pointer you steer by: a ring round the letter ahead, a neck down to a four-pointed star on the pivot, and a spike over the rim. It never turns.
+  m.color(BRASS, 0.95); lathe(m, on(0, 0.1116, 0.026), out, [[0, 0.043], [0.007, 0.043], [0.007, 0.032], [0, 0.032]], 18, [0.8, 1.25, 0.6]);
+  const plate = (pts: [number, number][], hue: number): void => { m.color(BRASS, hue); loft(m, [0.026, 0.033].map((d) => pts.map(([x, u]) => on(x, u, d))), { crease: 0.99, shade: () => 0.8 }); };
+  plate([[-0.02, 0.022], [-0.024, 0.074], [0.024, 0.074], [0.02, 0.022]], 1.15);
+  plate([[0, 0.05], [0.02, 0.018], [0.056, 0], [0.02, -0.018], [0, -0.078], [-0.02, -0.018], [-0.056, 0], [-0.02, 0.018]], 1.15);
+  plate([[0, 0.214], [0.02, 0.18], [0, 0.146], [-0.02, 0.18]], 1.3);
+  m.color(DARK, 1.3); m.ball(on(0, 0, 0.034), 0.013, 0.013, 0.008, 8, 5);
   // It hangs between the arms of a yoke, on two knurled screws, over a round foot.
   m.color(BRASS, 0.8);
   const arc = Array.from({ length: 13 }, (_, i) => { const g = Math.PI + (i / 12) * Math.PI; return [Math.cos(g) * 0.197, CARD.y + Math.sin(g) * 0.197] as const; });
@@ -38,34 +41,28 @@ export function compassCard(): THREE.BufferGeometry {
   return g;
 }
 
-/** What is painted on the card: four great letters, north in red under a crown of points, on aged paper. */
+/** What is painted on the card: eight wedges, great letters at the quarters and small ones between, on bone-grey enamel. The dial on the screen matches it. */
 export function cardTexture(): THREE.Texture {
   const S = 512, c = document.createElement('canvas');
   c.width = c.height = S;
-  const g = c.getContext('2d')!, ink = '#1d2f3a', red = '#c02318', paper = '#f2e6c6', h = S / 2;
-  const wash = g.createRadialGradient(h, h, 60, h, h, h);
-  wash.addColorStop(0, '#fbf3dc'); wash.addColorStop(0.75, paper); wash.addColorStop(1, '#d3b987');
-  g.fillStyle = wash; g.fillRect(0, 0, S, S);
+  const g = c.getContext('2d')!, ink = '#2b1a10', h = S / 2, half = Math.PI / 8;
   g.translate(h, h);
   const spoke = (a: number, f: () => void) => { g.save(); g.rotate(a); f(); g.restore(); };
-  // Rim: a dark band with a pale notch every eleven degrees.
-  g.strokeStyle = ink; g.lineWidth = 20; g.beginPath(); g.arc(0, 0, 243, 0, 7); g.stroke();
-  for (let i = 0; i < 32; i++) spoke(i * Math.PI / 16, () => { g.fillStyle = paper; g.fillRect(-(i % 4 ? 2 : 4), -251, i % 4 ? 4 : 8, 16); });
-  // Star: long points at the quarters, short ones between, each half in shade.
-  const ray = (long: number, wide: number, dark: string, light: string) => { for (const [s, fill] of [[1, dark], [-1, light]] as const) { g.fillStyle = fill; g.beginPath(); g.moveTo(0, 0); g.lineTo(s * wide, -wide); g.lineTo(0, -long); g.closePath(); g.fill(); g.lineWidth = 3; g.strokeStyle = ink; g.stroke(); } };
-  for (let i = 0; i < 4; i++) spoke((i + 0.5) * Math.PI / 2, () => { ray(150, 20, '#6d8790', '#cfc6a6'); g.fillStyle = ink; g.beginPath(); g.moveTo(0, -222); g.lineTo(13, -196); g.lineTo(0, -170); g.lineTo(-13, -196); g.fill(); });
-  for (let i = 0; i < 4; i++) spoke(i * Math.PI / 2, () => ray(100, 26, i ? ink : red, i ? '#efe3c0' : '#f3b49a'));
-  g.fillStyle = '#c8923c'; g.beginPath(); g.arc(0, 0, 17, 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = ink; g.stroke();
+  for (let i = 0; i < 8; i++) spoke(i * Math.PI / 4, () => { g.fillStyle = i % 2 ? '#aeaaa1' : '#d5d0c4'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 256, -Math.PI / 2 - half - 0.01, -Math.PI / 2 + half + 0.01); g.fill(); });
+  g.fillStyle = '#8d8a848c'; g.beginPath(); g.arc(0, 0, 112, 0, 7); g.fill();
+  g.fillStyle = '#e9e6dec0';
+  for (let i = 0; i < 8; i++) spoke(i * Math.PI / 4, () => { const l = i % 2 ? 94 : 121; g.beginPath(); g.moveTo(0, 0); g.lineTo(-15, -37); g.lineTo(0, -l); g.lineTo(15, -37); g.fill(); });
+  for (let i = 0; i < 8; i++) spoke(i * Math.PI / 4 + half, () => { g.fillStyle = '#3a261a'; g.beginPath(); g.moveTo(-2, -60); g.lineTo(2, -60); g.lineTo(5, -256); g.lineTo(-5, -256); g.fill(); });
+  g.strokeStyle = '#1d120a66'; g.lineWidth = 18; g.beginPath(); g.arc(0, 0, 249, 0, 7); g.stroke();
   // Letters, cut with a broad pen. Drawn here, so they look the same on every computer.
-  const letters: ((p: CanvasRenderingContext2D) => void)[] = [
-    (p) => { p.moveTo(-28, 38); p.lineTo(-28, -38); p.lineTo(28, 38); p.lineTo(28, -38); },
-    (p) => { p.moveTo(25, -36); p.lineTo(-20, -36); p.lineTo(-20, 36); p.lineTo(27, 36); p.moveTo(-20, 0); p.lineTo(17, 0); },
-    (p) => { p.moveTo(26, -25); p.bezierCurveTo(14, -48, -28, -42, -25, -17); p.bezierCurveTo(-22, 6, 27, -5, 27, 19); p.bezierCurveTo(27, 45, -18, 45, -28, 22); },
-    (p) => { p.moveTo(-42, -38); p.lineTo(-21, 36); p.lineTo(0, -26); p.lineTo(21, 36); p.lineTo(42, -38); },
-  ];
-  letters.forEach((draw, i) => spoke(i * Math.PI / 2, () => {
-    g.translate(0, -160); g.scale(1.22, 1.22); g.lineJoin = 'miter'; g.lineCap = 'butt'; g.miterLimit = 3;
-    for (const [w, style] of [[30, paper], [17, i ? ink : red]] as const) { g.lineWidth = w; g.strokeStyle = style; g.beginPath(); draw(g); g.stroke(); }
+  type Pen = (p: CanvasRenderingContext2D) => void;
+  const N: Pen = (p) => { p.moveTo(-28, 38); p.lineTo(-28, -38); p.lineTo(28, 38); p.lineTo(28, -38); };
+  const E: Pen = (p) => { p.moveTo(25, -36); p.lineTo(-20, -36); p.lineTo(-20, 36); p.lineTo(27, 36); p.moveTo(-20, 0); p.lineTo(17, 0); };
+  const Z: Pen = (p) => { p.moveTo(26, -25); p.bezierCurveTo(14, -48, -28, -42, -25, -17); p.bezierCurveTo(-22, 6, 27, -5, 27, 19); p.bezierCurveTo(27, 45, -18, 45, -28, 22); };
+  const W: Pen = (p) => { p.moveTo(-42, -38); p.lineTo(-21, 36); p.lineTo(0, -26); p.lineTo(21, 36); p.lineTo(42, -38); };
+  const write = (draw: Pen, x: number, size: number, hue: string) => { g.save(); g.translate(x, -168); g.scale(size, size); g.lineJoin = 'miter'; g.lineCap = 'butt'; g.miterLimit = 3; g.lineWidth = 16; g.strokeStyle = hue; g.beginPath(); draw(g); g.stroke(); g.restore(); };
+  [[N], [N, E], [E], [Z, E], [Z], [Z, W], [W], [N, W]].forEach((word, i) => spoke(i * Math.PI / 4, () => {
+    if (word.length === 1) write(word[0], 0, 0.95, ink); else word.forEach((l, k) => write(l, k ? 26 : -26, 0.52, '#57514a'));
   }));
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
