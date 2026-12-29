@@ -87,6 +87,8 @@ export class CrewMesh {
   private rot = new Float32Array(33);
   private want = new Float32Array(33);
   private stride = 0;
+  /** Where the arms are in a swimming stroke. Added up frame by frame: worked out from the clock, any change of speed threw them forward by whole strokes. */
+  private stroke = 0;
   /** Dry on deck and in the hold; wet fades into the sea. */
   private static dry: THREE.MeshStandardMaterial | undefined;
   private static wet: THREE.MeshStandardMaterial | undefined;
@@ -119,7 +121,8 @@ export class CrewMesh {
     const s = Math.sin(this.stride), c = Math.cos(this.stride);
     let bob = 0, tip = 0;
     if (v.frame === FRAME.WATER) {
-      const k = Math.sin(t * (2.2 + walk * 3)), q = Math.cos(t * (2.2 + walk * 3));
+      this.stroke += dt * (1.9 + walk * 2.3);
+      const k = Math.sin(this.stroke), q = Math.cos(this.stroke);
       tip = walk * 1.05;
       set(B.head, -walk * 0.85);
       set(B.armL, -0.5 - walk * 1.9 + k * 0.7, 0, 0.95 + q * 0.4); set(B.armR, -0.5 - walk * 1.9 - k * 0.7, 0, -0.95 - q * 0.4);
