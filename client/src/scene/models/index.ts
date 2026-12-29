@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import { Builder } from '../build.ts';
+export { barrel, bucket, bucketWater, powderKeg } from './cooper.ts';
 export { forearm } from './hand.ts';
 export { cutlass, pistol, rifle } from './arms.ts';
 export { itemMaterial } from './shape.ts';
@@ -11,14 +12,6 @@ export { itemMaterial } from './shape.ts';
  */
 const box = (w: number, h: number, l: number, y: number, z: number, hex: number): THREE.BufferGeometry => { const b = new Builder(); b.color(hex); b.boxAt(w, h, l, 0, y, z); return b.build(); };
 
-/** A barrel of goods, 0.62 across and 0.8 tall, standing on y = 0. */
-export const barrel = (): THREE.BufferGeometry => box(0.6, 0.8, 0.6, 0.4, 0, 0x8a5a34);
-/** The same size, but nobody should mistake it: red bands, a skull, a fuse. */
-export const powderKeg = (): THREE.BufferGeometry => box(0.6, 0.8, 0.6, 0.4, 0, 0xa8322a);
-/** Wooden bucket with a rope handle, 0.34 across. The origin is the top of the handle, the bucket hangs below. */
-export const bucket = (): THREE.BufferGeometry => box(0.32, 0.32, 0.32, -0.42, 0, 0x9a6b3f);
-/** The water in a full bucket: a disc at the right height, to be drawn with it. */
-export const bucketWater = (): THREE.BufferGeometry => box(0.28, 0.02, 0.28, -0.32, 0, 0x2f8fa8);
 /** Brass-ringed compass to stand beside the wheel, 0.42 across, facing -z (toward the helmsman) and leaning back a little. No card: that turns, so it is separate. */
 export const helmCompass = (): THREE.BufferGeometry => box(0.42, 0.42, 0.08, 0.21, 0, 0xc08a3a);
 /** A flat round card for it, 0.34 across, facing -z, with uv 0..1 across its face. */
