@@ -8,6 +8,7 @@ import { GunView } from './aim.ts';
 import { Audio } from './audio.ts';
 import { Controls } from './controls.ts';
 import { Fight } from './fight.ts';
+import { CLIMB_GLIDE, close as closeGap } from './glide.ts';
 import { GuardsView } from './guards.ts';
 import { Hud } from './hud.ts';
 import { Net } from './net.ts';
@@ -121,7 +122,7 @@ const up = { x: 0, z: 0 };
 const holders: Holder[] = crew.map((c) => ({ group: c.group, mine: false }));
 
 /** What each crew member needs remembered between frames: last drawn place, and the glide after changing frame. */
-const memory = Array.from({ length: MAX_CREW }, () => ({ seen: false, frame: 0, feet: new THREE.Vector3(), glide: new THREE.Vector3(), /** How fast that glide closes, per second. */ ease: 9 }));
+const memory = Array.from({ length: MAX_CREW }, () => ({ seen: false, frame: 0, feet: new THREE.Vector3(), glide: new THREE.Vector3(), /** How fast that glide closes: a share per second, and metres a second at most. */ ease: 9, most: Infinity }));
 
 let net: Net | undefined;
 /** `title` drifts round the ship; `paused` keeps your own view behind the panel. */
@@ -243,12 +244,13 @@ function drawCrew(t: number, dt: number): void {
       if (m.glide.length() > 12) m.glide.set(0, 0, 0);
       if (mine && (m.frame === FRAME.SHIP || f === FRAME.SHIP)) controls.yaw = wrapAngle(controls.yaw + (f === FRAME.SHIP ? -pose.heading : pose.heading));
       // Taking hold of a moving ship, let the climb itself carry you across the gap.
-      m.ease = f === FRAME.SHIP && (mine ? me.station : T[at + C.station]) === STATION.CLIMB_HULL ? 3.5 : 9;
+      const climbs = f === FRAME.SHIP && (mine ? me.station : T[at + C.station]) === STATION.CLIMB_HULL;
+      m.ease = climbs ? CLIMB_GLIDE.ease : 9; m.most = climbs ? CLIMB_GLIDE.most : Infinity;
       const wasLand = m.frame === FRAME.LAND;
       m.frame = f;
       if (f === FRAME.WATER && !wasLand) spray.splash(feet.x, sea.height(feet.x, feet.z), feet.z, 4.5, 60);
     }
-    m.glide.multiplyScalar(Math.exp(-dt * m.ease));
+    closeGap(m.glide, dt, m.ease, m.most);
     feet.add(m.glide);
     m.feet.copy(feet);
     g.position.copy(feet);
