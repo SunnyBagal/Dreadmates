@@ -1,6 +1,6 @@
 import {
   BASKETS, BTN, FOOD, FRAME, HP, LOOT, LOOT_SLOTS, MAX_CREW, STATION, TOIL, WADE, atTrader, canHold, digSite, floorAt, groundHeight, handy, hullHalfWidth, inHaven, inRock, landFloor, offer, setDown, shipToWorld, siteCount,
-  PIT, toilOf,
+  PIT, fetchable, haulage, toilOf,
   type Handy, type Pose, type Sea, type ShipDef, type ShipState, type Vec3,
 } from '@dreadmates/shared';
 import { LootSchema, type PlayerSchema, type VoyageState } from './schema.ts';
@@ -103,13 +103,19 @@ export class Haul {
     cargo.forEach((kind, i) => { const g = from + (i / cargo.length) * 6.28, far = 5 + r() * 4; this.float(kind, x + Math.sin(g) * far, z + Math.cos(g) * far); });
   }
 
+  /** For tests: put these aboard, along the deck. */
+  stow(kinds: number[]): void {
+    kinds.forEach((kind, i) => { const slot = this.free(); if (slot >= 0) this.lay(this.st.loot[slot], kind, FRAME.SHIP, (i % 3 - 1) * 0.8, this.def.deck, -2.9 + Math.floor(i / 3) * 0.8, i); });
+  }
+
   handyFor(p: PlayerSchema, pose: Pose, sea: Sea): Handy { return handy(this.def, pose, sea.height(p.x, p.z), p, p.yaw, this.st.loot, this.reach, this.digging[p.slot]); }
   carried(p: PlayerSchema): LootSchema | undefined { return p.load ? this.st.loot.find((a) => a.by === p.slot + 1) : undefined; }
 
   /** One press of F on loot. `h` is what is in reach. */
-  use(p: PlayerSchema, h: Handy): void {
+  use(p: PlayerSchema, h: Handy, pose: Pose): void {
     if (h.act === 'drop') this.drop(p);
     else if (h.act === 'sell') this.sell(p, false);
+    else if (h.act === 'sellall') this.sellAll(pose);
     else if (h.act === 'lift' || h.act === 'hook') this.take(p, h.item);
   }
   private take(p: PlayerSchema, slot: number): void {
@@ -150,6 +156,15 @@ export class Haul {
     this.timer[this.st.loot.indexOf(a)] = a.deep ? SUNK : AFLOAT;
   }
 
+  /** He sends his lads down the pier for the rest. */
+  private sellAll(pose: Pose): void {
+    const st = this.st, { n, gold } = haulage(st.loot, pose, st.voyage, this.bill);
+    if (!n) return;
+    for (const a of st.loot) if (fetchable(a, pose)) a.kind = LOOT.NONE;
+    st.gold += gold;
+    this.send('sold', { t: st.t, kind: LOOT.NONE, n, gold, food: 0 });
+  }
+  private bill = { n: 0, gold: 0 };
   private sell(p: PlayerSchema, forFood: boolean): void {
     const a = this.carried(p), st = this.st;
     if (!a || !atTrader(p.x, p.z)) return;

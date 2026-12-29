@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  FOOD, FRAME, GUN, ISLANDS, MAX_CREW, PLAYER, STATION, Sea, clamp, lerp, deckHeight, groundHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, pitchFor, rangeOf, sailEfficiency, shipPose, shipToWorld, traverseOf, windDirection, worldToShip, wrapAngle, MAST_LADDER,
+  FOOD, FRAME, GUN, ISLANDS, MAX_CREW, PLAYER, STATION, Sea, clamp, lerp, deckHeight, groundHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, pitchFor, rangeOf, sailEfficiency, shipPose, shipToWorld, traverseOf, windDirection, worldToShip, wrapAngle, walledAt, MAST_LADDER,
   TRADER, TRADER_AT, type Handy, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { Audio } from './audio.ts';
@@ -51,7 +51,7 @@ const kitReady = loadKit().then((kit) => {
   loot.onFind = (x, y, z) => { for (let i = 0; i < 12; i++) { const g = i * 0.52, k = 1.6 + Math.random() * 1.8; fight.fx.puffAt(x, y + 0.1, z, Math.sin(g) * k, 2.4 + Math.random() * 2.4, Math.cos(g) * k, 0.22, 0.8, -0.15, 0.75); } };
 });
 const trader = new CrewMesh(7, env);
-trader.group.position.set(TRADER_AT.x, groundHeight(TRADER_AT.x, TRADER_AT.z), TRADER_AT.z);
+trader.group.position.set(TRADER_AT.x, landFloor(TRADER_AT.x, TRADER_AT.z, 9, 9), TRADER_AT.z);
 trader.group.rotation.y = TRADER_AT.yaw;
 scene.add(trader.group);
 const audio = new Audio(), controls = new Controls();
@@ -143,7 +143,7 @@ function frame(now: number): void {
   drawRig(t, storm, dt);
   if (orderAt && now - orderAt > 450) order(true);
   placeCamera(dt);
-  hud.update(net, reachable, memory[net.slot].feet, controls.yaw + (net.self.frame === FRAME.SHIP ? pose.heading : 0), fight, camera.position, dt);
+  hud.update(net, reachable, memory[net.slot].feet, controls.yaw + (net.self.frame === FRAME.SHIP ? pose.heading : 0), fight, pose, camera.position, dt);
 
   const level = sea.height(camera.position.x, camera.position.z);
   // Below the waterline but inside the hull is the hold, which is dry.
@@ -401,7 +401,7 @@ function placeCamera(dt: number): void {
     }
     if (n.self.frame === FRAME.LAND) for (let d = 0.6; d <= 4.4; d += 0.2) {
       const x = eye.x + dir.x * d, z = eye.z + dir.z * d;
-      if (eye.y + dir.y * d < landFloor(x, z, eye.y) + 0.3) { far = Math.max(0.5, d - 0.2); break; }
+      if (eye.y + dir.y * d < landFloor(x, z, eye.y) + 0.3 || walledAt(x, eye.y + dir.y * d, z, 0.12)) { far = Math.max(0.5, d - 0.2); break; }
     }
     // In at once, out gently.
     reach = Math.min(far, reach + (far - reach) * (1 - Math.exp(-dt * 6)));

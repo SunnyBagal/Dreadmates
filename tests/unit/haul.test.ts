@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  BTN, CUTTER, DT, FOOD, FRAME, HOME, HP, LOOT, LOOT_SLOTS, PIT, Sea, TOIL, TRADER_AT, berthOf, chestValue, digSite, groundHeight, landFloor, offer, rng, shipPose, siteCount, type Pose,
+  BTN, COUNTER_AT, CUTTER, DT, FOOD, FRAME, HOME, HP, LOOT, LOOT_SLOTS, PIT, Sea, TOIL, TRADER, TRADER_AT, berthOf, chestValue, digSite, groundHeight, landFloor, offer, rng, shipPose, siteCount, type Pose,
 } from '@dreadmates/shared';
 import { freshShip } from '../../server/src/battle.ts';
 import { BUSY, Haul } from '../../server/src/haul.ts';
@@ -15,7 +15,7 @@ function crew(slot: number, o: Partial<PlayerSchema>): PlayerSchema {
   return p;
 }
 const land = (p: PlayerSchema, x: number, z: number) => { p.frame = FRAME.LAND; p.x = x; p.z = z; p.y = landFloor(x, z, 9, 9); };
-const press = (p: PlayerSchema) => { const h = haul.handyFor(p, pose, sea); haul.use(p, h); return h.act; };
+const press = (p: PlayerSchema) => { const h = haul.handyFor(p, pose, sea); haul.use(p, h, pose); return h.act; };
 const hold = (ps: PlayerSchema[], buttons: number, seconds: number) => { for (let i = 0; i < seconds * 60; i++) { for (const p of ps) haul.work(p, buttons, i === 0 ? buttons : 0, pose, sea, DT); haul.step(ship, pose, DT); } };
 const news = () => log.filter((l) => l.type === 'news').map((l) => l.m);
 
@@ -54,7 +54,7 @@ describe('the chest', () => {
 
   it('sells for gold, or for less gold and food, and the next map marks another spot and a richer chest', () => {
     const p = crew(0, { yaw: TRADER_AT.yaw + Math.PI });
-    const sell = (button: number) => { land(p, TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 1.8, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 1.8); haul.chest.by = 1; haul.chest.deep = false; p.load = LOOT.CHEST; if (button === BTN.USE) press(p); else hold([p], button, 0.02); };
+    const sell = (button: number) => { land(p, COUNTER_AT.x, COUNTER_AT.z); haul.chest.by = 1; haul.chest.deep = false; p.load = LOOT.CHEST; if (button === BTN.USE) press(p); else hold([p], button, 0.02); };
     const first = st.site;
     sell(BTN.USE);
     expect(st.gold).toBe(250); expect(st.food).toBe(FOOD.start); expect(p.load).toBe(0); expect(st.voyage).toBe(1);
@@ -67,6 +67,31 @@ describe('the chest', () => {
     st.food = FOOD.most; const gold = st.gold;
     sell(BTN.EAT);
     expect(st.gold).toBe(gold); expect(p.load).toBe(LOOT.CHEST);
+  });
+
+  it('goes over the counter first, and then one more press sells everything still aboard', () => {
+    const p = crew(0, {});
+    Object.assign(pose, berthOf(TRADER, CUTTER.beam));
+    haul.stow([LOOT.BARREL, LOOT.BARREL, LOOT.COFFER, LOOT.POWDER]);
+    land(p, COUNTER_AT.x, COUNTER_AT.z);
+    Object.assign(haul.chest, { deep: false, frame: FRAME.SHIP, x: 0, y: CUTTER.deck, z: 2 });
+    // He does not send for the great chest: that is yours to carry in.
+    const rest = [LOOT.BARREL, LOOT.BARREL, LOOT.COFFER, LOOT.POWDER].reduce((n, k) => n + offer(k, 0, false).gold, 0);
+    expect(press(p)).toBe('sellall');
+    expect(st.gold).toBe(rest); expect(haul.chest.kind).toBe(LOOT.CHEST);
+    expect(log.at(-1)!.m).toMatchObject({ n: 4, gold: rest });
+    expect(haul.handyFor(p, pose, sea).act).not.toBe('sellall');
+    // A chest set down at the counter is lifted, not left out because there are barrels to sell.
+    haul.stow([LOOT.BARREL]);
+    Object.assign(haul.chest, { frame: FRAME.LAND, x: p.x + 1, y: p.y, z: p.z });
+    expect(press(p)).toBe('lift'); expect(press(p)).toBe('sell');
+    expect(st.gold).toBe(rest + 250); expect(press(p)).toBe('sellall'); expect(st.gold).toBe(rest + 250 + 70);
+  });
+  it('is not fetched from a ship that is still at sea', () => {
+    const p = crew(0, {});
+    haul.stow([LOOT.BARREL]);
+    land(p, COUNTER_AT.x, COUNTER_AT.z);
+    expect(haul.handyFor(p, pose, sea).act).not.toBe('sellall');
   });
 
   it('cannot be sold from anywhere but the trader', () => {

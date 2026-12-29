@@ -1,7 +1,7 @@
 // Takes screenshots of a running dev game: node tools/shoot.mjs [shot ...]
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { ISLANDS, SHIPS, TRADER_AT, berthOf, digSite } from '../shared/src/index.ts';
+import { COUNTER_AT, ISLANDS, SHIPS, TRADER, TRADER_AT, berthOf, digSite } from '../shared/src/index.ts';
 const OUT = new URL('../.shots/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 const ship = (from, to) => ({ ship: true, from: { x: from[0], y: from[1], z: from[2] }, to: { x: to[0], y: to[1], z: to[2] } });
@@ -80,6 +80,11 @@ const SHOTS = {
   carrythird: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 4, pitch: -0.15, test: { hands: 1 }, third: true },
   shop: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 3, pitch: -0.05, test: { hands: 1 } },
   sold: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 2, pitch: -0.05, test: { hands: 1 }, key: 'KeyF', hold: 700 },
+  shopfront: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: TRADER.x + 24, y: 4.4, z: TRADER.z + 4.5 }, to: { x: TRADER.x + 12, y: 3.4, z: TRADER.z } } },
+  shopside: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: TRADER.x + 19, y: 6.5, z: TRADER.z - 13 }, to: { x: TRADER.x + 11, y: 3, z: TRADER.z } } },
+  shopin: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: TRADER.x + 14.3, y: 3.75, z: TRADER.z + 1.2 }, to: { x: TRADER.x + 9, y: 3.1, z: TRADER.z - 0.4 } } },
+  shopshelf: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: TRADER.x + 11, y: 3.6, z: TRADER.z - 1.6 }, to: { x: TRADER.x + 12.6, y: 3, z: TRADER.z + 3.6 } } },
+  shopthird: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 0.2, pitch: -0.1, test: { hands: 1 }, third: true },
   eat: { at: 'home', storm: 0, wait: 2500, test: { hurt: 50 }, key: 'KeyE', hold: 700 },
   flotsam: { storm: 0, wait: 3000, swim: true, afloat: [[2, 9, 2], [3, 8, 5], [2, 11, 6]], cam: ship([4, 3, 0], [9, 0, 4]) },
   // Let go of in deep water: gulls, bubbles, and a rope to haul it up.
@@ -123,7 +128,7 @@ async function one(name) {
   for (const f of s.afloat ?? []) await p.evaluate((f) => window.__dm.net().room.send('test', { afloat: f }), f);
   if (s.ashore) {
     // Stand a few steps seaward of the place, facing it.
-    const to = s.ashore === 'shop' ? TRADER_AT : digSite(0), a = s.ashore === 'shop' ? TRADER_AT.yaw : Math.atan2(to.x - isle.x, to.z - isle.z);
+    const to = s.ashore === 'shop' ? COUNTER_AT : digSite(0), a = s.ashore === 'shop' ? TRADER_AT.yaw : Math.atan2(to.x - isle.x, to.z - isle.z);
     await p.evaluate(([land, yaw, pitch, held]) => { const d = window.__dm; d.net().room.send('test', held ? { land } : { land, site: 0 }); setTimeout(() => { d.controls.yaw = yaw; d.controls.pitch = pitch; }, 900); }, [[to.x + Math.sin(a) * s.back, to.z + Math.cos(a) * s.back], a + Math.PI, s.pitch ?? 0, !!s.test?.hands]);
   }
   if (s.cam) await p.evaluate((c) => window.__dm.cam(c), { ship: false, ...s.cam });

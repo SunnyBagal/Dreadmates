@@ -185,7 +185,7 @@ export class Fight {
     const T = net.timeline.now;
     if (type === 'sold') {
       const next = m.kind === LOOT.CHEST;
-      this.tell(`Sold for ${[m.gold ? `${m.gold} gold` : '', m.food ? `${m.food} fruit` : ''].filter(Boolean).join(' and ')}!${next ? ` Here is another map to ${islandName(1)}.` : ''}`);
+      this.tell(`${m.n ? `His lads fetch ${m.n === 1 ? 'it' : `all ${m.n}`} from the ship. ` : ''}Sold for ${[m.gold ? `${m.gold} gold` : '', m.food ? `${m.food} fruit` : ''].filter(Boolean).join(' and ')}!${next ? ` Here is another map to ${islandName(1)}.` : ''}`);
       if (next) this.newsFor = 7;
       this.audio.coins(next);
       this.onSold(m);

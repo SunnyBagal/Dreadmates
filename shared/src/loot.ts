@@ -2,6 +2,7 @@ import { FRAME } from './constants.ts';
 import { ISLANDS, TRADER, TREASURE, islandAt, landFloor } from './islands.ts';
 import { LOAD, isClimbing, ladderInReach, stationInReach, type PlayerState } from './player.ts';
 import { shipToWorld, worldToShip, type Pose, type Vec3 } from './sailing.ts';
+import { SHOP } from './shop.ts';
 import { hullHalfWidth, type Ladder, type ShipDef, type Station } from './ship.ts';
 
 /** Kinds of loot. All but fruit match LOAD, because they are carried in the arms. */
@@ -41,7 +42,25 @@ export function offer(kind: number, voyage: number, forFood: boolean): Deal {
   return forFood && gold ? { gold: gold - 70, food: 4 } : { gold, food: 0 };
 }
 
-export type Act = '' | 'climb' | 'rescue' | 'drop' | 'sell' | 'lift' | 'ashore' | 'station' | 'hook' | 'dig' | 'haul';
+/**
+ * What the trader will send his lads to fetch when you ask: goods lying aboard a ship at his pier, or about his island.
+ * The great chest is the exception. He wants to see that on the counter.
+ */
+export function fetchable(a: Loot, pose: Pose): boolean {
+  if (a.by || a.deep || a.kind === LOOT.CHEST || !offer(a.kind, 0, false).gold) return false;
+  if (a.frame === FRAME.SHIP) return Math.hypot(pose.x - TRADER.quay.x, pose.z - TRADER.quay.z) < MOORED;
+  return a.frame === FRAME.LAND && Math.hypot(a.x - TRADER.x, a.z - TRADER.z) < TRADER.r * 1.3;
+}
+/** How near his quay a ship must lie. */
+const MOORED = 16;
+/** Everything he would fetch, how many and for how much. */
+export function haulage(loot: ArrayLike<Loot>, pose: Pose, voyage: number, out: { n: number; gold: number }): { n: number; gold: number } {
+  out.n = out.gold = 0;
+  for (let i = 0; i < loot.length; i++) if (fetchable(loot[i], pose)) { out.n++; out.gold += offer(loot[i].kind, voyage, false).gold; }
+  return out;
+}
+
+export type Act = '' | 'climb' | 'rescue' | 'drop' | 'sell' | 'sellall' | 'lift' | 'ashore' | 'station' | 'hook' | 'dig' | 'haul';
 export interface Handy { act: Act; item: number; station?: Station; ladder?: Ladder }
 
 /** Metres from the ship at which someone left behind may be hauled back aboard. */
@@ -85,7 +104,7 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
   const wx = w.x, wy = w.y, wz = w.z, fromShip = Math.hypot(wx - pose.x, wz - pose.z);
 
   if (full) {
-    if (p.frame === FRAME.LAND && atTrader(wx, wz)) { out.act = 'sell'; return out; }
+    if (p.frame === FRAME.LAND && atTrader(wx, wz) && offer(p.load, 0, false).gold) { out.act = 'sell'; return out; }
     if (!aboard && (out.ladder = ladderInReach(d, l.x, l.y, l.z))) { out.act = 'climb'; return out; }
     if (aboard && (out.ladder = ashoreFrom(d, pose, p, yaw))) { out.act = 'ashore'; return out; }
     out.act = 'drop';
@@ -116,6 +135,8 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
   }
   // With more still buried, you dig, unless you turn to face something that is already out.
   if (dig >= 0 && (digging || out.item < 0 || straight < Math.max(0.8, hole))) { out.act = 'dig'; out.item = dig; return out; }
+  // Empty-handed at the counter: everything else he can have fetched. A chest at your feet still comes first.
+  if (p.frame === FRAME.LAND && atTrader(wx, wz) && !(out.item >= 0 && loot[out.item].kind === LOOT.CHEST)) for (let i = 0; i < loot.length; i++) if (fetchable(loot[i], pose)) { out.act = 'sellall'; out.item = -1; return out; }
   if (out.item >= 0) { out.act = 'lift'; return out; }
   if (aboard) {
     if (!p.grounded) return out;
@@ -133,7 +154,10 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
 
 const T = TRADER.trader!;
 export const TRADER_AT = { x: TRADER.x + T.x, z: TRADER.z + T.z, yaw: T.yaw } as const;
-export const atTrader = (x: number, z: number): boolean => Math.hypot(x - TRADER_AT.x, z - TRADER_AT.z) < REACH.trader;
+/** Where a customer stands, facing him across the counter. */
+export const COUNTER_AT = { x: TRADER.x + SHOP.stand, z: TRADER_AT.z } as const;
+/** At the counter, on the customers' side of it. */
+export const atTrader = (x: number, z: number): boolean => x > TRADER.x + SHOP.counter.x1 && Math.hypot(x - TRADER_AT.x, z - TRADER_AT.z) < REACH.trader;
 export const digSite = (n: number): { x: number; z: number; clue: string } => { const s = TREASURE.sites[n % TREASURE.sites.length]; return { x: TREASURE.x + s.x, z: TREASURE.z + s.z, clue: s.clue }; };
 export const siteCount = TREASURE.sites.length;
 /** Baskets of fruit: where they stand, in the world. */

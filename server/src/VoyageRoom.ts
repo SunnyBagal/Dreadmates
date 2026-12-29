@@ -121,6 +121,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (m.foe) { const f = m.foe as Record<string, unknown>; this.battle.arrive(s, finite(f.far, 20, 600, 210), s.heading + finite(f.bearing, -4, 4, 0)); this.battle.foe.heading = s.heading + finite(f.heading, -4, 4, Math.PI); this.battle.foe.flood = finite(f.flood, 0, 2, 0); }
     if (m.site !== undefined) this.haul.bury(finite(m.site, 0, 20, 0));
     if (m.hands) { const c = this.haul.chest; if (m.hands === 1) { this.haul.drop(p); c.by = p.slot + 1; c.deep = false; p.load = LOOT.CHEST; } }
+    if (Array.isArray(m.stow)) this.haul.stow(m.stow.map(Number));
     if (Array.isArray(m.afloat)) this.haul.float(Number(m.afloat[0]), Number(m.afloat[1]), Number(m.afloat[2]));
     if (Array.isArray(m.land)) { p.station = STATION.NONE; p.frame = FRAME.LAND; p.x = Number(m.land[0]); p.z = Number(m.land[1]); p.y = landFloor(p.x, p.z, 9, 9); p.vx = p.vy = p.vz = 0; p.grounded = true; }
     if (m.food !== undefined) this.state.food = finite(m.food, 0, 9, 3);
@@ -263,7 +264,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       return hopAshore(this.pose, p, h.ladder!.side);
     }
     if (h.act === 'rescue') return this.placeOnDeck(p);
-    if (h.act !== 'station') return this.haul.use(p, h);
+    if (h.act !== 'station') return this.haul.use(p, h, this.pose);
     const s = h.station!;
     if (!isClimbing(s.id)) for (const o of this.state.players.values()) if (o.station === s.id) return;
     p.station = s.id;

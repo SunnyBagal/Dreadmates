@@ -286,6 +286,18 @@ function stepLand(p: PlayerState, i: PlayerInput, dt: number): void {
   if (isle) {
     // However many things press on you at once, together they only move you so far.
     let spare = EASE;
+    // A pier is a wall to anyone lower than its planks and too tall to go under. So is a wall.
+    // These come first, so that something loose standing against a wall can never squeeze you through it.
+    for (const b of isle.solids) {
+      if (p.x <= b.x0 - r || p.x >= b.x1 + r || p.z <= b.z0 - r || p.z >= b.z1 + r) continue;
+      if (p.y + PLAYER.height <= b.bot || p.y >= b.top - PLAYER.step) continue;
+      const l = p.x - (b.x0 - r), rt = b.x1 + r - p.x, k = p.z - (b.z0 - r), f = b.z1 + r - p.z, min = Math.min(l, rt, k, f), by = Math.min(min, spare);
+      spare -= by;
+      if (min === l) { p.x -= by; p.vx = Math.min(0, p.vx); }
+      else if (min === rt) { p.x += by; p.vx = Math.max(0, p.vx); }
+      else if (min === k) { p.z -= by; p.vz = Math.min(0, p.vz); }
+      else { p.z += by; p.vz = Math.max(0, p.vz); }
+    }
     for (const o of isle.posts) {
       if (p.y > o.top - PLAYER.step) continue;
       const dx = p.x - o.x, dz = p.z - o.z, lim = o.r + r;
@@ -295,17 +307,6 @@ function stepLand(p: PlayerState, i: PlayerInput, dt: number): void {
       const by = Math.min(lim - far, spare), nx = dx / far, nz = dz / far, into = p.vx * nx + p.vz * nz;
       p.x += nx * by; p.z += nz * by; spare -= by;
       if (into < 0) { p.vx -= nx * into; p.vz -= nz * into; }
-    }
-    // A pier is a wall to anyone lower than its planks and too tall to go under.
-    for (const b of isle.boxes) {
-      if (p.x <= b.x0 - r || p.x >= b.x1 + r || p.z <= b.z0 - r || p.z >= b.z1 + r) continue;
-      if (p.y + PLAYER.height <= b.bot || p.y >= b.top - PLAYER.step) continue;
-      const l = p.x - (b.x0 - r), rt = b.x1 + r - p.x, k = p.z - (b.z0 - r), f = b.z1 + r - p.z, min = Math.min(l, rt, k, f), by = Math.min(min, spare);
-      spare -= by;
-      if (min === l) { p.x -= by; p.vx = Math.min(0, p.vx); }
-      else if (min === rt) { p.x += by; p.vx = Math.max(0, p.vx); }
-      else if (min === k) { p.z -= by; p.vz = Math.min(0, p.vz); }
-      else { p.z += by; p.vz = Math.max(0, p.vz); }
     }
   }
   settle(p, y, landFloor(p.x, p.z, p.y));

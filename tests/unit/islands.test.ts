@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BASKETS, BRIG, BTN, CUTTER, DT, FRAME, ISLANDS, PIER, PLAYER, SHIPS, STATION, Sea, TRADER, TRADER_AT, ashoreFrom, berthOf, deckHeight, digSite, groundHeight, hopAshore, hullHalfWidth, inland, islandAt, islandInSight, keepAfloat, landFloor, rng, shelter, shipPose, siteCount, stepPlayer, stepShip,
+  BASKETS, BRIG, BTN, COUNTER_AT, CUTTER, LOAD, DT, FRAME, ISLANDS, PIER, PLAYER, SHIPS, STATION, Sea, TRADER, TRADER_AT, ashoreFrom, berthOf, deckHeight, digSite, groundHeight, hopAshore, hullHalfWidth, inland, islandAt, islandInSight, keepAfloat, landFloor, rng, shelter, shipPose, siteCount, stepPlayer, stepShip,
+  SHOP, atTrader, walledAt,
   type PlayerInput, type PlayerState,
 } from '@dreadmates/shared';
 
@@ -8,7 +9,8 @@ const ashore = (x: number, z: number, o: Partial<PlayerState> = {}): PlayerState
   frame: FRAME.LAND, x, y: landFloor(x, z, 9, 9), z, vx: 0, vy: 0, vz: 0, grounded: true, station: 0, ctl: 0, ctl2: 0, held: 0, load: 0, yaw: 0, pitch: 0, ...o,
 });
 const input = (o: Partial<PlayerInput> = {}): PlayerInput => ({ mx: 0, mz: 0, yaw: 0, pitch: 0, buttons: 0, ...o });
-const blocked = (x: number, z: number): boolean => islandAt(x, z)!.posts.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + PLAYER.radius + 0.05);
+const blocked = (x: number, z: number): boolean => islandAt(x, z)!.posts.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + PLAYER.radius + 0.05)
+  || islandAt(x, z)!.walls.some((b) => b.top > groundHeight(x, z) + PLAYER.step && x > b.x0 - PLAYER.radius && x < b.x1 + PLAYER.radius && z > b.z0 - PLAYER.radius && z < b.z1 + PLAYER.radius);
 
 describe.each(ISLANDS)('$name', (isle) => {
   it('is nowhere too steep to walk', () => {
@@ -27,7 +29,8 @@ describe.each(ISLANDS)('$name', (isle) => {
       const g = r() * 6.283, far = isle.r * 1.15 * Math.sqrt(r());
       // Half of them start by something solid or on the pier, where it is easiest to go wrong. Some drop in from above.
       const o = isle.posts[Math.floor(r() * isle.posts.length)], q = isle.piers.posts[Math.floor(r() * isle.piers.posts.length)];
-      const pick = r(), [x, z] = pick < 0.35 ? [o.x + (r() - 0.5) * 5, o.z + (r() - 0.5) * 5] : pick < 0.6 && q ? [q.x + (r() - 0.5) * 6, q.z + (r() - 0.5) * 6] : [isle.x + Math.sin(g) * far, isle.z + Math.cos(g) * far];
+      const w = isle.walls[Math.floor(r() * isle.walls.length)];
+      const pick = r(), [x, z] = w && r() < 0.3 ? [w.x0 - 1 + r() * (w.x1 - w.x0 + 2), w.z0 - 1 + r() * (w.z1 - w.z0 + 2)] : pick < 0.35 ? [o.x + (r() - 0.5) * 5, o.z + (r() - 0.5) * 5] : pick < 0.6 && q ? [q.x + (r() - 0.5) * 6, q.z + (r() - 0.5) * 6] : [isle.x + Math.sin(g) * far, isle.z + Math.cos(g) * far];
       const p = ashore(x, z, { grounded: false });
       p.y = Math.max(-1, p.y) + r() * 2.5;
       let yaw = r() * 6.28;
@@ -63,7 +66,7 @@ describe.each(ISLANDS)('$name', (isle) => {
         stack.push([X, Z]);
       }
     }
-    const goals = [...BASKETS.filter((b) => islandAt(b.x, b.z) === isle), ...(isle.sites.length ? Array.from({ length: siteCount }, (_, i) => digSite(i)) : []), ...(isle.trader ? [{ x: TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 1.6, z: TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 1.6 }] : [])];
+    const goals = [...BASKETS.filter((b) => islandAt(b.x, b.z) === isle), ...(isle.sites.length ? Array.from({ length: siteCount }, (_, i) => digSite(i)) : []), ...(isle.trader ? [COUNTER_AT] : [])];
     expect(goals.length).toBeGreaterThan(0);
     for (const g of goals) { expect(blocked(g.x, g.z), JSON.stringify(g)).toBe(false); expect(seen[key(g.x, g.z)], JSON.stringify(g)).toBe(1); }
   });
@@ -88,6 +91,34 @@ describe.each(ISLANDS)('$name', (isle) => {
     expect(groundHeight(b.x, b.z)).toBeLessThan(d.keel);
     expect(shelter(b.x, b.z)).toBeLessThan(0.15);
     if (isle.pier) expect(landFloor(b.x - isle.side * (d.beam + 1.5), b.z + d.ladderZ, 9, 9)).toBe(PIER.top);
+  });
+});
+
+describe('the shop', () => {
+  const X = TRADER.x, Z = TRADER.z, go = (p: PlayerState, x: number, z: number, seconds: number) => { for (let i = 0; i < seconds * 60; i++) stepPlayer(CUTTER, p, input({ mz: 1, yaw: Math.atan2(x - p.x, z - p.z) }), DT); return p; };
+  it.each([LOAD.CHEST, LOAD.BARREL, LOAD.POWDER])('lets you walk in off the path with your arms full (%i), up to the counter and no further', (load) => {
+    const p = go(ashore(X + 24, Z + 1.5, { load }), COUNTER_AT.x, COUNTER_AT.z, 6);
+    expect(atTrader(p.x, p.z)).toBe(true);
+    expect(p.y).toBeGreaterThan(groundHeight(p.x, p.z) + 0.1); // On the boards.
+    go(p, TRADER_AT.x, TRADER_AT.z, 3);
+    expect(p.x).toBeGreaterThan(X + SHOP.counter.x1 + PLAYER.radius - 0.02);
+  });
+  it('has walls: from any side but the door you end up outside, and he does not trade through them', () => {
+    for (let k = 0; k < 40; k++) {
+      const g = (k / 40) * 6.283, p = ashore(X + 11 + Math.sin(g) * 9, Z + Math.cos(g) * 9);
+      if (blocked(p.x, p.z)) continue;
+      for (let i = 0; i < 300; i++) {
+        stepPlayer(CUTTER, p, input({ mz: 1, yaw: g + Math.PI, buttons: i % 50 < 10 ? BTN.JUMP : 0 }), DT);
+        const inside = p.x > X + SHOP.x0 && p.x < X + SHOP.x1 - SHOP.wall && p.z > Z + SHOP.z0 && p.z < Z + SHOP.z1;
+        if (inside) { expect(Math.sin(g)).toBeGreaterThan(0.6); break; }
+        expect(atTrader(p.x, p.z)).toBe(false);
+      }
+    }
+  });
+  it('keeps a camera inside with you', () => {
+    const y = groundHeight(COUNTER_AT.x, COUNTER_AT.z) + 1.6;
+    expect(walledAt(COUNTER_AT.x, y, COUNTER_AT.z)).toBe(false);
+    for (const [x, up, z] of [[SHOP.x1 - 0.1, 0, 3], [12, 0, SHOP.z1 - 0.1], [12, 2, 0]]) expect(walledAt(X + x, y + up, Z + z)).toBe(true);
   });
 });
 
