@@ -2,7 +2,7 @@
 
 **Own player uses Colyseus' reconciler; everything else uses our own timeline** (`client/src/timeline.ts`). The installed `Predict` interpolation reads an unsmoothed clock, and it cannot blend someone who moves from ship space to water. Ours plays ship, sea and crew from one smooth clock, so a ship is never drawn against another moment's waves.
 
-**Frames are numbered 0 (ship) and 1000 (water).** A frame change looks like a 1000-unit jump to the reconciler, so it cuts cleanly. The renderer then glides the difference in world space.
+**Frames are numbered 0 (ship), 1000 (water) and 2000 (land).** A frame change looks like a jump of 1000 units or more to the reconciler, so it cuts cleanly. The renderer then glides the difference in world space.
 
 **In the water, y is measured from the wave surface.** The swimming step needs no wave or ship data, so it replays exactly. Swimmers bob because the drawing adds the wave back.
 
@@ -56,10 +56,30 @@
 
 **The sea is cut out of the hull in its shader, not with a depth-only lid.** A lid would also hide smoke, spray and players behind it. The cut uses the same hull formula as the mesh.
 
-**The crew are modelled and animated in code for now.** The CC0 pirates checked were 11,000 to 12,600 triangles against a budget of 1,500, and had no steering, climbing or swimming. Kits are still planned for the islands.
+**The crew are modelled and animated in code for now.** The CC0 pirates checked were 11,000 to 12,600 triangles against a budget of 1,500, and had no steering, climbing or swimming. The islands do use a kit.
 
 **60 steps and inputs a second, 30 state updates a second.** Measured at about 4.6 KB/s down per player with four aboard.
 
 **The server's test commands only exist with `DM_TEST=1`.** The weather key (B) is open to everyone for this prototype and should go when weather becomes part of the voyage.
+
+**Land is a third frame: world x and z, with y measured from the resting sea.** Walking ashore needs no wave or ship data, so it replays exactly, as swimming does. Only the server moves anyone between frames, and the client glides the difference. Water turns to land where you can stand, a little deeper going out than coming in, so wading never flickers. Trees, posts and boxes share one 10 cm budget a step, so the "never teleports" rule holds ashore too.
+
+**One height formula per island does everything.** Walking, the ship going aground, the mesh, the dig sites and where props stand all read `groundHeight`, so what you see is what you stand on.
+
+**The sea is calm near islands.** `shelter` is part of the shared wave formula and of its shader copy, so a ship at a pier, a swimmer and the picture agree. It also makes docking safe in a storm.
+
+**Harbours are havens.** Raiders are not sent within 40 m of an island's shore, and one who follows you there turns away and leaves. So nobody can be trapped at a dock, and the danger is on the crossing. The first raider comes about nine seconds after you leave harbour with a chest aboard; without one, about 75 seconds after leaving.
+
+**Bo knows the islands.** Look at one and press T: he sails there, keeps off rocks and shallows, and lays her alongside. The last few metres are warped in on a fixed curve, because steering a sailing ship to a stop beside a pier was slow and sometimes missed. Pressing T ashore calls the ship to you, so nobody is left behind.
+
+**One rule decides what F does.** `handy` in `shared/src/loot.ts` is what the server acts on and what the prompt is written from, so they cannot disagree. On deck you must face loot to lift it, because levers and guns share the key. Ashore you need not.
+
+**The purse and the larder belong to the crew.** Four purses would mean four people arguing at one counter. Eating is E, takes 1.3 seconds and heals 40.
+
+**The full chest sinks, everything else floats.** Let go of it in deep water, or lose the ship, and it lies on the bottom under gulls and bubbles until it is hauled up from a ship or a swimmer above. Losing the ship therefore costs time, not the chest.
+
+**Each sale gives the next map.** The X moves to another of five spots, and each chest is worth 50 gold more. Gold buys nothing yet.
+
+**The kit's paint is baked into its corners.** Kenney's models share one small colour sheet. Reading it once and warming the colours toward our sunset lets a whole island's props draw in one call each for large and small, with no texture. The reader is forty lines instead of a loader.
 
 **Pinned versions:** see each `package.json`. The dev start uses pnpm and Node's own TypeScript support, so there is no extra runner.
