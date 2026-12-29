@@ -18,6 +18,8 @@ const LOOK = { down: -0.5, up: 0.6 } as const;
 export const HOLES = 8;
 /** Water in the hold: per second per hole, pumped out per second once she is tight, and seconds of work to patch one. */
 export const LEAK = { rate: 0.0065, pump: 0.022, mend: 1.5, reach: 1.9 } as const;
+/** Past `tide` the pumps cannot cope and someone must bail. Each bucket over the side takes out `bucket`, so three empty her from any level. */
+export const BAIL = { tide: 0.34, bucket: 0.34 } as const;
 /** `flood` runs 0 to 1 as the hold fills, then on to 2 as she goes down. */
 export const SINK_SECONDS = 9;
 export const HP = { full: 100, blast: 35, radius: 2.4, down: 4 } as const;
@@ -136,10 +138,10 @@ export function holeInReach<H extends Vec3 & { open: boolean }>(holes: ArrayLike
   return best;
 }
 
-/** One step of water in the hold. Returns the new level. */
+/** One step of water in the hold. Returns the new level. A tight ship pumps out a little water by herself, but not a lot. */
 export function stepFlood(flood: number, holes: number, dt: number): number {
   if (flood >= 1) return Math.min(2, flood + dt / SINK_SECONDS);
-  return clamp(flood + (holes > 0 ? holes * LEAK.rate : -LEAK.pump) * dt, 0, 1);
+  return clamp(flood + (holes > 0 ? holes * LEAK.rate : flood < BAIL.tide ? -LEAK.pump : 0) * dt, 0, 1);
 }
 
 /** Two ships never share the same water. Each is three circles along her keel; both are moved half the overlap. */

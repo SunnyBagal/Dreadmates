@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CUTTER, DT, GUN, LEAK, MORTAR, SHIPS, STATION, Sea, ballAt, barrel, carry, flightTime, holdHalfWidth, holeFor, holeInReach, inHull, launch, layOf, liftFor, muzzle, pitchFor, rangeOf, reloadOf, rng, shipPose, shipToWorld, stepFlood, sweepShip, traverseOf, worldToShip, wrapAngle, type ShipDef, type Shot,
+  BAIL, CUTTER, DT, GUN, LEAK, MORTAR, SHIPS, STATION, Sea, ballAt, barrel, carry, flightTime, holdHalfWidth, holeFor, holeInReach, inHull, launch, layOf, liftFor, muzzle, pitchFor, rangeOf, reloadOf, rng, shipPose, shipToWorld, stepFlood, sweepShip, traverseOf, worldToShip, wrapAngle, type ShipDef, type Shot,
 } from '@dreadmates/shared';
 import { Battle, FOE, freshShip } from '../../server/src/battle.ts';
 import { fight } from './fight.ts';
@@ -130,11 +130,12 @@ describe.each(SHIPS)('damage: $name', (d) => {
 });
 
 describe('flooding', () => {
-  it('fills faster with more holes, pumps dry when tight, and cannot be saved once she goes', () => {
+  it('fills faster with more holes, pumps a little out when tight but not a lot, and cannot be saved once she goes', () => {
     const run = (f: number, holes: number, s: number) => { for (let i = 0; i < s * 60; i++) f = stepFlood(f, holes, DT); return f; };
     expect(run(0, 1, 60)).toBeCloseTo(LEAK.rate * 60, 3);
     expect(run(0, 4, 20)).toBeCloseTo(LEAK.rate * 80, 3);
-    expect(run(0.4, 0, 60)).toBe(0);
+    expect(run(BAIL.tide - 0.01, 0, 60)).toBe(0);
+    expect(run(BAIL.tide + 0.01, 0, 60)).toBe(BAIL.tide + 0.01);
     expect(run(1, 0, 20)).toBe(2);
   });
   it('one hole leaves time to act, a full set does not leave long', () => {

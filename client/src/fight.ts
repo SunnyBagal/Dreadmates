@@ -19,7 +19,7 @@ import { C, S } from './timeline.ts';
 interface Hit { id: number; t: number; k: 'ship' | 'rock' | 'sea' | 'flesh'; ship: number; x: number; y: number; z: number }
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const NEWS: Record<string, string> = {
-  'foe-sunk': 'She is going down!', sunk: 'The ship is lost. Swim clear!', 'new-ship': 'A new ship, and a fresh start.', tight: 'All patched. The pumps will clear the water.',
+  'foe-sunk': 'She is going down!', sunk: 'The ship is lost. Swim clear!', 'new-ship': 'A new ship, and a fresh start.', tight: 'All patched. The pumps will clear the water.', 'tight-full': 'All patched, but there is too much water for the pumps. Fetch the bucket from the mast!',
   'foe-leaves': 'The raiders turn away. They keep clear of the islands.', dug: 'Treasure! Lift it with F.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
   fruit: 'Fruit for the larder.', 'larder-full': 'The larder is full.',
 };
@@ -46,6 +46,8 @@ export class Fight {
   private since: number[][];
   /** Shots we have already shown because we fired them ourselves. */
   private shown: number[];
+  /** Seconds for which our own throw of the bucket has already been seen. */
+  private sloshed = 0;
   private lie = { traverse: 0, lift: 0 };
   private rig: ShipPose = { wheel: 0, sail: 1, trim: 0, anchor: 0, fill: 0.8, heading: 0, wind: 0 };
   private view: CrewView = { frame: 0, speed: 0, forward: 0, station: 0, grounded: true, ctl: 0, pitch: 0, time: 0, y: 0, busy: 0, load: 0 };
@@ -85,12 +87,28 @@ export class Fight {
     const full = Math.PI * 2, yaw = i.yaw - turn * (net.timeline.delay + Math.min(0.4, net.ping / 1000));
     i.yaw = ((yaw % full) + full) % full;
   }
+  /** A bucketful going over the side, from someone standing here in the ship and facing `yaw`. */
+  slosh(pose: Pose, x: number, y: number, z: number, yaw: number): void {
+    this.sloshed = 1.5;
+    this.water(pose, x, y, z, yaw);
+  }
+  private water(pose: Pose, x: number, y: number, z: number, yaw: number): void {
+    const out = pose.heading + yaw, r = Math.random;
+    shipToWorld(pose, x + Math.sin(yaw) * 0.7, y + 1, z + Math.cos(yaw) * 0.7, this.a);
+    for (let i = 0; i < 46; i++) {
+      const v = 3.2 + r() * 3.4, w = out + (r() - 0.5) * 0.5;
+      this.spray.drop(this.a.x + (r() - 0.5) * 0.3, this.a.y + r() * 0.25, this.a.z + (r() - 0.5) * 0.3, Math.sin(w) * v, 1.6 + r() * 2.2, Math.cos(w) * v, 0.6 + r() * 0.5);
+    }
+    this.wake.puck(this.a.x + Math.sin(out) * 4, this.a.z + Math.cos(out) * 4, 0, 0, 1.1, 0.9, 1.8);
+    this.audio.slosh();
+  }
   private tell(text: string): void { this.news = text; this.newsFor = 4.5; }
 
   update(net: Net, controls: Controls, sea: Sea, ours: Pose, shipMesh: ShipMesh, tilt: THREE.Quaternion, camera: THREE.Vector3, playing: boolean, dt: number): void {
     const T = net.timeline.now, t = T[S.t], me = net.self, gun = me.station - STATION.CANNON, manned = this.def.cannons[gun] !== undefined;
     this.newsFor -= dt; if (this.newsFor <= 0) this.news = '';
     this.shake *= Math.exp(-dt * 5);
+    this.sloshed = Math.max(0, this.sloshed - dt);
     for (let i = 0; i < this.loading.length; i++) this.loading[i] = Math.max(0, this.loading[i] - dt);
     for (const g of this.since) for (let i = 0; i < g.length; i++) g[i] += dt;
 
@@ -220,6 +238,11 @@ export class Fight {
       } else { this.tell(NEWS[m.id] ?? ''); if (m.id === 'sunk') this.audio.bell(5); }
       if (m.id === 'dug' || m.id === 'raised') this.audio.coins(false);
       if (m.id === 'new-ship') this.loading.fill(0);
+      return;
+    }
+    if (type === 'bail') {
+      if (m.slot === net.slot && this.sloshed > 0) this.sloshed = 0;
+      else this.water(ours, m.x, m.y, m.z, m.yaw);
       return;
     }
     if (type === 'fire') {

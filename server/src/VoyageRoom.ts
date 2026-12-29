@@ -1,7 +1,7 @@
 import { Room, type Client } from '@colyseus/core';
 import {
-  hopAshore,  BTN, CUTTER, HELM_SAIL, HOME, HP, LEAK, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, deckHeight, groundHeight,
-  holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, shipPose, shipToWorld, stepPlayer, stepShip, worldToShip, wrapAngle,
+  hopAshore,  BAIL, BTN, CUTTER, HELM_SAIL, HOME, HP, LEAK, LOAD, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, deckHeight, groundHeight,
+  holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, worldToShip, wrapAngle,
   type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { Battle, FOE, freshShip, type Sim } from './battle.ts';
@@ -126,6 +126,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (m.foe) { const f = m.foe as Record<string, unknown>; this.battle.arrive(s, finite(f.far, 20, 600, 210), s.heading + finite(f.bearing, -4, 4, 0)); this.battle.foe.heading = s.heading + finite(f.heading, -4, 4, Math.PI); this.battle.foe.flood = finite(f.flood, 0, 2, 0); }
     if (m.site !== undefined) this.haul.bury(finite(m.site, 0, 20, 0));
     if (m.hands) { const c = this.haul.chest; if (m.hands === 1) { this.haul.drop(p); c.by = p.slot + 1; c.deep = false; p.load = LOOT.CHEST; } }
+    if (m.bucket !== undefined) p.load = m.bucket === 2 ? LOAD.BUCKET_FULL : m.bucket === 1 ? LOAD.BUCKET : LOAD.NONE;
     if (Array.isArray(m.afloat)) this.haul.float(Number(m.afloat[0]), Number(m.afloat[1]), Number(m.afloat[2]));
     if (Array.isArray(m.land)) { p.station = STATION.NONE; p.frame = FRAME.LAND; p.x = Number(m.land[0]); p.z = Number(m.land[1]); p.y = landFloor(p.x, p.z, 9, 9); p.vx = p.vy = p.vz = 0; p.grounded = true; }
     if (m.food !== undefined) this.state.food = finite(m.food, 0, 9, 3);
@@ -134,7 +135,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (m.hurt) this.hurt(p, finite(m.hurt, 0, 100, 0));
     const station = finite(m.station, 0, 13, 0);
     if (station) { p.station = station; p.ctl = station === STATION.HELM ? s.wheel : station === STATION.SAIL ? s.sail : station === STATION.CAPSTAN ? s.anchor : 0; p.ctl2 = station === STATION.HELM ? s.pace : s.trim; }
-    if (Array.isArray(m.place)) { this.placeOnDeck(p); p.x = Number(m.place[0]); p.y = Number(m.place[1]); p.z = Number(m.place[2]); }
+    if (Array.isArray(m.place)) { const load = isBucket(p.load) ? p.load : LOAD.NONE; this.placeOnDeck(p); p.load = load; p.x = Number(m.place[0]); p.y = Number(m.place[1]); p.z = Number(m.place[2]); }
     if (m.swim) { const w = shipToWorld(this.pose, 9, 0, 0, this.w); p.frame = FRAME.WATER; p.x = w.x; p.y = PLAYER.float; p.z = w.z; p.station = STATION.NONE; }
   }
 
@@ -163,7 +164,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
         stepPlayer(this.ship, p, input, dt);
         const hole = p.station === STATION.NONE && p.frame === FRAME.SHIP && input.buttons & BTN.MEND ? holeInReach(st.holes, p) : undefined;
         if (hole) this.mend(hole, dt);
-        if (fresh && was === STATION.NONE) this.use(p);
+        if ((fresh || (pressed & BTN.FIRE && p.load === LOAD.BUCKET_FULL)) && was === STATION.NONE) this.use(p);
         this.haul.work(p, input.buttons, pressed, this.pose, this.sea, dt);
         const gun = p.station - STATION.CANNON;
         if (input.buttons & BTN.FIRE && this.ship.cannons[gun]) this.battle.fire(gun, p.ctl, p.ctl2, this.pose, this.sim);
@@ -188,7 +189,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.recover(dt);
     if (this.sim.flood >= 1) this.goDown();
     this.syncShip();
-    for (const p of st.players.values()) this.changeFrame(p, dt);
+    for (const p of st.players.values()) { this.changeFrame(p, dt); if (p.frame !== FRAME.SHIP && isBucket(p.load)) p.load = LOAD.NONE; }
   }
 
   /** What a beaten raider leaves behind. */
@@ -202,7 +203,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     h.mend += dt * (1 / LEAK.mend + 0.25);
     if (h.mend < 1) return;
     h.open = false; h.mend = 0;
-    if (this.battle.openHoles === 0) this.tell('news', 'tight');
+    if (this.battle.openHoles === 0) this.tell('news', this.sim.flood < BAIL.tide ? 'tight' : 'tight-full');
   }
 
   /** A ball has come aboard. Anyone close to it is hurt and thrown. */
@@ -275,13 +276,24 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       return hopAshore(this.pose, p, h.ladder!.side);
     }
     if (h.act === 'rescue') return this.placeOnDeck(p);
+    if (h.act === 'bucket' || h.act === 'fill' || h.act === 'throw' || h.act === 'hang') return this.bail(p, h.act);
     if (h.act !== 'station') return this.haul.use(p, h);
     const s = h.station!;
     if (!isClimbing(s.id)) for (const o of this.state.players.values()) if (o.station === s.id) return;
+    if (isBucket(p.load)) p.load = LOAD.NONE;
     p.station = s.id;
     const ship = this.sim;
     p.ctl = s.id === STATION.HELM ? ship.wheel : s.id === STATION.SAIL ? ship.sail : ship.anchor;
     p.ctl2 = s.id === STATION.HELM ? 0 : ship.trim;
+  }
+
+  /** One press on the bucket: off its hook, full, over the side, or back again. */
+  private bail(p: PlayerSchema, act: 'bucket' | 'fill' | 'throw' | 'hang'): void {
+    p.load = act === 'hang' ? LOAD.NONE : act === 'fill' ? LOAD.BUCKET_FULL : LOAD.BUCKET;
+    if (act !== 'throw') return;
+    this.haul.threw[p.slot] = this.state.t;
+    if (this.sim.flood < 1) this.sim.flood = Math.max(0, this.sim.flood - BAIL.bucket);
+    this.broadcast('bail', { t: this.state.t, slot: p.slot, x: p.x, y: p.y, z: p.z, yaw: p.yaw });
   }
 
   private applyStation(p: PlayerSchema): void {

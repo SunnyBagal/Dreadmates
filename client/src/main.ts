@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   FOOD, FRAME, ISLANDS, MAX_CREW, PLAYER, STATION, Sea, clamp, lerp, deckHeight, groundHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER,
-  TRADER, TRADER_AT, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
+  TRADER, TRADER_AT, isBucket, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { GunView } from './aim.ts';
 import { Audio } from './audio.ts';
@@ -11,6 +11,7 @@ import { Hud } from './hud.ts';
 import { Net } from './net.ts';
 import { Stats } from './stats.ts';
 import { C, S } from './timeline.ts';
+import { BucketView } from './scene/bucket.ts';
 import { CrewMesh, type CrewView } from './scene/crew.ts';
 import { Env, createSky } from './scene/env.ts';
 import { Islands } from './scene/islands.ts';
@@ -56,7 +57,7 @@ scene.add(trader.group);
 const audio = new Audio(), controls = new Controls();
 const bo = new CrewMesh(6, env), gunView = new GunView();
 /** Built once we know which ship this crew sails. */
-let def: ShipDef, wake: Wake, ocean: Ocean, ship: ShipMesh, fight: Fight;
+let def: ShipDef, wake: Wake, ocean: Ocean, ship: ShipMesh, fight: Fight, bucket: BucketView;
 function launch(d: ShipDef): void {
   def = d;
   wake = new Wake(env, d);
@@ -65,7 +66,8 @@ function launch(d: ShipDef): void {
   ship.group.matrixAutoUpdate = false;
   fight = new Fight(env, d, spray, wake, audio);
   ship.group.add(fight.hold.group, bo.group);
-  scene.add(ocean.mesh, ship.group, fight.ship.group, fight.fx.group, fight.ladder.mesh);
+  bucket = new BucketView(d);
+  scene.add(bucket.group, ocean.mesh, ship.group, fight.ship.group, fight.fx.group, fight.ladder.mesh);
 }
 
 let picture = 1, baseFov = 74;
@@ -111,6 +113,7 @@ const qFrame = new THREE.Quaternion(), qLook = new THREE.Quaternion(), qShip = n
 const one = new THREE.Vector3(1, 1, 1), shipAt = new THREE.Vector3();
 
 const fill = (i: PlayerInput): void => { controls.fill(i); fight.lead(net!, i, turn); };
+const bail: Bailing = { flood: 0, free: true };
 
 function frame(now: number): void {
   requestAnimationFrame(frame);
@@ -140,6 +143,7 @@ function frame(now: number): void {
   fight.update(net, controls, sea, pose, ship, qShip, camera.position, mode === 'playing', dt);
   drawBo(t, dt);
   drawVoyage(t, dt);
+  controls.seen();
   drawRig(t, storm, dt);
   if (orderAt && now - orderAt > 450) order(true);
   placeCamera(dt);
@@ -210,7 +214,7 @@ function drawCrew(t: number, dt: number): void {
     view.time = t + i * 1.7;
     view.y = y;
     view.busy = mine ? busyFor : n.voyage.busy[i] ?? 0;
-    view.load = mine ? me.load : T[at + C.load];
+    view.load = mine ? bucket.load(me.load) : T[at + C.load];
     crew[i].soak(f !== FRAME.SHIP);
     tools.hold(i, view.busy);
     holders[i].mine = mine;
@@ -226,7 +230,9 @@ function drawCrew(t: number, dt: number): void {
 /** Loot, tools, the trader, and what our own hands are doing. */
 function drawVoyage(t: number, dt: number): void {
   const n = net!, v = n.voyage, me = n.self, at = memory[n.slot].feet, playing = mode === 'playing';
-  handy(def, pose, me.frame === FRAME.WATER ? sea.height(me.x, me.z) : 0, me, controls.yaw, v.loot, reachable);
+  bail.flood = n.timeline.now[S.flood]; bail.thrown = bucket.poured > 0; bail.free = !isBucket(me.load);
+  for (let i = 0; i < MAX_CREW; i++) if (i !== n.slot && isBucket(n.timeline.now[S.crew + i * C.size + C.load])) bail.free = false;
+  handy(def, pose, me.frame === FRAME.WATER ? sea.height(me.x, me.z) : 0, me, controls.yaw, v.loot, reachable, bail);
   // Our own hands start at once; the server decides when the work is done.
   eating = Math.max(0, eating - dt);
   if (playing && controls.holding('KeyE') && eating === 0 && n.hp < 100 && n.hp > 0 && v.food > 0 && !me.load && me.station === STATION.NONE) { eating = FOOD.bite; audio.munch(); }
@@ -236,6 +242,7 @@ function drawVoyage(t: number, dt: number): void {
     audio.dig();
     for (let i = 0; i < 3; i++) fight.fx.puffAt(v.loot[0].x + (Math.random() - 0.5), v.loot[0].y + 0.3, v.loot[0].z + (Math.random() - 0.5), (Math.random() - 0.5) * 2, 2 + Math.random() * 1.5, (Math.random() - 0.5) * 2, 0.16, 0.6, -0.15, 0.75);
   }
+  bucketWork(n, dt);
   if (me.load !== loadWas) { loadWas = me.load; audio.thud(); }
   let near = 0, best = Infinity;
   ISLANDS.forEach((i, k) => { const far = Math.hypot(at.x - i.x, at.z - i.z); if (far < best) { best = far; near = k; } });
@@ -249,6 +256,14 @@ function drawVoyage(t: number, dt: number): void {
   trader.group.rotation.y += wrapAngle(turnTo - trader.group.rotation.y) * (1 - Math.exp(-dt * 4));
   Object.assign(view, { frame: FRAME.LAND, speed: 0, forward: 1, station: STATION.NONE, grounded: true, ctl: 0, pitch: 0, time: t + 4, y: 0, busy: far > 5 && far < 34 ? 4 : 0, load: 0 });
   trader.animate(view, dt);
+}
+
+/** Our own bucketful goes the moment we throw it. Everyone else's goes when the server says. */
+function bucketWork(n: Net, dt: number): void {
+  const me = n.self, T = n.timeline.now;
+  if (mode === 'playing' && reachable.act === 'throw' && !bucket.poured && (controls.clicked || controls.tapped('KeyF'))) { bucket.poured = 0.7; fight.slosh(pose, me.x, me.y, me.z, controls.yaw); }
+  for (let i = 0; i < MAX_CREW; i++) bucket.hold(i, i === n.slot ? bucket.load(me.load) : T[S.crew + i * C.size + C.on] ? T[S.crew + i * C.size + C.load] : 0, crew[i].group);
+  bucket.update(ship.group, camera, n.slot, (first || close) && !fixedCamera && mode !== 'title', dt);
 }
 
 /** Bo, where the server has him: at the wheel, at a gun, or on his way. */

@@ -1,4 +1,4 @@
-import { FOOD, FRAME, GUN, LOOT, MORTAR, STATION, LEAK, TRADER_AT, atTrader, carry, clamp, holeInReach, islandAt, islandInSight, offer, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, type Handy, type Vec3 } from '@dreadmates/shared';
+import { BAIL, FOOD, FRAME, GUN, LOAD, LOOT, MORTAR, STATION, LEAK, TRADER_AT, atTrader, carry, clamp, isBucket, holeInReach, islandAt, islandInSight, offer, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, type Handy, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import { islandName, nextGoal, type Goal } from './goal.ts';
 import type { Net } from './net.ts';
@@ -104,15 +104,17 @@ export class Hud {
       left = Math.ceil((1 - wet) / (open * LEAK.rate) / 5) * 5;
       text = `${open} ${open === 1 ? 'hole' : 'holes'} below. Patch ${open === 1 ? 'it' : 'them'} or she sinks in ${left >= 60 ? `${Math.floor(left / 60)} min ${left % 60 ? `${left % 60} s` : ''}`.trim() : `${left} s`}.`;
     }
+    if (!open && wet >= BAIL.tide && wet < 1) text = `Too much water for the pumps, and she is slow. ${this.bailing ? 'Fill the bucket below, throw it over the side.' : 'The bucket hangs on the mast.'}`;
     if (text === this.alarm) return;
     this.alarm = text;
     const box = $('alarm');
     box.hidden = !text;
     if (!text) return;
-    box.classList.toggle('grave', left <= 45);
-    box.firstElementChild!.textContent = left <= 45 ? 'She is sinking!' : 'Repairs needed';
+    box.classList.toggle('grave', open > 0 && left <= 45);
+    box.firstElementChild!.textContent = !open ? 'Bail her out' : left <= 45 ? 'She is sinking!' : 'Repairs needed';
     box.lastElementChild!.textContent = text;
   }
+  private bailing = false;
   private gunned = 0;
   /** What Bo is up to. */
   private mate(net: Net, now: Float64Array, mine: number): void {
@@ -151,8 +153,15 @@ export class Hud {
   }
   /** What F, or E, would do here. True if there was something to say. */
   private offer(net: Net, h: Handy): boolean {
+    const now = net.timeline.now;
+    if (!h.act && net.self.load === LOAD.BUCKET && now[S.flood] > 0.02) { this.say('', 'Fill the bucket below, in the hold'); return true; }
+    if (net.self.load === LOAD.BUCKET_FULL && h.act !== 'throw') { this.say('', net.self.y > net.ship.deck - 0.6 ? 'Face the side of the ship to throw it over' : 'Take it up on deck and throw it over the side'); return true; }
     const v = net.voyage, a = v.loot[h.item], load = net.self.load, thing = load === LOOT.CHEST ? 'the chest' : 'the crate';
     switch (h.act) {
+      case 'bucket': this.say('F', 'Take the bucket'); return true;
+      case 'fill': this.say('F', 'Fill the bucket'); return true;
+      case 'throw': this.say('F', 'or click      Throw the water over the side'); return true;
+      case 'hang': this.say('F', 'Hang the bucket back up'); return true;
       case 'climb': this.say('F', load ? `Carry ${thing} aboard` : 'Climb aboard'); return true;
       case 'rescue': this.say('F', 'Get hauled back to the ship'); return true;
       case 'ashore': this.say('F', load ? `Carry ${thing} ashore` : 'Step ashore'); return true;
@@ -187,7 +196,8 @@ export class Hud {
     for (let i = 0; i < net.holes.length; i++) if (net.holes[i].open) open++;
     const wet = now[S.flood], hp = net.hp;
     if (hp < 100) this.health.show('Health', 0, hp / 100, hp > 0 ? `${hp}` : 'knocked out'); else this.health.hide();
-    if (open || wet > 0.01) this.water.show('Water', 0, Math.min(1, wet), wet >= 1 ? 'going down' : open ? `${open} ${open === 1 ? 'hole' : 'holes'} below` : 'pumping out'); else this.water.hide();
+    if (open || wet > 0.01) this.water.show('Water', 0, Math.min(1, wet), wet >= 1 ? 'going down' : open ? `${open} ${open === 1 ? 'hole' : 'holes'} below` : wet >= BAIL.tide ? 'bail her out' : 'pumping out'); else this.water.hide();
+    this.bailing = isBucket(p.load);
     this.warn(open, wet);
     this.mate(net, now, p.station);
     if (p.station === STATION.DOWN) { this.quiet(); return this.say('', 'Knocked out. You will be back on your feet in a moment.'); }
@@ -228,7 +238,7 @@ export class Hud {
     }
     this.gunned = 0;
     const hole = holeInReach(net.holes, { x: net.value('x'), y: net.value('y'), z: net.value('z') });
-    if (hole) { this.two.hide(); this.one.show('Patch', 0, hole.mend, hole.mend > 0 ? 'hammering' : 'leaking'); return this.say('R', 'Hold to patch the hole'); }
+    if (hole) { this.two.hide(); this.one.show('Patch', 0, hole.mend, hole.mend > 0 ? 'hammering' : 'leaking'); return handy.act === 'fill' ? this.say('R', 'Hold to patch the hole', 'F', 'Fill the bucket') : this.say('R', 'Hold to patch the hole'); }
     this.quiet();
     const near = handy.act === 'station' ? handy.station : undefined;
     if (near) {
