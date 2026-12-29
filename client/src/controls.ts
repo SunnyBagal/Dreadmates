@@ -14,6 +14,8 @@ export class Controls {
   /** Pressed since it was last looked at. */
   clicked = false;
   onKey: (code: string) => void = () => {};
+  /** Cmd went down: the system wants the mouse, for a screenshot or another app. */
+  onCommand: () => void = () => {};
   private down = new Set<string>();
   /** Keys pressed since the last frame looked. */
   private fresh = new Set<string>();
@@ -22,6 +24,9 @@ export class Controls {
   constructor() {
     addEventListener('keydown', (e) => {
       if (e.repeat) return;
+      // The Mac never says when a key is let go while Cmd is held, so forget them all, and leave Cmd's own combinations alone.
+      if (e.key === 'Meta') { this.release(); this.onCommand(); return; }
+      if (e.metaKey) return;
       this.onKey(e.code);
       if (!this.active) return;
       if (['Space', 'Tab', 'F3'].includes(e.code) || e.code.startsWith('Arrow')) e.preventDefault();

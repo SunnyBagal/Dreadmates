@@ -77,6 +77,14 @@ const SHOTS = {
   down: { storm: 0, wait: 700, test: { hurt: 100 }, third: true },
   swim: { storm: 0, wait: 2500, swim: true },
   pause: { storm: 0, wait: 1500, pause: true },
+  // Everything the interface can show at once, over bright sky.
+  hud: { storm: 0, wait: 2500, yaw: 2.2, pitch: 0.15, place: [0, 2.2, 1], foe: { far: 45, bearing: 1.5, heading: 0 }, test: { hurt: 40, breach: 1, flood: 0.2, holdFire: true }, hud: [2, 1, 2, 0.6] },
+  hudsmall: { storm: 0, wait: 2500, size: [1280, 720], yaw: 2.2, pitch: 0.15, place: [0, 2.2, 1], hud: [3, 1, 1, 0] },
+  hudbig: { storm: 0, wait: 2500, size: [2560, 1440], yaw: 2.2, pitch: 0.15, place: [0, 2.2, 1], hud: [1, 0, 0, 0] },
+  hudstorm: { storm: 1, wait: 2500, yaw: 0.6, pitch: 0.05, place: [0, 2.2, 1], hud: [2, 2, 2, 0] },
+  menusmall: { at: 'home', storm: 0, wait: 1500, menu: true, size: [1280, 720] },
+  menubig: { at: 'home', storm: 0, wait: 1500, menu: true, size: [2560, 1440] },
+  pausesmall: { storm: 0, wait: 1500, pause: true, size: [960, 540] },
   brigside: { level: 2, storm: 0, sail: 1, wait: 5000, cam: ship([-24, 5, 14], [0, 5, 0]) },
   brigstern: { level: 2, storm: 0, sail: 1, wait: 5000, cam: ship([13, 7, -30], [0, 5, 4]) },
   brigdeck: { level: 2, storm: 0, wait: 2000, cam: ship([-1.6, 6.2, -10.4], [0.4, 3.2, 6]) },
@@ -114,7 +122,7 @@ async function one(name) {
   const s = SHOTS[name];
   const pages = [];
   const open = async (q) => {
-    const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+    const ctx = await browser.newContext({ viewport: { width: s.size?.[0] ?? 1600, height: s.size?.[1] ?? 900 } });
     const p = await ctx.newPage();
     p.on('console', (m) => { if (['error', 'warning'].includes(m.type())) bad.push(`${name}: ${m.text().slice(0, 600)}`); });
     p.on('pageerror', (e) => bad.push(`${name}: ${e.message}`));
@@ -145,6 +153,7 @@ async function one(name) {
     const to = s.ashore === 'shop' ? TRADER_AT : digSite(0), a = s.ashore === 'shop' ? TRADER_AT.yaw : Math.atan2(to.x - isle.x, to.z - isle.z);
     await p.evaluate(([land, yaw, pitch, held]) => { const d = window.__dm; d.net().room.send('test', held ? { land } : { land, site: 0 }); setTimeout(() => { d.controls.yaw = yaw; d.controls.pitch = pitch; }, 900); }, [[to.x + Math.sin(a) * s.back, to.z + Math.cos(a) * s.back], a + Math.PI, s.pitch ?? 0, !!s.test?.hands]);
   }
+  if (s.hud) await p.evaluate((h) => { const d = window.__dm; d.hud.arms(...h); d.hud.monster('Something stirs, 60 m', 60, 20); }, s.hud);
   if (s.cam) await p.evaluate((c) => window.__dm.cam(c), { ship: false, ...s.cam });
   await p.waitForTimeout(s.wait ?? 1000);
   if (s.click) { await p.mouse.move(800, 450); await p.mouse.down(); await p.waitForTimeout(s.click); await p.mouse.up(); }
