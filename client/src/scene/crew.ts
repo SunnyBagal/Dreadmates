@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FRAME, STATION, isClimbing } from '@dreadmates/shared';
+import { FRAME, ITEM, STATION, isClimbing } from '@dreadmates/shared';
 import { Builder } from './build.ts';
 import type { Env } from './env.ts';
 import { submerge } from './water.ts';
@@ -80,7 +80,9 @@ function model(who: number): THREE.BufferGeometry {
   return b.build(true);
 }
 
-export interface CrewView { frame: number; speed: number; forward: number; station: number; grounded: boolean; ctl: number; pitch: number; time: number; y: number; /** What the hands are busy with, and carrying. */ busy: number; load: number }
+export interface CrewView { frame: number; speed: number; forward: number; station: number; grounded: boolean; ctl: number; pitch: number; time: number; y: number; /** What the hands are busy with, and carrying. */ busy: number; load: number;
+  /** The weapon in hand, seconds since its last blow, how far along loading is, and whether a gun is levelled or at rest. */
+  item?: number; blow?: number; charge?: number; aim?: boolean; odd?: boolean }
 
 export class CrewMesh {
   readonly group = new THREE.Group();
@@ -110,12 +112,36 @@ export class CrewMesh {
     this.mesh.add(this.bones[0]);
     this.mesh.bind(new THREE.Skeleton(this.bones));
     this.mesh.castShadow = this.mesh.receiveShadow = true;
-    this.mesh.frustumCulled = false;
+    // One ball round every pose there is, so whoever is out of the picture is not drawn. Their shadow is asked about by itself.
+    this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.9);
     this.group.add(this.mesh);
     this.bones[B.handR].add(this.hand);
   }
 
   soak(on: boolean): void { this.mesh.material = (on ? CrewMesh.wet : CrewMesh.dry)!; }
+
+  /** Arms for whatever weapon is in hand, over the top of standing or walking. An arm at -1.57 points straight ahead. */
+  private wield(v: CrewView, w: Float32Array): void {
+    const set = (bone: number, x: number, y = 0, z = 0) => { w[bone * 3] = x; w[bone * 3 + 1] = y; w[bone * 3 + 2] = z; };
+    const since = v.blow ?? 9, level = -1.57 - v.pitch, kick = since < 0.25 ? 1 - since / 0.25 : 0, c = v.charge ?? 0;
+    if (v.item === ITEM.SWORD) {
+      if (since < 0.34) {
+        // Across the body from high to low, the whole trunk turning with it.
+        const side = v.odd ? -1 : 1, u = Math.min(1, since / 0.24);
+        set(B.armR, -2.2 + u * 1.1, side * (-0.9 + u * 2), 0.2); set(B.handR, -0.15); set(B.armL, 0.5, 0, 0.5);
+        w[B.torso * 3] += 0.12; w[B.torso * 3 + 1] += side * (-0.4 + u * 0.9);
+      } else { set(B.armR, -0.55, 0, -0.18); set(B.handR, -1.55); }
+      return;
+    }
+    if (c > 0) {
+      // Loading: the gun upright by the hip, and the other hand working the rod.
+      const ram = Math.max(0, Math.sin(c * Math.PI * 7));
+      set(B.armR, -0.75, 0.35); set(B.handR, -1.75); set(B.armL, -1.15 - ram * 0.45, -0.5); set(B.handL, -0.8 + ram * 0.3);
+      w[B.head * 3] += 0.25;
+    } else if (v.item === ITEM.PISTOL) { set(B.armR, level + 0.12 - kick * 0.7, 0.12); set(B.handR, -0.12 - kick * 0.35); }
+    else if (v.aim === false) { set(B.armR, -0.45, 0.25); set(B.handR, -0.55); set(B.armL, -0.85, -0.7); set(B.handL, -0.75); }
+    else { set(B.armR, level + 0.75 - kick * 0.12, 0.05, -0.12); set(B.handR, -0.75); set(B.armL, level + 0.2, -0.55); set(B.handL, -0.2); w[B.torso * 3] -= kick * 0.12; }
+  }
 
   /** Pose from what they are doing. No animation files: every joint eases toward a target angle. */
   animate(v: CrewView, dt: number): void {
@@ -173,14 +199,17 @@ export class CrewMesh {
     } else if (v.busy === 2) { const k = Math.sin(t * 6); set(B.armL, -1.5 + k * 0.6, -0.1); set(B.armR, -1.5 - k * 0.6, 0.1); set(B.handL, -0.6); set(B.handR, -0.6); }
     else if (v.busy === 3) { set(B.armR, -1.25, 0.55, 0.25); set(B.handR, -1.65 + Math.sin(t * 13) * 0.12); w[B.head * 3] += 0.08; }
     else if (v.busy === 4) set(B.armR, -2.5, 0, 0.35 + Math.sin(t * 5.5) * 0.35);
+    else if (v.load >= 6 && v.station === STATION.NONE && v.frame !== FRAME.WATER) { set(B.armR, -0.42, 0, 0.04); set(B.handR, -0.25); w[B.torso * 3 + 2] += v.load === 7 ? 0.1 : 0.03; } // The bucket, in one hand.
     else if (v.load && v.station === STATION.NONE) {
       // Both arms under it, leaning back against the weight.
       const swim = v.frame === FRAME.WATER; set(B.armL, swim ? -1.6 : -0.95, 0, -0.12); set(B.armR, swim ? -1.6 : -0.95, 0, 0.12); set(B.handL, -0.75); set(B.handR, -0.75);
       if (!swim) w[B.torso * 3] -= v.load === 1 ? 0.2 : 0.12;
     }
+    else if (v.item && v.station === STATION.NONE && v.frame !== FRAME.WATER) this.wield(v, w);
     if (v.frame !== FRAME.WATER) w[B.head * 3] += -v.pitch * 0.65;
-    const k = 1 - Math.exp(-dt * 16);
-    for (let i = 0; i < 33; i++) this.rot[i] += (w[i] - this.rot[i]) * k;
+    // A swing or a kick has to snap.
+    const k = 1 - Math.exp(-dt * 16), quick = 1 - Math.exp(-dt * 34);
+    for (let i = 0; i < 33; i++) this.rot[i] += (w[i] - this.rot[i]) * (v.item && (v.blow ?? 9) < 0.34 ? quick : k);
     for (let i = 0; i < 11; i++) this.bones[i].rotation.set(this.rot[i * 3], this.rot[i * 3 + 1], this.rot[i * 3 + 2]);
     this.bones[0].position.y += (0.7 + bob - this.bones[0].position.y) * k;
     this.bones[0].rotation.x += tip;

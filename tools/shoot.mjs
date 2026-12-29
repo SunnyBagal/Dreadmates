@@ -1,7 +1,7 @@
 // Takes screenshots of a running dev game: node tools/shoot.mjs [shot ...]
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { ISLANDS, SHIPS, TRADER_AT, berthOf, digSite } from '../shared/src/index.ts';
+import { COUNTER_AT, ISLANDS, SHIPS, TRADER, TRADER_AT, berthOf, digSite } from '../shared/src/index.ts';
 const OUT = process.env.OUT ?? new URL('../.shots/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 const ship = (from, to) => ({ ship: true, from: { x: from[0], y: from[1], z: from[2] }, to: { x: to[0], y: to[1], z: to[2] } });
@@ -17,7 +17,12 @@ const SHOTS = {
   broadside: { storm: 0, wait: 1500, cam: ship([6, 2.6, 3.5], [1.8, 1.5, -0.6]) },
   stairs: { storm: 0, wait: 1500, cam: ship([0, 3.2, 0.4], [0, 1.9, -4]) },
   stairside: { storm: 0, wait: 1500, cam: ship([-0.7, 2.9, -1.6], [1.5, 1.7, -3.3]) },
-  compass: { storm: 0, wait: 1500, cam: ship([0.25, 3.95, -5.1], [0, 3.4, -4.5]) },
+  compass: { storm: 0, wait: 1500, cam: ship([-0.45, 3.85, -5.5], [-0.78, 3.5, -4.7]) },
+  // The compass from behind the wheel: under way, after a turn to port, looking down, and the same on the brig.
+  helmturn: { storm: 0, sail: 1, wait: 2000, station: 1, key: 'KeyA', hold: 3500 },
+  helmdown: { storm: 0, sail: 1, wait: 3000, station: 1, yaw: 0, pitch: -0.65 },
+  helmside: { storm: 0, wait: 1500, cam: ship([-2.1, 3.9, -6.4], [-0.3, 3, -4.6]) },
+  brighelm: { level: 2, storm: 0, sail: 1, wait: 4000, station: 1 },
   alarm: { storm: 0, wait: 1500, test: { breach: 3, flood: 0.3 } },
   helm: { storm: 0, sail: 1, wait: 4000, station: 1 },
   hold: { storm: 0, wait: 1500, cam: ship([0.1, 1.05, 1.1], [-0.1, 0.4, -3.4]) },
@@ -43,10 +48,23 @@ const SHOTS = {
   tcabin: { storm: 0, wait: 1500, third: true, place: [0, -0.45, -3.4], yaw: 3.14, pitch: -0.15 },
   tstairs: { storm: 0, wait: 1500, third: true, place: [0, 0.6, 2.6], yaw: 3.14, pitch: -0.2 },
   tdoor: { storm: 0, wait: 1500, third: true, place: [0, -0.45, -2], yaw: 1.2, pitch: 0 },
+  aim: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: 0.06, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  aimfar: { storm: 1, wait: 2600, station: 12, yaw: 1.2, pitch: 0.17, foe: { far: 90, bearing: 1.2, heading: 0 }, test: { holdFire: true } },
+  gunout: { storm: 0, wait: 1500, station: 12, yaw: 2.1, pitch: 0.2, cam: ship([-0.4, 3.6, -1.2], [2.3, 2, 1]) },
+  bogun: { storm: 0, sail: 1, wait: 5500, station: 1, yaw: 0.6, pitch: -0.2, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  bogunside: { storm: 0, sail: 1, wait: 5500, station: 1, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true }, cam: ship([-1.2, 3.5, 1.6], [1.4, 2.2, -1.4]) },
+  holes: { storm: 0, wait: 1500, test: { breach: 4, flood: 0.12 }, cam: ship([0.1, 1.05, 1.1], [-0.1, 0.2, -3.4]) },
+  drowned: { storm: 0, wait: 1500, test: { breach: 4, flood: 0.62 }, cam: ship([0.1, 1.2, 1.1], [-0.1, 0.1, -3.4]) },
+  hook: { storm: 0, wait: 1500, place: [0.9, 1.5, 2.2], yaw: 3.6, pitch: -0.15, test: { flood: 0.5 } },
+  pail: { storm: 0, wait: 1500, place: [1.2, 1.5, 1.4], yaw: 1.57, pitch: -0.1, test: { flood: 0.5, bucket: 2 } },
+  pour: { storm: 0, wait: 1500, place: [1.2, 1.5, 1.4], yaw: 1.57, pitch: -0.1, test: { flood: 0.5, bucket: 2 }, click: 170 },
+  pailthird: { storm: 0, wait: 1500, third: true, place: [0.9, 1.5, 2.2], yaw: 2.6, pitch: -0.15, test: { flood: 0.5, bucket: 2 } },
   gun: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: -0.12, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
   gunfire: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: -0.12, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true }, click: 120 },
   hits: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: -0.17, foe: { far: 38, bearing: 1.55, heading: 0 }, test: { holdFire: true }, click: 1150 },
   gunfar: { storm: 0, wait: 2600, station: 12, yaw: 1.1, pitch: 0.4, foe: { far: 130, bearing: 1.1, heading: 0 }, test: { holdFire: true } },
+  // No ship carries a mortar yet, so this lends her one, on our screen only.
+  mortar: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: -0.25, foe: { far: 60, bearing: 1.5, heading: 0 }, test: { holdFire: true }, mortar: true },
   bo: { storm: 0, wait: 2500, cam: ship([1.9, 4.6, -3.2], [0, 3.1, -5.9]) },
   gunthird: { storm: 0, wait: 2600, station: 12, yaw: 1.6, pitch: -0.05, third: true, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true }, click: 60 },
   volley: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: 0.05, foe: { far: 40, bearing: 1.5, heading: 0 }, test: { holdFire: true }, click: 120, cam: ship([8, 3.4, 3], [3, 1.6, -2]) },
@@ -59,6 +77,14 @@ const SHOTS = {
   down: { storm: 0, wait: 700, test: { hurt: 100 }, third: true },
   swim: { storm: 0, wait: 2500, swim: true },
   pause: { storm: 0, wait: 1500, pause: true },
+  // Everything the interface can show at once, over bright sky.
+  hud: { storm: 0, wait: 2500, yaw: 2.2, pitch: 0.15, place: [0, 2.2, 1], foe: { far: 45, bearing: 1.5, heading: 0 }, test: { hurt: 40, breach: 1, flood: 0.2, holdFire: true }, hud: [2, 1, 2, 0.6] },
+  hudsmall: { storm: 0, wait: 2500, size: [1280, 720], yaw: 2.2, pitch: 0.15, place: [0, 2.2, 1], hud: [3, 1, 1, 0] },
+  hudbig: { storm: 0, wait: 2500, size: [2560, 1440], yaw: 2.2, pitch: 0.15, place: [0, 2.2, 1], hud: [1, 0, 0, 0] },
+  hudstorm: { storm: 1, wait: 2500, yaw: 0.6, pitch: 0.05, place: [0, 2.2, 1], hud: [2, 2, 2, 0] },
+  menusmall: { at: 'home', storm: 0, wait: 1500, menu: true, size: [1280, 720] },
+  menubig: { at: 'home', storm: 0, wait: 1500, menu: true, size: [2560, 1440] },
+  pausesmall: { storm: 0, wait: 1500, pause: true, size: [960, 540] },
   brigside: { level: 2, storm: 0, sail: 1, wait: 5000, cam: ship([-24, 5, 14], [0, 5, 0]) },
   brigstern: { level: 2, storm: 0, sail: 1, wait: 5000, cam: ship([13, 7, -30], [0, 5, 4]) },
   brigdeck: { level: 2, storm: 0, wait: 2000, cam: ship([-1.6, 6.2, -10.4], [0.4, 3.2, 6]) },
@@ -80,8 +106,21 @@ const SHOTS = {
   carrythird: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 4, pitch: -0.15, test: { hands: 1 }, third: true },
   shop: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 3, pitch: -0.05, test: { hands: 1 } },
   sold: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 2, pitch: -0.05, test: { hands: 1 }, key: 'KeyF', hold: 700 },
+  shopfront: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: TRADER.x + 19.5, y: 3.7, z: TRADER.z + 2.6 }, to: { x: TRADER.x + 11, y: 4, z: TRADER.z } } },
+  shopside: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: TRADER.x + 17, y: 5, z: TRADER.z - 7 }, to: { x: TRADER.x + 11, y: 3.5, z: TRADER.z } } },
+  shopin: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: TRADER.x + 12.9, y: 3.6, z: TRADER.z + 0.7 }, to: { x: TRADER.x + 9.5, y: 3.3, z: TRADER.z - 0.3 } } },
+  carrybarrel: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 9, pitch: -0.05, test: { hands: 4 } },
+  carrykeg: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 9, pitch: -0.1, test: { hands: 5 }, third: true },
+  shopthird: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 0.2, pitch: -0.1, test: { hands: 1 }, third: true },
   eat: { at: 'home', storm: 0, wait: 2500, test: { hurt: 50 }, key: 'KeyE', hold: 700 },
-  flotsam: { storm: 0, wait: 3000, swim: true, afloat: [[2, 9, 2], [3, 8, 5], [2, 11, 6]], cam: ship([4, 3, 0], [9, 0, 4]) },
+  // Three finds from one pit: digging the second, and all three out.
+  dug: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 1.4, pitch: -0.45, key: 'KeyF', hold: 5550 },
+  deeper: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 1.4, pitch: -0.45, key: 'KeyF', hold: 8600 },
+  alldug: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 1.4, pitch: -0.45, key: 'KeyF', hold: 15600 },
+  stowed: { storm: 0, wait: 2000, place: [0, 1.5, 5], yaw: 0, pitch: 0, test: { stow: [4, 8, 4, 5, 4, 8, 4, 4] }, cam: ship([1.2, 3.6, 2.6], [-0.1, 1, -2.4]) },
+  stowedbelow: { storm: 0, wait: 2000, test: { stow: [4, 8, 4, 5, 4, 4], under: [-0.45, -1.9] }, cam: ship([0.1, 1.05, 1.1], [-0.1, 0.1, -3.4]) },
+  keg: { storm: 0, wait: 3000, afloat: [[5, 9, 4]], test: { spark: 2.7 }, cam: ship([3, 3.4, -3], [9, 0.5, 4]) },
+  flotsam: { storm: 0, wait: 3000, swim: true, afloat: [[4, 9, 2], [3, 8, 5], [8, 11, 6], [5, 10, 4]], cam: ship([4, 3, 0], [9, 0, 4]) },
   // Let go of in deep water: gulls, bubbles, and a rope to haul it up.
   sunk: { storm: 0, wait: 3000, swim: true, hands: true, key: 'KeyF', hold: 200, after: 2500, third: true, yaw: 0.6, pitch: -0.25 },
   chestdeck: { storm: 0, wait: 3000, place: [0, 2.2, 1], pitch: -0.3, test: { hands: 1 }, third: true },
@@ -104,6 +143,23 @@ const SHOTS = {
   morning: { hour: 7, at: 'home', storm: 0, wait: 2500 },
   noon: { hour: 12, storm: 0, sail: 1, wait: 5000, cam: ship([-15, 4, 9], [0, 3.4, 0]) },
   dusk: { hour: 20.4, storm: 0, wait: 2500, cam: ship([-10, 4, -12], [2, 4, 0]) },
+  // Weapons, in the hand and in a mate's. `click` is how long after the trigger the picture is taken.
+  sword: { storm: 0, wait: 1800, item: 1, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.1 },
+  swing: { storm: 0, wait: 1800, item: 1, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.1, click: 60 },
+  pistol: { storm: 0, wait: 1800, item: 2, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.05 },
+  pistolfire: { storm: 0, wait: 1800, item: 2, place: [0, 1.5, -1.3], yaw: 1.2, pitch: -0.05, click: 30 },
+  rifle: { storm: 0, wait: 1800, item: 3, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.05 },
+  riflefire: { storm: 0, wait: 1800, item: 3, place: [1.4, 1.5, -0.4], yaw: 1.5, pitch: 0, click: 30, foe: { far: 24, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  riflesmoke: { storm: 0, wait: 1800, item: 3, place: [1.4, 1.5, -0.4], yaw: 1.5, pitch: 0, click: 200, foe: { far: 24, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  ram: { storm: 0, wait: 1800, item: 3, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.05, click: 60, key: 'KeyR', hold: 1200 },
+  tsword: { storm: 0, wait: 1800, item: 1, place: [0, 1.5, 0.95], cam: ship([1.6, 3, 3.4], [0, 2.4, 0.95]), yaw: 0.3, pitch: 0 },
+  tswing: { storm: 0, wait: 1800, item: 1, place: [0, 1.5, 0.95], cam: ship([1.6, 3, 3.4], [0, 2.4, 0.95]), yaw: 0.3, pitch: 0, click: 100 },
+  tpistol: { storm: 0, wait: 1800, item: 2, place: [0, 1.5, 0.95], cam: ship([2, 3, 2.6], [0, 2.4, 1.2]), yaw: 0, pitch: 0 },
+  trifle: { storm: 0, wait: 1800, item: 3, place: [0, 1.5, 0.95], cam: ship([2.2, 3, 2.2], [0, 2.4, 1.3]), yaw: 0, pitch: 0 },
+  tram: { storm: 0, wait: 1800, item: 3, place: [0, 1.5, 0.95], cam: ship([1.6, 3, 3.4], [0, 2.4, 0.95]), yaw: 0.3, pitch: 0, click: 60, key: 'KeyR', hold: 1000 },
+  behind: { storm: 0, wait: 1800, item: 3, third: true, place: [1.2, 1.5, -0.4], yaw: 1.4, pitch: 0, foe: { far: 24, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  raiders: { storm: 0, wait: 1000, foe: { far: 20, bearing: 1.5, heading: 0 }, test: { anchor: 1 }, cam: ship([10, 4.6, 5], [20, 2.4, 5]) },
+  climbing: { storm: 0, wait: 900, place: [0, 1.5, 0.95], yaw: 0, pitch: 0, cam: ship([7, 3.2, 4], [2.4, 1.2, 0]), climb: 1000 },
   brigcannon: { level: 2, storm: 0, wait: 1500, cam: ship([0.2, 4.4, -0.6], [2.9, 2.8, 2.6]) },
 };
 const want = process.argv.slice(2);
@@ -114,7 +170,7 @@ async function one(name) {
   const s = SHOTS[name];
   const pages = [];
   const open = async (q) => {
-    const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+    const ctx = await browser.newContext({ viewport: { width: s.size?.[0] ?? 1600, height: s.size?.[1] ?? 900 } });
     const p = await ctx.newPage();
     p.on('console', (m) => { if (['error', 'warning'].includes(m.type())) bad.push(`${name}: ${m.text().slice(0, 600)}`); });
     p.on('pageerror', (e) => bad.push(`${name}: ${e.message}`));
@@ -130,6 +186,7 @@ async function one(name) {
   for (let i = 0; i < (s.crew ?? 0); i++) await open(`room=${room}`);
   if (name !== 'menu') await p.evaluate((at) => window.__dm.net().room.send('test', { at }), berth ? [berth.x, berth.z, berth.heading] : [0, 0, 0]);
   if (name !== 'menu' && !s.menu) await p.evaluate(() => { window.__dm.board(); window.__dm.stats.toggle(); });
+  if (s.mortar) await p.evaluate(() => { for (const c of window.__dm.def().cannons) c.kind = 'mortar'; });
   if (s.sail !== undefined || s.station) await p.evaluate(([sail, station]) => window.__dm.net().room.send('test', { sail, anchor: 0, trim: 0.25, speed: sail ? 7 : 0, station, pace: 1 }), [s.sail ?? 0, s.station ?? 0]);
   if (s.place) await p.evaluate(([place, yaw, pitch]) => { const d = window.__dm; d.net().room.send('test', { place }); d.controls.yaw = yaw; d.controls.pitch = pitch; }, [s.place, s.yaw, s.pitch]);
   if (s.swim) await p.evaluate(() => window.__dm.net().room.send('test', { swim: true }));
@@ -141,13 +198,16 @@ async function one(name) {
   for (const f of s.afloat ?? []) await p.evaluate((f) => window.__dm.net().room.send('test', { afloat: f }), f);
   if (s.ashore) {
     // Stand a few steps seaward of the place, facing it.
-    const to = s.ashore === 'shop' ? TRADER_AT : digSite(0), a = s.ashore === 'shop' ? TRADER_AT.yaw : Math.atan2(to.x - isle.x, to.z - isle.z);
+    const to = s.ashore === 'shop' ? COUNTER_AT : digSite(0), a = s.ashore === 'shop' ? TRADER_AT.yaw : Math.atan2(to.x - isle.x, to.z - isle.z);
     await p.evaluate(([land, yaw, pitch, held]) => { const d = window.__dm; d.net().room.send('test', held ? { land } : { land, site: 0 }); setTimeout(() => { d.controls.yaw = yaw; d.controls.pitch = pitch; }, 900); }, [[to.x + Math.sin(a) * s.back, to.z + Math.cos(a) * s.back], a + Math.PI, s.pitch ?? 0, !!s.test?.hands]);
   }
+  if (s.hud) await p.evaluate((h) => { const d = window.__dm; d.controls.item = h[0]; d.hud.monster('Something stirs, 60 m', 60, 20); }, s.hud);
   if (s.cam) await p.evaluate((c) => window.__dm.cam(c), { ship: false, ...s.cam });
   await p.waitForTimeout(s.wait ?? 1000);
   // Catch the lightning, which comes round every 11.3 seconds of the shared clock.
   if (s.flash) await p.waitForFunction(() => window.__dm.net().timeline.now[0] % 11.3 < 0.12, null, { polling: 'raf', timeout: 20000 });
+  if (s.item) { await p.evaluate((n) => { window.__dm.controls.item = n; }, s.item); await p.waitForTimeout(600); }
+  if (s.climb) { await p.evaluate(() => { const d = window.__dm; d.net().room.send('test', { swim: true, over: 1 }); d.controls.yaw = d.pose.heading - Math.PI / 2; }); await p.keyboard.down('w'); await p.waitForTimeout(s.climb); }
   if (s.click) { await p.mouse.move(800, 450); await p.mouse.down(); await p.waitForTimeout(s.click); await p.mouse.up(); }
   if (s.key) { await p.keyboard.down(s.key); await p.waitForTimeout(s.hold); }
   if (s.after) { await p.keyboard.up(s.key); await p.waitForTimeout(s.after); }

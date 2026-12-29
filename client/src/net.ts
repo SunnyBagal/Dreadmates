@@ -1,10 +1,10 @@
 import { Client, Predict, type Reconciler, type Room } from '@colyseus/sdk';
-import { MAX_CREW, PORT, ROOM, shipOfLevel, stepPlayer, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState } from '@dreadmates/shared';
+import { MAX_CREW, PORT, ROOM, shipOfLevel, stepPlayer, type Arms, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState } from '@dreadmates/shared';
 import { C, S, Timeline } from './timeline.ts';
 
 type Crew = PlayerState & { slot: number };
 export interface Hole { x: number; y: number; z: number; open: boolean; mend: number }
-interface Voyage { t: number; storm: number; level: number; ship: ShipState; foe: number; enemy: ShipState; holes: ArrayLike<Hole>; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; loot: ArrayLike<Loot>; gold: number; food: number; voyage: number; site: number; players: Map<string, Crew> }
+interface Voyage { t: number; storm: number; level: number; ship: ShipState; foe: number; enemy: ShipState; men: number; holes: ArrayLike<Hole>; hp: ArrayLike<number>; mate: number; bo: { x: number; y: number; z: number; yaw: number; station: number; ctl: number; ctl2: number }; bound: number; busy: ArrayLike<number>; loot: ArrayLike<Loot>; gold: number; food: number; voyage: number; site: number; players: Map<string, Crew> }
 type Input = { data: PlayerInput; send(): number };
 
 export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number }
@@ -24,6 +24,7 @@ export class Net {
   private me: Reconciler<Crew, PlayerInput>;
   private input: Input;
   private seenReconcile = 0;
+  private bySlot: (Crew | undefined)[] = Array(MAX_CREW).fill(undefined);
   /** Largest recent correction to our own position, in metres. Fades over a few seconds. */
   correction = 0;
 
@@ -48,7 +49,7 @@ export class Net {
       warnOnDivergence: 1e6,
     }) as unknown as Reconciler<Crew, PlayerInput>;
     room.onStateChange(() => this.record());
-    for (const type of ['fire', 'hit', 'news', 'sold']) room.onMessage(type, (m: any) => this.onBattle(type, m));
+    for (const type of ['fire', 'hit', 'news', 'sold', 'bail', 'blast', 'shot', 'cut']) room.onMessage(type, (m: any) => this.onBattle(type, m));
     room.onLeave(() => this.onLost());
     this.record();
   }
@@ -74,8 +75,12 @@ export class Net {
     const e = v.enemy;
     o[S.foe] = v.foe ?? 0;
     if (v.foe) { o[S.fx] = e.x; o[S.fz] = e.z; o[S.fheading] = e.heading; o[S.fspeed] = e.speed; o[S.fflood] = e.flood; o[S.fwheel] = e.wheel; o[S.fsail] = e.sail; o[S.ftrim] = e.trim; }
+    const m = v.bo;
+    o[S.bx] = m.x; o[S.by] = m.y; o[S.bz] = m.z; o[S.byaw] = m.yaw; o[S.bstation] = m.station; o[S.bctl] = m.ctl; o[S.bctl2] = m.ctl2;
     for (let i = 0; i < MAX_CREW; i++) o[S.crew + i * C.size] = 0;
+    this.bySlot.fill(undefined);
     v.players.forEach((p) => {
+      this.bySlot[p.slot] = p;
       const at = S.crew + p.slot * C.size;
       o[at + C.on] = 1; o[at + C.frame] = p.frame;
       o[at + C.x] = p.x; o[at + C.y] = p.y; o[at + C.z] = p.z;
@@ -115,6 +120,8 @@ export class Net {
   get holes(): ArrayLike<Hole> { return (this.room.state as Voyage).holes; }
   /** Everything about the voyage that needs no smoothing: loot, the purse, the larder and the map. */
   get voyage(): Voyage { return this.room.state as Voyage; }
+  /** Someone's weapons, by crew slot: no smoothing needed. */
+  armsOf(slot: number): Partial<Arms> | undefined { return this.bySlot[slot]; }
   get crewSize(): number { return (this.room.state as Voyage).players.size; }
   /** Step off for good. Not the same as losing the connection. */
   async leave(): Promise<void> { this.onLost = () => {}; await this.room.leave(); }

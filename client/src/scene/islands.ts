@@ -3,8 +3,10 @@ import { BASKETS, ISLANDS, PIER, clamp, groundHeight, inland, lerp, rng, smooths
 import { Builder } from './build.ts';
 import type { Env } from './env.ts';
 import { Heap, type Kit } from './kit.ts';
-import { bakeLamps, shoreLamps, type Lamp } from './lamps.ts';
+import { bakeLamps } from './bake.ts';
+import { shoreLamps, type Lamp } from './lamps.ts';
 import { lantern } from './shipmesh.ts';
+import { Shop } from './shop.ts';
 import { lattice, woodTextures } from './textures.ts';
 import { submerge } from './water.ts';
 
@@ -20,6 +22,8 @@ const paint = (c: THREE.Color, r: number, g: number, b: number, k: number, out: 
 export class Islands {
   readonly group = new THREE.Group();
   private parts: { isle: Island; ground: THREE.Mesh; near: THREE.BufferGeometry; far: THREE.BufferGeometry; props: THREE.Mesh; small: THREE.Mesh; pier?: THREE.Mesh }[] = [];
+
+  private shop: Shop;
 
   constructor(env: Env, kit: Kit) {
     const ground = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), env, {
@@ -46,6 +50,8 @@ export class Islands {
       const p = this.add(lit(big.build()), props, true), s = this.add(lit(little.build()), props, false);
       this.parts.push({ isle, ground: g, near, far, props: p, small: s, pier: isle.pier ? this.add(lit(pier(isle, lamps)), wood, true) : undefined });
     }
+    this.shop = new Shop(wood, props, kit);
+    this.group.add(this.shop.group);
   }
   private add(g: THREE.BufferGeometry, m: THREE.Material, casts: boolean): THREE.Mesh {
     const o = new THREE.Mesh(g, m);
@@ -148,6 +154,7 @@ export class Islands {
 
   /** Far islands lose their small things and most of their triangles; only a near one casts shadows. */
   update(eye: THREE.Vector3, sight: number): void {
+    this.shop.update(eye, sight);
     for (const p of this.parts) {
       // Lost in the haze or the dark: only its lamps still show, and those are not ours to draw.
       const far = Math.hypot(eye.x - p.isle.x, eye.z - p.isle.z), seen = far - p.isle.r * 1.15 < sight;
@@ -160,7 +167,7 @@ export class Islands {
     }
   }
   /** Everything at once, for drawing each material before play. */
-  all(): void { for (const p of this.parts) { p.small.visible = p.ground.visible = p.props.visible = p.props.castShadow = true; if (p.pier) p.pier.visible = true; } }
+  all(): void { this.shop.all(); for (const p of this.parts) { p.small.visible = p.ground.visible = p.props.visible = p.props.castShadow = true; if (p.pier) p.pier.visible = true; } }
 }
 
 /** Planks on posts, with rope between the bollards. Made from the same boxes you stand on. */
@@ -184,8 +191,7 @@ function pier(isle: Island, lamps: Lamp[]): THREE.BufferGeometry {
     b.color(0x3f4a34); b.bar([p.x, -0.9, p.z], [p.x, 0.25, p.z], 0.185, 0.178, 8, false);
     if (quay) { b.color(0xc9a86a); for (const y of [0.28, 0.35, 0.42]) b.bar([p.x, PIER.top + y - 0.03, p.z], [p.x, PIER.top + y + 0.03, p.z], 0.2, 0.2, 8, false); }
   });
-  for (const l of lamps) if (!l.fire) {
-    if (l.post) { b.color(0x7d4f2c); b.bar([l.x, l.y - 0.46 - l.post, l.z], [l.x, l.y - 0.44, l.z], 0.08, 0.065, 7); }
+  for (const l of lamps) if (!l.fire && !l.hung) {
     lantern(b, b, l.x, l.y - 0.36, l.z);
   }
   // Slack rope along the inland edges of the walkway.

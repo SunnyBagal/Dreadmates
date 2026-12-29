@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { ISLANDS, PIER, TRADER_AT, clamp, groundHeight, smoothstep, type Island } from '@dreadmates/shared';
+import { ISLANDS, PIER, groundHeight, smoothstep, type Island } from '@dreadmates/shared';
 import { SEA_LAMPS, type Env } from './env.ts';
+import { shopLamps } from './shop.ts';
 
 /** A light that stays where it is: a lantern, or a fire. `size` 1 is a ship's lantern. */
-export interface Lamp { x: number; y: number; z: number; size: number; /** Height of the post it needs, if it stands on open ground. */ post?: number; fire?: boolean }
+export interface Lamp { x: number; y: number; z: number; size: number; /** Someone else draws the lantern. */ hung?: boolean; fire?: boolean }
 
 /** Where the lights of an island are. Everything here follows from its own plan, so a new pier or hut is lit by itself. */
 export function shoreLamps(i: Island): Lamp[] {
@@ -20,31 +21,9 @@ export function shoreLamps(i: Island): Lamp[] {
     else if (o.kind === 'tower-watch') out.push({ x, y: y + 3.3 * o.size, z, size: 1.5 });
     else if (o.kind === 'structure-roof') out.push({ x, y: y + 1.75 * o.size, z, size: 1.1 });
   }
-  if (i.trader) {
-    // Beside the counter, not in front of it.
-    const x = TRADER_AT.x + Math.cos(TRADER_AT.yaw) * 1.9, z = TRADER_AT.z - Math.sin(TRADER_AT.yaw) * 1.9, y = groundHeight(x, z);
-    out.push({ x, y: y + 2.3, z, size: 1.2, post: 2 });
-  }
+  // The stall's own two, already hung there.
+  if (i.trader) for (const [x, y, z] of shopLamps()) out.push({ x, y, z, size: 1.2, hung: true });
   return out;
-}
-
-const n = new THREE.Vector3();
-/** Works out how much lantern light falls on every corner of a mesh, once. `lamplit` in water.ts shows it after dark. */
-export function bakeLamps(g: THREE.BufferGeometry, lamps: { x: number; y: number; z: number; size: number }[], reach = 13): THREE.BufferGeometry {
-  const p = g.getAttribute('position'), nor = g.getAttribute('normal'), out = new Float32Array(p.count);
-  for (let i = 0; i < p.count; i++) {
-    n.fromBufferAttribute(nor, i);
-    for (const l of lamps) {
-      const dx = l.x - p.getX(i), dy = l.y - p.getY(i), dz = l.z - p.getZ(i), d = Math.hypot(dx, dy, dz);
-      if (d > reach * l.size) continue;
-      // The glass itself burns bright. Around it, light falls off, and wraps a little round corners.
-      if (d < 0.26) { out[i] = 3.4; continue; }
-      const face = clamp(((n.x * dx + n.y * dy + n.z * dz) / d) * 0.8 + 0.2, 0, 1);
-      out[i] += (l.size * face * 1.9 * (1 - smoothstep(reach * 0.45, reach, d / l.size))) / (1 + (d * d) / (5 * l.size));
-    }
-  }
-  g.setAttribute('lamp', new THREE.BufferAttribute(out, 1));
-  return g;
 }
 
 const MOST = 32;

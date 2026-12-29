@@ -33,7 +33,7 @@ for (let i = 0; i < 3; i++) {
   const p = await (await extra.newContext({ viewport: { width: 64, height: 64 } })).newPage();
   await p.goto(`${URL_}/?test=1&dpr=1&room=${room}&port=${PORT}`);
   await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 60000 });
-  await p.evaluate((n) => { const d = window.__dm; d.board(); d.renderer.render = () => {}; d.net().room.send('test', { station: 10 + n }); d.controls.pitch = -0.02; d.controls.yaw = n % 2 ? -1.57 : 1.57; window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }, i);
+  await p.evaluate((n) => { const d = window.__dm; d.board(); d.renderer.render = () => {}; d.net().room.send('test', { station: 10 + n }); d.controls.pitch = 0.05; d.controls.yaw = n % 2 ? -1.57 : 1.57; window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }, i);
 }
 const isle = ISLANDS[['home', 'treasure', 'trader'].indexOf(place)];
 if (isle) await page.evaluate(([at, land, x, z]) => { const d = window.__dm; d.board(); d.net().room.send('test', { at, land }); window.seen = { fire: 0, hit: 0 };
@@ -41,6 +41,8 @@ if (isle) await page.evaluate(([at, land, x, z]) => { const d = window.__dm; d.b
   let g = 0; setInterval(() => { const s = d.self(); g = Math.atan2(s.x - x, s.z - z); d.controls.yaw = g + Math.PI / 2 + 0.5 + Math.sin(performance.now() / 2500) * 1.2; d.controls.pitch = -0.08; }, 30);
   window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); }, [Object.values(berthOf(isle, SHIPS[ship - 1].beam)).concat(0), [isle.x + isle.side * 25, isle.z], isle.x, isle.z]);
 else await page.evaluate(() => { const d = window.__dm, s = d.def(); d.board(); d.net().room.send('test', { at: [0, 0, 0], sail: 1, anchor: 0, speed: 9, wheel: 0.1, pace: 1, foe: { far: 38, bearing: 1.5, heading: 0 }, place: [1.2, s.quarterdeck, s.stern + 1] }); d.controls.yaw = 0.05; d.controls.pitch = -0.08;
+  // Our own hands are busy too: each weapon in turn, used as fast as it goes.
+  let n = 0; setInterval(() => { d.controls.item = 1 + (n >> 4) % 3; window.dispatchEvent(new MouseEvent(n++ % 2 ? 'mouseup' : 'mousedown', { button: 0 })); }, 250);
   // Keep the fight going: no sinking, and a new raider if one is lost.
   setInterval(() => { const n = d.net(); n.room.send('test', n.timeline.now[12] === 1 ? { flood: 0.3 } : { flood: 0.3, foe: { far: 38, bearing: 1.5, heading: 0 } }); }, 3000);
   window.seen = { fire: 0, hit: 0 }; const on = d.net().onBattle; d.net().onBattle = (k, m) => { on(k, m); if (k in window.seen) window.seen[k]++; }; });

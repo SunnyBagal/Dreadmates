@@ -9,9 +9,11 @@ export const PlayerSchema = schema({
   station: t.uint8(),
   ctl: t.float32(), ctl2: t.float32(),
   held: t.uint8(),
-  /** What is in their arms: 0 nothing, 1 the chest, 2 a crate. */
+  /** What is in their arms: one of LOAD. */
   load: t.uint8(),
   yaw: t.float32(), pitch: t.float32(),
+  /** Weapons. See `Arms` in the shared rules. */
+  item: t.uint8(), pistol: t.uint8(), rifle: t.uint8(), wait: t.uint8(), charge: t.uint8(), blows: t.uint8(),
 }, 'Player');
 export type PlayerSchema = SchemaType<typeof PlayerSchema>;
 
@@ -38,6 +40,13 @@ export const LootSchema = schema({
 }, 'Loot');
 export type LootSchema = SchemaType<typeof LootSchema>;
 
+/** Bo, wherever he is on deck. `station` and the two controls are as for a player. */
+export const MateSchema = schema({
+  x: t.float32(), y: t.float32(), z: t.float32(), yaw: t.float32(),
+  station: t.uint8(), ctl: t.float32(), ctl2: t.float32(),
+}, 'Mate');
+export type MateSchema = SchemaType<typeof MateSchema>;
+
 export const VoyageState = schema({
   /** Simulated seconds. Waves, ship and crew are all drawn against this one clock. */
   t: t.float64(),
@@ -48,6 +57,8 @@ export const VoyageState = schema({
   /** 0 no enemy, 1 sailing, 2 going down. */
   foe: t.uint8(),
   enemy: ShipSchema,
+  /** Her crew on deck. See `MEN` in the shared rules. */
+  men: t.uint8(),
   holes: t.array(HoleSchema),
   /** Health by crew slot. Kept off the player so that being hurt never disturbs prediction. */
   hp: t.array('uint8'),
@@ -56,8 +67,9 @@ export const VoyageState = schema({
   loot: t.array(LootSchema),
   /** The crew's shared purse and larder, how many chests they have sold, and which spot this map marks. */
   gold: t.uint32(), food: t.uint8(), voyage: t.uint8(), site: t.uint8(),
-  /** What the helmsman is doing: 0 waiting, 1 sailing, 2 fighting, 3 stopping, 4 coming alongside. */
+  /** What the helmsman is doing: 0 waiting, 1 sailing, 2 fighting, 3 stopping, 4 coming alongside, 5 at the guns while someone else steers. */
   mate: t.uint8(),
+  bo: MateSchema,
   /** The island he is bound for, plus one. 0 for none. */
   bound: t.uint8(),
   players: t.map(PlayerSchema),
@@ -69,5 +81,9 @@ export const InputSchema = schema({
   yaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }),
   pitch: t.quantized({ min: -1.6, max: 1.6, bits: 16 }),
   buttons: t.uint8(),
+  item: t.uint8(),
+  aimYaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }),
+  aimPitch: t.quantized({ min: -1.6, max: 1.6, bits: 16 }),
+  seen: t.uint16(),
 }, 'Input');
 export type InputSchema = SchemaType<typeof InputSchema>;
