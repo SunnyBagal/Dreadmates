@@ -47,6 +47,8 @@ let islands: Islands, loot: LootView, tools: Tools;
 const kitReady = loadKit().then((kit) => {
   islands = new Islands(env, kit); loot = new LootView(env, kit); tools = new Tools(kit, camera, crew);
   scene.add(islands.group, loot.group);
+  // A lit fuse spits.
+  loot.onSpark = (x, y, z) => { if (Math.random() < 0.6) fight.fx.puffAt(x, y, z, (Math.random() - 0.5) * 2, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.05, 0.3, 1, 1); };
   // Sand flies as a find comes up.
   loot.onFind = (x, y, z) => { for (let i = 0; i < 12; i++) { const g = i * 0.52, k = 1.6 + Math.random() * 1.8; fight.fx.puffAt(x, y + 0.1, z, Math.sin(g) * k, 2.4 + Math.random() * 2.4, Math.cos(g) * k, 0.22, 0.8, -0.15, 0.75); } };
 });

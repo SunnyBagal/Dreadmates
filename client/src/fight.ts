@@ -7,6 +7,7 @@ import type { Audio } from './audio.ts';
 import type { Controls } from './controls.ts';
 import type { Net } from './net.ts';
 import { BattleFx } from './scene/battle.ts';
+import { explode } from './scene/blast.ts';
 import { CrewMesh, type CrewView } from './scene/crew.ts';
 import type { Env } from './scene/env.ts';
 import { HoldDamage } from './scene/hold.ts';
@@ -17,7 +18,7 @@ import { islandName } from './goal.ts';
 import { dugUp } from './goods.ts';
 import { C, S } from './timeline.ts';
 
-interface Hit { id: number; t: number; k: 'ship' | 'rock' | 'sea'; ship: number; x: number; y: number; z: number }
+interface Hit { id: number; t: number; k: 'ship' | 'rock' | 'sea' | 'flesh'; ship: number; x: number; y: number; z: number }
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const NEWS: Record<string, string> = {
   'foe-sunk': 'She is going down!', sunk: 'The ship is lost. Swim clear!', 'new-ship': 'A new ship, and a fresh start.', tight: 'All patched. The pumps will clear the water.',
@@ -205,6 +206,7 @@ export class Fight {
       if (m.id === 'new-ship') this.loading.fill(0);
       return;
     }
+    if (type === 'blast') { this.shake = Math.max(this.shake, explode(m, this.fx, this.spray, this.wake, this.audio, sea, camera)); return; }
     if (type === 'fire') {
       const s = m as Shot;
       this.fx.shoot(s);
@@ -217,6 +219,8 @@ export class Fight {
     const h = m as Hit;
     this.fx.stop(h.id, 0);
     const p = this.a;
+    // It struck a keg, or someone: that has its own news to tell.
+    if (h.k === 'flesh') return;
     if (h.k === 'ship') {
       const pose = h.ship ? this.pose : ours, s = h.x < 0 ? -1 : 1;
       shipToWorld(pose, h.x + s * 0.1, h.y, h.z, p);

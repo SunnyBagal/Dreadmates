@@ -33,6 +33,13 @@ export const FOOD = { start: 3, most: 9, heal: 40, bite: 1.3, basket: 3 } as con
 /** How near things must be: at your feet, at the end of a boathook, over a sunk chest, and the trader's counter. */
 const REACH = { lift: 2.2, swim: 2.6, hook: 7.5, haul: 8, dig: 2.2, trader: 3.4 } as const;
 
+/**
+ * A keg of gunpowder. How big a mark it is, on deck or ashore and afloat; how near a fire lights it, and how long you then have to run;
+ * how far the blast is felt, what it does at its heart, how hard it throws; and how close beside a hull it opens `holes`.
+ * A blow lighter than `tough` does not set it off, so a stray cutlass is no disaster.
+ */
+export const KEG = { r: 0.45, afloat: 0.75, fire: 1, fuse: 1.8, reach: 6, harm: 95, throw: 5, breach: 3.2, holes: 3, tough: 40 } as const;
+
 /** What the trader gives. Each map leads to a richer chest than the last. */
 export const chestValue = (voyage: number): number => 250 + voyage * 50;
 export interface Deal { gold: number; food: number }
@@ -160,6 +167,8 @@ export const COUNTER_AT = { x: TRADER.x + SHOP.stand, z: TRADER_AT.z } as const;
 export const atTrader = (x: number, z: number): boolean => x > TRADER.x + SHOP.counter.x1 && Math.hypot(x - TRADER_AT.x, z - TRADER_AT.z) < REACH.trader;
 export const digSite = (n: number): { x: number; z: number; clue: string } => { const s = TREASURE.sites[n % TREASURE.sites.length]; return { x: TREASURE.x + s.x, z: TREASURE.z + s.z, clue: s.clue }; };
 export const siteCount = TREASURE.sites.length;
+/** Open fires, in the world. */
+export const FIRES = ISLANDS.flatMap((i) => i.props.filter((o) => o.kind === 'fire').map((o) => ({ x: i.x + o.x, z: i.z + o.z })));
 /** Baskets of fruit: where they stand, in the world. */
 export const BASKETS = ISLANDS.flatMap((i) => i.fruit.map((f) => ({ x: i.x + f.x, z: i.z + f.z })));
 

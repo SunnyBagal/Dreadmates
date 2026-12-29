@@ -131,6 +131,8 @@ export class LootView {
   private rise = new Float32Array(PIT).fill(9); private hid: boolean[] = Array(PIT).fill(false);
   /** A find has broken the surface here. */
   onFind: (x: number, y: number, z: number) => void = () => {};
+  /** A keg's fuse is burning here. */
+  onSpark: (x: number, y: number, z: number) => void = () => {};
   /** Where a find is drawn as it heaves up out of the pit and tumbles to where it will lie. */
   private heave(a: Loot, i: number, site: { x: number; z: number }, big: number): void {
     const t = this.rise[i] / RISE, k = t * t * (3 - 2 * t), y0 = groundHeight(site.x, site.z) - 0.7, hop = Math.sin(Math.PI * Math.min(1, t * 1.08)) * 1.15;
@@ -180,6 +182,7 @@ export class LootView {
         const y = sea.height(a.x, a.z), s = Math.sin(sea.t * 1.3 + i * 2), c = Math.cos(sea.t * 0.9 + i);
         m.compose(at.set(a.x, y - 0.26 + s * 0.04, a.z), q.setFromEuler(e.set(s * 0.16, a.yaw + sea.t * 0.05, c * 0.2)), size.setScalar(big));
       }
+      if (a.kind === LOOT.POWDER && !a.deep && a.work > 0) { at.set(0, 0.85, 0).applyMatrix4(m); this.onSpark(at.x, at.y, at.z); }
       for (const o of k.meshes) o.setMatrixAt(k.n, m);
       k.n++;
     }

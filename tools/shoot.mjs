@@ -86,7 +86,13 @@ const SHOTS = {
   shopshelf: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: TRADER.x + 11, y: 3.6, z: TRADER.z - 1.6 }, to: { x: TRADER.x + 12.6, y: 3, z: TRADER.z + 3.6 } } },
   shopthird: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 0.2, pitch: -0.1, test: { hands: 1 }, third: true },
   eat: { at: 'home', storm: 0, wait: 2500, test: { hurt: 50 }, key: 'KeyE', hold: 700 },
-  flotsam: { storm: 0, wait: 3000, swim: true, afloat: [[2, 9, 2], [3, 8, 5], [2, 11, 6]], cam: ship([4, 3, 0], [9, 0, 4]) },
+  // Three finds from one pit: digging the second, and all three out.
+  dug: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 1.4, pitch: -0.45, key: 'KeyF', hold: 5550 },
+  deeper: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 1.4, pitch: -0.45, key: 'KeyF', hold: 8600 },
+  alldug: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 1.4, pitch: -0.45, key: 'KeyF', hold: 15600 },
+  stowed: { storm: 0, wait: 2000, test: { stow: [4, 8, 4, 5, 4, 8, 4, 4] }, cam: ship([-1, 4.6, -6.2], [0.1, 1.2, 1]) },
+  keg: { storm: 0, wait: 3000, afloat: [[5, 9, 4]], test: { spark: 1.2 }, cam: ship([3, 3.4, -3], [9, 0.5, 4]) },
+  flotsam: { storm: 0, wait: 3000, swim: true, afloat: [[4, 9, 2], [3, 8, 5], [8, 11, 6], [5, 10, 4]], cam: ship([4, 3, 0], [9, 0, 4]) },
   // Let go of in deep water: gulls, bubbles, and a rope to haul it up.
   sunk: { storm: 0, wait: 3000, swim: true, hands: true, key: 'KeyF', hold: 200, after: 2500, third: true, yaw: 0.6, pitch: -0.25 },
   chestdeck: { storm: 0, wait: 3000, place: [0, 2.2, 1], pitch: -0.3, test: { hands: 1 }, third: true },

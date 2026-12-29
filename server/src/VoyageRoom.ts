@@ -2,12 +2,14 @@ import { Room, type Client } from '@colyseus/core';
 import {
   hopAshore,  BTN, CUTTER, HELM_SAIL, HOME, HP, LEAK, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, deckHeight, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, shipPose, shipToWorld, stepPlayer, stepShip, worldToShip, wrapAngle,
-  type Pose, type ShipDef, type Vec3,
+  RAIDER, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { Battle, FOE, freshShip, type Sim } from './battle.ts';
 import { Haul } from './haul.ts';
 import { Helmsman, MATE, berthNear, warp } from './pilot.ts';
+import { Powder } from './powder.ts';
 import { InputSchema, PlayerSchema, ShipSchema, VoyageState } from './schema.ts';
+import type { Targets } from './targets.ts';
 
 const finite = (v: unknown, lo: number, hi: number, or: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : or;
@@ -31,6 +33,9 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private sim: Sim = freshShip();
   private battle!: Battle;
   private haul!: Haul;
+  /** Everything a blade, a ball or a blast can hurt. */
+  readonly targets: Targets[] = [];
+  private powder!: Powder;
   /** Raiders may come. Off in tests, until one asks for them. */
   private raids = true;
   private tempted = false;
@@ -57,6 +62,13 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     for (let i = 0; i < MAX_CREW; i++) this.state.hp.push(HP.full);
     this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at));
     this.haul = new Haul(this.state, this.ship, (type, m) => this.tell(type, m));
+    this.powder = new Powder({
+      st: this.state, def: this.ship, pose: this.pose, sea: this.sea, targets: this.targets,
+      foe: () => (this.state.foe === FOE.SAILING ? { def: RAIDER, pose: this.battle.foePose } : undefined),
+      holeOurs: (x, z) => this.battle.breach(x, z), holeFoe: () => this.battle.batter(), hurt: (p, by) => this.hurt(p, by), send: (type, m) => this.tell(type, m),
+    });
+    this.targets.push(this.powder);
+    this.battle.targets = this.targets;
     this.state.bound = 0;
     // The voyage begins alongside the pier at home.
     Object.assign(this.sim, berthOf(HOME, this.ship.beam));
@@ -122,6 +134,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (m.site !== undefined) this.haul.bury(finite(m.site, 0, 20, 0));
     if (m.hands) { const c = this.haul.chest; if (m.hands === 1) { this.haul.drop(p); c.by = p.slot + 1; c.deep = false; p.load = LOOT.CHEST; } }
     if (Array.isArray(m.stow)) this.haul.stow(m.stow.map(Number));
+    if (m.spark) this.clock.setTimeout(() => this.powder.jolt(this.pose, 1e4), finite(m.spark, 0, 20, 0) * 1000);
     if (Array.isArray(m.afloat)) this.haul.float(Number(m.afloat[0]), Number(m.afloat[1]), Number(m.afloat[2]));
     if (Array.isArray(m.land)) { p.station = STATION.NONE; p.frame = FRAME.LAND; p.x = Number(m.land[0]); p.z = Number(m.land[1]); p.y = landFloor(p.x, p.z, 9, 9); p.vx = p.vy = p.vz = 0; p.grounded = true; }
     if (m.food !== undefined) this.state.food = finite(m.food, 0, 9, 3);
@@ -178,6 +191,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.battle.step(this.sim, this.pose, this.sea, dt);
     if (foe === FOE.SAILING && st.foe === FOE.SINKING) this.haul.spill(this.battle.foe.x, this.battle.foe.z);
     this.haul.step(this.sim, this.pose, dt);
+    this.powder.step(dt);
     // Half-finished repairs work loose once nobody is at them.
     for (const h of st.holes) if (h.open && h.mend > 0) h.mend = Math.max(0, h.mend - dt * 0.25);
     this.recover(dt);
@@ -197,6 +211,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
 
   /** A ball has come aboard. Anyone close to it is hurt and thrown. */
   private blast(at: Vec3): void {
+    this.powder.jolt(shipToWorld(this.pose, at.x, at.y, at.z, this.w), 1.9);
     for (const p of this.state.players.values()) {
       if (p.frame !== FRAME.SHIP) continue;
       const dx = p.x - at.x, dz = p.z - at.z, far = Math.hypot(dx, p.y + 0.9 - at.y, dz);

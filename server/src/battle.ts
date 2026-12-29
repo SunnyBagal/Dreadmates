@@ -4,6 +4,7 @@ import {
 } from '@dreadmates/shared';
 import { alongside, safeHeading, steer } from './pilot.ts';
 import { HoleSchema, type VoyageState } from './schema.ts';
+import type { Targets } from './targets.ts';
 
 export type Sim = ShipState & { turn: number };
 export const freshShip = (): Sim => ({ x: 0, z: 0, heading: 0, speed: 0, flood: 0, wheel: 0, sail: 0, trim: 0, anchor: 1, pace: 0, turn: 0 });
@@ -11,6 +12,9 @@ export const FOE = { NONE: 0, SAILING: 1, SINKING: 2 } as const;
 
 /** How the enemy fights: seconds between shots from one gun, her gunners' spread in radians once they have the range (the first shots go wide), and how far off she likes to lie. */
 const RAID = { reload: 10, spread: 0.16, range: 38, reach: 85, traverse: 0.5, damage: 0.075, leak: 0.0065, wait: 75, again: 75, lost: 230 };
+
+/** What a cannonball does to anything in `targets`, and how near it must pass. */
+const BALL = { harm: 100, radius: 0.3 } as const;
 
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const pose0 = (): Pose => ({ x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 });
@@ -25,6 +29,8 @@ export class Battle {
   holdFire = false;
   /** Our ship is close to an island. Raiders neither turn up nor stay. */
   haven = false;
+  /** What else our balls can strike, besides ships. The room fills it. */
+  targets: Targets[] = [];
   private shots: (Shot & { age: number })[] = [];
   private ids = 0;
   private foeHoles = 0;
@@ -34,7 +40,7 @@ export class Battle {
   private random: () => number;
   private volleys = 0;
   private loaded: number[];
-  private p = vec(); private q = vec(); private l = vec();
+  private p = vec(); private q = vec(); private l = vec(); private o = vec();
   private st: VoyageState;
   private def: ShipDef;
   private send: (type: string, m: unknown) => void;
@@ -63,6 +69,9 @@ export class Battle {
     const { age: _, ...m } = s;
     this.send('fire', m);
   }
+
+  /** Gunpowder has gone up against her side. */
+  batter(): void { if (this.foe.flood >= 1) return; this.foeHoles += 4; this.foe.flood = Math.min(1, this.foe.flood + 0.4); }
 
   /** Open a hole in our own ship. */
   breach(x: number, z: number): void {
@@ -164,6 +173,10 @@ export class Battle {
       let k = '', t = to, at = p, ship = -1;
       if (s.ship === 1 && ours.flood < 1.3) { const h = sweepShip(this.def, pose, s, from, to, this.q); if (h >= 0) { k = 'ship'; ship = 0; t = h; at = this.q; } }
       if (s.ship === 0 && this.st.foe !== FOE.NONE) { const h = sweepShip(RAIDER, this.foePose, s, from, to, this.q); if (h >= 0) { k = 'ship'; ship = 1; t = h; at = this.q; } }
+      if (!k) {
+        ballAt(s, from, this.o);
+        for (const g of this.targets) { const h = g.sweep(this.o, p, BALL.radius); if (h) { k = 'flesh'; g.strike(h.id, BALL.harm, s.vx * 0.05, s.vz * 0.05, -1); break; } }
+      }
       if (!k && inRock(p)) k = 'rock';
       if (!k && p.y < sea.height(p.x, p.z)) k = 'sea';
       if (!k && to < 9) continue;
