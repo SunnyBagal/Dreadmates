@@ -51,7 +51,7 @@ export class Ocean {
       ...env.u, ...wake.u,
       uAmpW: { value: new Float32Array(WAVE_COUNT) }, uPhase: { value: new Float32Array(WAVE_COUNT) },
       uLength: { value: WAVES.map((w) => w.length) },
-      uOrigin: { value: new THREE.Vector2() }, uShipInv: { value: this.inverse }, uFog: { value: 0 },
+      uOrigin: { value: new THREE.Vector2() }, uShipInv: { value: this.inverse }, uFog: { value: 0 }, uSunk: { value: 0 },
     };
     const m = new THREE.ShaderMaterial({
       uniforms: this.u, side: THREE.DoubleSide,
@@ -78,7 +78,7 @@ export class Ocean {
         }`,
       fragmentShader: /* glsl */ `
         ${SKY_GLSL}
-        uniform vec3 uDeep, uShallow; uniform sampler2D uRipple, uWake; uniform vec2 uWakeOrigin; uniform mat4 uShipInv; uniform float uFog, uUnder;
+        uniform vec3 uDeep, uShallow; uniform sampler2D uRipple, uWake; uniform vec2 uWakeOrigin; uniform mat4 uShipInv; uniform float uFog, uUnder, uSunk;
         varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold;
         ${hullSectionGLSL(d)}
         void main() {
@@ -87,7 +87,7 @@ export class Ocean {
           view /= dist;
           // No sea inside the ship: cut it away wherever this point is within the hull, up to above head height.
           float hug = 0.0;
-          if (dist < 260.0) {
+          if (dist < 260.0 && uSunk < 0.5) {
             vec3 s = (uShipInv * vec4(vWorld, 1.0)).xyz;
             if (abs(s.x) < ${(d.beam + 3).toFixed(1)} && s.z > ${(d.stern - 3).toFixed(1)} && s.z < ${(d.bow + 2).toFixed(1)} && s.y < 7.0) {
               float w = hullSection(s.z, s.y);
@@ -168,7 +168,9 @@ export class Ocean {
     this.mesh.renderOrder = 4;
   }
 
-  update(sea: Sea, camera: THREE.Vector3, ship: THREE.Matrix4, storm: number): void {
+  update(sea: Sea, camera: THREE.Vector3, ship: THREE.Matrix4, storm: number, sunk: boolean): void {
+    // Once she founders, the sea is let in.
+    this.u.uSunk.value = sunk ? 1 : 0;
     (this.u.uAmpW.value as Float32Array).set(sea.amp);
     (this.u.uPhase.value as Float32Array).set(sea.phase);
     (this.u.uOrigin.value as THREE.Vector2).set(Math.round(camera.x / SNAP) * SNAP, Math.round(camera.z / SNAP) * SNAP);

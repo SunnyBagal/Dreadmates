@@ -1,4 +1,5 @@
-import { FRAME, STATION, ladderInReach, stationById, stationInReach, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, type Vec3 } from '@dreadmates/shared';
+import { FRAME, GUN, STATION, clamp, holeInReach, ladderInReach, stationById, stationInReach, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, type Vec3 } from '@dreadmates/shared';
+import type { Fight } from './fight.ts';
 import type { Net } from './net.ts';
 import { C, S } from './timeline.ts';
 import { MAX_CREW } from '@dreadmates/shared';
@@ -44,6 +45,14 @@ class Dial {
       card.append(g);
     });
   }
+  /** Red marker for the enemy, `at` being her direction. Pass undefined to hide it. */
+  foe(view: number, at: number | undefined, text: string): void {
+    if (at !== undefined) this.set('foe', (((view - at) * 180) / Math.PI).toFixed(0), true);
+    if (this.seen.get('foe-line') === text) return;
+    this.seen.set('foe-line', text);
+    $('foe-line').textContent = text;
+    $('foe').style.display = $('foe-line').style.display = text ? '' : 'none';
+  }
   private set(id: string, value: string, turn: boolean): void {
     if (this.seen.get(id) === value) return;
     this.seen.set(id, value);
@@ -69,7 +78,10 @@ export class Hud {
   private prompt = $('prompt');
   private one = new Meter('gauge');
   private two = new Meter('gauge2');
+  private health = new Meter('health');
+  private water = new Meter('water');
   private dial = new Dial();
+  private told = '';
   private last = '';
   private started = 0;
 
@@ -83,13 +95,26 @@ export class Hud {
   }
   private quiet(): void { this.one.hide(); this.two.hide(); }
 
-  update(net: Net, yaw: number, view: number, shipLocal: Vec3, fromShip: number, dt: number): void {
+  update(net: Net, yaw: number, view: number, shipLocal: Vec3, fromShip: number, fight: Fight, eye: Vec3, dt: number): void {
     const p = net.self, now = net.timeline.now, d = net.ship;
     this.started += dt;
     this.dial.update(view, now);
+    if (now[S.foe] === 0) this.dial.foe(view, undefined, '');
+    else {
+      const dx = now[S.fx] - eye.x, dz = now[S.fz] - eye.z, hurt = now[S.fflood];
+      this.dial.foe(view, Math.atan2(dx, dz), hurt >= 1 ? 'Raider sinking' : `Raider ${Math.round(Math.hypot(dx, dz) / 5) * 5} m${hurt > 0.02 ? `, ${Math.round(hurt * 100)}% flooded` : ''}`);
+    }
+    if (fight.news !== this.told) { this.told = fight.news; $('news').textContent = this.told; $('news').classList.toggle('on', this.told !== ''); }
+    let open = 0;
+    for (let i = 0; i < net.holes.length; i++) if (net.holes[i].open) open++;
+    const wet = now[S.flood], hp = net.hp;
+    if (hp < 100) this.health.show('Health', 0, hp / 100, hp > 0 ? `${hp}` : 'knocked out'); else this.health.hide();
+    if (open || wet > 0.01) this.water.show('Water', 0, Math.min(1, wet), wet >= 1 ? 'going down' : open ? `${open} ${open === 1 ? 'hole' : 'holes'} below` : 'pumping out'); else this.water.hide();
+    if (p.station === STATION.DOWN) { this.quiet(); return this.say('', 'Knocked out. You will be back on your feet in a moment.'); }
     if (p.frame === FRAME.WATER) {
       this.quiet();
-      if (ladderInReach(d, shipLocal.x, shipLocal.y, shipLocal.z)) this.say('F', 'Climb aboard');
+      if (wet >= 1) this.say('', 'Swim clear. A new ship is on its way.');
+      else if (ladderInReach(d, shipLocal.x, shipLocal.y, shipLocal.z)) this.say('F', 'Climb aboard');
       else if (fromShip > 26) this.say('F', 'Get hauled back to the ship');
       else this.say('', 'Swim to a ladder on the side of the ship');
       return;
@@ -103,7 +128,8 @@ export class Hud {
         const v = now[S.speed] / d.handling.top;
         this.two.show('Speed', 0, Math.min(1, Math.abs(v)), now[S.anchor] > 0.6 ? 'anchor is down' : v < -0.02 ? 'going astern' : c2 < -0.1 ? 'braking' : v < 0.03 ? 'stopped' : c2 > 0.1 ? v > 0.8 ? 'full sail' : 'gathering speed' : 'running on');
       }
-      if (s.id === STATION.HELM) this.one.show('Wheel', 0.5, 0.5 + c / 2, Math.abs(c) < 0.04 ? 'straight' : c > 0 ? 'right' : 'left');
+      if (s.id >= STATION.CANNON) { const left = fight.loading[s.id - STATION.CANNON]; this.one.show('Cannon', 0, clamp(1 - left / GUN.reload, 0, 1), left > 0 ? 'loading' : 'ready'); }
+      else if (s.id === STATION.HELM) this.one.show('Wheel', 0.5, 0.5 + c / 2, Math.abs(c) < 0.04 ? 'straight' : c > 0 ? 'right' : 'left');
       else if (s.id === STATION.SAIL) {
         const off = wrapAngle(windDirection(now[S.t]) - now[S.heading] - c2 * TRIM_MAX);
         this.one.show('Sail', 0, c, c < 0.05 ? 'furled' : Math.abs(off) < 0.3 ? 'catching the wind' : off > 0 ? 'swing it left (A)' : 'swing it right (D)');
@@ -111,6 +137,8 @@ export class Hud {
       this.say('F', `Let go      ${s.hint}`);
       return;
     }
+    const hole = holeInReach(net.holes, { x: net.value('x'), y: net.value('y'), z: net.value('z') });
+    if (hole) { this.two.hide(); this.one.show('Patch', 0, hole.mend, hole.mend > 0 ? 'hammering' : 'leaking'); return this.say('F', 'Hold to patch the hole'); }
     this.quiet();
     const near = stationInReach(d, p, yaw);
     if (near) {
@@ -120,7 +148,8 @@ export class Hud {
       }
       return this.say('F', near.name);
     }
-    if (now[S.anchor] > 0.6 && this.started > 2) this.say('', 'Anchor is down. The capstan is at the bow.');
+    if (open && p.y > d.deck - 0.6) this.say('', 'Water is coming in. Go down the hatch and patch the holes.');
+    else if (now[S.anchor] > 0.6 && this.started > 2) this.say('', 'Anchor is down. The capstan is at the bow.');
     else if (now[S.anchor] < 0.6 && now[S.sail] < 0.05 && now[S.speed] < 0.5) this.say('', 'Anchor is up. Take the wheel and hold W.');
     else this.say('', '');
   }
