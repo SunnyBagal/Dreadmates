@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { LOAD, MAX_CREW, bucketHook, isBucket, type ShipDef } from '@dreadmates/shared';
-import { bucket, bucketWater } from './models/index.ts';
+import { bucket, bucketWater, itemMaterial } from './models/index.ts';
 
 const m = new THREE.Matrix4(), hung = new THREE.Matrix4(), inHand = new THREE.Matrix4().makeTranslation(-0.38, 0.7, 0.36);
 
@@ -16,7 +16,7 @@ export class BucketView {
   private raised = 0; private dip = 0; private was = 0; private sway = 0;
 
   constructor(d: ShipDef) {
-    const wood = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), wet = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.15 });
+    const wood = itemMaterial(), wet = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.15 });
     const pail = bucket(), top = bucketWater();
     this.pails = new THREE.InstancedMesh(pail, wood, MAX_CREW + 1); this.water = new THREE.InstancedMesh(top, wet, MAX_CREW);
     for (const o of [this.pails, this.water]) { o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; this.group.add(o); }
