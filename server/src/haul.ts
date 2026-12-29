@@ -63,6 +63,12 @@ export class Haul {
     this.timer[slot] = AFLOAT;
   }
 
+  /** Set something down ashore, in any free slot. Gives the slot, or -1 if there is none. It stays until someone takes it. */
+  lodge(kind: number, x: number, z: number, yaw: number): number {
+    for (let i = FLOTSAM; i < LOOT_SLOTS; i++) if (!this.st.loot[i].kind) { this.lay(this.st.loot[i], kind, FRAME.LAND, x, landFloor(x, z, 9, 9), z, yaw); return i; }
+    return -1;
+  }
+
   handyFor(p: PlayerSchema, pose: Pose, sea: Sea): Handy { return handy(this.def, pose, sea.height(p.x, p.z), p, p.yaw, this.st.loot, this.reach); }
   carried(p: PlayerSchema): LootSchema | undefined { return p.load ? this.st.loot.find((a) => a.by === p.slot + 1) : undefined; }
 
@@ -104,7 +110,7 @@ export class Haul {
     const f = landFloor(x, z, y);
     if (f > WADE.float) return this.lay(a, a.kind, FRAME.LAND, x, f, z, yaw);
     this.lay(a, a.kind, FRAME.WATER, x, 0, z, yaw);
-    if (a.kind === LOOT.CHEST) { a.deep = true; this.send('news', 'chest-sunk'); }
+    if (a.kind === LOOT.CHEST || a.kind === LOOT.HOARD) { a.deep = true; this.send('news', 'chest-sunk'); }
     else this.timer[this.st.loot.indexOf(a)] = AFLOAT;
   }
 

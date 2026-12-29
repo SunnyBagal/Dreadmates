@@ -5,7 +5,7 @@ import { shipToWorld, worldToShip, type Pose, type Vec3 } from './sailing.ts';
 import { hullHalfWidth, type Ladder, type ShipDef, type Station } from './ship.ts';
 
 /** Kinds of loot. The first two match LOAD, because they are carried in the arms. */
-export const LOOT = { NONE: 0, CHEST: LOAD.CHEST, CRATE: LOAD.CRATE, FRUIT: 3, BARREL: LOAD.BARREL, POWDER: LOAD.POWDER } as const;
+export const LOOT = { NONE: 0, CHEST: LOAD.CHEST, CRATE: LOAD.CRATE, FRUIT: 3, BARREL: LOAD.BARREL, POWDER: LOAD.POWDER, HOARD: LOAD.HOARD } as const;
 export const LOOT_SLOTS = 12;
 export interface Loot extends Vec3 {
   kind: number;
@@ -27,9 +27,12 @@ const REACH = { lift: 2.2, swim: 2.6, hook: 7.5, haul: 8, dig: 2.2, trader: 3.4 
 
 /** What the trader gives. Each map leads to a richer chest than the last. */
 export const chestValue = (voyage: number): number => 250 + voyage * 50;
+/** What lies on the black island is worth this many of them. */
+export const HOARD_WORTH = 4;
 export interface Deal { gold: number; food: number }
 export function offer(kind: number, voyage: number, forFood: boolean): Deal {
   if (kind === LOOT.CHEST) return forFood ? { gold: chestValue(voyage) - 100, food: 6 } : { gold: chestValue(voyage), food: 0 };
+  if (kind === LOOT.HOARD) return forFood ? { gold: chestValue(voyage) * HOARD_WORTH - 100, food: 6 } : { gold: chestValue(voyage) * HOARD_WORTH, food: 0 };
   if (kind === LOOT.CRATE) return forFood ? { gold: 0, food: 4 } : { gold: 60, food: 0 };
   return { gold: 0, food: 0 };
 }
