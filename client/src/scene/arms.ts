@@ -9,6 +9,12 @@ const SWING = 0.26;
 const MUZZLE: Record<number, [number, number]> = { [ITEM.PISTOL]: [0.06, 0.32], [ITEM.RIFLE]: [0.07, 0.95] };
 const COATS = [0xa52e2b, 0xe07b2a, 0x1d8f8c, 0x55713a];
 const v = new THREE.Vector3(), a3 = new THREE.Vector3(), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), size = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
+/** How each fist lies on its weapon: the way the thumb end points, and the way the arm runs back from it. The weapon points along +z, and right is -x. */
+const dir = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z).normalize();
+const SWORD_GRIP = dir(0, 0, 1), SWORD_ARM = dir(-0.25, 0.9, -0.25), SWING_ARM = dir(-0.1, -0.35, -1), armNow = new THREE.Vector3();
+const PISTOL_GRIP = dir(0, 1, 0.35), PISTOL_ARM = dir(-0.18, -0.12, -1);
+const RIFLE_GRIP = dir(0, 0.8, 0.6), RIFLE_ARM = dir(-0.55, -0.35, -0.8);
+const STOCK_GRIP = dir(-0.3, 0.35, 1), STOCK_ARM = dir(0.5, -0.8, -0.5);
 const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0);
 const ease = (u: number): number => u * u * (3 - 2 * u);
 
@@ -16,7 +22,7 @@ const ease = (u: number): number => u * u * (3 - 2 * u);
 export class ArmsView {
   readonly streaks: THREE.InstancedMesh;
   private shapes: (THREE.BufferGeometry | undefined)[];
-  private mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15 });
+  private mat = models.itemMaterial();
   private held = new Map<CrewMesh, THREE.Mesh>();
   /** First person: a grip that is thrown about, with the weapon and both forearms on it. */
   private grip = new THREE.Group();
@@ -30,6 +36,7 @@ export class ArmsView {
     this.shapes = [undefined, models.cutlass(), models.pistol(), models.rifle()];
     const arm = models.forearm(COATS[slot % COATS.length]);
     this.weapon = new THREE.Mesh(this.shapes[1], this.mat); this.right = new THREE.Mesh(arm, this.mat); this.left = new THREE.Mesh(arm, this.mat);
+    this.left.scale.x = -1;
     // Models point along +z and a camera looks along -z.
     const turned = new THREE.Group();
     turned.rotation.y = Math.PI;
@@ -96,13 +103,14 @@ export class ArmsView {
     const g = this.grip, up = ease(this.shown), swayX = Math.sin(this.stride) * 0.011 * walk, swayY = Math.abs(Math.cos(this.stride)) * 0.013 * walk;
     // Lean in and out of a job over its first and last eighth.
     const busy = ease(clamp(Math.min(charge, 1 - charge) * 8, 0, 1));
-    this.right.position.set(0, -0.02, -0.02);
     if (this.item === ITEM.SWORD) {
       this.left.visible = false;
       const side = odd ? -1 : 1, u = clamp(since / SWING, 0, 1), cut = ease(u), back = ease(clamp((since - SWING) / 0.16, 0, 1));
       // Right shoulder to left hip and back again, then to rest with the point up.
       const live = since < SWORD.again / 60 + 0.1 ? 1 - back : 0, turn = side * (-1.25 + cut * 2.5);
       g.position.set(lerp(0.3, -side * -0.26 + -side * cut * 0.5, live) + swayX, lerp(-0.31, -0.1 - cut * 0.2, live) - swayY - (1 - up) * 0.5, lerp(-0.52, -0.6 - Math.sin(u * Math.PI) * 0.14, live));
+      // At rest the arm comes in from below. In a swing it stretches out behind the blade, clear of the view.
+      grasp(this.right, 0, 0, 0, SWORD_GRIP, armNow.lerpVectors(SWORD_ARM, SWING_ARM, live).normalize());
       g.rotation.set(lerp(0.95, 0.35 - cut * 0.4, live), lerp(0.42, turn, live), lerp(-0.12, side * -1.15, live), 'YXZ');
       return;
     }
@@ -112,11 +120,11 @@ export class ArmsView {
       g.position.set(0.17 + swayX - busy * 0.05, -0.2 - swayY - (1 - up) * 0.55 - busy * 0.12 + k * 0.02, -0.34 + k * 0.13);
       g.rotation.set(0.01 + k * 0.16 + busy * 0.62 - (1 - up) * 0.5, 0.035 + busy * 0.35, -busy * 0.3);
       // The left hand holds the stock, and works the rod while loading.
-      this.left.position.set(-0.045 - busy * 0.02, -0.05 + busy * 0.07, lerp(0.42, 0.62 + ram * 0.24, busy)); this.left.rotation.set(-0.45, 0.5, 0);
+      grasp(this.right, 0, -0.03, -0.03, RIFLE_GRIP, RIFLE_ARM); grasp(this.left, 0, busy * 0.075, lerp(0.4, 0.62 + ram * 0.24, busy), STOCK_GRIP, STOCK_ARM);
     } else {
       g.position.set(0.21 + swayX - busy * 0.07, -0.19 - swayY - (1 - up) * 0.5 - busy * 0.06 + k * 0.045, -0.5 + k * 0.1);
       g.rotation.set(0.02 + k * 0.6 + busy * 0.75 - (1 - up) * 0.6, 0.05 + busy * 0.35, -busy * 0.35);
-      this.left.position.set(-0.07, 0.05 + busy * 0.02, 0.36 + ram * 0.13); this.left.rotation.set(-0.7, 0.75, 0);
+      grasp(this.right, 0, -0.035, -0.03, PISTOL_GRIP, PISTOL_ARM); grasp(this.left, 0, 0.07, 0.36 + ram * 0.13, STOCK_GRIP, STOCK_ARM);
     }
   }
   private fly(dt: number): void {
@@ -135,6 +143,13 @@ export class ArmsView {
   }
   /** Everything on show, for compiling before play. */
   all(): void { this.grip.visible = this.weapon.visible = this.streaks.visible = true; }
+}
+const ax = new THREE.Vector3(), ay = new THREE.Vector3(), az = new THREE.Vector3();
+/** Close a fist at a point on the weapon. */
+function grasp(hand: THREE.Mesh, x: number, y: number, z: number, thumb: THREE.Vector3, arm: THREE.Vector3): void {
+  az.copy(arm).negate(); ay.copy(thumb).addScaledVector(az, -thumb.dot(az)).normalize(); ax.crossVectors(ay, az);
+  hand.quaternion.setFromRotationMatrix(m4.makeBasis(ax, ay, az));
+  hand.position.set(x, y, z);
 }
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 /** How far along loading a gun is, 0 to 1. */
