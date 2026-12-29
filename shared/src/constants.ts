@@ -12,9 +12,9 @@ export const WORLD_RADIUS = 1100;
  * Which space a player's x/y/z are measured in. The gap between values is deliberate:
  * the reconciler sees a frame change as a 1000-unit jump and cuts instead of gliding.
  */
-export const FRAME = { SHIP: 0, WATER: 1000 } as const;
+export const FRAME = { SHIP: 0, WATER: 1000, LAND: 2000 } as const;
 
-export const BTN = { JUMP: 1, USE: 2, FIRE: 4, MEND: 8 } as const;
+export const BTN = { JUMP: 1, USE: 2, FIRE: 4, MEND: 8, EAT: 16 } as const;
 
 export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;

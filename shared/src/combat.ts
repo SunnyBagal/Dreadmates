@@ -1,4 +1,5 @@
 import { clamp, wrapAngle } from './constants.ts';
+import { groundHeight } from './islands.ts';
 import { ROCKS, shipToWorld, worldToShip, type Pose, type Vec3 } from './sailing.ts';
 import { hullHalfWidth, hullProfile, holdHalfWidth, keelLine, railTop, type CannonSpot, type ShipDef } from './ship.ts';
 
@@ -69,7 +70,8 @@ export function sweepShip(d: ShipDef, pose: Pose, s: Shot, from: number, to: num
   }
   return -1;
 }
-export const inRock = (p: Vec3): boolean => ROCKS.some((r) => p.y < r.h && Math.hypot(p.x - r.x, p.z - r.z) < r.r);
+/** Has a ball struck a rock, or an island? */
+export const inRock = (p: Vec3): boolean => p.y < groundHeight(p.x, p.z) || ROCKS.some((r) => p.y < r.h && Math.hypot(p.x - r.x, p.z - r.z) < r.r);
 
 /** A hit opens a hole below deck, on the side it came from, where someone standing in the hold can reach it. */
 export function holeFor(d: ShipDef, x: number, z: number, jitter: number, out: Vec3): Vec3 {

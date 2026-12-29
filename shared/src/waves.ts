@@ -1,4 +1,5 @@
 import { clamp } from './constants.ts';
+import { shelter, shelterGLSL } from './islands.ts';
 
 /**
  * The one wave table. The ocean shader, the client and the server all read it.
@@ -31,15 +32,15 @@ export const wavePhase = (i: number, t: number): number => (WAVES[i].omega * t) 
 /**
  * GLSL for the summed displacement, unrolled to plain scalar maths. Keeping it scalar lets the
  * unit test run this exact text as JavaScript and compare it with `displace`.
- * Inputs: px, pz, uAmp[], uPhase[]. Outputs: ox, oy, oz.
+ * Inputs: px, pz, uAmp[], uPhase[]. Outputs: ox, oy, oz, and lee, how much of the waves the islands let through here.
  */
 export function waveBodyGLSL(): string {
   const f = (n: number) => { const s = n.toPrecision(9); return /[.e]/.test(s) ? s : `${s}.0`; };
-  let s = 'float ox = 0.0; float oy = 0.0; float oz = 0.0;\n';
+  let s = shelterGLSL() + 'float ox = 0.0; float oy = 0.0; float oz = 0.0;\n';
   WAVES.forEach((w, i) => {
     s += `float a${i} = ${f(w.k * w.dx)} * px + ${f(w.k * w.dz)} * pz - uPhase[${i}];\n`;
-    s += `float c${i} = cos(a${i}) * uAmp[${i}];\n`;
-    s += `ox -= ${f(w.dx)} * sin(a${i}) * uAmp[${i}]; oz -= ${f(w.dz)} * sin(a${i}) * uAmp[${i}]; oy += c${i};\n`;
+    s += `float c${i} = cos(a${i}) * uAmp[${i}] * lee;\n`;
+    s += `ox -= ${f(w.dx)} * sin(a${i}) * uAmp[${i}] * lee; oz -= ${f(w.dz)} * sin(a${i}) * uAmp[${i}] * lee; oy += c${i};\n`;
   });
   return s;
 }
@@ -72,7 +73,8 @@ export class Sea {
       z -= w.dz * s;
       y += Math.cos(a) * this.amp[i];
     }
-    out.x = x; out.y = y; out.z = z;
+    const lee = shelter(px, pz);
+    out.x = x * lee; out.y = y * lee; out.z = z * lee;
   }
 
   /** Surface height directly above a world position (particles move sideways, so solve for it). */

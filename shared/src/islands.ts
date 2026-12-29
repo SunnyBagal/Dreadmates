@@ -1,0 +1,213 @@
+import { clamp, rng, smoothstep, wrapAngle } from './constants.ts';
+
+/**
+ * The islands, each defined once. The ground you walk on, what you bump into, where ships may go, where the sea
+ * lies calm and what is drawn all come from here. Heights are measured from the resting sea.
+ */
+export interface Box { x0: number; x1: number; z0: number; z1: number; top: number; bot: number }
+/** Something round and upright: a trunk, a rock, a post. */
+export interface Post { x: number; z: number; r: number; top: number }
+export interface Prop { kind: string; x: number; z: number; yaw: number; size: number }
+/** Somewhere a chest may be buried, and what the map says about it. */
+export interface Site { x: number; z: number; clue: string }
+export interface Pier { boxes: Box[]; posts: { x: number; z: number }[] }
+
+/** What an island designer chooses, measured from its middle. */
+interface Plan {
+  id: number; name: string; x: number; z: number;
+  /** Average distance from the middle to the waterline, and how that varies round the island: [bumps, depth, turn]. */
+  r: number; wobble: [number, number, number][];
+  hills: { x: number; z: number; r: number; h: number }[];
+  /** Levelled ground for huts and digging. */
+  flats: { x: number; z: number; r: number; h: number }[];
+  /** Which side ships come to (+1 is west, -1 is east), and whether there is a pier. */
+  side: 1 | -1; pier: boolean;
+  props: Prop[]; sites: Site[];
+  trader?: { x: number; z: number; yaw: number };
+  /** Where fruit can be picked up. */
+  fruit: { x: number; z: number }[];
+  palms: number; seed: number;
+}
+export interface Island extends Plan {
+  /** Ships lie with their side to this line. `x` is where the quay, or the shallows, begin. */
+  quay: { x: number; z: number; gap: number };
+  piers: Pier; boxes: Box[]; posts: Post[];
+}
+
+export const PIER = { top: 1.3, thick: 0.3, reach: 12, half: 1.4, head: 8 } as const;
+const SEABED = -40;
+
+const edgeAt = (i: Plan, dx: number, dz: number): number => {
+  const g = Math.atan2(dx, dz);
+  let e = 1;
+  for (const [n, a, t] of i.wobble) e += a * Math.sin(n * g + t);
+  return i.r * e;
+};
+/** How far inland a point is, in metres. Below zero is out at sea. */
+export const inland = (i: Plan, x: number, z: number): number => edgeAt(i, x - i.x, z - i.z) - Math.hypot(x - i.x, z - i.z);
+
+function heightOn(i: Plan, x: number, z: number): number {
+  const s = inland(i, x, z), lx = x - i.x, lz = z - i.z;
+  // Wade for four metres, then it drops away fast enough for a ship to lie close.
+  if (s < 0) return s > -4 ? s * 0.3 : s > -10 ? -1.2 + (s + 4) * 0.8 : Math.max(SEABED, -6 + (s + 10) * 0.55);
+  let h = Math.min(s, 8) * 0.14 + smoothstep(8, 20, s) * 1.5;
+  h += Math.sin(lx * 0.23 + i.seed) * Math.sin(lz * 0.19 + i.seed * 2) * 0.28 * smoothstep(3, 12, s);
+  for (const b of i.hills) {
+    const t = Math.hypot(lx - b.x, lz - b.z) / b.r;
+    if (t < 1) h += b.h * (1 - t * t) ** 2 * smoothstep(3, 15, s);
+  }
+  for (const f of i.flats) h += (f.h - h) * (1 - smoothstep(f.r, f.r + 7, Math.hypot(lx - f.x, lz - f.z)));
+  return h;
+}
+
+const at = (kind: string, x: number, z: number, yaw = 0, size = 1): Prop => ({ kind, x, z, yaw, size });
+
+/** What each kind of prop is to walk into: round posts, as [x, z, radius, height], before it is turned and sized. */
+const CORNERS = (o: number, r: number, h: number): [number, number, number, number][] => [[o, o, r, h], [o, -o, r, h], [-o, o, r, h], [-o, -o, r, h]];
+const SHAPES: Record<string, [number, number, number, number][]> = {
+  'palm-detailed-bend': [[0, 0, 0.2, 3]], 'palm-detailed-straight': [[0, 0, 0.2, 3]],
+  'rocks-sand-a': [[0.9, 0, 1.35, 2.6], [-1, 0, 1.45, 2.6]], 'rocks-sand-b': [[0, 0, 1.9, 3.4]], 'rocks-sand-c': [[0.2, 0, 1.5, 2.2]],
+  'structure-roof': CORNERS(1.05, 0.2, 3), structure: CORNERS(1.05, 0.2, 2.2), 'structure-fence': [[0, 0, 1.4, 2.2]],
+  'tower-watch': CORNERS(1.1, 0.25, 2.7), 'boat-row-small': [[0, 0, 0.95, 0.7]], 'boat-row-large': [[0, 0.5, 0.95, 0.7], [0, -0.5, 0.95, 0.7]],
+  barrel: [[0, 0, 0.6, 1.2]], crate: [[0, 0, 0.58, 0.77]], 'crate-bottles': [[0, 0, 0.58, 0.8]], 'flag-high-pennant': [[0, 0, 0.15, 3.6]], 'flag-pirate-high': [[0, 0, 0.15, 3.6]],
+  'ship-wreck': [[0, 3, 1.5, 3], [0, 1, 2, 3], [0, -1.3, 2, 3], [0, -3.5, 1.9, 4]], fire: [[0, 0, 0.55, 0.5]],
+};
+
+function design(p: Plan): Island {
+  // Find the waterline straight out from the middle, on the side ships come to.
+  let e = 0;
+  while (e < p.r * 2 && inland(p, p.x + p.side * e, p.z) > 0) e += 0.05;
+  const { side } = p, edge = p.x + side * e, quayX = edge + side * (p.pier ? PIER.reach : 5.2);
+  const piers: Pier = { boxes: [], posts: [] };
+  if (p.pier) {
+    const box = (xa: number, xb: number, z0: number, z1: number): Box => ({ x0: Math.min(xa, xb), x1: Math.max(xa, xb), z0: p.z + z0, z1: p.z + z1, top: PIER.top, bot: PIER.top - PIER.thick });
+    piers.boxes.push(box(edge - side * 9.5, quayX - side * 3.2, -PIER.half, PIER.half), box(quayX - side * 3.4, quayX, -PIER.head, PIER.head));
+    for (let k = -4; k < PIER.reach - 4; k += 3.4) for (const s of [1, -1]) piers.posts.push({ x: edge + side * k, z: p.z + s * (PIER.half - 0.05) });
+    for (const z of [-7.8, -2.6, 2.6, 7.8]) for (const o of [0.15, 3.2]) piers.posts.push({ x: quayX - side * o, z: p.z + z });
+  }
+  const props = [...p.props], r = rng(p.seed);
+  // Palms keep off the levelled ground, the dig sites and the way up from the landing.
+  for (let n = 0, tries = 0; n < p.palms && tries < 900; tries++) {
+    const g = r() * 6.283, far = p.r * (0.3 + r() * 0.66), x = Math.sin(g) * far, z = Math.cos(g) * far, s = inland(p, p.x + x, p.z + z);
+    const near = (o: { x: number; z: number }, d: number) => Math.hypot(o.x - x, o.z - z) < d;
+    if (s < 4.5 || (Math.abs(z) < 5 && x * p.side > 0) || p.flats.some((f) => near(f, f.r + 0.5)) || p.sites.some((f) => near(f, 4)) || p.fruit.some((f) => near(f, 1.5))) continue;
+    if (props.some((o) => near(o, o.kind.startsWith('palm') ? 3 + r() * 2 : 5))) continue;
+    props.push(at(r() < 0.55 ? 'palm-detailed-bend' : 'palm-detailed-straight', x, z, r() * 6.283, 1.6 + r() * 0.8));
+    n++;
+  }
+  const posts: Post[] = [];
+  for (const o of props) {
+    const c = Math.cos(o.yaw), s = Math.sin(o.yaw), y = heightOn(p, p.x + o.x, p.z + o.z);
+    for (const [px, pz, pr, h] of SHAPES[o.kind] ?? []) posts.push({ x: p.x + o.x + (px * c + pz * s) * o.size, z: p.z + o.z + (pz * c - px * s) * o.size, r: pr * o.size, top: y + h * o.size });
+  }
+  if (p.trader) posts.push({ x: p.x + p.trader.x, z: p.z + p.trader.z, r: 0.4, top: 6 });
+  return { ...p, props, quay: { x: quayX, z: p.z, gap: p.pier ? 0.9 : 0.3 }, piers, boxes: piers.boxes, posts };
+}
+
+export const HOME = design({
+  id: 0, name: 'Lantern Cove', x: -60, z: -400, r: 42, wobble: [[2, 0.09, 0.6], [3, 0.06, 2], [5, 0.03, 1]],
+  hills: [{ x: 14, z: 10, r: 24, h: 8 }], flats: [{ x: -21, z: 0, r: 7, h: 1.9 }, { x: -12, z: -17, r: 5, h: 2.3 }],
+  side: -1, pier: true, palms: 17, seed: 3, sites: [], fruit: [{ x: -25, z: 4.5 }],
+  props: [
+    at('structure-roof', -12, -17, 0.3, 1.5), at('crate-bottles', -14.2, -13.6, 0.7), at('barrel', -10, -13.4, 0, 0.8), at('structure', -17, 8, -0.2, 1.4), at('crate', -20, 9.4, 0.4),
+    at('boat-row-large', -31, 14, 0.9, 1.5), at('flag-high-pennant', -27.5, -3.6, 1.2, 1.5), at('tower-watch', 14, 10, 0.4, 1.7), at('barrel', -28, -7, 0, 0.75), at('barrel', -29, -8, 0, 0.7), at('fire', -20, -7.5, 0, 1),
+    at('rocks-sand-a', 24, -26, 0.8, 1.3), at('rocks-sand-c', -8, 33, 0.3, 1.2),
+  ],
+});
+export const TREASURE = design({
+  id: 1, name: 'Gullbone Isle', x: -440, z: -160, r: 47, wobble: [[2, 0.07, 2.2], [3, 0.1, 0.4], [4, 0.05, 3]],
+  hills: [{ x: -11, z: -6, r: 26, h: 11 }, { x: 14, z: 20, r: 13, h: 2.5 }], flats: [{ x: -11, z: -6, r: 3, h: 12.6 }, { x: 15, z: -26, r: 4, h: 2 }, { x: -22, z: 25, r: 3.5, h: 2.2 }],
+  side: 1, pier: false, palms: 24, seed: 11, fruit: [{ x: 27, z: 9 }, { x: -30, z: -17 }],
+  sites: [
+    { x: 9.5, z: 33, clue: 'beside the old wreck' }, { x: -11, z: -6, clue: 'at the top of the hill' }, { x: -22, z: 25, clue: 'between the two tall rocks' },
+    { x: 15, z: -26, clue: 'by the cold campfire' }, { x: -36, z: -1, clue: 'under the black flag on the far beach' },
+  ],
+  props: [
+    at('ship-wreck', 0, 38, 1.9, 1.35), at('rocks-sand-b', -27.5, 26.5, 0.4, 1.4), at('rocks-sand-b', -18, 30.5, 2.2, 1.25), at('fire', 18, -28, 0, 1), at('structure', 11, -31, 0.5, 1.3), at('barrel', 20.5, -25, 0, 0.8), at('crate', 14, -30, 0.5),
+    at('flag-pirate-high', -38.5, 1.2, 0.4, 1.5), at('rocks-sand-a', 34, -20, 1.2, 1.2), at('rocks-sand-c', 30, 22, 0.2, 1.4), at('rocks-sand-a', -30, -26, 2, 1.5), at('rocks-sand-c', -4.5, -15, 0.5, 1.1), at('boat-row-small', 36, 8, 2.2, 1.4),
+  ],
+});
+export const TRADER = design({
+  id: 2, name: 'Penny Cay', x: -560, z: -680, r: 38, wobble: [[2, 0.08, 1.4], [3, 0.05, 1], [5, 0.04, 2]],
+  hills: [{ x: -14, z: 6, r: 20, h: 5.5 }], flats: [{ x: 17, z: 0, r: 8, h: 1.9 }, { x: 6, z: 15, r: 4.5, h: 2.2 }, { x: 5, z: -16, r: 4.5, h: 2.2 }],
+  side: 1, pier: true, palms: 15, seed: 21, sites: [], fruit: [],
+  trader: { x: 15, z: -4.3, yaw: 0.6 },
+  props: [
+    at('structure-roof', 13.6, -5.9, 0.6, 1.55), at('crate-bottles', 17.6, -6.6, 0.6, 1.1), at('crate', 10.8, -2.9, 0.9, 1.1), at('barrel', 18.7, -4.9, 0, 0.8), at('structure', 6, 15, 0.2, 1.5), at('crate', 9.6, 13.4, 0.3), at('barrel', 9.4, 16, 0, 0.8),
+    at('structure-fence', 5, -16, 1.2, 1.4), at('flag-high-pennant', 24, 3.4, 2, 1.7), at('boat-row-small', 27, 15, 0.7, 1.4), at('fire', 14.5, 5, 0, 1), at('rocks-sand-a', -25, -16, 0.3, 1.3), at('rocks-sand-c', 4, -30, 1.4, 1.2),
+  ],
+});
+export const ISLANDS: Island[] = [HOME, TREASURE, TRADER];
+
+/** The island a point is on or close to, if any. */
+export function islandAt(x: number, z: number, pad = 45): Island | undefined {
+  for (const i of ISLANDS) if (Math.abs(x - i.x) < i.r * 1.2 + pad && Math.abs(z - i.z) < i.r * 1.2 + pad) return i;
+  return undefined;
+}
+export function groundHeight(x: number, z: number): number { const i = islandAt(x, z); return i ? heightOn(i, x, z) : SEABED; }
+/** The highest thing you could be standing on at a point, starting from height `y`. */
+export function landFloor(x: number, z: number, y: number, reach = 0.7): number {
+  const i = islandAt(x, z);
+  if (!i) return SEABED;
+  let f = heightOn(i, x, z);
+  for (const b of i.boxes) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.top <= y + reach && b.top > f) f = b.top;
+  return f;
+}
+
+/** Raiders keep out of these waters, and nobody meets them there. */
+export const HAVEN = 40;
+export const inHaven = (x: number, z: number): boolean => ISLANDS.some((i) => Math.hypot(x - i.x, z - i.z) < i.r + HAVEN);
+
+/** Where a ship of this width lies beside an island. She may point either way along it. */
+export const berthOf = (i: Island, beam: number): { x: number; z: number } => ({ x: i.quay.x + i.side * (beam + i.quay.gap), z: i.quay.z });
+
+/** The island someone at a point is looking at, if any. */
+export function islandInSight(x: number, z: number, yaw: number): Island | undefined {
+  let best: Island | undefined, near = 900;
+  for (const i of ISLANDS) {
+    const dx = i.x - x, dz = i.z - z, far = Math.hypot(dx, dz);
+    if (far < near && Math.abs(wrapAngle(Math.atan2(dx, dz) - yaw)) < Math.atan(i.r / Math.max(far, 1)) + 0.05) { near = far; best = i; }
+  }
+  return best;
+}
+
+/** The sea lies down in the lee of an island. 1 is open water. */
+const LEE = { calm: 0.1, from: 30, to: 150 } as const;
+export function shelter(x: number, z: number): number {
+  let lee = 1;
+  for (const i of ISLANDS) {
+    const dx = x - i.x, dz = z - i.z, dd = dx * dx + dz * dz;
+    if (dd >= (i.r + LEE.to) ** 2) continue;
+    const d = Math.sqrt(dd);
+    const k = clamp((d - i.r - LEE.from) / (LEE.to - LEE.from), 0, 1);
+    lee = Math.min(lee, LEE.calm + (1 - LEE.calm) * k * k * (3 - 2 * k));
+  }
+  return lee;
+}
+/** The same shelter for the sea's shader. Input: px, pz. Output: lee. */
+export const shelterGLSL = (): string => 'float lee = 1.0;\n' + ISLANDS.map((i) => `{ float ix = px - (${i.x.toFixed(1)}); float iz = pz - (${i.z.toFixed(1)}); float ik = min(1.0, max(0.0, (sqrt(ix * ix + iz * iz) - ${(i.r + LEE.from).toFixed(1)}) / ${(LEE.to - LEE.from).toFixed(1)})); lee = min(lee, ${LEE.calm.toFixed(2)} + ${(1 - LEE.calm).toFixed(2)} * ik * ik * (3.0 - 2.0 * ik)); }`).join('\n') + '\n';
+/** Metres out from the nearest waterline, for foam on the beaches. Input: px, pz. Output: surf. */
+export const surfGLSL = (): string => 'float surf = 99.0;\n' + ISLANDS.map((i) => `{ vec2 s = vec2(px - (${i.x.toFixed(1)}), pz - (${i.z.toFixed(1)})); float g = atan(s.x, s.y); float e = 1.0${i.wobble.map(([n, a, t]) => ` + ${a.toFixed(3)} * sin(${n.toFixed(1)} * g + ${t.toFixed(2)})`).join('')}; float o = length(s) - ${i.r.toFixed(1)} * e; if (abs(o) < abs(surf)) surf = o; }`).join('\n');
+
+/** Keep a ship out of the shallows and off the piers. She is three circles along her keel. Returns true if she touched. */
+export function keepAfloat(d: { beam: number; bow: number; stern: number }, s: { x: number; z: number; heading: number }): boolean {
+  const i = islandAt(s.x, s.z);
+  if (!i) return false;
+  let touched = false;
+  const sin = Math.sin(s.heading), cos = Math.cos(s.heading), half = (d.bow - d.stern) / 2;
+  for (const k of [-0.65, 0, 0.65]) {
+    const x = s.x + sin * half * k, z = s.z + cos * half * k, over = inland(i, x, z) + 5 + d.beam;
+    if (over > 0) {
+      const dx = x - i.x, dz = z - i.z, far = Math.hypot(dx, dz) || 1;
+      s.x += (dx / far) * over; s.z += (dz / far) * over;
+      touched = true;
+    }
+    for (const b of i.boxes) {
+      const px = x - clamp(x, b.x0, b.x1), pz = z - clamp(z, b.z0, b.z1), far = Math.hypot(px, pz), lim = d.beam + 0.3;
+      if (far >= lim || far < 1e-6) continue;
+      s.x += (px / far) * (lim - far); s.z += (pz / far) * (lim - far);
+      touched = true;
+    }
+  }
+  return touched;
+}

@@ -5,13 +5,13 @@ import {
 } from '@dreadmates/shared';
 
 const player = (o: Partial<PlayerState> = {}): PlayerState => ({
-  frame: FRAME.SHIP, x: 0, y: CUTTER.deck, z: -2.2, vx: 0, vy: 0, vz: 0, grounded: true, station: 0, ctl: 0, ctl2: 0, held: 0, yaw: 0, pitch: 0, ...o,
+  frame: FRAME.SHIP, x: 0, y: CUTTER.deck, z: -2.2, vx: 0, vy: 0, vz: 0, grounded: true, station: 0, ctl: 0, ctl2: 0, held: 0, load: 0, yaw: 0, pitch: 0, ...o,
 });
 const input = (o: Partial<PlayerInput> = {}): PlayerInput => ({ mx: 0, mz: 0, yaw: 0, pitch: 0, buttons: 0, ...o });
 
 describe('waves', () => {
   it('the shader text gives the same surface as the game code', () => {
-    const js = waveBodyGLSL().replace(/float /g, 'let ').replace(/\b(sin|cos)\(/g, 'Math.$1(');
+    const js = waveBodyGLSL().replace(/float /g, 'let ').replace(/\b(sin|cos|sqrt|min|max)\(/g, 'Math.$1(');
     const shader = new Function('px', 'pz', 'uAmp', 'uPhase', `${js}; return [ox, oy, oz];`);
     const r = rng(1), sea = new Sea(), out = { x: 0, y: 0, z: 0 };
     for (let n = 0; n < 500; n++) {

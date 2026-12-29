@@ -36,7 +36,7 @@ function rings(): THREE.BufferGeometry {
 
 const slopes = (): string => WAVES.map((w, i) => {
   const kx = (w.k * w.dx).toFixed(8), kz = (w.k * w.dz).toFixed(8);
-  return `{ float s = sin(a${i}) * uAmp[${i}], c = c${i};
+  return `{ float s = sin(a${i}) * uAmp[${i}] * lee, c = c${i};
     dx += vec3(-(${w.dx.toFixed(8)}) * (${kx}) * c, -(${kx}) * s, -(${w.dz.toFixed(8)}) * (${kx}) * c);
     dz += vec3(-(${w.dx.toFixed(8)}) * (${kz}) * c, -(${kz}) * s, -(${w.dz.toFixed(8)}) * (${kz}) * c); }`;
 }).join('\n');

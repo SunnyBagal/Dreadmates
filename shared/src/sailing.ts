@@ -1,4 +1,5 @@
 import { WORLD_RADIUS, approach, clamp, lerp, wrapAngle } from './constants.ts';
+import { keepAfloat } from './islands.ts';
 import type { ShipDef } from './ship.ts';
 import type { Sea } from './waves.ts';
 
@@ -33,7 +34,7 @@ export function sailEfficiency(heading: number, trim: number, t: number): number
 }
 
 export interface Rock { x: number; z: number; r: number; h: number }
-/** Sea stacks: something to steer by until the islands arrive in milestone 4. */
+/** Sea stacks: something to steer by, and round. */
 export const ROCKS: Rock[] = [
   { x: 95, z: 190, r: 13, h: 26 }, { x: 122, z: 214, r: 8, h: 14 }, { x: -170, z: 260, r: 17, h: 34 },
   { x: -148, z: 232, r: 7, h: 10 }, { x: 250, z: 20, r: 15, h: 22 }, { x: -230, z: -60, r: 12, h: 30 },
@@ -61,6 +62,7 @@ export function stepShip(def: ShipDef, s: ShipState & { turn: number }, t: numbe
   s.z += Math.cos(s.heading) * s.speed * dt;
 
   for (const r of ROCKS) pushOut(s, r.x, r.z, r.r + def.beam + 1.3);
+  if (keepAfloat(def, s)) s.speed = approach(s.speed, 0, 0.12);
   const d = Math.hypot(s.x, s.z);
   if (d > WORLD_RADIUS) {
     s.x *= WORLD_RADIUS / d;
