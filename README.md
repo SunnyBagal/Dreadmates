@@ -37,7 +37,7 @@ pnpm test          # shared rules
 pnpm test:e2e      # real browsers, including 150 ms of delay
 ```
 
-`tools/shoot.mjs` takes screenshots (start with `DM_TEST=1 pnpm dev`). `tools/measure.mjs` measures frame rate in a visible Chrome window against a preview build on port 4173.
+`URL=http://localhost:<client port> PORT=<server port> node tools/shoot.mjs` takes screenshots, and `PORT=<server port> node tools/measure.mjs` measures frame rate in a visible Chrome window, against a preview build on port 4173 unless `URL` says otherwise. Both need a server started with `DM_TEST=1`, on ports of its own, so nobody's game is disturbed.
 
 Page options: `?test=1` exposes a test hook, `?seed=5` fixes the starting wind and waves, `?storm=1` starts in a storm, `?ship=2` sails the Brig instead of the Cutter, `?foe=0` sails without raiders. A raider turns up about 9 seconds after you leave an island's waters with a chest aboard, and about 75 seconds after without one.
 

@@ -155,7 +155,9 @@ const SHOTS = {
   brigcannon: { level: 2, storm: 0, wait: 1500, cam: ship([0.2, 4.4, -0.6], [2.9, 2.8, 2.6]) },
 };
 const want = process.argv.slice(2);
-const base = process.env.URL ?? 'http://localhost:5173', port = process.env.PORT ?? '2567';
+// No defaults: 5173 and 2567 are the game people play on.
+const base = process.env.URL, port = process.env.PORT;
+if (!base || !port) { console.error('Say which game to picture: URL=http://localhost:<client port> PORT=<server port> node tools/shoot.mjs'); process.exit(1); }
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const bad = [];
 async function one(name) {

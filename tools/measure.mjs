@@ -6,7 +6,8 @@
 import { chromium } from '@playwright/test';
 import { ISLANDS, SHIPS, berthOf } from '../shared/src/index.ts';
 const seconds = Number(process.argv[2] ?? 25), slow = Number(process.argv[3] ?? 1), ship = Number(process.argv[4] ?? 1), place = process.argv[5] ?? 'sea';
-const URL_ = process.env.URL ?? 'http://localhost:4173', PORT = process.env.PORT ?? '2567';
+const URL_ = process.env.URL ?? 'http://localhost:4173', PORT = process.env.PORT;
+if (!PORT) { console.error('Say which server: PORT=<port> node tools/measure.mjs. 2567 is the game people play on.'); process.exit(1); }
 const browser = await chromium.launch({ channel: 'chrome', headless: false, args: ['--window-size=1920,1200', '--window-position=0,0', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] });
 const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })).newPage();
 const faults = [];
