@@ -1,4 +1,5 @@
 import { FRAME } from './constants.ts';
+import { bucketAct, type Bailing } from './bail.ts';
 import { ISLANDS, TRADER, TREASURE, islandAt, landFloor } from './islands.ts';
 import { LOAD, isClimbing, ladderInReach, stationInReach, type PlayerState } from './player.ts';
 import { shipToWorld, worldToShip, type Pose, type Vec3 } from './sailing.ts';
@@ -67,7 +68,7 @@ export function haulage(loot: ArrayLike<Loot>, pose: Pose, voyage: number, out: 
   return out;
 }
 
-export type Act = '' | 'climb' | 'rescue' | 'drop' | 'sell' | 'sellall' | 'lift' | 'ashore' | 'station' | 'hook' | 'dig' | 'haul';
+export type Act = '' | 'climb' | 'rescue' | 'drop' | 'sell' | 'sellall' | 'lift' | 'ashore' | 'station' | 'hook' | 'dig' | 'haul' | 'bucket' | 'fill' | 'throw' | 'hang';
 export interface Handy { act: Act; item: number; station?: Station; ladder?: Ladder }
 
 /** Metres from the ship at which someone left behind may be hauled back aboard. */
@@ -98,13 +99,14 @@ export function hopAshore(pose: Pose, p: PlayerState, side: number): void {
 
 /**
  * What F would do for someone standing here, looking that way. The server acts on it and the prompt is written from it,
- * so the two always agree. `level` is the height of the sea at the player. `digging` is true while they are still holding on from
- * the last find, so that what they just dug up does not take their hands off the spade.
+ * so the two always agree. `level` is the height of the sea at the player. `bail` is how things stand with the bucket and the water below.
+ * `digging` is true while they are still holding on from the last find, so that what they just dug up does not take their hands off the spade.
  */
-export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw: number, loot: ArrayLike<Loot>, out: Handy, digging = false): Handy {
+export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw: number, loot: ArrayLike<Loot>, out: Handy, bail?: Bailing, digging = false): Handy {
   out.act = ''; out.item = -1; out.station = undefined; out.ladder = undefined;
   if (p.station !== 0) return out;
   const aboard = p.frame === FRAME.SHIP, full = p.load > 0;
+  if (bail && aboard && bucketAct(d, p, yaw, bail, out)) return out;
   // Where they are, in the world and beside the ship.
   if (aboard) { shipToWorld(pose, p.x, p.y, p.z, w); l.x = p.x; l.y = p.y; l.z = p.z; }
   else { w.x = p.x; w.z = p.z; w.y = p.y + (p.frame === FRAME.WATER ? level : 0); worldToShip(pose, w.x, w.y, w.z, l); }

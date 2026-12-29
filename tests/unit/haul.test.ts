@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  BTN, COUNTER_AT, CUTTER, DT, FOOD, FRAME, HOME, HP, LOOT, LOOT_SLOTS, PIT, Sea, TOIL, TRADER, TRADER_AT, berthOf, chestValue, digSite, groundHeight, landFloor, offer, rng, shipPose, siteCount, type Pose,
+  BTN, COUNTER_AT, CUTTER, DT, FOOD, FRAME, HOME, HP, LOAD, LOOT, LOOT_SLOTS, PIT, Sea, TOIL, TRADER, TRADER_AT, berthOf, chestValue, digSite, groundHeight, landFloor, offer, rng, shipPose, siteCount, type Pose,
 } from '@dreadmates/shared';
 import { freshShip } from '../../server/src/battle.ts';
 import { BUSY, Haul } from '../../server/src/haul.ts';
@@ -52,6 +52,14 @@ describe('the chest', () => {
     expect(haul.handyFor(b, pose, sea).item).not.toBe(0); // One pair of arms at a time.
   });
 
+  it('never takes the bailing bucket for loot: it is not sold, and leaves nothing behind when let go', () => {
+    const p = crew(0, { yaw: TRADER_AT.yaw + Math.PI }), lying = () => [...st.loot].filter((a) => a.kind).length, before = lying();
+    for (const load of [LOAD.BUCKET, LOAD.BUCKET_FULL]) {
+      land(p, COUNTER_AT.x, COUNTER_AT.z); p.load = load; press(p);
+      expect(offer(load, 3, false)).toEqual({ gold: 0, food: 0 });
+      expect(st.gold).toBe(0); expect(lying()).toBe(before);
+    }
+  });
   it('sells for gold, or for less gold and food, and the next map marks another spot and a richer chest', () => {
     const p = crew(0, { yaw: TRADER_AT.yaw + Math.PI });
     const sell = (button: number) => { land(p, COUNTER_AT.x, COUNTER_AT.z); haul.chest.by = 1; haul.chest.deep = false; p.load = LOOT.CHEST; if (button === BTN.USE) press(p); else hold([p], button, 0.02); };

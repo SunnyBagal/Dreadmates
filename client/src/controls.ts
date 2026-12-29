@@ -14,25 +14,32 @@ export class Controls {
   /** Pressed since it was last looked at. */
   clicked = false;
   onKey: (code: string) => void = () => {};
+  /** Cmd went down: the system wants the mouse, for a screenshot or another app. */
+  onCommand: () => void = () => {};
   private down = new Set<string>();
-  private tapped = 0;
+  /** Keys pressed since the last frame looked. */
+  private fresh = new Set<string>();
+  private taps = 0;
 
   constructor() {
     addEventListener('keydown', (e) => {
       if (e.repeat) return;
+      // The Mac never says when a key is let go while Cmd is held, so forget them all, and leave Cmd's own combinations alone.
+      if (e.key === 'Meta') { this.release(); this.onCommand(); return; }
+      if (e.metaKey) return;
       this.onKey(e.code);
       if (!this.active) return;
       if (['Space', 'Tab', 'F3'].includes(e.code) || e.code.startsWith('Arrow')) e.preventDefault();
-      this.down.add(e.code);
-      if (e.code === 'Space') this.tapped |= BTN.JUMP;
-      if (e.code === 'KeyF') this.tapped |= BTN.USE;
-      if (e.code === 'KeyE') this.tapped |= BTN.EAT;
+      this.down.add(e.code); this.fresh.add(e.code);
+      if (e.code === 'Space') this.taps |= BTN.JUMP;
+      if (e.code === 'KeyF') this.taps |= BTN.USE;
+      if (e.code === 'KeyE') this.taps |= BTN.EAT;
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
     addEventListener('mousedown', (e) => {
       if (e.button !== 0 || !this.active || !(document.pointerLockElement || this.free)) return;
       this.firing = this.clicked = true;
-      this.tapped |= BTN.FIRE;
+      this.taps |= BTN.FIRE;
     });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.firing = false; });
     addEventListener('blur', () => this.release());
@@ -46,7 +53,11 @@ export class Controls {
   }
   /** Is this key being held? */
   holding(code: string): boolean { return this.active && this.down.has(code); }
-  release(): void { this.down.clear(); this.tapped = 0; this.firing = false; }
+  /** Was this key pressed since the last frame? */
+  tapped(code: string): boolean { return this.active && this.fresh.has(code); }
+  /** The frame has seen every press. */
+  seen(): void { this.clicked = false; this.fresh.clear(); }
+  release(): void { this.down.clear(); this.taps = 0; this.firing = false; }
   private axis(neg: string, pos: string, neg2: string, pos2: string): number {
     const d = this.down;
     return (d.has(pos) || d.has(pos2) ? 1 : 0) - (d.has(neg) || d.has(neg2) ? 1 : 0);
@@ -58,7 +69,7 @@ export class Controls {
     const full = Math.PI * 2;
     i.yaw = ((this.yaw % full) + full) % full;
     i.pitch = this.pitch;
-    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND : 0) | (this.down.has('KeyE') ? BTN.EAT : 0) | (this.firing ? BTN.FIRE : 0) | this.tapped : 0;
-    this.tapped = 0;
+    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND : 0) | (this.down.has('KeyE') ? BTN.EAT : 0) | (this.firing ? BTN.FIRE : 0) | this.taps : 0;
+    this.taps = 0;
   };
 }

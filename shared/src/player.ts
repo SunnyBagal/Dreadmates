@@ -2,7 +2,7 @@ import { BTN, FRAME, GRAVITY, approach, clamp } from './constants.ts';
 import { STATION, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth, mastLadder, overOpening, railTop, solidTop, stationById, type Ladder, type ShipDef, type Station } from './ship.ts';
 import { islandAt, landFloor, groundHeight } from './islands.ts';
 import { ROCKS } from './sailing.ts';
-import { rangeOf, traverseOf } from './combat.ts';
+import { layOf, traverseOf } from './combat.ts';
 
 export interface PlayerState {
   frame: number;
@@ -79,7 +79,7 @@ function stepStation(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number): vo
     p.ctl2 = clamp(p.ctl2 - i.mx * TRIM_RATE * dt, -1, 1);
   } else if (d.cannons[s.id - STATION.CANNON]) {
     p.ctl = traverseOf(d.cannons[s.id - STATION.CANNON], i.yaw);
-    p.ctl2 = rangeOf(i.pitch);
+    p.ctl2 = layOf(d.cannons[s.id - STATION.CANNON], i.pitch);
   } else if (s.id === STATION.CAPSTAN) {
     p.ctl = clamp(p.ctl - (i.mz > 0 ? HAUL_RATE : i.mz < 0 ? -DROP_RATE : 0) * dt, 0, 1);
   }

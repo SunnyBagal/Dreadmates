@@ -48,10 +48,23 @@ const SHOTS = {
   tcabin: { storm: 0, wait: 1500, third: true, place: [0, -0.45, -3.4], yaw: 3.14, pitch: -0.15 },
   tstairs: { storm: 0, wait: 1500, third: true, place: [0, 0.6, 2.6], yaw: 3.14, pitch: -0.2 },
   tdoor: { storm: 0, wait: 1500, third: true, place: [0, -0.45, -2], yaw: 1.2, pitch: 0 },
+  aim: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: 0.06, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  aimfar: { storm: 1, wait: 2600, station: 12, yaw: 1.2, pitch: 0.17, foe: { far: 90, bearing: 1.2, heading: 0 }, test: { holdFire: true } },
+  gunout: { storm: 0, wait: 1500, station: 12, yaw: 2.1, pitch: 0.2, cam: ship([-0.4, 3.6, -1.2], [2.3, 2, 1]) },
+  bogun: { storm: 0, sail: 1, wait: 5500, station: 1, yaw: 0.6, pitch: -0.2, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  bogunside: { storm: 0, sail: 1, wait: 5500, station: 1, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true }, cam: ship([-1.2, 3.5, 1.6], [1.4, 2.2, -1.4]) },
+  holes: { storm: 0, wait: 1500, test: { breach: 4, flood: 0.12 }, cam: ship([0.1, 1.05, 1.1], [-0.1, 0.2, -3.4]) },
+  drowned: { storm: 0, wait: 1500, test: { breach: 4, flood: 0.62 }, cam: ship([0.1, 1.2, 1.1], [-0.1, 0.1, -3.4]) },
+  hook: { storm: 0, wait: 1500, place: [0.9, 1.5, 2.2], yaw: 3.6, pitch: -0.15, test: { flood: 0.5 } },
+  pail: { storm: 0, wait: 1500, place: [1.2, 1.5, 1.4], yaw: 1.57, pitch: -0.1, test: { flood: 0.5, bucket: 2 } },
+  pour: { storm: 0, wait: 1500, place: [1.2, 1.5, 1.4], yaw: 1.57, pitch: -0.1, test: { flood: 0.5, bucket: 2 }, click: 170 },
+  pailthird: { storm: 0, wait: 1500, third: true, place: [0.9, 1.5, 2.2], yaw: 2.6, pitch: -0.15, test: { flood: 0.5, bucket: 2 } },
   gun: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: -0.12, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
   gunfire: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: -0.12, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true }, click: 120 },
   hits: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: -0.17, foe: { far: 38, bearing: 1.55, heading: 0 }, test: { holdFire: true }, click: 1150 },
   gunfar: { storm: 0, wait: 2600, station: 12, yaw: 1.1, pitch: 0.4, foe: { far: 130, bearing: 1.1, heading: 0 }, test: { holdFire: true } },
+  // No ship carries a mortar yet, so this lends her one, on our screen only.
+  mortar: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: -0.25, foe: { far: 60, bearing: 1.5, heading: 0 }, test: { holdFire: true }, mortar: true },
   bo: { storm: 0, wait: 2500, cam: ship([1.9, 4.6, -3.2], [0, 3.1, -5.9]) },
   gunthird: { storm: 0, wait: 2600, station: 12, yaw: 1.6, pitch: -0.05, third: true, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true }, click: 60 },
   volley: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: 0.05, foe: { far: 40, bearing: 1.5, heading: 0 }, test: { holdFire: true }, click: 120, cam: ship([8, 3.4, 3], [3, 1.6, -2]) },
@@ -64,6 +77,14 @@ const SHOTS = {
   down: { storm: 0, wait: 700, test: { hurt: 100 }, third: true },
   swim: { storm: 0, wait: 2500, swim: true },
   pause: { storm: 0, wait: 1500, pause: true },
+  // Everything the interface can show at once, over bright sky.
+  hud: { storm: 0, wait: 2500, yaw: 2.2, pitch: 0.15, place: [0, 2.2, 1], foe: { far: 45, bearing: 1.5, heading: 0 }, test: { hurt: 40, breach: 1, flood: 0.2, holdFire: true }, hud: [2, 1, 2, 0.6] },
+  hudsmall: { storm: 0, wait: 2500, size: [1280, 720], yaw: 2.2, pitch: 0.15, place: [0, 2.2, 1], hud: [3, 1, 1, 0] },
+  hudbig: { storm: 0, wait: 2500, size: [2560, 1440], yaw: 2.2, pitch: 0.15, place: [0, 2.2, 1], hud: [1, 0, 0, 0] },
+  hudstorm: { storm: 1, wait: 2500, yaw: 0.6, pitch: 0.05, place: [0, 2.2, 1], hud: [2, 2, 2, 0] },
+  menusmall: { at: 'home', storm: 0, wait: 1500, menu: true, size: [1280, 720] },
+  menubig: { at: 'home', storm: 0, wait: 1500, menu: true, size: [2560, 1440] },
+  pausesmall: { storm: 0, wait: 1500, pause: true, size: [960, 540] },
   brigside: { level: 2, storm: 0, sail: 1, wait: 5000, cam: ship([-24, 5, 14], [0, 5, 0]) },
   brigstern: { level: 2, storm: 0, sail: 1, wait: 5000, cam: ship([13, 7, -30], [0, 5, 4]) },
   brigdeck: { level: 2, storm: 0, wait: 2000, cam: ship([-1.6, 6.2, -10.4], [0.4, 3.2, 6]) },
@@ -114,7 +135,7 @@ async function one(name) {
   const s = SHOTS[name];
   const pages = [];
   const open = async (q) => {
-    const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+    const ctx = await browser.newContext({ viewport: { width: s.size?.[0] ?? 1600, height: s.size?.[1] ?? 900 } });
     const p = await ctx.newPage();
     p.on('console', (m) => { if (['error', 'warning'].includes(m.type())) bad.push(`${name}: ${m.text().slice(0, 600)}`); });
     p.on('pageerror', (e) => bad.push(`${name}: ${e.message}`));
@@ -130,6 +151,7 @@ async function one(name) {
   for (let i = 0; i < (s.crew ?? 0); i++) await open(`room=${room}`);
   if (name !== 'menu') await p.evaluate((at) => window.__dm.net().room.send('test', { at }), berth ? [berth.x, berth.z, berth.heading] : [0, 0, 0]);
   if (name !== 'menu' && !s.menu) await p.evaluate(() => { window.__dm.board(); window.__dm.stats.toggle(); });
+  if (s.mortar) await p.evaluate(() => { for (const c of window.__dm.def().cannons) c.kind = 'mortar'; });
   if (s.sail !== undefined || s.station) await p.evaluate(([sail, station]) => window.__dm.net().room.send('test', { sail, anchor: 0, trim: 0.25, speed: sail ? 7 : 0, station, pace: 1 }), [s.sail ?? 0, s.station ?? 0]);
   if (s.place) await p.evaluate(([place, yaw, pitch]) => { const d = window.__dm; d.net().room.send('test', { place }); d.controls.yaw = yaw; d.controls.pitch = pitch; }, [s.place, s.yaw, s.pitch]);
   if (s.swim) await p.evaluate(() => window.__dm.net().room.send('test', { swim: true }));
@@ -144,6 +166,7 @@ async function one(name) {
     const to = s.ashore === 'shop' ? COUNTER_AT : digSite(0), a = s.ashore === 'shop' ? TRADER_AT.yaw : Math.atan2(to.x - isle.x, to.z - isle.z);
     await p.evaluate(([land, yaw, pitch, held]) => { const d = window.__dm; d.net().room.send('test', held ? { land } : { land, site: 0 }); setTimeout(() => { d.controls.yaw = yaw; d.controls.pitch = pitch; }, 900); }, [[to.x + Math.sin(a) * s.back, to.z + Math.cos(a) * s.back], a + Math.PI, s.pitch ?? 0, !!s.test?.hands]);
   }
+  if (s.hud) await p.evaluate((h) => { const d = window.__dm; d.hud.arms(...h); d.hud.monster('Something stirs, 60 m', 60, 20); }, s.hud);
   if (s.cam) await p.evaluate((c) => window.__dm.cam(c), { ship: false, ...s.cam });
   await p.waitForTimeout(s.wait ?? 1000);
   if (s.click) { await p.mouse.move(800, 450); await p.mouse.down(); await p.waitForTimeout(s.click); await p.mouse.up(); }

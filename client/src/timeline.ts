@@ -2,7 +2,9 @@ import { MAX_CREW, clamp, wrapAngle } from '@dreadmates/shared';
 
 /** Fields per snapshot. The ship and all crew are kept in one flat array, reused forever. */
 export const S = { t: 0, storm: 1, x: 2, z: 3, heading: 4, speed: 5, flood: 6, wheel: 7, sail: 8, trim: 9, anchor: 10, pace: 11,
-  foe: 12, fx: 13, fz: 14, fheading: 15, fspeed: 16, fflood: 17, fwheel: 18, fsail: 19, ftrim: 20, crew: 21 } as const;
+  foe: 12, fx: 13, fz: 14, fheading: 15, fspeed: 16, fflood: 17, fwheel: 18, fsail: 19, ftrim: 20,
+  /** Bo: where he stands, what he has his hands on, and where he points his gun. */
+  bx: 21, by: 22, bz: 23, byaw: 24, bstation: 25, bctl: 26, bctl2: 27, crew: 28 } as const;
 export const C = { on: 0, frame: 1, x: 2, y: 3, z: 4, yaw: 5, pitch: 6, station: 7, ctl: 8, ctl2: 9, grounded: 10, vx: 11, vz: 12, load: 13, size: 14 } as const;
 export const SNAPSHOT_SIZE = S.crew + MAX_CREW * C.size;
 const RING = 32;
@@ -77,8 +79,10 @@ export class Timeline {
     for (let i = 0; i < S.crew; i++) o[i] = a[i] + (b[i] - a[i]) * k;
     o[S.heading] = a[S.heading] + wrapAngle(b[S.heading] - a[S.heading]) * k;
     // The enemy comes and goes: never blend across that.
-    if (a[S.foe] !== b[S.foe] || Math.hypot(b[S.fx] - a[S.fx], b[S.fz] - a[S.fz]) > 20) for (let i: number = S.foe; i < S.crew; i++) o[i] = b[i];
+    if (a[S.foe] !== b[S.foe] || Math.hypot(b[S.fx] - a[S.fx], b[S.fz] - a[S.fz]) > 20) for (let i: number = S.foe; i < S.bx; i++) o[i] = b[i];
     else o[S.fheading] = a[S.fheading] + wrapAngle(b[S.fheading] - a[S.fheading]) * k;
+    o[S.byaw] = a[S.byaw] + wrapAngle(b[S.byaw] - a[S.byaw]) * k;
+    o[S.bstation] = (k < 0.5 ? a : b)[S.bstation];
     // Nor from a sunk ship to a new one.
     if (b[S.flood] < a[S.flood] - 0.5) o[S.flood] = b[S.flood];
     for (let p = 0; p < MAX_CREW; p++) {
