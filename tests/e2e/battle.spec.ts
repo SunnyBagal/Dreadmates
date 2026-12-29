@@ -79,6 +79,66 @@ test('a holed ship floods until the crew patch her, then pumps dry', async ({ br
   expect(faults).toEqual([]);
 });
 
+test('Bo leaves the wheel to whoever takes it, works the gun that bears, and comes back, at 150 ms', async ({ browser }) => {
+  const faults: string[] = [];
+  const p = await open(browser, 'seed=5&port=2569', faults);
+  await outToSea(p);
+  const bo = () => p.evaluate(() => { const n = window.__dm.net().timeline.now; return { x: n[21], z: n[23], station: n[25] }; });
+  expect((await bo()).station).toBe(1);
+  await send(p, { anchor: 0, sail: 1, speed: 5, trim: 0.25, holdFire: true, place: [0, 2.3, -5.9], foe: { far: 40, bearing: 1.5, heading: 0 } }); await face(p, 0);
+  await expect(p.locator('#prompt')).toContainText('Take the wheel');
+  await p.keyboard.press('f');
+  await expect.poll(async () => (await bo()).station, { timeout: 9000 }).toBeGreaterThanOrEqual(10);
+  expect((await bo()).x).toBeGreaterThan(0);
+  await expect(p.locator('#bo')).toHaveText('at the guns');
+  // He fires, and he hits.
+  await expect(p.locator('#foe-line')).toContainText('% flooded', { timeout: 14000 });
+  // She turns up on the other side, and so does he.
+  await send(p, { foe: { far: 40, bearing: -1.5, heading: 0 } });
+  await expect.poll(async () => { const b = await bo(); return b.station >= 10 && b.x < 0; }, { timeout: 9000 }).toBe(true);
+  // Let go of the wheel and he takes it back.
+  await p.keyboard.press('f');
+  await expect.poll(async () => (await self(p)).station).toBe(0);
+  await expect.poll(async () => (await bo()).station, { timeout: 9000 }).toBe(1);
+  expect(faults).toEqual([]);
+});
+
+test('a flooded ship is emptied with three throws of the bucket, at 150 ms', async ({ browser }) => {
+  const faults: string[] = [];
+  const p = await open(browser, 'seed=5&port=2569', faults);
+  await outToSea(p);
+  const load = async () => (await self(p)).load;
+  await send(p, { flood: 0.95, place: [0.3, 1.5, 1.25] }); await face(p, Math.PI);
+  await expect(p.locator('#alarm')).toContainText('The bucket hangs on the mast');
+  await expect(p.locator('#prompt')).toContainText('Take the bucket');
+  // The pumps do nothing about this much.
+  await expect.poll(() => flood(p)).toBeCloseTo(0.95, 4);
+  const before = await flood(p);
+  await p.waitForTimeout(1200);
+  expect(await flood(p)).toBeCloseTo(before, 3);
+  await p.keyboard.press('f');
+  await expect.poll(load).toBe(6);
+  for (let i = 0; i < 3; i++) {
+    const wet = await flood(p);
+    await send(p, { place: [0.9, -0.45, 0] });
+    // The last bucketful is taken while the pumps are already finishing off.
+    await expect(p.locator('#prompt')).toHaveText(/^F\s*Fill the bucket$/);
+    await p.keyboard.press('f');
+    await expect.poll(load).toBe(7);
+    await send(p, { place: [1.3, 1.5, 2.4] }); await face(p, Math.PI / 2);
+    await expect(p.locator('#prompt')).toContainText('Throw the water over the side');
+    if (i === 1) await p.keyboard.press('f');
+    else await p.evaluate(() => { window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); window.dispatchEvent(new MouseEvent('mouseup', { button: 0 })); });
+    await expect.poll(load).toBe(6);
+    await expect.poll(() => flood(p)).toBeLessThan(Math.max(0.001, wet - 0.3));
+  }
+  await expect(p.locator('#alarm')).toBeHidden();
+  await expect(p.locator('#prompt')).toContainText('Hang the bucket back up');
+  await p.keyboard.press('f');
+  await expect.poll(load).toBe(0);
+  expect(faults).toEqual([]);
+});
+
 test('knocked out and back up, then sunk, swimming, and aboard a new ship', async ({ browser }) => {
   const faults: string[] = [];
   const p = await open(browser, 'seed=5&port=2568', faults);
