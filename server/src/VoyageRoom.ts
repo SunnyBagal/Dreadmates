@@ -1,9 +1,10 @@
 import { Room, type Client } from '@colyseus/core';
 import {
-  BTN, CUTTER, HELM_SAIL, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, approach, clamp,
+  BTN, CUTTER, HELM_SAIL, HP, LEAK, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, approach, clamp,
   hullHalfWidth, isClimbing, ladderInReach, railTop, shipOfLevel, shipPose, shipToWorld, stationInReach, stepPlayer, stepShip, worldToShip,
-  type Pose, type ShipDef, type ShipState, type Vec3,
+  type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
+import { Battle, FOE, freshShip, type Sim } from './battle.ts';
 import { InputSchema, PlayerSchema, ShipSchema, VoyageState } from './schema.ts';
 
 const finite = (v: unknown, lo: number, hi: number, or: number): number =>
@@ -25,14 +26,17 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private sea = new Sea();
   private pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
   /** Full-precision ship. The synced copy is written from it each step. */
-  private sim: ShipState & { turn: number } = { x: 0, z: 0, heading: 0, speed: 0, flood: 0, wheel: 0, sail: 0, trim: 0, anchor: 1, pace: 0, turn: 0 };
+  private sim: Sim = freshShip();
+  private battle!: Battle;
+  /** Seconds left on the floor, by slot. */
+  private downed = new Float32Array(MAX_CREW);
   private stormTarget = 0;
   /** Set by tests to sail on with nobody at the wheel, keeping the wheel where it is. */
   private testPace = 0;
   private v: Vec3 = { x: 0, y: 0, z: 0 };
   private w: Vec3 = { x: 0, y: 0, z: 0 };
 
-  onCreate(options: { t?: number; storm?: number; seed?: number; level?: number } = {}): void {
+  onCreate(options: { t?: number; storm?: number; seed?: number; level?: number; foe?: number } = {}): void {
     // Seed only shifts where in the wind and wave pattern a voyage starts.
     this.state.t = finite(options.t, 0, 1e6, (finite(options.seed, 0, 1e6, Math.random() * 1000) * 7.3) % 3600);
     this.ship = shipOfLevel(finite(options.level, 1, 9, 1));
@@ -40,6 +44,11 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.ship = new ShipSchema();
     this.stormTarget = finite(options.storm, 0, 1, 0);
     this.state.storm = this.stormTarget;
+    this.state.enemy = new ShipSchema();
+    for (let i = 0; i < MAX_CREW; i++) this.state.hp.push(HP.full);
+    this.battle = new Battle(this.state, this.ship, (type, m) => this.broadcast(type, m), (at) => this.blast(at));
+    // Tests call the enemy when they want her.
+    if (process.env.DM_TEST === '1' || options.foe === 0) this.battle.next = Infinity;
     this.syncShip();
     this.onMessage('weather', (_c, v: unknown) => { this.stormTarget = finite(v, 0, 1, this.stormTarget); });
     if (process.env.DM_TEST === '1') this.onMessage('test', (c, m: unknown) => this.testCommand(c, (m ?? {}) as Record<string, unknown>));
@@ -56,6 +65,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     p.yaw = p.pitch = p.ctl = p.ctl2 = p.held = 0;
     p.frame = FRAME.SHIP;
     this.placeOnDeck(p);
+    this.state.hp[slot] = HP.full;
+    this.downed[slot] = 0;
     this.state.players.set(client.sessionId, p);
   }
   onLeave(client: Client): void {
@@ -73,8 +84,14 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     s.trim = finite(m.trim, -1, 1, s.trim);
     s.wheel = finite(m.wheel, -1, 1, s.wheel);
     if (typeof m.storm === 'number') this.state.storm = this.stormTarget = finite(m.storm, 0, 1, 0);
-    const station = finite(m.station, 0, 3, 0);
-    if (station) { p.station = station; p.ctl = station === STATION.HELM ? s.wheel : station === STATION.SAIL ? s.sail : s.anchor; p.ctl2 = station === STATION.HELM ? s.pace : s.trim; }
+    s.flood = finite(m.flood, 0, 2, s.flood);
+    if (typeof m.holdFire === 'boolean') this.battle.holdFire = m.holdFire;
+    if (m.foe) { const f = m.foe as Record<string, unknown>; this.battle.arrive(s, finite(f.far, 20, 600, 210), s.heading + finite(f.bearing, -4, 4, 0)); this.battle.foe.heading = s.heading + finite(f.heading, -4, 4, Math.PI); this.battle.foe.flood = finite(f.flood, 0, 2, 0); }
+    if (m.next !== undefined) this.battle.next = finite(m.next, 0, 1e6, 0);
+    if (m.breach) for (let i = 0; i < finite(m.breach, 0, 8, 1); i++) this.battle.breach(i % 2 ? -1 : 1, -3 + i * 1.4);
+    if (m.hurt) this.hurt(p, finite(m.hurt, 0, 100, 0));
+    const station = finite(m.station, 0, 13, 0);
+    if (station) { p.station = station; p.ctl = station === STATION.HELM ? s.wheel : station === STATION.SAIL ? s.sail : station === STATION.CAPSTAN ? s.anchor : 0; p.ctl2 = station === STATION.HELM ? s.pace : s.trim; }
     if (Array.isArray(m.place)) { this.placeOnDeck(p); p.x = Number(m.place[0]); p.y = Number(m.place[1]); p.z = Number(m.place[2]); }
     if (m.swim) { const w = shipToWorld(this.pose, 9, 0, 0, this.w); p.frame = FRAME.WATER; p.x = w.x; p.y = PLAYER.float; p.z = w.z; p.station = STATION.NONE; }
   }
@@ -101,18 +118,95 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
         const fresh = (input.buttons & ~p.held & BTN.USE) !== 0;
         const was = p.station;
         stepPlayer(this.ship, p, input, dt);
-        if (fresh && was === STATION.NONE) this.use(p);
+        const hole = p.station === STATION.NONE && p.frame === FRAME.SHIP && input.buttons & BTN.USE ? this.holeNear(p) : undefined;
+        if (hole) this.mend(hole, dt);
+        else if (fresh && was === STATION.NONE) this.use(p);
+        const gun = p.station - STATION.CANNON;
+        if (input.buttons & BTN.FIRE && this.ship.cannons[gun]) this.battle.fire(gun, p.ctl, p.ctl2, this.pose, this.sim);
         if (++n >= 4) break;
       }
       this.applyStation(p);
     }
     this.helm(dt);
     stepShip(this.ship, this.sim, st.t, st.storm, dt);
-    this.syncShip();
-
     shipPose(this.ship, this.sim, this.sim.turn, this.sea, this.pose);
+    this.battle.step(this.sim, this.pose, this.sea, dt);
+    // Half-finished repairs work loose once nobody is at them.
+    for (const h of st.holes) if (h.open && h.mend > 0) h.mend = Math.max(0, h.mend - dt * 0.25);
+    this.recover(dt);
+    if (this.sim.flood >= 1) this.goDown();
+    this.syncShip();
     for (const p of st.players.values()) this.changeFrame(p, dt);
   }
+
+  private holeNear(p: PlayerSchema) {
+    let best, near: number = LEAK.reach;
+    for (const h of this.state.holes) {
+      const far = Math.hypot(h.x - p.x, h.z - p.z);
+      if (h.open && far < near && Math.abs(h.y - p.y) < 1.6) { near = far; best = h; }
+    }
+    return best;
+  }
+  private mend(h: { open: boolean; mend: number }, dt: number): void {
+    h.mend += dt * (1 / LEAK.mend + 0.25);
+    if (h.mend < 1) return;
+    h.open = false; h.mend = 0;
+    if (this.battle.openHoles === 0) this.broadcast('news', 'tight');
+  }
+
+  /** A ball has come aboard. Anyone close to it is hurt and thrown. */
+  private blast(at: Vec3): void {
+    for (const p of this.state.players.values()) {
+      if (p.frame !== FRAME.SHIP) continue;
+      const dx = p.x - at.x, dz = p.z - at.z, far = Math.hypot(dx, p.y + 0.9 - at.y, dz);
+      if (far > HP.radius) continue;
+      if (p.station === STATION.NONE) { const k = 5 / Math.max(0.5, Math.hypot(dx, dz)); p.vx += dx * k; p.vz += dz * k; p.vy = 3; p.grounded = false; }
+      this.hurt(p, HP.blast);
+    }
+  }
+  private hurt(p: PlayerSchema, by: number): void {
+    const hp = this.state.hp, s = p.slot;
+    if (hp[s] <= 0) return;
+    hp[s] = Math.max(0, hp[s] - by);
+    if (hp[s] > 0) return;
+    this.downed[s] = HP.down;
+    if (p.frame === FRAME.SHIP) { p.station = STATION.DOWN; p.vx = p.vz = 0; }
+  }
+  /** Knocked out for a few seconds, then back on deck and fit to fight. */
+  private recover(dt: number): void {
+    for (const p of this.state.players.values()) {
+      if (this.state.hp[p.slot] > 0) continue;
+      if (p.frame === FRAME.SHIP) p.station = STATION.DOWN;
+      if ((this.downed[p.slot] -= dt) > 0) continue;
+      this.state.hp[p.slot] = HP.full;
+      this.placeOnDeck(p);
+    }
+  }
+  /** The ship is lost. The crew are left swimming, and when she is gone a new one is waiting. */
+  private goDown(): void {
+    const s = this.sim;
+    if (!this.lost) { this.lost = true; this.broadcast('news', 'sunk'); }
+    s.pace = 0; s.sail = Math.max(0, s.sail - 0.005);
+    for (const p of this.state.players.values()) {
+      if (p.frame !== FRAME.SHIP) continue;
+      const w = shipToWorld(this.pose, p.x, p.y, p.z, this.w), y = w.y - this.sea.height(w.x, w.z);
+      if (y > (s.flood > 1.6 ? 99 : -0.5)) continue;
+      p.station = STATION.NONE;
+      p.frame = FRAME.WATER;
+      p.x = w.x; p.y = Math.max(y, -3); p.z = w.z;
+      p.vx = p.vy = p.vz = 0; p.grounded = false;
+    }
+    if (s.flood < 2) return;
+    this.lost = false;
+    const { x, z, heading } = s;
+    Object.assign(s, freshShip(), { x, z, heading, anchor: 0 });
+    this.battle.patchAll();
+    if (this.state.foe !== FOE.NONE) this.battle.gone(50);
+    shipPose(this.ship, s, 0, this.sea, this.pose);
+    for (const p of this.state.players.values()) { this.placeOnDeck(p); this.state.hp[p.slot] = HP.full; }
+    this.broadcast('news', 'new-ship');
+  }
+  private lost = false;
 
   private use(p: PlayerSchema): void {
     if (p.frame === FRAME.WATER) {
@@ -184,6 +278,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       p.grounded = false;
       return;
     }
+    if (this.sim.flood >= 1) return;
     // Keep swimmers out of the hull, pushing them to the nearer side.
     const l = this.toShip(p);
     const w = hullHalfWidth(d, l.z) + PLAYER.radius + 0.1;
@@ -195,7 +290,10 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   }
 
   private syncShip(): void {
-    const a = this.state.ship, b = this.sim;
+    this.copy(this.state.ship, this.sim);
+    if (this.state.foe) this.copy(this.state.enemy, this.battle.foe);
+  }
+  private copy(a: ShipSchema, b: Sim): void {
     a.x = b.x; a.z = b.z; a.heading = b.heading; a.speed = b.speed; a.flood = b.flood;
     a.wheel = b.wheel; a.sail = b.sail; a.trim = b.trim; a.anchor = b.anchor; a.pace = b.pace;
   }

@@ -19,6 +19,15 @@ export const ShipSchema = schema({
 }, 'Ship');
 export type ShipSchema = SchemaType<typeof ShipSchema>;
 
+/** Damage below deck. The slots are fixed; only `open` ones leak. */
+export const HoleSchema = schema({
+  x: t.float32(), y: t.float32(), z: t.float32(),
+  open: t.boolean(),
+  /** How far along the repair is, 0 to 1. */
+  mend: t.float32(),
+}, 'Hole');
+export type HoleSchema = SchemaType<typeof HoleSchema>;
+
 export const VoyageState = schema({
   /** Simulated seconds. Waves, ship and crew are all drawn against this one clock. */
   t: t.float64(),
@@ -26,6 +35,12 @@ export const VoyageState = schema({
   /** Which ship this crew sails. Fixed for the voyage. */
   level: t.uint8(),
   ship: ShipSchema,
+  /** 0 no enemy, 1 sailing, 2 going down. */
+  foe: t.uint8(),
+  enemy: ShipSchema,
+  holes: t.array(HoleSchema),
+  /** Health by crew slot. Kept off the player so that being hurt never disturbs prediction. */
+  hp: t.array('uint8'),
   players: t.map(PlayerSchema),
 }, 'Voyage');
 export type VoyageState = SchemaType<typeof VoyageState>;
@@ -33,7 +48,7 @@ export type VoyageState = SchemaType<typeof VoyageState>;
 export const InputSchema = schema({
   mx: t.int8(), mz: t.int8(),
   yaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }),
-  pitch: t.quantized({ min: -1.6, max: 1.6, bits: 8 }),
+  pitch: t.quantized({ min: -1.6, max: 1.6, bits: 16 }),
   buttons: t.uint8(),
 }, 'Input');
 export type InputSchema = SchemaType<typeof InputSchema>;
