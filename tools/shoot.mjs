@@ -1,6 +1,7 @@
 // Takes screenshots of a running dev game: node tools/shoot.mjs [shot ...]
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { ISLANDS, SHIPS, TRADER_AT, berthOf, digSite } from '../shared/src/index.ts';
 const OUT = new URL('../.shots/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 const ship = (from, to) => ({ ship: true, from: { x: from[0], y: from[1], z: from[2] }, to: { x: to[0], y: to[1], z: to[2] } });
@@ -62,6 +63,27 @@ const SHOTS = {
   brigstern: { level: 2, storm: 0, sail: 1, wait: 5000, cam: ship([13, 7, -30], [0, 5, 4]) },
   brigdeck: { level: 2, storm: 0, wait: 2000, cam: ship([-1.6, 6.2, -10.4], [0.4, 3.2, 6]) },
   brighold: { level: 2, storm: 0, wait: 2000, cam: ship([0.1, 1.6, 2.9], [-0.1, 0.8, -5]) },
+  // The voyage. Everything above happens out at sea; these say where the ship lies.
+  home: { at: 'home', storm: 0, wait: 2500 },
+  homewide: { at: 'home', storm: 0, wait: 2500, cam: { from: { x: -130, y: 22, z: -330 }, to: { x: -60, y: 5, z: -400 } } },
+  title: { at: 'home', storm: 0, wait: 2500, menu: true },
+  pier: { at: 'home', storm: 0, wait: 2500, cam: ship([-13, 5, -13], [2, 2, 2]) },
+  treasure: { at: 'treasure', storm: 0, wait: 2500, cam: { from: { x: -365, y: 16, z: -95 }, to: { x: -440, y: 4, z: -160 } } },
+  treasurefar: { at: 'treasure', storm: 0, wait: 2500, cam: { from: { x: -250, y: 7, z: 40 }, to: { x: -440, y: 6, z: -160 } } },
+  trader: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: -490, y: 14, z: -615 }, to: { x: -560, y: 4, z: -680 } } },
+  traderfar: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: -400, y: 8, z: -500 }, to: { x: -560, y: 6, z: -680 } } },
+  ashore: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 7 },
+  mark: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 1.8, pitch: -0.5 },
+  dig: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 1.2, pitch: -0.5, key: 'KeyF', hold: 2600 },
+  digthird: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 1.2, pitch: -0.2, key: 'KeyF', hold: 2600, third: true },
+  carry: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 4, pitch: -0.1, test: { hands: 1 } },
+  carrythird: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 4, pitch: -0.15, test: { hands: 1 }, third: true },
+  shop: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 3, pitch: -0.05, test: { hands: 1 } },
+  sold: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 2, pitch: -0.05, test: { hands: 1 }, key: 'KeyF', hold: 700 },
+  eat: { at: 'home', storm: 0, wait: 2500, test: { hurt: 50 }, key: 'KeyE', hold: 700 },
+  flotsam: { storm: 0, wait: 3000, swim: true, afloat: [[2, 9, 2], [3, 8, 5], [2, 11, 6]], cam: ship([4, 3, 0], [9, 0, 4]) },
+  chestdeck: { storm: 0, wait: 3000, place: [0, 2.2, 1], pitch: -0.3, test: { hands: 1 }, third: true },
+  brighome: { level: 2, at: 'home', storm: 0, wait: 2500, cam: ship([-24, 9, -24], [2, 3, 2]) },
   brigcannon: { level: 2, storm: 0, wait: 1500, cam: ship([0.2, 4.4, -0.6], [2.9, 2.8, 2.6]) },
 };
 const want = process.argv.slice(2);
@@ -82,10 +104,12 @@ async function one(name) {
     pages.push(p);
     return p;
   };
+  const isle = ISLANDS[['home', 'treasure', 'trader'].indexOf(s.at)], berth = isle && berthOf(isle, SHIPS[(s.level ?? 1) - 1].beam);
   const p = await open(`seed=7&storm=${s.storm}&ship=${s.level ?? 1}`);
   const room = new URL(p.url()).searchParams.get('room');
   for (let i = 0; i < (s.crew ?? 0); i++) await open(`room=${room}`);
-  if (name !== 'menu') await p.evaluate(() => { window.__dm.board(); window.__dm.stats.toggle(); });
+  if (name !== 'menu') await p.evaluate((at) => window.__dm.net().room.send('test', { at }), berth ? [berth.x, berth.z, berth.heading] : [0, 0, 0]);
+  if (name !== 'menu' && !s.menu) await p.evaluate(() => { window.__dm.board(); window.__dm.stats.toggle(); });
   if (s.sail !== undefined || s.station) await p.evaluate(([sail, station]) => window.__dm.net().room.send('test', { sail, anchor: 0, trim: 0.25, speed: sail ? 7 : 0, station, pace: 1 }), [s.sail ?? 0, s.station ?? 0]);
   if (s.place) await p.evaluate(([place, yaw, pitch]) => { const d = window.__dm; d.net().room.send('test', { place }); d.controls.yaw = yaw; d.controls.pitch = pitch; }, [s.place, s.yaw, s.pitch]);
   if (s.swim) await p.evaluate(() => window.__dm.net().room.send('test', { swim: true }));
@@ -93,9 +117,16 @@ async function one(name) {
   if (s.third && s.yaw === undefined) await p.evaluate(() => { window.__dm.controls.yaw = 0.35; window.__dm.controls.pitch = -0.12; });
   else if (s.yaw !== undefined) await p.evaluate(([y, q]) => { window.__dm.controls.yaw = y; window.__dm.controls.pitch = q; }, [s.yaw, s.pitch]);
   if (s.foe || s.test) await p.evaluate((m) => window.__dm.net().room.send('test', m), { ...s.test, ...(s.foe ? { foe: s.foe } : {}) });
-  if (s.cam) await p.evaluate((c) => window.__dm.cam(c), s.cam);
+  for (const f of s.afloat ?? []) await p.evaluate((f) => window.__dm.net().room.send('test', { afloat: f }), f);
+  if (s.ashore) {
+    // Stand a few steps seaward of the place, facing it.
+    const to = s.ashore === 'shop' ? TRADER_AT : digSite(0), a = s.ashore === 'shop' ? TRADER_AT.yaw : Math.atan2(to.x - isle.x, to.z - isle.z);
+    await p.evaluate(([land, yaw, pitch, held]) => { const d = window.__dm; d.net().room.send('test', held ? { land } : { land, site: 0 }); setTimeout(() => { d.controls.yaw = yaw; d.controls.pitch = pitch; }, 900); }, [[to.x + Math.sin(a) * s.back, to.z + Math.cos(a) * s.back], a + Math.PI, s.pitch ?? 0, !!s.test?.hands]);
+  }
+  if (s.cam) await p.evaluate((c) => window.__dm.cam(c), { ship: false, ...s.cam });
   await p.waitForTimeout(s.wait ?? 1000);
   if (s.click) { await p.mouse.move(800, 450); await p.mouse.down(); await p.waitForTimeout(s.click); await p.mouse.up(); }
+  if (s.key) { await p.keyboard.down(s.key); await p.waitForTimeout(s.hold); }
   if (s.pause) await p.evaluate(() => window.__dm.pause());
   await p.screenshot({ path: `${OUT}${name}.png` });
   const info = await p.evaluate(() => { const d = window.__dm; return `calls ${d.stats.calls} tris ${d.stats.triangles} load ${Math.round(d.loadMs())} ms speed ${d.net().timeline.now[5].toFixed(1)} err ${d.renderer.getContext().getError()}`; });
