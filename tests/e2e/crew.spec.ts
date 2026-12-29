@@ -62,7 +62,7 @@ test('one friend alone can sail from the wheel: W goes, A steers, S brakes and r
   await expect(p.locator('#wind-to')).toHaveText(/^wind to [NESW]{1,2}$/);
   // Look a quarter turn right from north and the card shows east at the top.
   await face(p, -Math.PI / 2 - await p.evaluate(() => window.__dm.pose.heading));
-  await expect.poll(() => p.locator('#card').getAttribute('transform')).toMatch(/rotate\(-(8|9)\d\)/);
+  await expect.poll(() => p.locator('#card').getAttribute('transform')).toMatch(/rotate\(-(8|9)\d\.\d\)/);
   expect(faults).toEqual([]);
 });
 

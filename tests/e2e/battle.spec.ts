@@ -33,11 +33,15 @@ test('man a cannon and sink a raider with 150 ms of delay, while a mate watches'
     const d = window.__dm, f = d.fight(), turn = (v: number) => Math.atan2(Math.sin(v), Math.cos(v));
     window.dispatchEvent(new MouseEvent('mousedown', { button: 0 }));
     setInterval(() => {
-      // Aim where she will be, as a gunner has to.
-      const T = d.net().timeline.now, time = Math.hypot(f.pose.x - d.pose.x, f.pose.z - d.pose.z) / 46 + 0.3;
-      const dx = f.pose.x - d.pose.x + (Math.sin(T[15]) * T[16] - Math.sin(T[4]) * T[5]) * time, dz = f.pose.z - d.pose.z + (Math.cos(T[15]) * T[16] - Math.cos(T[4]) * T[5]) * time;
+      // Put the ring where she will be when the ball comes down, as a gunner has to.
+      const T = d.net().timeline.now;
+      let dx = 0, dz = 0, time = 1.8;
+      for (let k = 0; k < 3; k++) {
+        dx = f.pose.x - d.pose.x + Math.sin(T[15]) * T[16] * time; dz = f.pose.z - d.pose.z + Math.cos(T[15]) * T[16] * time;
+        time = Math.sqrt(2 * Math.hypot(dx, dz) * 0.627 / 20) + 0.3;
+      }
       d.controls.yaw = turn(Math.atan2(dx, dz) - d.pose.heading);
-      d.controls.pitch = 0.5 * Math.asin(Math.min(1, 12 * Math.hypot(dx, dz) / 46 ** 2)) - 0.1;
+      d.controls.pitch = -0.5 + 1.1 * Math.pow(Math.max(0, Math.hypot(dx, dz) - 2.4 - 14) / 156, 1 / 1.5);
     }, 50);
   });
   await expect(b.locator('#foe-line')).toContainText('sinking', { timeout: 32000 });
@@ -93,5 +97,25 @@ test('knocked out and back up, then sunk, swimming, and aboard a new ship', asyn
   expect(await flood(p)).toBe(0);
   expect((await self(p)).y).toBeGreaterThan(1.4);
   await expect(p.locator('#water')).toBeHidden();
+  expect(faults).toEqual([]);
+});
+
+test('Bo hauls the anchor and sails where you look, stops when told, and hands over the wheel', async ({ browser }) => {
+  const faults: string[] = [];
+  const p = await open(browser, 'seed=5&port=2568', faults);
+  const now = () => p.evaluate(() => { const n = window.__dm.net().timeline.now; return { heading: n[4], speed: n[5], anchor: n[10] }; });
+  await expect(p.locator('#bo')).toHaveText('waiting for orders');
+  await face(p, -0.6);
+  await p.keyboard.press('t');
+  await expect(p.locator('#bo')).toContainText('sailing');
+  await expect.poll(async () => (await now()).speed, { timeout: 15000 }).toBeGreaterThan(4);
+  await expect.poll(async () => Math.abs((await now()).heading + 0.6), { timeout: 12000 }).toBeLessThan(0.06);
+  await p.keyboard.down('t'); await p.waitForTimeout(700); await p.keyboard.up('t');
+  await expect(p.locator('#bo')).toHaveText('waiting for orders', { timeout: 12000 });
+  expect(Math.abs((await now()).speed)).toBeLessThan(0.5);
+  await send(p, { place: [0, 2.3, -5.9] }); await face(p, 0);
+  await expect(p.locator('#prompt')).toContainText('Take the wheel');
+  await p.keyboard.press('f');
+  await expect(p.locator('#bo')).toHaveText('you have the wheel');
   expect(faults).toEqual([]);
 });
