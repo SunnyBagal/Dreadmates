@@ -13,7 +13,7 @@ const FRUIT_AGAIN = 100, AFLOAT = 240, FIND = 45;
 const SUNK = 900;
 /** Metres from the pit at which finds are set down. */
 const ASIDE = 1.1;
-const sinks = (kind: number): boolean => kind === LOOT.CHEST || kind === LOOT.COFFER;
+const sinks = (kind: number): boolean => kind === LOOT.CHEST || kind === LOOT.COFFER || kind === LOOT.HOARD;
 /** The pit comes first, with the chest on top, then the fruit, then everything else. */
 const FLOTSAM = PIT + BASKETS.length;
 
@@ -93,6 +93,11 @@ export class Haul {
     this.timer[slot] = AFLOAT;
   }
 
+  /** Set something down ashore, in any free slot. Gives the slot, or -1 if there is none. It stays until someone takes it. */
+  lodge(kind: number, x: number, z: number, yaw: number): number {
+    for (let i = FLOTSAM; i < LOOT_SLOTS; i++) if (!this.st.loot[i].kind) { this.lay(this.st.loot[i], kind, FRAME.LAND, x, landFloor(x, z, 9, 9), z, yaw); return i; }
+    return -1;
+  }
   /** A beaten raider's cargo: barrels, something to eat, often a small chest, now and then powder. It bobs up in a ring round her, to be hooked as you sail through. */
   spill(x: number, z: number): void {
     const r = this.random, cargo: number[] = [LOOT.BARREL, LOOT.BARREL, LOOT.BARREL, LOOT.FRUIT];
@@ -161,7 +166,7 @@ export class Haul {
     const f = landFloor(x, z, y);
     if (f > WADE.float) return this.lay(a, a.kind, FRAME.LAND, x, f, z, yaw);
     this.lay(a, a.kind, FRAME.WATER, x, 0, z, yaw);
-    if (sinks(a.kind)) { a.deep = true; this.send('news', a.kind === LOOT.CHEST ? 'chest-sunk' : 'coffer-sunk'); }
+    if (sinks(a.kind)) { a.deep = true; this.send('news', a.kind === LOOT.CHEST ? 'chest-sunk' : a.kind === LOOT.HOARD ? 'hoard-sunk' : 'coffer-sunk'); }
     this.timer[this.st.loot.indexOf(a)] = a.deep ? SUNK : AFLOAT;
   }
 

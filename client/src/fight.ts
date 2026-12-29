@@ -24,6 +24,7 @@ const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const NEWS: Record<string, string> = {
   'foe-sunk': 'She is going down!', sunk: 'The ship is lost. Swim clear!', 'new-ship': 'A new ship, and a fresh start.', tight: 'All patched. The pumps will clear the water.', 'tight-full': 'All patched, but there is too much water for the pumps. Fetch the bucket from the mast!',
   'foe-leaves': 'The raiders turn away. They keep clear of the islands.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
+  'lair-found': 'Widowmaw. The charts say nothing of it, and sailors will not speak of it.', 'lair-quiet': 'The island is quiet. For now.', 'hoard-sunk': 'The hoard has gone to the bottom!',
   'coffer-sunk': 'A small chest has gone to the bottom.', fruit: 'Fruit for the larder.', 'larder-full': 'The larder is full.',
 };
 const POINTS = ['ahead', 'off the left bow', 'to the left', 'off the left quarter', 'astern', 'off the right quarter', 'to the right', 'off the right bow'];

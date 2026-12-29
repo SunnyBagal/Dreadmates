@@ -41,12 +41,15 @@ export const PLAYER = {
 const WHEEL_RATE = 1.9, SPRING_RATE = 2.6, SAIL_RATE = 0.42, TRIM_RATE = 0.7, HAUL_RATE = 0.24, DROP_RATE = 0.9, CLIMB_RATE = 3.3, PEDAL_RATE = 4;
 
 /** What can be in someone's arms, and how much of their speed it leaves them. */
-export const LOAD = { NONE: 0, CHEST: 1, CRATE: 2, /** Goods to sell. */ BARREL: 4, /** Gunpowder: worth a lot, and it goes up. */ POWDER: 5, /** The bailing bucket, empty and full. Never sold. */ BUCKET: 6, BUCKET_FULL: 7, /** A small chest. */ COFFER: 8 } as const;
-const PACE: Record<number, number> = { [LOAD.CHEST]: 0.9, [LOAD.CRATE]: 0.9, [LOAD.BARREL]: 0.9, [LOAD.POWDER]: 0.9, [LOAD.COFFER]: 0.95, [LOAD.BUCKET_FULL]: 0.95 };
+export const LOAD = { NONE: 0, CHEST: 1, CRATE: 2, /** Goods to sell. */ BARREL: 4, /** Gunpowder: worth a lot, and it goes up. */ POWDER: 5, /** The bailing bucket, empty and full. Never sold. */ BUCKET: 6, BUCKET_FULL: 7, /** A small chest. */ COFFER: 8, /** The guarded hoard of the black island. */ HOARD: 9 } as const;
+const PACE: Record<number, number> = { [LOAD.CHEST]: 0.9, [LOAD.CRATE]: 0.9, [LOAD.BARREL]: 0.9, [LOAD.POWDER]: 0.9, [LOAD.COFFER]: 0.95, [LOAD.HOARD]: 0.75, [LOAD.BUCKET_FULL]: 0.95 };
 const ease = (p: PlayerState): number => PACE[p.load] ?? 1;
 
 export const isClimbing = (station: number): boolean => station >= STATION.CLIMB_PORT;
 
+/** The input of somebody knocked out. Field by field: the server's inputs are schema objects, and spreading one loses its fields. */
+const LIMP: PlayerInput = { mx: 0, mz: 0, yaw: 0, pitch: 0, buttons: 0 };
+const limp = (i: PlayerInput): PlayerInput => { LIMP.yaw = i.yaw; LIMP.pitch = i.pitch; return LIMP; };
 /**
  * One fixed step for one player. Depends only on the player's own state and input, and the shape of
  * their ship: never on where the ship is, so the client can replay it and always reach the server's answer.
@@ -58,8 +61,8 @@ export function stepPlayer(d: ShipDef, p: PlayerState, i: PlayerInput, dt: numbe
   p.pitch = i.pitch;
   stepArms(p, i, pressed);
   if (p.frame === FRAME.WATER) return stepSwimmer(p, i, pressed, dt);
-  if (p.frame === FRAME.LAND) return stepLand(p, p.station === STATION.DOWN ? { ...i, mx: 0, mz: 0, buttons: 0 } : i, dt);
-  if (p.station === STATION.DOWN) return stepDeck(d, p, { ...i, mx: 0, mz: 0, buttons: 0 }, dt);
+  if (p.frame === FRAME.LAND) return stepLand(p, p.station === STATION.DOWN ? limp(i) : i, dt);
+  if (p.station === STATION.DOWN) return stepDeck(d, p, limp(i), dt);
   if (p.station === STATION.CLIMB_MAST) {
     if (pressed & (BTN.USE | BTN.JUMP)) p.station = STATION.NONE;
     else return stepMast(d, p, i, dt);

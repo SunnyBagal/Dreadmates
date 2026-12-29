@@ -1,10 +1,13 @@
 // Takes screenshots of a running dev game: node tools/shoot.mjs [shot ...]
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { COUNTER_AT, ISLANDS, SHIPS, TRADER, TRADER_AT, berthOf, digSite } from '../shared/src/index.ts';
+import { ACT, COUNTER_AT, GUARD_POSTS, HOARD_AT, ISLANDS, LAIR, SHIPS, groundHeight, TRADER, TRADER_AT, berthOf, digSite } from '../shared/src/index.ts';
 const OUT = new URL('../.shots/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 const ship = (from, to) => ({ ship: true, from: { x: from[0], y: from[1], z: from[2] }, to: { x: to[0], y: to[1], z: to[2] } });
+// On the black island: a camera `far` metres in front of a guardian, `turn` round it, looking at it, and that guardian held in an act.
+const guard = (i, act, age, far, turn = 0.5, up = 1.7, look = 1.2) => { const g = GUARD_POSTS[i], a = g.yaw + turn, y = groundHeight(g.x, g.z); return { at: 'lair', storm: 0, wait: 2500, pose: act === undefined ? [] : [{ i, act, age }], cam: { from: { x: g.x + Math.sin(a) * far, y: y + up, z: g.z + Math.cos(a) * far }, to: { x: g.x, y: y + look, z: g.z } } }; };
+const lair = (from, to) => ({ at: 'lair', storm: 0, wait: 2500, cam: { from: { x: LAIR.x + from[0], y: from[1], z: LAIR.z + from[2] }, to: { x: LAIR.x + to[0], y: to[1], z: LAIR.z + to[2] } } });
 // Cameras are placed for the cutter. Shots starting with "brig" sail the second ship.
 const SHOTS = {
   menu: { storm: 0 },
@@ -124,6 +127,13 @@ const SHOTS = {
   // Let go of in deep water: gulls, bubbles, and a rope to haul it up.
   sunk: { storm: 0, wait: 3000, swim: true, hands: true, key: 'KeyF', hold: 200, after: 2500, third: true, yaw: 0.6, pitch: -0.25 },
   chestdeck: { storm: 0, wait: 3000, place: [0, 2.2, 1], pitch: -0.3, test: { hands: 1 }, third: true },
+  // The black island and what sleeps there.
+  lairfar: lair([-330, 7, 150], [0, 8, 0]), lairsea: lair([-120, 9, 45], [0, 7, 0]), lairabove: lair([-62, 46, -34], [2, 0, 0]), lairpath: lair([-37, 3.2, 1.5], [0, 4.5, 0]), lairhollow: lair([-7.5, 5.6, 1], [19, 3.2, 0]), lairback: lair([95, 14, -60], [10, 6, 0]),
+  hoard: { at: 'lair', storm: 0, wait: 2500, cam: { from: { x: HOARD_AT.x - 3, y: groundHeight(HOARD_AT.x, HOARD_AT.z) + 1.7, z: HOARD_AT.z + 1.8 }, to: { x: HOARD_AT.x, y: groundHeight(HOARD_AT.x, HOARD_AT.z) + 0.4, z: HOARD_AT.z } } },
+  skullasleep: guard(1, ACT.ASLEEP, 5, 4.5), skullawake: guard(1, ACT.HUNTING, 5, 4.2), skullsnap: guard(1, ACT.SNAP, 0.42, 3.6, 0.3), skullbite: guard(1, ACT.SNAP, 0.66, 3.8, 0.7), skullcoil: guard(1, ACT.POUNCE, 0.6, 4.6, 0.4), skullleap: guard(1, ACT.POUNCE, 0.87, 5, 0.6, 1.2, 1.8), skulldead: guard(1, ACT.DEAD, 3, 4.5),
+  wardenasleep: guard(0, ACT.ASLEEP, 5, 7, 0.5, 2.2), wardenawake: guard(0, ACT.HUNTING, 5, 6, 0.3, 1.7, 2.2), wardensmash: guard(0, ACT.SMASH, 0.85, 6.5, 0.4, 1.7, 2.6), wardenhit: guard(0, ACT.SMASH, 1.3, 6.5, 0.8, 2, 1.6), wardenwind: guard(0, ACT.THROW, 0.8, 6.5, 0.4, 1.7, 2.2), wardenthrow: guard(0, ACT.THROW, 1.32, 11, 1.1, 3, 1.4), wardenside: guard(0, ACT.HUNTING, 5, 6, 1.6, 1.8, 2), wardendead: guard(0, ACT.DEAD, 3, 6.5, 0.5, 2.4),
+  // What it is like to stand there with all of them up.
+  brawl: { at: 'lair', storm: 0, wait: 1200, land: [LAIR.x + 3, LAIR.z], yaw: Math.PI / 2, pitch: -0.05, after2: { guards: 'wake' }, then: 3300 },
   brighome: { level: 2, at: 'home', storm: 0, wait: 2500, cam: ship([-24, 9, -24], [2, 3, 2]) },
   // Weapons, in the hand and in a mate's. `click` is how long after the trigger the picture is taken.
   sword: { storm: 0, wait: 1800, item: 1, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.1 },
@@ -162,7 +172,7 @@ async function one(name) {
     pages.push(p);
     return p;
   };
-  const isle = ISLANDS[['home', 'treasure', 'trader'].indexOf(s.at)], berth = isle && berthOf(isle, SHIPS[(s.level ?? 1) - 1].beam);
+  const isle = ISLANDS[['home', 'treasure', 'trader', 'lair'].indexOf(s.at)], berth = isle && berthOf(isle, SHIPS[(s.level ?? 1) - 1].beam);
   const p = await open(`seed=7&storm=${s.storm}&ship=${s.level ?? 1}`);
   const room = new URL(p.url()).searchParams.get('room');
   for (let i = 0; i < (s.crew ?? 0); i++) await open(`room=${room}`);
@@ -183,9 +193,12 @@ async function one(name) {
     const to = s.ashore === 'shop' ? COUNTER_AT : digSite(0), a = s.ashore === 'shop' ? TRADER_AT.yaw : Math.atan2(to.x - isle.x, to.z - isle.z);
     await p.evaluate(([land, yaw, pitch, held]) => { const d = window.__dm; d.net().room.send('test', held ? { land } : { land, site: 0 }); setTimeout(() => { d.controls.yaw = yaw; d.controls.pitch = pitch; }, 900); }, [[to.x + Math.sin(a) * s.back, to.z + Math.cos(a) * s.back], a + Math.PI, s.pitch ?? 0, !!s.test?.hands]);
   }
+  if (s.pose) await p.evaluate((h) => { window.__dm.guards.hold = h; }, s.pose);
+  if (s.land) await p.evaluate(([land, yaw, pitch]) => { const d = window.__dm; d.net().room.send('test', { land }); setTimeout(() => { d.controls.yaw = yaw; d.controls.pitch = pitch; }, 700); }, [s.land, s.yaw, s.pitch]);
   if (s.hud) await p.evaluate((h) => { const d = window.__dm; d.controls.item = h[0]; d.hud.monster('Something stirs, 60 m', 60, 20); }, s.hud);
   if (s.cam) await p.evaluate((c) => window.__dm.cam(c), { ship: false, ...s.cam });
   await p.waitForTimeout(s.wait ?? 1000);
+  if (s.after2) { await p.evaluate((m) => window.__dm.net().room.send('test', m), s.after2); await p.waitForTimeout(s.then); }
   if (s.item) { await p.evaluate((n) => { window.__dm.controls.item = n; }, s.item); await p.waitForTimeout(600); }
   if (s.climb) { await p.evaluate(() => { const d = window.__dm; d.net().room.send('test', { swim: true, over: 1 }); d.controls.yaw = d.pose.heading - Math.PI / 2; }); await p.keyboard.down('w'); await p.waitForTimeout(s.climb); }
   if (s.click) { await p.mouse.move(800, 450); await p.mouse.down(); await p.waitForTimeout(s.click); await p.mouse.up(); }
