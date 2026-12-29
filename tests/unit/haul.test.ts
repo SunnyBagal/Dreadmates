@@ -180,6 +180,31 @@ describe('floating loot and food', () => {
     p.load = 0; st.loot.forEach((a) => { if (a.kind === LOOT.BARREL) { a.by = 0; a.frame = FRAME.WATER; a.x = 14; } });
     expect(press(p)).not.toBe('hook');
   });
+  it('bobs up round a sunk raider: always barrels, sometimes a chest or powder, and never too much for the sea', () => {
+    const seen = new Map<number, number>();
+    for (let i = 0; i < 60; i++) {
+      for (const a of st.loot) if (a.frame === FRAME.WATER) a.kind = LOOT.NONE;
+      haul.spill(0, 0);
+      const cargo = st.loot.filter((a) => a.kind && a.frame === FRAME.WATER);
+      expect(cargo.filter((a) => a.kind === LOOT.BARREL).length).toBeGreaterThanOrEqual(3);
+      for (const a of cargo) { expect(a.deep).toBe(false); expect(Math.hypot(a.x, a.z)).toBeLessThan(10); }
+      for (const k of new Set(cargo.map((a) => a.kind))) seen.set(k, (seen.get(k) ?? 0) + 1);
+    }
+    expect(seen.get(LOOT.COFFER)!).toBeGreaterThan(10); expect(seen.get(LOOT.POWDER)!).toBeGreaterThan(5); expect(seen.get(LOOT.POWDER)!).toBeLessThan(35);
+  });
+  it('stows a whole voyage of finds on deck without piling them on one spot', () => {
+    const p = crew(0, { frame: FRAME.SHIP, x: 0, y: CUTTER.deck, z: -2.2 });
+    Object.assign(pose, { x: 0, z: 0 });
+    for (let i = 0; i < 9; i++) {
+      p.x = (i % 3 - 1) * 0.5; p.z = -2.4 + Math.floor(i / 3) * 0.7; p.yaw = i;
+      haul.float(LOOT.BARREL, 90, 90);
+      const a = st.loot.find((o) => o.kind === LOOT.BARREL && o.x === 90)!;
+      a.by = 1; p.load = LOOT.BARREL; haul.drop(p);
+    }
+    const lie = st.loot.filter((a) => a.kind === LOOT.BARREL && a.frame === FRAME.SHIP);
+    expect(lie).toHaveLength(9);
+    for (const a of lie) for (const b of lie) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(0.38);
+  });
   it('sinks at last if nobody wants it, and the sea never overfills', () => {
     for (let i = 0; i < 40; i++) haul.float(LOOT.BARREL, i * 3, 0);
     const afloat = () => st.loot.filter((a) => a.frame === FRAME.WATER && a.kind).length;

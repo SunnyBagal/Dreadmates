@@ -175,7 +175,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (!this.haul.aboard) this.tempted = false;
     else if (!this.tempted && !haven) { this.tempted = true; if (this.raids) this.battle.next = Math.min(this.battle.next, GREED); }
     this.battle.step(this.sim, this.pose, this.sea, dt);
-    if (foe === FOE.SAILING && st.foe === FOE.SINKING) this.spoils();
+    if (foe === FOE.SAILING && st.foe === FOE.SINKING) this.haul.spill(this.battle.foe.x, this.battle.foe.z);
     this.haul.step(this.sim, this.pose, dt);
     // Half-finished repairs work loose once nobody is at them.
     for (const h of st.holes) if (h.open && h.mend > 0) h.mend = Math.max(0, h.mend - dt * 0.25);
@@ -185,11 +185,6 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     for (const p of st.players.values()) this.changeFrame(p, dt);
   }
 
-  /** What a beaten raider leaves behind. */
-  private spoils(): void {
-    const f = this.battle.foe;
-    [LOOT.BARREL, LOOT.FRUIT, LOOT.BARREL].forEach((kind, i) => this.haul.float(kind, f.x + (i - 1) * 7, f.z + (i === 1 ? 6 : -3)));
-  }
   /** News carries its moment, so it is never told before what it is about can be seen. */
   private tell(type: string, m: unknown): void { this.broadcast(type, type === 'news' ? { t: this.state.t, id: m } : m); }
   private mend(h: { open: boolean; mend: number }, dt: number): void {

@@ -93,6 +93,16 @@ export class Haul {
     this.timer[slot] = AFLOAT;
   }
 
+  /** A beaten raider's cargo: barrels, something to eat, often a small chest, now and then powder. It bobs up in a ring round her, to be hooked as you sail through. */
+  spill(x: number, z: number): void {
+    const r = this.random, cargo: number[] = [LOOT.BARREL, LOOT.BARREL, LOOT.BARREL, LOOT.FRUIT];
+    if (r() < 0.5) cargo.push(LOOT.BARREL);
+    if (r() < 0.45) cargo.push(LOOT.COFFER);
+    if (r() < 0.3) cargo.push(LOOT.POWDER);
+    const from = r() * 6.28;
+    cargo.forEach((kind, i) => { const g = from + (i / cargo.length) * 6.28, far = 5 + r() * 4; this.float(kind, x + Math.sin(g) * far, z + Math.cos(g) * far); });
+  }
+
   handyFor(p: PlayerSchema, pose: Pose, sea: Sea): Handy { return handy(this.def, pose, sea.height(p.x, p.z), p, p.yaw, this.st.loot, this.reach, this.digging[p.slot]); }
   carried(p: PlayerSchema): LootSchema | undefined { return p.load ? this.st.loot.find((a) => a.by === p.slot + 1) : undefined; }
 
@@ -121,7 +131,9 @@ export class Haul {
     if (!a) return;
     const d = this.def, yaw = p.yaw;
     if (p.frame === FRAME.SHIP) {
-      const at = setDown(p, yaw, (x, z) => Math.abs(x) < hullHalfWidth(d, z) - 0.7 && Math.abs(floorAt(d, x, z, p.y) - p.y) < 0.3);
+      const lying = this.st.loot;
+      const at = setDown(p, yaw, (x, z, clear) => Math.abs(x) < hullHalfWidth(d, z) - 0.7 && Math.abs(floorAt(d, x, z, p.y) - p.y) < 0.3
+        && !lying.some((o) => o !== a && o.kind && !o.by && o.frame === FRAME.SHIP && Math.abs(o.y - p.y) < 0.8 && Math.hypot(o.x - x, o.z - z) < clear));
       const x = Math.max(-hullHalfWidth(d, at.z) + 0.6, Math.min(hullHalfWidth(d, at.z) - 0.6, at.x));
       this.lay(a, a.kind, FRAME.SHIP, x, Math.max(d.hold.floor, floorAt(d, x, at.z, p.y)), at.z, yaw);
       return;
@@ -231,7 +243,8 @@ export class Haul {
     const yaw = ship.heading + (this.random() - 0.5) * 0.35, far = 110 + this.random() * 40;
     const x = ship.x + Math.sin(yaw) * far, z = ship.z + Math.cos(yaw) * far;
     if (inHaven(x, z) || inRock({ x, y: 0, z })) return;
-    this.float(this.random() < 0.6 ? LOOT.BARREL : LOOT.FRUIT, x, z);
+    const roll = this.random();
+    this.float(roll < 0.62 ? LOOT.BARREL : roll < 0.93 ? LOOT.FRUIT : LOOT.POWDER, x, z);
   }
 
   /** The ship is going under. Barrels float off her; chests go down with her. */

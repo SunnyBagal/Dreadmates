@@ -139,10 +139,13 @@ export const siteCount = TREASURE.sites.length;
 /** Baskets of fruit: where they stand, in the world. */
 export const BASKETS = ISLANDS.flatMap((i) => i.fruit.map((f) => ({ x: i.x + f.x, z: i.z + f.z })));
 
-/** Where something let go of comes to rest: a step in front if there is room, or at your feet. */
-export function setDown(p: PlayerState, yaw: number, fits: (x: number, z: number) => boolean): { x: number; z: number } {
-  const x = p.x + Math.sin(yaw) * 0.85, z = p.z + Math.cos(yaw) * 0.85;
-  return fits(x, z) ? { x, z } : { x: p.x, z: p.z };
+/** Where something let go of comes to rest: a step in front, or as near to that as there is room, or at your feet. `clear` is how far from other things it should lie. */
+export function setDown(p: PlayerState, yaw: number, fits: (x: number, z: number, clear: number) => boolean): { x: number; z: number } {
+  for (const clear of [0.66, 0.4, 0]) for (const turn of [0, 0.7, -0.7, 1.4, -1.4]) {
+    const x = p.x + Math.sin(yaw + turn) * 0.85, z = p.z + Math.cos(yaw + turn) * 0.85;
+    if (fits(x, z, clear)) return { x, z };
+  }
+  return { x: p.x, z: p.z };
 }
 /** Can someone in this state keep hold of what they carry? */
 export const canHold = (p: PlayerState): boolean => p.station === 0 || isClimbing(p.station);
