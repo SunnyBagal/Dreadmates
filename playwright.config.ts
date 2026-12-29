@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 // Behaviour tests. Frame rate is measured separately by tools/measure.mjs in a visible window.
 export default defineConfig({
+  globalSetup: './tests/e2e/warm.ts',
   testDir: 'tests/e2e', timeout: 55_000, fullyParallel: true, workers: 3, reporter: 'list',
   use: { channel: 'chrome', viewport: { width: 960, height: 540 }, launchOptions: { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } },
   webServer: [
