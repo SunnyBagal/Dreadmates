@@ -27,27 +27,38 @@ class Meter {
   }
 }
 
+/** A health bar with its percentage. The page is only touched when the number changes. */
+class Bar {
+  private box: HTMLElement; private fill: HTMLElement; private pct: HTMLElement; private last = -1; private on = true;
+  constructor(box: HTMLElement) { this.box = box; this.fill = box.querySelector('i b')!; this.pct = box.querySelector('.pct')!; }
+  /** One more for a crewmate, under the others. */
+  static mate(): Bar {
+    const box = document.createElement('div');
+    box.className = 'bar mate-hp'; box.innerHTML = '<span class="name"></span><i><b></b></i><span class="pct"></span>';
+    $('vitals').append(box);
+    return new Bar(box);
+  }
+  name(text: string): void { const e = this.box.querySelector('.name')!; if (e.textContent !== text) e.textContent = text; }
+  show(on: boolean): void { if (on !== this.on) { this.on = on; this.box.hidden = !on; } }
+  /** `part` runs from 0 to 1. Anything left at all reads as at least 1%. */
+  set(part: number): void {
+    const n = part > 0 ? Math.max(1, Math.round(Math.min(1, part) * 100)) : 0;
+    if (n === this.last) return;
+    this.last = n;
+    this.fill.style.width = `${n}%`;
+    this.pct.textContent = `${n}%`;
+    this.box.classList.toggle('low', n <= 30);
+  }
+}
+
 const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 /** Compass name of a world direction. North is +z, and angles grow to the left, so east is negative. */
 export const pointName = (angle: number): string => POINTS[((Math.round((-angle / Math.PI) * 4) % 8) + 8) % 8];
 
-/** Compass turned to match your view: the top is where you are looking. The arrow is the wind, the small hull is the ship. */
+/** The card turns under a fixed pointer, so the letter in its ring is the way you are looking. The pale arrow on the rim is where the wind blows. */
 class Dial {
   private seen = new Map<string, string>();
-  private letters: SVGElement[] = [];
-  constructor() {
-    const ns = 'http://www.w3.org/2000/svg', card = $('card');
-    POINTS.forEach((p, i) => {
-      const g = document.createElementNS(ns, 'g');
-      g.setAttribute('transform', `rotate(${i * 45})`);
-      const e = document.createElementNS(ns, i % 2 ? 'line' : 'text');
-      if (i % 2) { e.setAttribute('y1', '-54'); e.setAttribute('y2', '-47'); }
-      else { e.setAttribute('dominant-baseline', 'central'); this.letters.push(e); e.textContent = p; if (i === 0) e.setAttribute('class', 'n'); }
-      g.append(e);
-      card.append(g);
-    });
-  }
-  /** Something to steer by: the red mark is the enemy, the star is where we are bound, the eye is a monster. `at` is its direction. Pass undefined to hide it. */
+  /** Something to steer by: a diamond on the rim, red for the enemy, gold for where we are bound, green for a monster. `at` is its direction. Pass undefined to hide it. */
   mark(id: 'foe' | 'goal' | 'beast', view: number, at: number | undefined, text: string): void {
     if (at !== undefined) this.set(id, (((view - at) * 180) / Math.PI).toFixed(0), true);
     const line = `${id}-line`;
@@ -63,28 +74,27 @@ class Dial {
   }
   update(view: number, now: Float64Array): void {
     const wind = windDirection(now[S.t]), deg = (a: number) => (((view - a) * 180) / Math.PI).toFixed(1);
-    if (this.seen.get('card') !== deg(0)) {
-      // The letters travel round the rim but stay upright.
-      this.letters.forEach((e, i) => e.setAttribute('transform', `translate(0 -44) rotate(${-i * 90 - Number(deg(0))})`));
-      this.set('card', deg(0), true);
-    }
+    this.set('card', deg(0), true);
     this.set('wind', deg(wind), true);
-    this.set('hull', deg(now[S.heading]), true);
     this.set('wind-speed', `${windKnots(now[S.t], now[S.storm]).toFixed(0)} kn`, false);
     this.set('wind-to', `wind to ${pointName(wind)}`, false);
     this.set('ship-speed', `${(now[S.speed] * KNOTS).toFixed(0)} kn`, false);
   }
 }
 
-const ARMS = ['', 'Cutlass', 'Pistol', 'Rifle'], PICTURE = ['', 'sword', 'pistol', 'rifle'];
+const ARMS = ['', 'Cutlass', 'Pistol', 'Rifle'];
+/** Seconds the next thing to do stays up. */
+const TOLD = 4;
 
 /** Short prompts, gauges and the compass. The DOM is only touched when something changes. */
 export class Hud {
   private prompt = $('prompt');
   private one = new Meter('gauge');
   private two = new Meter('gauge2');
-  private health = new Meter('health');
-  private water = new Meter('water');
+  private hull = new Bar($('ship'));
+  private health = new Bar($('health'));
+  private mates = Array.from({ length: MAX_CREW - 1 }, () => Bar.mate());
+  private leak = '';
   private dial = new Dial();
   private told = '';
   private alarm = '';
@@ -138,7 +148,6 @@ export class Hud {
     this.armed = id;
     $('arms').hidden = item === ITEM.HANDS;
     if (item === ITEM.HANDS) return;
-    $('arms-icon').setAttribute('href', `#i-${PICTURE[item]}`);
     $('arms-name').textContent = ARMS[item];
     const shots = $('shots');
     while (shots.childElementCount > room) shots.lastElementChild!.remove();
@@ -167,15 +176,21 @@ export class Hud {
 
   private goal: Goal = { title: '', text: '', x: 0, z: 0, place: '' };
   private purse = [-1, -1];
-  private task = '';
-  /** The next thing to do, the star on the compass, and what is in the purse and the larder. */
-  private voyage(net: Net, view: number, me: Vec3, now: Float64Array, ours: Pose): void {
+  private task = ''; private telling = 0;
+  /** The next thing to do, the gold mark on the compass, and what is in the purse and the larder. */
+  private voyage(net: Net, view: number, me: Vec3, ours: Pose, dt: number): void {
     const v = net.voyage, g = nextGoal(v.loot, v.site, v.bound, net.slot, net.self.frame, me, ours, this.goal);
     if (this.task !== g.title + g.text) {
       this.task = g.title + g.text;
       const box = $('task');
-      box.hidden = !g.title;
+      box.hidden = !g.title; box.classList.remove('off');
+      this.telling = TOLD;
       box.firstElementChild!.textContent = g.title; box.lastElementChild!.textContent = g.text;
+    }
+    // It says its piece and goes. The gold mark on the compass stays.
+    if (this.telling > 0) {
+      this.telling -= dt;
+      if (this.telling <= 0) $('task').hidden = true; else if (this.telling < 0.4) $('task').classList.add('off');
     }
     const dx = g.x - me.x, dz = g.z - me.z, far = Math.hypot(dx, dz);
     this.dial.mark('goal', view, g.title ? Math.atan2(dx, dz) : undefined, g.title ? `${g.place[0].toUpperCase()}${g.place.slice(1)} ${far < 20 ? Math.round(far) : Math.round(far / 10) * 10} m` : '');
@@ -233,7 +248,7 @@ export class Hud {
     const p = net.self, now = net.timeline.now, d = net.ship;
     this.started += dt;
     this.dial.update(view, now);
-    this.voyage(net, view, me, now, ours);
+    this.voyage(net, view, me, ours, dt);
     const v = net.voyage;
     // The black island is on no chart: it shows once the crew have been there, or while it is close.
     const wide = Math.hypot(LAIR.x - me.x, LAIR.z - me.z), known = v.lair && wide > LAIR.r + 10;
@@ -249,8 +264,12 @@ export class Hud {
     let open = 0;
     for (let i = 0; i < net.holes.length; i++) if (net.holes[i].open) open++;
     const wet = now[S.flood], hp = net.hp;
-    if (hp < 100) this.health.show('Health', 0, hp / 100, hp > 0 ? `${hp}` : 'knocked out'); else this.health.hide();
-    if (open || wet > 0.01) this.water.show('Water', 0, Math.min(1, wet), wet >= 1 ? 'going down' : open ? `${open} ${open === 1 ? 'hole' : 'holes'} below` : wet >= BAIL.tide ? 'bail her out' : 'pumping out'); else this.water.hide();
+    this.hull.set(1 - wet); this.health.set(hp / 100);
+    const leak = wet >= 1 ? 'going down' : open ? `${open} ${open === 1 ? 'hole' : 'holes'} below` : wet >= BAIL.tide ? 'bail her out' : wet > 0.01 ? 'pumping out' : '';
+    if (leak !== this.leak) { this.leak = leak; const e = $('water'); e.hidden = !leak; e.textContent = leak; }
+    let crew = 0;
+    for (let i = 0; i < MAX_CREW; i++) if (i !== net.slot && now[S.crew + i * C.size + C.on]) { const b = this.mates[crew++]; b.show(true); b.set((net.voyage.hp[i] ?? 100) / 100); }
+    for (let i = 0; i < this.mates.length; i++) if (i >= crew) this.mates[i].show(false); else this.mates[i].name(crew > 1 ? `Mate ${i + 1}` : 'Mate');
     this.bailing = isBucket(p.load);
     this.warn(open, wet);
     this.mate(net, now, p.station);
@@ -307,7 +326,7 @@ export class Hud {
     const isle = islandInSight(me.x, me.z, view), moored = now[S.anchor] > 0.6 && isle !== undefined && Math.hypot(now[S.x] - isle.x, now[S.z] - isle.z) < isle.r + 32;
     if (open && p.y > d.deck - 0.6) this.say('', 'Water is coming in. Go down the hatch and patch the holes.');
     else if (isle && !moored && net.voyage.bound !== isle.id + 1 && now[S.foe] !== 1) this.say('T', `Sail to ${islandLabel(isle.id, net.voyage.lair)}`);
-    else if (now[S.anchor] > 0.6 && this.started > 2) this.say('', 'Find the star on the compass, look that way and press T. Bo will take her there.');
+    else if (now[S.anchor] > 0.6 && this.started > 2) this.say('', 'Find the gold mark on the compass, look that way and press T. Bo will take her there.');
     else if (now[S.anchor] < 0.6 && now[S.sail] < 0.05 && now[S.speed] < 0.5) this.say('', 'Anchor is up. Take the wheel and hold W.');
     else this.say('', '');
   }

@@ -148,7 +148,7 @@ test('knocked out and back up, then sunk, swimming, and aboard a new ship', asyn
   await send(p, { hurt: 80 });
   await expect(p.locator('#prompt')).toContainText('Knocked out');
   await expect.poll(async () => (await self(p)).station, { timeout: 7000 }).toBe(0);
-  await expect(p.locator('#health')).toBeHidden();
+  await expect(p.locator('#health .pct')).toHaveText('100%');
 
   await send(p, { breach: 3, flood: 0.999 });
   await expect(p.locator('#news')).toContainText('The ship is lost');
