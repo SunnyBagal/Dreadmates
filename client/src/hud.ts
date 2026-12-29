@@ -59,7 +59,7 @@ class Dial {
     if (turn) $(id).setAttribute('transform', `rotate(${value})`); else $(id).textContent = value;
   }
   update(view: number, now: Float64Array): void {
-    const wind = windDirection(now[S.t]), deg = (a: number) => (((view - a) * 180) / Math.PI).toFixed(0);
+    const wind = windDirection(now[S.t]), deg = (a: number) => (((view - a) * 180) / Math.PI).toFixed(1);
     if (this.seen.get('card') !== deg(0)) {
       // The letters travel round the rim but stay upright.
       this.letters.forEach((e, i) => e.setAttribute('transform', `translate(0 -45) rotate(${-i * 90 - Number(deg(0))})`));

@@ -36,7 +36,7 @@ export class ShipMesh {
   private capstan: THREE.Mesh;
   private winch: THREE.Mesh;
   private lever: THREE.Mesh;
-  private card: THREE.Mesh;
+  private needle: THREE.Mesh;
   private pennant = new THREE.Group();
   private rig = new THREE.Group();
   private anchor: THREE.Mesh;
@@ -81,13 +81,13 @@ export class ShipMesh {
     this.wheel.position.set(0, D.quarterdeck + 0.93, D.helmZ - 0.16);
     this.wheel.scale.setScalar(0.72);
     const s0 = def.stations[1].prop, wn = new Builder(), lv = new Builder(), cd = new Builder();
-    winchParts(wn); leverParts(lv); cardParts(cd);
+    winchParts(wn); leverParts(lv); needleParts(cd);
     this.winch = this.add(wn, wood);
     this.winch.position.set(s0.x, D.deck + 0.72, s0.z);
     this.lever = this.add(lv, wood);
     this.lever.position.set(s0.x, D.deck + 1.02, s0.z);
-    this.card = this.add(cd, wood, false);
-    this.card.position.set(0, D.quarterdeck + 1.155, D.helmZ + 0.2);
+    this.needle = this.add(cd, wood, false);
+    this.needle.position.set(0, D.quarterdeck + 1.155, D.helmZ + 0.2);
     this.flag();
     const cap = new Builder(); capstanParts(cap);
     this.capstan = this.add(cap, wood);
@@ -228,7 +228,7 @@ export class ShipMesh {
     this.wheel.rotation.z = p.wheel * WHEEL_TURNS;
     this.winch.rotation.x = p.sail * Math.PI * 8;
     this.lever.rotation.z = -p.trim * 0.75;
-    this.card.rotation.y = -p.heading;
+    this.needle.rotation.y = -p.heading;
     this.pennant.rotation.y = p.wind - p.heading;
     this.capstan.rotation.y = p.anchor * Math.PI * 4;
     this.rig.rotation.y = p.trim * TRIM_MAX;
@@ -782,14 +782,14 @@ function leverParts(b: Builder): void {
   b.color(0x4a4d53); b.bar([0, 0, 0], [0, 0.33, 0], 0.024, 0.02, 8);
   b.color(RED); b.bar([0, 0.3, 0], [0, 0.42, 0], 0.03, 0.034, 9); b.color(GOLD); b.ball([0, 0.44, 0], 0.04, 0.04, 0.04, 9, 6);
 }
-/** Compass card: its red point always swings to north. */
-function cardParts(b: Builder): void {
-  b.color(0xf4ecd6); b.disc([0, 0, 0], [0, 1, 0], 0, 0.158, 24);
-  for (let i = 0; i < 8; i++) {
-    const a = i / 8 * 6.2832, l = i % 2 ? 0.075 : 0.135, w = i % 2 ? 0.016 : 0.026, d: V = [Math.sin(a), 0, Math.cos(a)];
-    b.color(i === 0 ? 0xc4281e : i % 2 ? 0x9a8a68 : 0x24343c);
-    b.quad([d[2] * w, 0.004, -d[0] * w], [d[0] * l, 0.004, d[2] * l], [-d[2] * w, 0.004, d[0] * w], [0, 0.004, 0], [0, 1, 0]);
+/** Compass needle: its red end always points north. Two flat halves on a pin, with nothing overlapping, so nothing flickers as it turns. */
+function needleParts(b: Builder): void {
+  const w = 0.03, l = 0.14;
+  for (const s of [1, -1]) {
+    b.color(s > 0 ? 0xd9301f : 0xf4ecd6);
+    b.quad([-w * s, 0.012, 0], [0, 0.012, l * s], [0, 0.012, l * s], [w * s, 0.012, 0], [0, 1, 0]);
   }
+  b.color(GOLD); b.ball([0, 0.02, 0], 0.014, 0.012, 0.014, 8, 4);
 }
 function capstanParts(b: Builder): void {
   b.color(OAK); b.spin([0, 0, 0], [0, 1, 0], [[0, 0.44], [0.12, 0.42], [0.2, 0.28], [0.62, 0.24], [0.74, 0.36], [1, 0.38], [1.06, 0.3], [1.06, 0]], 12);
