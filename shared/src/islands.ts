@@ -10,6 +10,8 @@ export interface Post { x: number; z: number; r: number; top: number }
 export interface Prop { kind: string; x: number; z: number; yaw: number; size: number }
 /** Somewhere a chest may be buried, and what the map says about it. */
 export interface Site { x: number; z: number; clue: string }
+/** Somewhere guarded: where its hoard lies, and who sleeps beside it (a kind from GUARD). All measured from the island's middle. */
+export interface Lair { x: number; z: number; r: number; hoard: { x: number; z: number; yaw: number }; guards: { kind: number; x: number; z: number; yaw: number }[] }
 export interface Pier { boxes: Box[]; posts: { x: number; z: number }[] }
 
 /** What an island designer chooses, measured from its middle. */
@@ -27,6 +29,9 @@ interface Plan {
   /** Where fruit can be picked up. */
   fruit: { x: number; z: number }[];
   palms: number; seed: number;
+  /** Black rock and ash instead of sand and grass. */
+  bleak?: boolean;
+  lair?: Lair;
 }
 export interface Island extends Plan {
   /** Ships lie with their side to this line. `x` is where the quay, or the shallows, begin. */
@@ -70,6 +75,8 @@ const SHAPES: Record<string, [number, number, number, number][]> = {
   'structure-roof': CORNERS(1.05, 0.2, 3), structure: CORNERS(1.05, 0.2, 2.2), 'structure-fence': [[0, 0, 1.4, 2.2]],
   'tower-watch': CORNERS(1.1, 0.25, 2.7), 'boat-row-small': [[0, 0, 0.95, 0.7]], 'boat-row-large': [[0, 0.5, 0.95, 0.7], [0, -0.5, 0.95, 0.7]],
   barrel: [[0, 0, 0.6, 1.2]], crate: [[0, 0, 0.58, 0.77]], 'crate-bottles': [[0, 0, 0.58, 0.8]], 'flag-high-pennant': [[0, 0, 0.15, 3.6]], 'flag-pirate-high': [[0, 0, 0.15, 3.6]],
+  // Drawn in code for the black island, not from the kit.
+  spire: [[0, 0, 1.2, 8]], 'dead-tree': [[0, 0, 0.28, 4]], stake: [[0, 0, 0.14, 2.4]], ribs: [[3.1, -2.6, 0.3, 4], [-3.1, -2.6, 0.3, 4], [3.3, 0, 0.32, 4], [-3.3, 0, 0.32, 4], [3.1, 2.6, 0.3, 4], [-3.1, 2.6, 0.3, 4]],
   'ship-wreck': [[0, 3, 1.5, 3], [0, 1, 2, 3], [0, -1.3, 2, 3], [0, -3.5, 1.9, 4]], fire: [[0, 0, 0.55, 0.5]],
 };
 
@@ -137,7 +144,29 @@ export const TRADER = design({
     at('structure-fence', 5, -16, 1.2, 1.4), at('flag-high-pennant', 24, 3.4, 2, 1.7), at('boat-row-small', 27, 15, 0.7, 1.4), at('fire', 14.5, 5, 0, 1), at('rocks-sand-a', -25, -16, 0.3, 1.3), at('rocks-sand-c', 4, -30, 1.4, 1.2),
   ],
 });
-export const ISLANDS: Island[] = [HOME, TREASURE, TRADER];
+/** A crown of leaning rock round the hollow where the hoard lies, open only toward the landing. Tallest at the back, to be seen from the sea. */
+const crown = (x: number, z: number, r: number, n: number): Prop[] => Array.from({ length: n }, (_, k) => {
+  const g = -Math.PI / 2 + 0.42 + (k / (n - 1)) * (2 * Math.PI - 0.84), out = r + Math.sin(k * 2.4) * 0.9, back = (1 + Math.sin(g)) / 2;
+  return at('spire', x + Math.sin(g) * out, z + Math.cos(g) * out, g + Math.PI + Math.sin(k * 1.7) * 0.35, 1.05 + back * 1 + (k % 3 === 1 ? 0.55 : 0) + Math.sin(k * 3.1) * 0.15);
+});
+/** Black, bare and off every route: nobody passes it by accident. What sleeps on it is in `guards.ts`. */
+export const LAIR = design({
+  id: 3, name: 'Widowmaw', x: -120, z: -860, r: 45, wobble: [[2, 0.05, 4.4], [3, 0.08, 0.25], [5, 0.04, 2.8], [7, 0.02, 0.6]],
+  hills: [{ x: 32, z: 4, r: 20, h: 6 }, { x: 14, z: -29, r: 18, h: 4 }, { x: 10, z: 29, r: 18, h: 4.5 }], flats: [{ x: 10, z: 0, r: 13.5, h: 2.6 }],
+  side: -1, pier: false, palms: 0, seed: 37, sites: [], fruit: [], bleak: true,
+  lair: { x: 10, z: 0, r: 15, hoard: { x: 20.5, z: 0.5, yaw: -Math.PI / 2 }, guards: [
+    { kind: 1, x: 16.5, z: -1.2, yaw: -1.4 }, { kind: 0, x: 1.5, z: 6.5, yaw: -1.9 }, { kind: 0, x: 3.5, z: -7.5, yaw: -1.1 }, { kind: 0, x: 13, z: 8.5, yaw: -2.1 },
+  ] },
+  props: [
+    ...crown(10, 0, 16.6, 15),
+    at('ribs', -16, 0.2, Math.PI / 2, 1.05), at('ribs', -24.5, -0.5, Math.PI / 2 + 0.12, 0.85), at('ship-wreck', -20, 29, 2.3, 1.3),
+    at('stake', -33, 3.6, -1.3, 1.1), at('stake', -33.5, -3.8, -1.8, 1), at('stake', -9.5, 4.6, -1.5, 1.15), at('stake', -9.8, -4.4, -1.7, 1.05), at('stake', -30.5, 4.8, -1.1, 0.85),
+    at('dead-tree', -20, -13, 0.5, 1.5), at('dead-tree', -13, 15, 2.2, 1.8), at('dead-tree', -27, 11, 4, 1.2), at('dead-tree', -3, -28, 1.1, 1.7), at('dead-tree', 4, 33, 5, 1.4), at('dead-tree', -29, -17, 3, 1.35), at('dead-tree', 24, -27, 2, 1.5),
+    at('spire', -36, -13, 1.2, 0.8), at('spire', -31, 21, 2.4, 0.9), at('spire', -6, -38, 0.3, 1.1), at('spire', 37, 17, 4.2, 1.5), at('spire', 36, -15, 5.1, 1.7), at('spire', 40, 3, 4.7, 1.3), at('spire', 18, 38, 3.5, 1),
+  ],
+});
+export const ISLANDS: Island[] = [HOME, TREASURE, TRADER, LAIR];
+export const HOARD_AT = { x: LAIR.x + LAIR.lair!.hoard.x, z: LAIR.z + LAIR.lair!.hoard.z, yaw: LAIR.lair!.hoard.yaw } as const;
 
 /** The island a point is on or close to, if any. */
 export function islandAt(x: number, z: number, pad = 45): Island | undefined {

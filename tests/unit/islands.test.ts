@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BASKETS, BRIG, BTN, CUTTER, DT, FRAME, ISLANDS, PIER, PLAYER, SHIPS, STATION, Sea, TRADER, TRADER_AT, ashoreFrom, berthOf, deckHeight, digSite, groundHeight, hopAshore, hullHalfWidth, inland, islandAt, islandInSight, keepAfloat, landFloor, rng, shelter, shipPose, siteCount, stepPlayer, stepShip,
+  BASKETS, BRIG, BTN, CUTTER, DT, FRAME, HOARD_AT, ISLANDS, PIER, PLAYER, SHIPS, STATION, Sea, TRADER, TRADER_AT, ashoreFrom, berthOf, deckHeight, digSite, groundHeight, hopAshore, hullHalfWidth, inland, islandAt, islandInSight, keepAfloat, landFloor, rng, shelter, shipPose, siteCount, stepPlayer, stepShip,
   type PlayerInput, type PlayerState,
 } from '@dreadmates/shared';
 
@@ -63,7 +63,7 @@ describe.each(ISLANDS)('$name', (isle) => {
         stack.push([X, Z]);
       }
     }
-    const goals = [...BASKETS.filter((b) => islandAt(b.x, b.z) === isle), ...(isle.sites.length ? Array.from({ length: siteCount }, (_, i) => digSite(i)) : []), ...(isle.trader ? [{ x: TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 1.6, z: TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 1.6 }] : [])];
+    const goals = [...BASKETS.filter((b) => islandAt(b.x, b.z) === isle), ...(isle.sites.length ? Array.from({ length: siteCount }, (_, i) => digSite(i)) : []), ...(isle.trader ? [{ x: TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 1.6, z: TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 1.6 }] : []), ...(isle.lair ? [HOARD_AT, ...isle.lair.guards.map((g) => ({ x: isle.x + g.x, z: isle.z + g.z }))] : [])];
     expect(goals.length).toBeGreaterThan(0);
     for (const g of goals) { expect(blocked(g.x, g.z), JSON.stringify(g)).toBe(false); expect(seen[key(g.x, g.z)], JSON.stringify(g)).toBe(1); }
   });
