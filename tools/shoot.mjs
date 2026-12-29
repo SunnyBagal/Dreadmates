@@ -81,9 +81,10 @@ const SHOTS = {
   swim: { storm: 0, wait: 2500, swim: true },
   pause: { storm: 0, wait: 1500, pause: true },
   // Everything the interface can show at once, over bright sky.
-  hud: { storm: 0, wait: 2500, yaw: 2.2, pitch: 0.15, place: [0, 2.2, 1], foe: { far: 45, bearing: 1.5, heading: 0 }, test: { hurt: 40, breach: 1, flood: 0.2, holdFire: true }, hud: [2, 1, 2, 0.6] },
+  hud: { storm: 0, wait: 2500, crew: 2, yaw: 2.2, pitch: 0.15, place: [0, 2.2, 1], foe: { far: 45, bearing: 1.5, heading: 0 }, test: { hurt: 40, breach: 1, flood: 0.2, holdFire: true }, hud: [2, 1, 2, 0.6] },
   hudsmall: { storm: 0, wait: 2500, size: [1280, 720], yaw: 2.2, pitch: 0.15, place: [0, 2.2, 1], hud: [3, 1, 1, 0] },
   hudbig: { storm: 0, wait: 2500, size: [2560, 1440], yaw: 2.2, pitch: 0.15, place: [0, 2.2, 1], hud: [1, 0, 0, 0] },
+  hudnight: { hour: 23, storm: 0, wait: 2500, crew: 1, yaw: 2.2, pitch: 0.05, place: [0, 2.2, 1], foe: { far: 45, bearing: 1.5, heading: 0 }, test: { hurt: 40, holdFire: true }, hud: [3, 1, 1, 0] },
   hudstorm: { storm: 1, wait: 2500, yaw: 0.6, pitch: 0.05, place: [0, 2.2, 1], hud: [2, 2, 2, 0] },
   menusmall: { at: 'home', storm: 0, wait: 1500, menu: true, size: [1280, 720] },
   menubig: { at: 'home', storm: 0, wait: 1500, menu: true, size: [2560, 1440] },

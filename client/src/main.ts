@@ -5,6 +5,7 @@ import {
   TRADER, TRADER_AT, isBucket, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { GunView } from './aim.ts';
+import { RAIDER_SIZE } from './goal.ts';
 import { Audio } from './audio.ts';
 import { Controls } from './controls.ts';
 import { Fight } from './fight.ts';
@@ -171,7 +172,7 @@ function frame(now: number): void {
   weapons.update(net, controls, sea, camera, memory[net.slot].feet, first && !fixedCamera && mode !== 'title', dt);
   weapons.aim(controls, net, camera, memory[net.slot].feet);
   weapons.show(hud, net.self);
-  hud.update(net, reachable, memory[net.slot].feet, controls.yaw + (net.self.frame === FRAME.SHIP ? pose.heading : 0), fight, pose, camera.position, dt);
+  hud.update(net, reachable, memory[net.slot].feet, controls.yaw + (net.self.frame === FRAME.SHIP ? pose.heading : 0), fight, pose, camera.position, env.sight, dt);
 
   const level = sea.height(camera.position.x, camera.position.z);
   // Below the waterline but inside the hull is the hold, which is dry.
@@ -199,7 +200,7 @@ function frame(now: number): void {
   const foe = fight.ship.group;
   lamps.update(ourLamps, ship.group.matrix, !lost, foeLamps, foe.visible ? foe.matrix : undefined, mine, away, camera.position, dt);
   fight.ship.lit = lamps.foeLit;
-  if (hidden(fight.pose.x, fight.pose.z, 12)) foe.visible = false;
+  if (hidden(fight.pose.x, fight.pose.z, RAIDER_SIZE)) foe.visible = false;
   if (hidden(pose.x, pose.z, 15)) ship.group.visible = false;
   bucket.group.visible = ship.group.visible;
   for (let i = 0; i < MAX_CREW; i++) if (i !== net.slot && hidden(memory[i].feet.x, memory[i].feet.z, 1)) crew[i].mesh.visible = false;

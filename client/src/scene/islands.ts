@@ -62,7 +62,7 @@ export class Islands {
       const p = this.add(isle.bleak ? embers(lit(big.build())) : lit(big.build()), props, true), s = this.add(lit(little.build()), props, false);
       this.parts.push({ isle, ground: g, near, far, props: p, small: s, pier: isle.pier ? this.add(lit(pier(isle, lamps)), wood, true) : undefined });
     }
-    this.shop = new Shop(env, wood, props, kit);
+    this.shop = new Shop(env, wood, props);
     this.group.add(this.shop.group);
   }
   private add(g: THREE.BufferGeometry, m: THREE.Material, casts: boolean): THREE.Mesh {

@@ -15,6 +15,12 @@ test('two friends join by link and sail the ship together', async ({ browser }) 
   expect(await a.evaluate(() => window.__dm.crew.filter((c: any) => c.group.visible).map((c: any) =>
     [...c.group.quaternion.toArray(), ...c.group.position.toArray(), ...c.rot].every(Number.isFinite)))).toEqual([true, true]);
 
+  // Each sees the ship, themselves and the other at the bottom left, with a percentage, and nobody who is not there.
+  for (const p of [a, b]) for (const bar of ['.ship', '.me', '.mate-hp:visible']) await expect(p.locator(`#vitals ${bar} .pct`)).toHaveText('100%');
+  await send(b, { hurt: 40 });
+  await expect(a.locator('#vitals .mate-hp:visible .pct')).toHaveText('60%'); await expect(b.locator('#vitals .me .pct')).toHaveText('60%');
+  await expect(a.locator('#vitals .me .pct')).toHaveText('100%');
+
   // Friend B walks to the capstan and hauls the anchor. Friend A walks to the mast and drops the sail.
   await send(b, { place: [0, 1.5, 4.2] }); await face(b, 0);
   await send(a, { place: [0, 1.5, -1.3] }); await face(a, 0);

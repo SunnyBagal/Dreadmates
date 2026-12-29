@@ -148,7 +148,7 @@ test('knocked out and back up, then sunk, swimming, and aboard a new ship', asyn
   await send(p, { hurt: 80 });
   await expect(p.locator('#prompt')).toContainText('Knocked out');
   await expect.poll(async () => (await self(p)).station, { timeout: 7000 }).toBe(0);
-  await expect(p.locator('#health')).toBeHidden();
+  await expect(p.locator('#health .pct')).toHaveText('100%');
 
   await send(p, { breach: 3, flood: 0.999 });
   await expect(p.locator('#news')).toContainText('The ship is lost');
@@ -180,5 +180,18 @@ test('Bo hauls the anchor and sails where you look, stops when told, and hands o
   await expect(p.locator('#prompt')).toContainText('Take the wheel');
   await p.keyboard.press('f');
   await expect(p.locator('#bo')).toHaveText('you have the wheel');
+  expect(faults).toEqual([]);
+});
+
+test('at night a raider is on the display only while she could be seen', async ({ browser }) => {
+  const faults: string[] = [];
+  const p = await open(browser, 'seed=5&port=2568&hour=23', faults);
+  await outToSea(p);
+  await send(p, { holdFire: true, anchor: 1, foe: { far: 500, bearing: 1.5, heading: 0 } });
+  await expect.poll(() => p.evaluate(() => window.__dm.net().timeline.now[12])).toBe(1);
+  await expect(p.locator('#foe-line')).toBeHidden();
+  await send(p, { holdFire: true, foe: { far: 30, bearing: 1.5, heading: 0 } });
+  await expect(p.locator('#foe-line')).toContainText(/^Raider \d+ m/);
+  await expect(p.locator('#foe-line')).toBeVisible();
   expect(faults).toEqual([]);
 });
