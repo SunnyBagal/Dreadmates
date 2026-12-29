@@ -51,7 +51,7 @@ const pace = async (p: Page, x: number, z: number, near = 0.45): Promise<void> =
 };
 const bo = (p: Page) => p.locator('#bo');
 
-test('two friends join by link, sail out, dig up all three finds together, and sell them in the shop', async ({ browser }) => {
+test('two friends join by link, sail out, dig up all three finds together, and sell them at the stall', async ({ browser }) => {
   test.setTimeout(180_000);
   const faults: string[] = [];
   const a = await open(browser, 'seed=5&port=2568', faults);
@@ -132,9 +132,9 @@ test('two friends join by link, sail out, dig up all three finds together, and s
   await a.keyboard.press('f');
   await expect.poll(async () => (await voyage(b)).gold).toBeGreaterThan(300);
   await expect(b.locator('#news')).toContainText('His lads fetch it');
-  // He stands behind a counter, inside four walls, and we are in there with him.
+  // He stands behind his counter, and we stand out in front of the stall, between its walls.
   const here = await self(a);
-  expect(here.x).toBeGreaterThan(TRADER.x + SHOP.counter.x1); expect(here.x).toBeLessThan(TRADER.x + SHOP.x1); expect(Math.abs(here.z - TRADER.z)).toBeLessThan(SHOP.z1);
+  expect(here.x).toBeGreaterThan(TRADER.x + SHOP.counter.x1); expect(here.x).toBeLessThan(TRADER.x + SHOP.x1 + 3); expect(Math.abs(here.z - TRADER.z)).toBeLessThan(SHOP.z1);
   // And there is another map, so another round.
   expect((await voyage(b)).trip).toBe(1);
   await expect(b.locator('#task')).toContainText('Find the treasure');

@@ -164,8 +164,8 @@ const T = TRADER.trader!;
 export const TRADER_AT = { x: TRADER.x + T.x, z: TRADER.z + T.z, yaw: T.yaw } as const;
 /** Where a customer stands, facing him across the counter. */
 export const COUNTER_AT = { x: TRADER.x + SHOP.stand, z: TRADER_AT.z } as const;
-/** At the counter, on the customers' side of it. */
-export const atTrader = (x: number, z: number): boolean => x > TRADER.x + SHOP.counter.x1 && Math.hypot(x - TRADER_AT.x, z - TRADER_AT.z) < REACH.trader;
+/** In front of the stall, or up against the counter between its walls. */
+export const atTrader = (x: number, z: number): boolean => x > TRADER.x + (Math.abs(z - TRADER.z) < SHOP.z1 ? SHOP.counter.x1 : SHOP.x1) && Math.hypot(x - TRADER_AT.x, z - TRADER_AT.z) < REACH.trader;
 export const digSite = (n: number): { x: number; z: number; clue: string } => { const s = TREASURE.sites[n % TREASURE.sites.length]; return { x: TREASURE.x + s.x, z: TREASURE.z + s.z, clue: s.clue }; };
 export const siteCount = TREASURE.sites.length;
 /** Open fires, in the world. */

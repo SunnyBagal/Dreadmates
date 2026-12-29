@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BASKETS, BRIG, BTN, COUNTER_AT, CUTTER, LOAD, DT, FRAME, ISLANDS, PIER, PLAYER, SHIPS, STATION, Sea, TRADER, TRADER_AT, ashoreFrom, berthOf, deckHeight, digSite, groundHeight, hopAshore, hullHalfWidth, inland, islandAt, islandInSight, keepAfloat, landFloor, rng, shelter, shipPose, siteCount, stepPlayer, stepShip,
-  SHOP, atTrader, walledAt,
+  SHOP, atTrader, shopWalls, walledAt,
   type PlayerInput, type PlayerState,
 } from '@dreadmates/shared';
 
@@ -94,31 +94,39 @@ describe.each(ISLANDS)('$name', (isle) => {
   });
 });
 
-describe('the shop', () => {
+describe('the stall', () => {
   const X = TRADER.x, Z = TRADER.z, go = (p: PlayerState, x: number, z: number, seconds: number) => { for (let i = 0; i < seconds * 60; i++) stepPlayer(CUTTER, p, input({ mz: 1, yaw: Math.atan2(x - p.x, z - p.z) }), DT); return p; };
-  it.each([LOAD.CHEST, LOAD.BARREL, LOAD.POWDER])('lets you walk in off the path with your arms full (%i), up to the counter and no further', (load) => {
+  it.each([LOAD.CHEST, LOAD.BARREL, LOAD.POWDER])('lets you walk up the path with your arms full (%i), to the counter and no further', (load) => {
     const p = go(ashore(X + 24, Z + 1.5, { load }), COUNTER_AT.x, COUNTER_AT.z, 6);
     expect(atTrader(p.x, p.z)).toBe(true);
-    expect(p.y).toBeGreaterThan(groundHeight(p.x, p.z) + 0.1); // On the boards.
     go(p, TRADER_AT.x, TRADER_AT.z, 3);
     expect(p.x).toBeGreaterThan(X + SHOP.counter.x1 + PLAYER.radius - 0.02);
+    expect(atTrader(p.x, p.z)).toBe(true); // Pressed right up against it, he still trades.
   });
-  it('has walls: from any side but the door you end up outside, and he does not trade through them', () => {
+  it('is open in front only: he does not trade through its walls, and nobody gets in through them', () => {
     for (let k = 0; k < 40; k++) {
-      const g = (k / 40) * 6.283, p = ashore(X + 11 + Math.sin(g) * 9, Z + Math.cos(g) * 9);
+      const g = (k / 40) * 6.283, p = ashore(X + 10.5 + Math.sin(g) * 7, Z + Math.cos(g) * 7);
       if (blocked(p.x, p.z)) continue;
       for (let i = 0; i < 300; i++) {
         stepPlayer(CUTTER, p, input({ mz: 1, yaw: g + Math.PI, buttons: i % 50 < 10 ? BTN.JUMP : 0 }), DT);
-        const inside = p.x > X + SHOP.x0 && p.x < X + SHOP.x1 - SHOP.wall && p.z > Z + SHOP.z0 && p.z < Z + SHOP.z1;
-        if (inside) { expect(Math.sin(g)).toBeGreaterThan(0.6); break; }
-        expect(atTrader(p.x, p.z)).toBe(false);
+        const across = Math.abs(p.z - Z);
+        // Never behind the counter, and wherever he trades there is no wall between you.
+        expect(p.x > X + SHOP.x0 && p.x < X + SHOP.counter.x0 && across < SHOP.z1).toBe(false);
+        if (atTrader(p.x, p.z)) expect(p.x > X + SHOP.x1 || (p.x > X + SHOP.counter.x1 && across < SHOP.z1 - SHOP.wall)).toBe(true);
       }
     }
   });
-  it('keeps a camera inside with you', () => {
-    const y = groundHeight(COUNTER_AT.x, COUNTER_AT.z) + 1.6;
-    expect(walledAt(COUNTER_AT.x, y, COUNTER_AT.z)).toBe(false);
-    for (const [x, up, z] of [[SHOP.x1 - 0.1, 0, 3], [12, 0, SHOP.z1 - 0.1], [12, 2, 0]]) expect(walledAt(X + x, y + up, Z + z)).toBe(true);
+  it('has walls only just wider than the counter, and a canopy only just wider than those', () => {
+    const { walls, roofs } = shopWalls(0, 0, 0), wide = Math.max(...walls.map((b) => b.z1)) - Math.min(...walls.map((b) => b.z0));
+    expect(wide).toBeLessThan(4.5); expect(SHOP.x1 - SHOP.counter.x1).toBeLessThan(0.5);
+    expect(roofs[0].z1 - roofs[0].z0 - wide).toBeLessThan(1);
+    // Nothing stands between a customer and the counter.
+    expect(walls.some((b) => b.x1 > SHOP.counter.x1 && b.z0 < SHOP.z1 - SHOP.wall && b.z1 > SHOP.z0 + SHOP.wall)).toBe(false);
+  });
+  it('stops a camera at its walls and its canopy, but not where a customer stands', () => {
+    const g = groundHeight(COUNTER_AT.x, COUNTER_AT.z);
+    expect(walledAt(COUNTER_AT.x, g + 1.6, COUNTER_AT.z)).toBe(false);
+    for (const [x, up, z] of [[10.5, 1.6, SHOP.z1 - 0.05], [SHOP.x0 + 0.05, 1.6, 0], [10.5, 3, 0]]) expect(walledAt(X + x, g + up, Z + z)).toBe(true);
   });
 });
 

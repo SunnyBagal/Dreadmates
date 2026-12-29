@@ -34,7 +34,7 @@ export interface Island extends Plan {
   /** Ships lie with their side to this line. `x` is where the quay, or the shallows, begin. */
   quay: { x: number; z: number; gap: number };
   piers: Pier; boxes: Box[]; posts: Post[];
-  /** Buildings: their walls, and roofs to keep a camera under. `solids` is the piers and the walls together. */
+  /** Buildings: their walls, and roofs to keep a camera under. `solids` is all that stops your feet. */
   walls: Box[]; roofs: Box[]; solids: Box[];
 }
 
@@ -106,7 +106,7 @@ function design(p: Plan): Island {
   }
   if (p.trader) posts.push({ x: p.x + p.trader.x, z: p.z + p.trader.z, r: 0.4, top: 6 });
   const shop = p.trader ? shopWalls(p.x, p.z, heightOn(p, p.x + (SHOP.x0 + SHOP.x1) / 2, p.z)) : undefined, walls = shop?.walls ?? [];
-  return { ...p, props, walls, roofs: shop?.roofs ?? [], solids: [...piers.boxes, ...walls], quay: { x: quayX, z: p.z, gap: p.pier ? 0.9 : 0.3 }, piers, boxes: piers.boxes, posts };
+  return { ...p, props, walls, roofs: shop?.roofs ?? [], solids: [...piers.boxes, ...walls, ...(shop ? [shop.bar] : [])], quay: { x: quayX, z: p.z, gap: p.pier ? 0.9 : 0.3 }, piers, boxes: piers.boxes, posts };
 }
 
 export const HOME = design({
@@ -138,7 +138,7 @@ export const TRADER = design({
   side: 1, pier: true, palms: 15, seed: 21, sites: [], fruit: [],
   trader: SHOP.trader,
   props: [
-    at('crate-bottles', 15.8, -3.3, 0.3, 1.1), at('barrel', 15.75, 3.4, 0, 0.8), at('barrel', 15.85, 2.35, 1, 0.65), at('crate', 11, -5, 0.2, 1.1), at('structure', 6, 15, 0.2, 1.5), at('crate', 9.6, 13.4, 0.3), at('barrel', 9.4, 16, 0, 0.8),
+    at('crate-bottles', 11.3, -3.1, 0.15, 1), at('barrel', 10.5, 3, 0, 0.8), at('barrel', 11.45, 2.85, 1, 0.65), at('crate', 9.9, -3.6, 0.2, 1.1), at('structure', 6, 15, 0.2, 1.5), at('crate', 9.6, 13.4, 0.3), at('barrel', 9.4, 16, 0, 0.8),
     at('structure-fence', 5, -16, 1.2, 1.4), at('flag-high-pennant', 24, 3.4, 2, 1.7), at('boat-row-small', 27, 15, 0.7, 1.4), at('fire', 21, 6.8, 0, 1), at('rocks-sand-a', -25, -16, 0.3, 1.3), at('rocks-sand-c', 4, -30, 1.4, 1.2),
   ],
 });
