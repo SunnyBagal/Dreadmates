@@ -1,11 +1,12 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { face, open, self, send, ship } from './helpers.ts';
+import { face, open, outToSea, self, send, ship } from './helpers.ts';
 
 declare const window: any;
 
 test('two friends join by link and sail the ship together', async ({ browser }) => {
   const faults: string[] = [];
   const a = await open(browser, 'seed=5&port=2568', faults);
+  await outToSea(a);
   const room = new URL(a.url()).searchParams.get('room');
   const b = await open(browser, `room=${room}&port=2568`, faults);
   await expect.poll(() => a.evaluate(() => window.__dm.net().room.state.players.size)).toBe(2);
@@ -39,6 +40,7 @@ test('two friends join by link and sail the ship together', async ({ browser }) 
 test('one friend alone can sail from the wheel: W goes, A steers, S brakes and reverses, compass and wind shown', async ({ browser }) => {
   const faults: string[] = [];
   const p = await open(browser, 'seed=5&port=2568', faults);
+  await outToSea(p);
   await send(p, { anchor: 0, place: [0, 2.3, -5.9] }); await face(p, 0);
   await expect(p.locator('#prompt')).toContainText('Take the wheel');
   await p.keyboard.press('f');
@@ -69,6 +71,7 @@ test('one friend alone can sail from the wheel: W goes, A steers, S brakes and r
 test('fall overboard, swim, and climb back aboard with 150 ms of delay', async ({ browser }) => {
   const faults: string[] = [];
   const p = await open(browser, 'seed=5&port=2569', faults);
+  await outToSea(p);
   await send(p, { place: [1.5, 1.5, -0.6] }); await face(p, Math.PI / 2);
   await expect.poll(async () => (await self(p)).x).toBeGreaterThan(1.4);
   await p.keyboard.down('w'); await p.keyboard.down('Space');
@@ -88,6 +91,7 @@ test('fall overboard, swim, and climb back aboard with 150 ms of delay', async (
 test('climb to the lookout, go below, and use the Esc panel', async ({ browser }) => {
   const faults: string[] = [];
   const p = await open(browser, 'seed=5&port=2568', faults);
+  await outToSea(p);
   await send(p, { place: [-0.9, 1.5, 0] }); await face(p, Math.PI / 2);
   await expect(p.locator('#prompt')).toContainText("Climb to the crow's nest");
   await p.keyboard.press('f');
@@ -135,6 +139,7 @@ test('climb to the lookout, go below, and use the Esc panel', async ({ browser }
 async function stormDeck(browser: Browser, jitter: boolean) {
   const faults: string[] = [];
   const a = await open(browser, 'seed=5&storm=1&port=2569', faults);
+  await outToSea(a);
   const b = await open(browser, `room=${new URL(a.url()).searchParams.get('room')}&port=2569`, faults);
   if (jitter) for (const p of [a, b]) await p.evaluate(() => {
     // Hold every message for 0 to 60 ms more, as an uneven connection would. One queue, because a timer each
@@ -150,7 +155,7 @@ async function stormDeck(browser: Browser, jitter: boolean) {
   await send(a, { sail: 1, anchor: 0, speed: 9, wheel: 0.6, pace: 1 });
   await a.waitForTimeout(3000);
   const still = await a.evaluate(async () => {
-    const d = window.__dm, n = d.net(), other = n.crewAt + ((n.slot + 1) % 4) * 13, s0 = d.self();
+    const d = window.__dm, n = d.net(), other = n.crewAt + ((n.slot + 1) % 4) * 14, s0 = d.self();
     const o0 = [n.timeline.now[other + 2], n.timeline.now[other + 4]];
     let own = 0, mate = 0, ship = 0; const h0 = n.timeline.now[2];
     for (let i = 0; i < 300; i++) {
@@ -167,7 +172,7 @@ async function stormDeck(browser: Browser, jitter: boolean) {
   await b.waitForTimeout(600);
   await b.evaluate(() => { window.__dm.net().correction = 0; });
   const watch = (p: Page, mine: boolean) => p.evaluate(async (me) => {
-    const d = window.__dm, n = d.net(), at = n.crewAt + (me ? n.slot : (n.slot + 1) % 4) * 13;
+    const d = window.__dm, n = d.net(), at = n.crewAt + (me ? n.slot : (n.slot + 1) % 4) * 14;
     let px = NaN, pz = 0, worst = 0, back = 0, moved = 0, last = performance.now();
     for (let i = 0; i < 200; i++) {
       await new Promise(requestAnimationFrame);

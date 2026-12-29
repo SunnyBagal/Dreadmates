@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { face, open, self, send } from './helpers.ts';
+import { face, open, outToSea, self, send } from './helpers.ts';
 
 declare const window: any;
 const flood = (p: Page) => p.evaluate(() => window.__dm.net().timeline.now[6]);
@@ -7,6 +7,7 @@ const flood = (p: Page) => p.evaluate(() => window.__dm.net().timeline.now[6]);
 test('man a cannon and sink a raider with 150 ms of delay, while a mate watches', async ({ browser }) => {
   const faults: string[] = [];
   const a = await open(browser, 'seed=5&port=2569', faults);
+  await outToSea(a);
   const b = await open(browser, `room=${new URL(a.url()).searchParams.get('room')}&port=2569`, faults);
   // At a cruise: she circles a stopped ship, and half sunk like this she cannot keep up with full sail.
   await send(a, { anchor: 0, sail: 1, speed: 5, trim: 0.25, holdFire: true, place: [0.8, 1.5, 0.85], foe: { far: 36, bearing: 1.5, heading: 0, flood: 0.85 } }); await face(a, Math.PI / 2);
@@ -53,6 +54,7 @@ test('man a cannon and sink a raider with 150 ms of delay, while a mate watches'
 test('a holed ship floods until the crew patch her, then pumps dry', async ({ browser }) => {
   const faults: string[] = [];
   const p = await open(browser, 'seed=5&port=2568', faults);
+  await outToSea(p);
   await send(p, { breach: 1, flood: 0.1, place: [0, 1.5, -1.3] });
   await expect(p.locator('#news')).toContainText('We are holed!');
   await expect(p.locator('#water')).toContainText('1 hole below');
@@ -81,6 +83,7 @@ test('a holed ship floods until the crew patch her, then pumps dry', async ({ br
 test('knocked out and back up, then sunk, swimming, and aboard a new ship', async ({ browser }) => {
   const faults: string[] = [];
   const p = await open(browser, 'seed=5&port=2568', faults);
+  await outToSea(p);
   await send(p, { hurt: 40 });
   await expect(p.locator('#health')).toContainText('60');
   await send(p, { hurt: 80 });
@@ -103,6 +106,7 @@ test('knocked out and back up, then sunk, swimming, and aboard a new ship', asyn
 test('Bo hauls the anchor and sails where you look, stops when told, and hands over the wheel', async ({ browser }) => {
   const faults: string[] = [];
   const p = await open(browser, 'seed=5&port=2568', faults);
+  await outToSea(p);
   const now = () => p.evaluate(() => { const n = window.__dm.net().timeline.now; return { heading: n[4], speed: n[5], anchor: n[10] }; });
   await expect(p.locator('#bo')).toHaveText('waiting for orders');
   await face(p, -0.6);
