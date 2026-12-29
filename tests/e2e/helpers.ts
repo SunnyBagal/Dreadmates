@@ -17,7 +17,7 @@ export async function open(browser: Browser, query: string, faults: string[]): P
   const slow = await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 }).then(() => undefined, (e: Error) => e);
   // A slow start says which step it was on, so nobody has to guess.
   if (slow || Date.now() - began > 5000) {
-    const steps = await Promise.race([p.evaluate(() => performance.getEntriesByType('mark').filter((m) => m.name.startsWith('dm:')).map((m) => `${m.name.slice(3)} ${Math.round(m.startTime)}`).join(', ')), new Promise<string>((r) => setTimeout(r, 3000, 'page not answering'))]);
+    const steps = await Promise.race([p.evaluate(() => performance.getEntriesByType('mark').filter((m) => m.name.startsWith('dm:')).map((m) => `${m.name.slice(3)} ${Math.round(m.startTime)}`).join(', ') + `, it says "${document.getElementById('status')?.textContent}"`), new Promise<string>((r) => setTimeout(r, 3000, 'page not answering'))]);
     const said = `start took ${Date.now() - began} ms, page opened ${opened}, load ${loadavg()[0].toFixed(0)}, steps: ${steps}, faults: ${faults.join(' | ')}`;
     if (slow) throw new Error(`Not ready. ${said}`);
     console.log(said);
