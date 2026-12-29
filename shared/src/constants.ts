@@ -14,7 +14,7 @@ export const WORLD_RADIUS = 1100;
  */
 export const FRAME = { SHIP: 0, WATER: 1000 } as const;
 
-export const BTN = { JUMP: 1, USE: 2, FIRE: 4 } as const;
+export const BTN = { JUMP: 1, USE: 2, FIRE: 4, MEND: 8 } as const;
 
 export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;

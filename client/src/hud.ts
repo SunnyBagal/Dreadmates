@@ -138,7 +138,7 @@ export class Hud {
       return;
     }
     const hole = holeInReach(net.holes, { x: net.value('x'), y: net.value('y'), z: net.value('z') });
-    if (hole) { this.two.hide(); this.one.show('Patch', 0, hole.mend, hole.mend > 0 ? 'hammering' : 'leaking'); return this.say('F', 'Hold to patch the hole'); }
+    if (hole) { this.two.hide(); this.one.show('Patch', 0, hole.mend, hole.mend > 0 ? 'hammering' : 'leaking'); return this.say('R', 'Hold to patch the hole'); }
     this.quiet();
     const near = stationInReach(d, p, yaw);
     if (near) {

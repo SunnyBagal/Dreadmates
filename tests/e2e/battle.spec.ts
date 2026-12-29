@@ -58,14 +58,14 @@ test('a holed ship floods until the crew patch her, then pumps dry', async ({ br
   const hole = await p.evaluate(() => { const h = window.__dm.net().holes[0]; return { x: h.x, z: h.z }; });
   await send(p, { place: [hole.x - Math.sign(hole.x) * 0.8, -0.45, hole.z] });
   await expect(p.locator('#prompt')).toContainText('Hold to patch the hole');
-  await p.keyboard.down('f');
+  await p.keyboard.down('r');
   await p.waitForTimeout(600);
   // Letting go too soon does not mend it.
-  await p.keyboard.up('f');
+  await p.keyboard.up('r');
   expect(await p.evaluate(() => window.__dm.net().holes[0].open)).toBe(true);
-  await p.keyboard.down('f');
+  await p.keyboard.down('r');
   await expect(p.locator('#news')).toContainText('All patched', { timeout: 6000 });
-  await p.keyboard.up('f');
+  await p.keyboard.up('r');
   await expect.poll(() => flood(p), { timeout: 12000 }).toBe(0);
   await expect(p.locator('#water')).toBeHidden();
   expect(faults).toEqual([]);

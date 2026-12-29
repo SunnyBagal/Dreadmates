@@ -120,9 +120,9 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
         const fresh = (input.buttons & ~p.held & BTN.USE) !== 0;
         const was = p.station;
         stepPlayer(this.ship, p, input, dt);
-        const hole = p.station === STATION.NONE && p.frame === FRAME.SHIP && input.buttons & BTN.USE ? holeInReach(st.holes, p) : undefined;
+        const hole = p.station === STATION.NONE && p.frame === FRAME.SHIP && input.buttons & BTN.MEND ? holeInReach(st.holes, p) : undefined;
         if (hole) this.mend(hole, dt);
-        else if (fresh && was === STATION.NONE) this.use(p);
+        if (fresh && was === STATION.NONE) this.use(p);
         const gun = p.station - STATION.CANNON;
         if (input.buttons & BTN.FIRE && this.ship.cannons[gun]) this.battle.fire(gun, p.ctl, p.ctl2, this.pose, this.sim);
         if (++n >= 4) break;
