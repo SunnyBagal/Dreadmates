@@ -1,0 +1,186 @@
+import { describe, expect, it } from 'vitest';
+import {
+  BTN, CUTTER, DRAW, DT, EYE, FRAME, HP, ITEM, LOAD, MEN, PISTOL, RAIDER, RAIDERS, RAIDER_POSTS, RIFLE, STATION, SWORD, Sea, flyBall, freshArms, passes, rng, shipToWorld, stepPlayer, wields,
+  type PlayerInput, type PlayerState, type Pose, type Vec3,
+} from '@dreadmates/shared';
+import { Arsenal, type CutNews, type ShotNews } from '../../server/src/arsenal.ts';
+import { Raiders } from '../../server/src/raiders.ts';
+import { PlayerSchema, VoyageState } from '../../server/src/schema.ts';
+import type { Targets } from '../../server/src/targets.ts';
+
+const input = (o: Partial<PlayerInput> = {}): PlayerInput => ({ mx: 0, mz: 0, yaw: 0, pitch: 0, buttons: 0, item: 0, ...o });
+const player = (o: Partial<PlayerState> = {}) => ({
+  slot: 0, frame: FRAME.SHIP as number, x: 0, y: CUTTER.deck, z: -2.2, vx: 0, vy: 0, vz: 0, grounded: true, station: 0, ctl: 0, ctl2: 0, held: 0, load: 0, yaw: 0, pitch: 0, ...freshArms(), ...o,
+});
+const pose = (o: Partial<Pose> = {}): Pose => ({ x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, ...o });
+const run = (p: ReturnType<typeof player>, i: Partial<PlayerInput>, steps: number): void => { for (let n = 0; n < steps; n++) stepPlayer(CUTTER, p, input(i), DT); };
+const click = (p: ReturnType<typeof player>, item: number): void => { run(p, { item, buttons: BTN.FIRE }, 1); run(p, { item }, 1); };
+
+describe('weapons in hand', () => {
+  it('fires a pistol twice and a rifle once, then only clicks until reloaded', () => {
+    for (const [item, gun] of [[ITEM.PISTOL, PISTOL], [ITEM.RIFLE, RIFLE]] as const) {
+      const p = player();
+      run(p, { item }, DRAW + 1);
+      for (let n = 0; n < gun.holds; n++) { click(p, item); run(p, { item }, gun.again); expect(p.blows).toBe(n + 1); }
+      click(p, item); // Empty: this starts the loading instead.
+      expect(p.blows).toBe(gun.holds); expect(p.charge).toBeGreaterThan(0);
+      run(p, { item }, gun.load * gun.holds + 5);
+      expect(item === ITEM.PISTOL ? p.pistol : p.rifle).toBe(gun.holds); expect(p.charge).toBe(0);
+    }
+  });
+  it('reloads with R, one ball at a time, and a pistol with one ball in still fires', () => {
+    const p = player({ item: ITEM.PISTOL, pistol: 0 });
+    run(p, { item: ITEM.PISTOL, buttons: BTN.LOAD }, 1);
+    run(p, { item: ITEM.PISTOL }, PISTOL.load + 5);
+    expect(p.pistol).toBe(1); expect(p.charge).toBeGreaterThan(0);
+    click(p, ITEM.PISTOL);
+    expect(p.blows).toBe(1); expect(p.pistol).toBe(0); expect(p.charge).toBe(0);
+  });
+  it('holding the button swings the sword again and again, but fires a gun only once', () => {
+    const p = player({ item: ITEM.SWORD });
+    run(p, { item: ITEM.SWORD, buttons: BTN.FIRE }, SWORD.again * 3);
+    expect(p.blows).toBe(3);
+    const q = player({ item: ITEM.PISTOL });
+    run(q, { item: ITEM.PISTOL, buttons: BTN.FIRE }, 120);
+    expect(q.blows).toBe(1);
+  });
+  it('needs a free hand: not with a chest, at a station, climbing or swimming', () => {
+    for (const o of [{ load: LOAD.CHEST }, { station: STATION.HELM }, { station: STATION.CLIMB_HULL }, { frame: FRAME.WATER }]) {
+      const p = player({ item: ITEM.RIFLE, ...o });
+      expect(wields(p)).toBe(ITEM.HANDS);
+      run(p, { item: ITEM.RIFLE, buttons: BTN.FIRE }, 1);
+      expect(p.blows).toBe(0); expect(p.rifle).toBe(1);
+    }
+  });
+  it('replays to the identical result, and never slows you or moves you', () => {
+    const r = rng(5), inputs = Array.from({ length: 4000 }, () => input({ mx: Math.round(r() * 2 - 1), mz: Math.round(r() * 2 - 1), yaw: r() * 6.28, item: Math.floor(r() * 1.03 * 3.9), buttons: (r() < 0.2 ? BTN.FIRE : 0) | (r() < 0.05 ? BTN.LOAD : 0) }));
+    const go = (item?: number) => { const p = player(); for (const i of inputs) stepPlayer(CUTTER, p, item === undefined ? i : { ...i, item, buttons: 0 }, DT); return p; };
+    expect(go()).toEqual(go());
+    const a = go(), b = go(0);
+    expect([a.x, a.y, a.z, a.vx, a.vz]).toEqual([b.x, b.y, b.z, b.vx, b.vz]);
+    for (const k of ['wait', 'charge', 'blows'] as const) { expect(Number.isInteger(a[k])).toBe(true); expect(a[k]).toBeLessThan(256); }
+  });
+});
+
+describe('a ball in flight', () => {
+  const flat = () => 0;
+  it('stops at the sea, at a hull, and at the end of its range', () => {
+    const end = { x: 0, y: 0, z: 0 };
+    expect(flyBall({ x: 0, y: 3, z: 0 }, { x: 0, y: -0.6, z: 0.8 }, 50, flat, [], end)).toBe('sea');
+    expect(end.y).toBeCloseTo(0, 1); expect(end.z).toBeCloseTo(4, 1);
+    expect(flyBall({ x: 0, y: 1.8, z: 0 }, { x: 1, y: 0, z: 0 }, 50, flat, [{ def: RAIDER, pose: pose({ x: 20 }) }], end)).toBe('wood');
+    expect(Math.abs(end.x - (20 - RAIDER.beam))).toBeLessThan(0.3);
+    expect(flyBall({ x: 0, y: 9, z: 0 }, { x: 1, y: 0, z: 0 }, 50, flat, [], end)).toBe('none');
+    expect(end.x).toBeCloseTo(50, 6);
+  });
+  it('passes finds a post from any side, at the right place, and never one it goes over', () => {
+    const at = (a: Vec3, b: Vec3) => passes(a, b, 10, 0, 1, 3, 0.5);
+    expect(at({ x: 0, y: 2, z: 0 }, { x: 20, y: 2, z: 0 })).toBeCloseTo(9.5 / 20, 6);
+    expect(at({ x: 0, y: 2, z: 0.4 }, { x: 20, y: 2, z: 0.4 })).toBeGreaterThan(0);
+    expect(at({ x: 0, y: 2, z: 0.6 }, { x: 20, y: 2, z: 0.6 })).toBe(-1);
+    expect(at({ x: 0, y: 4, z: 0 }, { x: 20, y: 4, z: 0 })).toBe(-1);
+    expect(at({ x: 0, y: 2, z: 0 }, { x: 5, y: 2, z: 0 })).toBe(-1);
+    expect(at({ x: 10, y: 9, z: 0 }, { x: 10, y: 0, z: 0 })).toBeCloseTo((9 - 3.5) / 9, 6);
+  });
+});
+
+/** A raider alongside with her crew mustered, and ours on deck. */
+function meet(seed = 1) {
+  const st = new VoyageState(), log: { type: string; m: any }[] = [], hurt: number[] = [], sea = new Sea().set(0, 0);
+  st.men = 0; st.t = 100;
+  for (let i = 0; i < 4; i++) st.hp.push(HP.full);
+  const send = (type: string, m: unknown) => { log.push({ type, m }); };
+  const men = new Raiders(st, CUTTER, send, (p, by) => { hurt.push(by); st.hp[p.slot] = Math.max(0, st.hp[p.slot] - by); }, rng(seed));
+  const list: Targets[] = [men], arsenal = new Arsenal(CUTTER, RAIDER, list, send);
+  const ours = pose(), foe = pose({ x: 20 });
+  men.muster();
+  const step = (n = 1, quiet = true, move?: () => void) => { for (let i = 0; i < n; i++) { st.t += DT; move?.(); men.step(true, quiet, foe, ours, sea, DT); arsenal.record(ours, foe, true); } };
+  const join = (o: Partial<PlayerSchema>) => { const p = new PlayerSchema(); Object.assign(p, player(), o); st.players.set(`p${p.slot}`, p); return p; };
+  return { st, log, hurt, sea, men, list, arsenal, ours, foe, step, join };
+}
+/** Angles from our player's eyes to a point in the world. */
+const aim = (p: PlayerState, ours: Pose, to: Vec3) => {
+  const e = shipToWorld(ours, p.x, p.y, p.z, { x: 0, y: 0, z: 0 }); e.y += EYE;
+  return { aimYaw: Math.atan2(to.x - e.x, to.z - e.z), aimPitch: Math.atan2(to.y - e.y, Math.hypot(to.x - e.x, to.z - e.z)) };
+};
+const POSTS = RAIDER_POSTS(RAIDER);
+
+describe('what a blow strikes', () => {
+  it('a rifle ball fells the captain, and two pistol balls do', () => {
+    for (const [item, shots] of [[ITEM.RIFLE, 1], [ITEM.PISTOL, 2]]) {
+      const w = meet(), p = player({ item });
+      w.step(5);
+      const to = shipToWorld(w.foe, POSTS[0].x, POSTS[0].y + 1.2, POSTS[0].z, { x: 0, y: 0, z: 0 });
+      for (let n = 0; n < shots; n++) { expect(w.st.men & 1).toBe(1); w.arsenal.blow(p, input(aim(p, w.ours, to)), w.st.t, w.sea); }
+      expect(w.st.men & 1).toBe(0);
+      const news = w.log.filter((l) => l.type === 'shot').map((l) => l.m as ShotNews);
+      expect(news).toHaveLength(shots); expect(news[0].k).toBe('flesh'); expect(news[0].slot).toBe(0);
+      expect(Math.hypot(news[0].b[0] - to.x, news[0].b[2] - to.z)).toBeLessThan(0.8);
+    }
+  });
+  it('is judged against what the shooter saw, though she has sailed on since', () => {
+    const w = meet(), p = player({ item: ITEM.RIFLE });
+    // She passes at 10 m/s. With 300 ms of delay in all, what they aimed at is three metres behind her now.
+    const sail = () => { w.foe.z += 10 * DT; };
+    w.step(60, true, sail);
+    const seen = Math.round(w.st.t * 60) & 0xffff, to = shipToWorld(w.foe, POSTS[0].x, POSTS[0].y + 1.2, POSTS[0].z, { x: 0, y: 0, z: 0 });
+    w.step(18, true, sail);
+    w.arsenal.blow(p, input({ ...aim(p, w.ours, to) }), w.st.t, w.sea);
+    expect(w.st.men & 1).toBe(1);
+    w.arsenal.blow(p, input({ ...aim(p, w.ours, to), seen }), w.st.t, w.sea);
+    expect(w.st.men & 1).toBe(0);
+    // Nobody can reach further into the past than half a second.
+    const late = meet(), old = shipToWorld(late.foe, POSTS[0].x, POSTS[0].y + 1.2, POSTS[0].z, { x: 0, y: 0, z: 0 });
+    late.step(5); const then = Math.round(late.st.t * 60) & 0xffff;
+    late.step(90, true, () => { late.foe.z += 10 * DT; });
+    late.arsenal.blow(p, input({ ...aim(p, late.ours, old), seen: then }), late.st.t, late.sea);
+    expect(late.st.men & 1).toBe(1);
+  });
+  it('her side stops a ball aimed low', () => {
+    const w = meet(), p = player({ item: ITEM.RIFLE });
+    w.step(5);
+    w.arsenal.blow(p, input(aim(p, w.ours, { x: 20, y: 1, z: 0 })), w.st.t, w.sea);
+    expect((w.log[0].m as ShotNews).k).toBe('wood'); expect(w.st.men & MEN.all).toBe(MEN.all);
+  });
+  it('a swing cuts everything in front of you once, whoever keeps the list, and nothing behind', () => {
+    const w = meet(), struck: string[] = [], p = player({ item: ITEM.SWORD });
+    const thing = (name: string, x: number, z: number): Targets => ({
+      sweep: (a, b, r) => { const s = passes(a, b, x, z, 1.5, 3, 0.4 + r); return s < 0 ? undefined : { id: 1, along: s }; },
+      strike: (_id, by, px, pz) => { struck.push(name); expect(by).toBe(SWORD.damage); expect(Math.hypot(px, pz)).toBeCloseTo(SWORD.push, 5); expect(px * (x - p.x) + pz * (z - p.z)).toBeGreaterThan(0); },
+    });
+    w.step(2);
+    w.list.push(thing('ahead', 0, 0), thing('left', 1.7, -0.6), thing('behind', 0, -4.8), thing('far', 0, 2.5));
+    w.arsenal.blow(p, input({ aimYaw: 0, aimPitch: -0.2 }), w.st.t, w.sea);
+    expect(struck).toEqual(['ahead', 'left']);
+    expect((w.log.at(-1)!.m as CutNews).at).toHaveLength(2);
+  });
+});
+
+describe("the raider's crew", () => {
+  it('two of them come to our side, take aim where we can see it, and fire now and then', () => {
+    const w = meet(2);
+    w.join({ slot: 0 });
+    let aimed = 0, shots = 0;
+    for (let i = 0; i < 60 * 60; i++) {
+      const before = w.log.length, was = w.st.men;
+      w.step(1, false);
+      if (w.st.hp[0] < 50) w.st.hp[0] = HP.full;
+      if (w.log.length > before) { shots++; expect(was & (MEN.aim * 3)).not.toBe(0); expect(aimed).toBeGreaterThan(30); }
+      aimed = w.st.men & (MEN.aim * 3) ? aimed + 1 : 0;
+    }
+    expect(w.st.men & MEN.port).toBe(0); // We lie on her starboard side.
+    expect(shots).toBeGreaterThan(8); expect(shots).toBeLessThan(26);
+    // Some hit and most miss: a nuisance over a fight, not a killing.
+    expect(w.hurt.length).toBeGreaterThan(0); expect(w.hurt.length).toBeLessThan(shots * 0.6);
+    expect(w.hurt.every((h) => h === RAIDERS.damage)).toBe(true);
+  });
+  it('holds fire at a crew who are below, swimming, out of range, or in a haven, and once shot down', () => {
+    const quiet = (o: Partial<PlayerSchema>, hush = false, set?: (w: ReturnType<typeof meet>) => void) => { const w = meet(3); w.join({ slot: 0, ...o }); set?.(w); w.step(60 * 30, hush); return w.log.length; };
+    expect(quiet({ y: CUTTER.hold.floor, z: 0.9 })).toBe(0);
+    expect(quiet({ frame: FRAME.WATER, x: 8, y: -1.2, z: 0 })).toBe(0);
+    expect(quiet({}, true)).toBe(0);
+    expect(quiet({}, false, (w) => { w.foe.x = 70; })).toBe(0);
+    expect(quiet({}, false, (w) => { for (const id of [1, 2]) w.men.strike(id, 999); expect(w.st.men & MEN.all).toBe(1); })).toBe(0);
+    expect(quiet({})).toBeGreaterThan(0);
+  });
+});
