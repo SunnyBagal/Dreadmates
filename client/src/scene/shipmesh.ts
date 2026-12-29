@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TRIM_MAX, clamp, deckHeight, holdHalfWidth, hullHalfWidth as halfWidth, hullProfile, keelLine as keelAt, lerp, overOpening, railTop as railAt, rng, smoothstep, type CannonSpot, type ShipDef } from '@dreadmates/shared';
+import { MAST_LADDER, TRIM_MAX, cabinFurniture, clamp, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth as halfWidth, hullProfile, keelLine as keelAt, lerp, overOpening, railTop as railAt, rng, smoothstep, type CannonSpot, type ShipDef } from '@dreadmates/shared';
 import { Builder, type V } from './build.ts';
 import type { Env } from './env.ts';
 import { sailTexture, woodTextures } from './textures.ts';
@@ -27,13 +27,17 @@ const hullPoint = (z: number, v: number, side: number, out = 0): V => {
 /** Half width of the hull's outside at a height. */
 const sideAt = (z: number, y: number): number => hullHalfWidth(z) * hullProfile((y - keelLine(z)) / (sheer(z) - keelLine(z)));
 
-export interface ShipPose { wheel: number; sail: number; trim: number; anchor: number; fill: number }
+export interface ShipPose { wheel: number; sail: number; trim: number; anchor: number; fill: number; heading: number; wind: number }
 
 /** The ship you sail. Everything is placed from the shared definition, so what you see is what you bump into. */
 export class ShipMesh {
   readonly group = new THREE.Group();
   private wheel: THREE.Mesh;
   private capstan: THREE.Mesh;
+  private winch: THREE.Mesh;
+  private lever: THREE.Mesh;
+  private card: THREE.Mesh;
+  private pennant = new THREE.Group();
   private rig = new THREE.Group();
   private anchor: THREE.Mesh;
   private cable: THREE.Mesh;
@@ -69,6 +73,15 @@ export class ShipMesh {
     this.wheel = this.add(wh, wood);
     this.wheel.position.set(0, D.quarterdeck + 0.93, D.helmZ - 0.16);
     this.wheel.scale.setScalar(0.72);
+    const s0 = def.stations[1].prop, wn = new Builder(), lv = new Builder(), cd = new Builder();
+    winchParts(wn); leverParts(lv); cardParts(cd);
+    this.winch = this.add(wn, wood);
+    this.winch.position.set(s0.x, D.deck + 0.72, s0.z);
+    this.lever = this.add(lv, wood);
+    this.lever.position.set(s0.x, D.deck + 1.02, s0.z);
+    this.card = this.add(cd, wood, false);
+    this.card.position.set(0, D.quarterdeck + 1.155, D.helmZ + 0.2);
+    this.flag();
     const cap = new Builder(); capstanParts(cap);
     this.capstan = this.add(cap, wood);
     this.capstan.position.set(0, deckY(D.capstanZ), D.capstanZ);
@@ -96,6 +109,25 @@ export class ShipMesh {
     mesh.receiveShadow = true;
     this.group.add(mesh);
     return mesh;
+  }
+
+  /** A long pennant at the masthead that always streams with the wind. */
+  private flag(): void {
+    const g = new THREE.PlaneGeometry(1, 1, 18, 2), len = 2.6 * D.fit;
+    g.translate(0.5, 0, 0);
+    const m = new THREE.MeshStandardMaterial({ color: 0xc23a2c, roughness: 0.9, side: THREE.DoubleSide });
+    m.onBeforeCompile = (s) => {
+      s.uniforms.uTime = this.env.u.uTime; s.uniforms.uStorm = this.env.u.uStorm;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uStorm;')
+        .replace('#include <begin_vertex>', /* glsl */ `
+          float q = position.x, beat = uTime * mix(6.0, 11.0, uStorm);
+          vec3 transformed = vec3(sin(q * 8.0 - beat) * 0.16 * q, position.y * 0.55 * (1.0 - q * 0.86) - q * q * mix(0.45, 0.1, uStorm) + sin(q * 5.0 - beat * 0.7) * 0.05 * q, q * ${len.toFixed(2)});`);
+    };
+    const mesh = new THREE.Mesh(g, m);
+    mesh.frustumCulled = false;
+    this.pennant.add(mesh);
+    this.pennant.position.set(0, D.mast.top - 0.35, D.mast.z);
+    this.group.add(this.pennant);
   }
 
   /** Mainsail and jib. The cloth is bent in the vertex shader: `uSet` lowers it, `uFill` is the wind in it. */
@@ -159,6 +191,10 @@ export class ShipMesh {
   update(p: ShipPose, storm: number): void {
     // Two and a half turns from straight to hard over. The rudder follows the same command as before.
     this.wheel.rotation.z = p.wheel * WHEEL_TURNS;
+    this.winch.rotation.x = p.sail * Math.PI * 8;
+    this.lever.rotation.z = -p.trim * 0.75;
+    this.card.rotation.y = -p.heading;
+    this.pennant.rotation.y = p.wind - p.heading;
     this.capstan.rotation.y = p.anchor * Math.PI * 4;
     this.rig.rotation.y = p.trim * TRIM_MAX;
     const d = this.def, az = d.capstanZ + 0.5;
@@ -345,21 +381,27 @@ function decks(b: Builder): void {
 
 /** The hold: lined, beamed and lit by one lantern, with stairs up to the deck and room for cargo. */
 function hold(b: Builder, m: Builder, glow: Builder): void {
-  const h = D.hold, o = h.open, y0 = h.floor, y1 = D.deck - 0.1, r = rng(33), mid = (y0 + y1) / 2;
-  const lampZ = lerp(h.z0, o.z0, 0.55), lampY = y1 - 0.4, lampX = holdHalfWidth(D, lampZ, lampY) * 0.62;
+  const h = D.hold, C = D.cabin, o = h.open, y0 = h.floor, y1 = D.deck - 0.1, r = rng(33), mid = (y0 + y1) / 2;
+  const lampZ = lerp(C.z, o.z0, 0.5), lampY = y1 - 0.4, lampX = holdHalfWidth(D, lampZ, lampY) * 0.62;
   // Lantern light is painted into the wood, so it costs nothing to draw.
+  const cabZ = lerp(h.z0, C.z, 0.45), cabY = C.ceiling - 0.55;
   b.light = (x, y, z) => {
-    const d = Math.hypot(x - lampX, y - lampY, z - lampZ), a = 1.5 / (1 + d * d * 0.32), day = 0.4 * Math.max(0, 1 - Math.hypot(x, z - (o.z0 + o.z1) / 2) / 2.4);
+    const inCabin = z < C.z, d = inCabin ? Math.hypot(x, y - cabY, z - cabZ) * 0.8 : Math.hypot(x - lampX, y - lampY, z - lampZ), a = 1.5 / (1 + d * d * 0.32), day = 0.4 * Math.max(0, 1 - Math.hypot(x, z - (o.z0 + o.z1) / 2) / 2.4);
     return [0.42 + a * 1.25 + day, 0.4 + a * 1.0 + day, 0.38 + a * 0.6 + day];
   };
   const half = (z: number, y: number) => holdHalfWidth(D, z, y);
-  const steps = 14, zs = Array.from({ length: steps + 1 }, (_, i) => lerp(h.z0, h.z1, i / steps));
+  // Breaks fall on the cabin wall and on the step up under the quarterdeck.
+  const zs: number[] = [];
+  for (const [a, c] of [[h.z0, D.quarterZ], [D.quarterZ, C.z], [C.z, h.z1]].map(([a, c]) => [Math.min(a, c), Math.max(a, c)])) { const n = Math.max(1, Math.round((c - a) / 0.6)); for (let i = 0; i < n; i++) zs.push(lerp(a, c, i / n)); }
+  zs.push(h.z1);
+  zs.sort((p, q) => p - q);
+  const steps = zs.length - 1, roof = (a: number, c: number) => holdCeiling(D, (a + c) / 2);
   for (let i = 0; i < steps; i++) {
     const [a, c] = [zs[i], zs[i + 1]];
     // Curved sides, one strake at a time.
     for (const s of [1, -1]) for (let k = 0; k < 7; k++) {
-      const u = lerp(y0, y1, k / 7) - (k ? 0 : 0.08), v = lerp(y0, y1, (k + 1) / 7); // Tucked under the floor.
-      b.color(OAK, 0.8 + r() * 0.3);
+      const Y = roof(a, c), u = lerp(y0, Y, k / 7) - (k ? 0 : 0.08), v = lerp(y0, Y, (k + 1) / 7); // Tucked under the floor.
+      b.color(c <= C.z + 0.01 ? (k < 3 ? 0x7d4a2c : D.paint.band) : OAK, (c <= C.z + 0.01 && k > 2 ? 1.5 : 0.8) + r() * 0.3);
       b.quad([s * half(a, u), u, a], [s * half(c, u), u, c], [s * half(c, v), v, c], [s * half(a, v), v, a], [-s, 0, 0], undefined, [0.7, 0.7, 1.05, 1.05]);
     }
     // Floor boards.
@@ -377,21 +419,25 @@ function hold(b: Builder, m: Builder, glow: Builder): void {
     const [a, c] = [cuts[i], cuts[i + 1]];
     if (c - a < 1e-3) continue;
     b.color(OAK_DARK, 0.9 + (i % 3) * 0.08);
-    const strip = (l0: number, r0: number, l1: number, r1: number) => b.quad([l0, y1, a], [r0, y1, a], [r1, y1, c], [l1, y1, c], [0, -1, 0]);
-    if (overOpening(D, 0, (a + c) / 2)) { strip(-half(a, y1), -o.x, -half(c, y1), -o.x); strip(o.x, half(a, y1), o.x, half(c, y1)); } else strip(-half(a, y1), half(a, y1), -half(c, y1), half(c, y1));
+    const Y = roof(a, c), strip = (l0: number, r0: number, l1: number, r1: number) => b.quad([l0, Y, a], [r0, Y, a], [r1, Y, c], [l1, Y, c], [0, -1, 0]);
+    if (overOpening(D, 0, (a + c) / 2)) { strip(-half(a, y1), -o.x, -half(c, y1), -o.x); strip(o.x, half(a, y1), o.x, half(c, y1)); } else strip(-half(a, Y), half(a, Y), -half(c, Y), half(c, Y));
   }
   // Edges of the opening, seen from the stairs.
   b.color(OAK);
   for (const s of [1, -1]) b.quad([s * o.x, y1, o.z0], [s * o.x, y1, o.z1], [s * o.x, D.deck, o.z1], [s * o.x, D.deck, o.z0], [-s, 0, 0]);
   for (const [z, n] of [[o.z0, 1], [o.z1, -1]]) b.quad([-o.x, y1, z], [o.x, y1, z], [o.x, D.deck, z], [-o.x, D.deck, z], [0, 0, n]);
   // Beams overhead, ribs down the sides, a bulkhead at each end.
+  b.color(OAK_DARK);
+  b.quad([-half(D.quarterZ, y1), y1 - 0.02, D.quarterZ], [half(D.quarterZ, y1), y1 - 0.02, D.quarterZ], [half(D.quarterZ, y1), C.ceiling, D.quarterZ], [-half(D.quarterZ, y1), C.ceiling, D.quarterZ], [0, 0, -1]);
   for (let z = h.z0 + 0.6; z < h.z1 - 0.2; z += 1.1) {
+    if (Math.abs(z - C.z) < 0.3 || Math.abs(z - D.quarterZ) < 0.15) continue;
+    const y1 = holdCeiling(D, z);
     b.color(OAK_DARK);
     if (!overOpening(D, 0, z, 0.1)) b.boxAt(half(z, y1) * 2, 0.13, 0.16, 0, y1 - 0.06, z);
     for (const s of [1, -1]) b.path([0, 0.33, 0.66, 1].map((t): V => { const y = lerp(y0, y1, t); return [s * (half(z, y) - 0.03), y, z]; }), 0.065, 5);
   }
   for (const [z, n] of [[h.z0, 1], [h.z1, -1]]) for (let k = 0; k < 7; k++) {
-    const u = lerp(y0, y1, k / 7), v = lerp(y0, y1, (k + 1) / 7);
+    const Y = holdCeiling(D, z), u = lerp(y0, Y, k / 7), v = lerp(y0, Y, (k + 1) / 7);
     b.color(OAK, 0.72 + r() * 0.25); b.quad([-half(z, u), u, z], [half(z, u), u, z], [half(z, v), v, z], [-half(z, v), v, z], [0, 0, n], undefined, [0.75, 0.75, 1.05, 1.05]);
   }
   // Stairs, boarded in at the sides so the space beneath is a locker.
@@ -405,23 +451,62 @@ function hold(b: Builder, m: Builder, glow: Builder): void {
     for (const s of [1, -1]) b.boxAt(0.07, y - y0, l / n - 0.015, s * (o.x + 0.04), (y0 + y) / 2, z);
   }
   b.color(OAK, 0.85); b.boxAt(o.x * 2 + 0.16, y1 - y0, 0.07, 0, mid, o.z1 + 0.02);
-  // A shelf of bottles and a rolled hammock, so it feels lived in.
-  const sz = lerp(h.z0, o.z0, 0.78);
+  // The cabin wall, planked on both faces, with its door standing open.
+  const wall = half(C.z, y1), dw = C.door, n1 = 5;
   for (const s of [1, -1]) {
-    const x = s * (half(sz, mid + 0.25) - 0.16);
-    b.color(PINE); b.boxAt(0.3, 0.05, 1.1, x, mid + 0.18, sz);
-    for (let i = 0; i < 5; i++) {
-      b.color([0x2f6b52, 0x7a3b22, 0x3b5f7a, 0xb98a3c, 0x2f6b52][(i + (s > 0 ? 2 : 0)) % 5]);
-      b.spin([x, mid + 0.2, sz - 0.42 + i * 0.2], [0, 1, 0], [[0, 0.055], [0.15, 0.055], [0.21, 0.022], [0.29, 0.022]], 7);
-    }
+    for (let i = 0; i < n1; i++) { const w = (wall - dw) / n1; b.color(OAK, 0.8 + ((i * 3) % 4) * 0.08); b.boxAt(w - 0.012, y1 - y0, 0.07, s * (dw + w * (i + 0.5)), mid, C.z); }
+    b.color(OAK_DARK); b.boxAt(0.1, y1 - y0, 0.13, s * (dw + 0.03), mid, C.z);
   }
-  const hz = lerp(h.z0, o.z0, 0.42), hx = half(hz, y1 - 0.4) - 0.3;
-  b.color(0xd9c7a0); b.path(Array.from({ length: 9 }, (_, i): V => { const t = i / 8; return [-hx, y1 - 0.25 - Math.sin(t * Math.PI) * 0.32, hz - 0.9 + t * 1.8]; }), 0.11, 8);
-  b.color(ROPE); for (const s of [1, -1]) b.bar([-hx, y1 - 0.25, hz + s * 0.9], [-hx, y1, hz + s * 1.05], 0.02, 0.02, 4, false);
+  b.color(D.paint.trim); b.boxAt(dw * 2 + 0.16, 0.09, 0.15, 0, y1 - 0.05, C.z);
+  b.color(D.paint.band, 1.5); b.boxAt(0.05, y1 - y0 - 0.12, dw * 2 - 0.08, -(dw + 0.02), mid - 0.02, C.z - dw - 0.03);
+  m.color(0xd9a13a); m.ball([-(dw - 0.05), mid, C.z - dw * 1.75], 0.04, 0.04, 0.04, 6, 4);
+  captainsCabin(b, m, glow, cabZ, cabY);
   clutter(b, m, true);
   m.color(0x3b3126); m.bar([lampX, y1, lampZ], [lampX, lampY + 0.2, lampZ], 0.014, 0.014, 4, false);
   lantern(m, glow, lampX, lampY - 0.55, lampZ);
   b.light = undefined;
+}
+
+/** Chart table, bunk, books and a rug, under a warm lamp. The table is where treasure maps will be read. */
+function captainsCabin(b: Builder, m: Builder, glow: Builder, lampZ: number, lampY: number): void {
+  const h = D.hold, y = h.floor, C = D.cabin, [t, k] = cabinFurniture(D);
+  // Rug.
+  const rz = lerp(h.z0, C.z, 0.58), rw = 0.62, rl = 0.95;
+  const mat = (w: number, l: number, up: number, hex: number) => { b.color(hex); b.quad([-w, y + up, rz - l], [w, y + up, rz - l], [w, y + up, rz + l], [-w, y + up, rz + l], [0, 1, 0]); };
+  mat(rw, rl, 0.012, 0xd9a650); mat(rw - 0.07, rl - 0.07, 0.016, 0x8f2f2a); mat(rw - 0.2, rl - 0.22, 0.02, 0x24566e); mat(rw - 0.28, rl - 0.32, 0.024, 0x8f2f2a);
+  // Chart table with a map held down by a candle, a compass and a mug.
+  const top = y + t.h;
+  b.color(0x8a5230); b.boxAt(t.w, 0.07, t.l, t.x, top - 0.035, t.z);
+  b.color(OAK_DARK); for (const s of [1, -1]) { b.boxAt(0.42, t.h - 0.07, t.l - 0.1, t.x + s * (t.w / 2 - 0.25), y + (t.h - 0.07) / 2, t.z); m.color(0xd9a13a); for (const v of [0.3, 0.6]) m.ball([t.x + s * (t.w / 2 - 0.25), y + v, t.z + t.l / 2 - 0.03], 0.03, 0.03, 0.03, 6, 4); }
+  const chart = (x0: number, z0: number, x1: number, z1: number, hex: number, up: number) => { b.color(hex); b.quad([t.x + x0, top + up, t.z + z0], [t.x + x1, top + up, t.z + z0], [t.x + x1, top + up, t.z + z1], [t.x + x0, top + up, t.z + z1], [0, 1, 0]); };
+  chart(-0.46, -0.24, 0.4, 0.27, 0xf0dcae, 0.006); chart(-0.43, -0.21, 0.37, 0.24, 0xe2c78f, 0.009);
+  // Islands, a dotted route and a cross to steer for.
+  for (const [x, z, a, c] of [[-0.28, -0.08, 0.09, 0.05], [0.05, 0.1, 0.07, 0.06], [0.24, -0.1, 0.06, 0.05]]) { b.color(0x7d8a4a); b.disc([t.x + x, top + 0.012, t.z + z], [0, 1, 0], 0, a * 0.8, 9); b.color(0x5f6b38); b.disc([t.x + x + 0.02, top + 0.014, t.z + z], [0, 1, 0], 0, c * 0.6, 8); }
+  for (let i = 0; i < 8; i++) { const q = i / 8; b.color(0x7a2a20); b.boxAt(0.022, 0.003, 0.01, t.x + lerp(-0.2, 0.2, q), top + 0.013, t.z + Math.sin(q * 3.1) * 0.13 - 0.06, 0, 0); }
+  for (const g of [0.78, -0.78]) { b.color(0xb3261e); b.boxAt(0.085, 0.004, 0.016, t.x + 0.24, top + 0.017, t.z - 0.1, g, 0); }
+  b.color(0xf3e6c8); b.bar([t.x + 0.56, top, t.z - 0.16], [t.x + 0.56, top + 0.13, t.z - 0.16], 0.03, 0.028, 8); glow.ball([t.x + 0.56, top + 0.165, t.z - 0.16], 0.014, 0.032, 0.014, 6, 5);
+  m.color(0xd9a13a); m.bar([t.x + 0.56, top, t.z - 0.16], [t.x + 0.56, top + 0.012, t.z - 0.16], 0.075, 0.075, 10); m.bar([t.x - 0.58, top, t.z + 0.12], [t.x - 0.58, top + 0.035, t.z + 0.12], 0.07, 0.07, 12);
+  b.color(0xf4ecd6); b.disc([t.x - 0.58, top + 0.037, t.z + 0.12], [0, 1, 0], 0, 0.055, 10);
+  m.color(0x8d9298); m.bar([t.x - 0.57, top, t.z - 0.2], [t.x - 0.57, top + 0.11, t.z - 0.2], 0.045, 0.05, 9);
+  // Bunk: boxed in, with a mattress, blanket and pillow.
+  b.color(0x7d4826); b.boxAt(k.w, 0.36, k.l, k.x, y + 0.18, k.z);
+  b.color(0xe6d8b8); b.boxAt(k.w - 0.08, 0.14, k.l - 0.08, k.x, y + 0.43, k.z, 0, 0.05);
+  b.color(0x8f2f2a); b.boxAt(k.w - 0.02, 0.1, k.l * 0.62, k.x, y + 0.49, k.z + k.l * 0.17, 0, 0.04);
+  b.color(0xf6ecd4); b.boxAt(k.w - 0.24, 0.12, 0.32, k.x, y + 0.54, k.z - k.l / 2 + 0.24, 0, 0.05);
+  b.color(OAK_DARK); b.boxAt(k.w, 0.62, 0.07, k.x, y + 0.31, k.z - k.l / 2); b.boxAt(k.w, 0.5, 0.07, k.x, y + 0.25, k.z + k.l / 2);
+  // Two shelves of books and bottles on the other wall.
+  const sz = k.z, r = rng(9);
+  for (const v of [1.0, 1.42]) {
+    const x = -(holdHalfWidth(D, sz, y + v) - 0.13);
+    b.color(0x7d4826); b.boxAt(0.28, 0.05, 1.5, x, y + v, sz);
+    for (let q = -0.66; q < 0.62;) {
+      const w = 0.05 + r() * 0.05, tall = 0.17 + r() * 0.1;
+      if (r() < 0.18) { b.color(0x2f6b52); b.spin([x, y + v + 0.025, sz + q + 0.05], [0, 1, 0], [[0, 0.045], [0.12, 0.045], [0.17, 0.018], [0.24, 0.018]], 7); q += 0.12; continue; }
+      b.color([0x8f2f2a, 0x24566e, 0x6b5a2e, 0x55713a, 0xb98a3c][Math.floor(r() * 5)]); b.boxAt(0.18, tall, w, x, y + v + 0.025 + tall / 2, sz + q + w / 2, 0, 0.008); q += w + 0.008;
+    }
+  }
+  m.color(0x3b3126); m.bar([0, C.ceiling, lampZ], [0, lampY + 0.2, lampZ], 0.014, 0.014, 4, false);
+  lantern(m, glow, 0, lampY - 0.55, lampZ);
 }
 
 function rails(b: Builder): void {
@@ -442,6 +527,8 @@ function wheelStand(b: Builder): void {
   for (const s of [1, -1]) b.boxAt(0.12, 1.0, 0.2, s * 0.2, y + 0.5, z);
   b.boxAt(0.62, 0.12, 0.42, 0, y + 0.06, z);
   b.color(OAK); b.boxAt(0.6, 0.12, 0.3, 0, y + 1.02, z);
+  // The ship's compass sits on top, in a brass bowl.
+  b.color(GOLD); b.spin([0, y + 1.08, z], [0, 1, 0], [[0, 0.15], [0.05, 0.19], [0.085, 0.19], [0.085, 0.165]], 18); b.color(0x14252c); b.disc([0, y + 1.14, z], [0, 1, 0], 0, 0.17, 18);
 }
 const baluster = (b: Builder, x: number, y: number, z: number, h: number) => {
   b.color(0xd9b88a);
@@ -488,40 +575,32 @@ function mast(b: Builder, m: Builder): void {
   b.bar([0, y, M.z], [0, N.y, M.z], M.r, thin, 14); b.bar([0, N.y, M.z], [0, M.top, M.z], thin, 0.07, 12);
   m.color(0x35353a); for (const t of [0.06, 0.2, 0.38, 0.58, 0.78]) { const h = lerp(y, N.y, t); m.bar([0, h, M.z], [0, h + 0.14, M.z], rad(h) + 0.025, rad(h) + 0.025, 14); }
   b.color(OAK_DARK); b.spin([0, y, M.z], [0, 1, 0], [[0, M.r + 0.28], [0.2, M.r + 0.26], [0.28, M.r + 0.06]], 10);
-  // Rack of belaying pins and coiled lines at the sail station.
-  const s0 = D.stations[1].prop, rx = s0.x, rz = s0.z;
-  b.color(OAK); b.boxAt(0.95, 0.11, 0.17, rx, y + 0.95, rz);
-  for (const s of [1, -1]) b.boxAt(0.1, 0.95, 0.12, rx + s * 0.42, y + 0.47, rz);
-  for (const o of [-0.27, 0, 0.27]) {
-    const x = rx + o;
-    b.color(0xe3c08c); b.bar([x, y + 0.78, rz], [x, y + 1.18, rz], 0.022, 0.034, 6);
-    b.color(ROPE); for (let k = 0; k < 4; k++) loop(b, [x, y + 0.72 - k * 0.02, rz - 0.09 - k * 0.012], 0.09 + k * 0.012, 0.2 + k * 0.03);
-  }
-  // Ladder up the back of the mast, through a gap in the lookout's floor.
-  const lz = (h: number) => M.z - rad(h) - 0.13;
-  b.color(OAK_DARK); for (const s of [1, -1]) b.bar([s * 0.2, y + 0.05, lz(y)], [s * 0.2, N.y + 0.75, lz(N.y)], 0.032, 0.032, 6);
+  // Sail winch: a frame square to the mast, its rope running straight up to the yard.
+  const w0 = D.stations[1].prop, wz = w0.z;
+  b.color(OAK_DARK);
+  for (const s of [1, -1]) { b.boxAt(0.11, 0.98, 0.2, s * 0.27, y + 0.49, wz); b.boxAt(0.13, 0.1, 0.46, s * 0.27, y + 0.05, wz); }
+  b.color(OAK); b.boxAt(0.7, 0.09, 0.24, 0, y + 1.0, wz);
+  m.color(0x35353a); for (const s of [1, -1]) m.boxAt(0.13, 0.12, 0.22, s * 0.27, y + 0.72, wz);
+  b.color(ROPE); b.bar([0, y + 0.8, wz + 0.1], [0, D.sail.yard - 0.1, M.z - rad(D.sail.yard) - 0.03], 0.022, 0.022, 5, false);
+  // Ladder up the right-hand side of the mast, through a gap in the lookout's floor.
+  const L = MAST_LADDER, at = (h: number, side: number, out: number): V => [L.x * (rad(h) + out) - L.z * side, h, M.z + L.z * (rad(h) + out) + L.x * side];
+  b.color(OAK_DARK); for (const s of [1, -1]) b.path([at(y + 0.05, s * 0.2, 0.13), at(N.y, s * 0.2, 0.13), at(N.y + 0.75, s * 0.2, 0.13)], 0.032, 6);
   for (let h = y + 0.35; h < N.y + 0.7; h += 0.33) {
-    b.color(PINE, 0.95); b.bar([-0.22, h, lz(h)], [0.22, h, lz(h)], 0.026, 0.026, 6);
-    if (Math.round((h - y) / 0.33) % 5 === 0) { b.color(OAK_DARK); for (const s of [1, -1]) b.bar([s * 0.16, h, lz(h)], [s * 0.05, h, M.z], 0.025, 0.025, 4, false); }
+    b.color(PINE, 0.95); b.bar(at(h, -0.22, 0.13), at(h, 0.22, 0.13), 0.026, 0.026, 6);
+    if (Math.round((h - y) / 0.33) % 5 === 0) { b.color(OAK_DARK); for (const s of [1, -1]) b.bar(at(h, s * 0.16, 0.13), at(h, s * 0.05, -0.05), 0.025, 0.025, 4, false); }
   }
   // The crow's nest.
-  const planks = 16, gap = (a: number) => Math.abs(Math.cos(a) * 0.8) < 0.3 && Math.sin(a) < 0; // Room for the ladder.
+  const planks = 16, gap = (a: number) => Math.cos(a) * L.x + Math.sin(a) * L.z > 0.88; // Room for the ladder.
   for (let i = 0; i < planks; i++) {
     const a = (i / planks) * 6.2832, c = ((i + 1) / planks) * 6.2832, from = gap((a + c) / 2) ? 0.78 : 0.12;
-    const at = (g: number, r: number, h: number): V => [Math.cos(g) * r, h, M.z + Math.sin(g) * r];
-    for (const [h, n] of [[N.y, 1], [N.y - 0.09, -1]]) { b.color(n > 0 ? DECK : OAK_DARK, 0.85 + (i % 3) * 0.1); b.quad(at(a, from, h), at(a, N.r, h), at(c, N.r, h), at(c, from, h), [0, n, 0]); }
-    b.color(OAK_DARK); b.quad(at(a, N.r, N.y), at(c, N.r, N.y), at(c, N.r, N.y - 0.12), at(a, N.r, N.y - 0.12), [Math.cos(a), 0, Math.sin(a)]);
-    b.color(OAK_DARK); b.bar(at(a, N.r - 0.03, N.y), at(a, N.r + 0.03, N.y + N.rail), 0.035, 0.03, 5);
-    if (i % 4 === 0) b.bar(at(a, N.r - 0.1, N.y - 0.1), at(a, 0.14, N.y - 0.75), 0.05, 0.05, 5);
+    const rim = (g: number, r: number, h: number): V => [Math.cos(g) * r, h, M.z + Math.sin(g) * r];
+    for (const [h, n] of [[N.y, 1], [N.y - 0.09, -1]]) { b.color(n > 0 ? DECK : OAK_DARK, 0.85 + (i % 3) * 0.1); b.quad(rim(a, from, h), rim(a, N.r, h), rim(c, N.r, h), rim(c, from, h), [0, n, 0]); }
+    b.color(OAK_DARK); b.quad(rim(a, N.r, N.y), rim(c, N.r, N.y), rim(c, N.r, N.y - 0.12), rim(a, N.r, N.y - 0.12), [Math.cos(a), 0, Math.sin(a)]);
+    b.color(OAK_DARK); b.bar(rim(a, N.r - 0.03, N.y), rim(a, N.r + 0.03, N.y + N.rail), 0.035, 0.03, 5);
+    if (i % 4 === 0) b.bar(rim(a, N.r - 0.1, N.y - 0.1), rim(a, 0.14, N.y - 0.75), 0.05, 0.05, 5);
   }
   for (const [h, t] of [[N.rail, 0.055], [N.rail * 0.5, 0.03]]) { b.color(RED); b.path(Array.from({ length: 25 }, (_, i): V => [Math.cos(i / 24 * 6.2832) * (N.r + 0.02), N.y + h, M.z + Math.sin(i / 24 * 6.2832) * (N.r + 0.02)]), t, 6); }
 }
-function loop(b: Builder, o: V, rx: number, ry: number): void {
-  const p: V[] = [];
-  for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI * 2; p.push([o[0] + Math.sin(a) * rx, o[1] - 0.18 + Math.cos(a) * ry, o[2]]); }
-  b.path(p, 0.016, 3);
-}
-
 function rigging(b: Builder): void {
   const M = D.mast, Y = D.sail.yard, top: V = [0, Y - 2.7 * D.fit, M.z], f = D.fit;
   for (const s of [1, -1]) {
@@ -644,6 +723,36 @@ function wheelParts(b: Builder): void {
   b.color(GOLD); b.bar([0, 0, -0.07], [0, 0, 0.09], 0.12, 0.12, 12);
   // Axle back to the stand (turning with the wheel does not show).
   b.color(OAK_DARK); b.bar([0, 0, 0.05], [0, 0, 0.4], 0.06, 0.06, 8);
+}
+/** Drum with the sail's rope wound on it, and a spoked hand wheel at each end. Turns about x. */
+function winchParts(b: Builder): void {
+  b.color(OAK_DARK); b.bar([-0.42, 0, 0], [0.42, 0, 0], 0.035, 0.035, 8);
+  b.color(OAK); b.bar([-0.2, 0, 0], [0.2, 0, 0], 0.075, 0.075, 12);
+  b.color(ROPE); for (let i = 0; i < 9; i++) b.spin([-0.18 + i * 0.04, 0, 0], [1, 0, 0], [[0, 0.09], [0.012, 0.112], [0.028, 0.112], [0.04, 0.09]], 14);
+  for (const s of [1, -1]) {
+    const x = s * 0.4, r = 0.25;
+    b.color(0x8a4b25); b.path(Array.from({ length: 21 }, (_, i): V => [x, Math.cos(i / 20 * 6.2832) * r, Math.sin(i / 20 * 6.2832) * r]), 0.028, 7);
+    b.color(GOLD); b.bar([x - 0.035, 0, 0], [x + 0.035, 0, 0], 0.06, 0.06, 10);
+    for (let i = 0; i < 6; i++) {
+      const c = Math.cos(i / 6 * 6.2832), q = Math.sin(i / 6 * 6.2832);
+      b.color(i ? 0xb9763f : RED); b.bar([x, c * 0.05, q * 0.05], [x, c * r, q * r], 0.018, 0.018, 6); b.bar([x, c * (r + 0.02), q * (r + 0.02)], [x, c * (r + 0.13), q * (r + 0.13)], 0.018, 0.026, 6);
+    }
+  }
+}
+/** Swings the yard left and right: it leans the way you push it. */
+function leverParts(b: Builder): void {
+  b.color(GOLD); b.bar([0, 0, -0.07], [0, 0, 0.07], 0.06, 0.06, 12);
+  b.color(0x4a4d53); b.bar([0, 0, 0], [0, 0.33, 0], 0.024, 0.02, 8);
+  b.color(RED); b.bar([0, 0.3, 0], [0, 0.42, 0], 0.03, 0.034, 9); b.color(GOLD); b.ball([0, 0.44, 0], 0.04, 0.04, 0.04, 9, 6);
+}
+/** Compass card: its red point always swings to north. */
+function cardParts(b: Builder): void {
+  b.color(0xf4ecd6); b.disc([0, 0, 0], [0, 1, 0], 0, 0.158, 24);
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * 6.2832, l = i % 2 ? 0.075 : 0.135, w = i % 2 ? 0.016 : 0.026, d: V = [Math.sin(a), 0, Math.cos(a)];
+    b.color(i === 0 ? 0xc4281e : i % 2 ? 0x9a8a68 : 0x24343c);
+    b.quad([d[2] * w, 0.004, -d[0] * w], [d[0] * l, 0.004, d[2] * l], [-d[2] * w, 0.004, d[0] * w], [0, 0.004, 0], [0, 1, 0]);
+  }
 }
 function capstanParts(b: Builder): void {
   b.color(OAK); b.spin([0, 0, 0], [0, 1, 0], [[0, 0.44], [0.12, 0.42], [0.2, 0.28], [0.62, 0.24], [0.74, 0.36], [1, 0.38], [1.06, 0.3], [1.06, 0]], 12);

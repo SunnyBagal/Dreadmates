@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  FRAME, MAX_CREW, PLAYER, STATION, Sea, clamp, deckHeight, holdHalfWidth, hullHalfWidth, keelLine, overOpening, sailEfficiency, shipPose, shipToWorld, worldToShip, wrapAngle,
+  FRAME, MAX_CREW, PLAYER, STATION, Sea, clamp, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER,
   type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { Controls } from './controls.ts';
@@ -64,7 +64,7 @@ const hud = new Hud();
 const stats = new Stats();
 const sea = new Sea();
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
-const rig: ShipPose = { wheel: 0, sail: 0, trim: 0, anchor: 1, fill: 0.5 };
+const rig: ShipPose = { wheel: 0, sail: 0, trim: 0, anchor: 1, fill: 0.5, heading: 0, wind: 0 };
 const view: CrewView = { frame: 0, speed: 0, forward: 1, station: 0, grounded: true, ctl: 0, pitch: 0, time: 0, y: 0 };
 
 /** What each crew member needs remembered between frames: last drawn place, and the glide after changing frame. */
@@ -172,7 +172,7 @@ function drawCrew(t: number, dt: number): void {
     view.y = y;
     crew[i].soak(f === FRAME.WATER);
     // At a station the body faces the work while the head stays free.
-    const face = view.station === STATION.NONE ? own : view.station === STATION.CLIMB_PORT ? -Math.PI / 2 : view.station === STATION.CLIMB_STARBOARD ? Math.PI / 2 : 0;
+    const face = view.station === STATION.NONE ? own : view.station === STATION.CLIMB_PORT ? -Math.PI / 2 : view.station === STATION.CLIMB_STARBOARD ? Math.PI / 2 : view.station === STATION.CLIMB_MAST ? Math.atan2(-MAST_LADDER.x, -MAST_LADDER.z) : 0;
     qLook.setFromEuler(euler.set(0, face, 0));
     g.quaternion.copy(f === FRAME.SHIP ? qShip : qFrame.identity()).multiply(qLook);
     crew[i].animate(view, dt);
@@ -189,6 +189,8 @@ function drawRig(t: number, storm: number, dt: number): void {
   rig.anchor = me.station === STATION.CAPSTAN ? n.value('ctl') : T[S.anchor];
   const fill = 0.2 + sailEfficiency(T[S.heading], rig.trim, t) * 0.8;
   rig.fill += (fill - rig.fill) * (1 - Math.exp(-dt * 2.5));
+  rig.heading = T[S.heading];
+  rig.wind = windDirection(t);
   ship.update(rig, storm);
   wake.ship(pose.x, pose.z, pose.heading, T[S.speed], dt);
 
@@ -207,10 +209,11 @@ function drawRig(t: number, storm: number, dt: number): void {
   }
 }
 
-/** Is this point past the walls or ceiling, for a camera that starts in the hold? */
-function walled(p: Vec3): boolean {
-  const h = def.hold;
-  if (p.y > def.deck - 0.3) return !overOpening(def, p.x, p.z, -0.15);
+/** Is this point past the walls or ceiling, for a camera that starts below deck at `from`? */
+function walled(p: Vec3, from: number): boolean {
+  const h = def.hold, c = def.cabin;
+  if ((from < c.z) !== (p.z < c.z) && Math.abs(p.x) > c.door - 0.1) return true;
+  if (p.y > holdCeiling(def, p.z) - 0.2) return !overOpening(def, p.x, p.z, -0.15);
   return p.y < h.floor + 0.2 || p.z < h.z0 + 0.2 || p.z > h.z1 - 0.2 || Math.abs(p.x) > holdHalfWidth(def, p.z, p.y) - 0.2;
 }
 function placeCamera(dt: number): void {
@@ -248,11 +251,11 @@ function placeCamera(dt: number): void {
   else {
     dir.set(0.1, 0.09, 1).applyQuaternion(camera.quaternion).normalize();
     let far = 4.4;
-    const below = onShip && local.y < def.deck - 0.5;
+    const below = onShip && local.y < def.deck - 0.5, from = local.z;
     // Pull in rather than pass through the deck, the cabin or the side of the hold.
     for (let d = 0.4; d <= 4.4; d += 0.4) {
       worldToShip(pose, eye.x + dir.x * d, eye.y + dir.y * d, eye.z + dir.z * d, local);
-      if (below ? walled(local) : Math.abs(local.x) < hullHalfWidth(def, local.z) && local.y > def.keel && local.y < deckHeight(def, local.z) + 0.25) { far = Math.max(0.4, d - 0.4); break; }
+      if (below ? walled(local, from) : Math.abs(local.x) < hullHalfWidth(def, local.z) && local.y > def.keel && local.y < deckHeight(def, local.z) + 0.25) { far = Math.max(0.4, d - 0.4); break; }
     }
     camera.position.copy(eye).addScaledVector(dir, far);
     if (onShip || camera.position.y > 0) camera.position.y = Math.max(camera.position.y, sea.height(camera.position.x, camera.position.z) + 0.35);

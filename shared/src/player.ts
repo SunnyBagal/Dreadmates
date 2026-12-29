@@ -1,5 +1,5 @@
 import { BTN, FRAME, GRAVITY, approach, clamp } from './constants.ts';
-import { STATION, deckHeight, holdHalfWidth, hullHalfWidth, overOpening, railTop, solidTop, stationById, type Ladder, type ShipDef, type Station } from './ship.ts';
+import { STATION, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth, mastLadder, overOpening, railTop, solidTop, stationById, type Ladder, type ShipDef, type Station } from './ship.ts';
 import { ROCKS } from './sailing.ts';
 
 export interface PlayerState {
@@ -71,11 +71,11 @@ function stepStation(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number): vo
 
 /** Up and down the mast ladder at your own pace. */
 function stepMast(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number): void {
-  const m = d.mast;
+  const at = mastLadder(d);
   p.vx = p.vy = p.vz = 0;
   p.grounded = false;
-  p.x = approach(p.x, m.x, 3 * dt);
-  p.z = approach(p.z, m.z - m.r - 0.36, 3 * dt);
+  p.x = approach(p.x, at.x, 3 * dt);
+  p.z = approach(p.z, at.z, 3 * dt);
   p.y = clamp(p.y + Math.sign(i.mz) * CLIMB_RATE * dt, d.deck, d.nest.y);
   if ((i.mz > 0 && p.y >= d.nest.y) || (i.mz < 0 && p.y <= d.deck)) {
     p.station = STATION.NONE;
@@ -160,7 +160,7 @@ function collide(d: ShipDef, p: PlayerState): void {
     p.z = clamp(p.z, h.z0 + r, h.z1 - r);
     const lim = Math.max(0, holdHalfWidth(d, p.z, h.floor + 0.25) - r);
     if (a > lim) p.x = Math.sign(p.x) * lim;
-    const top = d.deck - 0.12 - PLAYER.height;
+    const top = holdCeiling(d, p.z) - 0.02 - PLAYER.height;
     if (p.y > top && !overOpening(d, p.x, p.z)) { p.y = Math.max(h.floor, top); p.vy = Math.min(0, p.vy); }
     return;
   }

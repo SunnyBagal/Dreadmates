@@ -131,7 +131,7 @@ export class CrewMesh {
       set(B.armL, -1.35 - k * 0.32, -0.12, 0.1); set(B.armR, -1.35 + k * 0.32, 0.12, -0.1); set(B.handL, -0.25 - q * 0.12); set(B.handR, -0.25 + q * 0.12);
       set(B.torso, 0.06, v.ctl * 0.12, -v.ctl * 0.1); set(B.legL, -0.12, 0, 0.12); set(B.legR, 0.1, 0, -0.12);
     } else if (v.station === STATION.SAIL) {
-      const k = Math.sin(t * 5) * walk;
+      const k = Math.sin(v.ctl * 25);
       set(B.armL, -1.5 + k * 0.7, -0.2); set(B.armR, -1.5 - k * 0.7, 0.2); set(B.handL, -0.7); set(B.handR, -0.7); set(B.torso, 0.1 + Math.abs(k) * 0.12); set(B.legL, -0.25); set(B.legR, 0.25);
     } else if (v.station === STATION.CAPSTAN) {
       set(B.armL, -1.45); set(B.armR, -1.45); set(B.torso, 0.38 + Math.sin(t * 4) * 0.05 * walk); set(B.head, -0.3); set(B.legL, -0.4); set(B.legR, 0.45); set(B.footR, 0.2);

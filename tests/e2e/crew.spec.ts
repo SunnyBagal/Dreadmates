@@ -33,7 +33,7 @@ test('two friends join by link and sail the ship together', async ({ browser }) 
 
   // Friend B walks to the capstan and hauls the anchor. Friend A walks to the mast and drops the sail.
   await send(b, { place: [0, 1.5, 4.2] }); await face(b, 0);
-  await send(a, { place: [0.95, 1.5, -1.2] }); await face(a, 0);
+  await send(a, { place: [0, 1.5, -1.3] }); await face(a, 0);
   await expect(b.locator('#prompt')).toContainText('Work the anchor');
   await expect(a.locator('#prompt')).toContainText('Work the sail');
   await b.keyboard.press('f'); await a.keyboard.press('f');
@@ -46,7 +46,7 @@ test('two friends join by link and sail the ship together', async ({ browser }) 
   await expect.poll(async () => (await ship(b)).speed, { timeout: 15000 }).toBeGreaterThan(3);
 
   // Only one pair of hands at a time.
-  await send(b, { place: [0.95, 1.5, -1.2] }); await face(b, 0);
+  await send(b, { place: [0, 1.5, -1.3] }); await face(b, 0);
   await expect(b.locator('#prompt')).toContainText('A mate has this');
   await a.keyboard.press('f');
   await expect.poll(async () => (await self(a)).station).toBe(0);
@@ -75,7 +75,7 @@ test('fall overboard, swim, and climb back aboard with 150 ms of delay', async (
 test('climb to the lookout, go below, and use the Esc panel', async ({ browser }) => {
   const faults: string[] = [];
   const p = await open(browser, 'seed=5&port=2568', faults);
-  await send(p, { place: [0, 1.5, -0.6] }); await face(p, 0);
+  await send(p, { place: [-0.9, 1.5, 0] }); await face(p, Math.PI / 2);
   await expect(p.locator('#prompt')).toContainText("Climb to the crow's nest");
   await p.keyboard.press('f');
   await expect.poll(async () => (await self(p)).station).toBe(102);

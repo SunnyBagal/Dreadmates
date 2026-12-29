@@ -121,6 +121,17 @@ describe.each(SHIPS)('player step: $name', (D) => {
     }
     expect(below).toBeGreaterThan(0); // The walk really did find the hold.
   });
+  it('stops cleanly at the bow, without stepping past the line and being pulled back', () => {
+    for (const x of [-0.6, -0.3, 0, 0.3, 0.6]) {
+      const p = player({ y: D.deck, x, z: D.bow - 1.8 });
+      for (let i = 0; i < 120; i++) {
+        const z = p.z;
+        stepPlayer(D, p, input({ mz: 1 }), DT);
+        expect(p.z).toBeGreaterThanOrEqual(z);
+      }
+      expect(p.z).toBeCloseTo(D.bow - 0.9, 5);
+    }
+  });
   it('walks up every stair to the quarterdeck', () => {
     for (const [x0, x1] of D.stairs.x) {
       const p = player({ x: (x0 + x1) / 2, y: D.deck, z: D.stairs.z1 + 0.45 });
@@ -134,21 +145,34 @@ describe.each(SHIPS)('player step: $name', (D) => {
     for (let i = 0; i < 150; i++) { stepPlayer(D, p, input({ mz: 1, yaw: Math.PI }), DT); expect(p.x).toBeCloseTo(0, 6); }
     expect(p.y).toBeCloseTo(D.hold.floor, 5);
     expect(p.z).toBeLessThan(o.z0);
+    // Round the mast, through the door into the captain's cabin, and back.
+    const walk = (x: number, z: number) => {
+      for (let i = 0; i < 400 && Math.hypot(x - p.x, z - p.z) > 0.06; i++) stepPlayer(D, p, input({ mz: 1, yaw: Math.atan2(x - p.x, z - p.z) }), DT);
+      for (let i = 0; i < 30; i++) stepPlayer(D, p, input(), DT);
+      expect(Math.hypot(x - p.x, z - p.z)).toBeLessThan(0.4);
+    };
+    const side = D.mast.r + 0.45;
+    walk(side, o.z0 - 0.4); walk(side, D.mast.z - 0.9); walk(0, D.cabin.z + 0.5); walk(0, D.cabin.z - 1.4);
+    expect(p.z).toBeLessThan(D.cabin.z - 1);
+    for (let i = 0; i < 60; i++) { stepPlayer(D, p, input({ buttons: i % 20 < 10 ? BTN.JUMP : 0 }), DT); expect(p.y + PLAYER.height).toBeLessThan(D.cabin.ceiling); }
+    walk(0, D.cabin.z + 0.5); walk(side, D.mast.z - 0.9); walk(side, o.z0 - 0.4); walk(0, o.z0 - 0.4);
+    expect(p.y).toBeCloseTo(D.hold.floor, 5);
     // The deck is overhead: jumping does not take you through it.
     for (let i = 0; i < 120; i++) { stepPlayer(D, p, input({ buttons: i % 20 < 10 ? BTN.JUMP : 0 }), DT); expect(p.y + PLAYER.height).toBeLessThan(D.deck); }
     for (let i = 0; i < 220; i++) stepPlayer(D, p, input({ mz: p.z < o.z1 + 0.4 ? 1 : 0 }), DT);
     expect(p.y).toBeCloseTo(D.deck, 5);
   });
-  it('stops cleanly at the bow, without stepping past the line and being pulled back', () => {
-    for (const x of [-0.6, -0.3, 0, 0.3, 0.6]) {
-      const p = player({ y: D.deck, x, z: D.bow - 1.8 });
-      for (let i = 0; i < 120; i++) {
-        const z = p.z;
-        stepPlayer(D, p, input({ mz: 1 }), DT);
-        expect(p.z).toBeGreaterThanOrEqual(z);
-      }
-      expect(p.z).toBeCloseTo(D.bow - 0.9, 5);
+  it('never gets stuck or shoved about by jumping anywhere below deck', () => {
+    const r = rng(8), p = player({ x: 0, y: D.hold.floor, z: D.cabin.z + 1 });
+    let yaw = 0, cabin = 0;
+    for (let i = 0; i < 20000; i++) {
+      if (i % 30 === 0) yaw = r() * 6.28;
+      const x = p.x, z = p.z;
+      stepPlayer(D, p, input({ mz: 1, yaw, buttons: i % 14 < 7 ? BTN.JUMP : 0 }), DT);
+      expect(Math.hypot(p.x - x, p.z - z)).toBeLessThan(0.45);
+      if (p.z < D.cabin.z - 0.4 && p.y < 0.5) cabin++;
     }
+    expect(cabin).toBeGreaterThan(0);
   });
   it('climbs the mast to the crow\'s nest, stays in it, and climbs down', () => {
     const at = D.stations.find((s) => s.id === STATION.CLIMB_MAST)!, p = player({ x: at.x, y: D.deck, z: at.z, station: at.id });

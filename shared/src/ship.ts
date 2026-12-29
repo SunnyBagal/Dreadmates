@@ -1,4 +1,4 @@
-import { clamp } from './constants.ts';
+import { clamp, lerp } from './constants.ts';
 
 export const STATION = { NONE: 0, HELM: 1, SAIL: 2, CAPSTAN: 3, CLIMB_PORT: 100, CLIMB_STARBOARD: 101, CLIMB_MAST: 102 } as const;
 /** Where you stand to use something, and where the thing itself is. */
@@ -9,6 +9,7 @@ export interface CannonSpot { x: number; z: number; side: 1 | -1 }
  * `bot` is its underside: things standing on deck do not get in the way of someone in the hold below.
  */
 export interface Solid { x0: number; x1: number; z0: number; z1: number; top0: number; top1: number; bot: number }
+/** Loose things. Only for show: you walk straight through them. */
 export interface Clutter { kind: 'barrel' | 'crate'; x: number; z: number; size: number; deck: number }
 export interface Ladder { id: number; side: 1 | -1; x: number; z: number }
 
@@ -34,6 +35,8 @@ interface Plan {
   frontRails: [number, number][];
   /** The space below deck, and the opening whose stairs lead down to it (low end at z0, high end at z1). */
   hold: { z0: number; z1: number; floor: number; open: { x: number; z0: number; z1: number } };
+  /** The aft end of the hold, walled off at `z` with a doorway. It has more headroom under the raised quarterdeck. */
+  cabin: { z: number; ceiling: number; door: number };
   helmZ: number; capstanZ: number; ladderZ: number;
   /** Size of cannons and other fittings against the brig's. */
   fit: number;
@@ -69,10 +72,16 @@ export const keelLine = (d: Plan, z: number): number =>
   d.keel + (d.deck + d.rail - d.keel) * Math.pow(clamp((z - d.widest) / (d.bow - d.widest), 0, 1), 6);
 /** Fraction of full width at height fraction v (0 keel, 1 rail). */
 export const hullProfile = (v: number): number => Math.pow(clamp(v, 0, 1), 0.28);
+/** Which side of the mast its ladder is on: the right as you face the bow, a little aft so the sail never swings into it. */
+export const MAST_LADDER = { x: -0.866, z: -0.5 } as const;
+/** Where a climber's body is, on the mast ladder. */
+export const mastLadder = (d: Plan): { x: number; z: number } => ({ x: d.mast.x + MAST_LADDER.x * (d.mast.r + 0.36), z: d.mast.z + MAST_LADDER.z * (d.mast.r + 0.36) });
+/** Underside of whatever is overhead below deck. */
+export const holdCeiling = (d: Plan, z: number): number => (z < d.quarterZ ? d.cabin.ceiling : d.deck - 0.1);
 /** Half width of the inside of the hold at a height. */
 export const holdHalfWidth = (d: Plan, z: number, y: number): number => {
   const k = keelLine(d, z);
-  return Math.max(0, hullHalfWidth(d, z) * hullProfile((y - k) / (d.deck + d.rail - k)) - 0.14);
+  return Math.max(0, hullHalfWidth(d, z) * hullProfile((y - k) / (railTop(d, z) - k)) - 0.14);
 };
 /** True over the opening in the deck. */
 export const overOpening = (d: Plan, x: number, z: number, pad = 0): boolean =>
@@ -92,39 +101,52 @@ float hullHalfWidth(float z) {
 float hullSection(float z, float y) {
   float t = clamp((z - (${d.widest.toFixed(2)})) / ${(d.bow - d.widest).toFixed(2)}, 0.0, 1.0);
   float k = ${d.keel.toFixed(2)} + ${(d.deck + d.rail - d.keel).toFixed(2)} * pow(t, 6.0);
-  float v = clamp((y - k) / (${(d.deck + d.rail).toFixed(2)} - k), 0.0, 1.0);
+  float top = mix(${(d.quarterdeck + d.rail).toFixed(2)}, ${(d.deck + d.rail).toFixed(2)}, clamp((z - (${d.railSlope.z0.toFixed(2)})) / ${(d.railSlope.z1 - d.railSlope.z0).toFixed(2)}, 0.0, 1.0));
+  float v = clamp((y - k) / (top - k), 0.0, 1.0);
   return hullHalfWidth(z) * pow(v, 0.28);
 }`;
 
 const box = (x: number, z: number, w: number, l: number, top: number, bot: number): Solid =>
   ({ x0: x - w / 2, x1: x + w / 2, z0: z - l / 2, z1: z + l / 2, top0: top, top1: top, bot });
 
+export interface Furniture { kind: 'bunk' | 'table'; x: number; z: number; w: number; l: number; h: number }
+export function cabinFurniture(d: Plan): Furniture[] {
+  const y = d.hold.floor + 0.4, z = d.hold.z0 + 0.5, bz = lerp(d.hold.z0, d.cabin.z, 0.56);
+  return [
+    { kind: 'table', x: 0, z, w: 1.5, l: 0.72, h: 0.78 },
+    { kind: 'bunk', x: holdHalfWidth(d, bz, y) - 0.4, z: bz, w: 0.8, l: 1.8, h: 0.55 },
+  ];
+}
+
 function design(p: Plan): ShipDef {
-  const { deck, quarterdeck, mast, hold, fit } = p, o = hold.open, foreY = deckHeight(p, p.capstanZ);
+  const { deck, quarterdeck, mast, hold, cabin, fit } = p, o = hold.open, foreY = deckHeight(p, p.capstanZ), up = mastLadder(p);
   const stations: Station[] = [
-    { id: STATION.HELM, name: 'Take the wheel', x: 0, y: quarterdeck, z: p.helmZ - 1.25, prop: { x: 0, z: p.helmZ }, hint: 'A D  turn the wheel' },
-    { id: STATION.SAIL, name: 'Work the sail', x: 0.95, y: deck, z: mast.z - 1.35, prop: { x: 0.95, z: mast.z - 0.6 }, hint: 'W S  more or less sail     A D  swing it to the wind' },
+    { id: STATION.HELM, name: 'Take the wheel', x: 0, y: quarterdeck, z: p.helmZ - 1.25, prop: { x: 0, z: p.helmZ }, hint: 'W  go faster     S  slow down and stop     A D  turn' },
+    { id: STATION.SAIL, name: 'Work the sail', x: 0, y: deck, z: mast.z - mast.r - 1.1, prop: { x: 0, z: mast.z - mast.r - 0.36 }, hint: 'W S  more or less sail     A D  swing it to the wind' },
     { id: STATION.CAPSTAN, name: 'Work the anchor', x: 0, y: foreY, z: p.capstanZ - 1, prop: { x: 0, z: p.capstanZ }, hint: 'W  haul it up     S  let it go' },
-    { id: STATION.CLIMB_MAST, name: "Climb to the crow's nest", x: 0, y: deck, z: mast.z - mast.r - 0.36, prop: { x: 0, z: mast.z - mast.r }, hint: 'W S  climb up and down' },
-    { id: STATION.CLIMB_MAST, name: 'Climb down', x: 0, y: p.nest.y, z: mast.z - mast.r - 0.36, prop: { x: 0, z: mast.z - mast.r }, hint: 'W S  climb up and down' },
+    { id: STATION.CLIMB_MAST, name: "Climb to the crow's nest", x: up.x, y: deck, z: up.z, prop: { x: MAST_LADDER.x * mast.r, z: mast.z + MAST_LADDER.z * mast.r }, hint: 'W S  climb up and down' },
+    { id: STATION.CLIMB_MAST, name: 'Climb down', x: up.x, y: p.nest.y, z: up.z, prop: { x: MAST_LADDER.x * mast.r, z: mast.z + MAST_LADDER.z * mast.r }, hint: 'W S  climb up and down' },
   ];
   // Run out: the carriage sits against the ship's side, so the muzzle clears the port.
   const cannons = p.cannonZ.flatMap((z) => ([1, -1] as const).map((side): CannonSpot => ({ x: side * (hullHalfWidth(p, z) - 0.24 - 0.62 * fit), z, side })));
   const solids: Solid[] = [
-    { x0: -9, x1: 9, z0: p.stern - 1, z1: p.quarterZ, top0: quarterdeck, top1: quarterdeck, bot: deck - 0.1 },
-    ...p.stairs.x.map(([x0, x1]): Solid => ({ x0, x1, z0: p.stairs.z0, z1: p.stairs.z1, top0: quarterdeck, top1: deck, bot: deck - 0.1 })),
-    ...p.frontRails.map(([x0, x1]): Solid => ({ x0, x1, z0: p.quarterZ, z1: p.quarterZ + 0.12, top0: quarterdeck + p.rail, top1: quarterdeck + p.rail, bot: deck - 0.1 })),
+    { x0: -9, x1: 9, z0: p.stern - 1, z1: p.quarterZ, top0: quarterdeck, top1: quarterdeck, bot: quarterdeck },
+    ...p.stairs.x.map(([x0, x1]): Solid => ({ x0, x1, z0: p.stairs.z0, z1: p.stairs.z1, top0: quarterdeck, top1: deck, bot: deck })),
+    ...p.frontRails.map(([x0, x1]): Solid => ({ x0, x1, z0: p.quarterZ, z1: p.quarterZ + 0.12, top0: quarterdeck + p.rail, top1: quarterdeck + p.rail, bot: deck })),
     // Stairs down to the hold, with a boarded side on each edge.
     { x0: -o.x, x1: o.x, z0: o.z0, z1: o.z1, top0: hold.floor, top1: deck, bot: -9 },
     ...[1, -1].map((s) => box(s * (o.x + 0.04), (o.z0 + o.z1) / 2, 0.08, o.z1 - o.z0, deck - 0.05, -9)),
-    box(0, p.helmZ, 0.9, 0.35, quarterdeck + 1.1, deck),
+    box(0, p.helmZ, 0.9, 0.35, quarterdeck + 1.1, quarterdeck),
+    box(0, mast.z - mast.r - 0.36, 0.7, 0.36, deck + 1.05, deck), // sail winch
+    // Cabin wall either side of its door, then the captain's bunk and chart table against the walls.
+    ...[1, -1].map((s) => { const w = hullHalfWidth(p, cabin.z) - cabin.door; return box(s * (cabin.door + w / 2), cabin.z, w, 0.1, deck - 0.05, -9); }),
+    ...cabinFurniture(p).map((f) => box(f.x, f.z, f.w, f.l, hold.floor + f.h, hold.floor)),
     box(0, p.capstanZ, 0.9 * fit, 0.9 * fit, foreY + 1.1, deck),
     box(mast.x, mast.z, mast.r * 2, mast.r * 2, p.nest.y - 0.2, -9),
     box(mast.x, mast.z, 0.26, 0.26, 99, p.nest.y - 0.2),
-    ...cannons.map((c) => box(c.x, c.z, 1.24 * fit, 0.8 * fit, deck + 0.85 * fit, deck - 0.05)),
-    ...p.clutter.map((c) => { const w = c.size * (c.kind === 'crate' ? 1 : 1.7); return box(c.x, c.z, w, w, c.deck + c.size * (c.kind === 'crate' ? 1 : 2.4), c.deck); }),
+    ...cannons.map((c) => box(c.x, c.z, 1.24 * fit, 0.8 * fit, deck + 0.85 * fit, deck)),
   ];
-  if (p.forecastleZ < p.bow) solids.push({ x0: -9, x1: 9, z0: p.forecastleZ, z1: p.bow + 1, top0: p.forecastle, top1: p.forecastle, bot: deck - 0.1 });
+  if (p.forecastleZ < p.bow) solids.push({ x0: -9, x1: 9, z0: p.forecastleZ, z1: p.bow + 1, top0: p.forecastle, top1: p.forecastle, bot: deck });
   const lx = hullHalfWidth(p, p.ladderZ) + 0.35;
   return {
     ...p, stations, cannons, solids,
@@ -143,18 +165,17 @@ export const CUTTER = design({
   rail: 0.78, railSlope: { z0: -3.7, z1: -1.9 },
   mast: { x: 0, z: 0.2, r: 0.24, top: 12.9 }, sail: { yard: 9.7, drop: 5, half: 3.3 }, nest: { y: 10.5, r: 1.1, rail: 0.85 },
   stairs: { z0: -3.7, z1: -2.8, x: [[-0.6, 0.6]] }, frontRails: [[0.6, 2.4], [-2.4, -0.6]],
-  hold: { z0: -3.6, z1: 4, floor: -0.45, open: { x: 0.55, z0: 1.5, z1: 3.5 } },
+  hold: { z0: -6.5, z1: 4, floor: -0.45, open: { x: 0.55, z0: 1.5, z1: 3.5 } },
+  cabin: { z: -2, ceiling: 2.2, door: 0.48 },
   helmZ: -4.7, capstanZ: 5.3, ladderZ: -0.65, fit: 0.72, cannonZ: [-2, 0.85],
   clutter: [
-    { kind: 'crate', x: 1.15, z: 4.2, size: 0.5, deck: 1.5 },
     { kind: 'barrel', x: -1.45, z: -6.1, size: 0.28, deck: 2.3 },
     // Below deck.
-    { kind: 'barrel', x: 1.15, z: -3.1, size: 0.34, deck: -0.45 }, { kind: 'barrel', x: 1.25, z: -2.3, size: 0.34, deck: -0.45 },
-    { kind: 'crate', x: -1.15, z: -3.05, size: 0.75, deck: -0.45 }, { kind: 'crate', x: -1.3, z: -2.2, size: 0.55, deck: -0.45 },
-    { kind: 'barrel', x: -1.2, z: 2.6, size: 0.32, deck: -0.45 }, { kind: 'crate', x: 1.2, z: 2.6, size: 0.6, deck: -0.45 },
+    { kind: 'barrel', x: 1.25, z: -1.45, size: 0.34, deck: -0.45 }, { kind: 'barrel', x: 1.35, z: -0.65, size: 0.34, deck: -0.45 },
+    { kind: 'crate', x: -1.3, z: -1.3, size: 0.7, deck: -0.45 }, { kind: 'crate', x: 1.2, z: 2.6, size: 0.55, deck: -0.45 },
   ],
-  spawns: [{ x: 0, z: -2.2 }, { x: -0.75, z: -1 }, { x: 0.75, z: -1.9 }, { x: -0.8, z: 0.8 }],
-  handling: { top: 10.5, gather: 0.34, coast: 0.2, slow: 0.1, fast: 0.42 },
+  spawns: [{ x: 0, z: -2.5 }, { x: -0.75, z: -1 }, { x: 0.75, z: -1.9 }, { x: -0.8, z: 0.8 }],
+  handling: { top: 10.5, gather: 0.42, coast: 0.2, slow: 0.1, fast: 0.42 },
   paint: { hull: 0xb87843, band: 0x24566e, inside: 0xc49a68, trim: 0xe9d3a4 },
 });
 
@@ -166,15 +187,14 @@ export const BRIG = design({
   rail: 0.92, railSlope: { z0: -5.6, z1: -3.2 },
   mast: { x: 0, z: 1.4, r: 0.34, top: 20.6 }, sail: { yard: 16.4, drop: 8.6, half: 5.3 }, nest: { y: 17.3, r: 1.3, rail: 0.9 },
   stairs: { z0: -5.6, z1: -3.2, x: [[1.25, 2.45], [-2.45, -1.25]] }, frontRails: [[-1.25, 1.25]],
-  hold: { z0: -5.4, z1: 6.6, floor: 0, open: { x: 0.65, z0: 3.3, z1: 5.6 } },
+  hold: { z0: -11.4, z1: 6.6, floor: 0, open: { x: 0.65, z0: 3.3, z1: 5.6 } },
+  cabin: { z: -4.4, ceiling: 2.6, door: 0.5 },
   helmZ: -7.7, capstanZ: 8.7, ladderZ: 0.4, fit: 1, cannonZ: [-1.9, 2.5],
   clutter: [
     { kind: 'barrel', x: 0.55, z: -5.05, size: 0.4, deck: 2.2 }, { kind: 'barrel', x: -0.42, z: -5.1, size: 0.4, deck: 2.2 },
-    { kind: 'crate', x: 1.75, z: 6.2, size: 0.8, deck: 2.2 }, { kind: 'barrel', x: -1.8, z: 6.25, size: 0.42, deck: 2.2 },
-    { kind: 'crate', x: 1.9, z: -10.9, size: 0.7, deck: 4.2 },
+    { kind: 'barrel', x: -1.8, z: 6.25, size: 0.42, deck: 2.2 },
     // Below deck.
-    { kind: 'barrel', x: 2.2, z: -4.7, size: 0.4, deck: 0 }, { kind: 'barrel', x: 2.3, z: -3.7, size: 0.4, deck: 0 }, { kind: 'barrel', x: 1.3, z: -4.8, size: 0.4, deck: 0 },
-    { kind: 'crate', x: -2.1, z: -4.6, size: 1, deck: 0 }, { kind: 'crate', x: -2.3, z: -3.4, size: 0.8, deck: 0 },
+    { kind: 'barrel', x: 2.3, z: -3.7, size: 0.4, deck: 0 }, { kind: 'barrel', x: 2.4, z: -2.7, size: 0.4, deck: 0 }, { kind: 'crate', x: -2.2, z: -3.5, size: 1, deck: 0 },
     { kind: 'crate', x: 2.3, z: 1.6, size: 0.9, deck: 0 }, { kind: 'barrel', x: -2.3, z: 2, size: 0.4, deck: 0 }, { kind: 'barrel', x: -2.3, z: 3, size: 0.4, deck: 0 },
   ],
   spawns: [{ x: 0.9, z: -1.6 }, { x: -0.9, z: -1.6 }, { x: 1.6, z: 0.7 }, { x: -1.5, z: 0.6 }],
