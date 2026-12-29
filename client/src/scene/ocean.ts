@@ -223,7 +223,7 @@ export class Ocean {
     let far = 0;
     for (const r of this.rings) {
       r.mesh.visible = r.from < sight + SNAP;
-      if (!r.mesh.visible) break;
+      if (!r.mesh.visible) continue;
       far = r.to;
       if (r.from === 0) continue;
       const f = fanOf(this.arc, x, z, r.from, SPILL, this.fan);

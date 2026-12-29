@@ -27,7 +27,9 @@ test('night falls for everyone at once, hides what is far, and shows it again by
   // She is out there, but nobody can see her, and nothing of her is drawn.
   await expect.poll(() => drawn(a, 'enemy')).toBe(0);
   expect(await drawn(a, 'islands')).toBe(0);
-  expect(await drawn(a, 'ocean')).toBeLessThan(sea);
+  // Only the two inner rings of sea: the rest lies beyond the dark.
+  expect(sea).toBe(4);
+  expect(await drawn(a, 'ocean')).toBe(2);
   await send(a, { foe: { far: 60, bearing: 0, heading: 0 } });
   await expect.poll(() => drawn(a, 'enemy')).toBeGreaterThan(5);
 
