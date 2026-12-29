@@ -10,12 +10,19 @@ vec3 depths(float down) { return mix(uShallow * 0.62, mix(uDeep, uShallow, 0.1) 
  * so hulls, legs, anchors and reefs show near the surface and are lost with depth.
  * `extra` adds more code in the same place, with `vSea` holding the world position.
  */
-export function submerge<T extends THREE.Material>(mat: T, env: Env, extra?: { key: string; color?: string; normal?: string; head?: string }): T {
+export function submerge<T extends THREE.Material>(mat: T, env: Env, extra?: { key: string; color?: string; normal?: string; head?: string; /** Move with the wind by each corner's own `sway`. */ sway?: boolean }): T {
   mat.onBeforeCompile = (s) => {
     const { uDeep, uShallow, uSeaY, uUnder, uNoise } = env.u;
     Object.assign(s.uniforms, { uDeep, uShallow, uSeaY, uUnder, uNoise });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSea;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvSea = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    if (extra?.sway) {
+      s.uniforms.uTime = env.u.uTime; s.uniforms.uStorm = env.u.uStorm; s.uniforms.uWind = env.u.uWind;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float sway; uniform float uTime, uStorm; uniform vec2 uWind;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          float gust = sin(uTime * (1.1 + uStorm) + position.x * 0.21 + position.z * 0.17) + 0.4 * sin(uTime * 3.7 + position.x * 1.3 + position.y);
+          transformed.xz += uWind * sway * (uStorm * 1.6 + gust * (0.6 + uStorm)); transformed.y -= abs(gust) * sway * 0.25;`);
+    }
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vSea; uniform vec3 uDeep, uShallow; uniform float uSeaY, uUnder; uniform sampler2D uNoise;\n${DEPTHS_GLSL}\n${extra?.head ?? ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${extra?.color ?? ''}`)

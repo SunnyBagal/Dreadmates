@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Sea, WAVES, WAVE_COUNT, hullSectionGLSL, waveBodyGLSL, type ShipDef } from '@dreadmates/shared';
+import { Sea, WAVES, WAVE_COUNT, hullSectionGLSL, surfGLSL, waveBodyGLSL, type ShipDef } from '@dreadmates/shared';
 import { SKY_GLSL, type Env } from './env.ts';
 import { WAKE_SIZE, type Wake } from './wake.ts';
 
@@ -60,7 +60,7 @@ export class Ocean {
       vertexShader: /* glsl */ `
         uniform float uAmpW[${WAVE_COUNT}]; uniform float uPhase[${WAVE_COUNT}]; uniform float uLength[${WAVE_COUNT}];
         uniform vec2 uOrigin;
-        varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold;
+        varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold, vSurf;
         void main() {
           float px = position.x + uOrigin.x, pz = position.z + uOrigin.y;
           float dist = length(vec2(px, pz) - cameraPosition.xz);
@@ -72,6 +72,8 @@ export class Ocean {
           ${slopes()}
           vN = normalize(cross(dz, dx));
           vFold = dx.x * dz.z - dx.z * dz.x;
+          ${surfGLSL()}
+          vSurf = surf;
           vRest = vec2(px, pz);
           vWorld = vec3(px + ox, oy, pz + oz);
           gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
@@ -79,7 +81,7 @@ export class Ocean {
       fragmentShader: /* glsl */ `
         ${SKY_GLSL}
         uniform vec3 uDeep, uShallow; uniform sampler2D uRipple, uWake; uniform vec2 uWakeOrigin; uniform mat4 uShipInv; uniform float uFog, uUnder, uSunk;
-        varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold;
+        varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold, vSurf;
         ${hullSectionGLSL(d)}
         void main() {
           vec3 view = cameraPosition - vWorld;
@@ -138,7 +140,11 @@ export class Ocean {
           float pattern = lace * 0.66 + fine * 0.34;
           float breaking = smoothstep(mix(0.90, 0.86, uStorm), mix(0.77, 0.52, uStorm), vFold + (patches - 0.5) * 0.18) * smoothstep(-0.05, 0.5, vWorld.y / scale);
           float streak = texture2D(uNoise, vec2(dot(vRest, uWind) * 0.012, dot(vRest, vec2(-uWind.y, uWind.x)) * 0.09)).b;
-          float amount = max(max(breaking, wake), hug * (0.62 + 0.2 * sin(uTime * 1.7 + vRest.x)));
+          // Surf: a line of foam that runs up each beach and slides back, with a thinner one following it in.
+          float lull = texture2D(uNoise, vRest * 0.013).a * 9.0;
+          float run = vSurf - 0.5 - 1.1 * sin(uTime * 0.8 + lull), swell = 11.0 - 9.0 * fract(uTime * 0.09 + lull * 0.3);
+          float surf = max((1.0 - smoothstep(0.0, 1.7, abs(run))) * 0.86, (1.0 - smoothstep(0.0, 1.0, abs(vSurf - swell))) * 0.5 * smoothstep(12.0, 6.0, vSurf));
+          float amount = max(max(max(breaking, wake), surf), hug * (0.62 + 0.2 * sin(uTime * 1.7 + vRest.x)));
           float foam = smoothstep(1.02 - amount * 1.05, 1.2 - amount * 0.95, pattern + 0.16 * amount);
           vec3 foamColor = mix(vec3(0.66, 0.76, 0.78), vec3(1.0, 0.95, 0.86), clear) * (0.92 + 0.45 * max(dot(vN, uSunDir), 0.0));
           c = mix(c, uShallow * mix(0.75, 1.15, clear), clamp(wake * 0.65 + hug * 0.3 + breaking * 0.3, 0.0, 0.7) * (1.0 - fresnel));

@@ -40,8 +40,10 @@ function normals(size: number, h: (u: number, v: number) => number, strength: nu
   });
 }
 
-/** Brushed wood grain, running along u. Near white, so vertex colour supplies the paint. */
+let wood: { map: THREE.Texture; normalMap: THREE.Texture } | undefined;
+/** Brushed wood grain, running along u. Near white, so vertex colour supplies the paint. Made once and shared. */
 export function woodTextures(): { map: THREE.Texture; normalMap: THREE.Texture } {
+  if (wood) return wood;
   const a = lattice(8, 1), b = lattice(64, 2), c = lattice(16, 3);
   const h = (u: number, v: number) => {
     const bend = a(u * 8, v * 8) * 0.03;
@@ -55,7 +57,7 @@ export function woodTextures(): { map: THREE.Texture; normalMap: THREE.Texture }
     o[0] = k + w; o[1] = k + w * 0.6; o[2] = k + w * 0.15 - 4;
   });
   map.colorSpace = THREE.SRGBColorSpace;
-  return { map, normalMap: normals(512, h, 2.2) };
+  return (wood = { map, normalMap: normals(512, h, 2.2) });
 }
 
 /** r: lacy foam, g: cloud-like noise, b: finer noise, a: broad noise. */
