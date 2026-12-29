@@ -38,6 +38,18 @@ const SHOTS = {
   tcabin: { storm: 0, wait: 1500, third: true, place: [0, -0.45, -3.4], yaw: 3.14, pitch: -0.15 },
   tstairs: { storm: 0, wait: 1500, third: true, place: [0, 0.6, 2.6], yaw: 3.14, pitch: -0.2 },
   tdoor: { storm: 0, wait: 1500, third: true, place: [0, -0.45, -2], yaw: 1.2, pitch: 0 },
+  gun: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: 0, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  gunfire: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: 0, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true }, click: 260 },
+  hits: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: -0.03, foe: { far: 38, bearing: 1.55, heading: 0 }, test: { holdFire: true }, click: 1150 },
+  gunthird: { storm: 0, wait: 2600, station: 12, yaw: 1.6, pitch: -0.05, third: true, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true }, click: 60 },
+  volley: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: 0.05, foe: { far: 40, bearing: 1.5, heading: 0 }, test: { holdFire: true }, click: 120, cam: ship([8, 3.4, 3], [3, 1.6, -2]) },
+  enemy: { storm: 0, wait: 3000, foe: { far: 26, bearing: 1.5, heading: 0 }, test: { holdFire: true }, cam: ship([10, 3.5, 8], [24, 3, 2]) },
+  enemyhurt: { storm: 0, wait: 3500, foe: { far: 30, bearing: 1.5, heading: 0, flood: 0.8 }, test: { holdFire: true }, cam: ship([10, 3.5, 6], [30, 3, 2]) },
+  holed: { storm: 0, wait: 1500, test: { breach: 3 }, cam: ship([-0.3, 1.0, 1.2], [0.8, 0.1, -3]) },
+  flooded: { storm: 0, wait: 1500, test: { breach: 2, flood: 0.45 }, cam: ship([-0.1, 1.15, 1.6], [0.2, 0.2, -3]) },
+  patch: { storm: 0, wait: 1500, test: { breach: 2, flood: 0.1 }, place: [0.7, -0.45, -2.4], yaw: 1.6, pitch: -0.4 },
+  sinking: { storm: 0, wait: 5200, test: { flood: 1 }, cam: { ship: false, from: { x: -17, y: 6, z: 10 }, to: { x: 0, y: 0, z: 0 } } },
+  down: { storm: 0, wait: 700, test: { hurt: 100 }, third: true },
   swim: { storm: 0, wait: 2500, swim: true },
   pause: { storm: 0, wait: 1500, pause: true },
   brigside: { level: 2, storm: 0, sail: 1, wait: 5000, cam: ship([-24, 5, 14], [0, 5, 0]) },
@@ -74,8 +86,10 @@ async function one(name) {
   if (s.third) await p.evaluate(() => { window.__dm.thirdPerson(true); });
   if (s.third && s.yaw === undefined) await p.evaluate(() => { window.__dm.controls.yaw = 0.35; window.__dm.controls.pitch = -0.12; });
   else if (s.yaw !== undefined) await p.evaluate(([y, q]) => { window.__dm.controls.yaw = y; window.__dm.controls.pitch = q; }, [s.yaw, s.pitch]);
+  if (s.foe || s.test) await p.evaluate((m) => window.__dm.net().room.send('test', m), { ...s.test, ...(s.foe ? { foe: s.foe } : {}) });
   if (s.cam) await p.evaluate((c) => window.__dm.cam(c), s.cam);
   await p.waitForTimeout(s.wait ?? 1000);
+  if (s.click) { await p.mouse.move(800, 450); await p.mouse.down(); await p.waitForTimeout(s.click); await p.mouse.up(); }
   if (s.pause) await p.evaluate(() => window.__dm.pause());
   await p.screenshot({ path: `${OUT}${name}.png` });
   const info = await p.evaluate(() => { const d = window.__dm; return `calls ${d.stats.calls} tris ${d.stats.triangles} load ${Math.round(d.loadMs())} ms speed ${d.net().timeline.now[5].toFixed(1)} err ${d.renderer.getContext().getError()}`; });
