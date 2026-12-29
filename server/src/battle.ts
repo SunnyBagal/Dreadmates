@@ -71,7 +71,7 @@ export class Battle {
   }
   private extra = 0;
 
-  patchAll(): void { for (const h of this.st.holes) { h.open = false; h.mend = 0; } this.extra = 0; }
+  patchAll(): void { for (const h of this.st.holes) { h.open = false; h.mend = h.x = h.y = h.z = 0; } this.extra = 0; }
 
   step(ours: Sim, pose: Pose, sea: Sea, dt: number): void {
     const st = this.st, foe = this.foe;

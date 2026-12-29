@@ -1,7 +1,7 @@
 import { Room, type Client } from '@colyseus/core';
 import {
   BTN, CUTTER, HELM_SAIL, HP, LEAK, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, approach, clamp,
-  hullHalfWidth, isClimbing, ladderInReach, railTop, shipOfLevel, shipPose, shipToWorld, stationInReach, stepPlayer, stepShip, worldToShip,
+  holeInReach, hullHalfWidth, isClimbing, ladderInReach, railTop, shipOfLevel, shipPose, shipToWorld, stationInReach, stepPlayer, stepShip, worldToShip,
   type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { Battle, FOE, freshShip, type Sim } from './battle.ts';
@@ -44,9 +44,11 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.ship = new ShipSchema();
     this.stormTarget = finite(options.storm, 0, 1, 0);
     this.state.storm = this.stormTarget;
+    this.state.foe = FOE.NONE;
     this.state.enemy = new ShipSchema();
     for (let i = 0; i < MAX_CREW; i++) this.state.hp.push(HP.full);
-    this.battle = new Battle(this.state, this.ship, (type, m) => this.broadcast(type, m), (at) => this.blast(at));
+    this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at));
+    this.copy(this.state.enemy, this.battle.foe);
     // Tests call the enemy when they want her.
     if (process.env.DM_TEST === '1' || options.foe === 0) this.battle.next = Infinity;
     this.syncShip();
@@ -118,7 +120,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
         const fresh = (input.buttons & ~p.held & BTN.USE) !== 0;
         const was = p.station;
         stepPlayer(this.ship, p, input, dt);
-        const hole = p.station === STATION.NONE && p.frame === FRAME.SHIP && input.buttons & BTN.USE ? this.holeNear(p) : undefined;
+        const hole = p.station === STATION.NONE && p.frame === FRAME.SHIP && input.buttons & BTN.USE ? holeInReach(st.holes, p) : undefined;
         if (hole) this.mend(hole, dt);
         else if (fresh && was === STATION.NONE) this.use(p);
         const gun = p.station - STATION.CANNON;
@@ -139,19 +141,13 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     for (const p of st.players.values()) this.changeFrame(p, dt);
   }
 
-  private holeNear(p: PlayerSchema) {
-    let best, near: number = LEAK.reach;
-    for (const h of this.state.holes) {
-      const far = Math.hypot(h.x - p.x, h.z - p.z);
-      if (h.open && far < near && Math.abs(h.y - p.y) < 1.6) { near = far; best = h; }
-    }
-    return best;
-  }
+  /** News carries its moment, so it is never told before what it is about can be seen. */
+  private tell(type: string, m: unknown): void { this.broadcast(type, type === 'news' ? { t: this.state.t, id: m } : m); }
   private mend(h: { open: boolean; mend: number }, dt: number): void {
     h.mend += dt * (1 / LEAK.mend + 0.25);
     if (h.mend < 1) return;
     h.open = false; h.mend = 0;
-    if (this.battle.openHoles === 0) this.broadcast('news', 'tight');
+    if (this.battle.openHoles === 0) this.tell('news', 'tight');
   }
 
   /** A ball has come aboard. Anyone close to it is hurt and thrown. */
@@ -185,7 +181,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   /** The ship is lost. The crew are left swimming, and when she is gone a new one is waiting. */
   private goDown(): void {
     const s = this.sim;
-    if (!this.lost) { this.lost = true; this.broadcast('news', 'sunk'); }
+    if (!this.lost) { this.lost = true; this.tell('news', 'sunk'); }
     s.pace = 0; s.sail = Math.max(0, s.sail - 0.005);
     for (const p of this.state.players.values()) {
       if (p.frame !== FRAME.SHIP) continue;
@@ -204,7 +200,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (this.state.foe !== FOE.NONE) this.battle.gone(50);
     shipPose(this.ship, s, 0, this.sea, this.pose);
     for (const p of this.state.players.values()) { this.placeOnDeck(p); this.state.hp[p.slot] = HP.full; }
-    this.broadcast('news', 'new-ship');
+    this.tell('news', 'new-ship');
   }
   private lost = false;
 

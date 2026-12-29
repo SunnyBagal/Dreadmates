@@ -3,7 +3,7 @@ import { ROCKS, shipToWorld, worldToShip, type Pose, type Vec3 } from './sailing
 import { hullHalfWidth, hullProfile, holdHalfWidth, keelLine, railTop, type CannonSpot, type ShipDef } from './ship.ts';
 
 /** Cannon handling. Angles in radians, speeds in m/s. The ball falls slower than you do, so its arc is easy to read. */
-export const GUN = { speed: 46, gravity: 12, reload: 2.8, traverse: 0.4, low: -0.08, high: 0.4, rest: 0.05 } as const;
+export const GUN = { speed: 46, gravity: 12, reload: 2.8, traverse: 0.4, low: -0.08, high: 0.3, rest: 0.05 } as const;
 export const HOLES = 8;
 /** Water in the hold: per second per hole, pumped out per second once she is tight, and seconds of work to patch one. */
 export const LEAK = { rate: 0.0065, pump: 0.022, mend: 1.5, reach: 1.9 } as const;
@@ -17,9 +17,10 @@ export const liftOf = (pitch: number): number => clamp(pitch + 0.1, GUN.low, GUN
 
 /** Where the ball leaves the barrel, and its direction, both in the ship's own space. */
 export function muzzle(d: ShipDef, c: CannonSpot, traverse: number, lift: number, at: Vec3, dir: Vec3): void {
-  const yaw = c.side * Math.PI / 2 + traverse, flat = Math.cos(lift), long = hullHalfWidth(d, c.z) + 0.5 * d.fit - Math.abs(c.x);
+  // The gun swings about its port, so the barrel never cuts through the ship's side. It tips about its trunnions, further in.
+  const yaw = c.side * Math.PI / 2 + traverse, flat = Math.cos(lift), out = 0.5 * d.fit, wall = hullHalfWidth(d, c.z);
   dir.x = Math.sin(yaw) * flat; dir.y = Math.sin(lift); dir.z = Math.cos(yaw) * flat;
-  at.x = c.x + dir.x * long; at.y = d.deck + 0.68 * d.fit + dir.y * long; at.z = c.z + dir.z * long;
+  at.x = c.side * wall + dir.x * out; at.y = d.deck + 0.68 * d.fit + dir.y * (out + wall - Math.abs(c.x)); at.z = c.z + dir.z * out;
 }
 
 /** A shot is one message. Everyone works out the same arc from it. */
@@ -74,6 +75,16 @@ export function holeFor(d: ShipDef, x: number, z: number, jitter: number, out: V
   out.y = h.floor + 0.45 + jitter * 0.45;
   out.x = (x < 0 ? -1 : 1) * (holdHalfWidth(d, out.z, out.y) - 0.02);
   return out;
+}
+
+/** The nearest open hole someone standing here can work on. */
+export function holeInReach<H extends Vec3 & { open: boolean }>(holes: ArrayLike<H>, p: Vec3): H | undefined {
+  let best: H | undefined, near: number = LEAK.reach;
+  for (let i = 0; i < holes.length; i++) {
+    const h = holes[i], far = Math.hypot(h.x - p.x, h.z - p.z);
+    if (h.open && far < near && Math.abs(h.y - p.y) < 1.6) { near = far; best = h; }
+  }
+  return best;
 }
 
 /** One step of water in the hold. Returns the new level. */
