@@ -175,3 +175,66 @@ export class BattleFx {
     }
   }
 }
+
+const RANGES = [25, 50, 75, 100, 125, 150], FAR = RANGES.length;
+/**
+ * Range marks for a cannon: where the ball will be 25, 50, 75 and so on metres out, joined by a line that ends where it meets the sea.
+ * Put her on the mark for her distance and she is hit. They are seen from the moving deck, as the ball will be. One draw call.
+ */
+export class Ladder {
+  readonly mesh: THREE.Mesh;
+  private pos: THREE.BufferAttribute;
+  private next = 0;
+  private seen = 0;
+  private p: Vec3 = { x: 0, y: 0, z: 0 }; private q: Vec3 = { x: 0, y: 0, z: 0 };
+
+  constructor() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+    const x = c.getContext('2d')!;
+    // Pale with a dark edge, so they read against sky, sea and storm alike: a patch for the bars, and one for the line down the middle.
+    x.fillStyle = '#1a1410'; x.fillRect(0, 0, 32, 64); x.fillStyle = '#fff'; x.fillRect(0, 18, 14, 28); x.fillRect(20, 0, 7, 64);
+    x.strokeStyle = '#1a1410'; x.lineWidth = 7; x.lineJoin = 'round';
+    x.font = '600 46px Georgia, serif'; x.textBaseline = 'middle';
+    [50, 100, 150].forEach((n, i) => { const at = 38 + [0, 62, 142][i]; x.strokeText(`${n}`, at, 34); x.fillText(`${n}`, at, 34); });
+    const map = new THREE.CanvasTexture(c);
+    // No smaller copies of it: they would blur the pale and the dark together.
+    map.generateMipmaps = false; map.minFilter = THREE.LinearFilter;
+    const quads = FAR * 2 + 3, uv: number[] = [], idx: number[] = [], g = new THREE.BufferGeometry();
+    const words = [[33, 92], [95, 174], [175, 254]];
+    for (let i = 0; i < quads; i++) {
+      const w = words[i - FAR * 2], [a, b] = w ? [w[0] / 256, w[1] / 256] : i % 2 ? [17 / 256, 30 / 256] : [4 / 256, 10 / 256];
+      uv.push(a, 0, b, 0, b, 1, a, 1); idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+    }
+    this.pos = new THREE.BufferAttribute(new Float32Array(quads * 12), 3).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('position', this.pos); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map, color: 0xfff0cf, transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false, side: THREE.DoubleSide }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 7;
+  }
+  private quad(x: number, y: number, z: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number): void {
+    const p = this.pos, i = this.next;
+    this.next += 4;
+    p.setXYZ(i, x - ax - bx, y - ay - by, z - az - bz); p.setXYZ(i + 1, x + ax - bx, y + ay - by, z + az - bz);
+    p.setXYZ(i + 2, x + ax + bx, y + ay + by, z + az + bz); p.setXYZ(i + 3, x - ax + bx, y - ay + by, z - az + bz);
+  }
+  /** `s` is a shot fired now, without the ship's own way. `on` is false for anyone not at a cannon. */
+  update(s: Shot, on: boolean, dt: number): void {
+    this.seen += ((on ? 1 : 0) - this.seen) * (1 - Math.exp(-dt * 10));
+    this.mesh.visible = this.seen > 0.02;
+    (this.mesh.material as THREE.MeshBasicMaterial).opacity = this.seen * 0.8;
+    if (!on) return;
+    const flat = Math.hypot(s.vx, s.vz), rx = -s.vz / flat, rz = s.vx / flat, end = (s.vy + Math.sqrt(s.vy * s.vy + 2 * GUN.gravity * Math.max(0, s.y))) / GUN.gravity;
+    this.next = 0;
+    for (let i = 0; i < FAR; i++) {
+      const r = RANGES[i], hit = r / flat < end, p = ballAt(s, Math.min(end, r / flat), this.p), k = hit ? 1 : 0, w = (i % 2 ? 1 : 0.55) * (0.5 + r * 0.013) * k, h = r * 0.0042 * k;
+      this.quad(p.x, p.y, p.z, rx * w, 0, rz * w, 0, h, 0);
+      const q = ballAt(s, Math.min(end, (i + 1 < FAR ? RANGES[i + 1] : GUN.far) / flat), this.q), t = r * 0.0028 * k;
+      this.quad((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2, rx * t, 0, rz * t, (q.x - p.x) / 2, (q.y - p.y) / 2, (q.z - p.z) / 2);
+    }
+    for (let i = 0; i < 3; i++) {
+      const r = RANGES[i * 2 + 1], hit = r / flat < end ? 1 : 0, p = ballAt(s, Math.min(end, r / flat), this.p), h = r * 0.02 * hit, w = h * [0.95, 1.25, 1.25][i], out = 0.5 + r * 0.013 + w + r * 0.006;
+      this.quad(p.x + rx * out, p.y, p.z + rz * out, rx * w, 0, rz * w, 0, h, 0);
+    }
+    this.pos.needsUpdate = true;
+  }
+}

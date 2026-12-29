@@ -48,6 +48,9 @@ export class ShipMesh {
   private env: Env;
   private def: ShipDef;
 
+  /** One gun, drawn see-through for whoever aims it. */
+  private ghosts: THREE.Mesh[];
+  private faded = -1; private clear = 0;
   /** Where each gun points, and how far it has been thrown back (0 to 1). */
   readonly guns: { traverse: number; lift: number; kick: number }[];
   private carriages: THREE.InstancedMesh;
@@ -117,6 +120,12 @@ export class ShipMesh {
       return o;
     };
     this.carriages = many(car, wood); this.barrels = many(bar, metal);
+    this.ghosts = [car, bar].map((b, i) => {
+      const o = new THREE.Mesh(i ? this.barrels.geometry : this.carriages.geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: i ? 0.5 : 0.85, transparent: true }));
+      o.matrixAutoUpdate = false; o.frustumCulled = false; o.renderOrder = 6;
+      this.group.add(o);
+      return o;
+    });
     this.guns = def.cannons.map(() => ({ traverse: 0, lift: GUN.rest, kick: 0 }));
     this.aimGuns();
     this.group.add(this.rig);
@@ -217,13 +226,22 @@ export class ShipMesh {
       // Swing about the port, then run back along the gun's own line.
       gunM.makeRotationY((c.side - 1) * Math.PI / 2 + g.traverse).setPosition(c.side * halfWidth(d, c.z), d.deck, c.z);
       gunM.multiply(gunT.makeTranslation(-back - g.kick * 0.6 * f, 0, 0));
-      this.carriages.setMatrixAt(i, gunM);
+      const ghost = i === this.faded;
+      if (ghost) this.ghosts[0].matrix.copy(gunM);
+      this.carriages.setMatrixAt(i, ghost ? NO_GUN : gunM);
       gunM.multiply(gunT.makeRotationZ(g.lift + g.kick * 0.05).setPosition(0, 0.68 * f, 0));
-      this.barrels.setMatrixAt(i, gunM);
+      if (ghost) this.ghosts[1].matrix.copy(gunM);
+      this.barrels.setMatrixAt(i, ghost ? NO_GUN : gunM);
     });
     this.carriages.instanceMatrix.needsUpdate = this.barrels.instanceMatrix.needsUpdate = true;
   }
 
+  /** Let the gun we aim fade until it is nearly clear, so it hides nothing. -1 for none. */
+  fade(gun: number, dt: number): void {
+    if (gun !== this.faded) { this.faded = gun; this.clear = 0; }
+    this.clear = Math.min(1, this.clear + dt * 4);
+    this.ghosts.forEach((g, i) => { g.visible = gun >= 0; g.matrixWorldNeedsUpdate = true; (g.material as THREE.Material).opacity = lerp(1, i ? 0.3 : 0.14, this.clear); });
+  }
   /** Take the sails out of the picture for someone aiming a cannon. */
   furlFor(gunner: boolean): void { this.rig.visible = this.pennant.visible = !gunner; if (this.jib) this.jib.visible = !gunner; }
 
@@ -327,6 +345,7 @@ function hull(b: Builder, inner: Builder): void {
   b.bar(g(0, 3.58, 13.75), g(0, 3.5, 14.1), 0.07 * f, 0.01, 6);
   for (const s of [1, -1]) for (let i = 0; i < 4; i++) b.bar(g(s * 0.16, 3.35 - i * 0.1, 13.3), g(s * (0.5 - i * 0.03), 3.7 - i * 0.2, 12.2 + i * 0.12), 0.08 * f, 0.02, 5);
 }
+const NO_GUN = new THREE.Matrix4().makeScale(0, 0, 0);
 const gunM = new THREE.Matrix4(), gunT = new THREE.Matrix4();
 const tA = new THREE.Vector3(), tB = new THREE.Vector3();
 const deckY = (z: number): number => deckHeight(D, z);

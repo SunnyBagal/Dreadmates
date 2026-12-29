@@ -1,16 +1,23 @@
 import {
-  GUN, HAVEN, HOLES, ISLANDS, RAIDER, ROCKS, WORLD_RADIUS, ballAt, clamp, holeFor, flightTime, inRock, launch, shipPose, shipsApart, stepFlood, stepShip, sweepShip, wrapAngle,
+  GUN, HAVEN, HOLES, ISLANDS, RAIDER, ROCKS, WORLD_RADIUS, ballAt, clamp, holeFor, inRock, launch, reloadOf, shipPose, shipsApart, stepFlood, stepShip, sweepShip,
   type Pose, type Sea, type ShipDef, type ShipState, type Shot, type Vec3,
 } from '@dreadmates/shared';
+import { solve, type Lay } from './mate.ts';
 import { alongside, safeHeading, steer } from './pilot.ts';
 import { HoleSchema, type VoyageState } from './schema.ts';
+import type { Targets } from './targets.ts';
 
 export type Sim = ShipState & { turn: number };
 export const freshShip = (): Sim => ({ x: 0, z: 0, heading: 0, speed: 0, flood: 0, wheel: 0, sail: 0, trim: 0, anchor: 1, pace: 0, turn: 0 });
 export const FOE = { NONE: 0, SAILING: 1, SINKING: 2 } as const;
 
-/** How the enemy fights: seconds between shots from one gun, her gunners' spread in radians once they have the range (the first shots go wide), and how far off she likes to lie. */
-const RAID = { reload: 10, spread: 0.16, range: 38, reach: 85, traverse: 0.5, damage: 0.075, leak: 0.0065, wait: 75, again: 75, lost: 230 };
+/** How the enemy fights: seconds between shots from one gun, how unsteady her gunners are sideways and up and down, in radians, once they have the range (the first shots go wide), and how far off she likes to lie. */
+const RAID = { reload: 9, side: 0.15, up: 0.06, range: 38, reach: 85, traverse: 0.5, damage: 0.044, leak: 0.003, wait: 75, again: 75, lost: 230 };
+
+/** A click this many seconds before a gun is loaded still counts, and the wait is added to the next. The crew's own clocks run a little apart from ours. */
+const EARLY = 0.12;
+/** What a cannonball does to anything in `targets`, and how near it must pass. */
+const BALL = { harm: 100, radius: 0.3 } as const;
 
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const pose0 = (): Pose => ({ x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 });
@@ -25,6 +32,8 @@ export class Battle {
   holdFire = false;
   /** Our ship is close to an island. Raiders neither turn up nor stay. */
   haven = false;
+  /** What else our balls can strike, besides ships. The room fills it. */
+  targets: Targets[] = [];
   private shots: (Shot & { age: number })[] = [];
   private ids = 0;
   private foeHoles = 0;
@@ -34,7 +43,8 @@ export class Battle {
   private random: () => number;
   private volleys = 0;
   private loaded: number[];
-  private p = vec(); private q = vec(); private l = vec();
+  private p = vec(); private q = vec(); private l = vec(); private o = vec();
+  private aim: Lay = { traverse: 0, lift: 0, range: 0 };
   private st: VoyageState;
   private def: ShipDef;
   private send: (type: string, m: unknown) => void;
@@ -50,15 +60,16 @@ export class Battle {
 
   get openHoles(): number { let n = 0; for (const h of this.st.holes) if (h.open) n++; return n; }
 
-  /** Fire one of the crew's guns, if it is loaded and the ship still floats. */
-  fire(gun: number, traverse: number, range: number, pose: Pose, ship: Sim): void {
-    if (this.loaded[gun] > 0 || ship.flood >= 1) return;
-    this.loaded[gun] = GUN.reload;
-    this.shoot(0, this.def, pose, gun, traverse, range);
+  /** Fire one of the crew's guns, if it is loaded and the ship still floats. `lay` is as `layOf` gives it. True if it went off. */
+  fire(gun: number, traverse: number, lay: number, pose: Pose, ship: Sim): boolean {
+    if (this.loaded[gun] > EARLY || ship.flood >= 1) return false;
+    this.loaded[gun] += reloadOf(this.def.cannons[gun]);
+    this.shoot(0, this.def, pose, gun, traverse, lay, ship.speed);
+    return true;
   }
-  private shoot(ship: number, d: ShipDef, pose: Pose, gun: number, traverse: number, range: number): void {
+  private shoot(ship: number, d: ShipDef, pose: Pose, gun: number, traverse: number, lay: number, speed: number): void {
     const s = { id: ++this.ids, ship, gun, t: this.st.t, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0 };
-    launch(d, pose, gun, traverse, range, s);
+    launch(d, pose, gun, traverse, lay, speed, s);
     this.shots.push(s);
     const { age: _, ...m } = s;
     this.send('fire', m);
@@ -147,14 +158,11 @@ export class Battle {
 
   /** Aim where we will be when the ball gets there, with a gunner's unsteady hand. */
   private lay(gun: number, ours: Sim, pose: Pose): boolean {
-    const c = RAIDER.cannons[gun], f = this.foe, vx = Math.sin(ours.heading) * ours.speed, vz = Math.cos(ours.heading) * ours.speed;
-    const sin = Math.sin(f.heading), cos = Math.cos(f.heading), px = f.x + cos * c.side * RAIDER.beam + sin * c.z, pz = f.z - sin * c.side * RAIDER.beam + cos * c.z;
-    const time = flightTime(Math.hypot(pose.x - px, pose.z - pz)), dx = pose.x + vx * time - px, dz = pose.z + vz * time - pz;
-    const turn = wrapAngle(Math.atan2(dx, dz) - f.heading - c.side * Math.PI / 2), range = Math.hypot(dx, dz);
-    if (Math.abs(turn) > RAID.traverse || range > RAID.reach) return false;
+    const f = this.foe, a = solve(RAIDER, this.foePose, gun, f.speed, pose.x, pose.z, pose.y + 1.1, Math.sin(ours.heading) * ours.speed, Math.cos(ours.heading) * ours.speed, this.aim);
+    if (Math.abs(a.traverse) > RAID.traverse || a.range > RAID.reach) return false;
     const wild = 1 + 1.4 * Math.exp(-this.volleys++ / 5);
-    const shake = () => (this.random() + this.random() + this.random() - 1.5) * RAID.spread * wild;
-    this.shoot(1, RAIDER, this.foePose, gun, turn + shake() * 0.8, Math.max(GUN.near, range + 1 + shake() * 38));
+    const shake = () => (this.random() + this.random() + this.random() - 1.5) * wild;
+    this.shoot(1, RAIDER, this.foePose, gun, a.traverse + shake() * RAID.side, clamp(a.lift + shake() * RAID.up, GUN.low, GUN.high), f.speed);
     return true;
   }
 
@@ -164,6 +172,10 @@ export class Battle {
       let k = '', t = to, at = p, ship = -1;
       if (s.ship === 1 && ours.flood < 1.3) { const h = sweepShip(this.def, pose, s, from, to, this.q); if (h >= 0) { k = 'ship'; ship = 0; t = h; at = this.q; } }
       if (s.ship === 0 && this.st.foe !== FOE.NONE) { const h = sweepShip(RAIDER, this.foePose, s, from, to, this.q); if (h >= 0) { k = 'ship'; ship = 1; t = h; at = this.q; } }
+      if (!k) {
+        ballAt(s, from, this.o);
+        for (const g of this.targets) { const h = g.sweep(this.o, p, BALL.radius); if (h) { k = 'flesh'; g.strike(h.id, BALL.harm, s.vx * 0.05, s.vz * 0.05, -1); break; } }
+      }
       if (!k && inRock(p)) k = 'rock';
       if (!k && p.y < sea.height(p.x, p.z)) k = 'sea';
       if (!k && to < 9) continue;

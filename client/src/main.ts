@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import {
-  FOOD, FRAME, GUN, ISLANDS, MAX_CREW, PLAYER, STATION, Sea, clamp, lerp, deckHeight, groundHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, pitchFor, rangeOf, sailEfficiency, shipPose, shipToWorld, traverseOf, windDirection, worldToShip, wrapAngle, MAST_LADDER,
-  TRADER, TRADER_AT, type Handy, type Pose, type ShipDef, type Vec3,
+  FOOD, FRAME, ISLANDS, MAX_CREW, PLAYER, STATION, Sea, clamp, lerp, deckHeight, groundHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER,
+  TRADER, TRADER_AT, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
+import { GunView } from './aim.ts';
 import { Audio } from './audio.ts';
 import { Controls } from './controls.ts';
 import { Fight } from './fight.ts';
@@ -53,7 +54,7 @@ trader.group.position.set(TRADER_AT.x, groundHeight(TRADER_AT.x, TRADER_AT.z), T
 trader.group.rotation.y = TRADER_AT.yaw;
 scene.add(trader.group);
 const audio = new Audio(), controls = new Controls();
-const bo = new CrewMesh(6, env), boAt = new THREE.Vector3();
+const bo = new CrewMesh(6, env), boAt = new THREE.Vector3(), gunView = new GunView();
 /** Built once we know which ship this crew sails. */
 let def: ShipDef, wake: Wake, ocean: Ocean, ship: ShipMesh, fight: Fight;
 function launch(d: ShipDef): void {
@@ -65,7 +66,7 @@ function launch(d: ShipDef): void {
   fight = new Fight(env, d, spray, wake, audio);
   ship.group.add(fight.hold.group, bo.group);
   boAt.set(1.15, d.quarterdeck, d.helmZ - 0.9);
-  scene.add(ocean.mesh, ship.group, fight.ship.group, fight.fx.group);
+  scene.add(ocean.mesh, ship.group, fight.ship.group, fight.fx.group, fight.ladder.mesh);
 }
 
 let picture = 1, baseFov = 74;
@@ -101,7 +102,7 @@ let net: Net | undefined;
 /** `title` drifts round the ship; `paused` keeps your own view behind the panel. */
 let mode: 'title' | 'playing' | 'paused' = 'title';
 let first = !testing || params.get('view') !== '3';
-let turn = 0, lastHeading = 0, sway = 0.5, bowWas = 0, tall = 0, low = 0, mortar = 0, under = false;
+let turn = 0, lastHeading = 0, sway = 0.5, bowWas = 0, tall = 0, low = 0, under = false;
 let fixedCamera: { from: Vec3; to: Vec3; ship: boolean } | undefined;
 let last = performance.now();
 
@@ -109,6 +110,8 @@ const a: Vec3 = { x: 0, y: 0, z: 0 }, local: Vec3 = { x: 0, y: 0, z: 0 };
 const eye = new THREE.Vector3(), dir = new THREE.Vector3(), feet = new THREE.Vector3(), look = new THREE.Vector3();
 const qFrame = new THREE.Quaternion(), qLook = new THREE.Quaternion(), qShip = new THREE.Quaternion(), euler = new THREE.Euler(0, 0, 0, 'YXZ');
 const one = new THREE.Vector3(1, 1, 1), shipAt = new THREE.Vector3();
+
+const fill = (i: PlayerInput): void => { controls.fill(i); fight.lead(net!, i, turn); };
 
 function frame(now: number): void {
   requestAnimationFrame(frame);
@@ -118,7 +121,7 @@ function frame(now: number): void {
   const start = performance.now();
   const dt = Math.min(raw / 1000, 0.1);
   if (raw > 150) net.timeline.resync();
-  net.update(now, dt, controls.fill);
+  net.update(now, dt, fill);
 
   const T = net.timeline.now, t = T[S.t], storm = T[S.storm];
   sea.set(t, storm);
@@ -319,29 +322,14 @@ function indoors(e: Vec3, back: Vec3, dt: number): void {
   const mx = cam.x - def.mast.x, mz = cam.z - def.mast.z, near = Math.hypot(mx, mz), keep = def.mast.r + 0.25;
   if (near < keep && near > 1e-3) { cam.x = def.mast.x + (mx / near) * keep; cam.z = def.mast.z + (mz / near) * keep; }
 }
-/** At a cannon the view rises over the ship's side and looks down on the ring where the ball will land. */
-function aimView(c: ShipDef['cannons'][number] | undefined, dt: number): void {
-  mortar = clamp(mortar + (c ? dt : -dt) * 3.2, 0, 1);
-  if (c) {
-    // Stop at the ends of the gun's swing, so the aim answers at once when you turn back.
-    controls.yaw = c.side * Math.PI / 2 + traverseOf(c, controls.yaw);
-    controls.pitch = clamp(controls.pitch, pitchFor(GUN.near), pitchFor(GUN.far));
-    const range = rangeOf(controls.pitch), yaw = pose.heading + controls.yaw, back = 1.2 + range * 0.02;
-    shipToWorld(pose, c.side * hullHalfWidth(def, c.z), 0, c.z, a);
-    mortarAt.set(a.x - Math.sin(yaw) * back, def.deck + 6.5 + range * 0.13, a.z - Math.cos(yaw) * back);
-    mortarTo.set(a.x + Math.sin(yaw) * range * 0.86, 0, a.z + Math.cos(yaw) * range * 0.86);
-  }
-  $('dot').hidden = mortar > 0.5;
-  // Our own sail would hang in the way.
-  ship.furlFor(mortar > 0.25);
-  if (mortar === 0) return;
-  const k = mortar * mortar * (3 - 2 * mortar), jolt = fight.shake * sway * 0.03, beat = performance.now() * 0.001;
-  qLook.setFromRotationMatrix(mLook.lookAt(mortarAt, mortarTo, camera.up));
-  camera.position.lerp(mortarAt, k);
-  camera.quaternion.slerp(qLook, k);
-  if (jolt > 1e-4) camera.quaternion.multiply(qLook.setFromEuler(euler.set(jolt * Math.sin(beat * 70), jolt * Math.sin(beat * 53), 0)));
+/** The view from behind a gun, with everything that would hang in the way cleared. */
+function aimView(c: ShipDef['cannons'][number] | undefined, gun: number, dt: number): void {
+  gunView.update(c, def, pose, controls, camera, fight.shake * sway * 0.03, dt);
+  $('dot').hidden = gunView.ring;
+  ship.furlFor(gunView.settled > 0.25);
+  // A mortar is out of the picture, below. A cannon is right in front of you, so it fades.
+  ship.fade(c && c.kind !== 'mortar' ? gun : -1, dt);
 }
-const mortarAt = new THREE.Vector3(), mortarTo = new THREE.Vector3(), mLook = new THREE.Matrix4();
 function placeCamera(dt: number): void {
   const n = net!, m = memory[n.slot], onShip = n.self.frame === FRAME.SHIP;
   worldToShip(pose, m.feet.x, m.feet.y, m.feet.z, local);
@@ -414,7 +402,7 @@ function placeCamera(dt: number): void {
     // Backed right up against a wall: hide your own head rather than look through it.
     close = camera.position.distanceTo(eye) < 0.8;
   }
-  aimView(def.cannons[at - STATION.CANNON], dt);
+  aimView(def.cannons[at - STATION.CANNON], at - STATION.CANNON, dt);
 }
 
 // --- Menu, settings and start-up ---
@@ -589,6 +577,7 @@ async function start(): Promise<void> {
   wake.render(renderer, 0, 0, 0.016);
   renderer.render(scene, camera);
   cull(true);
+  ship.fade(-1, 0);
   joined.timeline.resync();
   last = performance.now();
   requestAnimationFrame(frame);

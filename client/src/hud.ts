@@ -1,4 +1,4 @@
-import { FOOD, FRAME, GUN, LOOT, STATION, LEAK, TRADER_AT, atTrader, clamp, holeInReach, islandAt, islandInSight, offer, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, type Handy, type Vec3 } from '@dreadmates/shared';
+import { FOOD, FRAME, GUN, LOOT, MORTAR, STATION, LEAK, TRADER_AT, atTrader, carry, clamp, holeInReach, islandAt, islandInSight, offer, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, type Handy, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import { islandName, nextGoal, type Goal } from './goal.ts';
 import type { Net } from './net.ts';
@@ -113,6 +113,7 @@ export class Hud {
     box.firstElementChild!.textContent = left <= 45 ? 'She is sinking!' : 'Repairs needed';
     box.lastElementChild!.textContent = text;
   }
+  private gunned = 0;
   /** What Bo is up to. */
   private mate(net: Net, now: Float64Array, mine: number): void {
     let held = mine === STATION.HELM ? 'you have the wheel' : '';
@@ -212,16 +213,19 @@ export class Hud {
         const v = now[S.speed] / d.handling.top;
         this.two.show('Speed', 0, Math.min(1, Math.abs(v)), now[S.anchor] > 0.6 ? 'anchor is down' : v < -0.02 ? 'going astern' : c2 < -0.1 ? 'braking' : v < 0.03 ? 'stopped' : c2 > 0.1 ? v > 0.8 ? 'full sail' : 'gathering speed' : 'running on');
       }
-      if (s.id >= STATION.CANNON) { const left = fight.loading[s.id - STATION.CANNON]; this.two.show('Range', 0, c2 / GUN.far, `${Math.round(c2 / 5) * 5} m`); this.one.show('Cannon', 0, clamp(1 - left / GUN.reload, 0, 1), left > 0 ? 'loading' : 'ready'); }
+      if (s.id >= STATION.CANNON) { const c = d.cannons[s.id - STATION.CANNON], mortar = c.kind === 'mortar', left = fight.loading[s.id - STATION.CANNON], far = mortar ? c2 : carry(c2); this.two.show('Range', 0, clamp(far / (mortar ? MORTAR.far : GUN.far), 0, 1), `${Math.round(far / 5) * 5} m`); this.one.show(mortar ? 'Mortar' : 'Cannon', 0, clamp(1 - left / reloadOf(c), 0, 1), left > 0 ? 'loading' : 'ready'); }
       else if (s.id === STATION.HELM) this.one.show('Wheel', 0.5, 0.5 + c / 2, Math.abs(c) < 0.04 ? 'straight' : c > 0 ? 'right' : 'left');
       else if (s.id === STATION.SAIL) {
         this.two.hide();
         const off = wrapAngle(windDirection(now[S.t]) - now[S.heading] - c2 * TRIM_MAX);
         this.one.show('Sail', 0, c, c < 0.05 ? 'furled' : Math.abs(off) < 0.3 ? 'catching the wind' : off > 0 ? 'swing it left (A)' : 'swing it right (D)');
       } else { this.two.hide(); this.one.show('Anchor', 0, 1 - c, c < 0.03 ? 'up' : c > 0.97 ? 'on the bottom' : c > 0.6 ? 'holding' : 'coming up'); }
-      this.say('F', `Let go      ${s.hint}`);
+      // At a gun the words would lie right across the target, so they soon go.
+      this.gunned = s.id >= STATION.CANNON ? this.gunned + dt : 0;
+      if (this.gunned > 2.5) this.say('', ''); else this.say('F', `Let go      ${s.hint}`);
       return;
     }
+    this.gunned = 0;
     const hole = holeInReach(net.holes, { x: net.value('x'), y: net.value('y'), z: net.value('z') });
     if (hole) { this.two.hide(); this.one.show('Patch', 0, hole.mend, hole.mend > 0 ? 'hammering' : 'leaking'); return this.say('R', 'Hold to patch the hole'); }
     this.quiet();
