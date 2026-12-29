@@ -10,6 +10,7 @@ import { BattleFx } from './scene/battle.ts';
 import { CrewMesh, type CrewView } from './scene/crew.ts';
 import type { Env } from './scene/env.ts';
 import { HoldDamage } from './scene/hold.ts';
+import { RaiderCrew } from './scene/raiders.ts';
 import { ShipMesh, type ShipPose } from './scene/shipmesh.ts';
 import type { Spray } from './scene/spray.ts';
 import type { Wake } from './scene/wake.ts';
@@ -31,6 +32,7 @@ export class Fight {
   readonly ship: ShipMesh;
   readonly hold: HoldDamage;
   readonly crew: CrewMesh[];
+  readonly men = new RaiderCrew();
   readonly pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
   /** How hard the view is shaking, 0 to 1. */
   shake = 0;
@@ -149,7 +151,7 @@ export class Fight {
     this.ship.update(r, T[S.storm]);
     this.wake.ship(this.pose.x, this.pose.z, this.pose.heading, T[S.fspeed], dt, d, 1);
     const v = this.view;
-    this.crew.forEach((c, i) => { v.station = i ? STATION.CANNON : STATION.HELM; v.ctl = r.wheel; v.time = t + i * 2; c.animate(v, dt); });
+    this.men.update(this.crew, v, r.wheel, to, t, dt);
     // Smoke tells you how badly she is hurt.
     const hurt = T[S.fflood];
     if (hurt > 0.3 && Math.random() < dt * (3 + hurt * 9)) {
