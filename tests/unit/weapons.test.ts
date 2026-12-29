@@ -36,6 +36,13 @@ describe('weapons in hand', () => {
     click(p, ITEM.PISTOL);
     expect(p.blows).toBe(1); expect(p.pistol).toBe(0); expect(p.charge).toBe(0);
   });
+  it('remembers R pressed while the gun still kicks', () => {
+    const p = player({ item: ITEM.RIFLE });
+    click(p, ITEM.RIFLE);
+    run(p, { item: ITEM.RIFLE, buttons: BTN.LOAD }, 1);
+    run(p, { item: ITEM.RIFLE }, RIFLE.again + RIFLE.load + 2);
+    expect(p.rifle).toBe(1);
+  });
   it('holding the button swings the sword again and again, but fires a gun only once', () => {
     const p = player({ item: ITEM.SWORD });
     run(p, { item: ITEM.SWORD, buttons: BTN.FIRE }, SWORD.again * 3);

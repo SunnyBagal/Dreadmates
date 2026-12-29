@@ -52,8 +52,9 @@ export function stepArms(p: PlayerState, i: PlayerInput, pressed: number): void 
     return;
   }
   if (a.charge > 0) {
-    if (++a.charge > gun.load) { a[full]++; a.charge = a[full] < gun.holds ? 1 : 0; }
-  } else if (a.wait === 0 && ((pressed & BTN.LOAD && a[full] < gun.holds) || (pressed & BTN.FIRE && a[full] === 0))) a.charge = 1;
+    // Asked for while the gun was still kicking, or being drawn: it starts as soon as the hand is free.
+    if (a.wait === 0 && ++a.charge > gun.load) { a[full]++; a.charge = a[full] < gun.holds ? 1 : 0; }
+  } else if ((pressed & BTN.LOAD && a[full] < gun.holds) || (pressed & BTN.FIRE && a[full] === 0)) a.charge = 1;
 }
 
 /** The way someone aims, from the two angles sent with their input. */

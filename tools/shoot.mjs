@@ -101,8 +101,8 @@ const SHOTS = {
   trifle: { storm: 0, wait: 1800, item: 3, place: [0, 1.5, 0.95], cam: ship([2.2, 3, 2.2], [0, 2.4, 1.3]), yaw: 0, pitch: 0 },
   tram: { storm: 0, wait: 1800, item: 3, place: [0, 1.5, 0.95], cam: ship([1.6, 3, 3.4], [0, 2.4, 0.95]), yaw: 0.3, pitch: 0, click: 60, key: 'KeyR', hold: 1000 },
   behind: { storm: 0, wait: 1800, item: 3, third: true, place: [1.2, 1.5, -0.4], yaw: 1.4, pitch: 0, foe: { far: 24, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
-  raiders: { storm: 0, wait: 3500, foe: { far: 16, bearing: 1.5, heading: 0 }, cam: ship([7, 4.6, 0], [16, 2.2, 0]) },
-  climbing: { storm: 0, wait: 900, place: [0, 1.5, 0.95], cam: ship([7, 3.2, 4], [2.4, 1.2, 0]), climb: 1000 },
+  raiders: { storm: 0, wait: 1000, foe: { far: 20, bearing: 1.5, heading: 0 }, test: { anchor: 1 }, cam: ship([10, 4.6, 5], [20, 2.4, 5]) },
+  climbing: { storm: 0, wait: 900, place: [0, 1.5, 0.95], yaw: 0, pitch: 0, cam: ship([7, 3.2, 4], [2.4, 1.2, 0]), climb: 1000 },
   brigcannon: { level: 2, storm: 0, wait: 1500, cam: ship([0.2, 4.4, -0.6], [2.9, 2.8, 2.6]) },
 };
 const want = process.argv.slice(2);
