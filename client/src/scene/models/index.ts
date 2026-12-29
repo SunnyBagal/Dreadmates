@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import { Builder } from '../build.ts';
+export { forearm } from './hand.ts';
 export { cutlass, pistol, rifle } from './arms.ts';
 export { itemMaterial } from './shape.ts';
 
@@ -10,8 +11,6 @@ export { itemMaterial } from './shape.ts';
  */
 const box = (w: number, h: number, l: number, y: number, z: number, hex: number): THREE.BufferGeometry => { const b = new Builder(); b.color(hex); b.boxAt(w, h, l, 0, y, z); return b.build(); };
 
-/** A chunky forearm and closed hand, for first person. The grip is the origin and the arm runs back along -z. `cuff` is the sleeve colour. */
-export const forearm = (cuff: number): THREE.BufferGeometry => box(0.12, 0.12, 0.6, 0, -0.25, cuff);
 /** A barrel of goods, 0.62 across and 0.8 tall, standing on y = 0. */
 export const barrel = (): THREE.BufferGeometry => box(0.6, 0.8, 0.6, 0.4, 0, 0x8a5a34);
 /** The same size, but nobody should mistake it: red bands, a skull, a fuse. */
