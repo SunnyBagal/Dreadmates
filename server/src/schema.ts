@@ -1,4 +1,5 @@
 import { schema, t, type SchemaType } from '@colyseus/schema';
+import { LAIR } from '@dreadmates/shared';
 
 export const PlayerSchema = schema({
   slot: t.uint8(),
@@ -38,6 +39,16 @@ export const LootSchema = schema({
 }, 'Loot');
 export type LootSchema = SchemaType<typeof LootSchema>;
 
+/** One guardian of the black island. See `GUARD` and `ACT` in the shared rules. Asleep, it sends nothing. */
+export const GuardSchema = schema({
+  kind: t.uint8(), act: t.uint8(),
+  x: t.quantized({ min: LAIR.x - 80, max: LAIR.x + 80, bits: 16 }), z: t.quantized({ min: LAIR.z - 80, max: LAIR.z + 80, bits: 16 }),
+  yaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }),
+  /** How much of it is left, 0 to 1. */
+  hp: t.quantized({ min: 0, max: 1, bits: 8 }),
+}, 'Guard');
+export type GuardSchema = SchemaType<typeof GuardSchema>;
+
 export const VoyageState = schema({
   /** Simulated seconds. Waves, ship and crew are all drawn against this one clock. */
   t: t.float64(),
@@ -60,6 +71,9 @@ export const VoyageState = schema({
   mate: t.uint8(),
   /** The island he is bound for, plus one. 0 for none. */
   bound: t.uint8(),
+  guards: t.array(GuardSchema),
+  /** Has this crew been close enough to the black island to know it again? */
+  lair: t.boolean(),
   players: t.map(PlayerSchema),
 }, 'Voyage');
 export type VoyageState = SchemaType<typeof VoyageState>;
