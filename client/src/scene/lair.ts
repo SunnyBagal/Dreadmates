@@ -84,7 +84,7 @@ export class LairSmoke {
       uniforms, transparent: true, depthWrite: false,
       vertexShader: /* glsl */ `attribute vec4 a; uniform float uTime, uStorm; uniform vec2 uWind; uniform vec3 uVent; varying vec2 vP; varying vec3 vK; varying float vFar;
         void main() {
-          float k = fract(a.x + uTime * 0.021), up = k * 46.0 * (1.0 - uStorm * 0.45), w = 1.6 + k * 11.0;
+          float k = fract(a.x + uTime * 0.021), up = k * 60.0 * (1.0 - uStorm * 0.45), w = 1.6 + k * 11.0;
           vec3 p = uVent + vec3((a.y - 0.5) * w * 0.7, up, (a.z - 0.5) * w * 0.7);
           p.xz += uWind * k * k * (34.0 + uStorm * 40.0);
           float g = a.w * 6.28 + uTime * (a.y - 0.5) * 0.25, c = cos(g), s = sin(g);
@@ -97,7 +97,7 @@ export class LairSmoke {
         void main() {
           float d = length(vP), n = texture2D(uNoise, vP * 0.16 + vK.yz).g;
           float a = smoothstep(1.0, 0.25, d + (n - 0.5) * 0.9) * smoothstep(0.0, 0.06, vK.x) * (1.0 - smoothstep(0.45, 1.0, vK.x)) * 0.62;
-          vec3 c = mix(vec3(0.045, 0.035, 0.045), uHorizon * 0.3, 0.25 + n * 0.5 + vK.x * 0.2);
+          vec3 c = mix(vec3(0.045, 0.035, 0.045), vec3(dot(uHorizon, vec3(0.3, 0.5, 0.2))) * vec3(0.17, 0.15, 0.19), 0.25 + n * 0.5 + vK.x * 0.2);
           c += vec3(1.0, 0.22, 0.04) * exp(-vK.x * 16.0) * (0.6 + 0.4 * sin(uTime * 3.0 + vK.y * 6.0));
           c = mix(uFog, c, exp(-vFar * vFar * 0.0000009));
           gl_FragColor = vec4(c, a);
@@ -120,7 +120,7 @@ export class LairSmoke {
       fragmentShader: /* glsl */ `varying vec2 vP; varying float vK; void main() { gl_FragColor = vec4(vec3(1.0, 0.42, 0.1) * 2.2, smoothstep(1.0, 0.1, length(vP)) * vK); }`,
     }));
     // The shader moves them, so say where they can get to: otherwise they are dropped as if they lay at the middle of the world.
-    smoke.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(vent.x, vent.y + 23, vent.z), 105);
+    smoke.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(vent.x, vent.y + 30, vent.z), 115);
     this.sparks.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(LAIR_AT.x, groundHeight(LAIR_AT.x, LAIR_AT.z) + 4, LAIR_AT.z), 22);
     for (const o of [smoke, this.sparks]) { o.matrixAutoUpdate = false; this.group.add(o); }
     smoke.renderOrder = 6; this.sparks.renderOrder = 7;
