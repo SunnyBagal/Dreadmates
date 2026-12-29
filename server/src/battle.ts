@@ -1,5 +1,5 @@
 import {
-  GUN, HOLES, RAIDER, ROCKS, WORLD_RADIUS, ballAt, clamp, holeFor, flightTime, inRock, launch, shipPose, shipsApart, stepFlood, stepShip, sweepShip, wrapAngle,
+  GUN, HAVEN, HOLES, ISLANDS, RAIDER, ROCKS, WORLD_RADIUS, ballAt, clamp, holeFor, flightTime, inRock, launch, shipPose, shipsApart, stepFlood, stepShip, sweepShip, wrapAngle,
   type Pose, type Sea, type ShipDef, type ShipState, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import { alongside, safeHeading, steer } from './pilot.ts';
@@ -10,7 +10,7 @@ export const freshShip = (): Sim => ({ x: 0, z: 0, heading: 0, speed: 0, flood: 
 export const FOE = { NONE: 0, SAILING: 1, SINKING: 2 } as const;
 
 /** How the enemy fights: seconds between shots from one gun, her gunners' spread in radians once they have the range (the first shots go wide), and how far off she likes to lie. */
-const RAID = { reload: 10, spread: 0.16, range: 38, reach: 85, traverse: 0.5, damage: 0.075, leak: 0.0065, wait: 40, again: 75 };
+const RAID = { reload: 10, spread: 0.16, range: 38, reach: 85, traverse: 0.5, damage: 0.075, leak: 0.0065, wait: 75, again: 75, lost: 230 };
 
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const pose0 = (): Pose => ({ x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 });
@@ -23,6 +23,8 @@ export class Battle {
   next = RAID.wait;
   /** Tests hold the enemy's fire. */
   holdFire = false;
+  /** Our ship is close to an island. Raiders neither turn up nor stay. */
+  haven = false;
   private shots: (Shot & { age: number })[] = [];
   private ids = 0;
   private foeHoles = 0;
@@ -82,10 +84,11 @@ export class Battle {
 
     if (st.foe === FOE.NONE) {
       // She only comes for a ship that is out sailing.
-      if (ours.anchor < 0.6 && ours.flood < 1) this.next -= dt;
-      if (this.next <= 0) this.arrive(ours);
+      if (ours.anchor < 0.6 && ours.flood < 1 && !this.haven) this.next -= dt;
+      if (this.next <= 0 && !this.haven) this.arrive(ours);
     } else {
       this.command(ours, pose, dt);
+      this.withdraw(ours);
       foe.flood = foe.flood < 1 ? Math.min(1, foe.flood + this.foeHoles * RAID.leak * dt) : stepFlood(foe.flood, 1, dt);
       stepShip(RAIDER, foe, st.t, st.storm, dt);
       if (foe.flood < 1 && ours.flood < 1) shipsApart(this.def, ours, RAIDER, foe);
@@ -96,6 +99,15 @@ export class Battle {
     this.fly(ours, pose, sea, dt);
   }
 
+  /** She gives up on a ship in harbour, and is forgotten once she is well away. */
+  private withdraw(ours: Sim): void {
+    if (this.st.foe !== FOE.SAILING) return;
+    if (this.haven && !this.leaving) this.send('news', 'foe-leaves');
+    this.leaving = this.haven;
+    if (this.leaving && Math.hypot(this.foe.x - ours.x, this.foe.z - ours.z) > RAID.lost) this.gone(RAID.again);
+  }
+  private leaving = false;
+
   gone(wait: number): void { this.st.foe = FOE.NONE; this.next = wait; }
 
   /** Turn up over the horizon, clear of the rocks. */
@@ -103,9 +115,10 @@ export class Battle {
     let x = 0, z = 0;
     for (let i = 0; i < 12; i++) {
       x = ours.x + Math.sin(bearing + i * 0.5) * far; z = ours.z + Math.cos(bearing + i * 0.5) * far;
-      if (Math.hypot(x, z) < WORLD_RADIUS - 40 && !ROCKS.some((r) => Math.hypot(r.x - x, r.z - z) < r.r + 25)) break;
+      if (Math.hypot(x, z) < WORLD_RADIUS - 40 && !ROCKS.some((r) => Math.hypot(r.x - x, r.z - z) < r.r + 25) && !ISLANDS.some((i) => Math.hypot(i.x - x, i.z - z) < i.r + HAVEN + 25)) break;
     }
     Object.assign(this.foe, freshShip(), { x, z, heading: Math.atan2(ours.x - x, ours.z - z), anchor: 0, sail: 1, speed: 6, pace: 1 });
+    this.leaving = false;
     this.foeHoles = this.volleys = 0;
     this.foeGuns = [3, 5, 4, 6];
     this.st.foe = FOE.SAILING;
@@ -119,16 +132,16 @@ export class Battle {
     if (this.st.foe === FOE.SINKING) { f.pace = 0; f.sail = Math.max(0, f.sail - dt * 0.3); return; }
     let want = to + Math.PI; // Her work is done.
     f.pace = 1;
-    if (ours.flood < 1) {
+    if (ours.flood < 1 && !this.haven) {
       ({ want, side: this.side } = alongside(f, ours, RAID.range, this.side));
       // Match our speed, so she stays with us instead of shooting past.
       if (far < 72) f.pace = clamp(ours.speed / 9 + (far - RAID.range) * 0.02, 0, 1);
     }
-    steer(f, safeHeading(RAIDER, f, want), dt);
+    steer(f, safeHeading(RAIDER, f, want, HAVEN), dt);
 
     for (let g = 0; g < this.foeGuns.length; g++) {
       this.foeGuns[g] -= dt;
-      if (this.foeGuns[g] <= 0 && far < RAID.reach && ours.flood < 1 && !this.holdFire && this.lay(g, ours, pose)) this.foeGuns[g] = RAID.reload * (0.8 + this.random() * 0.5);
+      if (this.foeGuns[g] <= 0 && far < RAID.reach && ours.flood < 1 && !this.holdFire && !this.haven && this.lay(g, ours, pose)) this.foeGuns[g] = RAID.reload * (0.8 + this.random() * 0.5);
     }
   }
 
