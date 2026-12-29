@@ -58,6 +58,17 @@ export class Audio {
     for (let i = 0; i < 5; i++) this.hiss(0.35 * v, 2600 + Math.random() * 1500, 900, 0.05, 0.05 + Math.random() * 0.35, 'bandpass');
   }
   knock(): void { if (!this.near(0, 1)) return; this.tone(0.35, 230, 120, 0.09, 0, 'triangle'); this.hiss(0.25, 1900, 600, 0.05); }
+  /** A blade going into sand. */
+  dig(): void { if (!this.near(0, 1)) return; this.hiss(0.3, 2400, 500, 0.16, 0, 'bandpass'); this.tone(0.16, 150, 80, 0.08); this.hiss(0.14, 3800, 1500, 0.3, 0.3, 'bandpass'); }
+  /** Something heavy lifted or set down. */
+  thud(): void { if (!this.near(0, 1)) return; this.tone(0.45, 140, 62, 0.16, 0, 'triangle'); this.hiss(0.3, 1300, 260, 0.12); for (let i = 0; i < 3; i++) this.tone(0.035, 3100 + i * 500, 3000 + i * 500, 0.09, 0.04 + i * 0.035); }
+  munch(): void { if (!this.near(0, 1)) return; for (let i = 0; i < 4; i++) this.hiss(0.26, 2600 - i * 200, 700, 0.07, 0.08 + i * 0.28, 'bandpass'); }
+  /** A purse filling up, and a short rising tune when it was the chest. */
+  coins(rich: boolean): void {
+    if (!this.near(0, 1)) return;
+    for (let i = 0; i < (rich ? 22 : 8); i++) { const f = 2600 + Math.random() * 2600; this.tone(0.055, f, f * 0.98, 0.16 + Math.random() * 0.2, i * 0.05 + Math.random() * 0.04); }
+    if (rich) [392, 494, 587, 784].forEach((f, i) => { this.tone(0.16, f, f, 0.5, 0.1 + i * 0.13, 'triangle'); this.tone(0.07, f * 2, f * 2, 0.35, 0.1 + i * 0.13); });
+  }
   bell(times: number): void {
     if (!this.near(0, 1)) return;
     for (let i = 0; i < times; i++) { this.tone(0.2, 1320, 1300, 1.1, i * 0.32); this.tone(0.1, 3170, 3150, 0.5, i * 0.32); }
