@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import {
-  EYE, FRAME, ITEM, MAX_CREW, RAIDER, aimAt, flyBall, gunOf, holeInReach, wields,
-  type Pose, type Sea, type ShipDef, type Timber, type Vec3,
+  EYE, FRAME, ITEM, MAX_CREW, RAIDER, aimAt, flyBall, gunOf, holeInReach, loaded, wields,
+  type PlayerState, type Pose, type Sea, type ShipDef, type Timber, type Vec3,
 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
 import type { Controls } from './controls.ts';
 import type { Fight } from './fight.ts';
+import type { Hud } from './hud.ts';
 import type { Net } from './net.ts';
 import { ArmsView, loading } from './scene/arms.ts';
 import type { CrewMesh, CrewView } from './scene/crew.ts';
@@ -76,6 +77,15 @@ export class Weapons {
     controls.saw = Math.round(T[S.t] * 60) & 0xffff;
     const p = net.self;
     controls.mending = p.frame === FRAME.SHIP && p.station === 0 && holeInReach(net.holes, p) !== undefined;
+  }
+
+  private marked = false;
+  /** What is in hand, for the corner of the screen, and a mark on the crosshair when a blow lands. */
+  show(hud: Hud, me: PlayerState): void {
+    const item = wields(me);
+    hud.arms(item, loaded(me, item), gunOf(item)?.holds ?? 0, loading(item, me.charge ?? 0));
+    const hit = this.struck < 0.16;
+    if (hit !== this.marked) { this.marked = hit; document.getElementById('dot')!.classList.toggle('hit', hit); }
   }
 
   update(net: Net, controls: Controls, sea: Sea, camera: THREE.PerspectiveCamera, feet: THREE.Vector3, eyes: boolean, dt: number): void {

@@ -1,4 +1,4 @@
-import { BAIL, FOOD, FRAME, GUN, LOAD, LOOT, MORTAR, STATION, LEAK, TRADER_AT, atTrader, carry, clamp, isBucket, holeInReach, islandAt, islandInSight, offer, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, type Handy, type Vec3 } from '@dreadmates/shared';
+import { BAIL, FOOD, FRAME, GUN, LOAD, LOOT, MORTAR, STATION, LEAK, TRADER_AT, atTrader, carry, clamp, isBucket, holeInReach, islandAt, islandInSight, offer, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import { islandName, nextGoal, type Goal } from './goal.ts';
 import type { Net } from './net.ts';
@@ -40,14 +40,14 @@ class Dial {
       const g = document.createElementNS(ns, 'g');
       g.setAttribute('transform', `rotate(${i * 45})`);
       const e = document.createElementNS(ns, i % 2 ? 'line' : 'text');
-      if (i % 2) { e.setAttribute('y1', '-54'); e.setAttribute('y2', '-46'); }
+      if (i % 2) { e.setAttribute('y1', '-54'); e.setAttribute('y2', '-47'); }
       else { e.setAttribute('dominant-baseline', 'central'); this.letters.push(e); e.textContent = p; if (i === 0) e.setAttribute('class', 'n'); }
       g.append(e);
       card.append(g);
     });
   }
-  /** Something to steer by: the red mark is the enemy, the star is where we are bound. `at` is its direction. Pass undefined to hide it. */
-  mark(id: 'foe' | 'goal', view: number, at: number | undefined, text: string): void {
+  /** Something to steer by: the red mark is the enemy, the star is where we are bound, the eye is a monster. `at` is its direction. Pass undefined to hide it. */
+  mark(id: 'foe' | 'goal' | 'beast', view: number, at: number | undefined, text: string): void {
     if (at !== undefined) this.set(id, (((view - at) * 180) / Math.PI).toFixed(0), true);
     const line = `${id}-line`;
     if (this.seen.get(line) === text) return;
@@ -64,7 +64,7 @@ class Dial {
     const wind = windDirection(now[S.t]), deg = (a: number) => (((view - a) * 180) / Math.PI).toFixed(1);
     if (this.seen.get('card') !== deg(0)) {
       // The letters travel round the rim but stay upright.
-      this.letters.forEach((e, i) => e.setAttribute('transform', `translate(0 -45) rotate(${-i * 90 - Number(deg(0))})`));
+      this.letters.forEach((e, i) => e.setAttribute('transform', `translate(0 -44) rotate(${-i * 90 - Number(deg(0))})`));
       this.set('card', deg(0), true);
     }
     this.set('wind', deg(wind), true);
@@ -74,6 +74,8 @@ class Dial {
     this.set('ship-speed', `${(now[S.speed] * KNOTS).toFixed(0)} kn`, false);
   }
 }
+
+const ARMS = ['', 'Cutlass', 'Pistol', 'Rifle'], PICTURE = ['', 'sword', 'pistol', 'rifle'];
 
 /** Short prompts, gauges and the compass. The DOM is only touched when something changes. */
 export class Hud {
@@ -125,6 +127,40 @@ export class Hud {
     if (text !== this.bo) { this.bo = text; $('bo').textContent = text; }
   }
   private bo = '';
+
+  private armed = '';
+  /** What is in hand. `item` is an ITEM, `loaded` of `room` shots are ready, and `loading` runs from 0 to 1 while reloading. Call it as often as you like. */
+  arms(item: number, loaded = 0, room = 0, loading = 0): void {
+    const full = Math.round(clamp(loading, 0, 1) * 40), id = `${item} ${loaded} ${room} ${full}`;
+    if (id === this.armed) return;
+    this.armed = id;
+    $('arms').hidden = item === ITEM.HANDS;
+    if (item === ITEM.HANDS) return;
+    $('arms-icon').setAttribute('href', `#i-${PICTURE[item]}`);
+    $('arms-name').textContent = ARMS[item];
+    const shots = $('shots');
+    while (shots.childElementCount > room) shots.lastElementChild!.remove();
+    while (shots.childElementCount < room) shots.append(document.createElement('i'));
+    for (let i = 0; i < room; i++) shots.children[i].classList.toggle('in', i < loaded);
+    shots.setAttribute('aria-label', room ? `${loaded} of ${room} shots loaded` : '');
+    const bar = $('reload');
+    bar.hidden = full === 0 || full === 40;
+    (bar.firstElementChild as HTMLElement).style.transform = `scaleX(${full / 40})`;
+  }
+  private stowed = 0;
+  /** Barrels aboard the ship. */
+  barrels(n: number): void {
+    if (n === this.stowed) return;
+    const e = $('barrels');
+    e.textContent = `${n}`;
+    if (n > this.stowed) this.leap(e);
+    this.stowed = n;
+  }
+  private beast = { text: '', x: 0, z: 0 };
+  /** A monster to beware of: a few words, and where it is in the world for the eye on the compass. Empty words clear it. */
+  monster(text: string, x = 0, z = 0): void { const b = this.beast; b.text = text; b.x = x; b.z = z; }
+  /** A number that has gone up jumps. */
+  private leap(e: HTMLElement): void { e.classList.remove('up'); void e.offsetWidth; e.classList.add('up'); }
   private quiet(): void { this.one.hide(); this.two.hide(); }
 
   private goal: Goal = { title: '', text: '', x: 0, z: 0, place: '' };
@@ -145,9 +181,12 @@ export class Hud {
       if (this.purse[i] === n) return;
       const e = $(i ? 'food' : 'gold');
       e.textContent = `${n}`;
-      if (this.purse[i] >= 0 && n > this.purse[i]) { e.classList.remove('up'); void e.offsetWidth; e.classList.add('up'); }
+      if (this.purse[i] >= 0 && n > this.purse[i]) this.leap(e);
       this.purse[i] = n;
     });
+    let stowed = 0;
+    for (let i = 0; i < v.loot.length; i++) { const l = v.loot[i]; if (l.frame === FRAME.SHIP && (l.kind === LOOT.BARREL || l.kind === LOOT.CRATE || l.kind === LOOT.POWDER)) stowed++; }
+    this.barrels(stowed);
     const eat = net.hp < 100 && net.hp > 0 && v.food > 0 && !net.self.load;
     if (eat === $('eat').hidden) $('eat').hidden = !eat;
   }
@@ -191,6 +230,8 @@ export class Hud {
       const dx = now[S.fx] - eye.x, dz = now[S.fz] - eye.z, hurt = now[S.fflood];
       this.dial.mark('foe', view, Math.atan2(dx, dz), hurt >= 1 ? 'Raider sinking' : `Raider ${Math.round(Math.hypot(dx, dz) / 5) * 5} m${hurt > 0.02 ? `, ${Math.round(hurt * 100)}% flooded` : ''}`);
     }
+    const beast = this.beast;
+    this.dial.mark('beast', view, beast.text ? Math.atan2(beast.x - eye.x, beast.z - eye.z) : undefined, beast.text);
     if (fight.news !== this.told) { this.told = fight.news; $('news').textContent = this.told; $('news').classList.toggle('on', this.told !== ''); }
     let open = 0;
     for (let i = 0; i < net.holes.length; i++) if (net.holes[i].open) open++;

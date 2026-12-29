@@ -29,7 +29,7 @@ test('shoot the raider\'s crew from a moving deck with 150 ms of delay: your han
   await send(a, { anchor: 0, sail: 1, speed: 7, holdFire: true, place: [1.2, 1.5, -0.4], foe: { far: 26, bearing: 1.5, heading: 0 } });
   await expect.poll(() => men(a)).toBe(7);
   await a.keyboard.press('4');
-  await expect(a.locator('#arms .on')).toContainText('Rifle');
+  await expect(a.locator('#arms')).toContainText('Rifle');
   await track(a, 0);
   await a.waitForTimeout(700);
   await a.evaluate(() => { window.__dm.net().correction = 0; });
@@ -38,7 +38,7 @@ test('shoot the raider\'s crew from a moving deck with 150 ms of delay: your han
   await expect.poll(() => men(a)).toBe(6);
   await expect.poll(() => men(b)).toBe(6);
   expect((await self(a)).rifle).toBe(0);
-  await expect(a.locator('#arms')).toHaveClass(/empty/);
+  await expect(a.locator('#shots .in')).toHaveCount(0);
   // One ball only. R loads another, slowly.
   await a.keyboard.press('r');
   await expect.poll(async () => (await self(a)).charge).toBeGreaterThan(0);
@@ -47,7 +47,7 @@ test('shoot the raider\'s crew from a moving deck with 150 ms of delay: your han
 
   // Two pistol balls for one of the others. The wheel changes weapon too.
   await a.evaluate(() => window.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 })));
-  await expect(a.locator('#arms .on')).toContainText('Pistol');
+  await expect(a.locator('#arms')).toContainText('Pistol');
   await track(a, 1);
   await a.waitForTimeout(500);
   expect(await click(a)).toBeLessThan(100);
@@ -79,7 +79,7 @@ test('mates see what you hold and cannot be hurt by it, and full arms put it awa
   // Lift the chest and the gun is put by. It comes back when your hands are free.
   await send(a, { hands: 1 });
   await expect.poll(seenBy).toBe(0);
-  await expect(a.locator('#arms')).toHaveClass(/idle/);
+  await expect(a.locator('#arms')).toBeHidden();
   await a.keyboard.press('f');
   await expect.poll(async () => (await self(a)).load).toBe(0);
   await expect.poll(seenBy).toBe(1);
