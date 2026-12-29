@@ -50,7 +50,7 @@ const kitReady = loadKit().then((kit) => {
   // A lit fuse spits.
   loot.onSpark = (x, y, z) => { if (Math.random() < 0.6) fight.fx.puffAt(x, y, z, (Math.random() - 0.5) * 2, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.05, 0.3, 1, 1); };
   // Sand flies as a find comes up.
-  loot.onFind = (x, y, z) => { for (let i = 0; i < 12; i++) { const g = i * 0.52, k = 1.6 + Math.random() * 1.8; fight.fx.puffAt(x, y + 0.1, z, Math.sin(g) * k, 2.4 + Math.random() * 2.4, Math.cos(g) * k, 0.22, 0.8, -0.15, 0.75); } };
+  loot.onFind = (x, y, z) => { for (let i = 0; i < 9; i++) { const g = i * 0.7, k = 1.4 + Math.random() * 1.4; fight.fx.puffAt(x, y, z, Math.sin(g) * k, 1 + Math.random() * 1.4, Math.cos(g) * k, 0.1, 0.45, -0.15, 0.45); } };
 });
 const trader = new CrewMesh(7, env);
 trader.group.position.set(TRADER_AT.x, landFloor(TRADER_AT.x, TRADER_AT.z, 9, 9), TRADER_AT.z);

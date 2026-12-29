@@ -1,6 +1,6 @@
 // Named to run first: it is the longest test, and the others then run beside it.
 import { expect, test, type Page } from '@playwright/test';
-import { ISLANDS, SHIPS, TRADER_AT, berthOf, digSite } from '../../shared/src/index.ts';
+import { ISLANDS, SHIPS, SHOP, TRADER_AT, berthOf, digSite } from '../../shared/src/index.ts';
 import { open, self, send } from './helpers.ts';
 
 declare const window: any;
@@ -21,6 +21,29 @@ async function walk(p: Page, x: number, z: number, near: number, done = ''): Pro
   await p.keyboard.up('w');
   await p.evaluate(() => clearInterval((window as any).steering));
 }
+/** What lies in the pit, or came out of it. */
+const pit = (p: Page) => p.evaluate(() => [0, 1, 2].map((i) => { const a = window.__dm.net().voyage.loot[i]; return { kind: a.kind, x: a.x, z: a.z, deep: a.deep, by: a.by, frame: a.frame }; }));
+/** Walk up to one of the finds, look at it and pick it up. */
+async function lift(p: Page, i: number): Promise<void> {
+  const a = (await pit(p))[i], at = await p.evaluate(() => { const f = window.__dm.memory[window.__dm.net().slot].feet; return { x: f.x, z: f.z }; });
+  if (Math.hypot(a.x - at.x, a.z - at.z) > 1.3) await walk(p, a.x, a.z, 1.1);
+  await p.evaluate(([x, z]) => { const d = window.__dm, f = d.memory[d.net().slot].feet; d.controls.yaw = Math.atan2(x - f.x, z - f.z); }, [a.x, a.z]);
+  await p.waitForFunction((i) => window.__dm.handy().act === 'lift' && window.__dm.handy().item === i, i);
+  await expect(p.locator('#prompt')).toContainText(i ? /Lift|Pick up/ : 'Lift the chest');
+  await p.keyboard.press('f');
+  await expect.poll(async () => (await pit(p))[i].by).toBe((await p.evaluate(() => window.__dm.net().slot)) + 1);
+}
+/** Carry it to the ship, up her side, and set it down on deck. */
+async function stow(p: Page, x: number): Promise<void> {
+  const at = await p.evaluate(() => ({ x: window.__dm.pose.x, z: window.__dm.pose.z }));
+  await walk(p, at.x, at.z, 2, 'climb');
+  await p.keyboard.press('f');
+  await expect.poll(async () => { const s = await self(p); return s.frame === 0 && s.station === 0 && s.grounded; }, { timeout: 8000 }).toBe(true);
+  // Clear of the ladder, behind the mast.
+  await pace(p, x * Math.sign((await self(p)).x), -2.2);
+  await p.keyboard.press('f');
+  await expect.poll(async () => (await self(p)).load).toBe(0);
+}
 /** The same, to a spot on the deck, given in the ship's own terms. */
 const pace = async (p: Page, x: number, z: number, near = 0.45): Promise<void> => {
   const to = await p.evaluate(([x, z]) => { const s = window.__dm.pose, c = Math.cos(s.heading), n = Math.sin(s.heading); return { x: s.x + x * c + z * n, z: s.z - x * n + z * c }; }, [x, z]);
@@ -28,8 +51,8 @@ const pace = async (p: Page, x: number, z: number, near = 0.45): Promise<void> =
 };
 const bo = (p: Page) => p.locator('#bo');
 
-test('two friends join by link, sail out, dig up the chest together and sell it', async ({ browser }) => {
-  test.setTimeout(150_000);
+test('two friends join by link, sail out, dig up all three finds together, and sell them in the shop', async ({ browser }) => {
+  test.setTimeout(180_000);
   const faults: string[] = [];
   const a = await open(browser, 'seed=5&port=2568', faults);
   const b = await open(browser, `room=${new URL(a.url()).searchParams.get('room')}&port=2568`, faults);
@@ -64,24 +87,24 @@ test('two friends join by link, sail out, dig up the chest together and sell it'
   await expect(a.locator('#prompt')).toContainText('Hold to dig');
   await a.keyboard.down('f'); await b.keyboard.down('f');
   await expect.poll(async () => (await voyage(b)).chest.deep, { timeout: 9000 }).toBe(false);
+  // Neither lets go. The next find comes up, and then the last.
+  await expect(b.locator('#task')).toContainText('Keep digging');
+  await expect.poll(async () => (await pit(b)).map((o) => o.deep), { timeout: 15000 }).toEqual([false, false, false]);
   await a.keyboard.up('f'); await b.keyboard.up('f');
+  expect((await self(a)).load).toBe(0);
 
-  // One carries it back to the ship and up the ladder.
-  await expect(a.locator('#prompt')).toContainText('Lift the chest');
+  // One carries the chest back to the ship and up the ladder, and the other brings something too.
   await a.waitForTimeout(150); // Hands off the shovel first.
-  await a.keyboard.press('f');
-  await expect.poll(async () => (await voyage(b)).chest.by).toBe((await a.evaluate(() => window.__dm.net().slot)) + 1);
+  await lift(a, 0);
   await expect(b.locator('#task')).toContainText('A mate has the chest');
-  const at = await a.evaluate(() => ({ x: window.__dm.pose.x, z: window.__dm.pose.z }));
-  await walk(a, at.x, at.z, 2, 'climb');
-  await a.keyboard.press('f');
-  await expect.poll(async () => { const s = await self(a); return s.frame === 0 && s.station === 0 && s.grounded; }, { timeout: 8000 }).toBe(true);
-  // Clear of the ladder, behind the mast.
-  await pace(a, 0.9 * Math.sign((await self(a)).x), -2.2);
-  await a.keyboard.press('f');
+  await stow(a, 0.9);
   await expect.poll(async () => (await voyage(b)).chest).toMatchObject({ by: 0, frame: 0 });
+  await expect(b.locator('#task')).toContainText('Bring the rest aboard');
+  await lift(b, 1);
+  await stow(b, 0);
+  await expect.poll(async () => (await pit(a))[1]).toMatchObject({ by: 0, frame: 0 });
 
-  // On to the trader, with the chest riding on deck.
+  // On to the trader, with it all riding on deck.
   await send(a, { at: [quay.x + 4, quay.z + 42, Math.PI], speed: 5 });
   await a.waitForTimeout(400);
   await look(a, Math.atan2(TRADER.x - quay.x - 4, TRADER.z - quay.z - 42));
@@ -103,6 +126,15 @@ test('two friends join by link, sail out, dig up the chest together and sell it'
   await a.keyboard.press('f');
   await expect.poll(async () => (await voyage(b)).gold).toBe(250);
   await expect(b.locator('#news')).toContainText('250 gold');
+  // Empty-handed now, still at the counter: one more press, and his lads fetch the rest from the ship.
+  await expect(a.locator('#task')).toContainText('Sell the rest');
+  await expect(a.locator('#prompt')).toContainText('Sell one more thing from the ship');
+  await a.keyboard.press('f');
+  await expect.poll(async () => (await voyage(b)).gold).toBeGreaterThan(300);
+  await expect(b.locator('#news')).toContainText('His lads fetch it');
+  // He stands behind a counter, inside four walls, and we are in there with him.
+  const here = await self(a);
+  expect(here.x).toBeGreaterThan(TRADER.x + SHOP.counter.x1); expect(here.x).toBeLessThan(TRADER.x + SHOP.x1); expect(Math.abs(here.z - TRADER.z)).toBeLessThan(SHOP.z1);
   // And there is another map, so another round.
   expect((await voyage(b)).trip).toBe(1);
   await expect(b.locator('#task')).toContainText('Find the treasure');

@@ -7,16 +7,16 @@ import { barrel, cutlass, pistol, powderKeg, rifle } from './models/index.ts';
 const S = SHOP, F = S.floor, H = S.high, W = S.wall, EAVE = 0.55, RIDGE = 4.85;
 const TEAL = 0x3f7f7c, CREAM = 0xe3cda0, OAK = 0x9a6a3c, DARK = 0x6b4426, TILE = 0xb8532f, BRASS = 0xe0a43a;
 /** Lamps hang here. Their light is painted into the wood, so it costs nothing to draw. */
-const LAMPS: V[] = [[8.9, 2.45, -1.7], [8.9, 2.45, 1.7], [12.6, 2.6, 0]];
+const LAMPS: V[] = [[8.9, 2.45, -1.9], [8.9, 2.45, 1.9], [12.3, 2.55, -2.2], [12.3, 2.55, 2.2]];
 const windows = { front: [[1.75, 3.55], [-3.55, -1.75]], side: [7.95, 9.25], y0: 1.2, y1: 2.25 } as const;
 
 const inside = (x: number, z: number): boolean => x > S.x0 + 0.17 && x < S.x1 - 0.17 && z > S.z0 + 0.17 && z < S.z1 - 0.17;
 /** Warm near the lamps, dim in the corners, and left alone outside. */
 function lamplight(x: number, y: number, z: number): V {
   if (!inside(x, z) || y > H + 1.6) return [1, 1, 1];
-  let k = 1.05;
-  for (const [a, b, c] of LAMPS) k += 1.5 / (1 + ((x - a) ** 2 + (y - b) ** 2 + (z - c) ** 2) * 0.75);
-  k = Math.min(2.6, k);
+  let k = 1.35;
+  for (const [a, b, c] of LAMPS) k += 1.9 / (1 + ((x - a) ** 2 + (y - b) ** 2 + (z - c) ** 2) * 0.75);
+  k = Math.min(3, k);
   return [k * 1.1, k * 0.92, k * 0.68];
 }
 
@@ -128,7 +128,7 @@ function roof(b: Builder): void {
   }
   b.color(DARK, 1.2); b.boxAt(long + 0.1, 0.14, 0.26, mid, RIDGE + 0.2, 0);
   // Beams across, for the lamps to hang from.
-  b.color(DARK); for (const x of [8.9, 12.6]) b.boxAt(0.18, 0.2, S.z1 - S.z0 - 0.2, x, H + 0.02, 0);
+  b.color(DARK); for (const x of [8.9, 12.3]) b.boxAt(0.18, 0.2, 5.7, x, H + 0.6, 0);
   // The board his name is painted on.
   b.color(DARK, 1.15); b.boxAt(0.1, 1.24, 4.32, S.x1 + 0.1, H + 0.42, 0, 0, 0.03);
 }
@@ -156,7 +156,7 @@ function fittings(b: Builder): void {
 
 function lamp(b: Builder, glow: Builder, x: number, y: number, z: number, hung: boolean): void {
   b.color(0x3a3d44);
-  if (hung) b.bar([x, y + 0.2, z], [x, H - 0.05, z], 0.012, 0.012, 4); else b.bar([x, y + 0.2, z], [S.x1 - 0.05, y + 0.32, z], 0.025, 0.025, 5);
+  if (hung) b.bar([x, y + 0.2, z], [x, H + 0.52, z], 0.012, 0.012, 4); else b.bar([x, y + 0.2, z], [S.x1 - 0.05, y + 0.32, z], 0.025, 0.025, 5);
   b.spin([x, y - 0.17, z], [0, 1, 0], [[0, 0], [0, 0.1], [0.05, 0.1]], 8); b.spin([x, y + 0.1, z], [0, 1, 0], [[0, 0.12], [0.1, 0.03]], 8);
   for (let i = 0; i < 4; i++) { const g = i * 1.571 + 0.785, c = Math.cos(g) * 0.085, s = Math.sin(g) * 0.085; b.bar([x + c, y - 0.12, z + s], [x + c, y + 0.1, z + s], 0.009, 0.009, 4, false); }
   glow.color(0xffc65c, 1.25); glow.ball([x, y - 0.01, z], 0.068, 0.1, 0.068, 8, 6);

@@ -84,6 +84,8 @@ const SHOTS = {
   shopside: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: TRADER.x + 19, y: 6.5, z: TRADER.z - 13 }, to: { x: TRADER.x + 11, y: 3, z: TRADER.z } } },
   shopin: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: TRADER.x + 14.3, y: 3.75, z: TRADER.z + 1.2 }, to: { x: TRADER.x + 9, y: 3.1, z: TRADER.z - 0.4 } } },
   shopshelf: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: TRADER.x + 11, y: 3.6, z: TRADER.z - 1.6 }, to: { x: TRADER.x + 12.6, y: 3, z: TRADER.z + 3.6 } } },
+  carrybarrel: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 9, pitch: -0.05, test: { hands: 4 } },
+  carrykeg: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 9, pitch: -0.1, test: { hands: 5 }, third: true },
   shopthird: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 0.2, pitch: -0.1, test: { hands: 1 }, third: true },
   eat: { at: 'home', storm: 0, wait: 2500, test: { hurt: 50 }, key: 'KeyE', hold: 700 },
   // Three finds from one pit: digging the second, and all three out.
@@ -91,7 +93,7 @@ const SHOTS = {
   deeper: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 1.4, pitch: -0.45, key: 'KeyF', hold: 8600 },
   alldug: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 1.4, pitch: -0.45, key: 'KeyF', hold: 15600 },
   stowed: { storm: 0, wait: 2000, test: { stow: [4, 8, 4, 5, 4, 8, 4, 4] }, cam: ship([-1, 4.6, -6.2], [0.1, 1.2, 1]) },
-  keg: { storm: 0, wait: 3000, afloat: [[5, 9, 4]], test: { spark: 1.2 }, cam: ship([3, 3.4, -3], [9, 0.5, 4]) },
+  keg: { storm: 0, wait: 3000, afloat: [[5, 9, 4]], test: { spark: 2.7 }, cam: ship([3, 3.4, -3], [9, 0.5, 4]) },
   flotsam: { storm: 0, wait: 3000, swim: true, afloat: [[4, 9, 2], [3, 8, 5], [8, 11, 6], [5, 10, 4]], cam: ship([4, 3, 0], [9, 0, 4]) },
   // Let go of in deep water: gulls, bubbles, and a rope to haul it up.
   sunk: { storm: 0, wait: 3000, swim: true, hands: true, key: 'KeyF', hold: 200, after: 2500, third: true, yaw: 0.6, pitch: -0.25 },

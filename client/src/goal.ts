@@ -3,8 +3,8 @@ import { FRAME, ISLANDS, LOOT, PIT, TRADER, TREASURE, COUNTER_AT, digSite, haula
 /** What the crew should do next, in words, and where the compass star points. */
 export interface Goal { title: string; text: string; x: number; z: number; place: string }
 
-/** `me` is where we stand in the world, and `ship` where she lies. */
 const bill = { n: 0, gold: 0 };
+/** `me` is where we stand in the world, and `ship` where she lies. */
 export function nextGoal(loot: ArrayLike<Loot>, site: number, bound: number, slot: number, frame: number, me: Vec3, ship: Pose, out: Goal): Goal {
   const c = loot[0], here = islandAt(me.x, me.z, 20), sail = (name: string, id: number) => (bound === id + 1 ? `Bo is taking her to ${name}.` : `Turn to the star on the compass until you see ${name}, then press T. Bo will sail there.`);
   const point = (x: number, z: number, place: string) => { out.x = x; out.z = z; out.place = place; };

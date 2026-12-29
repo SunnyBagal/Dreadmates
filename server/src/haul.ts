@@ -103,6 +103,8 @@ export class Haul {
     cargo.forEach((kind, i) => { const g = from + (i / cargo.length) * 6.28, far = 5 + r() * 4; this.float(kind, x + Math.sin(g) * far, z + Math.cos(g) * far); });
   }
 
+  /** For tests: something to carry. */
+  give(p: PlayerSchema, kind: number): void { this.drop(p); const slot = this.free(); if (slot < 0) return; const a = this.st.loot[slot]; this.lay(a, kind, p.frame, p.x, p.y, p.z, 0); a.by = p.slot + 1; p.load = kind; }
   /** For tests: put these aboard, along the deck. */
   stow(kinds: number[]): void {
     kinds.forEach((kind, i) => { const slot = this.free(); if (slot >= 0) this.lay(this.st.loot[slot], kind, FRAME.SHIP, (i % 3 - 1) * 0.8, this.def.deck, -2.9 + Math.floor(i / 3) * 0.8, i); });

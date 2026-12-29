@@ -66,7 +66,6 @@ export class LootView {
   private gulls: THREE.InstancedMesh; private gullAt = new THREE.Vector3(NaN); private wing = { value: 0 };
   /** Where a sunk chest lies, or undefined. */
   sunk: Loot | undefined;
-  private bubble = 0;
 
   constructor(env: Env, kit: Kit) {
     const tex = woodTextures();
@@ -177,7 +176,12 @@ export class LootView {
         if (a.deep && a.work <= 0.02) continue;
         if (i < PIT && this.rise[i] < RISE) this.heave(a, i, s, big);
         else m.compose(at.set(a.x, a.y - (a.deep ? 0.85 * (1 - a.work) : 0), a.z), q.setFromEuler(e.set(a.deep ? 0.25 : 0, a.yaw, 0)), size.setScalar(big));
-      } else if (a.deep) { this.sunk = a; continue; }
+      } else if (a.deep) {
+        // Bubbles over every sunk chest. The gulls prefer the great one.
+        if (!this.sunk || a.kind === LOOT.CHEST) this.sunk = a;
+        if (Math.random() < dt * 11) bubble(a.x + (Math.random() - 0.5) * 1.6, a.z + (Math.random() - 0.5) * 1.6);
+        continue;
+      }
       else {
         const y = sea.height(a.x, a.z), s = Math.sin(sea.t * 1.3 + i * 2), c = Math.cos(sea.t * 0.9 + i);
         m.compose(at.set(a.x, y - 0.26 + s * 0.04, a.z), q.setFromEuler(e.set(s * 0.16, a.yaw + sea.t * 0.05, c * 0.2)), size.setScalar(big));
@@ -194,8 +198,7 @@ export class LootView {
     this.mark.visible = near && buried && c.work < 0.35;
     this.hole.visible = near && (!buried || c.work >= 0.35);
 
-    // Bubbles over a sunk chest, with gulls wheeling above them. Otherwise the gulls keep to the nearest shore.
-    if (this.sunk && (this.bubble -= dt) < 0) { this.bubble = 0.09; bubble(this.sunk.x + (Math.random() - 0.5) * 1.6, this.sunk.z + (Math.random() - 0.5) * 1.6); }
+    // Gulls wheel above a sunk chest. Otherwise they keep to the nearest shore.
     this.fly(sea, eye, dt);
 
     if (this.flying > 0) {
