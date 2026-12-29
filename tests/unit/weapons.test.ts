@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BTN, CUTTER, DRAW, DT, EYE, FRAME, HP, ITEM, LOAD, MEN, PISTOL, RAIDER, RAIDERS, RAIDER_POSTS, RIFLE, STATION, SWORD, Sea, flyBall, freshArms, passes, rng, shipToWorld, stepPlayer, wields,
+  BTN, COUNTER_AT, CUTTER, DRAW, DT, EYE, FRAME, HP, ITEM, KEG, LOAD, MEN, SHOP, TRADER, groundHeight, PISTOL, RAIDER, RAIDERS, RAIDER_POSTS, RIFLE, STATION, SWORD, Sea, flyBall, freshArms, passes, rng, shipToWorld, stepPlayer, wields,
   type PlayerInput, type PlayerState, type Pose, type Vec3,
 } from '@dreadmates/shared';
 import { Arsenal, type CutNews, type ShotNews } from '../../server/src/arsenal.ts';
@@ -223,5 +223,19 @@ describe('a cannonball and the targets', () => {
     // With nothing there the same ball flies on into the sea.
     const missed = shoot([]);
     expect(missed[0].k).toBe('sea'); expect(missed[0].x).toBeGreaterThan(22);
+  });
+});
+
+describe('shots ashore', () => {
+  it('stop at the wall of the stall, and cross its open front', () => {
+    const y = groundHeight(COUNTER_AT.x, COUNTER_AT.z) + 1.5, end = { x: 0, y: 0, z: 0 }, low = () => -9;
+    const side = TRADER.z + SHOP.z1;
+    expect(flyBall({ x: TRADER.x + 10.5, y, z: side + 6 }, { x: 0, y: 0, z: -1 }, 12, low, [], end)).toBe('wood');
+    expect(end.z).toBeCloseTo(side, 1);
+    expect(flyBall({ x: COUNTER_AT.x + 1, y, z: COUNTER_AT.z }, { x: -1, y: 0, z: 0 }, 1, low, [], end)).toBe('none');
+  });
+  it('set off a powder keg, which a cutlass does not', () => {
+    expect(SWORD.damage).toBeLessThan(KEG.tough);
+    expect(Math.min(PISTOL.damage, RIFLE.damage)).toBeGreaterThanOrEqual(KEG.tough);
   });
 });

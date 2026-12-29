@@ -1,5 +1,6 @@
 import { BTN, FRAME, ITEM, clamp } from './constants.ts';
 import { inHull, inRock } from './combat.ts';
+import { ISLANDS } from './islands.ts';
 import type { PlayerInput, PlayerState } from './player.ts';
 import { worldToShip, type Pose, type Vec3 } from './sailing.ts';
 import { STATION, type ShipDef } from './ship.ts';
@@ -68,11 +69,30 @@ export type Struck = 'none' | 'sea' | 'ground' | 'wood';
 /** Something of timber a ball can bury itself in. */
 export interface Timber { def: ShipDef; pose: Pose }
 const at: Vec3 = { x: 0, y: 0, z: 0 }, l: Vec3 = { x: 0, y: 0, z: 0 };
+/** How far along a line the first wall or roof ashore is, or Infinity. They are thinner than a ball's step, so this is worked out exactly. */
+function wallAhead(from: Vec3, dir: Vec3, range: number): number {
+  let near = Infinity;
+  for (const isle of ISLANDS) {
+    if (Math.hypot(isle.x - from.x, isle.z - from.z) > isle.r + range) continue;
+    for (const set of [isle.walls, isle.roofs]) for (const b of set) {
+      let s0 = 0, s1 = range;
+      for (const [o, v, lo, hi] of [[from.x, dir.x, b.x0, b.x1], [from.y, dir.y, b.bot, b.top], [from.z, dir.z, b.z0, b.z1]]) {
+        if (Math.abs(v) < 1e-9) { if (o <= lo || o >= hi) s1 = -1; continue; }
+        const p = (lo - o) / v, q = (hi - o) / v;
+        s0 = Math.max(s0, Math.min(p, q)); s1 = Math.min(s1, Math.max(p, q));
+      }
+      if (s0 <= s1) near = Math.min(near, s0);
+    }
+  }
+  return near;
+}
+
 /**
  * Follow a ball in a straight line until it meets the sea, land or a ship, or runs out of range. `end` is where it stopped.
  * A ship you begin inside, as in the hold, stops it at once.
  */
 export function flyBall(from: Vec3, dir: Vec3, range: number, sea: (x: number, z: number) => number, ships: readonly Timber[], end: Vec3): Struck {
+  const wall = wallAhead(from, dir, range), reach = Math.min(range, wall);
   let k: Struck = 'none', far = 0;
   const hit = (d: number): Struck => {
     at.x = from.x + dir.x * d; at.y = from.y + dir.y * d; at.z = from.z + dir.z * d;
@@ -84,9 +104,10 @@ export function flyBall(from: Vec3, dir: Vec3, range: number, sea: (x: number, z
     if (inRock(at)) return 'ground';
     return at.y < sea(at.x, at.z) ? 'sea' : 'none';
   };
-  for (; far < range && k === 'none'; ) { far = Math.min(range, far + 0.4); k = hit(far); }
+  for (; far < reach && k === 'none'; ) { far = Math.min(reach, far + 0.4); k = hit(far); }
   // Close in on the surface, so splinters and splashes sit where they should.
   if (k !== 'none') for (let lo = Math.max(0, far - 0.4), n = 0; n < 5; n++) { const mid = (lo + far) / 2, m = hit(mid); if (m === 'none') lo = mid; else { far = mid; k = m; } }
+  if (k === 'none' && wall < range) k = 'wood';
   end.x = from.x + dir.x * far; end.y = from.y + dir.y * far; end.z = from.z + dir.z * far;
   return k;
 }
