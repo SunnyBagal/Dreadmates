@@ -60,7 +60,7 @@ const kitReady = loadKit().then((kit) => {
   // Sand flies as a find comes up.
   loot.onFind = (x, y, z) => { for (let i = 0; i < 9; i++) { const g = i * 0.7, k = 1.4 + Math.random() * 1.4; fight.fx.puffAt(x, y, z, Math.sin(g) * k, 1 + Math.random() * 1.4, Math.cos(g) * k, 0.1, 0.45, -0.15, 0.45); } };
 });
-const trader = new CrewMesh(7, env);
+const trader = new CrewMesh(7, env, env.u.uLamplight);
 trader.group.position.set(TRADER_AT.x, landFloor(TRADER_AT.x, TRADER_AT.z, 9, 9), TRADER_AT.z);
 trader.group.rotation.y = TRADER_AT.yaw;
 scene.add(trader.group);

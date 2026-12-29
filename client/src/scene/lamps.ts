@@ -104,7 +104,7 @@ export class Lamps {
 
     if (afloat) for (const l of ours) { v.set(l[0], l[1], l[2]).applyMatrix4(ship); this.add(v.x, v.y, v.z, 1); }
     if (foe && this.foeLit > 0.02) for (const l of theirs) { v.set(l[0], l[1], l[2]).applyMatrix4(foe); this.add(v.x, v.y, v.z, this.foeLit); }
-    for (const l of this.shore) if (Math.hypot(l.x - eye.x, l.z - eye.z) < 760) this.add(l.x, l.y, l.z, l.size);
+    for (const l of this.shore) if (Math.hypot(l.x - eye.x, l.z - eye.z) < 760) this.add(l.x, l.y, l.z, l.hung ? l.size * 1.5 : l.size);
     this.geometry.instanceCount = this.n;
     this.attr.needsUpdate = true;
 

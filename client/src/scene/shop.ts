@@ -4,6 +4,8 @@ import { SHOP, TRADER, groundHeight, rng } from '@dreadmates/shared';
 import { Builder, type V } from './build.ts';
 import { bakeLamps } from './bake.ts';
 import { Heap, plain, type Kit, type Piece } from './kit.ts';
+import type { Env } from './env.ts';
+import { lamplit } from './water.ts';
 import { barrel, cutlass, itemMaterial, pistol, powderKeg, rifle } from './models/index.ts';
 
 const S = SHOP, H = S.high, W = S.wall, WIDE = S.z1 - S.z0, MID = (S.x0 - S.eaves.back + S.x1 + S.eaves.front) / 2;
@@ -32,7 +34,7 @@ export class Shop {
   readonly group = new THREE.Group();
   private shell: THREE.Mesh[]; private inner: THREE.Object3D[];
 
-  constructor(wood: THREE.Material, paint: THREE.Material, kit: Kit) {
+  constructor(env: Env, wood: THREE.Material, paint: THREE.Material, kit: Kit) {
     const shell = new Builder(), cloth = new Builder(), fit = new Builder(), glow = new Builder();
     shell.light = cloth.light = fit.light = lamplight;
     walls(shell); canopy(cloth, shell); fittings(fit);
@@ -41,7 +43,11 @@ export class Shop {
     const lamps = LAMPS.map(([x, y, z]) => ({ x, y, z, size: 1 })), warm = (g: THREE.BufferGeometry) => bakeLamps(g, lamps);
     const add = (g: THREE.BufferGeometry, m: THREE.Material, casts: boolean): THREE.Mesh => { const o = new THREE.Mesh(g, m); o.castShadow = casts; o.receiveShadow = true; this.group.add(o); return o; };
     this.shell = [add(warm(shell.build()), wood, true), add(warm(cloth.build()), paint, true)];
-    const board = add(new THREE.PlaneGeometry(BOARD.wide, BOARD.high), new THREE.MeshStandardMaterial({ map: sign(), roughness: 0.8 }), false);
+    const face = new THREE.PlaneGeometry(BOARD.wide, BOARD.high), paper = new THREE.MeshStandardMaterial({ map: sign(), roughness: 0.8 });
+    // His name is lit from below, brightest at the lower edge, so it can be read from the pier.
+    face.setAttribute('lamp', new THREE.BufferAttribute(Float32Array.from(face.attributes.uv.array.filter((_, i) => i % 2), (v) => 1.5 - v * 0.6), 1));
+    paper.onBeforeCompile = (s) => lamplit(s, env); paper.customProgramCacheKey = () => 'lamplit';
+    const board = add(face, paper, false);
     board.position.set(MID + 0.075, BOARD.y, 0); board.rotation.y = Math.PI / 2;
     const lit = add(glow.build(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: true }), false);
     this.inner = [add(warm(fit.build()), wood, false), add(warm(wares(kit)), paint, false), add(stock(), itemMaterial(), false), lit];
