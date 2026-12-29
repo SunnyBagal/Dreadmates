@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CUTTER, DT, GUN, LEAK, RAIDER, ROCKS, SHIPS, STATION, Sea, ballAt, holdHalfWidth, holeFor, inHull, launch, liftFor, rng, shipPose, shipToWorld, stepFlood, stepShip, sweepShip, traverseOf, type Shot,
+  CUTTER, DT, GUN, LEAK, RAIDER, ROCKS, SHIPS, STATION, Sea, ballAt, holdHalfWidth, holeFor, holeInReach, inHull, launch, liftFor, rng, shipPose, shipToWorld, stepFlood, stepShip, sweepShip, traverseOf, type Shot,
 } from '@dreadmates/shared';
 import { Battle, FOE, freshShip } from '../../server/src/battle.ts';
 import { ShipSchema, VoyageState } from '../../server/src/schema.ts';
@@ -70,6 +70,9 @@ describe.each(SHIPS)('damage: $name', (d) => {
       // Standing against the side, you can touch it.
       expect(Math.abs(h.x) - (holdHalfWidth(d, h.z, d.hold.floor + 0.25) - 0.3)).toBeLessThan(LEAK.reach - 0.6);
       expect(h.y - d.hold.floor).toBeLessThan(1.2);
+      const hole = { ...h, open: true }, beside = (y: number) => holeInReach([hole], { x: h.x - Math.sign(x) * 0.5, y, z: h.z });
+      expect(beside(d.hold.floor)).toBe(hole);
+      expect(beside(d.deck)).toBeUndefined();
     }
   });
 });

@@ -82,7 +82,8 @@ export function holeInReach<H extends Vec3 & { open: boolean }>(holes: ArrayLike
   let best: H | undefined, near: number = LEAK.reach;
   for (let i = 0; i < holes.length; i++) {
     const h = holes[i], far = Math.hypot(h.x - p.x, h.z - p.z);
-    if (h.open && far < near && Math.abs(h.y - p.y) < 1.6) { near = far; best = h; }
+    // Holes are below deck, so someone standing on the deck above cannot reach one.
+    if (h.open && far < near && p.y < h.y + 0.3 && h.y - p.y < 1.6) { near = far; best = h; }
   }
   return best;
 }
