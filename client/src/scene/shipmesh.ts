@@ -157,7 +157,8 @@ export class ShipMesh {
   }
 
   update(p: ShipPose, storm: number): void {
-    this.wheel.rotation.z = p.wheel * Math.PI * 1.5;
+    // Two and a half turns from straight to hard over. The rudder follows the same command as before.
+    this.wheel.rotation.z = p.wheel * WHEEL_TURNS;
     this.capstan.rotation.y = p.anchor * Math.PI * 4;
     this.rig.rotation.y = p.trim * TRIM_MAX;
     const d = this.def, az = d.capstanZ + 0.5;
@@ -170,6 +171,8 @@ export class ShipMesh {
     this.lamp.emissiveIntensity = 1.4 + storm * 2.4;
   }
 }
+
+export const WHEEL_TURNS = Math.PI * 5;
 
 const zRange = (n: number): number[] => {
   const o: number[] = [];
