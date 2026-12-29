@@ -3,11 +3,11 @@ import { MAX_CREW, clamp, wrapAngle } from '@dreadmates/shared';
 /** Fields per snapshot. The ship and all crew are kept in one flat array, reused forever. */
 export const S = { t: 0, storm: 1, x: 2, z: 3, heading: 4, speed: 5, flood: 6, wheel: 7, sail: 8, trim: 9, anchor: 10, pace: 11,
   foe: 12, fx: 13, fz: 14, fheading: 15, fspeed: 16, fflood: 17, fwheel: 18, fsail: 19, ftrim: 20, crew: 21 } as const;
-export const C = { on: 0, frame: 1, x: 2, y: 3, z: 4, yaw: 5, pitch: 6, station: 7, ctl: 8, ctl2: 9, grounded: 10, vx: 11, vz: 12, size: 13 } as const;
+export const C = { on: 0, frame: 1, x: 2, y: 3, z: 4, yaw: 5, pitch: 6, station: 7, ctl: 8, ctl2: 9, grounded: 10, vx: 11, vz: 12, load: 13, size: 14 } as const;
 export const SNAPSHOT_SIZE = S.crew + MAX_CREW * C.size;
 const RING = 32;
 /** Crew fields copied from the newer side instead of blended. */
-const STEPPED = new Set<number>([C.on, C.frame, C.station, C.grounded]);
+const STEPPED = new Set<number>([C.on, C.frame, C.station, C.grounded, C.load]);
 
 /**
  * Plays server snapshots back slightly in the past, on one smooth clock. Ship, sea and other

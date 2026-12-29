@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  GUN, MAX_CREW, RAIDER, STATION, ballAt, clamp, hullHalfWidth, launch, muzzle, rangeOf, sailEfficiency, shipPose, shipToWorld, smoothstep, sweepShip, traverseOf, windDirection, wrapAngle,
+  GUN, LOOT, MAX_CREW, RAIDER, STATION, ballAt, clamp, groundHeight, hullHalfWidth, launch, muzzle, rangeOf, sailEfficiency, shipPose, shipToWorld, smoothstep, sweepShip, traverseOf, windDirection, wrapAngle,
   type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
@@ -13,12 +13,15 @@ import { HoldDamage } from './scene/hold.ts';
 import { ShipMesh, type ShipPose } from './scene/shipmesh.ts';
 import type { Spray } from './scene/spray.ts';
 import type { Wake } from './scene/wake.ts';
+import { islandName } from './goal.ts';
 import { C, S } from './timeline.ts';
 
 interface Hit { id: number; t: number; k: 'ship' | 'rock' | 'sea'; ship: number; x: number; y: number; z: number }
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const NEWS: Record<string, string> = {
   'foe-sunk': 'She is going down!', sunk: 'The ship is lost. Swim clear!', 'new-ship': 'A new ship, and a fresh start.', tight: 'All patched. The pumps will clear the water.',
+  'foe-leaves': 'The raiders turn away. They keep clear of the islands.', dug: 'Treasure! Lift it with F.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
+  fruit: 'Fruit for the larder.', 'larder-full': 'The larder is full.',
 };
 const POINTS = ['ahead', 'off the left bow', 'to the left', 'off the left quarter', 'astern', 'off the right quarter', 'to the right', 'off the right bow'];
 
@@ -35,13 +38,15 @@ export class Fight {
   readonly loading: number[];
   news = '';
   private newsFor = 0;
+  /** Something was sold. The trader's counter is not ours to draw. */
+  onSold: (m: { kind: number; gold: number; food: number }) => void = () => {};
   private queue: { type: string; m: any }[] = [];
   /** Seconds since each gun fired, ours then theirs. */
   private since: number[][];
   /** Shots we have already shown because we fired them ourselves. */
   private shown: number[];
   private rig: ShipPose = { wheel: 0, sail: 1, trim: 0, anchor: 0, fill: 0.8, heading: 0, wind: 0 };
-  private view: CrewView = { frame: 0, speed: 0, forward: 0, station: 0, grounded: true, ctl: 0, pitch: 0, time: 0, y: 0 };
+  private view: CrewView = { frame: 0, speed: 0, forward: 0, station: 0, grounded: true, ctl: 0, pitch: 0, time: 0, y: 0, busy: 0, load: 0 };
   private q = new THREE.Quaternion(); private e = new THREE.Euler(0, 0, 0, 'YXZ'); private one = new THREE.Vector3(1, 1, 1); private at = new THREE.Vector3();
   private a = vec(); private b = vec(); private c = vec(); private d = vec();
   private aim: Shot = { id: 0, ship: 0, gun: 0, t: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
@@ -177,12 +182,21 @@ export class Fight {
 
   private play({ type, m }: { type: string; m: any }, net: Net, ours: Pose, sea: Sea, camera: THREE.Vector3, mesh: ShipMesh): void {
     const T = net.timeline.now;
+    if (type === 'sold') {
+      const next = m.kind === LOOT.CHEST;
+      this.tell(`Sold for ${[m.gold ? `${m.gold} gold` : '', m.food ? `${m.food} fruit` : ''].filter(Boolean).join(' and ')}!${next ? ` Here is another map to ${islandName(1)}.` : ''}`);
+      if (next) this.newsFor = 7;
+      this.audio.coins(next);
+      this.onSold(m);
+      return;
+    }
     if (type === 'news') {
       if (m.id === 'foe-sighted') {
         const to = wrapAngle(Math.atan2(T[S.fx] - T[S.x], T[S.fz] - T[S.z]) - T[S.heading]);
         this.tell(`Raiders ${POINTS[(Math.round(to / (Math.PI / 4)) + 8) % 8]}! Man the cannons.`);
         this.audio.bell(3);
       } else { this.tell(NEWS[m.id] ?? ''); if (m.id === 'sunk') this.audio.bell(5); }
+      if (m.id === 'dug' || m.id === 'raised') this.audio.coins(false);
       if (m.id === 'new-ship') this.loading.fill(0);
       return;
     }
@@ -221,7 +235,7 @@ export class Fight {
     for (let age = 0.1; age < 5; age += 0.05) {
       const p = ballAt(this.aim, age, this.c);
       if (foe && sweepShip(RAIDER, this.pose, this.aim, age - 0.05, age, this.d) >= 0) return age;
-      if (p.y < sea.height(p.x, p.z)) return age;
+      if (p.y < sea.height(p.x, p.z) || p.y < groundHeight(p.x, p.z)) return age;
     }
     return 5;
   }

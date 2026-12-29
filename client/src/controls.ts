@@ -26,6 +26,7 @@ export class Controls {
       this.down.add(e.code);
       if (e.code === 'Space') this.tapped |= BTN.JUMP;
       if (e.code === 'KeyF') this.tapped |= BTN.USE;
+      if (e.code === 'KeyE') this.tapped |= BTN.EAT;
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
     addEventListener('mousedown', (e) => {
@@ -43,6 +44,8 @@ export class Controls {
       this.pitch = clamp(this.pitch - e.movementY * 0.0022 * this.sensitivity * (this.invert ? -1 : 1), -1.45, 1.45);
     });
   }
+  /** Is this key being held? */
+  holding(code: string): boolean { return this.active && this.down.has(code); }
   release(): void { this.down.clear(); this.tapped = 0; this.firing = false; }
   private axis(neg: string, pos: string, neg2: string, pos2: string): number {
     const d = this.down;
@@ -55,7 +58,7 @@ export class Controls {
     const full = Math.PI * 2;
     i.yaw = ((this.yaw % full) + full) % full;
     i.pitch = this.pitch;
-    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND : 0) | (this.firing ? BTN.FIRE : 0) | this.tapped : 0;
+    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND : 0) | (this.down.has('KeyE') ? BTN.EAT : 0) | (this.firing ? BTN.FIRE : 0) | this.tapped : 0;
     this.tapped = 0;
   };
 }

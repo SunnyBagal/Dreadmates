@@ -1,10 +1,10 @@
 import { Client, Predict, type Reconciler, type Room } from '@colyseus/sdk';
-import { MAX_CREW, PORT, ROOM, shipOfLevel, stepPlayer, type PlayerInput, type PlayerState, type ShipDef, type ShipState } from '@dreadmates/shared';
+import { MAX_CREW, PORT, ROOM, shipOfLevel, stepPlayer, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState } from '@dreadmates/shared';
 import { C, S, Timeline } from './timeline.ts';
 
 type Crew = PlayerState & { slot: number };
 export interface Hole { x: number; y: number; z: number; open: boolean; mend: number }
-interface Voyage { t: number; storm: number; level: number; ship: ShipState; foe: number; enemy: ShipState; holes: ArrayLike<Hole>; hp: ArrayLike<number>; mate: number; players: Map<string, Crew> }
+interface Voyage { t: number; storm: number; level: number; ship: ShipState; foe: number; enemy: ShipState; holes: ArrayLike<Hole>; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; loot: ArrayLike<Loot>; gold: number; food: number; voyage: number; site: number; players: Map<string, Crew> }
 type Input = { data: PlayerInput; send(): number };
 
 export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number }
@@ -48,7 +48,7 @@ export class Net {
       warnOnDivergence: 1e6,
     }) as unknown as Reconciler<Crew, PlayerInput>;
     room.onStateChange(() => this.record());
-    for (const type of ['fire', 'hit', 'news']) room.onMessage(type, (m: any) => this.onBattle(type, m));
+    for (const type of ['fire', 'hit', 'news', 'sold']) room.onMessage(type, (m: any) => this.onBattle(type, m));
     room.onLeave(() => this.onLost());
     this.record();
   }
@@ -82,6 +82,7 @@ export class Net {
       o[at + C.yaw] = p.yaw; o[at + C.pitch] = p.pitch;
       o[at + C.station] = p.station; o[at + C.ctl] = p.ctl; o[at + C.ctl2] = p.ctl2;
       o[at + C.grounded] = p.grounded ? 1 : 0;
+      o[at + C.load] = p.load;
       o[at + C.vx] = p.vx; o[at + C.vz] = p.vz;
     });
     this.timeline.commit(performance.now() / 1000);
@@ -112,6 +113,8 @@ export class Net {
   get mate(): number { return (this.room.state as Voyage).mate ?? 0; }
   get hp(): number { return (this.room.state as Voyage).hp[this.slot] ?? 100; }
   get holes(): ArrayLike<Hole> { return (this.room.state as Voyage).holes; }
+  /** Everything about the voyage that needs no smoothing: loot, the purse, the larder and the map. */
+  get voyage(): Voyage { return this.room.state as Voyage; }
   get crewSize(): number { return (this.room.state as Voyage).players.size; }
   /** Step off for good. Not the same as losing the connection. */
   async leave(): Promise<void> { this.onLost = () => {}; await this.room.leave(); }
