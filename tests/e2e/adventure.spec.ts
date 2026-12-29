@@ -1,3 +1,4 @@
+// Named to run first: it is the longest test, and the others then run beside it.
 import { expect, test, type Page } from '@playwright/test';
 import { ISLANDS, SHIPS, TRADER_AT, berthOf, digSite } from '../../shared/src/index.ts';
 import { open, self, send } from './helpers.ts';
