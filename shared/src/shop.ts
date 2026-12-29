@@ -1,7 +1,7 @@
 import type { Box } from './islands.ts';
 
 /**
- * The trader's stall, measured from the middle of his island: a counter with a wall close on either side, shelves behind, and a striped canopy.
+ * The trader's stall, measured from the middle of his island: a counter with a wall close on either side, shelves behind, and an old sail for a canopy.
  * It is open in front, toward +x and the pier, and customers stand outside. Heights are from the levelled ground.
  * What you bump into, where he stands, where you stand and what is drawn all come from here.
  */
