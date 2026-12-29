@@ -30,7 +30,7 @@ for (let i = 0; i < 3; i++) {
   const p = await (await extra.newContext({ viewport: { width: 64, height: 64 } })).newPage();
   await p.goto(`${URL_}/?test=1&dpr=1&room=${room}&port=${PORT}`);
   await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 60000 });
-  await p.evaluate((n) => { const d = window.__dm; d.board(); d.renderer.render = () => {}; d.net().room.send('test', { station: 10 + n }); d.controls.pitch = -0.02; d.controls.yaw = n % 2 ? -1.57 : 1.57; window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }, i);
+  await p.evaluate((n) => { const d = window.__dm; d.board(); d.renderer.render = () => {}; d.net().room.send('test', { station: 10 + n }); d.controls.pitch = 0.05; d.controls.yaw = n % 2 ? -1.57 : 1.57; window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }, i);
 }
 const isle = ISLANDS[['home', 'treasure', 'trader', 'lair'].indexOf(place)];
 if (isle) await page.evaluate(([at, land, x, z, lair]) => { const d = window.__dm; d.board(); d.net().room.send('test', { at, land }); window.seen = { fire: 0, hit: 0 };

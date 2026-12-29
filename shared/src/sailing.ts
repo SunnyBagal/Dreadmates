@@ -42,13 +42,16 @@ export const ROCKS: Rock[] = [
   { x: 46, z: 408, r: 9, h: 16 }, { x: -380, z: 330, r: 18, h: 30 }, { x: 390, z: 300, r: 16, h: 36 },
 ];
 
+/** What the water in her leaves of her speed: a little is no matter, a lot makes her half as fast. */
+export const wallow = (flood: number): number => 1 - 0.52 * clamp((flood - 0.08) / 0.72, 0, 1);
+
 /** Advance the ship one step. `turn` (rad/s) is the server's private memory of how fast it swings. */
 export function stepShip(def: ShipDef, s: ShipState & { turn: number }, t: number, storm: number, dt: number): void {
   const down = s.anchor > 0.6, hd = def.handling;
   // The wind helps or hinders, but never leaves you stuck: a well set sail is worth about a third more.
   const pull = s.sail * (0.72 + 0.36 * sailEfficiency(s.heading, s.trim, t) * windStrength(storm));
   const share = s.pace >= 0 ? lerp(CRUISE * s.sail, Math.max(BARE, pull), s.pace) : -ASTERN * -s.pace;
-  const target = down ? 0 : hd.top * share * (1 - Math.min(1, s.flood) * 0.5);
+  const target = down ? 0 : hd.top * share * wallow(s.flood);
   if (!down && s.pace < 0 && s.speed > 0) s.speed = Math.max(0, s.speed + s.pace * hd.brake * dt);
   else s.speed += (target - s.speed) * (1 - Math.exp(-(down ? 1.1 : Math.abs(target) > Math.abs(s.speed) ? hd.gather : hd.coast) * dt));
 

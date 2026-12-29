@@ -112,6 +112,11 @@ describe('the guardians awake', () => {
     for (let i = 0; i < 100; i++) { w.guards.strike(WARDEN, 70, 0, 0, 0); run(w, 3); }
     expect(w.guards.alive).toBe(GUARD_POSTS.length);
   });
+  it('cannot be finished off with the ship\'s guns by a crew that stays aboard', () => {
+    const w = island();
+    for (let n = 0; n < 40; n++) { for (let i = 0; i < GUARD_POSTS.length; i++) w.guards.strike(i, 100, 0, 0, -1); run(w, 4); }
+    expect(w.guards.alive).toBe(GUARD_POSTS.length);
+  });
   it('never enter the sea, stand in a rock or jump, and throw nobody faster than the rules allow', () => {
     const w = island(3), r = rng(5), p = crewOf(w.st, 0, LAIR.x, LAIR.z);
     w.guards.rouse();

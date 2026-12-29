@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dreadmates</title>
-<link rel="icon" href="/icon.svg">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="/logo.webp">
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
@@ -18,47 +19,101 @@
   </div>
   <div id="news" role="status"></div>
   <div id="prompt"></div>
-  <div id="vitals">
-    <div class="gauge" id="health" hidden><span></span><i><b></b></i><span></span></div>
-    <div class="gauge" id="water" hidden><span></span><i><b></b></i><span></span></div>
+  <div id="hold-all">
+    <div id="vitals">
+      <div class="gauge" id="health" hidden><span></span><i><b></b></i><span></span></div>
+      <div class="gauge" id="water" hidden><span></span><i><b></b></i><span></span></div>
+    </div>
+    <div id="arms" class="wood" hidden>
+      <svg viewBox="0 0 132 44" aria-hidden="true"><use id="arms-icon" href="#i-pistol"/></svg>
+      <div><b id="arms-name"></b><span id="shots" role="img"></span><i id="reload" hidden><b></b></i></div>
+    </div>
+    <div class="stores">
+      <div id="purse" class="wood">
+        <span class="store" title="Gold"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-coin"/></svg><b id="gold">0</b><span class="sr">gold</span></span>
+        <span class="store" title="Fruit"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-fruit"/></svg><b id="food">0</b><span class="sr">fruit</span></span>
+        <span class="store" title="Barrels aboard"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-barrel"/></svg><b id="barrels">0</b><span class="sr">barrels aboard</span></span>
+      </div>
+      <span id="eat" hidden><kbd>E</kbd>Eat to heal</span>
+    </div>
   </div>
-  <div id="purse"><span class="coin"></span><b id="gold">0</b><span>gold</span><span class="fruit"></span><b id="food">0</b><span>fruit</span><span id="eat" hidden><kbd>E</kbd>Eat to heal</span></div>
   <div id="gauges">
     <div class="gauge" id="gauge" hidden><span></span><i><b></b></i><span></span></div>
     <div class="gauge" id="gauge2" hidden><span></span><i><b></b></i><span></span></div>
   </div>
   <div id="compass">
-    <svg viewBox="-64 -64 128 128" aria-hidden="true">
-      <circle class="rim" r="58"/>
-      <g id="card"></g>
-      <g id="wind"><path d="M0-50 11-26 4-29V22L0 16-4 22V-29L-11-26Z"/></g>
-      <g id="hull"><path d="M0-17C6-9 7 2 5 12H-5C-7 2-6-9 0-17Z"/></g>
-      <g id="goal" style="display:none"><path d="M0-65 3.4-57.6 11.4-56.7 5.5-51.2 7.1-43.3 0-47.3-7.1-43.3-5.5-51.2-11.4-56.7-3.4-57.6Z"/></g>
-      <g id="lair" style="display:none"><path d="M-7-59a7 7 0 0 1 14 0v4l-3 2v4h-8v-4l-3-2Z"/><circle cx="-2.8" cy="-58" r="1.8"/><circle cx="2.8" cy="-58" r="1.8"/></g>
-      <g id="foe" style="display:none"><path d="M0-63 8-47H-8Z"/></g>
-      <path class="notch" d="M-6-63H6L0-53Z"/>
-    </svg>
-    <p><b id="wind-speed"></b><span id="wind-to"></span></p>
-    <p><b id="ship-speed"></b><span>ship speed</span></p>
-    <p><b>Bo</b><span id="bo"></span></p>
-    <p id="goal-line" style="display:none"></p>
-    <p id="lair-line" style="display:none"></p>
-    <p id="foe-line" style="display:none"></p>
+    <div class="dial">
+      <svg class="bezel" viewBox="-80 -80 160 160" aria-hidden="true">
+        <defs>
+          <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe7a6"/><stop offset=".3" stop-color="#d79a35"/><stop offset=".62" stop-color="#8a5518"/><stop offset="1" stop-color="#e0ab4c"/></linearGradient>
+          <radialGradient id="glass" cy="35%"><stop offset="0" stop-color="#245a68"/><stop offset=".75" stop-color="#0d2c38"/><stop offset="1" stop-color="#061820"/></radialGradient>
+        </defs>
+        <circle r="78" fill="#1a0c07"/><circle r="75.5" fill="url(#brass)"/><circle r="66" fill="none" stroke="#4d2a0b" stroke-opacity=".28" stroke-width="13"/><circle r="58" fill="#1a0c07"/><circle r="56" fill="url(#glass)"/>
+        <path d="M-6-79H6L0-62Z" fill="#fff3dc" stroke="#1a0c07" stroke-width="2"/>
+      </svg>
+      <svg class="marks" viewBox="-80 -80 160 160" aria-hidden="true">
+        <g id="card"><path class="rose2" d="M0 0 21-21 6-15M0 0 21 21 15 6M0 0-21 21-6 15M0 0-21-21-15-6Z"/><path class="rose" d="M0-32 6-6 32 0 6 6 0 32-6 6-32 0-6-6Z"/><path class="rose1" d="M0-32V0L6-6ZM32 0H0L6 6ZM0 32V0L-6 6ZM-32 0H0L-6-6Z"/></g>
+        <g id="wind"><path d="M-8-15.5 0-23 8-15.5V-10L0-17.5-8-10Z" opacity=".55"/><path d="M-9-23 0-31.5 9-23V-17L0-25.5-9-17Z" opacity=".8"/><path d="M-10.5-31 0-41 10.5-31V-24.5L0-34.5-10.5-24.5Z"/></g>
+        <g id="hull"><path d="M0-19C7-10 8 2 6 14H-6C-8 2-7-10 0-19Z"/><path class="keel" d="M0-10V9M-4 3H4"/></g>
+        <g id="goal" style="display:none"><path d="M0-79 3.9-70.4 13.3-69.3 6.4-62.9 8.2-53.7 0-58.3-8.2-53.7-6.4-62.9-13.3-69.3-3.9-70.4Z"/></g>
+        <g id="foe" style="display:none"><path d="M0-78 11-56H-11Z"/></g>
+        <g id="beast" style="display:none"><path d="M-14-66C-8-76 8-76 14-66 8-56-8-56-14-66Z"/><path class="slit" d="M0-73C3-69 3-63 0-59-3-63-3-69 0-73Z"/></g>
+      </svg>
+    </div>
+    <div class="wood board">
+      <div class="pair">
+        <p><b id="wind-speed"></b><span id="wind-to"></span></p>
+        <p><b id="ship-speed"></b><span>ship speed</span></p>
+      </div>
+      <p class="line mate"><b>Bo</b><span id="bo"></span></p>
+      <p class="line" id="goal-line" style="display:none"></p>
+      <p class="line" id="foe-line" style="display:none"></p>
+      <p class="line" id="beast-line" role="alert" style="display:none"></p>
+    </div>
   </div>
   <div id="grab" hidden>Click to look around</div>
   <div id="keys">WASD move&ensp; Space jump&ensp; F use&ensp; E eat&ensp; R repair&ensp; T tell Bo where to sail&ensp; V view&ensp; B weather&ensp; Esc settings</div>
 </div>
 <pre id="stats" hidden></pre>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-coin" viewBox="0 0 48 48">
+    <ellipse cx="26" cy="38" rx="17" ry="7" fill="#7a470c"/><ellipse cx="26" cy="35.5" rx="17" ry="7" fill="#d8942a" stroke="#3b1d08" stroke-width="1.6"/>
+    <circle cx="22" cy="21" r="19" fill="#b3701a" stroke="#3b1d08" stroke-width="2"/><circle cx="21.4" cy="20.2" r="16.8" fill="#ffc945"/><circle cx="22" cy="21" r="13.6" fill="#eba52c" stroke="#a86512" stroke-width="1.4"/>
+    <path d="M22 11.5c5.6 0 9 3.6 9 8 0 2.6-1.1 4.4-2.8 5.6v3.4c0 1.3-1 2-2.2 2h-8c-1.3 0-2.2-.7-2.2-2v-3.4C14 23.9 13 22 13 19.5c0-4.4 3.4-8 9-8Z" fill="#ffe08a" stroke="#8d520d" stroke-width="1.3"/>
+    <g fill="#8d520d"><circle cx="18.3" cy="20.2" r="2.5"/><circle cx="25.7" cy="20.2" r="2.5"/><path d="m22 22.7 1.4 2.6h-2.8ZM19.4 27.3h1v3h-1ZM21.5 27.3h1v3h-1ZM23.6 27.3h1v3h-1Z"/></g>
+    <path d="M7.5 15.5C9.5 10 13.5 6.7 18.5 5.8" fill="none" stroke="#fff6cf" stroke-width="2.4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-fruit" viewBox="0 0 48 48">
+    <circle cx="23" cy="28" r="17" fill="#f07c22" stroke="#4a1a06" stroke-width="2"/><path d="M36 17.5C40 31 33 43 18 43.5 32 47 41 36 39.5 25Z" fill="#b9430f"/><path d="M36 17.5C38 32 31 41 14 42 28 47.5 41 38 39.2 24.5Z" fill="#b9430f" opacity=".45"/>
+    <path d="M12 23C14 18.5 17.5 16.5 21.5 16.3" fill="none" stroke="#ffe0a6" stroke-width="3" stroke-linecap="round"/><g fill="#c9540f"><circle cx="17" cy="31" r="1"/><circle cx="23" cy="35" r="1"/><circle cx="26" cy="27" r="1"/><circle cx="13" cy="28" r=".9"/><circle cx="30" cy="33" r="1"/></g>
+    <path d="M23.5 13C23 9 24.5 6 27.5 3.5" fill="none" stroke="#4a2a10" stroke-width="3" stroke-linecap="round"/><path d="M25 12C29 4 38 3 45 7 41 14.5 32 16.5 25 12Z" fill="#6fae3a" stroke="#1f3d12" stroke-width="1.8"/><path d="M27 11.5C32 9 37 8 42 8" fill="none" stroke="#cbe68a" stroke-width="1.4"/>
+  </symbol>
+  <symbol id="i-barrel" viewBox="0 0 48 48">
+    <path d="M11 7C6 18 6 32 11 42 19 46 29 46 37 42 42 32 42 18 37 7Z" fill="#a4632f" stroke="#2c1207" stroke-width="2"/><path d="M29 8C32 20 32 32 29 44.5 32 44 35 43 37 42 42 32 42 18 37 7Z" fill="#6f3a18"/><path d="M12.5 10C9.5 20 9.5 31 12.5 41L16.5 42.5C14 31 14 20 16.5 9Z" fill="#cf8c4c"/><path d="M19 9C17.5 20 17.5 32 19 44M29 9C31 20 31 32 29 44" fill="none" stroke="#4a210d" stroke-width="1.2"/>
+    <ellipse cx="24" cy="7.5" rx="13" ry="4" fill="#c98648" stroke="#2c1207" stroke-width="2"/><path d="M8.8 14.5C17 19 31 19 39.2 14.5L40.2 19.5C31 24 17 24 7.8 19.5ZM7.8 31C17 35.5 31 35.5 40.2 31L39 36.5C31 41 17 41 9 36.5Z" fill="#69747c" stroke="#1d1512" stroke-width="1.3"/><path d="M10 16.3C12 17.3 14 18 16.5 18.5M9 32.8C11 33.9 13.5 34.7 16 35.2" stroke="#cfd8da" stroke-width="1.5"/>
+  </symbol>
+  <symbol id="i-pistol" viewBox="0 0 132 44">
+    <path d="M24 16C16 20 10 28 6 38 9 42 16 43 20 40 24 32 30 27 40 26L92 24V15L40 13Z" fill="#8a4b22" stroke="#1c0c06" stroke-width="2"/><path d="M6 38C9 42 16 43 20 40L22 35C17 37 12 36 8.5 33Z" fill="#dca03a" stroke="#1c0c06" stroke-width="1.6"/><path d="M38 8H122V16H38Z" fill="#97a3a8" stroke="#1c0c06" stroke-width="2"/><path d="M40 10H120" stroke="#eaf0ee" stroke-width="2"/><path d="M118 6H126V18H118Z" fill="#dca03a" stroke="#1c0c06" stroke-width="1.6"/><path d="M76 13H82V26H76Z" fill="#dca03a" stroke="#1c0c06" stroke-width="1.4"/>
+    <path d="M44 27C45 36 57 36 58 26" fill="none" stroke="#dca03a" stroke-width="2.6"/><path d="M50 26C50 29 49 31 47 32" fill="none" stroke="#d6dcdc" stroke-width="2.2"/><path d="M34 14C32 7 26 7 25 2L32 1C33 5 40 7 42 14ZM48 13 50 3H57L54 13Z" fill="#b9c3c6" stroke="#1c0c06" stroke-width="1.6"/>
+  </symbol>
+  <symbol id="i-rifle" viewBox="0 0 132 44">
+    <path d="M44 17C36 19 28 22 20 25L4 27 3 41 16 40C28 36 38 30 50 28L108 25V18Z" fill="#8a4b22" stroke="#1c0c06" stroke-width="2"/><path d="M3 27H8L7 41H2Z" fill="#dca03a" stroke="#1c0c06" stroke-width="1.6"/><path d="M46 13H128V19H46Z" fill="#97a3a8" stroke="#1c0c06" stroke-width="1.8"/><path d="M48 14.8H126" stroke="#eaf0ee" stroke-width="1.5"/><path d="M78 12H82V27H78ZM100 12H104V26H100Z" fill="#dca03a" stroke="#1c0c06" stroke-width="1.2"/>
+    <path d="M50 28C51 35 60 35 61 27" fill="none" stroke="#dca03a" stroke-width="2.4"/><path d="M42 18C40 12 35 12 34 8L40 7C41 10 47 12 49 17ZM54 14 56 6H62L59 14Z" fill="#b9c3c6" stroke="#1c0c06" stroke-width="1.5"/>
+  </symbol>
+  <symbol id="i-sword" viewBox="0 0 132 44">
+    <path d="M34 25C64 28 98 24 128 7 118 6 112 8 106 10 82 17 60 18 34 16Z" fill="#aeb9bd" stroke="#1c0c06" stroke-width="2"/><path d="M36 18C62 20 86 18 110 10.5" fill="none" stroke="#f3f7f2" stroke-width="2.2"/><path d="M8 17H34V25H8Z" fill="#5b2a17" stroke="#1c0c06" stroke-width="2"/><path d="M14 17 12 25M20 17 18 25M26 17 24 25" stroke="#dca03a" stroke-width="1.8"/><path d="M33 9C39 13 39 29 33 36 24 40 12 36 6 27L10 25C15 31 23 33 28 30 31 25 31 16 30 11Z" fill="#dca03a" stroke="#1c0c06" stroke-width="1.8"/><circle cx="6.5" cy="21" r="5" fill="#dca03a" stroke="#1c0c06" stroke-width="1.8"/>
+  </symbol>
+</svg>
 <main id="menu">
-  <h1>Dreadmates</h1>
+  <h1><img src="/logo.webp" width="2240" height="864" alt="Dreadmates"></h1>
   <p id="status">Getting the ship ready</p>
   <button id="board" disabled>Come aboard</button>
   <div id="extras" hidden><button class="invite" data-label="Copy invite link">Copy invite link</button></div>
 </main>
-<section id="pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+<section id="pause" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
   <div class="panel">
     <nav>
-      <h2 id="pause-title">Dreadmates</h2>
+      <h2 id="pause-title"><img src="/logo.webp" width="2240" height="864" alt="Dreadmates"></h2>
       <p id="pause-crew"></p>
       <button id="resume" class="main">Resume <kbd>Esc</kbd></button>
       <button data-go="settings">Settings</button>
@@ -86,10 +141,11 @@
       <dl><dt>W</dt><dd>Hold to speed up</dd><dt>S</dt><dd>Hold to brake, then go astern</dd><dt>A D</dt><dd>Hold to steer</dd></dl>
       <h3>Bo, your helmsman</h3>
       <dl><dt>T</dt><dd>Sail the way I am looking, or dock at the island I am looking at</dd><dt>Hold T</dt><dd>Stop the ship</dd></dl>
+      <p>Take the wheel in a fight and he works the guns.</p>
       <h3>In a fight</h3>
-      <dl><dt>Mouse</dt><dd>Place the ring where the ball will land</dd><dt>Click</dt><dd>Fire, or hold to keep firing</dd><dt>R</dt><dd>Hold to patch a hole below deck</dd></dl>
+      <dl><dt>Mouse</dt><dd>Point the gun. The marks show how far the ball carries</dd><dt>Click</dt><dd>Fire, or hold to keep firing</dd><dt>R</dt><dd>Hold to patch a hole below deck</dd><dt>F</dt><dd>Take the bucket from the mast, fill it below, throw it over the side</dd></dl>
       <h3>Any time</h3>
-      <dl><dt>V</dt><dd>First or third person</dd><dt>B</dt><dd>Calm or storm</dd><dt>Esc</dt><dd>Open or close this panel</dd></dl>
+      <dl><dt>V</dt><dd>First or third person</dd><dt>B</dt><dd>Calm or storm</dd><dt>Cmd</dt><dd>Frees the mouse, for a screenshot. Click to take it back</dd><dt>Esc</dt><dd>Open or close this panel</dd></dl>
     </div>
   </div>
 </section>

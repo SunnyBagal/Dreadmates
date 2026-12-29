@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FRAME, LOOT, LOOT_SLOTS, clamp, digSite, groundHeight, rng, type Loot, type Sea } from '@dreadmates/shared';
+import { coinGeometry } from './coin.ts';
 import { Builder } from './build.ts';
 import type { Env } from './env.ts';
 import type { Kit } from './kit.ts';
@@ -123,7 +124,7 @@ export class LootView {
     this.hole.receiveShadow = true;
     this.group.add(this.mark, this.hole);
 
-    this.coins = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.06, 0.016, 10), new THREE.MeshStandardMaterial({ color: 0xffc23c, roughness: 0.3, metalness: 0.6, emissive: 0x8a5200, emissiveIntensity: 0.6 }), COINS);
+    this.coins = new THREE.InstancedMesh(coinGeometry(), new THREE.MeshStandardMaterial({ color: 0xffc23c, vertexColors: true, roughness: 0.3, metalness: 0.6, emissive: 0x8a5200, emissiveIntensity: 0.35 }), COINS);
     for (let i = 0; i < COINS; i++) this.coins.setMatrixAt(i, NOWHERE);
     this.coins.frustumCulled = false;
     this.gulls = this.birds();
