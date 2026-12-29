@@ -3,6 +3,8 @@ import { BASKETS, ISLANDS, PIER, clamp, groundHeight, inland, lerp, rng, smooths
 import { Builder } from './build.ts';
 import type { Env } from './env.ts';
 import { Heap, type Kit } from './kit.ts';
+import { bakeLamps, shoreLamps, type Lamp } from './lamps.ts';
+import { lantern } from './shipmesh.ts';
 import { lattice, woodTextures } from './textures.ts';
 import { submerge } from './water.ts';
 
@@ -21,7 +23,7 @@ export class Islands {
 
   constructor(env: Env, kit: Kit) {
     const ground = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), env, {
-      key: 'isle',
+      key: 'isle', lamp: true,
       color: /* glsl */ `
         { float a = texture2D(uNoise, vSea.xz * 0.11).g, b = texture2D(uNoise, vSea.xz * 0.53).b, c = texture2D(uNoise, vSea.xz * 0.027).a;
           // Wind ripples on the sand.
@@ -29,19 +31,20 @@ export class Islands {
           diffuseColor.rgb *= 0.72 + a * 0.26 + b * 0.24 + (rip - 0.5) * 0.16 + (c - 0.5) * 0.16; }`,
     });
     const props = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), env, {
-      key: 'props', sway: true,
+      key: 'props', sway: true, lamp: true,
       // A little grain, so big flat faces do not look like plastic.
       color: /* glsl */ `
         { float a = texture2D(uNoise, vec2(vSea.x + vSea.z, vSea.y * 0.35) * 0.45).b, b = texture2D(uNoise, vec2(vSea.x - vSea.z, vSea.y * 1.6) * 0.16).g;
           diffuseColor.rgb *= 0.74 + a * 0.3 + b * 0.24; }`,
     });
-    const wood = submerge(new THREE.MeshStandardMaterial({ ...woodTextures(), vertexColors: true, roughness: 0.85, normalScale: new THREE.Vector2(0.7, 0.7) }), env);
+    const wood = submerge(new THREE.MeshStandardMaterial({ ...woodTextures(), vertexColors: true, roughness: 0.85, normalScale: new THREE.Vector2(0.7, 0.7) }), env, { key: '', lamp: true });
     for (const isle of ISLANDS) {
-      const [near, far] = this.ground(isle);
+      const lamps = shoreLamps(isle), lit = (g: THREE.BufferGeometry) => (lamps.length ? bakeLamps(g, lamps) : g), [near, far] = this.ground(isle);
+      if (lamps.length) far.setAttribute('lamp', lit(near).getAttribute('lamp'));
       const g = this.add(near, ground, false), big = new Heap(), little = new Heap();
       this.props(isle, kit, big, little);
-      const p = this.add(big.build(), props, true), s = this.add(little.build(), props, false);
-      this.parts.push({ isle, ground: g, near, far, props: p, small: s, pier: isle.pier ? this.add(pier(isle), wood, true) : undefined });
+      const p = this.add(lit(big.build()), props, true), s = this.add(lit(little.build()), props, false);
+      this.parts.push({ isle, ground: g, near, far, props: p, small: s, pier: isle.pier ? this.add(lit(pier(isle, lamps)), wood, true) : undefined });
     }
   }
   private add(g: THREE.BufferGeometry, m: THREE.Material, casts: boolean): THREE.Mesh {
@@ -144,9 +147,12 @@ export class Islands {
   }
 
   /** Far islands lose their small things and most of their triangles; only a near one casts shadows. */
-  update(eye: THREE.Vector3): void {
+  update(eye: THREE.Vector3, sight: number): void {
     for (const p of this.parts) {
-      const far = Math.hypot(eye.x - p.isle.x, eye.z - p.isle.z);
+      // Lost in the haze or the dark: only its lamps still show, and those are not ours to draw.
+      const far = Math.hypot(eye.x - p.isle.x, eye.z - p.isle.z), seen = far - p.isle.r * 1.15 < sight;
+      p.ground.visible = p.props.visible = seen;
+      if (!seen) { p.small.visible = false; if (p.pier) p.pier.visible = false; continue; }
       p.ground.geometry = far > FAR ? p.far : p.near;
       p.small.visible = far < FAR;
       p.props.castShadow = far < 95;
@@ -154,11 +160,11 @@ export class Islands {
     }
   }
   /** Everything at once, for drawing each material before play. */
-  all(): void { for (const p of this.parts) { p.small.visible = p.props.castShadow = true; if (p.pier) p.pier.visible = true; } }
+  all(): void { for (const p of this.parts) { p.small.visible = p.ground.visible = p.props.visible = p.props.castShadow = true; if (p.pier) p.pier.visible = true; } }
 }
 
 /** Planks on posts, with rope between the bollards. Made from the same boxes you stand on. */
-function pier(isle: Island): THREE.BufferGeometry {
+function pier(isle: Island, lamps: Lamp[]): THREE.BufferGeometry {
   const b = new Builder(), r = rng(isle.id + 90), OAK = 0xb98350, PINE = 0xcf9f66;
   isle.boxes.forEach((k) => {
     const along = k.x1 - k.x0 > k.z1 - k.z0, long = along ? k.x1 - k.x0 : k.z1 - k.z0, wide = along ? k.z1 - k.z0 : k.x1 - k.x0, n = Math.round(long / 0.36), cx = (k.x0 + k.x1) / 2, cz = (k.z0 + k.z1) / 2;
@@ -178,6 +184,10 @@ function pier(isle: Island): THREE.BufferGeometry {
     b.color(0x3f4a34); b.bar([p.x, -0.9, p.z], [p.x, 0.25, p.z], 0.185, 0.178, 8, false);
     if (quay) { b.color(0xc9a86a); for (const y of [0.28, 0.35, 0.42]) b.bar([p.x, PIER.top + y - 0.03, p.z], [p.x, PIER.top + y + 0.03, p.z], 0.2, 0.2, 8, false); }
   });
+  for (const l of lamps) if (!l.fire) {
+    if (l.post) { b.color(0x7d4f2c); b.bar([l.x, l.y - 0.46 - l.post, l.z], [l.x, l.y - 0.44, l.z], 0.08, 0.065, 7); }
+    lantern(b, b, l.x, l.y - 0.36, l.z);
+  }
   // Slack rope along the inland edges of the walkway.
   b.color(0xc9a86a);
   const w = isle.boxes[0];

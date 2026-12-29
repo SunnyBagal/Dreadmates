@@ -53,10 +53,10 @@ export class Fight {
   private turn = 0; private lastHeading = 0; private wasOpen = 0;
   private def: ShipDef; private spray: Spray; private wake: Wake; private audio: Audio;
 
-  constructor(env: Env, def: ShipDef, spray: Spray, wake: Wake, audio: Audio) {
+  constructor(env: Env, def: ShipDef, spray: Spray, wake: Wake, audio: Audio, foeLight?: THREE.IUniform) {
     this.def = def; this.spray = spray; this.wake = wake; this.audio = audio;
     this.fx = new BattleFx(env);
-    this.ship = new ShipMesh(env, RAIDER, true);
+    this.ship = new ShipMesh(env, RAIDER, true, foeLight);
     this.ship.group.matrixAutoUpdate = false;
     this.hold = new HoldDamage(env, def);
     this.loading = def.cannons.map(() => 0);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Sea, WAVES, WAVE_COUNT, hullSectionGLSL, surfGLSL, waveBodyGLSL, type ShipDef } from '@dreadmates/shared';
-import { SKY_GLSL, type Env } from './env.ts';
+import { SEA_LAMPS, SKY_GLSL, type Env } from './env.ts';
 import { SLICES, arcOf, fanOf, sliceOf } from './fan.ts';
 import { WAKE_SIZE, type Wake } from './wake.ts';
 
@@ -102,7 +102,7 @@ export class Ocean {
         }`,
       fragmentShader: /* glsl */ `
         ${SKY_GLSL}
-        uniform vec3 uDeep, uShallow; uniform sampler2D uRipple, uWake; uniform vec2 uWakeOrigin; uniform mat4 uShipInv; uniform float uFog, uUnder, uSunk;
+        uniform vec3 uDeep, uShallow; uniform sampler2D uRipple, uWake; uniform vec2 uWakeOrigin; uniform mat4 uShipInv; uniform float uFog, uUnder, uSunk; uniform vec3 uLamplight; uniform vec4 uLamps[${SEA_LAMPS}];
         varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold, vSurf;
         ${hullSectionGLSL(d)}
         void main() {
@@ -139,19 +139,32 @@ export class Ocean {
           // Body of the water: deep blue, turning turquoise where light passes through a crest.
           float scale = mix(0.85, 4.2, uStorm);
           float crest = smoothstep(-0.25, 1.0, vWorld.y / scale);
-          float towardSun = pow(max(dot(-view, normalize(vec3(uSunDir.x, 0.05, uSunDir.z))), 0.0), 2.5);
+          float towardSun = uLit * pow(max(dot(-view, normalize(vec3(uSunDir.x, 0.05, uSunDir.z))), 0.0), 2.5);
           float tilt = pow(clamp(1.0 - vN.y, 0.0, 1.0) * mix(26.0, 6.0, uStorm), 0.8);
           float through = clamp(crest * crest * (0.32 + 1.25 * towardSun) * (0.35 + tilt) + (1.0 - facing) * crest * 0.12, 0.0, 1.0);
           float patches = texture2D(uNoise, vRest * 0.0042 + drift * 0.0004).a;
           vec3 body = mix(uDeep * (0.78 + patches * 0.6), uShallow, clamp(through + smoothstep(0.42, 0.8, patches) * 0.34 * clear, 0.0, 1.0));
           body += uShallow * uSun * through * through * 0.42 * clear;
-          float light = 0.68 + 0.4 * max(dot(n, uSunDir), 0.0) * (0.3 + clear);
+          float light = 0.68 + 0.4 * max(dot(n, uSunDir), 0.0) * (0.3 + clear) * uLit;
           vec3 c = mix(body * light, sky, fresnel * mix(0.82, 0.68, uStorm));
 
           // Sun path: broken into brush-stroke glints.
           vec3 hv = normalize(uSunDir + view);
           float g = max(dot(n, hv), 0.0);
-          c += uSun * (pow(g, 420.0) * 3.4 + pow(g, 60.0) * 0.26) * clear;
+          c += uSun * (pow(g, 420.0) * 3.4 + pow(g, 60.0) * mix(0.26, 0.09, uDark)) * clear;
+          // Lanterns: a warm pool on the water round each, and its light drawn out in a broken streak towards you.
+          vec3 pool = vec3(0.0);
+          if (uDark > 0.2) {
+            for (int i = 0; i < ${SEA_LAMPS}; i++) {
+              vec3 to = uLamps[i].xyz - vWorld;
+              float far = length(to);
+              to /= far;
+              vec3 hl = normalize(to + view);
+              float glint = pow(max(dot(normalize(vec3(n.x, n.y * 1.35, n.z)), hl), 0.0), 190.0);
+              pool += uLamplight * uLamps[i].w * (glint * 3.4 / (1.0 + far * 0.03) + max(dot(n, to), 0.0) * 1.9 / (4.0 + far * far));
+            }
+            c += pool * (0.35 + 0.65 * clear) * exp(-dist * 0.006);
+          }
 
           // Foam: lace on breaking crests, a churned wake, and a collar around the hull.
           vec2 wuv = (vWorld.xz - uWakeOrigin) / ${WAKE_SIZE}.0 + 0.5;
@@ -168,7 +181,8 @@ export class Ocean {
           float surf = max((1.0 - smoothstep(0.0, 1.7, abs(run))) * 0.86, (1.0 - smoothstep(0.0, 1.0, abs(vSurf - swell))) * 0.5 * smoothstep(12.0, 6.0, vSurf));
           float amount = max(max(max(breaking, wake), surf), hug * (0.62 + 0.2 * sin(uTime * 1.7 + vRest.x)));
           float foam = smoothstep(1.02 - amount * 1.05, 1.2 - amount * 0.95, pattern + 0.16 * amount);
-          vec3 foamColor = mix(vec3(0.66, 0.76, 0.78), vec3(1.0, 0.95, 0.86), clear) * (0.92 + 0.45 * max(dot(vN, uSunDir), 0.0));
+          vec3 foamColor = mix(vec3(0.66, 0.76, 0.78), vec3(1.0, 0.95, 0.86), clear) * mix(vec3(1.0), uAir * 0.62, uDark) * (0.92 + 0.45 * max(dot(vN, uSunDir), 0.0) * uLit) + pool * 0.6;
+          foamColor += vec3(0.45, 0.55, 0.7) * uFlash * uDark * 0.35;
           c = mix(c, uShallow * mix(0.75, 1.15, clear), clamp(wake * 0.65 + hug * 0.3 + breaking * 0.3, 0.0, 0.7) * (1.0 - fresnel));
           // Wind-torn threads of old foam, thin enough to see the water through.
           float threads = smoothstep(0.5, 0.85, streak) * smoothstep(0.35, 0.8, pattern) * uStorm;
@@ -182,7 +196,7 @@ export class Ocean {
           c += (uShallow * 1.5 + uSun * 0.25) * see * smoothstep(0.12, 0.85, web) * 0.2 * clear;
           c += body * see * dot(rip, uSunDir.xz) * 2.4;
           if (uUnder > 0.5) see = 0.0;
-          if (uUnder > 0.5) c = mix(uShallow, uDeep, 0.35) + uSun * pow(max(dot(-view, uSunDir), 0.0), 6.0) * 0.4;
+          if (uUnder > 0.5) c = mix(uShallow, uDeep, 0.35) + uSun * pow(max(dot(-view, uSunDir), 0.0), 6.0) * 0.4 * mix(1.0, 0.15, uDark);
           // Haze takes the colour of the sky behind it, so the far edge melts into the horizon.
           vec3 haze = skyBase(normalize(vec3(-view.x, 0.012, -view.z)));
           c = mix(c, haze, 1.0 - exp(-pow(dist * uFog, 1.6)));
@@ -219,13 +233,14 @@ export class Ocean {
     return far;
   }
 
-  update(sea: Sea, camera: THREE.Vector3, ship: THREE.Matrix4, storm: number, sunk: boolean): void {
+  update(sea: Sea, camera: THREE.Vector3, ship: THREE.Matrix4, env: Env, sunk: boolean): void {
     // Once she founders, the sea is let in.
     this.u.uSunk.value = sunk ? 1 : 0;
     (this.u.uAmpW.value as Float32Array).set(sea.amp);
     (this.u.uPhase.value as Float32Array).set(sea.phase);
     (this.u.uOrigin.value as THREE.Vector2).set(Math.round(camera.x / SNAP) * SNAP, Math.round(camera.z / SNAP) * SNAP);
     this.inverse.copy(ship).invert();
-    this.u.uFog.value = 0.00085 + storm * 0.0026;
+    // The same haze as on everything else, in the form this shader has it.
+    this.u.uFog.value = env.hours.haze * (0.79 + 0.33 * env.dark);
   }
 }

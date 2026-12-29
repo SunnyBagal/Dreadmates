@@ -64,7 +64,7 @@ export class BattleFx {
           gl_Position = b.x <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * m;
         }`,
       // b: how much is left of its life, how hot (below zero is sooty), how turned, how thick.
-      fragmentShader: /* glsl */ `uniform vec3 uHorizon; uniform sampler2D uNoise; varying vec2 vP; varying vec4 vB;
+      fragmentShader: /* glsl */ `uniform vec3 uHorizon, uAir; uniform float uDark; uniform sampler2D uNoise; varying vec2 vP; varying vec4 vB;
         void main() {
           float r = length(vP); if (r > 1.0) discard;
           float n = texture2D(uNoise, vP * 0.15 + vB.z).g;
@@ -72,7 +72,7 @@ export class BattleFx {
           float body = smoothstep(1.0, 0.45, r + 0.12 + (n - 0.5) * 2.6 + (curl - 0.5) * 0.8);
           body *= 1.0 - smoothstep(0.55, 1.0, r);
           float lit = clamp(0.5 + (n - 0.5) * 2.0 + (curl - 0.5) * 0.8 + vP.y * 0.3, 0.0, 1.0);
-          vec3 c = mix(vec3(0.5, 0.53, 0.6), vec3(1.0, 0.96, 0.9), lit) * (0.3 + 0.75 * dot(uHorizon, vec3(0.333)));
+          vec3 c = mix(vec3(0.5, 0.53, 0.6), vec3(1.0, 0.96, 0.9), lit) * (0.3 + 0.75 * dot(uHorizon, vec3(0.333))) * mix(vec3(1.0), uAir, uDark);
           c *= 1.0 + min(vB.y, 0.0);
           c = mix(c, vec3(4.2, 1.9, 0.5), max(vB.y, 0.0) * smoothstep(0.9, 0.1, r));
           gl_FragColor = vec4(c, body * vB.w * smoothstep(0.0, 0.55, vB.x));

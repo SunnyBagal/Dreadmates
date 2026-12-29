@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  FOOD, FRAME, GUN, ISLANDS, MAX_CREW, PLAYER, STATION, Sea, clamp, lerp, deckHeight, groundHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, pitchFor, rangeOf, sailEfficiency, shipPose, shipToWorld, traverseOf, windDirection, worldToShip, wrapAngle, MAST_LADDER,
+  FOOD, FRAME, GUN, ISLANDS, MAX_CREW, PLAYER, RAIDER, STATION, Sea, clamp, lerp, deckHeight, groundHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, pitchFor, rangeOf, sailEfficiency, shipPose, shipToWorld, traverseOf, windDirection, worldToShip, wrapAngle, MAST_LADDER,
   TRADER, TRADER_AT, type Handy, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { Audio } from './audio.ts';
@@ -8,17 +8,19 @@ import { Controls } from './controls.ts';
 import { Fight } from './fight.ts';
 import { Hud } from './hud.ts';
 import { Net } from './net.ts';
+import { Pace } from './pace.ts';
 import { Stats } from './stats.ts';
 import { C, S } from './timeline.ts';
 import { CrewMesh, type CrewView } from './scene/crew.ts';
-import { Env, createSky } from './scene/env.ts';
+import { EXPOSURE, Env, createSky } from './scene/env.ts';
 import { Islands } from './scene/islands.ts';
 import { loadKit } from './scene/kit.ts';
+import { Lamps } from './scene/lamps.ts';
 import { LootView, type Holder } from './scene/loot.ts';
 import { Ocean } from './scene/ocean.ts';
 import { Tools } from './scene/tools.ts';
 import { Rocks } from './scene/rocks.ts';
-import { ShipMesh, type ShipPose } from './scene/shipmesh.ts';
+import { ShipMesh, lanternsOf, type ShipPose } from './scene/shipmesh.ts';
 import { Spray } from './scene/spray.ts';
 import { Wake } from './scene/wake.ts';
 
@@ -30,7 +32,7 @@ const testing = params.get('test') === '1';
 const canvas = $<HTMLCanvasElement>('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.92;
+renderer.toneMappingExposure = EXPOSURE;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.info.autoReset = false;
@@ -40,8 +42,8 @@ const camera = new THREE.PerspectiveCamera(74, 1, 0.08, 4000);
 const env = new Env(scene);
 const spray = new Spray(env);
 const crew = Array.from({ length: MAX_CREW }, (_, i) => new CrewMesh(i, env));
-const sky = createSky(env), rocks = new Rocks(env);
-scene.add(camera, sky, rocks.group, spray.group, ...crew.map((c) => c.group));
+const sky = createSky(env), rocks = new Rocks(env), lamps = new Lamps(env);
+scene.add(camera, sky, rocks.group, lamps.group, spray.group, ...crew.map((c) => c.group));
 /** The islands and everything on them. Their models arrive while we are connecting. */
 let islands: Islands, loot: LootView, tools: Tools;
 const kitReady = loadKit().then((kit) => {
@@ -55,25 +57,28 @@ scene.add(trader.group);
 const audio = new Audio(), controls = new Controls();
 const bo = new CrewMesh(6, env), boAt = new THREE.Vector3();
 /** Built once we know which ship this crew sails. */
-let def: ShipDef, wake: Wake, ocean: Ocean, ship: ShipMesh, fight: Fight;
+let def: ShipDef, wake: Wake, ocean: Ocean, ship: ShipMesh, fight: Fight, ourLamps: ReturnType<typeof lanternsOf>, foeLamps: typeof ourLamps;
 function launch(d: ShipDef): void {
   def = d;
   wake = new Wake(env, d);
   ocean = new Ocean(env, wake, d);
   ship = new ShipMesh(env, d);
   ship.group.matrixAutoUpdate = false;
-  fight = new Fight(env, d, spray, wake, audio);
+  fight = new Fight(env, d, spray, wake, audio, lamps.foeLight);
+  ourLamps = lanternsOf(d); foeLamps = lanternsOf(RAIDER);
   ship.group.add(fight.hold.group, bo.group);
   boAt.set(1.15, d.quarterdeck, d.helmZ - 0.9);
   scene.add(ocean.mesh, ship.group, fight.ship.group, fight.fx.group);
 }
 
+/** Eases off by itself on a slow machine. `?pace=0` holds full quality. */
+const pace = new Pace(), easing = params.get('pace') !== '0';
 let picture = 1, baseFov = 74;
 /** Sharp on small screens, but never more than about 3.7 million pixels. */
 const MAX_PIXELS = 3.7e6;
 function resize(): void {
   const w = innerWidth, h = innerHeight;
-  renderer.setPixelRatio(num('dpr') ?? Math.min(devicePixelRatio, Math.sqrt(MAX_PIXELS / (w * h))) * picture);
+  renderer.setPixelRatio(num('dpr') ?? Math.min(devicePixelRatio, Math.sqrt(MAX_PIXELS / (w * h))) * picture * (easing ? pace.sharp : 1));
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
@@ -152,23 +157,34 @@ function frame(now: number): void {
   env.u.uUnder.value = under ? 1 : 0;
   const mine = memory[net.slot].feet, away = Math.hypot(mine.x - pose.x, mine.z - pose.z);
   env.u.uSeaY.value = away > 30 ? sea.height(mine.x, mine.z) : sea.height(pose.x, pose.z);
-  ocean.update(sea, camera.position, ship.group.matrix, storm, lost);
-  if (under) { env.fog.color.setHex(0x0b4a56); env.fog.density = 0.05; }
+  ocean.update(sea, camera.position, ship.group.matrix, env, lost);
+  if (under) { env.fog.color.setHex(0x0b4a56).multiply(env.u.uAir.value); env.fog.density = 0.05; }
   // Distant lightning, timed by the shared clock so everyone sees the same flash.
   const beat = t % 11.3;
   env.u.uFlash.value = storm > 0.7 && beat < 0.5 ? Math.exp(-beat * 9) + (beat > 0.18 ? Math.exp(-(beat - 0.18) * 14) * 0.7 : 0) : 0;
   spray.update(dt, storm);
-  env.follow(net.self.frame === FRAME.LAND && away > 14 ? mine : shipAt);
-  islands.update(camera.position);
-  rocks.update(camera.position, env.sight);
-  ocean.look(camera, env.sight);
+  const ashore = net.self.frame === FRAME.LAND && away > 14;
+  env.follow(ashore ? mine : shipAt, ashore ? undefined : ship.group.matrix, easing ? pace.shadows : 1);
+  // What the haze or the dark hides is not drawn. It has faded out by then, so nothing is seen to go.
+  const sight = env.sight;
+  islands.update(camera.position, sight);
+  rocks.update(camera.position, sight);
+  const seaEnds = ocean.look(camera, sight);
+  env.u.uDip.value = Math.max(0.004, seaEnds < 1500 ? (camera.position.y + 2) / (seaEnds - 25) : 0);
+  const foe = fight.ship.group;
+  lamps.update(ourLamps, ship.group.matrix, !lost, foeLamps, foe.visible ? foe.matrix : undefined, mine, away, camera.position, dt);
+  fight.ship.lit = lamps.foeLit;
+  if (Math.hypot(fight.pose.x - camera.position.x, fight.pose.z - camera.position.z) > sight + 12) foe.visible = false;
+  ship.peek(camera.position);
 
   renderer.info.reset();
   wake.render(renderer, camera.position.x, camera.position.z, dt);
   renderer.render(scene, camera);
   stats.calls = renderer.info.render.calls;
   stats.triangles = renderer.info.render.triangles;
-  stats.frame(raw, performance.now() - start);
+  const script = performance.now() - start;
+  stats.frame(raw, script);
+  if (pace.frame(raw, script) && easing) resize();
   stats.show(now, net, renderer.info, `${canvas.width}x${canvas.height}`);
 }
 
@@ -239,9 +255,10 @@ function drawVoyage(t: number, dt: number): void {
   if (me.load !== loadWas) { loadWas = me.load; audio.thud(); }
   let near = 0, best = Infinity;
   ISLANDS.forEach((i, k) => { const far = Math.hypot(at.x - i.x, at.z - i.z); if (far < best) { best = far; near = k; } });
+  loot.sight = env.sight; loot.dark = env.dark;
   loot.roost(ISLANDS[near].x, ISLANDS[near].z);
   loot.update(v.loot, v.site, holders, ship.group.matrix, sea, camera.position, (first || close) && !fixedCamera && mode !== 'title', (x, z) => { spray.splash(x, sea.height(x, z), z, 1.3, 3); wake.puck(x, z, 0, 0, 0.7, 0.8, 1.4); }, dt);
-  const shop = Math.hypot(camera.position.x - TRADER.x, camera.position.z - TRADER.z) < 260;
+  const shop = Math.hypot(camera.position.x - TRADER.x, camera.position.z - TRADER.z) < Math.min(260, env.sight + TRADER.r);
   trader.group.visible = shop;
   if (!shop) return;
   // He turns to whoever comes to his counter, and beckons from further off.
@@ -609,7 +626,7 @@ if (testing) {
   Object.assign(window, {
     __dm: {
       ready: () => !!net && !board.disabled,
-      net: () => net, draw: () => renderer.render(scene, camera), parts: () => ({ sky, ocean: ocean.mesh, ship: ship.group, enemy: fight.ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group }), env, def: () => def, stats, controls, renderer, fight: () => fight, sea, pose, memory, handy: () => reachable,
+      net: () => net, draw: () => renderer.render(scene, camera), parts: () => ({ sky, ocean: ocean.mesh, ship: ship.group, enemy: fight.ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group }), env, pace: () => ({ sharp: pace.sharp, shadows: pace.shadows }), def: () => def, stats, controls, renderer, fight: () => fight, sea, pose, memory, handy: () => reachable,
       invite: inviteLink, crew,
       loadMs: () => loadMs,
       board: () => setMode('playing'), pause: () => setMode('paused'),

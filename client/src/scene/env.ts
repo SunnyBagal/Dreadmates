@@ -1,22 +1,37 @@
 import * as THREE from 'three';
-import { smoothstep, windDirection } from '@dreadmates/shared';
+import { hourAt, lerp, smoothstep, windDirection } from '@dreadmates/shared';
+import { Hours, film } from './hours.ts';
 import { noiseTexture, rippleNormals } from './textures.ts';
 import { DEPTHS_GLSL } from './water.ts';
 
-const c = (hex: number) => new THREE.Color(hex);
-const PALETTE = {
-  zenith: [c(0x1464b8), c(0x1d2c3b)], horizon: [c(0xffb35c), c(0x6b7f86)], sun: [c(0xffcf86), c(0xb9c8cb)],
-  deep: [c(0x065078), c(0x0c3541)], shallow: [c(0x12bfae), c(0x3a9a8e)], cloud: [c(0xffe6c0), c(0x5d6e78)], cloudShade: [c(0xc9857a), c(0x202d38)],
-} as const;
-type Key = keyof typeof PALETTE;
+/** Must match the renderer's. */
+export const EXPOSURE = 0.92;
+/** Moonlight and starlight from everywhere at once: enough to walk your own deck by. */
+const STARLIGHT = new THREE.Color().setRGB(0.22, 0.36, 0.72), DECKLIGHT = new THREE.Color().setRGB(0.12, 0.17, 0.3);
+/** Lantern light, as painted on whatever stands near one. */
+const WARM = new THREE.Color().setRGB(1, 0.5, 0.17);
+/** How many lights the sea reflects at once. */
+export const SEA_LAMPS = 4;
 
 /** Weather and light. Every shader shares these uniform objects, so sky, sea and fog always agree. */
 export class Env {
+  readonly hours = new Hours();
   readonly u = {
     uTime: { value: 0 }, uStorm: { value: 0 },
+    /** Where the light comes from: the sun by day, the moon by night. */
     uSunDir: { value: new THREE.Vector3(0.78, 0.27, 0.57).normalize() },
-    uZenith: { value: c(0) }, uHorizon: { value: c(0) }, uSun: { value: c(0) }, uDeep: { value: c(0) },
-    uShallow: { value: c(0) }, uCloud: { value: c(0) }, uCloudShade: { value: c(0) },
+    uZenith: { value: this.hours.tint.zenith }, uHorizon: { value: this.hours.tint.horizon }, uBand: { value: this.hours.tint.band }, uSun: { value: new THREE.Color() }, uDeep: { value: this.hours.tint.deep },
+    uShallow: { value: this.hours.tint.shallow }, uCloud: { value: this.hours.tint.cloud }, uCloudShade: { value: this.hours.tint.cloudShade },
+    /** How white things look: 1 by day, a dim blue at night. */
+    uAir: { value: this.hours.tint.air },
+    /** How strongly sun or moon shines, how rosy the sky is away from it, and how dark it is. */
+    uLit: { value: 1 }, uRose: { value: 1 }, uDark: { value: 0 },
+    /** Colour of painted lantern light. Black by day. */
+    uLamplight: { value: new THREE.Color(0) },
+    /** The lights nearest to you, for the sea to mirror: place and strength. */
+    uLamps: { value: Array.from({ length: SEA_LAMPS }, () => new THREE.Vector4()) },
+    /** How far below level the sky's own haze must reach, where the sea is not drawn out to the horizon. */
+    uDip: { value: 0.004 },
     uNoise: { value: noiseTexture() }, uRipple: { value: rippleNormals() },
     uWind: { value: new THREE.Vector2() }, uFlash: { value: 0 },
     /** Sea level near the ship, and whether the camera is under water. */
@@ -25,10 +40,9 @@ export class Env {
   readonly sun = new THREE.DirectionalLight(0xffffff, 3);
   readonly fill = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
   readonly fog = new THREE.FogExp2(0xffffff, 0.001);
-  private static keys = Object.keys(PALETTE) as Key[];
-  private static slot: Record<Key, 'uZenith' | 'uHorizon' | 'uSun' | 'uDeep' | 'uShallow' | 'uCloud' | 'uCloudShade'> = {
-    zenith: 'uZenith', horizon: 'uHorizon', sun: 'uSun', deep: 'uDeep', shallow: 'uShallow', cloud: 'uCloud', cloudShade: 'uCloudShade',
-  };
+  private night = new THREE.Color();
+  private beat = 0; private riding = false; private fresh = false;
+  private then = new THREE.Matrix4(); private cast = new THREE.Matrix4(); private back = new THREE.Matrix4();
 
   constructor(scene: THREE.Scene) {
     const s = this.sun;
@@ -44,25 +58,50 @@ export class Env {
     this.update(0, 0);
   }
 
+  /** How dark it is, 0 to 1. */
+  get dark(): number { return this.hours.dark; }
+
   update(t: number, storm: number): void {
-    const u = this.u, k = smoothstep(0.05, 0.85, storm);
+    const u = this.u, k = smoothstep(0.05, 0.85, storm), h = this.hours;
+    h.set(hourAt(t), storm);
+    const dark = h.dark, flash = u.uFlash.value;
     u.uTime.value = t % 3600;
     u.uStorm.value = storm;
-    for (const key of Env.keys) u[Env.slot[key]].value.lerpColors(PALETTE[key][0], PALETTE[key][1], k);
+    u.uSunDir.value.copy(h.light);
+    u.uSun.value.copy(h.tint.sun).multiplyScalar(h.lit);
+    u.uLit.value = h.lit; u.uRose.value = h.rose; u.uDark.value = dark;
+    // Flames are never quite still.
+    u.uLamplight.value.copy(WARM).multiplyScalar(smoothstep(0.25, 0.8, dark) * 1.25 * (0.94 + 0.04 * Math.sin(t * 7.3) + 0.03 * Math.sin(t * 17.1)));
     const w = windDirection(t);
     u.uWind.value.set(Math.sin(w), Math.cos(w));
-    this.sun.color.copy(u.uSun.value);
-    this.sun.intensity = 4.6 - k * 2.7;
-    this.fill.color.copy(u.uZenith.value).lerp(u.uHorizon.value, 0.45);
-    this.fill.groundColor.copy(u.uDeep.value).lerp(u.uHorizon.value, 0.35);
-    this.fill.intensity = 2.9 + k * 2.6;
+    this.sun.color.copy(h.tint.sun);
+    this.sun.intensity = (4.6 - k * 2.7) * h.lit * lerp(1, 0.62, dark);
+    this.fill.color.copy(u.uZenith.value).lerp(u.uHorizon.value, 0.45).lerp(STARLIGHT, dark);
+    this.fill.groundColor.copy(u.uDeep.value).lerp(u.uHorizon.value, 0.35).lerp(DECKLIGHT, dark);
+    // Lightning lights the whole deck for a blink.
+    this.fill.intensity = lerp(2.9 + k * 2.6, 0.5 + k * 0.1, dark) + flash * dark * 3.2;
     this.fog.color.copy(u.uHorizon.value).lerp(u.uZenith.value, 0.25);
-    this.fog.density = 0.0011 + k * 0.0032;
+    if (dark > 0) this.fog.color.lerp(film(this.night.copy(u.uHorizon.value).lerp(u.uBand.value, 0.25).addScalar(flash * 0.05), EXPOSURE), dark);
+    this.fog.density = h.haze;
+    // With neither sun nor moon there are no shadows to draw. The strength fades first, so none is ever seen to go.
+    this.sun.shadow.intensity = smoothstep(0.02, 0.25, h.lit) * (1 - k * dark);
   }
   /** How far off the haze hides everything, in metres. What lies beyond need not be drawn. */
-  get sight(): number { return 2 / this.fog.density; }
-  /** Keep the shadow area over whatever the player is standing on. */
-  follow(p: THREE.Vector3): void {
+  get sight(): number { return 2.05 / this.hours.haze; }
+  /**
+   * Keep the shadow area over whatever the player is standing on. On a slow machine shadows are drawn afresh only every
+   * so many frames (`every`). In between the old ones are carried along with the ship they fall on, or they would slip across her deck.
+   */
+  follow(p: THREE.Vector3, ship?: THREE.Matrix4, every = 1): void {
+    const s = this.sun.shadow, wanted = s.intensity > 0.001;
+    s.autoUpdate = wanted && every <= 1;
+    if (wanted && every > 1) {
+      if (this.beat++ % every === 0) { s.needsUpdate = true; this.riding = ship !== undefined; if (ship) this.then.copy(ship); this.fresh = true; }
+      else {
+        if (this.fresh) { this.cast.copy(s.matrix); this.fresh = false; }
+        if (this.riding && ship) s.matrix.copy(this.cast).multiply(this.then).multiply(this.back.copy(ship).invert());
+      }
+    }
     this.sun.target.position.copy(p);
     this.sun.position.copy(p).addScaledVector(this.u.uSunDir.value, 50);
   }
@@ -70,21 +109,22 @@ export class Env {
 
 /** Sky colour in a direction, without clouds. Used by the dome, the sea's reflection and the haze. */
 export const SKY_GLSL = /* glsl */ `
-uniform vec3 uZenith, uHorizon, uSun, uSunDir, uCloud, uCloudShade;
-uniform float uStorm, uTime, uFlash;
+uniform vec3 uZenith, uHorizon, uBand, uAir, uSun, uSunDir, uCloud, uCloudShade;
+uniform float uStorm, uTime, uFlash, uLit, uRose, uDark;
 uniform vec2 uWind;
 uniform sampler2D uNoise;
 vec3 skyBase(vec3 d) {
   float h = max(d.y, 0.0);
   float s = max(dot(d, uSunDir), 0.0);
   float clear = 1.0 - smoothstep(0.1, 0.7, uStorm);
-  // Three painted bands: gold, a pale sea green, then blue.
-  vec3 band = mix(mix(uHorizon, uZenith, 0.4), vec3(0.42, 0.74, 0.78), clear);
+  // Three painted bands: by day gold, a pale sea green, then blue.
+  vec3 band = mix(mix(uHorizon, uZenith, 0.4), uBand, clear);
   vec3 c = mix(uHorizon, band, smoothstep(0.0, mix(0.3, 0.2, clear), h));
   c = mix(c, uZenith, smoothstep(0.08, mix(0.8, 0.62, clear), h));
   // Away from the sun the horizon turns rosy and cooler.
-  c = mix(c, vec3(0.93, 0.50, 0.42), clear * exp(-h * 9.0) * 0.6 * smoothstep(0.5, -0.8, dot(normalize(d.xz + 1e-5), normalize(uSunDir.xz))));
-  c += uSun * (pow(s, 6.0) * 0.2 + pow(s, 48.0) * 0.5 + pow(s, 400.0) * 0.9) * (0.12 + 0.88 * clear);
+  c = mix(c, vec3(0.93, 0.50, 0.42), clear * uRose * exp(-h * 9.0) * 0.6 * smoothstep(0.5, -0.8, dot(normalize(d.xz + 1e-5), normalize(uSunDir.xz))));
+  c += uSun * mix(1.0, 0.16, uDark) * (pow(s, 6.0) * 0.2 + pow(s, 48.0) * 0.5 + pow(s, 400.0) * 0.9) * (0.12 + 0.88 * clear);
+  c += vec3(0.5, 0.62, 0.85) * uFlash * uDark * 0.09;
   return c;
 }`;
 
@@ -99,17 +139,36 @@ export function createSky(env: Env): THREE.Mesh {
       }`,
     fragmentShader: /* glsl */ `
       ${SKY_GLSL}
-      uniform vec3 uDeep, uShallow;
+      uniform vec3 uDeep, uShallow; uniform float uDip;
       ${DEPTHS_GLSL}
       varying vec3 vDir;
+      vec3 hash3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+      // One star at most in each small cell of the sky. Brightness varies widely, so a few stand out from the dust.
+      vec3 stars(vec3 d, float size) {
+        vec3 cell = floor(d * size), h = hash3(cell);
+        float lum = pow(h.z, 9.0) * 1.7 + 0.1 * step(0.55, h.z);
+        float far = length(d * size - cell - 0.3 - 0.4 * h);
+        float twinkle = 0.75 + 0.25 * sin(uTime * (1.5 + h.x * 3.0) + h.y * 40.0);
+        return mix(vec3(0.7, 0.82, 1.0), vec3(1.0, 0.86, 0.7), h.x) * lum * twinkle * smoothstep(0.17, 0.0, far);
+      }
       void main() {
         vec3 d = normalize(vDir);
         vec3 c = skyBase(d);
         float clear = 1.0 - smoothstep(0.1, 0.7, uStorm);
         float s = max(dot(d, uSunDir), 0.0);
         // Below the horizon is the deep water you see down through the surface.
-        if (d.y < 0.0) c = mix(c, depths(60.0), smoothstep(-0.004, -0.03, d.y));
+        if (d.y < 0.0) c = mix(c, depths(60.0), smoothstep(-uDip, -uDip * 1.6 - 0.0236, d.y));
         else {
+          float moon = smoothstep(0.99925, 0.99938, s) * uDark * uLit * clear;
+          if (uDark > 0.02) {
+            // Haze hides the lowest stars, so a dark island never seems to blot them out as it fades.
+            c += (stars(d, 85.0) + stars(d.zxy, 46.0) * 1.3) * uDark * uDark * clear * smoothstep(0.1, 0.42, d.y) * (1.0 - moon);
+            // The moon: a pale disc with seas on it, and a ring of light in the damp air.
+            vec3 side = normalize(cross(uSunDir, vec3(0.0, 1.0, 0.0))), over = cross(side, uSunDir);
+            vec2 face = vec2(dot(d, side), dot(d, over)) * 25.8;
+            float seas = texture2D(uNoise, face * 0.09 + 0.37).a * 0.7 + texture2D(uNoise, face * 0.31 + 0.1).g * 0.3;
+            c = mix(c, vec3(1.0, 0.95, 0.82) * (1.5 - 0.95 * smoothstep(0.38, 0.62, seas)) * (1.0 - 0.35 * dot(face, face)), moon);
+          }
           // Two sheets of brushed cloud, lit from the sun's side.
           vec2 p = d.xz / (d.y + 0.16);
           vec2 drift = uWind * uTime * 0.0016;
@@ -118,15 +177,15 @@ export function createSky(env: Env): THREE.Mesh {
           float n = texture2D(uNoise, q + warp * 0.13).g * 0.72 + texture2D(uNoise, q * 3.1 + warp * 0.3).g * 0.28;
           vec2 toSun = normalize(uSunDir.xz) * 0.028;
           float n2 = texture2D(uNoise, q + toSun + warp * 0.13).g * 0.72 + texture2D(uNoise, (q + toSun) * 3.1 + warp * 0.3).g * 0.28;
-          float cover = mix(0.545, 0.30, smoothstep(0.0, 0.8, uStorm));
+          float cover = mix(0.545 + 0.035 * uDark, 0.30, smoothstep(0.0, 0.8, uStorm));
           n += (texture2D(uNoise, q * 7.3 + warp * 0.5).b - 0.5) * 0.075;
           float a = smoothstep(cover, cover + mix(0.075, 0.24, uStorm), n);
           float lit = clamp(mix(0.6, 0.42, uStorm) + (n - n2) * 6.5 - max(0.0, n - cover - 0.12) * 1.1, 0.0, 1.0);
           vec3 cc = mix(uCloudShade, uCloud, lit);
-          cc += uSun * pow(s, 10.0) * 0.55 * (1.0 - a * 0.5) * clear;
-          cc += vec3(0.75, 0.85, 1.0) * uFlash * n * 1.6;
+          cc += uSun * (pow(s, 10.0) * mix(0.55, 0.05, uDark) + pow(s, 90.0) * 0.35 * uDark) * (1.0 - a * 0.5) * clear;
+          cc += vec3(0.75, 0.85, 1.0) * uFlash * n * mix(1.6, 0.75, uDark);
           c = mix(c, cc, a * smoothstep(0.015, 0.16, d.y) * 0.94);
-          c += uSun * smoothstep(0.99915, 0.9994, s) * 5.0 * (1.0 - a * 0.85) * clear;
+          c += uSun * smoothstep(0.99915, 0.9994, s) * 5.0 * (1.0 - a * 0.85) * clear * (1.0 - uDark);
         }
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
