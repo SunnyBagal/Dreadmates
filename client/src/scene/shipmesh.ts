@@ -280,14 +280,14 @@ function transom(b: Builder, inner: Builder, m: Builder): void {
 
 function decks(b: Builder): void {
   const r = rng(21), o = D.hold.open, wide = o.x / 2; // A whole number of planks fits the opening.
-  const plank = (z0: number, z1: number, y: number, x: number) => {
+  const plank = (z0: number, z1: number, y: number, x: number, tone: number, g0: number, g1: number) => {
     const g = 0.014;
     // Clip each plank to the hull at both ends, so the edge follows the curve.
     const clip = (px: number, z: number) => clamp(px, -Math.max(0, hullHalfWidth(z) - 0.17), Math.max(0, hullHalfWidth(z) - 0.17));
     const a = clip(x + g, z0), c = clip(x + wide - g, z0), d = clip(x + g, z1), e = clip(x + wide - g, z1);
     if (c - a < 0.01 && e - d < 0.01) return;
-    b.color(DECK, 0.8 + r() * 0.34);
-    b.quad([a, y, z0 + g], [c, y, z0 + g], [e, y, z1 - g], [d, y, z1 - g], [0, 1, 0]);
+    b.color(DECK, tone);
+    b.quad([a, y, z0 + g0], [c, y, z0 + g0], [e, y, z1 - g1], [d, y, z1 - g1], [0, 1, 0]);
   };
   const area = (from: number, to: number, y: number) => {
     b.color(0x33200f);
@@ -307,8 +307,11 @@ function decks(b: Builder): void {
         let z = start - r() * 1.6;
         while (z < end) {
           const l = 2 + r() * 1.6;
-          // Short pieces, so curved edges stay smooth.
-          for (let s = Math.max(start, z); s < Math.min(end, z + l) - 0.02; s += 1.9) plank(s, Math.min(end, z + l, s + 1.9), y, x);
+          const z0 = Math.max(start, z), z1 = Math.min(end, z + l), tone = 0.8 + r() * 0.34;
+          // One piece down the middle. Where the hull cuts across, short pieces, so no dark slivers show.
+          const edge = Math.max(Math.abs(x), Math.abs(x + wide)) > Math.min(hullHalfWidth(z0 + 0.001), hullHalfWidth(z1 - 0.001)) - 0.18;
+          const step = edge ? 0.2 : 9;
+          for (let q = z0; q < z1 - 0.005; q += step) plank(q, Math.min(z1, q + step), y, x, tone, q === z0 ? 0.014 : 0, q + step >= z1 ? 0.014 : 0);
           z += l;
         }
       }
