@@ -193,7 +193,7 @@ export class Hud {
       this.quiet();
       if (this.offer(net, handy)) return;
       if (wet >= 1) this.say('', 'Swim clear. A new ship is on its way.');
-      else this.say('', islandAt(me.x, me.z, 12) ? 'Swim for the beach, or a ladder on the side of the ship' : 'Swim to a ladder on the side of the ship');
+      else this.say('', islandAt(me.x, me.z, 12) ? 'Swim for the beach, or at the ship. Hold W and you climb her side' : 'Swim at the ship and hold W. You climb straight up her side');
       return;
     }
     if (p.frame === FRAME.LAND) {

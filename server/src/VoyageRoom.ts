@@ -1,6 +1,6 @@
 import { Room, type Client } from '@colyseus/core';
 import {
-  hopAshore,  BTN, CUTTER, HELM_SAIL, HOME, HP, LEAK, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, deckHeight, groundHeight,
+  hopAshore,  BTN, CUTTER, HELM_SAIL, HOME, HP, LEAK, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, deckHeight, grabsHull, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, shipPose, shipToWorld, stepPlayer, stepShip, worldToShip, wrapAngle,
   type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
@@ -37,6 +37,10 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private bo = new Helmsman();
   /** Seconds left on the floor, by slot. */
   private downed = new Float32Array(MAX_CREW);
+  /** Where each slot last asked to go, in the frame they are in, and whether they held Space: a swimmer who wants up is let up. */
+  private wish = new Float32Array(MAX_CREW * 3);
+  /** Seconds before someone who has just left the ship can take hold of her again. Until their client hears of it, their inputs still point the way the ship does. */
+  private loose = new Float32Array(MAX_CREW);
   private stormTarget = 0;
   /** Set by tests to sail on with nobody at the wheel, keeping the wheel where it is. */
   private testPace = 0;
@@ -130,7 +134,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     const station = finite(m.station, 0, 13, 0);
     if (station) { p.station = station; p.ctl = station === STATION.HELM ? s.wheel : station === STATION.SAIL ? s.sail : station === STATION.CAPSTAN ? s.anchor : 0; p.ctl2 = station === STATION.HELM ? s.pace : s.trim; }
     if (Array.isArray(m.place)) { this.placeOnDeck(p); p.x = Number(m.place[0]); p.y = Number(m.place[1]); p.z = Number(m.place[2]); }
-    if (m.swim) { const w = shipToWorld(this.pose, 9, 0, 0, this.w); p.frame = FRAME.WATER; p.x = w.x; p.y = PLAYER.float; p.z = w.z; p.station = STATION.NONE; }
+    if (m.swim) { const w = shipToWorld(this.pose, m.over === undefined ? 9 : this.ship.beam + 2.4, 0, finite(m.over, -20, 20, 0), this.w); p.frame = FRAME.WATER; p.x = w.x; p.y = PLAYER.float; p.z = w.z; p.station = STATION.NONE; }
   }
 
   private placeOnDeck(p: PlayerSchema): void {
@@ -156,6 +160,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
         const pressed = input.buttons & ~p.held, fresh = (pressed & BTN.USE) !== 0;
         const was = p.station;
         stepPlayer(this.ship, p, input, dt);
+        const s = Math.sin(input.yaw), c = Math.cos(input.yaw);
+        this.wish.set([s * input.mz - c * input.mx, c * input.mz + s * input.mx, input.buttons & BTN.JUMP], p.slot * 3);
         const hole = p.station === STATION.NONE && p.frame === FRAME.SHIP && input.buttons & BTN.MEND ? holeInReach(st.holes, p) : undefined;
         if (hole) this.mend(hole, dt);
         if (fresh && was === STATION.NONE) this.use(p);
@@ -308,6 +314,18 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     }
   }
 
+  /** Anyone in the water, or wading, who comes up against the hull and wants to go up takes hold of it. The climb itself is in the shared step. */
+  private grab(p: PlayerSchema): boolean {
+    if (this.loose[p.slot] > 0 || this.sim.flood >= 1 || (p.frame === FRAME.LAND && p.y > 0.2) || this.state.hp[p.slot] <= 0) return false;
+    const l = this.toShip(p), i = p.slot * 3, sin = Math.sin(this.sim.heading), cos = Math.cos(this.sim.heading), x = this.wish[i], z = this.wish[i + 1];
+    if (!grabsHull(this.ship, l, cos * x - sin * z, sin * x + cos * z, this.wish[i + 2] > 0)) return false;
+    p.frame = FRAME.SHIP;
+    p.x = l.x; p.y = l.y; p.z = l.z;
+    p.vx = p.vy = p.vz = 0;
+    p.station = STATION.CLIMB_HULL;
+    p.grounded = false;
+    return true;
+  }
   private toShip(p: PlayerSchema): Vec3 {
     return worldToShip(this.pose, p.x, p.y + (p.frame === FRAME.WATER ? this.sea.height(p.x, p.z) : 0), p.z, this.v);
   }
@@ -334,10 +352,13 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       p.frame = land ? FRAME.LAND : FRAME.WATER;
       p.x = w.x; p.y = land ? w.y : y; p.z = w.z;
       this.carryOver(p, 1);
+      this.loose[p.slot] = 0.5;
       p.station = STATION.NONE;
       p.grounded = false;
       return;
     }
+    this.loose[p.slot] -= dt;
+    if (this.grab(p)) return;
     if (p.frame === FRAME.LAND) {
       if (p.y < -0.9 && landFloor(p.x, p.z, p.y) < WADE.float) { p.frame = FRAME.WATER; p.y -= this.sea.height(p.x, p.z); p.grounded = false; return; }
       if (this.sim.flood >= 1 || p.vy > 0 || p.grounded) return;
