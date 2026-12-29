@@ -3,8 +3,9 @@ import { STATION, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth, mastLad
 import { islandAt, landFloor, groundHeight } from './islands.ts';
 import { ROCKS } from './sailing.ts';
 import { rangeOf, traverseOf } from './combat.ts';
+import { stepArms, type Arms } from './weapons.ts';
 
-export interface PlayerState {
+export interface PlayerState extends Partial<Arms> {
   frame: number;
   /** Feet. On the ship: ship-local. In the water: world x and z, with y measured from the wave surface. Ashore: world, with y from the resting sea. */
   x: number; y: number; z: number;
@@ -21,7 +22,15 @@ export interface PlayerState {
   /** Where they are looking, relative to the frame they are in. */
   yaw: number; pitch: number;
 }
-export interface PlayerInput { mx: number; mz: number; yaw: number; pitch: number; buttons: number }
+export interface PlayerInput {
+  mx: number; mz: number; yaw: number; pitch: number; buttons: number;
+  /** What they want in hand, one of ITEM. */
+  item?: number;
+  /** The way their crosshair points in the world, whatever their view does about the ship's tilt. */
+  aimYaw?: number; aimPitch?: number;
+  /** The moment they were looking at, in sixtieths of a second, wrapped at 65536. A shot is judged against that moment. */
+  seen?: number;
+}
 
 export const PLAYER = {
   height: 1.7, radius: 0.3, step: 0.45, walk: 4.6, jump: 6.4, swim: 3.4,
@@ -47,6 +56,7 @@ export function stepPlayer(d: ShipDef, p: PlayerState, i: PlayerInput, dt: numbe
   p.held = i.buttons;
   p.yaw = i.yaw;
   p.pitch = i.pitch;
+  stepArms(p, i, pressed);
   if (p.frame === FRAME.WATER) return stepSwimmer(p, i, pressed, dt);
   if (p.frame === FRAME.LAND) return stepLand(p, p.station === STATION.DOWN ? { ...i, mx: 0, mz: 0, buttons: 0 } : i, dt);
   if (p.station === STATION.DOWN) return stepDeck(d, p, { ...i, mx: 0, mz: 0, buttons: 0 }, dt);
