@@ -3,7 +3,7 @@
 **Not proven yet.** The tools are built and the network numbers are in. The timings (step time, late steps, gaps between updates, the breaking point) need a quiet Mac, and it was busy with other work. Those cells say *not measured yet*.
 
 **What is already clear:**
-- **Today's game, 25 crews in rooms of their own:** the network is no obstacle. A player receives about 5 KB/s with 4 players on the server or with 100, because nobody hears about other rooms.
+- **Today's game, 25 crews in rooms of their own:** the network is no obstacle. A player receives 5.1 KB/s with 100 on the server and 6.4 KB/s with 4 (one room, so one fight's luck). Nobody hears about other rooms.
 - **One shared sea of 100, everything sent to everyone:** no. It takes 105 KB/s per player, seven times our 15 KB/s target, and far more drawing than our limits allow.
 - **One shared sea, sending only what is near:** 8 KB/s while ships are spread out. If all 25 meet in one place it saves nothing.
 
@@ -22,7 +22,8 @@ Real connections, 60 inputs a second each, everyone steering, firing, walking or
 - "Near" is 250 m, let go at 300 m. Beyond that each ship is 7 bytes, four times a second, so its sail still shows on the horizon.
 - Players send about 0.5 KB/s. With 200 players spread out, near only, the average is 19.7 KB/s and the busiest gets 41.
 - A walking player costs 25 bytes an update and a turning ship 27. Packed tighter, both cost 12. (Measured on their own, not yet in a room.)
-- Processor use, memory, and today's game at 20, 40, 200 and more players: not measured yet.
+- Today's game used 168 MB of memory with 100 players and 131 MB with 4.
+- Processor use, and today's game at 20, 40, 200 and more players: not measured yet.
 
 **The shared sea is a rough model.** It uses the game's own steps for moving, sailing, waves, shots, digging and mending. It leaves out raiders, Bo, swords, guns, monsters and boarding, so the real thing will cost more.
 
@@ -35,7 +36,7 @@ Counted from our meshes, another crew's Cutter is 17 draw calls and 28,000 trian
 
 ## What breaks first
 
-1. **Drawing**, at about three crewed ships close together (estimate).
+1. **Drawing**, once more than two extra crewed ships are close (estimate).
 2. **Network**, at about the same point. A ship and her crew cost about 4 KB/s to follow, so 15 KB/s covers three or four, your own included.
 3. **The server's one thread.** All rooms in a server process share it, so it is what will limit today's game. At how many players: not measured yet.
 
