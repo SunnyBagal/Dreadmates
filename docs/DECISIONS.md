@@ -20,9 +20,13 @@
 
 **Below deck the third-person camera is kept in a room, not cast along a ray.** Ceilings are too low for a ray: it always ended up inside the player's hat.
 
-**Cannons aim like a mortar.** You place a ring on the sea and the powder is measured to suit, from 14 to 170 metres and 54 degrees to each side. The view rises over the ship's side so distance can be judged, and our own sails are hidden meanwhile. Roll and speed are allowed for, so the ball lands where the ring was. Leading a moving target is still the skill. The raider keeps to 85 metres and a narrower swing.
+**Cannons fire straight along the barrel.** The ball leaves at 75 m/s and drops in a shallow arc, so you look down the gun and hold it higher for distance. The aim stays level with the horizon while the ship rolls, and the ball keeps the ship's own way, so only the difference between the two ships has to be led. Loading takes 1.3 seconds. The old aiming, a ring placed on the sea, is kept for mortars (`kind: 'mortar'`), which no ship carries yet.
+
+**A click up to 0.12 seconds before a gun is loaded still counts,** and the wait is added to the next load, so network delay does not swallow shots.
 
 **Bo steers whenever nobody else does.** T sends him the way you look, holding T stops the ship. He hauls the anchor, trims the sail, passes rocks and, when a raider is near, lies alongside with the guns bearing. An order during a raid means leave her. He uses the same seamanship as the enemy captain (`server/src/pilot.ts`), and takes no crew slot.
+
+**Bo works the guns when somebody else steers.** He walks to the gun that bears (`server/src/mate.ts`), aims well but not perfectly, and leaves the crew any gun they are on.
 
 **Repairing has its own key (R) and only works from below.** It used to share F and reach through the deck, right beside the cannons.
 
@@ -30,13 +34,13 @@
 
 **The enemy lies alongside a moving ship and circles a stopped one.** She keeps up with a ship at full sail, but slows as she floods, so a hurt raider can be left behind. Her first shots go wide and then she finds the range. She hits about four times in ten. In simulated fights a ship nobody tends stays up for at least 50 seconds.
 
-**Water below pumps itself out once every hole is closed.** A separate bailing job would be dull for a crew of one.
+**The pumps clear a little water, the bucket clears a lot.** Below a third a tight ship pumps herself dry. Above it someone must bail, and three buckets empty her from any level. Water slows her to about half speed, so bailing matters even when nothing leaks.
 
 **Losing the ship costs time, not the evening.** The crew swim for a few seconds and wake on a new ship in the same place. The raider leaves and another comes in under a minute.
 
 **Health is kept off the player's predicted state.** Otherwise every wound would look like a correction to the smoothness meter.
 
-**Raiders sail a repainted Cutter without a hold.** Nobody can board her yet, so what cannot be seen is not built.
+**Raiders sail a repainted Cutter without a hold.** Nobody can board her yet, so what cannot be seen is not built. Her captain and two musketeers can be shot, but losing them does not slow her sailing or her cannons. They are synced as one byte. One of her guns fires every 9 seconds.
 
 **All sound is made in code** (`client/src/audio.ts`). No files to load or credit.
 
@@ -74,11 +78,47 @@
 
 **One rule decides what F does.** `handy` in `shared/src/loot.ts` is what the server acts on and what the prompt is written from, so they cannot disagree. On deck you must face loot to lift it, because levers and guns share the key. Ashore you need not.
 
+**Climbing the hull is a station in the shared step.** Only the server grants it, when a swimmer pushes at the hull or holds Space, so it is predicted like everything else and never snaps.
+
+**Carrying costs a tenth of your speed.** The owner found the old pace a chore. The hoard is heavier, at three quarters.
+
+**Weapons are part of the predicted player,** counted in whole steps, so client and server cannot drift. Your own hand answers at once. The server judges a hit at the moment the shooter saw, at most half a second back. Crewmates cannot be hurt.
+
+**Everything that can be hurt is in one list** (`VoyageRoom.targets`, `server/src/targets.ts`). Blades, guns, cannonballs and powder all read it, so a new enemy needs adding once.
+
+**One pit holds three finds,** dug top down in one hold of F with a short pause at each.
+
+**Kegs have a 1.8 second fuse,** so there is time to run, and blasts can chain.
+
+**The trader keeps a small open-fronted stall of weathered timber and sailcloth,** in keeping with about 1800. The owner chose the size and ruled out fairground colours. He fetches everything but the great chest and the hoard, so a full hold takes one press to sell.
+
+**The black island is on no chart.** It is marked once the crew has been near it. Its guardians are tuned by simulated fights with the real weapons: one careful player usually loses, two usually win. Rerun `tests/unit/guards.test.ts` after any weapon change. Every blow has a fixed warning and they stop turning before it lands, so stepping aside always works. From the ship or the shallows they take a fifth of the damage, so guns alone cannot clear the island.
+
+**Never spread a room input.** `{ ...input }` loses its fields and gave a knocked-out player a position that was not a number.
+
 **The purse and the larder belong to the crew.** Four purses would mean four people arguing at one counter. Eating is E, takes 1.3 seconds and heals 40.
 
 **The full chest sinks, everything else floats.** Let go of it in deep water, or lose the ship, and it lies on the bottom under gulls and bubbles until it is hauled up from a ship or a swimmer above. Losing the ship therefore costs time, not the chest.
 
 **Each sale gives the next map.** The X moves to another of five spots, and each chest is worth 50 gold more. Gold buys nothing yet.
+
+**A day is 720 seconds of the shared clock,** half a minute an hour, full dark from 22:00 to 04:00. Nothing extra is sent. The sun hands over to the moon while neither lights anything, so one shadow light is enough. Two lamps are real lights; other lamplight is worked out once per corner when a mesh is built.
+
+**Haze sets how far you see (`env.sight`), and everything asks it before being drawn.** Things fade out before they are skipped. Raiders sail dark and open their lanterns from about 120 metres.
+
+**The sea is sorted into slices,** so only the part in view is drawn. This saved the most triangles.
+
+**On a slow machine the game gives up sharpness or shadow refresh,** whichever is the brake.
+
+**The display uses plain words, a bronze compass and health bars with percentages, with no cartoon pictures.** The task note shows for 4 seconds, warnings for as long as they matter. A raider leaves the display when dark or haze hides her, except for 6 seconds after she fires.
+
+**The compass by the wheel turns its card, not a needle.** The letter at the top is where you are heading. No hands are drawn on the wheel: the owner's picture was for the compass only.
+
+**Cmd lends the mouse back.** While the page holds the mouse, the Mac's screenshot crosshair cannot move. Cmd lets go without pausing, and only a click takes it back. The Mac does not report keys released while Cmd is held, so all are forgotten.
+
+**The logo is baked from code** (`tools/logo`). Browsers draw paper grain differently, so it ships as one picture at twice its shown size.
+
+**Crews stay in separate rooms for now.** A shared sea of 100 costs 105 KB/s a player if everyone hears everything. Sending only what is near brings that to about 8 while ships are spread out, but saves nothing when they all meet. Cheap distant ships must come first. See [HUNDRED_PLAYERS.md](HUNDRED_PLAYERS.md).
 
 **The kit's paint is baked into its corners.** Kenney's models share one small colour sheet. Reading it once and warming the colours toward our sunset lets a whole island's props draw in one call each for large and small, with no texture. The reader is forty lines instead of a loader.
 
