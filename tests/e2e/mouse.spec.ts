@@ -21,6 +21,7 @@ test('Cmd lends the mouse back for a screenshot, and a click returns it', async 
   await p.keyboard.press('4');
   await p.keyboard.up('Shift');
   await p.keyboard.up('Meta');
+  expect(await p.evaluate(() => window.__dm.controls.item)).toBe(0); // That 4 was not for the rifle.
   expect(await buttons()).toEqual([0, 0, 0]);
   await expect.poll(async () => Math.hypot((await self(p)).vx, (await self(p)).vz)).toBeLessThan(0.1);
   await expect(p.locator('#pause')).toBeHidden();

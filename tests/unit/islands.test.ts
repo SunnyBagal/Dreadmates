@@ -146,9 +146,9 @@ describe('the lie of the land', () => {
       expect(islandInSight(p.x, p.z, yaw + 0.3)).toBeUndefined();
     }
   });
-  it('carries someone slowly with the chest, and not at all while knocked out', () => {
+  it('hardly slows you to carry a chest or a barrel, and knocked out you go nowhere', () => {
     const far = (o: Partial<PlayerState>) => { const s = digSite(1), p = ashore(s.x, s.z, o); for (let i = 0; i < 60; i++) stepPlayer(CUTTER, p, input({ mz: 1, yaw: 2.2 }), DT); return Math.hypot(p.x - s.x, p.z - s.z); };
-    expect(far({ load: 1 })).toBeLessThan(far({}) * 0.7);
+    for (const load of [LOAD.CHEST, LOAD.CRATE, LOAD.BARREL, LOAD.POWDER]) expect(far({ load }) / far({})).toBeCloseTo(0.9, 1);
     expect(far({ station: STATION.DOWN })).toBeLessThan(0.01);
   });
 });

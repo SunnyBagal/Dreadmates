@@ -1,0 +1,171 @@
+import * as THREE from 'three';
+import {
+  EYE, FRAME, ITEM, MAX_CREW, RAIDER, aimAt, flyBall, gunOf, holeInReach, loaded, wields,
+  type PlayerState, type Pose, type Sea, type ShipDef, type Timber, type Vec3,
+} from '@dreadmates/shared';
+import type { Audio } from './audio.ts';
+import type { Controls } from './controls.ts';
+import type { Fight } from './fight.ts';
+import type { Hud } from './hud.ts';
+import type { Net } from './net.ts';
+import { ArmsView, loading } from './scene/arms.ts';
+import type { CrewMesh, CrewView } from './scene/crew.ts';
+import type { Spray } from './scene/spray.ts';
+import type { Wake } from './scene/wake.ts';
+import { S } from './timeline.ts';
+
+const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
+interface Shot { t: number; slot: number; item: number; a: number[]; b: number[]; k: string }
+interface Cut { t: number; slot: number; at: number[][] }
+
+/** Everything seen and heard of swords and guns. Our own answer on the step we press; what they hit is the server's word. */
+export class Weapons {
+  readonly view: ArmsView;
+  /** Seconds since our last hit landed, for the crosshair. */
+  struck = 9;
+  /** Seconds since each crew slot's last blow. */
+  private since = new Float32Array(MAX_CREW).fill(9);
+  private odd = new Uint8Array(MAX_CREW);
+  private seen = new Int16Array(MAX_CREW).fill(-1);
+  private queue: { type: string; m: any }[] = [];
+  private part = -1;
+  private a = vec(); private b = vec(); private d = vec(); private e = vec();
+  private look = new THREE.Vector3();
+  private wood: Timber[];
+  private slot: number;
+  private fight: Fight; private spray: Spray; private wake: Wake; private audio: Audio; private crew: CrewMesh[];
+
+  constructor(camera: THREE.Camera, slot: number, def: ShipDef, ours: Pose, crew: CrewMesh[], fight: Fight, spray: Spray, wake: Wake, audio: Audio) {
+    this.slot = slot; this.fight = fight; this.spray = spray; this.wake = wake; this.audio = audio; this.crew = crew;
+    this.view = new ArmsView(camera, slot);
+    this.wood = [{ def, pose: ours }, { def: RAIDER, pose: fight.pose }];
+  }
+  receive(type: string, m: any): void { this.queue.push({ type, m }); }
+
+  /** What crew member `slot` has in hand and is doing with it, written into the view they are drawn from. Call for each before they are animated. */
+  dress(slot: number, mine: boolean, net: Net, v: CrewView, dt: number): void {
+    const a = mine ? net.self : net.armsOf(slot), free = v.station === 0 && !v.load && v.frame !== FRAME.WATER && !v.busy;
+    this.since[slot] += dt;
+    v.item = a && free ? a.item ?? 0 : ITEM.HANDS;
+    v.charge = a ? loading(v.item, a.charge ?? 0) : 0;
+    if (!mine && a) {
+      const was = this.seen[slot], now = a.blows ?? 0;
+      this.seen[slot] = now;
+      // Guns are shown fired by their own message, on the moment. A swing has nothing else to tell of it.
+      if (was >= 0 && was !== now && v.item === ITEM.SWORD) this.strikes(slot);
+    }
+    v.blow = this.since[slot]; v.odd = this.odd[slot] === 1; v.aim = true;
+    this.view.give(this.crew[slot], v.item);
+  }
+  private strikes(slot: number): void { this.since[slot] = 0; this.odd[slot] ^= 1; }
+
+  /** Before inputs are sent: what the crosshair is on, and which moment we are looking at. */
+  aim(controls: Controls, net: Net, camera: THREE.PerspectiveCamera, feet: THREE.Vector3): void {
+    const T = net.timeline.now, look = camera.getWorldDirection(this.look), eyeY = feet.y + EYE;
+    // In third person the camera sits off to one side, so aim from the eyes at what the crosshair covers.
+    let far = 25;
+    const off = Math.hypot(camera.position.x - feet.x, camera.position.y - eyeY, camera.position.z - feet.z);
+    if (T[S.foe]) {
+      const dx = T[S.fx] - camera.position.x, dz = T[S.fz] - camera.position.z, along = dx * look.x + dz * look.z;
+      if (along > 0 && Math.abs(dx * look.z - dz * look.x) < 9) far = along;
+    }
+    if (off < 0.3) far = 1000;
+    const x = camera.position.x + look.x * far - feet.x, y = camera.position.y + look.y * far - eyeY, z = camera.position.z + look.z * far - feet.z;
+    const yaw = Math.atan2(x, z);
+    controls.aimYaw = yaw < 0 ? yaw + Math.PI * 2 : yaw;
+    controls.aimPitch = Math.atan2(y, Math.hypot(x, z));
+    controls.saw = Math.round(T[S.t] * 60) & 0xffff;
+    const p = net.self;
+    controls.mending = p.frame === FRAME.SHIP && p.station === 0 && holeInReach(net.holes, p) !== undefined;
+  }
+
+  private marked = false;
+  /** What is in hand, for the corner of the screen, and a mark on the crosshair when a blow lands. */
+  show(hud: Hud, me: PlayerState): void {
+    const item = wields(me);
+    hud.arms(item, loaded(me, item), gunOf(item)?.holds ?? 0, loading(item, me.charge ?? 0));
+    const hit = this.struck < 0.16;
+    if (hit !== this.marked) { this.marked = hit; document.getElementById('dot')!.classList.toggle('hit', hit); }
+  }
+
+  update(net: Net, controls: Controls, sea: Sea, camera: THREE.PerspectiveCamera, feet: THREE.Vector3, eyes: boolean, dt: number): void {
+    const T = net.timeline.now, t = T[S.t], me = net.self, slot = net.slot, item = wields(me);
+    this.struck += dt;
+    this.fight.men.bits = net.voyage.men;
+    this.fight.crew.forEach((c, i) => this.view.give(c, this.fight.men.item(i)));
+    // The counter goes up on the very step we press, and only then.
+    const was = this.seen[slot], now = me.blows ?? 0, more = (now - was) & 255;
+    this.seen[slot] = now;
+    const blow = was >= 0 && more > 0 && more < 128;
+    if (blow) {
+      this.strikes(slot);
+      if (item === ITEM.SWORD) this.audio.swish();
+    }
+    this.view.update(eyes && !this.busy, item, this.since[slot], loading(item, me.charge ?? 0), this.odd[slot] === 1, me.grounded ? Math.hypot(me.vx, me.vz) : 0, dt);
+    if (blow && gunOf(item)) this.fire(item, controls, sea, T, camera, feet, eyes);
+    const c = loading(item, me.charge ?? 0), part = c > 0 ? Math.min(2, Math.floor(c * 3)) : -1;
+    if (part !== this.part) { this.part = part; if (part >= 0) this.audio.ram(part); }
+
+    while (this.queue.length && (this.queue[0].m.t <= t || this.queue[0].m.slot === slot)) this.play(this.queue.shift()!, slot, T, sea, camera, feet);
+  }
+  /** Set while digging, hauling or eating: the weapon is put by. */
+  busy = false;
+
+  /** Our own shot, at once: flash, smoke, kick and a streak to where it will most likely end. */
+  private fire(item: number, controls: Controls, sea: Sea, T: Float64Array, camera: THREE.PerspectiveCamera, feet: THREE.Vector3, eyes: boolean): void {
+    const big = item === ITEM.RIFLE, { a, b, d, e } = this;
+    camera.updateMatrixWorld();
+    if (eyes) this.view.ownMuzzle(item, a); else this.view.muzzle(this.crew[this.slot], item, a);
+    e.x = feet.x; e.y = feet.y + EYE; e.z = feet.z;
+    aimAt(controls.aimYaw, controls.aimPitch, d);
+    flyBall(e, d, gunOf(item)!.range, (x, z) => sea.height(x, z), T[S.foe] ? this.wood : this.wood.slice(0, 1), b);
+    this.view.streak(a, b);
+    this.flash(a, d, big, eyes, T);
+    this.audio.shot(0, big);
+    this.fight.shake = Math.max(this.fight.shake, big ? 0.5 : 0.28);
+  }
+  /** Fire and a drifting puff of powder smoke. From behind the gun the smoke is thinner and thrown well clear, so you still see what you shot at. */
+  private flash(p: Vec3, d: Vec3, big: boolean, eyes: boolean, T: Float64Array): void {
+    const fx = this.fight.fx, k = big ? 1.35 : 1, vx = Math.sin(T[S.heading]) * T[S.speed], vz = Math.cos(T[S.heading]) * T[S.speed], r = Math.random;
+    for (let i = 0; i < 3; i++) fx.puffAt(p.x + d.x * i * 0.09 * k, p.y + d.y * i * 0.09 * k, p.z + d.z * i * 0.09 * k, vx + d.x * 4, d.y * 4, vz + d.z * 4, (0.11 - i * 0.02) * k, 0.09, 1, 1);
+    // Behind the gun it is blown off to the right and gone sooner: straight ahead it would hang on the crosshair.
+    const flat = Math.hypot(d.x, d.z) || 1, rx = eyes ? -d.z / flat * 2.6 : 0, rz = eyes ? d.x / flat * 2.6 : 0;
+    for (let i = 0; i < (big ? 6 : 4); i++) {
+      const s = (eyes ? 1.6 : 2.4) + r() * (eyes ? 1.4 : 4);
+      fx.puffAt(p.x + d.x * 0.2, p.y + d.y * 0.2, p.z + d.z * 0.2, vx + d.x * s + rx * (0.5 + r()) + (r() - 0.5), d.y * s + 0.3 + r() * 0.5, vz + d.z * s + rz * (0.5 + r()) + (r() - 0.5), 0.06 * k, (eyes ? 0.45 : 0.8) + r() * (eyes ? 0.3 : 0.7), 0, eyes ? 0.34 : 0.5);
+    }
+  }
+
+  private play({ type, m }: { type: string; m: any }, mine: number, T: Float64Array, sea: Sea, camera: THREE.PerspectiveCamera, feet: THREE.Vector3): void {
+    if (type === 'cut') {
+      const c = m as Cut;
+      for (const at of c.at) { this.set(this.b, at); this.dust(this.b); this.audio.smack(Math.hypot(this.b.x - camera.position.x, this.b.z - camera.position.z)); }
+      if (c.slot === mine) this.struck = 0;
+      return;
+    }
+    const s = m as Shot, { a, b, d } = this, big = s.item === ITEM.RIFLE;
+    this.set(a, s.a); this.set(b, s.b);
+    if (s.slot !== mine) {
+      const man = s.slot < 0 ? this.fight.crew[-1 - s.slot] : this.crew[s.slot];
+      if (s.slot < 0) this.fight.men.since[-1 - s.slot] = 0; else this.strikes(s.slot);
+      if (man) this.view.muzzle(man, s.item, a);
+      const far = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) || 1;
+      d.x = (b.x - a.x) / far; d.y = (b.y - a.y) / far; d.z = (b.z - a.z) / far;
+      this.view.streak(a, b);
+      this.flash(a, d, big, false, T);
+      this.audio.shot(Math.hypot(a.x - camera.position.x, a.y - camera.position.y, a.z - camera.position.z), big);
+      // Hit: a jolt, sharper than a near miss.
+      if (s.slot < 0 && s.k === 'flesh' && Math.hypot(b.x - feet.x, b.z - feet.z) < 1.2) this.fight.shake = Math.max(this.fight.shake, 0.6);
+    } else if (s.k === 'flesh') this.struck = 0;
+    this.land(s.k, b, sea, camera);
+  }
+  private set(o: Vec3, a: number[]): void { o.x = a[0]; o.y = a[1]; o.z = a[2]; }
+  private dust(p: Vec3): void { for (let i = 0; i < 5; i++) this.fight.fx.puffAt(p.x, p.y, p.z, (Math.random() - 0.5) * 2.4, Math.random() * 1.6, (Math.random() - 0.5) * 2.4, 0.07, 0.35 + Math.random() * 0.2, -0.45, 0.6); }
+  private land(k: string, p: Vec3, sea: Sea, camera: THREE.PerspectiveCamera): void {
+    const far = Math.hypot(p.x - camera.position.x, p.y - camera.position.y, p.z - camera.position.z);
+    if (k === 'sea') { this.spray.splash(p.x, sea.height(p.x, p.z), p.z, 3.4, 14); this.wake.puck(p.x, p.z, 0, 0, 0.5, 0.8, 1.4); }
+    else if (k === 'wood') { this.fight.fx.splinters(p, 0, 0, 4); this.audio.smack(far); }
+    else if (k === 'ground') { this.dust(p); this.audio.smack(far); }
+    else if (k === 'flesh') { this.dust(p); this.audio.smack(far * 0.6); }
+  }
+}

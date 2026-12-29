@@ -12,6 +12,8 @@ export const PlayerSchema = schema({
   /** What is in their arms: one of LOAD. */
   load: t.uint8(),
   yaw: t.float32(), pitch: t.float32(),
+  /** Weapons. See `Arms` in the shared rules. */
+  item: t.uint8(), pistol: t.uint8(), rifle: t.uint8(), wait: t.uint8(), charge: t.uint8(), blows: t.uint8(),
 }, 'Player');
 export type PlayerSchema = SchemaType<typeof PlayerSchema>;
 
@@ -55,6 +57,8 @@ export const VoyageState = schema({
   /** 0 no enemy, 1 sailing, 2 going down. */
   foe: t.uint8(),
   enemy: ShipSchema,
+  /** Her crew on deck. See `MEN` in the shared rules. */
+  men: t.uint8(),
   holes: t.array(HoleSchema),
   /** Health by crew slot. Kept off the player so that being hurt never disturbs prediction. */
   hp: t.array('uint8'),
@@ -77,5 +81,9 @@ export const InputSchema = schema({
   yaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }),
   pitch: t.quantized({ min: -1.6, max: 1.6, bits: 16 }),
   buttons: t.uint8(),
+  item: t.uint8(),
+  aimYaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }),
+  aimPitch: t.quantized({ min: -1.6, max: 1.6, bits: 16 }),
+  seen: t.uint16(),
 }, 'Input');
 export type InputSchema = SchemaType<typeof InputSchema>;

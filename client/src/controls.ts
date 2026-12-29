@@ -1,4 +1,4 @@
-import { BTN, clamp, type PlayerInput } from '@dreadmates/shared';
+import { BTN, ITEM, clamp, type PlayerInput } from '@dreadmates/shared';
 
 /** Keyboard and mouse. A tap shorter than one step is remembered, so a quick press is never lost. */
 export class Controls {
@@ -13,6 +13,13 @@ export class Controls {
   firing = false;
   /** Pressed since it was last looked at. */
   clicked = false;
+  /** What we want in hand, one of ITEM. */
+  item: number = ITEM.HANDS;
+  /** R has a hole to mend here, so it does not also reload. */
+  mending = false;
+  /** Where the crosshair points in the world, and the moment on screen, for judging shots. Set each frame. */
+  aimYaw = 0; aimPitch = 0; saw = 0;
+  private rolled = 0;
   onKey: (code: string) => void = () => {};
   /** Cmd went down: the system wants the mouse, for a screenshot or another app. */
   onCommand: () => void = () => {};
@@ -34,6 +41,9 @@ export class Controls {
       if (e.code === 'Space') this.taps |= BTN.JUMP;
       if (e.code === 'KeyF') this.taps |= BTN.USE;
       if (e.code === 'KeyE') this.taps |= BTN.EAT;
+      if (e.code === 'KeyR' && !this.mending) this.taps |= BTN.LOAD;
+      const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
+      if (n >= 0) this.item = n;
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
     addEventListener('mousedown', (e) => {
@@ -42,6 +52,13 @@ export class Controls {
       this.taps |= BTN.FIRE;
     });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.firing = false; });
+    addEventListener('wheel', (e) => {
+      if (!this.active || !(document.pointerLockElement || this.free) || Math.abs(e.deltaY) < 4) return;
+      // One notch is one weapon, and a trackpad's long glide is not twenty.
+      const now = performance.now(), fresh = now - this.rolled > 130;
+      this.rolled = now;
+      if (fresh) this.item = (this.item + (e.deltaY > 0 ? 1 : 3)) % 4;
+    }, { passive: true });
     addEventListener('blur', () => this.release());
     addEventListener('mousemove', (e) => {
       if (!this.active || !document.pointerLockElement) return;
@@ -69,7 +86,8 @@ export class Controls {
     const full = Math.PI * 2;
     i.yaw = ((this.yaw % full) + full) % full;
     i.pitch = this.pitch;
-    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND : 0) | (this.down.has('KeyE') ? BTN.EAT : 0) | (this.firing ? BTN.FIRE : 0) | this.taps : 0;
+    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND | (this.mending ? 0 : BTN.LOAD) : 0) | (this.down.has('KeyE') ? BTN.EAT : 0) | (this.firing ? BTN.FIRE : 0) | this.taps : 0;
     this.taps = 0;
+    i.item = this.item; i.aimYaw = this.aimYaw; i.aimPitch = this.aimPitch; i.seen = this.saw;
   };
 }

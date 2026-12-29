@@ -8,3 +8,4 @@ export * from './player.ts';
 export * from './combat.ts';
 export * from './bail.ts';
 export * from './loot.ts';
+export * from './weapons.ts';
