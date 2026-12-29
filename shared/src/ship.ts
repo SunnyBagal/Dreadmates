@@ -1,6 +1,6 @@
 import { clamp, lerp } from './constants.ts';
 
-export const STATION = { NONE: 0, HELM: 1, SAIL: 2, CAPSTAN: 3, CLIMB_PORT: 100, CLIMB_STARBOARD: 101, CLIMB_MAST: 102 } as const;
+export const STATION = { NONE: 0, HELM: 1, SAIL: 2, CAPSTAN: 3, /** One for each cannon, counting up. */ CANNON: 10, /** Knocked out for a few seconds. */ DOWN: 50, CLIMB_PORT: 100, CLIMB_STARBOARD: 101, CLIMB_MAST: 102 } as const;
 /** Where you stand to use something, and where the thing itself is. */
 export interface Station { id: number; name: string; x: number; y: number; z: number; prop: { x: number; z: number }; hint: string }
 export interface CannonSpot { x: number; z: number; side: 1 | -1 }
@@ -45,7 +45,7 @@ interface Plan {
   spawns: { x: number; z: number }[];
   /** Top speed, how fast it gathers and loses way, braking (m/s²), turning (rad/s) when stopped and under way, and how soon it answers the wheel. */
   handling: { top: number; gather: number; coast: number; brake: number; slow: number; fast: number; answer: number };
-  paint: { hull: number; band: number; inside: number; trim: number };
+  paint: { hull: number; band: number; inside: number; trim: number; cloth?: number };
 }
 export interface ShipDef extends Plan { stations: Station[]; cannons: CannonSpot[]; solids: Solid[]; ladders: Ladder[] }
 
@@ -129,6 +129,10 @@ function design(p: Plan): ShipDef {
   ];
   // Run out: the carriage sits against the ship's side, so the muzzle clears the port.
   const cannons = p.cannonZ.flatMap((z) => ([1, -1] as const).map((side): CannonSpot => ({ x: side * (hullHalfWidth(p, z) - 0.24 - 0.62 * fit), z, side })));
+  cannons.forEach((c, i) => stations.push({
+    id: STATION.CANNON + i, name: 'Man the cannon', x: c.x - c.side * (0.62 * fit + 0.42), y: deck, z: c.z, prop: { x: c.x - c.side * 0.3, z: c.z },
+    hint: 'Mouse  aim     Click  fire',
+  }));
   const solids: Solid[] = [
     { x0: -9, x1: 9, z0: p.stern - 1, z1: p.quarterZ, top0: quarterdeck, top1: quarterdeck, bot: quarterdeck },
     ...p.stairs.x.map(([x0, x1]): Solid => ({ x0, x1, z0: p.stairs.z0, z1: p.stairs.z1, top0: quarterdeck, top1: deck, bot: deck })),
@@ -200,6 +204,13 @@ export const BRIG = design({
   spawns: [{ x: 0.9, z: -1.6 }, { x: -0.9, z: -1.6 }, { x: 1.6, z: 0.7 }, { x: -1.5, z: 0.6 }],
   handling: { top: 11, gather: 0.3, coast: 0.15, brake: 2.3, slow: 0.1, fast: 0.36, answer: 1.4 },
   paint: { hull: 0xa9693a, band: 0x1f6f73, inside: 0x9a3a2c, trim: 0xe0a43a },
+});
+
+/** The enemy: the Cutter's hull in black and blood red. Nobody sails her but the server. */
+export const RAIDER = design({
+  ...CUTTER, name: 'Raider', level: 9, clutter: CUTTER.clutter.filter((c) => c.deck > 0),
+  handling: { ...CUTTER.handling, top: 10.5, fast: 0.44 },
+  paint: { hull: 0x3d3230, band: 0x8f1f1c, inside: 0x4a3a34, trim: 0x2a2220, cloth: 0x6d2a2c },
 });
 
 export const SHIPS: ShipDef[] = [CUTTER, BRIG];

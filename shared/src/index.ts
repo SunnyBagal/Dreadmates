@@ -3,3 +3,4 @@ export * from './waves.ts';
 export * from './ship.ts';
 export * from './sailing.ts';
 export * from './player.ts';
+export * from './combat.ts';

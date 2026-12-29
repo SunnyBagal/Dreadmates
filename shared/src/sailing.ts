@@ -47,7 +47,7 @@ export function stepShip(def: ShipDef, s: ShipState & { turn: number }, t: numbe
   // The wind helps or hinders, but never leaves you stuck: a well set sail is worth about a third more.
   const pull = s.sail * (0.72 + 0.36 * sailEfficiency(s.heading, s.trim, t) * windStrength(storm));
   const share = s.pace >= 0 ? lerp(CRUISE * s.sail, Math.max(BARE, pull), s.pace) : -ASTERN * -s.pace;
-  const target = down ? 0 : hd.top * share * (1 - s.flood * 0.5);
+  const target = down ? 0 : hd.top * share * (1 - Math.min(1, s.flood) * 0.5);
   if (!down && s.pace < 0 && s.speed > 0) s.speed = Math.max(0, s.speed + s.pace * hd.brake * dt);
   else s.speed += (target - s.speed) * (1 - Math.exp(-(down ? 1.1 : Math.abs(target) > Math.abs(s.speed) ? hd.gather : hd.coast) * dt));
 
@@ -93,10 +93,12 @@ export function shipPose(d: ShipDef, s: { x: number; z: number; heading: number;
   out.x = s.x;
   out.z = s.z;
   out.heading = s.heading;
-  out.y = sum / 15 - s.flood * (d.deck - 0.3);
+  // She settles as the hold fills. Past that she is going down, bow first.
+  const sink = Math.max(0, s.flood - 1);
+  out.y = sum / 15 - Math.min(1, s.flood) * (d.deck - 0.3) - sink * sink * 18;
   // Bow lifts a touch with speed; the ship leans out of a turn.
-  out.pitch = -Math.atan(mz / zz) * 0.85 - clamp(s.speed / d.handling.top, 0, 1) * 0.012;
-  out.roll = Math.atan(mx / xx) * 0.55 + turn * s.speed * 0.02;
+  out.pitch = -Math.atan(mz / zz) * 0.85 - clamp(s.speed / d.handling.top, 0, 1) * 0.012 + sink * 0.6;
+  out.roll = Math.atan(mx / xx) * 0.55 + turn * s.speed * 0.02 + sink * 0.3;
   return out;
 }
 

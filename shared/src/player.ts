@@ -1,6 +1,7 @@
 import { BTN, FRAME, GRAVITY, approach, clamp } from './constants.ts';
 import { STATION, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth, mastLadder, overOpening, railTop, solidTop, stationById, type Ladder, type ShipDef, type Station } from './ship.ts';
 import { ROCKS } from './sailing.ts';
+import { liftOf, traverseOf } from './combat.ts';
 
 export interface PlayerState {
   frame: number;
@@ -10,7 +11,7 @@ export interface PlayerState {
   grounded: boolean;
   /** Station in use, or one of the CLIMB values. */
   station: number;
-  /** What the hands are doing at a station: wheel angle and throttle, sail amount and trim, or anchor. */
+  /** What the hands are doing at a station: wheel angle and throttle, sail amount and trim, anchor, or a gun's aim. */
   ctl: number; ctl2: number;
   /** Buttons held last step, to spot a fresh press. */
   held: number;
@@ -39,6 +40,7 @@ export function stepPlayer(d: ShipDef, p: PlayerState, i: PlayerInput, dt: numbe
   p.yaw = i.yaw;
   p.pitch = i.pitch;
   if (p.frame === FRAME.WATER) return stepSwimmer(p, i, pressed, dt);
+  if (p.station === STATION.DOWN) return stepDeck(d, p, { ...i, mx: 0, mz: 0, buttons: 0 }, dt);
   if (p.station === STATION.CLIMB_MAST) {
     if (pressed & (BTN.USE | BTN.JUMP)) p.station = STATION.NONE;
     else return stepMast(d, p, i, dt);
@@ -66,6 +68,9 @@ function stepStation(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number): vo
   else if (s.id === STATION.SAIL) {
     p.ctl = clamp(p.ctl + i.mz * SAIL_RATE * dt, 0, 1);
     p.ctl2 = clamp(p.ctl2 - i.mx * TRIM_RATE * dt, -1, 1);
+  } else if (d.cannons[s.id - STATION.CANNON]) {
+    p.ctl = traverseOf(d.cannons[s.id - STATION.CANNON], i.yaw);
+    p.ctl2 = liftOf(i.pitch);
   } else if (s.id === STATION.CAPSTAN) {
     p.ctl = clamp(p.ctl - (i.mz > 0 ? HAUL_RATE : i.mz < 0 ? -DROP_RATE : 0) * dt, 0, 1);
   }
