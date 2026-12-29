@@ -7,7 +7,7 @@ import { SHOP } from './shop.ts';
 import { hullHalfWidth, type Ladder, type ShipDef, type Station } from './ship.ts';
 
 /** Kinds of loot. All but fruit match LOAD, because they are carried in the arms. */
-export const LOOT = { NONE: 0, CHEST: LOAD.CHEST, FRUIT: 3, BARREL: LOAD.BARREL, POWDER: LOAD.POWDER, COFFER: LOAD.COFFER } as const;
+export const LOOT = { NONE: 0, CHEST: LOAD.CHEST, FRUIT: 3, BARREL: LOAD.BARREL, POWDER: LOAD.POWDER, COFFER: LOAD.COFFER, HOARD: LOAD.HOARD } as const;
 /** Room for a voyage's finds, a raider's cargo and whatever is already aboard. */
 export const LOOT_SLOTS = 24;
 export interface Loot extends Vec3 {
@@ -43,19 +43,22 @@ export const KEG = { r: 0.45, afloat: 0.75, fire: 1, fuse: 1.8, reach: 6, harm: 
 
 /** What the trader gives. Each map leads to a richer chest than the last. */
 export const chestValue = (voyage: number): number => 250 + voyage * 50;
+/** What lies on the black island is worth this many of them. */
+export const HOARD_WORTH = 4;
 export interface Deal { gold: number; food: number }
 export function offer(kind: number, voyage: number, forFood: boolean): Deal {
   if (kind === LOOT.CHEST) return forFood ? { gold: chestValue(voyage) - 100, food: 6 } : { gold: chestValue(voyage), food: 0 };
+  if (kind === LOOT.HOARD) return forFood ? { gold: chestValue(voyage) * HOARD_WORTH - 100, food: 6 } : { gold: chestValue(voyage) * HOARD_WORTH, food: 0 };
   const gold = kind === LOOT.BARREL ? 70 : kind === LOOT.COFFER ? 130 + voyage * 20 : kind === LOOT.POWDER ? 220 : 0;
   return forFood && gold ? { gold: gold - 70, food: 4 } : { gold, food: 0 };
 }
 
 /**
  * What the trader will send his lads to fetch when you ask: goods lying aboard a ship at his pier, or about his island.
- * The great chest is the exception. He wants to see that on the counter.
+ * The great chest and the hoard are the exceptions. He wants to see those on the counter.
  */
 export function fetchable(a: Loot, pose: Pose): boolean {
-  if (a.by || a.deep || a.kind === LOOT.CHEST || !offer(a.kind, 0, false).gold) return false;
+  if (a.by || a.deep || a.kind === LOOT.CHEST || a.kind === LOOT.HOARD || !offer(a.kind, 0, false).gold) return false;
   if (a.frame === FRAME.SHIP) return Math.hypot(pose.x - TRADER.quay.x, pose.z - TRADER.quay.z) < MOORED;
   return a.frame === FRAME.LAND && Math.hypot(a.x - TRADER.x, a.z - TRADER.z) < TRADER.r * 1.3;
 }
@@ -146,7 +149,7 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
   // With more still buried, you dig, unless you turn to face something that is already out.
   if (dig >= 0 && (digging || out.item < 0 || straight < Math.max(0.8, hole))) { out.act = 'dig'; out.item = dig; return out; }
   // Empty-handed at the counter: everything else he can have fetched. A chest at your feet still comes first.
-  if (p.frame === FRAME.LAND && atTrader(wx, wz) && !(out.item >= 0 && loot[out.item].kind === LOOT.CHEST)) for (let i = 0; i < loot.length; i++) if (fetchable(loot[i], pose)) { out.act = 'sellall'; out.item = -1; return out; }
+  if (p.frame === FRAME.LAND && atTrader(wx, wz) && !(out.item >= 0 && (loot[out.item].kind === LOOT.CHEST || loot[out.item].kind === LOOT.HOARD))) for (let i = 0; i < loot.length; i++) if (fetchable(loot[i], pose)) { out.act = 'sellall'; out.item = -1; return out; }
   if (out.item >= 0) { out.act = 'lift'; return out; }
   if (aboard) {
     if (!p.grounded) return out;

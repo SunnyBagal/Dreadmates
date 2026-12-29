@@ -6,11 +6,14 @@ import { Heap, type Kit } from './kit.ts';
 import { bakeLamps } from './bake.ts';
 import { shoreLamps, type Lamp } from './lamps.ts';
 import { lantern } from './shipmesh.ts';
+import { LairSmoke, SEAM, embers, lairPiece } from './lair.ts';
 import { Shop } from './shop.ts';
 import { lattice, woodTextures } from './textures.ts';
 import { submerge } from './water.ts';
 
 const DRY = 0xf4d79a, DAMP = 0xb98f5c, PALE = 0xffe9b8, GRASS = [0x74a83e, 0x4f8a36, 0x97b04c], EARTH = 0xa9774c, WEED = 0x4f7a5a;
+/** The same places on a bleak island: black sand, ash and scorched earth. */
+const BLACK = { dry: 0x5a4f55, pale: 0x857a7c, damp: 0x2b252b, grass: [0x4b4440, 0x3a3335, 0x5b5348], earth: 0x2f282e, weed: 0x2c3a3c };
 /** Corners round an island, and rows from its middle to the waterline and on down under the sea. */
 const SEG = 160, LAND = 36, SEA = 14;
 /** Beyond this the ground is drawn with a quarter of the triangles, and the small things not at all. */
@@ -18,14 +21,23 @@ const FAR = 230;
 
 const paint = (c: THREE.Color, r: number, g: number, b: number, k: number, out: number[]): void => { out[0] = lerp(r, c.r, k); out[1] = lerp(g, c.g, k); out[2] = lerp(b, c.b, k); };
 
-/** The three islands: ground made from the very heights you walk on, a wooden pier, and props from the Kenney kit. */
+/** The burning cracks of the black island light the ground at their feet. They are no lanterns: nothing shows of them from afar. */
+const fires = (i: Island): Lamp[] => i.props.filter((o) => o.kind === 'spire').map((o) => {
+  const x = i.x + o.x + Math.sin(o.yaw) * SEAM.z * o.size, z = i.z + o.z + Math.cos(o.yaw) * SEAM.z * o.size;
+  return { x, y: groundHeight(i.x + o.x, i.z + o.z) + SEAM.y * o.size, z, size: 0.75 };
+});
+
+/** The islands: ground made from the very heights you walk on, a wooden pier, and props from the Kenney kit. */
 export class Islands {
   readonly group = new THREE.Group();
   private parts: { isle: Island; ground: THREE.Mesh; near: THREE.BufferGeometry; far: THREE.BufferGeometry; props: THREE.Mesh; small: THREE.Mesh; pier?: THREE.Mesh }[] = [];
 
+  private smoke: LairSmoke;
   private shop: Shop;
 
   constructor(env: Env, kit: Kit) {
+    this.smoke = new LairSmoke(env);
+    this.group.add(this.smoke.group);
     const ground = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), env, {
       key: 'isle', lamp: true,
       color: /* glsl */ `
@@ -43,11 +55,11 @@ export class Islands {
     });
     const wood = submerge(new THREE.MeshStandardMaterial({ ...woodTextures(), vertexColors: true, roughness: 0.85, normalScale: new THREE.Vector2(0.7, 0.7) }), env, { key: '', lamp: true });
     for (const isle of ISLANDS) {
-      const lamps = shoreLamps(isle), lit = (g: THREE.BufferGeometry) => (lamps.length ? bakeLamps(g, lamps) : g), [near, far] = this.ground(isle);
+      const lamps = isle.bleak ? fires(isle) : shoreLamps(isle), lit = (g: THREE.BufferGeometry) => (lamps.length ? bakeLamps(g, lamps) : g), [near, far] = this.ground(isle);
       if (lamps.length) far.setAttribute('lamp', lit(near).getAttribute('lamp'));
       const g = this.add(near, ground, false), big = new Heap(), little = new Heap();
       this.props(isle, kit, big, little);
-      const p = this.add(lit(big.build()), props, true), s = this.add(lit(little.build()), props, false);
+      const p = this.add(isle.bleak ? embers(lit(big.build())) : lit(big.build()), props, true), s = this.add(lit(little.build()), props, false);
       this.parts.push({ isle, ground: g, near, far, props: p, small: s, pier: isle.pier ? this.add(lit(pier(isle, lamps)), wood, true) : undefined });
     }
     this.shop = new Shop(env, wood, props, kit);
@@ -62,24 +74,25 @@ export class Islands {
   }
 
   private ground(isle: Island): [THREE.BufferGeometry, THREE.BufferGeometry] {
-    const rows = LAND + SEA, pos: number[] = [], col: number[] = [], c = new THREE.Color(), d = new THREE.Color(), n1 = lattice(16, 60 + isle.id), n2 = lattice(32, 70 + isle.id);
+    const B = isle.bleak, rows = LAND + SEA, pos: number[] = [], col: number[] = [], c = new THREE.Color(), d = new THREE.Color(), n1 = lattice(16, 60 + isle.id), n2 = lattice(32, 70 + isle.id);
     for (let j = 0; j <= rows; j++) for (let i = 0; i < SEG; i++) {
       const g = (i / SEG) * Math.PI * 2, dx = Math.sin(g), dz = Math.cos(g), edge = inland(isle, isle.x + dx, isle.z + dz) + 1;
       const out = j <= LAND ? edge * Math.pow(j / LAND, 0.85) : edge + 1.4 * (j - LAND) + 0.16 * (j - LAND) ** 2;
       const x = isle.x + dx * out, z = isle.z + dz * out, y = groundHeight(x, z), s = edge - out;
       pos.push(x, y, z);
       const a = n1(x * 0.16 + 40, z * 0.16 + 40), b = n2(x * 0.5 + 90, z * 0.5 + 90), slope = Math.hypot(groundHeight(x + 0.6, z) - groundHeight(x - 0.6, z), groundHeight(x, z + 0.6) - groundHeight(x, z - 0.6)) / 1.2;
-      c.setHex(DRY).lerp(d.setHex(PALE), a * 0.6);
+      c.setHex(B ? BLACK.dry : DRY).lerp(d.setHex(B ? BLACK.pale : PALE), a * 0.6);
       // Green inland, thinning to sand at the edges and on levelled ground.
       let green = smoothstep(9, 14, s + (a - 0.5) * 9);
       for (const f of isle.flats) green *= smoothstep(f.r * 0.7, f.r + 3, Math.hypot(x - isle.x - f.x, z - isle.z - f.z) + (b - 0.5) * 2);
       // A trodden path up from the landing.
       if ((x - isle.x) * isle.side > 0) green *= smoothstep(1.2, 3, Math.abs(z - isle.z + Math.sin(x * 0.3) * 0.8) + (b - 0.5));
-      d.setHex(GRASS[a > 0.55 ? 0 : 1]).lerp(new THREE.Color(GRASS[2]), b * 0.5);
+      const grass = B ? BLACK.grass : GRASS;
+      d.setHex(grass[a > 0.55 ? 0 : 1]).lerp(new THREE.Color(grass[2]), b * 0.5);
       c.lerp(d, green);
-      c.lerp(d.setHex(EARTH), smoothstep(0.55, 0.85, slope) * 0.8);
-      c.lerp(d.setHex(DAMP), 1 - smoothstep(-0.2, 1.6, s + (b - 0.5) * 0.8));
-      c.lerp(d.setHex(WEED), smoothstep(-7, -14, s) * 0.7);
+      c.lerp(d.setHex(B ? BLACK.earth : EARTH), smoothstep(0.55, 0.85, slope) * 0.8);
+      c.lerp(d.setHex(B ? BLACK.damp : DAMP), 1 - smoothstep(-0.2, 1.6, s + (b - 0.5) * 0.8));
+      c.lerp(d.setHex(B ? BLACK.weed : WEED), smoothstep(-7, -14, s) * 0.7);
       // Lie in the shade of the palms.
       let shade = 1;
       for (const o of isle.props) if (o.kind.startsWith('palm')) shade = Math.min(shade, 0.72 + 0.28 * smoothstep(0, 2.6 * o.size, Math.hypot(x - isle.x - o.x, z - isle.z - o.z)));
@@ -110,10 +123,12 @@ export class Islands {
   private props(isle: Island, kit: Kit, big: Heap, little: Heap): void {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), at = new THREE.Vector3(), size = new THREE.Vector3(), r = rng(isle.id + 400);
     const LEAF = new THREE.Color(0x4f8f2f), TIMBER = new THREE.Color(0x8c6a48), TRUNK = new THREE.Color(0x967a5a), STONE = new THREE.Color(0xa07a62), FOAM = new THREE.Color(0xfff2d6), RED = new THREE.Color(0xb5362a), STRAW = new THREE.Color(0xdcae5a);
+    if (isle.bleak) { STONE.setHex(0x3f3841); TIMBER.setHex(0x54443c); FOAM.setHex(0x8d8480); }
     /** The kit is brighter and cooler than our world, so its paint is warmed towards ours. */
     const warm = (kind: string, lift: number) => (cr: number, cg: number, cb: number, y: number, out: number[]) => {
       const shade = lift * (0.78 + 0.22 * clamp(y / 1.5, 0, 1));
-      if (kind.startsWith('rocks')) paint(STONE, cr, cg, cb, 0.75, out);
+      if (lairPiece(kind)) { out[0] = cr; out[1] = cg; out[2] = cb; }
+      else if (kind.startsWith('rocks')) paint(STONE, cr, cg, cb, isle.bleak ? 0.9 : 0.75, out);
       else if (cg > cr * 1.4) paint(LEAF, cr, cg, cb, 0.7, out);
       else if (kind.startsWith('flag-high') && cb > cr * 0.85) paint(RED, cr, cg, cb, 0.9, out);
       else if (kind === 'structure-roof' && y > 2.1) paint(STRAW, cr, cg, cb, 0.6, out);
@@ -123,7 +138,7 @@ export class Islands {
       for (let k = 0; k < 3; k++) out[k] *= shade;
     };
     const put = (h: Heap, kind: string, x: number, y: number, z: number, yaw: number, s: number, tilt = 0): void => {
-      const piece = kit.get(kind);
+      const piece = lairPiece(kind) ?? kit.get(kind);
       if (!piece) return;
       const palm = kind.startsWith('palm'), grass = kind.startsWith('grass');
       m.compose(at.set(x, y, z), q.setFromEuler(e.set(tilt, yaw, tilt * 0.6)), size.setScalar(s));
@@ -139,7 +154,8 @@ export class Islands {
     for (let i = 0; i < 260; i++) {
       const g = r() * 6.283, far = isle.r * Math.sqrt(r()) * 0.97, x = isle.x + Math.sin(g) * far, z = isle.z + Math.cos(g) * far, s = inland(isle, x, z), bare = isle.flats.some((f) => Math.hypot(x - isle.x - f.x, z - isle.z - f.z) < f.r + 0.6) || (Math.abs(z - isle.z) < 2.6 && (x - isle.x) * isle.side > 0);
       if (bare || s < 1.5 || BASKETS.some((b) => Math.hypot(b.x - x, b.z - z) < 1.2)) continue;
-      if (s > 9) put(little, r() < 0.4 ? 'grass-plant' : 'grass', x, groundHeight(x, z) - 0.04, z, r() * 6.28, 0.9 + r() * 1.1);
+      if (s > 9 && isle.bleak) { if (r() < 0.25) put(little, 'rocks-sand-c', x, groundHeight(x, z) - 0.12, z, r() * 6.28, 0.14 + r() * 0.3); }
+      else if (s > 9) put(little, r() < 0.4 ? 'grass-plant' : 'grass', x, groundHeight(x, z) - 0.04, z, r() * 6.28, 0.9 + r() * 1.1);
       else if (r() < 0.12) put(little, 'rocks-sand-c', x, groundHeight(x, z) - 0.12, z, r() * 6.28, 0.12 + r() * 0.16);
     }
   }
@@ -154,6 +170,7 @@ export class Islands {
 
   /** Far islands lose their small things and most of their triangles; only a near one casts shadows. */
   update(eye: THREE.Vector3, sight: number): void {
+    this.smoke.update(eye, sight);
     this.shop.update(eye, sight);
     for (const p of this.parts) {
       // Lost in the haze or the dark: only its lamps still show, and those are not ours to draw.
@@ -167,7 +184,7 @@ export class Islands {
     }
   }
   /** Everything at once, for drawing each material before play. */
-  all(): void { this.shop.all(); for (const p of this.parts) { p.small.visible = p.ground.visible = p.props.visible = p.props.castShadow = true; if (p.pier) p.pier.visible = true; } }
+  all(): void { this.shop.all(); this.smoke.group.traverse((o) => { o.visible = true; }); for (const p of this.parts) { p.small.visible = p.ground.visible = p.props.visible = p.props.castShadow = true; if (p.pier) p.pier.visible = true; } }
 }
 
 /** Planks on posts, with rope between the bollards. Made from the same boxes you stand on. */

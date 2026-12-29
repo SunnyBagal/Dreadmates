@@ -4,6 +4,7 @@ import { LOOT } from '@dreadmates/shared';
 const GOODS: Record<number, { the: string; lift: string; afloat: string; some: string }> = {
   [LOOT.CHEST]: { the: 'the chest', lift: 'Lift the chest', afloat: 'chest', some: 'The treasure chest' },
   [LOOT.COFFER]: { the: 'the small chest', lift: 'Lift the small chest', afloat: 'small chest', some: 'A small chest' },
+  [LOOT.HOARD]: { the: 'the hoard', lift: 'Lift the hoard', afloat: 'hoard', some: 'The hoard of Widowmaw' },
   [LOOT.BARREL]: { the: 'the barrel', lift: 'Pick up the barrel', afloat: 'barrel', some: 'A barrel of goods' },
   [LOOT.POWDER]: { the: 'the powder keg', lift: 'Pick up the powder keg, gently', afloat: 'powder keg', some: 'A keg of gunpowder' },
   [LOOT.FRUIT]: { the: 'the fruit', lift: 'Take the fruit', afloat: 'fruit', some: 'Fruit' },

@@ -8,6 +8,7 @@ import { GunView } from './aim.ts';
 import { Audio } from './audio.ts';
 import { Controls } from './controls.ts';
 import { Fight } from './fight.ts';
+import { GuardsView } from './guards.ts';
 import { Hud } from './hud.ts';
 import { Net } from './net.ts';
 import { Pace } from './pace.ts';
@@ -64,6 +65,8 @@ const trader = new CrewMesh(7, env, env.u.uLamplight);
 trader.group.position.set(TRADER_AT.x, landFloor(TRADER_AT.x, TRADER_AT.z, 9, 9), TRADER_AT.z);
 trader.group.rotation.y = TRADER_AT.yaw;
 scene.add(trader.group);
+const guards = new GuardsView(env);
+scene.add(guards.group);
 const audio = new Audio(), controls = new Controls();
 const bo = new CrewMesh(6, env), gunView = new GunView();
 /** Built once we know which ship this crew sails. */
@@ -158,6 +161,7 @@ function frame(now: number): void {
   drawCrew(t, dt);
   fight.update(net, controls, sea, pose, ship, qShip, camera.position, mode === 'playing', dt);
   drawBo(t, dt);
+  guards.update(t, camera.position, env.sight, fight, audio, dt);
   drawVoyage(t, dt);
   controls.seen();
   drawRig(t, storm, dt);
@@ -641,13 +645,14 @@ async function start(): Promise<void> {
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
   await kitReady;
   net = joined;
+  guards.join(joined);
 
   // Draw every material and effect once before play, so nothing compiles mid-voyage.
   for (const c of crew) { c.group.visible = c.mesh.visible = true; c.soak(c === crew[0]); }
   spray.group.children.forEach((c) => { c.visible = true; });
-  islands.all(); rocks.all(); loot.all(); tools.all(); weapons.view.all();
+  islands.all(); rocks.all(); loot.all(); tools.all(); weapons.view.all(); guards.all();
   // The enemy and the islands too, wherever the camera points, so they never hitch the game when they come into view.
-  const cull = (on: boolean) => [fight.ship.group, islands.group, rocks.group, trader.group, ...crew.map((c) => c.group)].forEach((g) => g.traverse((o) => { if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) o.frustumCulled = on; }));
+  const cull = (on: boolean) => [fight.ship.group, islands.group, rocks.group, guards.group, trader.group, ...crew.map((c) => c.group)].forEach((g) => g.traverse((o) => { if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) o.frustumCulled = on; }));
   cull(false);
   env.follow(shipAt);
   await renderer.compileAsync(scene, camera);
@@ -673,8 +678,8 @@ if (testing) {
   Object.assign(window, {
     __dm: {
       ready: () => !!net && !board.disabled,
-      net: () => net, draw: () => renderer.render(scene, camera), parts: () => ({ sky, ocean: ocean.mesh, ship: ship.group, enemy: fight.ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group }), env, pace: () => ({ sharp: pace.sharp, shadows: pace.shadows }), def: () => def, stats, controls, renderer, fight: () => fight, weapons: () => weapons, hud, sea, pose, memory, handy: () => reachable,
-      invite: inviteLink, crew,
+      net: () => net, draw: () => renderer.render(scene, camera), parts: () => ({ sky, ocean: ocean.mesh, ship: ship.group, enemy: fight.ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group, guards: guards.group }), env, pace: () => ({ sharp: pace.sharp, shadows: pace.shadows }), def: () => def, stats, controls, renderer, fight: () => fight, weapons: () => weapons, hud, sea, pose, memory, handy: () => reachable,
+      invite: inviteLink, crew, guards,
       loadMs: () => loadMs,
       board: () => setMode('playing'), pause: () => setMode('paused'),
       thirdPerson: (on: boolean) => { first = !on; },

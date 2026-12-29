@@ -1,11 +1,12 @@
 import { Room, type Client } from '@colyseus/core';
 import {
-  hopAshore,  BAIL, BTN, CUTTER, HELM_SAIL, HOME, HP, LEAK, LOAD, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
+  hopAshore,  BAIL, BTN, CUTTER, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LEAK, LOAD, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, worldToShip, wrapAngle,
   RAIDER, freshArms, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { Arsenal } from './arsenal.ts';
 import { Battle, FOE, freshShip, type Sim } from './battle.ts';
+import { Guards } from './guards.ts';
 import { Haul } from './haul.ts';
 import { Mate } from './mate.ts';
 import { Helmsman, MATE, berthNear, warp } from './pilot.ts';
@@ -36,6 +37,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private sim: Sim = freshShip();
   private battle!: Battle;
   private haul!: Haul;
+  private guards!: Guards;
   /** Everything a blade, a ball or a blast can hurt. */
   readonly targets: Targets[] = [];
   private arsenal!: Arsenal;
@@ -87,6 +89,10 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.raiders = new Raiders(this.state, this.ship, (type, m) => this.tell(type, m), (p, by) => this.hurt(p, by));
     this.targets.push(this.raiders);
     this.battle.targets = this.targets;
+    this.guards = new Guards(this.state, (p, by) => this.hurt(p as PlayerSchema, by), (type, m) => this.tell(type, m));
+    this.targets.push(this.guards);
+    this.state.lair = false;
+    this.layHoard();
     this.arsenal = new Arsenal(this.ship, RAIDER, this.targets, (type, m) => this.tell(type, m));
     this.state.bound = 0;
     // The voyage begins alongside the pier at home.
@@ -161,6 +167,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (m.bucket !== undefined) p.load = m.bucket === 2 ? LOAD.BUCKET_FULL : m.bucket === 1 ? LOAD.BUCKET : LOAD.NONE;
     if (Array.isArray(m.afloat)) this.haul.float(Number(m.afloat[0]), Number(m.afloat[1]), Number(m.afloat[2]));
     if (Array.isArray(m.land)) { p.station = STATION.NONE; p.frame = FRAME.LAND; p.x = Number(m.land[0]); p.z = Number(m.land[1]); p.y = landFloor(p.x, p.z, 9, 9); p.vx = p.vy = p.vz = 0; p.grounded = true; }
+    if (m.guards === 'wake') this.guards.rouse();
+    if (m.guards === 'sleep') this.guards.revive();
     if (m.food !== undefined) this.state.food = finite(m.food, 0, 9, 3);
     if (m.next !== undefined) { this.raids = true; this.battle.next = finite(m.next, 0, 1e6, 0); }
     if (m.breach) for (let i = 0; i < finite(m.breach, 0, 8, 1); i++) this.battle.breach(i % 2 ? -1 : 1, -3 + i * 1.4);
@@ -224,12 +232,22 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.powder.step(dt);
     // Half-finished repairs work loose once nobody is at them.
     for (const h of st.holes) if (h.open && h.mend > 0) h.mend = Math.max(0, h.mend - dt * 0.25);
+    this.watch(dt);
     this.recover(dt);
     if (this.sim.flood >= 1) this.goDown();
     this.syncShip();
     for (const p of st.players.values()) { this.changeFrame(p, dt); if (p.frame !== FRAME.SHIP && isBucket(p.load)) p.load = LOAD.NONE; }
   }
 
+  /** The black island: what guards it, and whether its hoard still lies there. */
+  private watch(dt: number): void {
+    const s = this.sim;
+    if (!this.state.lair && Math.hypot(s.x - LAIR.x, s.z - LAIR.z) < LAIR.r + 75) { this.state.lair = true; this.tell('news', 'lair-found'); }
+    let there = false, any = false;
+    for (const a of this.state.loot) if (a.kind === LOOT.HOARD) { any = true; if (!a.by && a.frame === FRAME.LAND && Math.hypot(a.x - HOARD_AT.x, a.z - HOARD_AT.z) < 1) there = true; }
+    this.guards.step(dt, there, any, this.layHoard);
+  }
+  private layHoard = (): boolean => this.haul.lodge(LOOT.HOARD, HOARD_AT.x, HOARD_AT.z, HOARD_AT.yaw) >= 0;
   /** News carries its moment, so it is never told before what it is about can be seen. */
   private tell(type: string, m: unknown): void {
     if (m === 'foe-sighted') this.raiders.muster();
@@ -259,13 +277,14 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     hp[s] = Math.max(0, hp[s] - by);
     if (hp[s] > 0) return;
     this.downed[s] = HP.down;
-    if (p.frame === FRAME.SHIP) { p.station = STATION.DOWN; p.vx = p.vz = 0; }
+    // Whatever they carried stays where they fell, and they wake on the ship.
+    if (p.frame !== FRAME.WATER) { p.station = STATION.DOWN; if (p.frame === FRAME.SHIP) p.vx = p.vz = 0; }
   }
   /** Knocked out for a few seconds, then back on deck and fit to fight. */
   private recover(dt: number): void {
     for (const p of this.state.players.values()) {
       if (this.state.hp[p.slot] > 0) continue;
-      if (p.frame === FRAME.SHIP) p.station = STATION.DOWN;
+      if (p.frame !== FRAME.WATER) p.station = STATION.DOWN;
       if ((this.downed[p.slot] -= dt) > 0) continue;
       this.state.hp[p.slot] = HP.full;
       this.placeOnDeck(p);

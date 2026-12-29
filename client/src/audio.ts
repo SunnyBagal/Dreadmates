@@ -98,6 +98,21 @@ export class Audio {
     for (let i = 0; i < (rich ? 22 : 8); i++) { const f = 2600 + Math.random() * 2600; this.tone(0.055, f, f * 0.98, 0.16 + Math.random() * 0.2, i * 0.05 + Math.random() * 0.04); }
     if (rich) [392, 494, 587, 784].forEach((f, i) => { this.tone(0.16, f, f, 0.5, 0.1 + i * 0.13, 'triangle'); this.tone(0.07, f * 2, f * 2, 0.35, 0.1 + i * 0.13); });
   }
+  // The black island. Each sound comes before the blow it warns of.
+  /** Shell on bone, quick and dry. */
+  chitter(far: number, loud: number): void {
+    const v = this.near(far, 12) * loud; if (v < 0.02) return;
+    for (let i = 0; i < 9; i++) this.hiss(0.34 * v, 3300 + Math.random() * 1700, 1500, 0.035, i * (0.035 + Math.random() * 0.03), 'bandpass');
+    this.tone(0.13 * v, 310, 190, 0.34, 0, 'sawtooth');
+  }
+  /** Two claws meeting. */
+  clack(far: number): void { const v = this.near(far, 14); if (v < 0.02) return; this.tone(0.5 * v, 420, 160, 0.07, 0, 'triangle'); this.hiss(0.6 * v, 4200, 1200, 0.07, 0, 'bandpass'); }
+  /** A cracked ship's bell, slow and low. */
+  toll(far: number, loud: number): void { const v = this.near(far, 45) * loud; if (v < 0.01) return; for (const [f, g, s] of [[196, 0.42, 3.2], [233, 0.2, 2.6], [392, 0.18, 1.9], [571, 0.12, 1.2], [1090, 0.06, 0.5]]) this.tone(g * v, f, f * 0.985, s); this.hiss(0.2 * v, 3000, 900, 0.05); }
+  /** Timbers under strain. */
+  groan(far: number, loud: number): void { const v = this.near(far, 20) * loud; if (v < 0.02) return; this.tone(0.3 * v, 62, 108, 0.75, 0, 'sawtooth'); this.tone(0.2 * v, 91, 57, 0.9, 0.1, 'sawtooth'); this.hiss(0.3 * v, 700, 220, 0.8, 0, 'bandpass'); }
+  chain(far: number): void { const v = this.near(far, 18); if (v < 0.02) return; for (let i = 0; i < 14; i++) this.tone(0.07 * v, 1500 + Math.random() * 1300, 1200, 0.06, i * 0.075, 'triangle'); this.groan(far, 0.5); }
+  stomp(far: number, loud: number): void { const v = this.near(far, 18) * loud; if (v < 0.02) return; this.tone(0.8 * v, 92, 32, 0.3); this.hiss(0.45 * v, 900, 120, 0.28); }
   bell(times: number): void {
     if (!this.near(0, 1)) return;
     for (let i = 0; i < times; i++) { this.tone(0.2, 1320, 1300, 1.1, i * 0.32); this.tone(0.1, 3170, 3150, 0.5, i * 0.32); }

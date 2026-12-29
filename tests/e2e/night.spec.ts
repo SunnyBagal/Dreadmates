@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { hourAt } from '@dreadmates/shared';
+import { LOOT, hourAt } from '@dreadmates/shared';
 import { open, outToSea, send } from './helpers.ts';
 
 declare const window: any;
@@ -18,6 +18,10 @@ test('night falls for everyone at once, hides what is far, and shows it again by
   await expect.poll(() => drawn(a, 'enemy')).toBeGreaterThan(5);
   expect(await drawn(a, 'islands')).toBeGreaterThan(0);
   const sea = await drawn(a, 'ocean');
+  // A barrel adrift, well inside what the day shows and well outside what the night does.
+  const gulls = await drawn(a, 'loot'), ship = await a.evaluate(() => ({ x: window.__dm.pose.x, z: window.__dm.pose.z }));
+  await send(a, { afloat: [LOOT.BARREL, ship.x + 180, ship.z] });
+  await expect.poll(() => drawn(a, 'loot')).toBe(gulls + 1);
 
   await send(a, { hour: 23, foe: { far: 300, bearing: 0, heading: 0 } });
   for (const p of [a, b]) await expect.poll(() => dark(p)).toBe(1);
@@ -27,6 +31,7 @@ test('night falls for everyone at once, hides what is far, and shows it again by
   // She is out there, but nobody can see her, and nothing of her is drawn.
   await expect.poll(() => drawn(a, 'enemy')).toBe(0);
   expect(await drawn(a, 'islands')).toBe(0);
+  await expect.poll(() => drawn(a, 'loot')).toBe(0);
   // Only the two inner rings of sea: the rest lies beyond the dark.
   expect(sea).toBe(4);
   expect(await drawn(a, 'ocean')).toBe(2);

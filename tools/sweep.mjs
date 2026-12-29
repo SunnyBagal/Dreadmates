@@ -1,7 +1,8 @@
 // One view at many hours, and one rock from many distances, for catching anything that jumps.
 // node tools/sweep.mjs hours 19 19.5 20 ...   |   node tools/sweep.mjs rock 60 100 140 ...   Pictures go to .shots/sweep-*.png
 import { chromium } from '@playwright/test';
-const OUT = process.env.OUT ?? new URL('../.shots/', import.meta.url).pathname, URL_ = process.env.URL ?? 'http://localhost:5173', PORT = process.env.PORT ?? '2567';
+const OUT = process.env.OUT ?? new URL('../.shots/', import.meta.url).pathname, URL_ = process.env.URL, PORT = process.env.PORT;
+if (!URL_ || !PORT) { console.error('Say which game: URL=http://localhost:<client port> PORT=<server port>. 5173 and 2567 are the game people play on.'); process.exit(1); }
 const [what, ...list] = process.argv.slice(2), values = list.map(Number), LANES = 4;
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 await Promise.all(Array.from({ length: LANES }, async (_, lane) => {

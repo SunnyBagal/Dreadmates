@@ -2,14 +2,16 @@
 // three of them firing the cannons at a raider who fires back.
 // node tools/measure.mjs [seconds] [cpuSlowdown] [ship level] [place] [hour] [storm]
 // place: sea (the default) is that fight, out in the open. home, treasure and trader walk about ashore instead.
+// lair does too, with every guardian up and hunting.
 // hour: 0 to 24, 18 (the golden evening) unless told. 23 is deep night. storm: 0 to 1, 1 unless told.
 // Only believe it on a quiet machine: the load average is printed with the result. QUERY='&pace=0' holds full quality on a slow machine. PROFILE=1 adds where the script time goes.
 import { chromium } from '@playwright/test';
 import { loadavg } from 'node:os';
 import { ISLANDS, SHIPS, berthOf } from '../shared/src/index.ts';
 const seconds = Number(process.argv[2] ?? 25), slow = Number(process.argv[3] ?? 1), ship = Number(process.argv[4] ?? 1), place = process.argv[5] ?? 'sea', hour = Number(process.argv[6] ?? 18), storm = Number(process.argv[7] ?? 1);
-const URL_ = process.env.URL ?? 'http://localhost:4173', PORT = process.env.PORT ?? '2567';
+const URL_ = process.env.URL ?? 'http://localhost:4173', PORT = process.env.PORT;
 const quiet = loadavg()[0];
+if (!PORT) { console.error('Say which server: PORT=<port> node tools/measure.mjs. 2567 is the game people play on.'); process.exit(1); }
 const browser = await chromium.launch({ channel: 'chrome', headless: false, args: ['--window-size=1920,1200', '--window-position=0,0', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] });
 const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })).newPage();
 const faults = [];
@@ -35,11 +37,12 @@ for (let i = 0; i < 3; i++) {
   await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 60000 });
   await p.evaluate((n) => { const d = window.__dm; d.board(); d.renderer.render = () => {}; d.net().room.send('test', { station: 10 + n }); d.controls.pitch = 0.05; d.controls.yaw = n % 2 ? -1.57 : 1.57; window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }, i);
 }
-const isle = ISLANDS[['home', 'treasure', 'trader'].indexOf(place)];
-if (isle) await page.evaluate(([at, land, x, z]) => { const d = window.__dm; d.board(); d.net().room.send('test', { at, land }); window.seen = { fire: 0, hit: 0 };
+const isle = ISLANDS[['home', 'treasure', 'trader', 'lair'].indexOf(place)];
+if (isle) await page.evaluate(([at, land, x, z, lair]) => { const d = window.__dm; d.board(); d.net().room.send('test', { at, land }); window.seen = { fire: 0, hit: 0 };
   // Walk a ring round the middle, looking across the island.
   let g = 0; setInterval(() => { const s = d.self(); g = Math.atan2(s.x - x, s.z - z); d.controls.yaw = g + Math.PI / 2 + 0.5 + Math.sin(performance.now() / 2500) * 1.2; d.controls.pitch = -0.08; }, 30);
-  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); }, [Object.values(berthOf(isle, SHIPS[ship - 1].beam)).concat(0), [isle.x + isle.side * 25, isle.z], isle.x, isle.z]);
+  if (lair) setInterval(() => d.net().room.send('test', { guards: 'wake', land }), 4000);
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); }, [Object.values(berthOf(isle, SHIPS[ship - 1].beam)).concat(0), [isle.x + isle.side * 25, isle.z], isle.x, isle.z, place === 'lair']);
 else await page.evaluate(() => { const d = window.__dm, s = d.def(); d.board(); d.net().room.send('test', { at: [0, 0, 0], sail: 1, anchor: 0, speed: 9, wheel: 0.1, pace: 1, foe: { far: 38, bearing: 1.5, heading: 0 }, place: [1.2, s.quarterdeck, s.stern + 1] }); d.controls.yaw = 0.05; d.controls.pitch = -0.08;
   // Our own hands are busy too: each weapon in turn, used as fast as it goes.
   let n = 0; setInterval(() => { d.controls.item = 1 + (n >> 4) % 3; window.dispatchEvent(new MouseEvent(n++ % 2 ? 'mouseup' : 'mousedown', { button: 0 })); }, 250);

@@ -2,10 +2,11 @@
 // node tools/triangles.mjs [view ...]   URL, PORT and HOUR (0 to 24) come from the environment. FULL=1 lists every mesh.
 import { chromium } from '@playwright/test';
 import { ISLANDS, SHIPS, berthOf } from '../shared/src/index.ts';
-const URL_ = process.env.URL ?? 'http://localhost:5173', PORT = process.env.PORT ?? '2567', HOUR = process.env.HOUR;
+const URL_ = process.env.URL, PORT = process.env.PORT, HOUR = process.env.HOUR;
+if (!URL_ || !PORT) { console.error('Say which game: URL=http://localhost:<client port> PORT=<server port>. 5173 and 2567 are the game people play on.'); process.exit(1); }
 const isle = (i, back, up) => { const k = ISLANDS[i], b = berthOf(k, SHIPS[0].beam); return { at: [b.x, b.z, b.heading], from: { x: b.x + k.side * back, y: up, z: b.z + 14 }, to: { x: k.x, y: 3, z: k.z } }; };
 const VIEWS = {
-  berth: { at: isle(0, 0, 0).at }, home: isle(0, 34, 9), treasure: isle(1, 34, 9), trader: isle(2, 34, 9),
+  berth: { at: isle(0, 0, 0).at }, home: isle(0, 34, 9), treasure: isle(1, 34, 9), trader: isle(2, 34, 9), lair: isle(3, 60, 9),
   // From behind the island, looking back over it at the ship, the rocks and the open sea.
   homeback: { ...isle(0, 0, 0), from: { x: -105, y: 14, z: -418 }, to: { x: 0, y: 2, z: -390 } },
   sea: { at: [0, 0, 0] }, helm: { at: [0, 0, 0], third: true },

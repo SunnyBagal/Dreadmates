@@ -9,4 +9,5 @@ export * from './combat.ts';
 export * from './bail.ts';
 export * from './loot.ts';
 export * from './day.ts';
+export * from './guards.ts';
 export * from './weapons.ts';

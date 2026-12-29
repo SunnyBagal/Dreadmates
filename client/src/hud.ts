@@ -1,7 +1,7 @@
-import { BAIL, FOOD, FRAME, GUN, LOAD, LOOT, MORTAR, STATION, LEAK, TRADER_AT, atTrader, carry, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, offer, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
+import { BAIL, FOOD, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, TRADER_AT, atTrader, carry, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, offer, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import { goods } from './goods.ts';
-import { islandName, nextGoal, type Goal } from './goal.ts';
+import { islandLabel, nextGoal, type Goal } from './goal.ts';
 import type { Net } from './net.ts';
 import { C, S } from './timeline.ts';
 import { MAX_CREW } from '@dreadmates/shared';
@@ -124,7 +124,7 @@ export class Hud {
     let held = mine === STATION.HELM ? 'you have the wheel' : '';
     for (let i = 0; i < MAX_CREW; i++) { const at = S.crew + i * C.size; if (i !== net.slot && now[at + C.on] && now[at + C.station] === STATION.HELM) held = 'a mate has the wheel'; }
     if (held && net.mate === 5) held = now[S.bstation] >= STATION.CANNON ? 'at the guns' : 'running to the guns';
-    const text = held || ['waiting for orders', net.voyage.bound ? `bound for ${islandName(net.voyage.bound - 1)}` : `sailing ${pointName(now[S.heading])}`, 'bringing the guns to bear', 'stopping the ship', 'coming alongside'][net.mate];
+    const text = held || ['waiting for orders', net.voyage.bound ? `bound for ${islandLabel(net.voyage.bound - 1, net.voyage.lair)}` : `sailing ${pointName(now[S.heading])}`, 'bringing the guns to bear', 'stopping the ship', 'coming alongside'][net.mate];
     if (text !== this.bo) { this.bo = text; $('bo').textContent = text; }
   }
   private bo = '';
@@ -197,7 +197,7 @@ export class Hud {
     const now = net.timeline.now;
     if (!h.act && net.self.load === LOAD.BUCKET && now[S.flood] > 0.02) { this.say('', 'Fill the bucket below, in the hold'); return true; }
     if (net.self.load === LOAD.BUCKET_FULL && h.act !== 'throw') { this.say('', net.self.y > net.ship.deck - 0.6 ? 'Face the side of the ship to throw it over' : 'Take it up on deck and throw it over the side'); return true; }
-    const v = net.voyage, a = v.loot[h.item], load = net.self.load, thing = goods(load).the, sinks = load === LOOT.CHEST || load === LOOT.COFFER;
+    const v = net.voyage, a = v.loot[h.item], load = net.self.load, thing = goods(load).the, sinks = load === LOOT.CHEST || load === LOOT.COFFER || load === LOOT.HOARD;
     switch (h.act) {
       case 'bucket': this.say('F', 'Take the bucket'); return true;
       case 'fill': this.say('F', 'Fill the bucket'); return true;
@@ -234,6 +234,10 @@ export class Hud {
     this.started += dt;
     this.dial.update(view, now);
     this.voyage(net, view, me, now, ours);
+    const v = net.voyage;
+    // The black island is on no chart: it shows once the crew have been there, or while it is close.
+    const wide = Math.hypot(LAIR.x - me.x, LAIR.z - me.z), known = v.lair && wide > LAIR.r + 10;
+    this.monster(known || (wide < 260 && wide > LAIR.r + 10) ? `${v.lair ? LAIR.name : 'Unknown island'} ${Math.round(wide / 10) * 10} m` : '', LAIR.x, LAIR.z);
     if (now[S.foe] === 0) this.dial.mark('foe', view, undefined, '');
     else {
       const dx = now[S.fx] - eye.x, dz = now[S.fz] - eye.z, hurt = now[S.fflood];
@@ -302,7 +306,7 @@ export class Hud {
     // Looking at an island: Bo can take her there.
     const isle = islandInSight(me.x, me.z, view), moored = now[S.anchor] > 0.6 && isle !== undefined && Math.hypot(now[S.x] - isle.x, now[S.z] - isle.z) < isle.r + 32;
     if (open && p.y > d.deck - 0.6) this.say('', 'Water is coming in. Go down the hatch and patch the holes.');
-    else if (isle && !moored && net.voyage.bound !== isle.id + 1 && now[S.foe] !== 1) this.say('T', `Sail to ${isle.name}`);
+    else if (isle && !moored && net.voyage.bound !== isle.id + 1 && now[S.foe] !== 1) this.say('T', `Sail to ${islandLabel(isle.id, net.voyage.lair)}`);
     else if (now[S.anchor] > 0.6 && this.started > 2) this.say('', 'Find the star on the compass, look that way and press T. Bo will take her there.');
     else if (now[S.anchor] < 0.6 && now[S.sail] < 0.05 && now[S.speed] < 0.5) this.say('', 'Anchor is up. Take the wheel and hold W.');
     else this.say('', '');
