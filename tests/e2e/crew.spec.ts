@@ -53,6 +53,30 @@ test('two friends join by link and sail the ship together', async ({ browser }) 
   expect(faults).toEqual([]);
 });
 
+test('one friend alone can sail from the wheel: W goes, S stops, compass and wind shown', async ({ browser }) => {
+  const faults: string[] = [];
+  const p = await open(browser, 'seed=5&port=2568', faults);
+  await send(p, { anchor: 0, place: [0, 2.3, -5.9] }); await face(p, 0);
+  await expect(p.locator('#prompt')).toContainText('Take the wheel');
+  await p.keyboard.press('f');
+  await expect.poll(async () => (await self(p)).station).toBe(1);
+  await p.keyboard.down('w');
+  await expect.poll(async () => (await ship(p)).speed, { timeout: 9000 }).toBeGreaterThan(2);
+  const crawl = (await ship(p)).speed;
+  await expect(p.locator('#gauge2')).toContainText('slow, sail is furled');
+  expect(crawl).toBeLessThan(4);
+  await p.keyboard.up('w');
+  await p.keyboard.down('s');
+  await expect.poll(async () => (await ship(p)).speed, { timeout: 9000 }).toBeLessThan(0.4);
+  await p.keyboard.up('s');
+  await expect(p.locator('#wind-speed')).toHaveText(/^\d+ kn$/);
+  await expect(p.locator('#wind-to')).toHaveText(/^wind to [NESW]{1,2}$/);
+  // Look a quarter turn right from north and the card shows east at the top.
+  await face(p, -Math.PI / 2);
+  await expect.poll(() => p.locator('#card').getAttribute('transform')).toMatch(/rotate\(-(8|9)\d\)/);
+  expect(faults).toEqual([]);
+});
+
 test('fall overboard, swim, and climb back aboard with 150 ms of delay', async ({ browser }) => {
   const faults: string[] = [];
   const p = await open(browser, 'seed=5&port=2569', faults);

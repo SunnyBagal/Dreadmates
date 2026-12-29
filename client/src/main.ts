@@ -261,7 +261,7 @@ function placeCamera(dt: number): void {
     if (onShip || camera.position.y > 0) camera.position.y = Math.max(camera.position.y, sea.height(camera.position.x, camera.position.z) + 0.35);
   }
   worldToShip(pose, m.feet.x, m.feet.y, m.feet.z, local);
-  hud.update(n, controls.yaw, local, Math.hypot(m.feet.x - pose.x, m.feet.z - pose.z), dt);
+  hud.update(n, controls.yaw, controls.yaw + (onShip ? pose.heading : 0), local, Math.hypot(m.feet.x - pose.x, m.feet.z - pose.z), dt);
 }
 
 // --- Menu, settings and start-up ---

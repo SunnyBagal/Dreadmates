@@ -8,10 +8,21 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #prompt { position: absolute; left: 0; right: 0; top: 61%; text-align: center; font-size: 20px; opacity: 0; transition: opacity .12s; white-space: pre; }
 #prompt.on { opacity: 1; }
 #prompt kbd { display: inline-block; min-width: 1.7em; margin-right: .5em; padding: .05em .4em; border-radius: 5px; background: var(--cream); color: var(--ink); font: inherit; text-shadow: none; }
-#gauge { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; white-space: nowrap; }
-#gauge[hidden] { display: none; }
-#gauge i { position: relative; width: 220px; height: 8px; border-radius: 4px; background: #0d2229aa; }
-#gauge b { position: absolute; top: 0; height: 100%; border-radius: 4px; background: var(--sun); }
+#gauges { position: absolute; left: 50%; bottom: 66px; transform: translateX(-50%); display: grid; gap: 4px; }
+.gauge { display: grid; grid-template-columns: 5em 220px 11em; gap: 14px; align-items: center; white-space: nowrap; }
+.gauge span:first-child { text-align: right; }
+.gauge[hidden] { display: none; }
+.gauge i { position: relative; height: 8px; border-radius: 4px; background: #0d2229aa; }
+.gauge b { position: absolute; top: 0; height: 100%; border-radius: 4px; background: var(--sun); }
+#compass { position: absolute; top: 20px; right: 24px; width: 148px; text-align: center; }
+#compass svg { display: block; width: 100%; filter: drop-shadow(0 2px 6px #0006); }
+#compass .rim { fill: #0c2731a6; stroke: #fff3dc99; stroke-width: 2; }
+#compass text { fill: var(--cream); font-size: 13px; font-weight: 700; text-anchor: middle; } #compass text.n { fill: #ff8a6b; }
+#compass line { stroke: #fff3dc88; stroke-width: 1.5; }
+#compass #wind { fill: #8fe3e6; } #compass #hull { fill: var(--sun); stroke: #0c2731; stroke-width: 1.5; } #compass .notch { fill: var(--cream); }
+#compass p { margin: 4px 0 0; padding: 2px 6px; border-radius: 6px; background: #0c273199; font-size: 13px; line-height: 1.25; } #compass b { font-size: 17px; margin-right: .4em; } #compass #wind-speed { color: #8fe3e6; } #compass #ship-speed { color: var(--sun); }
+#grab { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font-size: 18px; } #grab[hidden] { display: none; }
+#keys[hidden] { display: none; }
 #keys { position: absolute; bottom: 22px; width: 100%; text-align: center; font-size: 13px; opacity: .72; }
 #stats { position: fixed; left: 12px; top: 12px; margin: 0; padding: 8px 12px; border-radius: 6px; background: #0b1a20c8; color: #d9efe8; font: 12px/1.5 ui-monospace, Menlo, monospace; pointer-events: none; }
 #menu { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 14px; padding: 7vh 7vw; background: linear-gradient(75deg, #0c2731d9 0, #0c273166 38%, #0c273100 62%); }

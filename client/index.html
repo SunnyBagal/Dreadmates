@@ -13,8 +13,23 @@
 <div id="hud" hidden>
   <div id="dot"></div>
   <div id="prompt"></div>
-  <div id="gauge" hidden><span id="gauge-name"></span><i><b></b></i><span id="gauge-text"></span></div>
-  <div id="keys">WASD move&ensp; Space jump&ensp; F use&ensp; V view&ensp; B weather&ensp; Esc menu</div>
+  <div id="gauges">
+    <div class="gauge" id="gauge" hidden><span></span><i><b></b></i><span></span></div>
+    <div class="gauge" id="gauge2" hidden><span></span><i><b></b></i><span></span></div>
+  </div>
+  <div id="compass">
+    <svg viewBox="-64 -64 128 128" aria-hidden="true">
+      <circle class="rim" r="58"/>
+      <g id="card"></g>
+      <g id="wind"><path d="M0-50 11-26 4-29V22L0 16-4 22V-29L-11-26Z"/></g>
+      <g id="hull"><path d="M0-17C6-9 7 2 5 12H-5C-7 2-6-9 0-17Z"/></g>
+      <path class="notch" d="M-6-63H6L0-53Z"/>
+    </svg>
+    <p><b id="wind-speed"></b><span id="wind-to"></span></p>
+    <p><b id="ship-speed"></b><span>ship speed</span></p>
+  </div>
+  <div id="grab" hidden>Click to look around</div>
+  <div id="keys">WASD move&ensp; Space jump&ensp; F use&ensp; V view&ensp; B weather&ensp; Esc settings</div>
 </div>
 <pre id="stats" hidden></pre>
 <main id="menu">
