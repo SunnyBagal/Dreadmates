@@ -1,7 +1,7 @@
 /* The look every screen shares: frames, bars, papers, plates, keys and small pictures, all baked by tools/ui/bake.mjs.
    See them all together at /look.html. look.ts makes the ones with moving parts.
    .bar ship|me|mate-hp|tube  a reading in a forged frame      .ico ico-fruit ...  a small picture, sized by --s
-   .board   planks in an iron edge, for a whole screen         .paper  a scrap of map     .signal  a red flag, for danger
+   .board   black sacking with a gold hem, for a whole screen         .paper  a scrap of map     .signal  a red flag, for danger
    .plate   the button that matters    .slab  any other        kbd     a key              .port    a round of brass that fills up again */
 @import "./sheet.css";
 :root { --edged: 0 0 2px #000, 0 0 3px #000c, 0 1px 2px #000d, 0 0 5px #000a, 0 0 12px #0008; }
@@ -30,7 +30,7 @@
 
 .paper { padding: 17px 26px 21px 24px; color: #37200f; text-shadow: none; background: url("/ui/paper.webp") center / 100% 100% no-repeat; }
 .signal { padding: 17px 26px 22px 24px; color: #ffe9d2; text-shadow: 0 1px 2px #2a0503; background: url("/ui/signal.webp") center / 100% 100% no-repeat; }
-.board { border: 14px solid transparent; border-image: url("/ui/edge.webp") 90 / 30px round; background: url("/ui/planks.webp") padding-box 0 0 / 128px; color: var(--cream); text-shadow: 0 1px 2px #000c; }
+.board { border: 14px solid transparent; border-image: url("/ui/edge.webp") 90 / 30px round; background: url("/ui/sacking.webp") padding-box 0 0 / 128px; color: var(--cream); text-shadow: 0 1px 2px #000c; }
 
 .plate, .slab { border: 16px solid transparent; border-width: 12px 16px 14px; background: none; font: 700 1.1em/1.1 var(--carved); cursor: pointer; }
 .plate { border-image: url("/ui/plate.webp") 48 fill / 16px; color: #2a1408; text-shadow: 0 1px 0 #ffdca866; }
