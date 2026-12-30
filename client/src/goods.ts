@@ -7,6 +7,7 @@ const GOODS: Record<number, { the: string; lift: string; afloat: string; some: s
   [LOOT.HOARD]: { the: 'the hoard', lift: 'Lift the hoard', afloat: 'hoard', some: 'The hoard of Widowmaw' },
   [LOOT.BARREL]: { the: 'the barrel', lift: 'Pick up the barrel', afloat: 'barrel', some: 'A barrel of goods' },
   [LOOT.POWDER]: { the: 'the powder keg', lift: 'Pick up the powder keg, gently', afloat: 'powder keg', some: 'A keg of gunpowder' },
+  [LOOT.PLANKS]: { the: 'the planks', lift: 'Pick up the repair planks', afloat: 'planks', some: 'Repair planks' },
   [LOOT.FRUIT]: { the: 'the fruit', lift: 'Take the fruit', afloat: 'fruit', some: 'Fruit' },
 };
 const NOTHING = { the: 'it', lift: 'Pick it up', afloat: 'loot', some: 'Something' };
