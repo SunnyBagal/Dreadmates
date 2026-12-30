@@ -95,7 +95,7 @@ const SHOTS = {
   scarsclose: { storm: 0, wait: 2000, test: { hull: 0.4 }, cam: ship([-5, 1.6, 0.5], [0, 1.1, -1.2]) },
   scarsbad: { storm: 0, sail: 1, wait: 4000, test: { hull: 0.08 }, cam: ship([13, 4, 9], [0, 4, 0]) },
   scarsbrig: { level: 2, storm: 0, sail: 1, wait: 4000, test: { hull: 0.2 }, cam: ship([-22, 5, 12], [0, 5, 0]) },
-  scarsfoe: { storm: 0, wait: 3500, foe: { far: 24, bearing: 1.5, heading: 0, flood: 0.7 }, test: { holdFire: true }, cam: ship([10, 3.5, 8], [24, 3, 0]) },
+  scarsfoe: { storm: 0, wait: 3500, foe: { far: 24, bearing: 1.5, heading: 0, flood: 0.7 }, test: { holdFire: true }, cam: ship([6, 3.5, 10], [24, 3, 9]) },
   mended: { storm: 0, wait: 1500, test: { hull: 0.2 }, then: { hull: 0.75 }, cam: ship([-5, 1.6, 0.5], [0, 1.1, -1.2]) },
   // Going down with her, through your own eyes and from behind; swimming clear; and the next ship a long way off.
   ride1: { storm: 0, wait: 2600, test: { flood: 1.01 }, place: [0, 2.2, 1], yaw: 0, pitch: 0 },
