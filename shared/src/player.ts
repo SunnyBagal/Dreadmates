@@ -1,9 +1,10 @@
 import { BTN, FRAME, GRAVITY, approach, clamp, smoothstep } from './constants.ts';
-import { STATION, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth, mastLadder, overOpening, railTop, solidTop, stationById, type Ladder, type ShipDef, type Station } from './ship.ts';
+import { RAIDER, STATION, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth, mastLadder, overOpening, railTop, solidTop, stationById, type Ladder, type ShipDef, type Station } from './ship.ts';
 import { PIER, islandAt, landFloor, type Island } from './islands.ts';
 import { ROCKS } from './sailing.ts';
 import { BODY, offWrecks, seaBed, stackWidth } from './deep.ts';
 import { layOf, traverseOf } from './combat.ts';
+import { DASH, WARD, lunging } from './blade.ts';
 import { stepArms, type Arms } from './weapons.ts';
 
 export interface PlayerState extends Partial<Arms> {
@@ -48,7 +49,7 @@ const WHEEL_RATE = 1.9, SPRING_RATE = 2.6, SAIL_RATE = 0.42, TRIM_RATE = 0.7, HA
 /** What can be in someone's arms, and how much of their speed it leaves them. */
 export const LOAD = { NONE: 0, CHEST: 1, CRATE: 2, /** Never in the arms: it goes straight to the larder. */ FRUIT: 3, /** Goods to sell. */ BARREL: 4, /** Gunpowder: worth a lot, and it goes up. */ POWDER: 5, /** The bailing bucket, empty and full. Never sold. */ BUCKET: 6, BUCKET_FULL: 7, /** A small chest. */ COFFER: 8, /** The guarded hoard of the black island. */ HOARD: 9, /** A bundle of repair planks. */ PLANKS: 10 } as const;
 const PACE: Record<number, number> = { [LOAD.CHEST]: 0.9, [LOAD.CRATE]: 0.9, [LOAD.BARREL]: 0.9, [LOAD.POWDER]: 0.9, [LOAD.COFFER]: 0.95, [LOAD.HOARD]: 0.75, [LOAD.PLANKS]: 0.9, [LOAD.BUCKET_FULL]: 0.95 };
-const ease = (p: PlayerState): number => PACE[p.load] ?? 1;
+const ease = (p: PlayerState): number => (PACE[p.load] ?? 1) * (p.guard ? WARD.pace : 1);
 
 export const isClimbing = (station: number): boolean => station >= STATION.CLIMB_PORT;
 
@@ -57,7 +58,7 @@ const LIMP: PlayerInput = { mx: 0, mz: 0, yaw: 0, pitch: 0, buttons: 0 };
 const limp = (i: PlayerInput): PlayerInput => { LIMP.yaw = i.yaw; LIMP.pitch = i.pitch; return LIMP; };
 /**
  * One fixed step for one player. Depends only on the player's own state and input, and the shape of
- * their ship: never on where the ship is, so the client can replay it and always reach the server's answer.
+ * their ship, or the raider's while they are aboard her: never on where the ship is, so the client can replay it and always reach the server's answer.
  */
 export function stepPlayer(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number): void {
   const pressed = i.buttons & ~p.held;
@@ -66,6 +67,7 @@ export function stepPlayer(d: ShipDef, p: PlayerState, i: PlayerInput, dt: numbe
   p.pitch = i.pitch;
   stepArms(p, i, pressed);
   if (p.frame === FRAME.WATER) return stepSwimmer(p, i, pressed, dt);
+  if (p.frame === FRAME.FOE) d = RAIDER;
   if (p.frame === FRAME.LAND) return stepLand(p, p.station === STATION.DOWN ? limp(i) : i, dt);
   if (p.station === STATION.DOWN) return stepDeck(d, p, limp(i), dt);
   if (p.station === STATION.CLIMB_MAST) {
@@ -180,6 +182,12 @@ function stepHull(d: ShipDef, p: PlayerState, dt: number): void {
 
 /** Walk direction from the view angle. The view looks along (sin yaw, cos yaw), and +x is to the left. */
 function wish(p: PlayerState, i: PlayerInput, speed: number, accel: number, dt: number): void {
+  if (p.grounded && lunging(p)) {
+    // The step behind the point. Steering waits until it is over.
+    const k = 1 - Math.exp(-24 * dt);
+    p.vx += (Math.sin(i.yaw) * DASH - p.vx) * k; p.vz += (Math.cos(i.yaw) * DASH - p.vz) * k;
+    return;
+  }
   let f = i.mz, r = i.mx;
   const n = Math.hypot(f, r);
   if (n > 1) { f /= n; r /= n; }

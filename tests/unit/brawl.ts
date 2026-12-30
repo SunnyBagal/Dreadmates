@@ -1,5 +1,5 @@
 import {
-  ACT, BLOWS, BTN, CUTTER, DT, EYE, FOOD, FRAME, GUARDS, HP, ITEM, LAIR, PISTOL, RAIDER, RIFLE, SWEEP, SWORD, Sea, freshArms, groundHeight, landFloor, rng, stepPlayer, wrapAngle,
+  ACT, BLOWS, BTN, CUTTER, DT, EYE, FOOD, FRAME, GUARDS, HANDS, HP, ITEM, LAIR, PISTOL, RAIDER, REACH, RIFLE, SWEEP, Sea, freshArms, groundHeight, landFloor, rng, stepPlayer, wrapAngle,
   type PlayerInput,
 } from '@dreadmates/shared';
 import { Arsenal } from '../../server/src/arsenal.ts';
@@ -13,8 +13,10 @@ import { PlayerSchema, VoyageState } from '../../server/src/schema.ts';
  * see it coming, strike while the thing stands open, and eat when there is room to. They are also human: it takes them about
  * a third of a second to react, they miss some of the signs, more of them behind their back, and not every shot goes home.
  */
-export interface Skill { react: number; sees: number; blind: number; aim: number }
+export interface Skill { react: number; sees: number; blind: number; aim: number; /** How often they meet a blow they have seen with a raised blade instead of stepping out of it, if there is time to draw. */ guards?: number }
 export const CAREFUL: Skill = { react: 0.36, sees: 0.85, blind: 0.4, aim: 0.75 };
+/** As careful, and trusting to the cutlass: half of what they see coming they meet on the blade. */
+export const FENCER: Skill = { ...CAREFUL, guards: 0.5 };
 /** Someone who has done this many times. */
 export const SHARP: Skill = { react: 0.28, sees: 0.95, blind: 0.5, aim: 0.88 };
 /** First evening with the game. */
@@ -22,7 +24,7 @@ export const GREEN: Skill = { react: 0.45, sees: 0.7, blind: 0.25, aim: 0.6 };
 /** Seconds a person takes to settle their aim before a shot, on top of what the weapon needs. */
 const SETTLE = { rifle: 0.35, pistol: 0.15 } as const;
 
-interface Fighter { p: PlayerSchema; busy: number; bite: number; side: number; seen: Map<number, { id: number; at: number; sees: boolean }>; out: number }
+interface Fighter { p: PlayerSchema; busy: number; bite: number; side: number; seen: Map<number, { id: number; at: number; sees: boolean; ward: number }>; out: number }
 export interface Result { won: boolean; seconds: number; falls: number; left: number; blows: number; landed: number }
 
 export function crewOf(st: VoyageState, slot: number, x: number, z: number): PlayerSchema {
@@ -73,16 +75,18 @@ export function brawl(size: number, seed: number, skill = CAREFUL, fruit = 3 + s
       let gx = 0, gz = 0;
 
       // The blow they have seen coming, and the way out of it.
-      let dodge = false;
+      let dodge = false, ward = -1, raise = false;
       for (let i = 0; i < gs.length; i++) {
         const h = gs[i], b = BLOWS[h.act]; if (!b) continue;
         const hx = p.x - h.x, hz = p.z - h.z, off = Math.hypot(hx, hz), id = Math.round(started[i] * 60);
         let e = f.seen.get(i);
-        if (!e || e.id !== id) { const facing = Math.abs(wrapAngle(Math.atan2(-hx, -hz) - p.yaw)) < 0.9; e = { id, at: started[i] + skill.react * (0.8 + r() * 0.7), sees: r() < (facing ? skill.sees : skill.blind) }; f.seen.set(i, e); }
+        if (!e || e.id !== id) { const facing = Math.abs(wrapAngle(Math.atan2(-hx, -hz) - p.yaw)) < 0.9; e = { id, at: started[i] + skill.react * (0.8 + r() * 0.7), sees: r() < (facing ? skill.sees : skill.blind), ward: skill.guards && r() < skill.guards ? 0.13 + (r() - 0.5) * 0.16 : 0 }; f.seen.set(i, e); }
         if (!e.sees || t < e.at || t - started[i] > b.wind + b.strike || off > b.to + 3) continue;
         const sin = Math.sin(h.yaw), cos = Math.cos(h.yaw), out = hx * sin + hz * cos, across = hx * cos - hz * sin;
         const danger = h.act === ACT.SNAP ? off < SWEEP.snap + 0.6 : h.act === ACT.SMASH ? Math.hypot(out - SWEEP.smashOut, across) < SWEEP.smashWide + 0.6 : out > -1 && Math.abs(across) < 2.1;
         if (!danger) continue;
+        // Met on the blade, raised a moment before it falls, give or take a human hand.
+        if (e.ward) { const falls = b.wind + b.strike * 0.5; ward = i; raise ||= t - started[i] > falls - e.ward; continue; }
         dodge = true;
         if (h.act === ACT.SNAP) { gx += hx / off; gz += hz / off; }
         else {
@@ -112,7 +116,7 @@ export function brawl(size: number, seed: number, skill = CAREFUL, fruit = 3 + s
       let item = p.item, press = 0, aim = at;
       if (f.bite <= 0) {
         if (st.hp[s] <= 60 && fruit > 0 && calm && !dodge && p.charge === 0) { fruit--; f.bite = FOOD.bite; }
-        else if (swing) { item = ITEM.SWORD; if (p.item === item && reach < SWORD.reach) press = BTN.FIRE; }
+        else if (swing) { item = ITEM.SWORD; if (p.item === item && reach < REACH) press = BTN.FIRE; }
         else if (p.charge > 0) { /* still loading */ }
         else if (quiet && (p.rifle < RIFLE.holds || p.pistol < PISTOL.holds)) { item = p.rifle < RIFLE.holds ? ITEM.RIFLE : ITEM.PISTOL; press = BTN.LOAD; }
         else if (quiet && ((st.hp[s] <= 60 && fruit > 0) || far > 13)) { /* not yet */ }
@@ -122,8 +126,10 @@ export function brawl(size: number, seed: number, skill = CAREFUL, fruit = 3 + s
           else if (f.busy <= 0) { press = BTN.FIRE; if (r() > skill.aim) aim += 0.35; }
         } else if (!balls && far > 4) { if (p.item !== ITEM.PISTOL && p.item !== ITEM.RIFLE) item = awake > 1 || r() < 0.5 ? ITEM.PISTOL : ITEM.RIFLE; press = BTN.LOAD; }
       }
-      const len = Math.hypot(gx, gz);
-      input.yaw = at; input.item = item; input.aimYaw = aim;
+      if (dodge) ward = -1;
+      if (ward >= 0) { item = ITEM.SWORD; press = 0; gx = gz = 0; }
+      const len = Math.hypot(gx, gz), face = ward >= 0 ? Math.atan2(gs[ward].x - p.x, gs[ward].z - p.z) : at;
+      input.yaw = face; input.item = item; input.aimYaw = aim; input.hands = ward >= 0 && raise ? HANDS.GUARD : 0;
       // Aim at the middle of it. Whatever stands in the way is hit instead.
       input.aimPitch = Math.atan2(groundHeight(g.x, g.z) + 0.9 - p.y - EYE, Math.max(far, 1));
       // A trigger has to be let go before it can be pulled again.
@@ -133,6 +139,7 @@ export function brawl(size: number, seed: number, skill = CAREFUL, fruit = 3 + s
       const blown = p.blows;
       stepPlayer(CUTTER, p, input, DT);
       if (p.blows !== blown) arsenal.blow(p, input, n * DT, sea);
+      arsenal.swing(p, input, n * DT, sea);
       if (p.frame === FRAME.LAND && groundHeight(p.x, p.z) < -1) { p.x -= p.vx * DT; p.z -= p.vz * DT; }
     }
     guards.step(DT);

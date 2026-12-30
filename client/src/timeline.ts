@@ -6,7 +6,9 @@ export const S = { t: 0, storm: 1, x: 2, z: 3, heading: 4, speed: 5, flood: 6, w
   /** Everybody by slot: the crew's four places, and then Bo. */
   crew: 21 } as const;
 export const C = { on: 0, frame: 1, x: 2, y: 3, z: 4, yaw: 5, pitch: 6, station: 7, ctl: 8, ctl2: 9, grounded: 10, vx: 11, vz: 12, load: 13, size: 14 } as const;
-export const SNAPSHOT_SIZE = S.crew + BODIES * C.size;
+/** The raider's crew, once they leave their posts: after everybody else. */
+export const M = { loose: 0, x: 1, y: 2, z: 3, yaw: 4, armed: 5, blows: 6, cut: 7, guard: 8, size: 9, count: 3, at: S.crew + BODIES * C.size } as const;
+export const SNAPSHOT_SIZE = M.at + M.count * M.size;
 const RING = 32;
 /** What says where the ship is and how she fares. */
 const SHIP = [S.flood, S.x, S.z, S.heading, S.speed] as const;
@@ -85,7 +87,7 @@ export class Timeline {
     if (i === newest && newest > oldest && this.time > a[S.t]) {
       const over = Math.min(this.time - a[S.t], BLIND), before = this.ring[(newest - 1) % RING];
       this.sailOn(a, before, over, S.x, S.z, S.heading, S.speed);
-      if (a[S.foe] === 1 && before[S.foe] === 1) this.sailOn(a, before, over, S.fx, S.fz, S.fheading, S.fspeed);
+      if (a[S.foe] > 0 && a[S.foe] !== 2 && before[S.foe] > 0) this.sailOn(a, before, over, S.fx, S.fz, S.fheading, S.fspeed);
     }
     // The sea keeps moving too.
     this.now[S.t] = this.time;
@@ -102,8 +104,10 @@ export class Timeline {
     const o = this.now;
     for (let i = 0; i < S.crew; i++) o[i] = a[i] + (b[i] - a[i]) * k;
     o[S.heading] = a[S.heading] + wrapAngle(b[S.heading] - a[S.heading]) * k;
+    // How she fares is one thing or another, never between.
+    o[S.foe] = k < 0.5 ? a[S.foe] : b[S.foe];
     // The enemy comes and goes: never blend across that.
-    if (a[S.foe] !== b[S.foe] || Math.hypot(b[S.fx] - a[S.fx], b[S.fz] - a[S.fz]) > 20) for (let i: number = S.foe; i < S.crew; i++) o[i] = b[i];
+    if ((a[S.foe] > 0) !== (b[S.foe] > 0) || Math.hypot(b[S.fx] - a[S.fx], b[S.fz] - a[S.fz]) > 20) for (let i: number = S.foe; i < S.crew; i++) o[i] = b[i];
     else o[S.fheading] = a[S.fheading] + wrapAngle(b[S.fheading] - a[S.fheading]) * k;
     // Nor from a sunk ship to a new one.
     if (b[S.flood] < a[S.flood] - 0.5) for (const i of SHIP) o[i] = b[i];
@@ -116,6 +120,13 @@ export class Timeline {
         o[i] = STEPPED.has(f) ? (k < 0.5 ? a[i] : b[i]) : from[i] + (to[i] - from[i]) * k;
       }
       o[at + C.yaw] = from[at + C.yaw] + wrapAngle(to[at + C.yaw] - from[at + C.yaw]) * k;
+    }
+    for (let n = 0; n < M.count; n++) {
+      const at = M.at + n * M.size, near = k < 0.5 ? a : b;
+      for (let f = 0; f < M.size; f++) o[at + f] = near[at + f];
+      if (!a[at] || !b[at]) continue;
+      for (let f: number = M.x; f <= M.z; f++) o[at + f] = a[at + f] + (b[at + f] - a[at + f]) * k;
+      o[at + M.yaw] = a[at + M.yaw] + wrapAngle(b[at + M.yaw] - a[at + M.yaw]) * k;
     }
   }
   /** Forget timing learned while the page was busy or hidden, and lock on again from the next snapshot. */

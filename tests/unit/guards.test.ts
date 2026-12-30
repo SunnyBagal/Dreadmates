@@ -5,7 +5,7 @@ import {
 } from '@dreadmates/shared';
 import { freshShip } from '../../server/src/battle.ts';
 import { Haul } from '../../server/src/haul.ts';
-import { CAREFUL, GREEN, brawl, crewOf, island, type Result } from './brawl.ts';
+import { CAREFUL, FENCER, GREEN, brawl, crewOf, island, type Result } from './brawl.ts';
 
 const still: PlayerInput = { mx: 0, mz: 0, yaw: 0, pitch: 0, buttons: 0 };
 const WARDEN = GUARD_POSTS.findIndex((g) => g.kind === GUARD.BELLWARDEN), CRAB = GUARD_POSTS.findIndex((g) => g.kind === GUARD.SKULLBACK);
@@ -177,6 +177,10 @@ describe('the guardians awake', () => {
 describe('how hard it is', () => {
   const many = (size: number, n: number, skill = CAREFUL): Result[] => Array.from({ length: n }, (_, i) => brawl(size, i + 1, skill));
   const share = (a: Result[]) => a.filter((r) => r.won).length / a.length, mean = (a: Result[]) => a.reduce((s, r) => s + r.seconds, 0) / a.length;
+  it('is no easier for those who trust to the raised blade: alone they usually lose, and two usually win', () => {
+    expect(share(many(1, 30, FENCER))).toBeLessThan(0.3);
+    expect(share(many(2, 20, FENCER))).toBeGreaterThan(0.7);
+  });
   it('one careful player usually loses', () => {
     const a = many(1, 50);
     console.log(`solo wins ${share(a).toFixed(2)}`);
