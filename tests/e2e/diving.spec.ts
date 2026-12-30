@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { open, outToSea, self, send } from './helpers.ts';
+import { expect } from '@playwright/test';
+import { open, outToSea, self, send, test } from './helpers.ts';
 
 declare const window: any;
 

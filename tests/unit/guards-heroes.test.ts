@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACT, DT, FRAME, GUARD, GUARD_POSTS, VERB } from '@dreadmates/shared';
+import { ACT, DT, FRAME, GUARD, GUARD_POSTS, VERB, hidden, oakPosts } from '@dreadmates/shared';
 import { Ruses, doll } from '../../server/src/ruses.ts';
 import { crewOf, island } from './brawl.ts';
 
@@ -38,6 +38,10 @@ describe('a wall between him and us', () => {
     return { hurt: w.st.hp[0] < 100, felt };
   };
   it('stops the anchor, and the wood feels it', () => { expect(blocked(ACT.SMASH, 2.6)).toEqual({ hurt: false, felt: 1 }); });
+  it("is made of the same posts on the page as on the server, all the way across, and hides nobody who steps round it", () => {
+    const w = facing(ACT.SMASH, 2.6), [x, z] = ahead(WARDEN, 1.3), posts = oakPosts(x, z, w.g.yaw), side = (off: number) => hidden(w.g.x, w.g.z, w.p.x + Math.cos(w.g.yaw) * off, w.p.z - Math.sin(w.g.yaw) * off, 0.05, posts);
+    expect([-3, -1.5, 0, 1.5, 3].map(side)).toEqual([true, true, true, true, true]); expect([-8, 8].map(side)).toEqual([false, false]);
+  });
   it('does not stop what comes along the ground or from above', () => { expect(blocked(ACT.RING, 4).hurt).toBe(true); });
 });
 

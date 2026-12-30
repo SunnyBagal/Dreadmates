@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { face, open, outToSea, self, send } from './helpers.ts';
+import { expect, type Page } from '@playwright/test';
+import { face, open, outToSea, self, send, test } from './helpers.ts';
 
 declare const window: any;
 const flood = (p: Page) => p.evaluate(() => window.__dm.net().timeline.now[6]);

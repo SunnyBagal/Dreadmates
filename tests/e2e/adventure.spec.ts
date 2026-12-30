@@ -1,7 +1,7 @@
 // One voyage in three parts that run beside each other: sail, dig, sell. Named to run first, being the longest.
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
 import { ISLANDS, SHIPS, SHOP, TRADER_AT, berthOf, digSite } from '../../shared/src/index.ts';
-import { open, self, send } from './helpers.ts';
+import { open, self, send, test } from './helpers.ts';
 
 declare const window: any;
 const [, TREASURE, TRADER] = ISLANDS;

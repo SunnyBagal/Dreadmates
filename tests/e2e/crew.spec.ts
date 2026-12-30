@@ -1,5 +1,5 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
-import { face, open, outToSea, self, send, ship } from './helpers.ts';
+import { expect, type Browser, type Page } from '@playwright/test';
+import { face, open, outToSea, self, send, ship, test } from './helpers.ts';
 
 declare const window: any;
 
