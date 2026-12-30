@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FRAME, HERO, LOOT, ORDER, PLAYER, RAIDER, WORK, rng } from '@dreadmates/shared';
+import { BLOWS_ON, FRAME, HERO, LOOT, ORDER, PLAYER, RAIDER, WORK, rng } from '@dreadmates/shared';
 import { TestRoom } from './room.ts';
 
 const seeded = (work: () => void): void => { const real = Math.random; Math.random = rng(7); try { work(); } finally { Math.random = real; } };
@@ -40,6 +40,18 @@ describe('a mate has a Q of their own', () => {
     for (let i = 0; i < 60 && !oak(); i++) hold(0, 1.5);
     expect([oak()?.yaw, oak()?.slot]).toEqual([to, m.slot]);
   }));
+  it.each([1, -1])('Gale puts up her wall on the side a raider is about to fire from, %i, and not on a side already behind oak', (to) => seeded(() => {
+    const { r, m } = crew(HERO.GALE), { state, battle } = r.room, f = battle.foes[0], wind = () => state.works.find((w: any) => w.kind === WORK.WIND);
+    r.cheat('a', { holdFire: true, foe: { far: 45, bearing: to * Math.PI / 2, heading: 0 } });
+    const hold = (load: number) => { Object.assign(f, { x: to * 45, z: 0, heading: 0, speed: 0 }); f.guns.fill(load); r.step(); };
+    for (let i = 0; i < 120; i++) hold(6);
+    expect(wind()).toBeUndefined();
+    Object.assign(state.works[0], { kind: WORK.BULWARK, frame: FRAME.SHIP, yaw: to, slot: 0, n: 7, from: state.t, until: state.t + 2 });
+    for (let i = 0; i < 60; i++) hold(1.5);
+    expect(wind()).toBeUndefined();
+    for (let i = 0; i < 180 && !wind(); i++) hold(1.5);
+    expect([wind()?.n, wind()?.yaw, wind()?.slot]).toEqual([BLOWS_ON.WALL, to, m.slot]);
+  }));
   it('Tully shuts the side that leaks most when she is going down', () => seeded(() => {
     const { r } = crew(HERO.TULLY), { state, battle, sim } = r.room, oak = () => state.works.find((w: any) => w.kind === WORK.BULWARK);
     battle.breach(1, -2); r.run(0.2); expect(oak()).toBeUndefined();
@@ -66,7 +78,7 @@ describe('a mate has a Q of their own', () => {
       const w = fight(); w.play(4, () => Object.assign(w.a, { frame: FRAME.WATER, x: 25, z: 1, y: PLAYER.float, station: 0 })); expect(threw(w.r)).toBe(0);
     }));
   });
-  it.each([HERO.ROOK, HERO.TULLY, HERO.EMBER])('hero %i does not press it in a quiet hour with nothing to use it on', (hero) => seeded(() => {
+  it.each([HERO.ROOK, HERO.TULLY, HERO.EMBER, HERO.GALE])('hero %i does not press it in a quiet hour with nothing to use it on', (hero) => seeded(() => {
     const { r, m } = crew(hero); r.run(20); expect(m.cool).toBe(0); expect(r.sent.some((s) => s.type === 'hook')).toBe(false);
   }));
 });
