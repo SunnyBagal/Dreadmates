@@ -13,7 +13,7 @@ export const TUNES: readonly TuneDef[] = [
   { name: 'Struck Her Colours', beat: 60 / 116, bar: 4, beats: 16, parts: 1 },
   { name: 'Drunken Sailor', beat: 60 / 100, bar: 2, beats: 16, parts: 9, sung: ['drunken-sailor-1', 'drunken-sailor-2'] },
   { name: 'Blow the Man Down', beat: 60 / 84, bar: 2, beats: 16, parts: 7, sung: ['blow-the-man-down-1'] },
-  { name: 'The Long Haul Home', beat: 60 / 72, bar: 4, beats: 16, parts: 9 },
+  { name: 'The Long Haul Home', beat: 60 / 72, bar: 4, beats: 16, parts: 9, sung: ['long-haul-home-1'] },
 ];
 export const partOf = (tune: number): number => TUNES[tune].beats * TUNES[tune].beat;
 /** Seconds from its first beat to its last, or Infinity. */
