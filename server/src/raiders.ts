@@ -57,7 +57,7 @@ export class Raiders implements Targets {
   }
   /** A new raider, with a full crew. */
   muster(): void {
-    this.hp.fill(RAIDERS.health);
+    this.hp.fill(RAIDERS.health); this.hp[0] = RAIDERS.captain;
     this.wait = POSTS.map((_, i) => 3 + i * 1.7 + this.random() * 2);
     this.past.clear(); this.plights.clear();
     this.low.fill(0); this.bold.fill(0); this.felt.fill(0); this.armed = false; this.fetching = 0; this.fencers.gun(0);
@@ -191,7 +191,7 @@ export class Raiders implements Targets {
   }
   strike(id: number, damage: number, x = 0, z = 0, _slot = -1, shot = true): void {
     if (this.hp[id] <= 0) return;
-    if (this.wound(id, damage * this.fencers.struck(id, x, z, shot, damage))) {
+    if (this.wound(id, damage >= RAIDERS.felled ? 1e4 : damage * (shot ? 1 : RAIDERS.steel) * this.fencers.struck(id, x, z, shot, damage))) {
       // Any wound spoils his aim, and he must begin it again.
       this.wait[id] = Math.max(this.wait[id], RAIDERS.aim + RAIDERS.flinch);
       if (id > 0) this.bit(MEN.aim << (id - 1), false);

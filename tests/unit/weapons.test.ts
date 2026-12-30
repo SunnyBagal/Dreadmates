@@ -131,8 +131,8 @@ const aim = (p: PlayerState, ours: Pose, to: Vec3) => {
 const POSTS = RAIDER_POSTS(RAIDER);
 
 describe('what a blow strikes', () => {
-  it('a rifle ball fells the captain, and a pistol only finishes a hurt one', () => {
-    for (const [item, shots] of [[ITEM.RIFLE, 1], [ITEM.PISTOL, 4]]) {
+  it('a rifle ball to the body leaves the captain on his feet and the second fells him, and a pistol takes a good many', () => {
+    for (const [item, shots] of [[ITEM.RIFLE, 2], [ITEM.PISTOL, Math.ceil(RAIDERS.captain / PISTOL.damage)]]) {
       const w = meet(), p = player({ item });
       w.step(5);
       const to = shipToWorld(w.foe, POSTS[0].x, POSTS[0].y + 1.2, POSTS[0].z, { x: 0, y: 0, z: 0 });
@@ -142,6 +142,15 @@ describe('what a blow strikes', () => {
       expect(news).toHaveLength(shots); expect(news[0].k).toBe('flesh'); expect(news[0].slot).toBe(0);
       expect(Math.hypot(news[0].b[0] - to.x, news[0].b[2] - to.z)).toBeLessThan(0.8);
     }
+  });
+  it('one rifle ball to the body fells none of them, and one to the head any of them', () => {
+    for (const id of [0, 1, 2]) for (const [high, up] of [[1.1, true], [MAN_HEAD.y, false]] as const) {
+      const w = meet(), p = player({ item: ITEM.RIFLE }), at = { x: 0, y: 0, z: 0 }; w.step(60);
+      const m = w.men.fencers.men[id].p; shipToWorld(w.foe, m.x, m.y + high, m.z, at);
+      w.arsenal.blow(p, input(aim(p, w.ours, at)), w.st.t, w.sea);
+      expect((w.st.foes[0].men >> id & 1) === 1).toBe(up);
+    }
+    expect(RIFLE.damage).toBeLessThan(RAIDERS.health); expect(RIFLE.damage * HEADSHOT.times).toBeGreaterThan(RAIDERS.captain);
   });
   it('a ball to the head does double and says so, and one to the chest beside it does not', () => {
     const face = POSTS[1].y + MAN_HEAD.y, chest = POSTS[1].y + 0.9;
@@ -187,6 +196,7 @@ describe('what a blow strikes', () => {
   });
   it('is judged against what the shooter saw, though she has sailed on since', () => {
     const w = meet(), p = player({ item: ITEM.RIFLE });
+    w.men.strike(0, RAIDERS.captain - RIFLE.damage + 1); // One more ball will do for him.
     // She passes at 10 m/s. With 300 ms of delay in all, what they aimed at is three metres behind her now.
     const sail = () => { w.foe.z += 10 * DT; };
     w.step(60, true, sail);
