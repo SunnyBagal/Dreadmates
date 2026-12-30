@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   walledAt,
-  seaBed, shove, worldY, FOOD, FRAME, ISLANDS, MAX_CREW, PLAYER, RAIDER, STATION, Sea, clamp, lerp, deckHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
+  seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, STATION, Sea, clamp, lerp, deckHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
   TRADER, TRADER_AT, WARE, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { GunView } from './aim.ts';
@@ -58,7 +58,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(74, 1, 0.08, 4000);
 const env = new Env(scene);
 const spray = new Spray(env);
-const crew = Array.from({ length: MAX_CREW }, (_, i) => new CrewMesh(i, env));
+const crew = Array.from({ length: BODIES }, (_, i) => new CrewMesh(i === BO ? 6 : i, env));
 const sky = createSky(env), rocks = new Rocks(env), lamps = new Lamps(env);
 scene.add(camera, sky, rocks.group, lamps.group, spray.group, ...crew.map((c) => c.group));
 /** The islands and everything on them. Their models arrive while we are connecting. */
@@ -84,7 +84,7 @@ const sharks = new SharksView(env), diver = new Diver(), feetOf = (i: number): T
 scene.add(sharks.group);
 sharks.onFin = (x, z) => { wake.puck(x, z, 0, 0, 0.35, 0.55, 1.1); };
 const audio = new Audio(), controls = new Controls();
-const bo = new CrewMesh(6, env), gunView = new GunView();
+const gunView = new GunView();
 /** Built once we know which ship this crew sails. */
 let def: ShipDef, wake: Wake, ocean: Ocean, ship: ShipMesh, fight: Fight, weapons: Weapons, bucket: BucketView, ourLamps: ReturnType<typeof lanternsOf>, foeLamps: typeof ourLamps;
 function launch(d: ShipDef, slot: number): void {
@@ -95,7 +95,7 @@ function launch(d: ShipDef, slot: number): void {
   ship.group.matrixAutoUpdate = false;
   fight = new Fight(env, d, spray, wake, audio, lamps.foeLight);
   ourLamps = lanternsOf(d); foeLamps = lanternsOf(RAIDER);
-  ship.group.add(fight.hold.group, bo.group);
+  ship.group.add(fight.hold.group);
   bucket = new BucketView(d);
   scene.add(bucket.group, ocean.mesh, ship.group, fight.ship.group, fight.fx.group, fight.ladder.mesh);
   weapons = new Weapons(camera, slot, d, pose, crew, fight, spray, wake, audio);
@@ -132,7 +132,7 @@ const up = { x: 0, z: 0 };
 const holders: Holder[] = crew.map((c) => ({ group: c.group, mine: false, within: false }));
 
 /** What each crew member needs remembered between frames: last drawn place, and the glide after changing frame. */
-const memory = Array.from({ length: MAX_CREW }, () => ({ seen: false, frame: 0, feet: new THREE.Vector3(), glide: new THREE.Vector3(), /** Height last frame, and how fast it changes. */ tall: 0, rise: 0, /** How fast that glide closes: a share per second, and metres a second at most. */ ease: 9, most: Infinity }));
+const memory = Array.from({ length: BODIES }, () => ({ seen: false, frame: 0, feet: new THREE.Vector3(), glide: new THREE.Vector3(), /** Height last frame, and how fast it changes. */ tall: 0, rise: 0, /** How fast that glide closes: a share per second, and metres a second at most. */ ease: 9, most: Infinity }));
 
 let net: Net | undefined;
 /** `title` drifts round the ship; `paused` keeps your own view behind the panel. */
@@ -188,7 +188,6 @@ function frame(now: number): void {
 
   drawCrew(t, dt);
   fight.update(net, controls, sea, pose, ship, qShip, camera.position, mode === 'playing', dt);
-  drawBo(t, dt);
   guards.update(t, camera.position, env.sight, fight, audio, dt);
   drawVoyage(t, dt);
   controls.seen();
@@ -236,13 +235,11 @@ function frame(now: number): void {
   if (hidden(fight.pose.x, fight.pose.z, RAIDER_SIZE)) foe.visible = false;
   if (hidden(pose.x, pose.z, 15)) ship.group.visible = false;
   bucket.group.visible = ship.group.visible;
-  for (let i = 0; i < MAX_CREW; i++) {
+  for (let i = 0; i < BODIES; i++) {
     const f = memory[i].feet, within = i !== net.slot && encloses(f.x, f.y, f.z);
     holders[i].within = within;
     if (i !== net.slot && (within || hidden(f.x, f.z, 1))) crew[i].mesh.visible = false;
   }
-  const b = bo.group.matrixWorld.elements;
-  bo.mesh.visible = !encloses(b[12], b[13], b[14]);
   ship.peek(camera.position);
 
   renderer.info.reset();
@@ -263,7 +260,7 @@ const encloses = (x: number, y: number, z: number): boolean => { const c = camer
 
 function drawCrew(t: number, dt: number): void {
   const n = net!, T = n.timeline.now;
-  for (let i = 0; i < MAX_CREW; i++) {
+  for (let i = 0; i < BODIES; i++) {
     const at = S.crew + i * C.size, m = memory[i], g = crew[i].group, mine = i === n.slot;
     g.visible = mine || T[at + C.on] === 1;
     if (!g.visible) { m.seen = false; continue; }
@@ -323,7 +320,7 @@ function drawCrew(t: number, dt: number): void {
 function drawVoyage(t: number, dt: number): void {
   const n = net!, v = n.voyage, me = n.self, at = memory[n.slot].feet, playing = mode === 'playing';
   bail.flood = n.timeline.now[S.flood]; bail.thrown = bucket.poured > 0; bail.free = !isBucket(me.load);
-  for (let i = 0; i < MAX_CREW; i++) if (i !== n.slot && isBucket(n.timeline.now[S.crew + i * C.size + C.load])) bail.free = false;
+  for (let i = 0; i < BODIES; i++) if (i !== n.slot && isBucket(n.timeline.now[S.crew + i * C.size + C.load])) bail.free = false;
   handy(def, pose, me.frame === FRAME.WATER ? sea.height(me.x, me.z) : 0, me, controls.yaw, v.loot, reachable, bail, digging && controls.holding('KeyF'), roomForPlanks(v.planks));
   // Our own hands start at once; the server decides when the work is done.
   eating = Math.max(0, eating - dt);
@@ -356,17 +353,8 @@ function drawVoyage(t: number, dt: number): void {
 function bucketWork(n: Net, dt: number): void {
   const me = n.self, T = n.timeline.now;
   if (mode === 'playing' && reachable.act === 'throw' && !bucket.poured && (controls.clicked || controls.tapped('KeyF'))) { bucket.poured = 0.7; fight.slosh(pose, me.x, me.y, me.z, controls.yaw); }
-  for (let i = 0; i < MAX_CREW; i++) bucket.hold(i, i === n.slot ? bucket.load(me.load) : T[S.crew + i * C.size + C.on] ? T[S.crew + i * C.size + C.load] : 0, crew[i].group);
+  for (let i = 0; i < BODIES; i++) bucket.hold(i, i === n.slot ? bucket.load(me.load) : T[S.crew + i * C.size + C.on] ? T[S.crew + i * C.size + C.load] : 0, crew[i].group);
   bucket.update(ship.group, camera, n.slot, (first || close) && !fixedCamera && mode !== 'title', dt);
-}
-
-/** Bo, where the server has him: at the wheel, at a gun, or on his way. */
-function drawBo(t: number, dt: number): void {
-  const T = net!.timeline.now, dx = T[S.bx] - bo.group.position.x, dz = T[S.bz] - bo.group.position.z, speed = Math.min(5, Math.hypot(dx, dz) / dt);
-  bo.group.position.set(T[S.bx], T[S.by], T[S.bz]);
-  bo.group.rotation.y = T[S.byaw];
-  Object.assign(view, { frame: FRAME.SHIP, speed, forward: 1, station: T[S.bstation], grounded: true, ctl: T[S.bstation] === STATION.HELM ? T[S.wheel] : 0, pitch: 0, time: t + 9, y: 0, busy: 0, load: 0, item: 0 });
-  bo.animate(view, dt);
 }
 
 function drawRig(t: number, storm: number, dt: number): void {

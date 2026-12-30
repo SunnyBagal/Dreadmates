@@ -36,6 +36,8 @@ export const PIT = 3;
 export const toilOf = (slot: number): number => (slot === 0 ? TOIL.dig : TOIL.deeper);
 /** From the deck, turned this squarely towards something afloat, you mean to hook it and not to use what stands between. */
 const AT_IT = 0.75;
+/** A gun or a barrel at hand must be looked at this much more squarely than the thing afloat to come before it: about 11 degrees. */
+const SURER = 0.02;
 /** How near things must be: at your feet, at the end of a boathook, over a sunk chest, and the trader's counter. */
 const REACH = { lift: 2.2, swim: 2.6, hook: 7.5, haul: 8, dig: 2.2, trader: 3.4 } as const;
 
@@ -103,7 +105,7 @@ export function hopAshore(pose: Pose, p: PlayerState, side: number): void {
 /**
  * What F would do for someone standing here, looking that way. The server acts on it and the prompt is written from it,
  * so the two always agree. `level` is the height of the sea at the player. `bail` is how things stand with the bucket and the water below.
- * On deck, what floats by comes before a gun, a lever or a barrel at your feet as long as you face it, since it is soon gone. Turn to the other thing and F is for that.
+ * On deck, what floats by comes before a gun, a lever or a barrel at your feet as long as you look at it no less squarely, since it is soon gone. Look at the other thing and F is for that.
  * `room` is whether the ship's store has room for another bundle of planks.
  * `digging` is true while they are still holding on from the last find, so that what they just dug up does not take their hands off the spade.
  */
@@ -161,7 +163,10 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
   if (dig >= 0 && (digging || out.item < 0 || straight < Math.max(0.8, hole))) { out.act = 'dig'; out.item = dig; return out; }
   // Empty-handed at the counter: everything else he can have fetched. A chest at your feet still comes first.
   if (p.frame === FRAME.LAND && atTrader(wx, wz) && !(out.item >= 0 && (loot[out.item].kind === LOOT.CHEST || loot[out.item].kind === LOOT.HOARD))) for (let i = 0; i < loot.length; i++) if (fetchable(loot[i], pose)) { out.act = 'sellall'; out.item = -1; return out; }
-  if (hook >= 0 && atHook > AT_IT && p.grounded) { out.act = 'hook'; out.item = hook; return out; }
+  if (hook >= 0 && atHook > AT_IT && p.grounded && !(out.item >= 0 && straight > atHook + SURER)) {
+    const s = out.item < 0 ? stationInReach(d, p, yaw) : undefined, sx = s ? s.prop.x - p.x : 0, sz = s ? s.prop.z - p.z : 0;
+    if (!s || (Math.sin(yaw) * sx + Math.cos(yaw) * sz) / Math.max(0.01, Math.hypot(sx, sz)) <= atHook + SURER) { out.act = 'hook'; out.item = hook; return out; }
+  }
   if (out.item >= 0) { out.act = 'lift'; return out; }
   // Nothing to sell: see what he has.
   if (p.frame === FRAME.LAND && atTrader(wx, wz)) { out.act = 'trade'; return out; }

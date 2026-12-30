@@ -37,6 +37,14 @@ describe.each([['cutter', CUTTER], ['brig', BRIG]] as const)('F on the deck of t
     expect(ask(d, p, yaw, aft).act).toBe('station');
     expect(ask(d, p, Math.atan2(aft[0].x - p.x, aft[0].z - p.z), aft).act).toBe('hook');
   });
+  it('gives the gun to whoever looks straight at it, as the mates do, unless something floats right behind it', () => {
+    for (const s of d.stations.filter((s) => s.name === 'Man the cannon')) {
+      const side = Math.sign(s.prop.x), p = stand(d, s.prop.x - side * 0.9, s.prop.z), out = hullHalfWidth(d, s.prop.z) + 3 - Math.abs(p.x);
+      p.y = s.y;
+      for (const deg of [-35, -20, 20, 35]) expect(ask(d, p, Math.atan2(side, 0), lying({ kind: LOOT.BARREL, x: p.x + side * out, z: p.z + out * Math.tan((deg * Math.PI) / 180) })).act, `${deg} degrees off`).toBe('station');
+      expect(ask(d, p, Math.atan2(side, 0), lying({ kind: LOOT.BARREL, x: p.x + side * out, z: p.z })).act).toBe('hook');
+    }
+  });
   it('takes the next thing drifting past, and not the barrel just set down in front of you', () => {
     const x = hullHalfWidth(d, 0) - 1.5, p = stand(d, x, 0), down = { kind: LOOT.BARREL, frame: FRAME.SHIP, x: x + 0.85, y: p.y, z: 0 };
     expect(ask(d, p, Math.PI / 2, lying(down))).toMatchObject({ act: 'lift', item: 0 });
