@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FRAME, HP, ITEM, MEN, RAIDERS, hullHalfWidth, shipToWorld } from '@dreadmates/shared';
+import { FRAME, HP, ITEM, MEN, RAIDER, RAIDERS, hullHalfWidth, shipToWorld } from '@dreadmates/shared';
+import { chore } from '../../server/src/chores.ts';
 import { CAPTAIN, MOOD } from '../../server/src/captain.ts';
 import { TestRoom, idle } from './room.ts';
 
@@ -48,6 +49,20 @@ describe('raiders coming aboard us', () => {
     const w = becalmed(); w.until(() => w.over() > 0 && !w.men[1].leap && !w.men[2].leap, 60);
     const n = w.over(); expect(n).toBeGreaterThan(0); Object.assign(w.f, { x: 90, z: 90 }); w.room.step(); w.room.step();
     expect([1, 2].filter((i) => w.men[i].over && w.r.state.foes[0].men >> i & 1)).toHaveLength(0);
+  });
+  it('leave what is on her own deck to those still there', () => {
+    const w = becalmed(); w.until(() => w.over() === 2 && !w.men[1].leap && !w.men[2].leap, 60); expect(w.over()).toBe(2);
+    const { fencers } = w.f.crew, up = () => true, p = w.men[1].p, was = { ...p };
+    // A line at the same spot, but on her deck and not on ours.
+    expect(fencers.beside(p.x, p.z, 1, (i: number) => i > 0)).toBe(-1);
+    let cut = -1; fencers.chores.push(chore(was.x, RAIDER.deck, was.z, 1, (i) => { cut = i; }, 6));
+    fencers.step(up, 1); expect(fencers.chores[0].man).toBe(0);
+    w.until(() => { w.r.state.hp[w.a.slot] = HP.full; return cut >= 0; }, 15); expect(cut).toBe(0);
+  });
+  it('do not leap while there is a line to cut at home', () => {
+    const w = becalmed(); w.until(() => w.f.captain.mood === MOOD.BOARD, 20);
+    const { chores } = w.f.crew.fencers; for (const z of [-2, 4]) chores.push(chore(0, RAIDER.deck, z, 999, () => {}));
+    let most = 0; w.until(() => { most = Math.max(most, w.over()); return false; }, 40); expect(chores.map((c: any) => c.man > 0)).toEqual([true, true]); expect(most).toBe(0);
   });
   it('never try it on a crew who have yet to sell a chest, nor one who is under way and well', () => {
     const w = becalmed(0); let tried = false; w.until(() => (tried ||= w.f.captain.mood === MOOD.BOARD), 40); expect(tried).toBe(false);

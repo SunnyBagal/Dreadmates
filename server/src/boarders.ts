@@ -31,7 +31,7 @@ export class Boarders {
     if (!close || this.wait > 0) return;
     for (let i = 1; i < men.length; i++) {
       const m = men[i];
-      if (!up(i) || m.leap || m.reel || m.errand) continue;
+      if (!up(i) || m.leap || m.reel || m.errand || !m.over && this.men.busy(i)) continue;
       if (m.over ? !home : !come || home || this.near < BOARD.ready || !this.men.here.length) continue;
       if (!over && !m.over) this.send('news', 'boarders');
       this.leap(i, ours);

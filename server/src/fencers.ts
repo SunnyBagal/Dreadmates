@@ -177,10 +177,12 @@ export class Fencers {
       });
       if (c.man >= 0) { const m = this.men[c.man]; m.loose = true; m.armed = Math.max(m.armed, 1); }
     }
-    for (const c of this.chores) if (c.shun) this.men.forEach((m, i) => { if (up(i) && i && Math.hypot(m.p.x - c.x, m.p.z - c.z) < c.shun) { m.loose = true; m.armed = Math.max(m.armed, 1); } });
+    for (const c of this.chores) if (c.shun) this.men.forEach((m, i) => { if (up(i) && i && !m.over && Math.hypot(m.p.x - c.x, m.p.z - c.z) < c.shun) { m.loose = true; m.armed = Math.max(m.armed, 1); } });
   }
   /** Is he about something more pressing than the fight? */
   private duty(m: Man, i: number): boolean {
+    // On our deck he can do nothing about hers.
+    if (m.over) return false;
     const { p, body } = m;
     // Somebody's sword is nearer than any rope.
     if (m.mark && !m.reel && Math.hypot(m.mark.x - p.x, m.mark.z - p.z) < 1.9) return false;
@@ -198,10 +200,12 @@ export class Fencers {
     for (const c of this.chores) if (c.shun && Math.hypot(c.x - p.x, c.z - p.z) < c.shun) { body.face(Math.atan2(p.x - c.x, p.z - c.z)); body.drift(p.x - c.x || 0.1, p.z - c.z, 1); return true; }
     return false;
   }
+  /** Has he a line to cut, or the like? */
+  busy(i: number): boolean { return this.chores.some((c) => c.man === i); }
   /** The nearest man within `reach` of a spot who has his hands and his wits about him, or -1. */
   beside(x: number, z: number, reach: number, up: (i: number) => boolean): number {
     let best = -1;
-    this.men.forEach((m, i) => { const far = Math.hypot(m.p.x - x, m.p.z - z); if (far < reach && up(i) && m.armed && !m.reel) { reach = far; best = i; } });
+    this.men.forEach((m, i) => { const far = Math.hypot(m.p.x - x, m.p.z - z); if (far < reach && up(i) && !m.over && m.armed && !m.reel) { reach = far; best = i; } });
     return best;
   }
   /** One stroke of his blade at something that is not one of us. */
