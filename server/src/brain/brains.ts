@@ -1,4 +1,4 @@
-import {
+import { BODIES,
   ACT, BO, BTN, FOOD, FRAME, HELM, HERO, ISLANDS, ITEM, LAIR, LEAK, LOOT, PLAYER, ORDER, ROCKS, STATION, TRADER, TREASURE, clamp, foeOf, groundHeight, inWreck, inland, islandAt, isBucket, isClimbing, leakage, onDeck, onFoe, onShip, shutSide, shipToWorld, stationById, worldToShip, worldY, wrapAngle,
   type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
@@ -19,6 +19,8 @@ const THINK = 0.3, STICK = 9;
 const SULK = 14;
 /** How much an order weighs. More than a fight, less than a ship going down. */
 const TOLD = 40;
+/** Seconds after a person's last blow on the black island in which the mates still take it that they are fighting: long enough to get clear, load and eat. */
+const LED = 20;
 
 /** The heads of Bo and every hero the server plays. The room asks once a step for what their hands do, and moves them by the ordinary rules. */
 export class Brains {
@@ -217,6 +219,17 @@ export class Brains {
     return this.world.st.guards.some((g) => g.act !== ACT.DEAD) && this.folk.some((p) => !p.bot && p.frame === FRAME.LAND && this.world.st.hp[p.slot] > 0 && Math.hypot(p.x - LAIR.x, p.z - LAIR.z) < LAIR.r);
   }
 
+  /** Is a person fighting on the black island, on their feet, and not only standing about there? */
+  get led(): boolean { return this.now - this.fought < LED && this.prowling(); }
+  private fought = -99;
+  private readonly struck = new Int16Array(BODIES).fill(-1);
+  private lead(): void {
+    for (const p of this.folk) if (!p.bot) {
+      if (p.blows !== this.struck[p.slot] && this.struck[p.slot] >= 0 && p.frame === FRAME.LAND && Math.hypot(p.x - LAIR.x, p.z - LAIR.z) < LAIR.r + 10 && this.hunted(p)) this.fought = this.now;
+      this.struck[p.slot] = p.blows;
+    }
+  }
+
   /** Once a step, before anybody moves. */
   begin(dt: number): void {
     const w = this.world, { st } = w;
@@ -232,7 +245,7 @@ export class Brains {
       m.p = p; m.kept = p.slot !== BO && !id.startsWith('mate:'); n++;
     }
     if (this.minds.length > n) for (let i = this.minds.length - 1; i >= 0; i--) if (!this.folk.includes(this.minds[i].p) || !this.minds[i].p.bot || st.players.size === 0) this.minds.splice(i, 1);
-    this.foes = w.battle.about();
+    this.foes = w.battle.about(); this.lead();
     if (st.mark && !this.foes.some((f) => f.id === st.mark - 1)) st.mark = 0;
     this.holes = w.battle.openHoles;
     const war = w.helm.war;

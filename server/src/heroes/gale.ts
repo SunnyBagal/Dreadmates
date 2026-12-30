@@ -72,6 +72,7 @@ export class Gale implements HeroPart {
   }
 
   /** The wave comes from behind her, the way she looks as she cries out. */
+  may(p: PlayerSchema): string | undefined { return p.frame === FRAME.LAND ? 'Only at sea' : undefined; }
   call(p: PlayerSchema, i: PlayerInput): void { this.kit.sight(p, i, this.eye, this.dir); this.way = Math.atan2(this.dir.x, this.dir.z); }
   ult(_p: PlayerSchema): void {
     const { st, sim } = this.kit;

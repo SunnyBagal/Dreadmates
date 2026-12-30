@@ -146,6 +146,8 @@ test('Rook hooks the raider and lands on her deck, with 150 ms of delay', async 
   await send(p, { anchor: 1, sail: 0, speed: 0, mates: false, holdFire: true, foe: { far: 24, bearing: Math.PI / 2, heading: 0 }, fell: 1 });
   await send(p, { place: [CUTTER.beam - 0.9, CUTTER.deck, 0.4] });
   await expect.poll(async () => (await self(p)).x).toBeGreaterThan(CUTTER.beam - 1.2);
+  // The server judges a throw by what was seen when it was made. She is put there out of nowhere, as no raider ever comes, so she must have been there for as long as it looks back.
+  await p.waitForFunction(() => window.__dm.parts().enemy.visible); await p.waitForTimeout(1000);
   // The crosshair follows her near rail until the ring is on it.
   const ringed = await p.waitForFunction(([half, rail]) => {
     const dm = window.__dm, { enemy, ship } = dm.parts(), eye = dm.camera.position, c = dm.controls;

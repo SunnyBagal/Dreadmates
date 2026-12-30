@@ -289,7 +289,7 @@ export class Guards implements Targets {
     // A likeness fools the pair for as long as it stands, and their master for one blow in each part.
     if (this.ruses && !(i === this.master && m.duped >> g.part & 1)) for (const d of this.ruses.dolls) {
       const far = Math.hypot(d.x - g.x, d.z - g.z);
-      if (d.frame === FRAME.LAND && far < FOOLED && far * d.draws < Math.max(least, 4)) { m.doll = d; m.prey = -1; return d; }
+      if (d.frame === FRAME.LAND && !(d.thing && i === this.master) && far < FOOLED && far * d.draws < Math.max(least, 4)) { m.doll = d; m.prey = -1; return d; }
     }
     return best;
   }

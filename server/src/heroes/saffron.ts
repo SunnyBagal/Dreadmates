@@ -1,5 +1,5 @@
 import {
-  BOON, EYE, FRAME, HERO, HOOK, HP, POT, SPILL, STATION, SUPPER, VERB, WORK, aimAt, bitten, inBreath, inSpill, mayKick, onFoe, potSpot, shipToWorld, worldToShip,
+  BOON, EYE, FRAME, GUARDS, HERO, HOOK, HP, POT, SPILL, STATION, SUPPER, VERB, WORK, aimAt, bitten, inBreath, inSpill, mayKick, onFoe, potSpot, shipToWorld, worldToShip,
   type Vec3,
 } from '@dreadmates/shared';
 import { doll, type Doll } from '../ruses.ts';
@@ -31,7 +31,7 @@ export class Saffron implements HeroPart {
     const { kit } = this, at = potSpot(kit.hull(p.frame)?.def, p);
     const work = kit.put({ kind: WORK.POT, slot: p.slot, frame: p.frame, ...at, yaw: p.yaw, n: 0, seconds: POT.lasts });
     if (!work) return false;
-    const d = doll({ frame: p.frame, ...at, girth: POT.girth, tall: POT.tall, draws: 0.8, hit: () => this.tip(this.pot?.work.yaw ?? 0, false) });
+    const d = doll({ frame: p.frame, ...at, girth: POT.girth, tall: POT.tall, draws: 0.8, thing: true, hit: () => this.tip(this.pot?.work.yaw ?? 0, false) });
     this.pot = { work, doll: d, spilt: false };
     kit.battle.ruses.dolls.push(d);
     return true;
@@ -95,7 +95,7 @@ export class Saffron implements HeroPart {
       kit.near(from, SPILL.far + 1, (f) => {
         const at = h ? worldToShip(h.pose, f.at.x, f.at.y, f.at.z, this.eye) : f.at;
         // Their middle is what is found: the stew is about their feet.
-        const r = f.list.kind === KIND.MEN ? 0.9 : 0;
+        const r = f.list.kind === KIND.MEN ? 0.9 : GUARDS[st.guards[f.id].kind].high / 2;
         if (!inSpill(w, age, { x: at.x, y: at.y - r, z: at.z })) return;
         f.list.feel?.(f.id, VERB.HOLD, SPILL.slip, SPILL.falls, w.slot, from); f.list.feel?.(f.id, VERB.BURN, SPILL.burn, 1.5, w.slot, from);
       }, KIND.MEN | KIND.GUARDS);
