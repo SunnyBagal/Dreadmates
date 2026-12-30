@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACT, FRAME, HOARD_AT, HP, LAIR, ORDER, SHARK, STATION, berthOf, rng } from '@dreadmates/shared';
+import { ACT, BTN, FRAME, HOARD_AT, HP, LAIR, ORDER, SHARK, STATION, berthOf, rng } from '@dreadmates/shared';
 import { TestRoom, idle } from './room.ts';
 
 const seeded = (seed: number, work: () => void): void => { const real = Math.random; Math.random = rng(seed); try { work(); } finally { Math.random = real; } };
@@ -54,4 +54,17 @@ it('Bo goes the whole round when told to loot: digs, carries, sails, sells, and 
   const r = new TestRoom({ seed: 3, mates: 1 }), { state, brains } = r.room, a = r.join('a'); r.step(); brains.order(a, ORDER.LOOT, -1);
   let i = 0; for (; i < 60 * 480 && state.gold < 200; i++) r.step();
   expect(state.gold).toBeGreaterThan(200); expect(brains.minds[0].body.lost).toBeLessThan(4);
+}));
+
+it('Bo takes the wheel back from somebody who lets go of it and stays standing there, raider or no raider', () => seeded(5, () => {
+  // As the browser tests run it, with his wits off, and as it is played.
+  for (const mates of [0, 1]) {
+    const r = new TestRoom({ seed: 5, mates }), { state } = r.room; r.join('a');
+    r.cheat('a', { at: [0, 0, 0], anchor: 0, sail: 1, speed: 5, station: STATION.HELM, holdFire: true, foe: { far: 40, bearing: -1.5, heading: 0 } });
+    r.run(8);
+    const bo = state.players.get('bo'); expect(bo.station).toBeGreaterThanOrEqual(STATION.CANNON);
+    r.step({ a: idle({ buttons: BTN.USE }) }); expect(r.player('a').station).toBe(STATION.NONE);
+    let back = false; for (let i = 0; i < 9 * 60 && !back; i++) { r.step(); back = bo.station === STATION.HELM; }
+    expect(back).toBe(true);
+  }
 }));
