@@ -16,6 +16,7 @@ const byWreck = (n, x, y, z) => { const p = { x: 0, z: 0 }; wreckToWorld(WRECKS[
 const sea = (from, to, more = {}) => ({ storm: 0, wait: 2500, cam: { from, to }, ...more });
 const v = (x, y, z) => ({ x, y, z });
 const onDeck = { storm: 0, wait: 1500, place: [0, 1.5, 3.6], yaw: 0.25, pitch: -0.05 };
+const boarded = { storm: 0, wait: 1200, item: 1, hour: 11, test: { holdFire: true }, foe: { far: 26, bearing: 1.57, heading: 0 }, after2: { aboard: [0.3, -1.2] } };
 const crab = GUARD_POSTS.find((g) => g.kind === 0), byCrab = { at: 'lair', storm: 0, wait: 2500, land: [crab.x + Math.sin(crab.yaw) * 2.7, crab.z + Math.cos(crab.yaw) * 2.7], yaw: (crab.yaw + Math.PI) % (Math.PI * 2), pitch: -0.25, pose: [{ i: GUARD_POSTS.indexOf(crab), act: ACT.HUNTING, age: 1 }] };
 // Cameras are placed for the cutter. Shots starting with "brig" sail the second ship.
 const SHOTS = {
@@ -207,6 +208,10 @@ const SHOTS = {
   seashark: sea(v(40, -9, -40), v(45, -9.2, -45), { shark: [44.5, -9.6, -43.5, 1.2, 2, 5] }), seasharkturn: sea(v(40, -9, -40), v(45, -9, -45), { shark: [45, -9.1, -45, -0.7, 3, 1.2] }), seasharkfin: sea(v(40, 1.5, -40), v(50, -0.6, -50), { shark: [48, -0.95, -49, 1.2, 2, 5] }),
   seachest: { at: 'treasure', storm: 0, wait: 6500, swim: true, hands: true, key: 'KeyF', hold: 200, after: 5500, yaw: 0.6, pitch: -0.9, third: true },
   seaswim: { at: 'treasure', storm: 0, wait: 1500, dive: off(1, 0.6, 16, 1.5), yaw: 1.2, pitch: -0.1 }, seathird: { at: 'treasure', storm: 0, wait: 1500, dive: off(1, 0.6, 16, 1.8), yaw: 1.2, pitch: -0.15, third: true, key: 'KeyW', hold: 900 },
+  // Aboard the raider: the fight, what a mate sees of it, and her colours coming down.
+  boardfight: { ...boarded, yaw: 3.1, pitch: -0.08, then: 900 }, boardfight2: { ...boarded, yaw: 3.1, pitch: -0.08, then: 2000 }, boardthird: { ...boarded, third: true, yaw: 0.2, pitch: -0.2, then: 1300 },
+  boardseen: { ...boarded, then: 1500, cam: ship([4, 6.5, 2], [26, 2.5, 0]) }, boardtaken: { ...boarded, third: true, yaw: -1.2, pitch: 0.1, after2: { aboard: [0.3, -1.2], fell: true }, then: 1300 },
+  swimgun: { storm: 0, wait: 1500, swim: true, yaw: 0.6, pitch: 0.05, item: 2 }, swimrifle: { storm: 0, wait: 1500, swim: true, yaw: 0.6, pitch: 0.05, item: 3 }, tswimgun: { storm: 0, wait: 1500, swim: true, yaw: 0.6, pitch: -0.1, third: true, item: 2 },
   // The cutlass: `swing` stops a stroke so many steps in, `ward` holds the blade up.
   sword: { ...onDeck, item: 1 }, swordfall: { ...onDeck, item: 1, swing: [0, 10] }, swordback: { ...onDeck, item: 1, swing: [1, 10] }, swordcleave: { ...onDeck, item: 1, swing: [2, 18] }, swordlunge: { ...onDeck, item: 1, ward: true, swing: [3, 11] }, swordward: { ...onDeck, item: 1, ward: true },
   tsword: { ...onDeck, third: true, item: 1 }, tswordfall: { ...onDeck, third: true, item: 1, swing: [0, 10] }, tswordcleave: { ...onDeck, third: true, item: 1, swing: [2, 18] }, tswordlunge: { ...onDeck, third: true, item: 1, ward: true, swing: [3, 11] }, tswordward: { ...onDeck, third: true, item: 1, ward: true },
