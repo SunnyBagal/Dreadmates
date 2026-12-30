@@ -73,6 +73,22 @@ const HURT = 3;
 /** Unseen, and with nothing to gain by a shot or a cut, which would show them at once. */
 export const hiding = (b: Brains, m: Mind): boolean => m.p.hero === HERO.SILK && m.p.station === STATION.NONE && (b.world.st.boons[m.p.slot] & BOON.UNSEEN) !== 0;
 
+/** Saffron sets her pot down by anybody close who is hurt, herself among them. */
+function pot(b: Brains, m: Mind): boolean {
+  const { p, body } = m, { hp } = b.world.st;
+  if (p.frame === FRAME.WATER || !p.grounded || p.station !== STATION.NONE || p.load) return false;
+  let who: typeof p | undefined, least: number = POTS.below;
+  for (const o of b.folk) if (o.frame === p.frame && hp[o.slot] > 0 && hp[o.slot] < least && Math.abs(o.y - p.y) < 1.2 && flat(o, p) < POTS.near) { least = hp[o.slot]; who = o; }
+  if (!who) return false;
+  // It goes down a step in front of her, so she faces whom it is for.
+  const yaw = who === p ? body.input.yaw : body.toward(who.x, who.z);
+  body.face(yaw, -0.3);
+  if (body.facing(yaw, 0.4)) body.press(BTN.ABILITY);
+  return true;
+}
+/** Below what health, and how near. */
+const POTS = { below: 60, near: 4 } as const;
+
 /** Metres clear of the blast that every friend must be, for the ships do not stand still while it burns. */
 const CLEAR = STICKY.reach + 5;
 const from = vec(), v = vec(), at = vec(), last = vec(), spot = vec(), l = vec();
@@ -126,7 +142,7 @@ function keg(b: Brains, m: Mind): boolean {
 /** Metres off at which it is worth working out whether a keg would reach. */
 const LOB = 48;
 
-const QUICK: Readonly<Partial<Record<number, (b: Brains, m: Mind) => boolean>>> = { [HERO.EMBER]: keg, [HERO.TULLY]: shut, [HERO.GALE]: wall, [HERO.SILK]: straw };
+const QUICK: Readonly<Partial<Record<number, (b: Brains, m: Mind) => boolean>>> = { [HERO.EMBER]: keg, [HERO.TULLY]: shut, [HERO.GALE]: wall, [HERO.SILK]: straw, [HERO.SAFFRON]: pot };
 
 /** Could Rook's hook fetch something this far off, by the look of it? Not with a raider near: it might take hold of her instead. */
 export const throws = (b: Brains, m: Mind, a: { x: number; z: number }): boolean =>
