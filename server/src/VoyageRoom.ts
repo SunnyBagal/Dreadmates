@@ -14,8 +14,10 @@ import { Crew, type Wants } from './crew.ts';
 import { carry, leap, overside, takeHold, type Hull } from './decks.ts';
 import { Diving } from './diving.ts';
 import { Guards } from './guards.ts';
+import { Hands, sound } from './hands.ts';
 import { Haul } from './haul.ts';
 import { Lookout } from './lookout.ts';
+import { Veil } from './veil.ts';
 import { Blows } from './blows.ts';
 import { Brains } from './brain/brains.ts';
 import { Helmsman, MATE, berthNear, warp } from './pilot.ts';
@@ -36,6 +38,8 @@ const GREED = 9;
 
 export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }> {
   maxClients = MAX_CREW;
+  /** Sixty inputs a second, and room for all that a dying connection saved up before it was given up on. Anyone past this is put off the ship. */
+  maxMessagesPerSecond = 900;
   patchRate = PATCH_MS;
   state = new VoyageState();
   inputs = this.defineInput(InputSchema, {
@@ -66,6 +70,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   readonly targets: Targets[] = [];
   private arsenal!: Arsenal;
   private raiders!: Raiders;
+  private veil!: Veil;
+  private hands = new Hands();
   private powder!: Powder;
   /** Raiders may come. Off in tests, until one asks for them. */
   private raids = true;
@@ -150,6 +156,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     // Tests call the enemy when they want her.
     if (process.env.DM_TEST === '1' || options.foe === 0) { this.raids = false; this.battle.next = Infinity; }
     this.syncShip();
+    this.veil = new Veil(this.state, this.ship, this.pose);
     this.onMessage('weather', (_c, v: unknown) => { this.stormTarget = finite(v, 0, 1, this.stormTarget); });
     this.onMessage('crew', (c, m: unknown) => {
       const p = this.state.players.get(c.sessionId), o = (m ?? {}) as Record<string, unknown>;
@@ -160,8 +167,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       if (v === 'stop') this.bo.stop();
       else if (p && typeof v === 'number' && Number.isFinite(v)) this.order(p, wrapAngle(v));
     });
-    const lookout = new Lookout(this.state, this.pose, (type, m) => this.tell(type, m));
-    this.onMessage('spy', (c, m: unknown) => { const p = this.state.players.get(c.sessionId); if (p) lookout.spy(p, m); });
+    const lookout = new Lookout(this.state, this.pose, (type, m) => { this.veil.spied(m as { t: number; what: number; id: number }); this.tell(type, m); });
+    this.onMessage('spy', (c, m: unknown) => { const p = this.state.players.get(c.sessionId); if (p && this.veil.knows(c, m)) lookout.spy(p, m); });
     this.onMessage('buy', (c, ware: unknown) => { const p = this.state.players.get(c.sessionId), done = p && this.till.buy(p, ware, this.pose); if (done && 'no' in done) c.send('refused', { ware, no: done.no }); });
     this.onMessage('hero', (c, v: unknown) => { this.crew.pick(c.sessionId, v); });
     this.onMessage('name', (c, v: unknown) => this.crew.rename(c.sessionId, v));
@@ -188,11 +195,17 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     p.x = h.x; p.y = h.y; p.z = h.z; p.station = STATION.HELM; p.ctl = this.sim.wheel; p.ctl2 = 0;
   }
 
-  onJoin(client: Client, options?: Wants): void { this.crew.join(client.sessionId, options); }
-  /** Colyseus calls this instead of `onLeave` when nobody said goodbye. It keeps the seat, and calls `onLeave` if they never return. */
-  onDrop(client: Client): void { this.crew.drop(client.sessionId); this.allowReconnection(client, AWAY); }
-  onReconnect(client: Client): void { this.crew.back(client.sessionId); }
+  onJoin(client: Client, options?: Wants): void { this.hands.fresh(this.crew.join(client.sessionId, options).slot); this.veil.look(this.clients, this.stormTarget); }
+  /** Colyseus calls this instead of `onLeave` when nobody said goodbye. It keeps the seat, and calls `onLeave` if they never return.
+   * That also comes back as a failed promise, as does someone cut off before they were quite aboard. Left unheard, either would stop the whole server. */
+  onDrop(client: Client): void { this.crew.drop(client.sessionId); this.allowReconnection(client, AWAY).catch(() => {}); }
+  onReconnect(client: Client): void { this.crew.back(client.sessionId); const p = this.state.players.get(client.sessionId); if (p) this.hands.fresh(p.slot); }
   onLeave(client: Client): void { const p = this.state.players.get(client.sessionId); if (p) this.blows.forget(p); this.crew.leave(client.sessionId); }
+
+  private faults = 0;
+  /** Something went wrong in here. Say so, and sail on: otherwise one bad step would take every other crew's room down with it. */
+  onUncaughtException(e: Error, where: string): void { if (this.faults++ < 5 || this.faults % 3600 === 0) console.error(`Fault ${this.faults} in ${where}, room ${this.roomId}:`, e); }
+  onBeforePatch(): void { this.veil.look(this.clients, this.stormTarget); }
 
   /** `brig` is the trader's to set: false until this crew has bought her. */
   private mayRefit(level: unknown): boolean { return level === 1 || this.state.brig; }
@@ -237,7 +250,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     s.flood = finite(m.flood, 0, 2, s.flood);
     if (typeof m.holdFire === 'boolean') this.battle.holdFire = m.holdFire;
     if (Array.isArray(m.at)) { s.x = Number(m.at[0]); s.z = Number(m.at[1]); s.heading = Number(m.at[2] ?? s.heading); s.turn = 0; shipPose(this.ship, s, 0, this.sea, this.pose); this.bo.rest(s); }
-    if (m.foe) { const f = m.foe as Record<string, unknown>; this.battle.arrive(s, finite(f.far, 20, 600, 210), s.heading + finite(f.bearing, -4, 4, 0)); this.battle.foe.heading = s.heading + finite(f.heading, -4, 4, Math.PI); this.battle.foe.flood = finite(f.flood, 0, 2, 0); }
+    if (m.foe) { const f = m.foe as Record<string, unknown>; this.battle.arrive(s, finite(f.far, 20, 600, 210), s.heading + finite(f.bearing, -4, 4, 0)); this.battle.foe.heading = s.heading + finite(f.heading, -4, 4, Math.PI); this.battle.foe.flood = finite(f.flood, 0, 2, 0); this.syncShip(); }
     if (m.site !== undefined) this.haul.bury(finite(m.site, 0, 20, 0));
     if (m.hands) { const c = this.haul.chest; if (m.hands === 1) { this.haul.drop(p); c.by = p.slot + 1; c.deep = false; p.load = LOOT.CHEST; } else this.haul.give(p, Number(m.hands)); }
     if (Array.isArray(m.stow)) this.haul.stow(m.stow.map(Number), ...(Array.isArray(m.under) ? m.under.map(Number) : []));
@@ -292,8 +305,14 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.brains.begin(dt);
     for (const [id, p] of st.players) {
       let n = 0;
-      // Normally one input per tick. Late ones may catch up, but a client cannot bank a burst of speed.
-      for (const input of p.bot ? this.brains.hands(p, dt) : this.inputs.get(id)) { this.act(p, input, dt); if (++n >= 4) break; }
+      if (p.bot) { for (const input of this.brains.hands(p, dt)) { this.act(p, input, dt); if (++n >= 4) break; } }
+      else {
+        // Normally one input per tick. Late ones may catch up, but nobody gets more than their share.
+        const line = this.inputs.get(id), most = this.hands.most(p.slot, line.size);
+        if (most) for (const input of line) { this.act(p, sound(input), dt); if (++n >= most) break; }
+        const still = this.hands.used(p, n);
+        if (still) stepPlayer(this.ship, p, still, dt);
+      }
       if (!p.bot || !this.bo.frozen) this.applyStation(p);
     }
     this.helm(dt);
@@ -370,8 +389,12 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private layHoard = (): boolean => this.haul.lodge(LOOT.HOARD, HOARD_AT.x, HOARD_AT.z, HOARD_AT.yaw) >= 0;
   /** News carries its moment, so it is never told before what it is about can be seen. */
   private tell(type: string, m: unknown): void {
-    if (m === 'foe-sighted') this.raiders.muster();
-    this.broadcast(type, type === 'news' ? { t: this.state.t, id: m } : m);
+    if (type === 'fire' && (m as { ship: number }).ship === 1) this.veil.flash();
+    if (m !== 'foe-sighted') return this.broadcast(type, type === 'news' ? { t: this.state.t, id: m } : m);
+    this.raiders.muster();
+    // Which way to look, in eighths of a turn from the bow. She may still be too far off in the dark to be sent.
+    const f = this.battle.foe, s = this.sim, to = wrapAngle(Math.atan2(f.x - s.x, f.z - s.z) - s.heading);
+    this.broadcast(type, { t: this.state.t, id: m, to: (Math.round(to / (Math.PI / 4)) + 8) % 8 });
   }
   private mend(h: HoleSchema, dt: number): void { if (this.battle.timbers.patch(h, dt)) this.dry(); }
   /** That was one hole closed. Was it the last? */

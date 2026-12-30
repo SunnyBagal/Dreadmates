@@ -4,7 +4,8 @@ import { open, self, send } from './helpers.ts';
 
 declare const window: any;
 const hoard = (p: Page) => p.evaluate((kind) => { const a = [...window.__dm.net().voyage.loot].find((x: any) => x.kind === kind); return a && { by: a.by, frame: a.frame, x: a.x, z: a.z }; }, LOOT.HOARD);
-const acts = (p: Page) => p.evaluate(() => [...window.__dm.net().room.state.guards].map((g: any) => g.act) as number[]);
+/** They are only sent to those near enough to see them, so wait until they are. */
+const acts = async (p: Page) => (await p.waitForFunction(() => window.__dm.net().room.state.guards?.length > 0)) && p.evaluate(() => [...window.__dm.net().room.state.guards].map((g: any) => g.act) as number[]);
 
 test('whoever lifts the hoard wakes its guardians, falls, and wakes aboard with the hoard left ashore', async ({ browser }) => {
   test.setTimeout(100_000);

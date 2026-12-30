@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  walledAt,
+  DRAWN, GLASS, walledAt,
   onDeck, onFoe, onShip, seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, STATION, Sea, clamp, lerp, deckHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
   TRADER, TRADER_AT, WARE, BUCKETS, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
@@ -17,6 +17,7 @@ import { Underworld } from './scene/deep.ts';
 import { CLIMB_GLIDE, close as closeGap } from './glide.ts';
 import { GuardsView } from './guards.ts';
 import { Hud } from './hud.ts';
+import { joinFor } from './join.ts';
 import { Orders } from './orders.ts';
 import { Net } from './net.ts';
 import { Diver } from './diver.ts';
@@ -413,7 +414,7 @@ function drawVoyage(t: number, dt: number): void {
   if (me.load !== loadWas) { loadWas = me.load; audio.thud(); }
   let near = 0, best = Infinity;
   ISLANDS.forEach((i, k) => { const far = Math.hypot(at.x - i.x, at.z - i.z); if (far < best) { best = far; near = k; } });
-  loot.sight = env.sight; loot.dark = env.dark;
+  loot.sight = env.sight; loot.dark = env.dark; loot.far = glass.eye > 0 ? GLASS.far : DRAWN.afloat;
   loot.roost(ISLANDS[near].x, ISLANDS[near].z);
   loot.update(v.loot, v.site, holders, ship.group.matrix, sea, camera.position, (first || close) && !fixedCamera && !notYet(), (x, y, z) => { if (under) return depths.bubble(x, y, z, 0.015 + Math.random() * 0.05); spray.splash(x, sea.height(x, z), z, 1.3, 3); wake.puck(x, z, 0, 0, 0.7, 0.8, 1.4); }, dt);
   const shop = Math.hypot(camera.position.x - TRADER.x, camera.position.z - TRADER.z) < Math.min(260, env.sight + TRADER.r);
@@ -765,13 +766,10 @@ async function start(): Promise<void> {
   // She is only ours to start with if we have earned her.
   if (!choice.brig || num('ship') !== undefined) delete choice.level;
   const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour'), mates: num('mates'), hero: num('hero'), flag: savedFlag(), ...(testing && params.get('choose') !== '1' ? {} : choice) };
-  let joined: Net;
-  try { joined = await Net.join({ roomId, ...options }); }
-  catch (e) {
-    if (!roomId) throw e;
-    note = 'That voyage is over or full, so here is a fresh ship. ';
-    joined = await Net.join({ roomId: null, ...options });
-  }
+  const before = status.textContent;
+  const { net: joined, fresh } = await joinFor(roomId, (id) => Net.join({ roomId: id, ...options }), (what) => { status.textContent = what; });
+  status.textContent = before;
+  if (fresh) note = 'That voyage is over or full, so here is a fresh ship. ';
   mark('joined');
   params.set('room', joined.room.roomId);
   history.replaceState(null, '', `?${params}`);
@@ -824,7 +822,7 @@ async function start(): Promise<void> {
 let loadMs = 0;
 start().catch((e) => {
   console.error(e);
-  status.textContent = 'Could not reach the ship. Check that the game server is running, then reload.';
+  status.textContent = 'Something broke while making the ship ready. Reload the page to try again.';
 });
 
 if (testing) {

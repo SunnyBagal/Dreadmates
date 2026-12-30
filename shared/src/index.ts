@@ -6,6 +6,7 @@ export * from './shop.ts';
 export * from './trade.ts';
 export * from './waves.ts';
 export * from './ship.ts';
+export * from './sight.ts';
 export * from './sailing.ts';
 export * from './deep.ts';
 export * from './player.ts';
