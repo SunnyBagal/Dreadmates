@@ -8,6 +8,8 @@ import { DASH, WARD, lunging } from './blade.ts';
 import { stepArms, type Arms } from './weapons.ts';
 
 export interface PlayerState extends Partial<Arms> {
+  /** Their place in the crew. */
+  slot?: number;
   frame: number;
   /** Feet. On the ship: ship-local. In the water: world x and z, with y measured from the wave surface. Ashore: world, with y from the resting sea. */
   x: number; y: number; z: number;

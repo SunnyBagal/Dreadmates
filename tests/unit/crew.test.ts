@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { BRIG, FRAME, HERO, LOAD, MAX_CREW, NAME_LONG, cleanName } from '@dreadmates/shared';
+import { BRIG, CUTTER, FRAME, HERO, LOAD, MAX_CREW, NAME_LONG, cleanName, holdHalfWidth } from '@dreadmates/shared';
 import { mateKey } from '../../server/src/crew.ts';
 import { TestRoom, idle } from './room.ts';
 
@@ -100,6 +100,24 @@ describe('the captain', () => {
     for (const l of st.loot) if (l.kind && l.frame === FRAME.SHIP) expect(l.y).toBeCloseTo(BRIG.deck, 2);
     // Another room still has its own.
     expect(new TestRoom().room.state.level).toBe(1);
+  });
+  test('is no way to have her mended for nothing: her hurts and her water come along, there and back', () => {
+    const r = new TestRoom(), st = r.room.state; r.join('a');
+    r.cheat('a', { breach: 3 }); r.cheat('a', { hull: 0.4, flood: 0.3 });
+    const open = () => st.holes.filter((h: any) => h.open), planks = st.planks;
+    for (const def of [BRIG, CUTTER]) {
+      r.room.refit(def.level);
+      expect(st.level).toBe(def.level);
+      expect(st.hull).toBeCloseTo(0.4, 5); expect(st.ship.flood).toBeCloseTo(0.3, 2); expect(open().length).toBe(3); expect(st.planks).toBe(planks);
+      // Each hole is in this ship's own side, where somebody in her hold can reach it.
+      for (const h of open()) {
+        expect(h.z).toBeGreaterThan(def.hold.z0); expect(h.z).toBeLessThan(def.hold.z1);
+        expect(Math.abs(h.x)).toBeCloseTo(holdHalfWidth(def, h.z, h.y) - 0.02, 3);
+      }
+    }
+    // Only one fresh from the builder's is sound.
+    r.room.refit(2, true);
+    expect(st.hull).toBe(1); expect(open().length).toBe(0); expect(st.ship.flood).toBe(0);
   });
 });
 

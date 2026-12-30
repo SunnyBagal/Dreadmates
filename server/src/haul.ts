@@ -1,7 +1,7 @@
 import {
   PIT, fetchable, haulage, toilOf,
-  CARGO, DRIFT, PLANKS, TIMBER, roomForPlanks,
-  BASKETS, BTN, FOOD, FRAME, HP, LOOT, seaBed, LOOT_SLOTS, BODIES, STATION, TOIL, WADE, atTrader, bucketFree, canHold, digSite, floorAt, groundHeight, handy, hullHalfWidth, inHaven, inRock, landFloor, offer, setDown, shipToWorld, siteCount,
+  CARGO, deckHeight, holdHalfWidth, DRIFT, PLANKS, TIMBER, roomForPlanks,
+  BASKETS, BTN, FOOD, FRAME, HP, LOOT, seaBed, LOOT_SLOTS, BODIES, STATION, TOIL, WADE, atTrader, bucketFree, canHold, digSite, floorAt, groundHeight, handy, hullHalfWidth, inHaven, inRock, landFloor, setDown, solidTop, worth, shipToWorld, siteCount,
   type Handy, type Pose, type Sea, type ShipDef, type ShipState, type Vec3,
 } from '@dreadmates/shared';
 import { LootSchema, type PlayerSchema, type VoyageState } from './schema.ts';
@@ -45,7 +45,7 @@ export class Haul {
 
   constructor(st: VoyageState, def: ShipDef, send: (type: string, m: unknown) => void, random: () => number = Math.random) {
     this.st = st; this.def = def; this.send = send; this.random = random;
-    for (let i = 0; i < LOOT_SLOTS; i++) { const a = new LootSchema(); a.kind = a.frame = a.x = a.y = a.z = a.yaw = a.by = a.work = 0; a.deep = false; st.loot.push(a); }
+    for (let i = 0; i < LOOT_SLOTS; i++) { const a = new LootSchema(); a.kind = a.frame = a.x = a.y = a.z = a.yaw = a.by = a.work = 0; a.deep = a.kept = false; st.loot.push(a); }
     for (let i = 0; i < BODIES; i++) st.busy.push(BUSY.NONE);
     st.gold = 0; st.voyage = 0; st.food = FOOD.start;
     this.fitOut();
@@ -75,16 +75,18 @@ export class Haul {
   private shift(i: number): number {
     const a = this.st.loot[i], to = this.free();
     if (to < 0) return -1;
-    const b = this.st.loot[to], { by, deep, work } = a;
+    const b = this.st.loot[to], { by, deep, work, kept } = a;
     this.lay(b, a.kind, a.frame, a.x, a.y, a.z, a.yaw);
-    b.by = by; b.deep = deep; b.work = work;
+    b.by = by; b.deep = deep; b.work = work; b.kept = kept;
     this.timer[to] = this.timer[i];
     return to;
   }
   private grow(i: number): void { const b = PLOTS[i]; this.lay(this.st.loot[PIT + i], b.kind, FRAME.LAND, b.x, groundHeight(b.x, b.z), b.z, i * 2); }
   private lay(a: LootSchema, kind: number, frame: number, x: number, y: number, z: number, yaw: number): void {
-    a.kind = kind; a.frame = frame; a.x = x; a.y = y; a.z = z; a.yaw = yaw; a.by = 0; a.work = 0; a.deep = false;
+    a.kind = kind; a.frame = frame; a.x = x; a.y = y; a.z = z; a.yaw = yaw; a.by = 0; a.work = 0; a.deep = a.kept = false;
   }
+  /** Put down again somewhere else. It is still the same thing. */
+  private rest(a: LootSchema, frame: number, x: number, y: number, z: number, yaw: number): void { const { kept } = a; this.lay(a, a.kind, frame, x, y, z, yaw); a.kept = kept; }
   /** An empty slot, or that of whatever has been adrift longest. -1 if everything is spoken for. */
   private free(): number {
     let slot = -1, old = Infinity;
@@ -122,6 +124,39 @@ export class Haul {
     const r = this.random, cargo = CARGO.filter(([, chance]) => r() < chance).map(([kind]) => kind);
     const from = r() * 6.28;
     cargo.forEach((kind, i) => { const g = from + (i / cargo.length) * 6.28, far = 5 + r() * 4; this.float(kind, x + Math.sin(g) * far, z + Math.cos(g) * far); });
+    this.send('news', 'cargo');
+  }
+
+  /** Something bought, put in someone's arms. False if there is no room in the world for it. */
+  hand(p: PlayerSchema, kind: number): boolean {
+    const slot = p.load ? -1 : this.free();
+    if (slot < 0) return false;
+    const a = this.st.loot[slot];
+    this.lay(a, kind, p.frame, p.x, p.y, p.z, p.yaw);
+    a.by = p.slot + 1; a.kept = true; p.load = kind;
+    return true;
+  }
+  /** Something bought, set down on deck out of everyone's way, or below if the deck is full. False if there is nowhere clear. */
+  deliver(kind: number): boolean {
+    const d = this.def, at = this.clearing(d.deck) ?? this.clearing(d.hold.floor), slot = at ? this.free() : -1;
+    if (!at || slot < 0) return false;
+    this.lay(this.st.loot[slot], kind, FRAME.SHIP, at.x, at.y, at.z, 0);
+    this.st.loot[slot].kept = true;
+    return true;
+  }
+  /** A clear patch of the main deck or of the hold: level, nothing standing on it, and no work done beside it. */
+  private clearing(y: number): Vec3 | undefined {
+    const d = this.def, R = 0.4, open = y === d.deck, near = (a: { y: number }): boolean => Math.abs(a.y - y) < 0.8;
+    for (let z = d.stern + 1.5; z < d.bow - 1.5; z += 0.4) for (const x of [-0.8, 0.8, 0, -1.6, 1.6]) {
+      if (open ? Math.abs(deckHeight(d, z) - y) > 0.02 || Math.abs(x) > hullHalfWidth(d, z) - 0.8 : z < d.hold.z0 + 0.8 || z > d.hold.z1 - 0.8 || Math.abs(x) > holdHalfWidth(d, z, y + 0.1) - 0.5) continue;
+      if ([[0, 0], [R, R], [R, -R], [-R, R], [-R, -R]].some(([i, j]) => Math.abs(floorAt(d, x + i, z + j, y) - y) > 0.02)) continue;
+      if (d.solids.some((s) => x + R > s.x0 && x - R < s.x1 && z + R > s.z0 && z - R < s.z1 && solidTop(s, z) > y + 0.05 && s.bot < y + 1)) continue;
+      if (d.stations.some((s) => near(s) && (Math.hypot(s.x - x, s.z - z) < 1 || Math.hypot(s.prop.x - x, s.prop.z - z) < 1))) continue;
+      if (open && d.ladders.some((l) => Math.hypot(l.side * hullHalfWidth(d, z) - x, l.z - z) < 1.2)) continue;
+      if (this.st.loot.some((a) => a.kind && !a.by && a.frame === FRAME.SHIP && near(a) && Math.hypot(a.x - x, a.z - z) < 0.7)) continue;
+      return { x, y, z };
+    }
+    return undefined;
   }
 
   /**
@@ -169,7 +204,7 @@ export class Haul {
   /** One press of F on loot. `h` is what is in reach. */
   use(p: PlayerSchema, h: Handy, pose: Pose): void {
     if (h.act === 'drop') this.drop(p);
-    else if (h.act === 'sell') this.sell(p, false);
+    else if (h.act === 'sell') this.sell(p);
     else if (h.act === 'sellall') this.sellAll(pose);
     else if (h.act === 'stow') this.shelve(p);
     else if (h.act === 'lift' || h.act === 'hook') this.take(p, h.item);
@@ -212,7 +247,7 @@ export class Haul {
       const at = setDown(p, yaw, (x, z, clear) => Math.abs(x) < hullHalfWidth(d, z) - 0.7 && Math.abs(floorAt(d, x, z, p.y) - p.y) < 0.3
         && !lying.some((o) => o !== a && o.kind && !o.by && o.frame === FRAME.SHIP && Math.abs(o.y - p.y) < 0.8 && Math.hypot(o.x - x, o.z - z) < clear));
       const x = Math.max(-hullHalfWidth(d, at.z) + 0.6, Math.min(hullHalfWidth(d, at.z) - 0.6, at.x));
-      this.lay(a, a.kind, FRAME.SHIP, x, Math.max(d.hold.floor, floorAt(d, x, at.z, p.y)), at.z, yaw);
+      this.rest(a, FRAME.SHIP, x, Math.max(d.hold.floor, floorAt(d, x, at.z, p.y)), at.z, yaw);
       return;
     }
     if (p.frame === FRAME.FOE && this.hers) {
@@ -225,8 +260,8 @@ export class Haul {
   /** Leave something at a point in the world: on the ground if there is any, or in the sea. */
   private into(a: LootSchema, x: number, z: number, y: number, yaw: number): void {
     const f = landFloor(x, z, y);
-    if (f > WADE.float) return this.lay(a, a.kind, FRAME.LAND, x, f, z, yaw);
-    this.lay(a, a.kind, FRAME.WATER, x, sinks(a.kind) ? seaBed(x, z) : 0, z, yaw);
+    if (f > WADE.float) return this.rest(a, FRAME.LAND, x, f, z, yaw);
+    this.rest(a, FRAME.WATER, x, sinks(a.kind) ? seaBed(x, z) : 0, z, yaw);
     if (sinks(a.kind)) { a.deep = true; this.send('news', a.kind === LOOT.CHEST ? 'chest-sunk' : a.kind === LOOT.HOARD ? 'hoard-sunk' : 'coffer-sunk'); }
     this.timer[this.st.loot.indexOf(a)] = a.deep ? SUNK : AFLOAT;
   }
@@ -237,19 +272,17 @@ export class Haul {
     if (!n) return;
     for (const a of st.loot) if (fetchable(a, pose)) a.kind = LOOT.NONE;
     st.gold += gold;
-    this.send('sold', { t: st.t, kind: LOOT.NONE, n, gold, food: 0 });
+    this.send('sold', { t: st.t, kind: LOOT.NONE, n, gold });
   }
   private bill = { n: 0, gold: 0 };
-  private sell(p: PlayerSchema, forFood: boolean): void {
+  private sell(p: PlayerSchema): void {
     const a = this.carried(p), st = this.st;
-    if (!a || !atTrader(p.x, p.z)) return;
-    const kind = a.kind, deal = offer(kind, st.voyage, forFood);
-    if (forFood && st.food >= FOOD.most) return this.send('news', 'larder-full');
-    st.gold += deal.gold;
-    st.food = Math.min(FOOD.most, st.food + deal.food);
+    if (!a || a.kept || !atTrader(p.x, p.z)) return;
+    const kind = a.kind, gold = worth(kind, st.voyage);
+    st.gold += gold;
     p.load = 0;
     a.kind = LOOT.NONE; a.by = 0;
-    this.send('sold', { t: st.t, kind, ...deal });
+    this.send('sold', { t: st.t, kind, gold });
     if (kind !== LOOT.CHEST) return;
     st.voyage++;
     // Never the same place twice running.
@@ -299,9 +332,9 @@ export class Haul {
         }
       }
     }
-    if (fresh & BTN.EAT && st.hp[s] > 0) {
-      if (p.load && p.frame === FRAME.LAND && atTrader(p.x, p.z)) this.sell(p, true);
-      else if (st.food > 0 && st.hp[s] < HP.full && this.bite[s] <= 0 && p.station === STATION.NONE) this.bite[s] = FOOD.bite;
+    // At the counter E opens the trader's board instead.
+    if (fresh & BTN.EAT && st.hp[s] > 0 && !(p.frame === FRAME.LAND && atTrader(p.x, p.z))) {
+      if (st.food > 0 && st.hp[s] < HP.full && this.bite[s] <= 0 && p.station === STATION.NONE) this.bite[s] = FOOD.bite;
     }
     if (this.bite[s] > 0) {
       busy = BUSY.EATING;
