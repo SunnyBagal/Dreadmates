@@ -9,6 +9,8 @@ import { go, hang, take } from './travel.ts';
 const GUNNER = { fire: 95, ready: 135, reload: 3, side: 0.19, up: 0.058 } as const;
 /** With the wheel to mind as well he is slower and wilder: a raid is a crew's work. Ember has the steadiest hand aboard. */
 const HURRIED = { reload: 1.6, aim: 1.4 } as const, EMBER = 0.7;
+/** Metres off her at which the guns fall silent when we mean to take her and not to sink her. */
+const PRIZED = 45;
 /** Steps he keeps the wheel at the least before he leaves it for a gun. */
 const SETTLED = 150;
 const lay: Lay = { traverse: 0, lift: 0, range: 0 };
@@ -20,6 +22,8 @@ function sight(b: Brains, g: number): Lay {
   return solve(def, pose, g, sim.speed, at.x, at.z, at.y + 1.1, Math.sin(f.heading) * f.speed, Math.cos(f.heading) * f.speed, lay);
 }
 const helmsman = (b: Brains, but?: Mind): boolean => b.spoken(STATION.HELM) || b.minds.some((m) => m !== but && m.job?.id === JOB.STEER && !m.down);
+/** Is Bo to lay us alongside her, as things stand now? */
+const boarding = (b: Brains): boolean => b.world.helm.war.board && b.world.helm.fighting !== HELM.EASING && b.world.helm.fighting !== HELM.RUNNING;
 /** Seconds until she goes down if nobody does anything. */
 const doom = (b: Brains): number => (b.holes ? (1 - b.world.sim.flood) / (leakage(b.world.st.holes, b.world.st.hull) * LEAK.rate) : 999);
 
@@ -37,7 +41,8 @@ const STEER: Job = {
     if (!down && sim.speed > 2 && !b.clearAhead(at ? 9 : 7)) return offer(0, 97);
     // Lying beside what she came for, the wheel has nothing more to do.
     if (helm.errand) return offer(0, flat(helm.errand, sim) < def.beam + 9 && sim.speed < 1.2 ? 20 : helm.errand.doing === HELM.FETCHING ? 74 : 40);
-    if (helm.fights(sim, b.foe)) return offer(0, 58);
+    // Told to board her, he keeps the wheel for anything less than a ship going down.
+    if (helm.fights(sim, b.prey)) return offer(0, boarding(b) ? 84 : 58);
     if (helm.bent) return offer(0, down ? 34 : 56);
     if (down) return offer(0, b.free ? 4.5 : 10);
     offer(0, st.foe ? 44 : sim.speed > 1 || helm.told === 'stop' ? 38 : 12);
@@ -49,13 +54,15 @@ const STEER: Job = {
     if (!take(b, m, STATION.HELM, dt)) return GOING;
     m.step++;
     const trimmed = b.folk.some((p) => p.station === STATION.SAIL);
-    if (b.world.battle.boarded && !helm.errand) {
-      // Some of ours are aboard her. He heaves to within a swim of them, and keeps out of her way.
+    if (b.world.battle.boarded && !helm.errand && !helm.war.board) {
+      // Some of ours are aboard her, and he was not told to lie alongside. He heaves to within a swim of them, and keeps out of her way.
       const f = b.world.battle.foe, far = flat(f, sim), off = wrapAngle(Math.atan2(f.x - sim.x, f.z - sim.z) - sim.heading);
       m.body.work(far > 32 ? clamp(-off * 1.5, -1, 1) : 0, far > 32 ? 0.45 : sim.speed > 0.4 ? -1 : 0);
       return GOING;
     }
-    b.doing = helm.step(def, sim, b.foe, { sail: !trimmed, anchor: false }, st.t, dt);
+    const was = helm.fighting;
+    b.doing = helm.step(def, sim, b.prey, { sail: !trimmed, anchor: false }, st.t, dt);
+    if (was === HELM.BOARDING && (b.doing === HELM.EASING || b.doing === HELM.RUNNING)) b.say(m, 'sheer', 2);
     m.body.work(clamp(sim.wheel, -1, 1), clamp(sim.pace, -1, 1));
     m.body.face(clamp(-sim.wheel * 0.35, -0.4, 0.4));
     return GOING;
@@ -99,6 +106,8 @@ const CANNON: Job = {
     if (!onShip(p.frame) || sim.flood >= 0.98) return;
     const free = (i: number): boolean => def.cannons[i].kind !== 'mortar' && !b.spoken(STATION.CANNON + i);
     const nearness = (i: number): number => { const s = def.cannons[i]; return Math.hypot(s.x - p.x, s.z - p.z) * 0.25; };
+    // Nobody sinks a ship we are about to board. Those told to man the guns still do.
+    if (f && helm.war.board && !told && flat(f, sim) < PRIZED) return;
     // Nobody fires into her while friends are aboard.
     if (!f || b.world.battle.boarded || flat(f, sim) > GUNNER.ready) {
       // Told to stand by the guns: he goes to the nearest and waits.
