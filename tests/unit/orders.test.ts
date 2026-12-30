@@ -96,6 +96,12 @@ describe('A crew with some sense', () => {
     v.tell(ORDER.FOLLOW); v.until(8, () => false); expect(v.bo.station).not.toBe(STATION.HELM);
     v.room.order(v.a, 1); expect(v.until(10, () => v.bo.station === STATION.HELM)).toBeLessThan(10);
   });
+  it('told to follow on deck, still man the guns and patch when a raider comes', () => {
+    const v = crew({ breach: 3, holdFire: true, foe: { far: 70, bearing: 1.5, heading: 0 } }); Object.assign(v.a, { x: 0, y: v.room.ship.deck, z: 3.4, station: 0 });
+    v.tell(ORDER.FOLLOW); let guns = 0, patch = 0, wheel = 0;
+    v.until(20, () => false, () => { guns = Math.max(guns, v.bots().filter((p) => p.station >= STATION.CANNON).length); patch = Math.max(patch, v.bots().filter((p) => v.job(p) === 'patch').length); if (v.steers()) wheel++; });
+    expect(guns).toBeGreaterThan(0); expect(patch).toBe(1); expect(wheel / 60).toBeGreaterThan(12);
+  });
   it('told to mend, send two in peace and one in a fight, while the others see to the guns', () => {
     const most = (cheat: object) => {
       const v = crew({ breach: 5, ...cheat }); v.tell(ORDER.MEND); let n = 0, guns = 0;

@@ -23,7 +23,8 @@ const FOLLOW: Job = {
   seek(b, m, offer) {
     const p = leader(b, m);
     if (!p || m === b.keeper || (b.spent(m) && !onShip(p.frame)) || (onShip(m.p.frame) && !within(b, p))) return;
-    if (m.order === ORDER.FOLLOW) return offer(p.slot, 30);
+    // On our own deck nobody stands behind you while she is shot at or holed: there is work, and you are never far.
+    if (m.order === ORDER.FOLLOW) return offer(p.slot, onShip(p.frame) && onShip(m.p.frame) && (b.foe || b.holes) ? -16 : 30);
     // At anchor there is nothing to mind her for, and nobody goes ashore alone.
     if (b.world.sim.anchor > 0.6 && !b.world.helm.bent) offer(p.slot, 33);
   },
