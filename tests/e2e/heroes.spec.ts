@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { COUNTER_AT, CUTTER, TRADER, TRADER_AT, WARE, WARES, berthOf } from '../../shared/src/index.ts';
+import { COUNTER_AT, CUTTER, RAIDER, TRADER, TRADER_AT, WARE, WARES, berthOf } from '../../shared/src/index.ts';
 import { face, open, outToSea, self, send, ship } from './helpers.ts';
 
 declare const window: any;
@@ -134,5 +134,49 @@ test('the Brig is locked until the crew have bought her, and then she is yours',
   await expect(card(p, 'Cutter').locator('.who')).toHaveText('Your ship');
   await expect(card(p, 'Brig').locator('.who')).toHaveText('Yours too. Press to sail her');
   await expect(card(p, 'Brig').locator('.take')).toBeEnabled();
+  expect(faults).toEqual([]);
+});
+
+test('Rook hooks the raider and lands on her deck, with 150 ms of delay', async ({ browser }) => {
+  const faults: string[] = [], p = await open(browser, 'seed=5&port=2569&hero=1', faults), FOE = 3000;
+  await outToSea(p);
+  // She crosses close by, slowly, with nobody left standing to shove him about.
+  await send(p, { anchor: 1, sail: 0, speed: 0, mates: false, holdFire: true, foe: { far: 24, bearing: Math.PI / 2, heading: 0 }, fell: 1 });
+  await send(p, { place: [CUTTER.beam - 0.9, CUTTER.deck, 0.4] });
+  await expect.poll(async () => (await self(p)).x).toBeGreaterThan(CUTTER.beam - 1.2);
+  // The crosshair follows her near rail until the ring is on it.
+  const ringed = await p.waitForFunction(([half, rail]) => {
+    const dm = window.__dm, { enemy, ship } = dm.parts(), eye = dm.camera.position, c = dm.controls;
+    if (!enemy.visible) return false;
+    const to = enemy.localToWorld(eye.clone().set(-half, rail, 0)), dx = to.x - eye.x, dz = to.z - eye.z;
+    c.yaw = Math.atan2(dx, dz) - dm.pose.heading; c.pitch = Math.atan2(to.y - eye.y, Math.hypot(dx, dz));
+    let on = false;
+    ship.parent.traverse((o: any) => { if (o.isSprite && o.renderOrder === 20 && o.visible && o.parent.visible) on ||= o.position.distanceTo(to) < 3; });
+    return on;
+  }, [RAIDER.beam, RAIDER.deck + RAIDER.rail] as const);
+  expect(ringed).toBeTruthy();
+  // From here on, how far he is drawn from one picture to the next.
+  await p.evaluate(() => {
+    const dm = window.__dm, w = window as any, slot = dm.net().slot;
+    w.most = 0; dm.net().correction = 0; w.ropes = 0;
+    let was = dm.memory[slot].feet.clone(), then = performance.now();
+    const look = () => { const f = dm.memory[slot].feet, now = performance.now(); w.most = Math.max(w.most, f.distanceTo(was) - 24 * Math.min(0.25, (now - then) / 1000)); was = f.clone(); then = now; if (dm.self().station === 104) w.ropes++; requestAnimationFrame(look); };
+    look();
+  });
+  await p.keyboard.press('q');
+  await expect.poll(async () => (await self(p)).frame).toBe(FOE);
+  await expect.poll(async () => { const s = await self(p); return s.frame === FOE && s.station === 0 && s.grounded; }).toBe(true);
+  const on = await self(p);
+  expect(on.y).toBeGreaterThan(RAIDER.deck - 0.1); expect(Math.abs(on.x)).toBeLessThan(RAIDER.beam);
+  const how = await p.evaluate(() => ({ ropes: (window as any).ropes, most: (window as any).most, correction: window.__dm.net().correction }));
+  console.log('hook', JSON.stringify(how));
+  // He was seen on the rope, was never thrown about the picture, and the server had nothing to put right.
+  expect(how.ropes).toBeGreaterThan(0); expect(how.most).toBeLessThan(0.6); expect(how.correction).toBeLessThan(0.3);
+  // With nobody to dispute her deck she strikes, and he stands on it still, and walks.
+  await expect.poll(() => p.evaluate(() => window.__dm.net().voyage.foe)).toBe(3);
+  await expect(p.locator('#prompt')).toContainText('She is ours');
+  await face(p, 0); await p.keyboard.down('w'); await p.waitForTimeout(500); await p.keyboard.up('w');
+  const after = await self(p);
+  expect(after.frame).toBe(FOE); expect(after.z).toBeGreaterThan(on.z + 0.8);
   expect(faults).toEqual([]);
 });
