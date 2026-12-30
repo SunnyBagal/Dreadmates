@@ -100,6 +100,8 @@ export const VoyageState = schema({
   sharks: t.array(SharkSchema),
   /** Has this crew been close enough to the black island to know it again? */
   lair: t.boolean(),
+  /** What the band plays: `tune` (one of TUNE) begins at `tuneAt` on the shared clock and whatever came before it stops there. `danger` is how fierce the battle music is, 0 to 200. */
+  tune: t.uint8(), tuneAt: t.float64(), danger: t.uint8(),
   players: t.map(PlayerSchema),
 }, 'Voyage');
 export type VoyageState = SchemaType<typeof VoyageState>;

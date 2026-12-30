@@ -187,6 +187,11 @@ const SHOTS = {
   behind: { storm: 0, wait: 1800, item: 3, third: true, place: [1.2, 1.5, -0.4], yaw: 1.4, pitch: 0, foe: { far: 24, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
   raiders: { storm: 0, wait: 1000, foe: { far: 20, bearing: 1.5, heading: 0 }, test: { anchor: 1 }, cam: ship([10, 4.6, 5], [20, 2.4, 5]) },
   climbing: { storm: 0, wait: 900, place: [0, 1.5, 0.95], yaw: 0, pitch: 0, cam: ship([7, 3.2, 4], [2.4, 1.2, 0]), climb: 1000 },
+  choose: { storm: 0, wait: 1800, choose: 'Pirates' },
+  chooseships: { storm: 0, wait: 2500, choose: 'Ships' },
+  choosesmall: { storm: 0, wait: 1800, choose: 'Pirates', crew: 1, size: [960, 540] },
+  names: { storm: 0, wait: 1500, crew: 2, cam: ship([-1.4, 3.6, -4.6], [0.2, 2.6, 0.6]) },
+  namesfar: { storm: 0, wait: 1500, crew: 3, cam: ship([-26, 7, 34], [0, 2.4, 0]) },
   // The world under water.
   seareef: sea(off(1, 0.6, 13, 1.5), off(1, 0.95, 16, 0.6)), seaslope: sea(off(1, 2.2, 12, 2), off(1, 2.0, 40, 3)), seashore: sea(off(0, 1.6, 30, 3), off(0, 1.4, 6, 2)), seakelp: sea(off(2, 0.4, 24, 3), off(2, 0.9, 22, 5)), seablack: sea(off(3, 1.8, 16, 2), off(3, 2.3, 16, 1.5)),
   seahull: { storm: 0, wait: 2500, cam: ship([9, -5.5, -9], [0, -0.6, 0]) }, seakeel: { storm: 0, wait: 2500, sail: 1, cam: ship([2.5, -8, 6], [0, 0, -1]) },
@@ -224,7 +229,8 @@ async function one(name) {
   const room = new URL(p.url()).searchParams.get('room');
   for (let i = 0; i < (s.crew ?? 0); i++) await open(`room=${room}`);
   if (name !== 'menu') await p.evaluate((at) => window.__dm.net().room.send('test', { at }), berth ? [berth.x, berth.z, berth.heading] : [0, 0, 0]);
-  if (name !== 'menu' && !s.menu) await p.evaluate(() => { window.__dm.board(); window.__dm.stats.toggle(); });
+  if (s.choose) { await p.evaluate(() => window.__dm.choose()); await p.getByRole('button', { name: s.choose, exact: true }).click(); }
+  if (name !== 'menu' && !s.menu && !s.choose) await p.evaluate(() => { window.__dm.board(); window.__dm.stats.toggle(); });
   if (s.mortar) await p.evaluate(() => { for (const c of window.__dm.def().cannons) c.kind = 'mortar'; });
   if (s.sail !== undefined || s.station) await p.evaluate(([sail, station]) => window.__dm.net().room.send('test', { sail, anchor: 0, trim: 0.25, speed: sail ? 7 : 0, station, pace: 1 }), [s.sail ?? 0, s.station ?? 0]);
   if (s.place) await p.evaluate(([place, yaw, pitch]) => { const d = window.__dm; d.net().room.send('test', { place }); d.controls.yaw = yaw; d.controls.pitch = pitch; }, [s.place, s.yaw, s.pitch]);

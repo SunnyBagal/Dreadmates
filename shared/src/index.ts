@@ -14,6 +14,7 @@ export * from './bail.ts';
 export * from './hull.ts';
 export * from './loot.ts';
 export * from './day.ts';
+export * from './music.ts';
 export * from './guards.ts';
 export * from './weapons.ts';
 export * from './sharks.ts';
