@@ -48,8 +48,9 @@ const S = {
     for (let i = 0; i < 3; i++) { await wait(p, 900); await shot(p, `lines-${i}`); } log('lines', await works(p)); await wait(p, 4500); await shot(p, 'lines-chop'); log('lines', await works(p));
   },
   async gaff() {
-    const p = await sea(1, 13); await send(p, { place: [1.2, 1.5, 0.6] }); await wait(p, 500);
-    await p.evaluate(() => { const d = window.__dm, f = d.fight().foes[0], o = d.camera.position.clone(); f.crew[2].group.getWorldPosition(o); const e = d.camera.position, x = o.x - e.x, z = o.z - e.z; d.controls.yaw = Math.atan2(x, z) - d.pose.heading; d.controls.pitch = Math.atan2(o.y + 0.9 - e.y, Math.hypot(x, z)); });
+    const p = await sea(1, 11); await send(p, { place: [1.2, 1.5, 0.6] }); await wait(p, 500);
+    // Kept on the nearest of her men, as a hand would, while she sails by.
+    await p.evaluate(() => { const d = window.__dm, f = d.fight().foes[0], o = d.camera.position.clone(), e = d.camera.position; const on = () => { let best = 99, at; for (const c of f.crew) { c.group.getWorldPosition(o); const far = o.distanceTo(e); if (c.group.visible && far < best) { best = far; at = o.clone(); } } if (at) { const x = at.x - e.x, z = at.z - e.z; d.controls.yaw = Math.atan2(x, z) - d.pose.heading; d.controls.pitch = Math.atan2(at.y + 0.9 - e.y, Math.hypot(x, z)); } requestAnimationFrame(on); }; on(); });
     await wait(p, 150); await shot(p, 'gaff-mark'); await p.keyboard.press('q'); await wait(p, 450); await shot(p, 'gaff-pull');
   },
   async chain() {
@@ -57,7 +58,7 @@ const S = {
     await her(p, -13, 5, 6); await wait(p, 700); await shot(p, 'chain-low'); await her(p, 11, 8, -8); await wait(p, 300); await shot(p, 'chain-high'); log('chain', await works(p));
   },
   async leap() {
-    const p = await sea(3, 40); await send(p, { water: [30, -9, 0] }); await wait(p, 300); await look(p, 1.57, 1.05); await p.keyboard.down('w'); await p.keyboard.press('q'); await wait(p, 700); await shot(p, 'leap-deep'); await her(p, -9, 6, -10);
+    const p = await sea(3, 40); const at = await p.evaluate(() => { const o = window.__dm.fight().foes[0].pose; return [o.x + Math.sin(o.heading) * 3, o.z + Math.cos(o.heading) * 3]; }); await send(p, { water: [at[0] - 7, -9, at[1]] }); await wait(p, 300); await look(p, 1.57, 1.05); await p.keyboard.down('w'); await p.keyboard.press('q'); await wait(p, 700); await shot(p, 'leap-deep'); await her(p, -9, 6, -10);
     for (let i = 0; i < 4; i++) { await wait(p, 260); await shot(p, `leap-${i}`); } log('leap', await me(p));
   },
   async spared() {

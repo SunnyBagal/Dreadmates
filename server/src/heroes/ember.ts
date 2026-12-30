@@ -159,7 +159,8 @@ export class Ember implements HeroPart, Targets {
       if (!there && k.fuse > 1.3) return;
       k.mate = -1; w.y = p.y + 0.25;
       if (!there) return;
-      k.fuse = Math.max(k.fuse, 2.2);
+      // No time for them to see to it, and just enough for him to be gone.
+      k.fuse = DROPPED; w.until = st.t + DROPPED + 0.5;
       this.kit.pair('room', p.slot, k.slot);
       this.dread(k, w.x, p.y, w.z);
     } else if (k.on) {
@@ -230,4 +231,6 @@ export class Ember implements HeroPart, Targets {
 }
 /** Seconds from sticking to the bang. */
 const BURNS = 6;
+/** And from Rook setting one down on her deck. */
+const DROPPED = 1.8;
 const NOWHERE = { x: 1e6, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };

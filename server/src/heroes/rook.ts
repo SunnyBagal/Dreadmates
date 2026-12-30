@@ -1,5 +1,5 @@
 import {
-  BOOTS, CHARGE, EYE, FRAME, GAFF, HERO, HOOK, LINES, LOAD, OAK, RAIDER, STATION, VERB, WORK, aimAt, aimHook, foeOf, hookFlight, hullHalfWidth, noCatch, onShip, worldToShip, wrapAngle,
+  BOOTS, CHARGE, FRAME, GAFF, HERO, HOOK, LINES, LOAD, OAK, RAIDER, STATION, VERB, WORK, aimAt, aimHook, foeOf, hookFlight, hullHalfWidth, noCatch, onShip, worldToShip, wrapAngle,
   type Catch, type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
 import { chore, type Chore } from '../chores.ts';
@@ -15,6 +15,8 @@ export class Rook implements HeroPart {
   private eye: Vec3 = { x: 0, y: 0, z: 0 }; private dir: Vec3 = { x: 0, y: 0, z: 0 }; private w: Vec3 = { x: 0, y: 0, z: 0 };
   private caught = noCatch();
   private seen: Catch;
+  /** How many steps ago it was that they saw what they threw at. */
+  private ago = 0;
   /** Things, people and enemies on their way in along a rope, and how long until the hook has them. */
   private tows: { by: number; item: number; mate: number; man: number; left: number; loot?: LootSchema }[] = [];
   /** Who is being hauled up to an edge, and how long a man has been at their line. */
@@ -27,17 +29,17 @@ export class Rook implements HeroPart {
     const { st, def, pose, sea } = kit;
     this.seen = {
       def, pose, foes: [], trim: 0, afloat: true, loot: st.loot, swimmers: { [Symbol.iterator]: () => st.players.values() as IterableIterator<PlayerSchema> }, level: (x, z) => sea.height(x, z),
-      men: (fn) => { for (const f of kit.battle.foes) f.crew?.each((i, at) => fn(f.id * 3 + i, at.x, at.y, at.z)); kit.guards.each((i, at) => fn(100 + i, at.x, at.y, at.z)); },
+      men: (fn) => { for (const f of kit.battle.foes) f.crew?.each((i, at) => fn(f.id * 3 + i, at.x, at.y, at.z), this.ago); kit.guards.each((i, at) => fn(100 + i, at.x, at.y, at.z), this.ago); },
     };
     kit.battle.tug = (f, dt) => { if (this.lines?.f === f) this.haul(this.lines, dt); };
   }
 
   press(p: PlayerSchema, i: PlayerInput): boolean {
     const { st, sim } = this.kit, { eye, dir, seen, caught } = this;
-    this.kit.where(p, eye);
-    eye.y += EYE;
+    const saw = this.kit.glimpse(p, i);
+    Object.assign(eye, saw.eye); this.ago = saw.ago; seen.pose = saw.ours;
     aimAt(i.aimYaw ?? 0, i.aimPitch ?? 0, dir);
-    seen.trim = sim.trim; seen.afloat = sim.flood < 1; this.kit.battle.foes.forEach((f, k) => { const o = (seen.foes[k] ??= { trim: 0 }); o.pose = f.boardable ? f.pose : undefined; o.trim = f.trim; });
+    seen.trim = sim.trim; seen.afloat = sim.flood < 1; this.kit.battle.foes.forEach((f, k) => { const o = (seen.foes[k] ??= { trim: 0 }); o.pose = f.boardable ? saw.theirs[k] : undefined; o.trim = f.trim; });
     const got = aimHook(seen, p, eye, dir, caught), flight = hookFlight(caught.far);
     this.kit.tell('hook', got
       ? { t: st.t, slot: p.slot, n: flight, frame: caught.frame, x: caught.x, y: caught.y - (caught.hook === HOOK.HAUL ? 0.3 : 0), z: caught.z, item: caught.item, mate: caught.mate, man: caught.man, hook: caught.hook }

@@ -20,8 +20,8 @@ export interface Targets {
   strike(id: number, damage: number, pushX: number, pushZ: number, slot: number, shot?: boolean, head?: boolean): void;
   /** Bits of KIND. */
   readonly kind?: number;
-  /** Everything here that can be found now, one after another: the middle of it, and how big round that. `at` is used again for the next. */
-  each?(fn: (id: number, at: Vec3, radius: number) => void): void;
+  /** Everything here that can be found, one after another: the middle of it, and how big round that. `at` is used again for the next. With `ago`, what moves may stand where it did so many steps back. */
+  each?(fn: (id: number, at: Vec3, radius: number) => void, ago?: number): void;
   /**
    * Do something to it besides hurting it. `verb` is one of VERB, `seconds` how long, and `from` where it comes from.
    * PULL and PUSH take metres a second towards or away from there, BURN health a second, HOLD and BLIND 0 to 1 for how completely.
