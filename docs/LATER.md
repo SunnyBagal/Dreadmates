@@ -28,3 +28,5 @@
 - Guardians and swimmers seen at long range.
 - A browser test that cuts the boarding hook's line at 150 ms.
 - A first visit on a slow computer takes about 11 s, most of it shaders.
+- The harbour ends a raid: sail on, and raiders leave after about 50 s.
+- Saffron's flame is hidden inside a man at arm's length, and Juno's ultimate is refused at 45 m.
