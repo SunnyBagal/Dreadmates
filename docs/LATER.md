@@ -2,11 +2,10 @@
 
 - Two people on the capstan raise the anchor faster.
 - Players on the same ship can push past each other but not stand in the same spot.
-- A third ship between or beyond the two.
 - Use the captain's chart table for the treasure map and changing ships.
 - Shooting the raider's crew slowing her sails and guns.
-- Different enemies: bigger, faster, or two at once.
-- Something to spend gold on after the Brig, and banking it at home.
+- Different enemies: bigger or faster.
+- Something to spend gold on after the Galleon, and banking it at home.
 - Two people carrying the chest together, faster than one.
 - A ladder on each pier for swimmers.
 - More treasure islands, and maps that say less.
@@ -21,3 +20,12 @@
 - Mates who follow you aboard the raider and are never left there.
 - Mates who dive into wrecks, and buy planks and fruit when short.
 - The flag maker without scrolling on a very small window.
+- Mates: stepping out of the Bellwarden's leap and smash better, and the second halves of Q (Gale's sail and gust, Saffron's kick, Juno's fetching).
+- "Hold here" in a fight leaves one mate both to steer and to fire.
+- The Galleon is still rolled in about a quarter of raids with the great wave: she turns too slowly.
+- A harder raid for judging crews of two or more: two players without heroes already win nine in ten.
+- Rook alone wins a little too often (79%, aim 75), and Juno hardly more than no hero.
+- Predict the knock-back of blows: at 150 ms it comes one trip late.
+- Guardians and swimmers seen at long range.
+- A browser test that cuts the boarding hook's line at 150 ms.
+- A first visit on a slow computer takes about 11 s, most of it shaders.
