@@ -1,4 +1,4 @@
-import { BAIL, FOOD, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, TRADER_AT, atTrader, carry, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, offer, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
+import { BAIL, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, TRADER_AT, atTrader, carry, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, worth, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import { goods } from './goods.ts';
 import { glimpse, islandLabel, nextGoal, type Goal } from './goal.ts';
@@ -165,6 +165,8 @@ export class Hud {
     bar.hidden = full === 0 || full === 40;
     (bar.firstElementChild as HTMLElement).style.transform = `scaleX(${full / 40})`;
   }
+  /** The trader's list is open. */
+  trading = false;
   private stowed = 0;
   /** Barrels aboard the ship. */
   barrels(n: number): void {
@@ -220,6 +222,7 @@ export class Hud {
     if (!h.act && net.self.load === LOAD.BUCKET && now[S.flood] > 0.02) { this.say('', 'Fill the bucket below, in the hold'); return true; }
     if (net.self.load === LOAD.BUCKET_FULL && h.act !== 'throw') { this.say('', net.self.y > net.ship.deck - 0.6 ? 'Face the side of the ship to throw it over' : 'Take it up on deck and throw it over the side'); return true; }
     const v = net.voyage, a = v.loot[h.item], load = net.self.load, thing = goods(load).the, sinks = load === LOOT.CHEST || load === LOOT.COFFER || load === LOOT.HOARD;
+    const list = this.trading ? 'Close his list' : 'See what he sells';
     switch (h.act) {
       case 'bucket': this.say('F', 'Take the bucket'); return true;
       case 'fill': this.say('F', 'Fill the bucket'); return true;
@@ -230,14 +233,11 @@ export class Hud {
       case 'ashore': this.say('F', load ? `Carry ${thing} ashore` : 'Step ashore'); return true;
       case 'stow': this.say('F', `Stow the planks below      ${v.planks} of ${PLANKS.most} in the store`); return true;
       case 'drop': this.say('F', net.self.frame === FRAME.WATER ? `Let go of ${thing}${sinks ? '. It will sink' : ''}` : `Put ${thing} down`); return true;
-      case 'sell': {
-        const gold = offer(load, v.voyage, false), food = offer(load, v.voyage, true);
-        this.say('F', `Sell for ${gold.gold} gold`, 'E', v.food >= FOOD.most ? 'The larder is full' : `Swap for ${food.gold ? `${food.gold} gold and ` : ''}${food.food} fruit`);
-        return true;
-      }
+      case 'trade': if (this.trading) this.say('1', `to ${v.brig ? 3 : 4}  Buy`, 'E', 'Close'); else this.say('F', 'See what he sells'); return true;
+      case 'sell': this.say('F', `Sell for ${worth(load, v.voyage)} gold`, 'E', list); return true;
       case 'sellall': {
         const b = haulage(v.loot, ours, v.voyage, this.bill);
-        this.say('F', `Sell ${b.n === 1 ? 'one more thing' : `the other ${b.n} things`} from the ship for ${b.gold} gold`);
+        this.say('F', `Sell ${b.n === 1 ? 'one more thing' : `the other ${b.n} things`} from the ship for ${b.gold} gold`, 'E', list);
         return true;
       }
       case 'lift': this.say('F', goods(a.kind).lift); return true;
@@ -295,7 +295,7 @@ export class Hud {
     if (p.frame === FRAME.LAND) {
       this.quiet();
       if (this.offer(net, handy, ours)) return;
-      if (atTrader(me.x, me.z) || Math.hypot(me.x - TRADER_AT.x, me.z - TRADER_AT.z) < 5) return this.say('', '“Bring me a chest, or anything you fish out of the sea. Moor at my pier and my lads will fetch the rest.”');
+      if (atTrader(me.x, me.z) || Math.hypot(me.x - TRADER_AT.x, me.z - TRADER_AT.z) < 5) return this.say('', '“Bring me a chest, or anything you fish out of the sea. I sell fruit, planks and powder.”');
       const isle = islandAt(me.x, me.z);
       if (isle && Math.hypot(now[S.x] - me.x, now[S.z] - me.z) > 110 && net.voyage.bound !== isle.id + 1) return this.say('T', 'Call Bo to bring the ship here');
       return this.say('', '');

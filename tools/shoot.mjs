@@ -113,6 +113,11 @@ const SHOTS = {
   shopfront: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: TRADER.x + 19.5, y: 3.7, z: TRADER.z + 2.6 }, to: { x: TRADER.x + 11, y: 4, z: TRADER.z } } },
   shopside: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: TRADER.x + 17, y: 5, z: TRADER.z - 7 }, to: { x: TRADER.x + 11, y: 3.5, z: TRADER.z } } },
   shopin: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: TRADER.x + 12.9, y: 3.6, z: TRADER.z + 0.7 }, to: { x: TRADER.x + 9.5, y: 3.3, z: TRADER.z - 0.3 } } },
+  // The trader's price list: with gold to spend, with little, with a barrel in the arms, and on small and large windows.
+  stall: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 0.4, pitch: -0.05, test: { gold: 840 }, key: 'KeyE', hold: 300 },
+  stallpoor: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 0.4, pitch: -0.05, test: { gold: 45, stock: [0, 1, 2], planks: 5 }, key: 'KeyE', hold: 300 },
+  stallsmall: { at: 'trader', storm: 0, wait: 2500, size: [960, 540], ashore: 'shop', back: 0.4, pitch: -0.05, test: { gold: 840, hands: 4 }, key: 'KeyE', hold: 300 },
+  stallbig: { hour: 22.5, at: 'trader', storm: 0, wait: 2500, size: [2560, 1440], ashore: 'shop', back: 0.4, pitch: -0.05, test: { gold: 4200 }, key: 'KeyE', hold: 300 },
   carrybarrel: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 9, pitch: -0.05, test: { hands: 4 } },
   carrykeg: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 9, pitch: -0.1, test: { hands: 5 }, third: true },
   shopthird: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 0.2, pitch: -0.1, test: { hands: 1 }, third: true },

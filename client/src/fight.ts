@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  GUN, LOOT, MAX_CREW, MORTAR, RAIDER, STATION, ballAt, barrel, clamp, groundHeight, hullHalfWidth, launch, layOf, muzzle, reloadOf, sailEfficiency, shipPose, shipToWorld, smoothstep, sweepShip, traverseOf, windDirection, wrapAngle,
+  GUN, LOOT, MAX_CREW, MORTAR, RAIDER, STATION, ballAt, barrel, clamp, groundHeight, hullHalfWidth, launch, layOf, muzzle, reloadOf, sailEfficiency, shipPose, shipToWorld, smoothstep, sweepShip, traverseOf, WARE, windDirection, wrapAngle,
   type PlayerInput, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
@@ -17,6 +17,7 @@ import type { Spray } from './scene/spray.ts';
 import type { Wake } from './scene/wake.ts';
 import { islandName } from './goal.ts';
 import { dugUp } from './goods.ts';
+import { boughtNews } from './stall.ts';
 import { C, S } from './timeline.ts';
 
 interface Hit { id: number; t: number; k: 'ship' | 'rock' | 'sea' | 'flesh'; ship: number; x: number; y: number; z: number }
@@ -45,7 +46,9 @@ export class Fight {
   news = '';
   private newsFor = 0;
   /** Something was sold. The trader's counter is not ours to draw. */
-  onSold: (m: { kind: number; gold: number; food: number }) => void = () => {};
+  onSold: (m: { kind: number; gold: number }) => void = () => {};
+  /** Somebody in the crew has bought something. */
+  onBought: (m: { ware: number }) => void = () => {};
   private queue: { type: string; m: any }[] = [];
   /** Seconds since each gun fired, ours then theirs. */
   private since: number[][];
@@ -232,12 +235,13 @@ export class Fight {
     const T = net.timeline.now;
     if (type === 'sold') {
       const next = m.kind === LOOT.CHEST;
-      this.tell(`${m.n ? `His lads fetch ${m.n === 1 ? 'it' : `all ${m.n}`} from the ship. ` : ''}Sold for ${[m.gold ? `${m.gold} gold` : '', m.food ? `${m.food} fruit` : ''].filter(Boolean).join(' and ')}!${next ? ` Here is another map to ${islandName(1)}.` : ''}`);
+      this.tell(`${m.n ? `His lads fetch ${m.n === 1 ? 'it' : `all ${m.n}`} from the ship. ` : ''}Sold for ${m.gold} gold!${next ? ` Here is another map to ${islandName(1)}.` : ''}`);
       if (next) this.newsFor = 7;
       this.audio.coins(next);
       this.onSold(m);
       return;
     }
+    if (type === 'bought') { this.tell(boughtNews(m.ware, m.to, m.slot === net.slot)); this.audio.coins(m.ware === WARE.BRIG); this.onBought(m); return; }
     if (type === 'news') {
       if (m.id === 'foe-sighted') {
         const to = wrapAngle(Math.atan2(T[S.fx] - T[S.x], T[S.fz] - T[S.z]) - T[S.heading]);
