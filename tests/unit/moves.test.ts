@@ -61,6 +61,16 @@ describe("Hell's Choir", () => {
     expect(w.f.flood - was).toBeGreaterThan(0.12);
     expect(w.f.flood).toBeLessThan(0.9);
   });
+  test('goes where she looks now, not where she looked when she called it', () => {
+    const w = sea([HERO.EMBER], 40), { battle } = w.r.room, laid: number[] = [], sing = battle.sing.bind(battle);
+    battle.sing = (...a: any[]) => { laid.push(a[1]); return sing(...a); };
+    Object.defineProperty(w.f, 'boardable', { value: false }); // Nobody to lay on: the balls go straight along her look.
+    w.ult('a'); w.r.run(2, { a: idle({ aimYaw: LEFT }) }); const before = laid.length;
+    w.r.run(3, { a: idle({ aimYaw: LEFT + 0.5 }) });
+    const mean = (l: number[]) => l.reduce((s, v) => s + v, 0) / l.length;
+    expect(before).toBeGreaterThan(0);
+    expect(Math.abs(mean(laid.slice(before)) - mean(laid.slice(0, before)))).toBeGreaterThan(0.3);
+  });
   test('stops when she is felled', () => {
     const w = sea([HERO.EMBER], 40); w.ult('a'); w.r.run(1);
     w.r.cheat('a', { hurt: 100 }); w.r.run(0.2); const n = w.told('hot').length; w.r.run(3);
