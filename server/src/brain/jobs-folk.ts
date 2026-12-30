@@ -2,6 +2,7 @@ import { FRAME, ISLANDS, ORDER, deckHeight, onShip, wrapAngle } from '@dreadmate
 import type { PlayerSchema } from '../schema.ts';
 import type { Brains } from './brains.ts';
 import { combat } from './combat.ts';
+import { place } from './company.ts';
 import { JOB } from './kinds.ts';
 import { DONE, GOING, flat, vec, type Job, type Mind } from './mind.ts';
 import { go } from './travel.ts';
@@ -27,7 +28,7 @@ const FOLLOW: Job = {
     if (b.world.sim.anchor > 0.6 && !b.world.helm.bent) offer(p.slot, 33);
   },
   act(b, m, dt) {
-    const p = leader(b, m), { body } = m;
+    const p = leader(b, m);
     if (!p || p.slot !== m.at) return DONE;
     if (m.p.frame !== p.frame) {
       if (!m.step) { m.step = 1; if (p.frame === FRAME.LAND) b.say(m, 'ashore', 40); }
@@ -36,13 +37,10 @@ const FOLLOW: Job = {
       if (onShip(p.frame)) go(b, m, FRAME.SHIP, p.x, p.y, p.z, 2, dt); else go(b, m, p.frame, w.x, p.y, w.z, 2.4, dt);
       return GOING;
     }
-    // A pace or two behind, each on his own side. He starts late and stops early, as people do.
-    const far = flat(p, m.p), side = m.p.slot % 2 ? 1 : -1, x = p.x - Math.sin(p.yaw) * 1.7 + Math.cos(p.yaw) * side * 1.3, z = p.z - Math.cos(p.yaw) * 1.7 - Math.sin(p.yaw) * side * 1.3;
-    if (m.timer > 0 ? far > 2.6 : far > 4.6) {
-      m.timer = 1;
-      go(b, m, p.frame, far > 7 ? p.x : x, p.y, far > 7 ? p.z : z, 0.7, dt, far > 6 ? 1 : 0.75);
-    } else { m.timer = 0; glance(b, m, dt); }
-    void body;
+    // Each has a place of his own behind them. He starts late and stops early, as people do.
+    const s = place(b, m, p), off = flat(s, m.p), far = flat(p, m.p);
+    if (m.timer > 0 ? off > 0.8 : off > 2.2 || far > 5.5) { m.timer = 1; go(b, m, p.frame, s.x, p.y, s.z, 0.6, dt, off > 3.5 ? 1 : 0.75); }
+    else { m.timer = 0; glance(b, m, dt); }
     return GOING;
   },
 };

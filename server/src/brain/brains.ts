@@ -8,6 +8,7 @@ import type { LootSchema, PlayerSchema } from '../schema.ts';
 import { GUNNER, PRIZED } from './kinds.ts';
 import { JOB, JOBS, ORDERED, SHOWN, needs } from './jobs.ts';
 import { DONE, FAIL, Mind, flat, vec, type Job, type World } from './mind.ts';
+import { Trail, apart } from './company.ts';
 import { hiding, quick } from './quick.ts';
 import { reflex } from './reflex.ts';
 import { line, type Line } from './talk.ts';
@@ -104,6 +105,8 @@ export class Brains {
     m.bumped = by.slot; m.bumpedAt = this.now; m.begin(undefined, -1); m.think = 0;
     this.say(m, 'yours', 12);
   }
+  private readonly trails: Trail[] = [];
+  trailOf(p: PlayerSchema): Trail { return this.trails[p.slot] ??= new Trail(); }
   person(slot: number): PlayerSchema | undefined { for (const p of this.folk) if (p.slot === slot) return p; return undefined; }
   /** The nearest person to a mate, wherever they stand, in metres over the ground. */
   nearest(p: PlayerSchema): { who: PlayerSchema | undefined; far: number } {
@@ -269,6 +272,7 @@ export class Brains {
     for (const p of this.folk) this.asea.set(p.slot, p.frame === FRAME.WATER && st.hp[p.slot] > 0 ? (this.asea.get(p.slot) ?? 0) + dt : 0);
     for (const p of this.folk) this.still.set(p.slot, p.held || Math.hypot(p.vx, p.vz) > 1.2 ? 0 : (this.still.get(p.slot) ?? 0) + dt);
     for (let i = 0; i < st.guards.length; i++) { const g = st.guards[i], id = g.nth * 32 + g.act; if (id !== this.acts[i]) { this.acts[i] = id; this.began[i] = st.t; } }
+    for (const p of this.folk) if (!p.bot) this.trailOf(p).mark(p);
     this.post();
     if ((this.planned -= dt) <= 0) { this.planned = 0.4; this.plan(); }
     for (let i = this.answers.length - 1; i >= 0; i--) if (this.answers[i].at <= this.now) { const { m, what } = this.answers.splice(i, 1)[0]; m.said = -9; this.say(m, what, 0); }
@@ -411,6 +415,7 @@ export class Brains {
       else if (quick(this, m)) { /* a hero's own trick, over in a moment */ }
       else if (job) {
         const how = job.act(this, m, dt);
+        apart(this, m);
         if (how === FAIL || body.hopeless) { m.sulk(job, m.at, this.now + SULK * (0.8 + this.random() * 0.5)); m.begin(undefined, -1); }
         else if (how === DONE) m.begin(undefined, -1);
       }
