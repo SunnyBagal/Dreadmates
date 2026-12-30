@@ -1,5 +1,5 @@
 import {
-  ACT, BODIES, FRAME, GUARD, GUARDS, GUARD_POSTS, HASTE, HP, LAIR, MET, PARTS, SWEEP, VERB, TUG, bearing, blowOf, carried, clamp, drag, footing, groundHeight, headAt, hidden, hitsHead, touches, within, wrapAngle,
+  ACT, BODIES, FRAME, GUARD, GUARDS, GUARD_POSTS, HASTE, HP, LAIR, MET, PARTS, STATION, SWEEP, VERB, TUG, bearing, blowOf, carried, clamp, drag, footing, groundHeight, headAt, hidden, hitsHead, touches, within, wrapAngle,
   type Blow as Move, type Head, type Vec3,
 } from '@dreadmates/shared';
 import { land, type Blow } from './blows.ts';
@@ -131,13 +131,13 @@ export class Guards implements Targets {
   }
   /** Everything wakes: someone has laid hands on the hoard. */
   rouse(): void { this.st.guards.forEach((g, i) => { if (g.act <= ACT.STIRRING || g.act === ACT.HOMING || g.act === ACT.COVER) this.begin(i, ACT.WAKING); }); }
-  /** For tests and pictures: the great one alone, `far` metres off and facing this one, begins this blow. */
-  demand(p: PlayerSchema, o: { act?: number; part?: number; far?: number }): void {
-    const i = this.master, g = this.st.guards[i], m = this.minds[i], post = GUARD_POSTS[i], far = Number(o.far) || 3, act = Number(o.act);
+  /** For tests and pictures: the great one alone, or guardian `who`, `far` metres off and facing this one, begins this blow. */
+  demand(p: PlayerSchema, o: { act?: number; part?: number; far?: number; who?: number }): void {
+    const i = GUARD_POSTS[Number(o.who)] ? Number(o.who) : this.master, g = this.st.guards[i], m = this.minds[i], post = GUARD_POSTS[i], far = Number(o.far) || 3, act = Number(o.act);
     if (!blowOf(act)) return;
-    this.st.guards.forEach((_, k) => { if (k !== i) this.begin(k, ACT.DEAD); });
+    this.st.guards.forEach((o, k) => { if (k !== i && o.act !== ACT.DEAD) this.begin(k, ACT.DEAD); });
     this.whole(i); g.part = clamp(Math.floor(Number(o.part) || 0), 0, 2); g.x = post.x; g.z = post.z; g.yaw = post.yaw;
-    p.x = g.x + Math.sin(g.yaw) * far; p.z = g.z + Math.cos(g.yaw) * far; p.y = groundHeight(p.x, p.z); p.frame = FRAME.LAND; p.vx = p.vy = p.vz = 0; p.grounded = true;
+    p.x = g.x + Math.sin(g.yaw) * far; p.z = g.z + Math.cos(g.yaw) * far; p.y = groundHeight(p.x, p.z); p.frame = FRAME.LAND; p.vx = p.vy = p.vz = 0; p.grounded = true; this.st.hp[p.slot] = HP.full; if (p.station === STATION.DOWN) p.station = STATION.NONE;
     m.prey = p.slot; m.cool.fill(30); this.launch(i, act, p, 0); m.chain = 0;
   }
   get awake(): number { let n = 0; for (const g of this.st.guards) if (g.act !== ACT.ASLEEP && g.act !== ACT.STIRRING && g.act !== ACT.DEAD) n++; return n; }
