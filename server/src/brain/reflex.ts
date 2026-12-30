@@ -1,4 +1,4 @@
-import { BTN, EYE, FRAME, ITEM, KEG, LOOT, SHARK, SHARKS, STATION, blowOf, onDeck, wrapAngle } from '@dreadmates/shared';
+import { BTN, EYE, FRAME, ITEM, KEG, LOOT, SHARK, SHARKS, STATION, STICKY, WORK, blowOf, onDeck, wrapAngle } from '@dreadmates/shared';
 import type { Brains } from './brains.ts';
 import { dodge, reachOf, type Threat } from './dodge.ts';
 import { flat, vec, type Mind } from './mind.ts';
@@ -13,23 +13,34 @@ export function reflex(b: Brains, m: Mind, dt: number): boolean {
 }
 
 function keg(b: Brains, m: Mind): boolean {
-  const { p, body } = m, { st, def } = b.world;
+  const { p, body } = m, { st } = b.world;
   for (const a of st.loot) {
     if (a.kind !== LOOT.POWDER || a.deep || !(a.work > 0)) continue;
     // In his own arms: get rid of it, and then run.
     if (a.by === p.slot + 1) { body.press(BTN.USE); b.say(m, 'keg', 6); return true; }
     const who = a.by ? b.person(a.by - 1) : undefined, at = b.at(who ?? a, o), x = at.x, z = at.z, mine = b.at(p, me);
     if (Math.hypot(mine.x - x, mine.z - z) > KEG.reach + 1.5) continue;
-    b.say(m, 'keg', 6);
-    if (p.frame === FRAME.SHIP) {
-      // To the other end of the deck he is on.
-      b.toShip(x, 0, z, o);
-      const aft = p.z < o.z, to = p.y < def.deck - 0.5 ? (aft ? def.cabin.z + 1 : def.hold.open.z1 - 0.3) : aft ? def.stern + 2.5 : def.bow - 3;
-      body.walk(def, b.ways, p.x * 0.6, p.y, to, 0.4, 1);
-    } else body.drift(p.x - x || 0.1, p.z - z, 1);
-    return true;
+    return flee(b, m, x, z);
+  }
+  // Ember's, which stick to things. Whoever they stick to, it is no friend for six seconds.
+  for (const w of st.works) {
+    if (w.kind !== WORK.KEG) continue;
+    const at = b.at(w, o), x = at.x, z = at.z, mine = b.at(p, me);
+    if (Math.hypot(mine.x - x, mine.z - z) < STICKY.reach + 1) return flee(b, m, x, z);
   }
   return false;
+}
+/** Away from this spot in the world, by the way that leads furthest. */
+function flee(b: Brains, m: Mind, x: number, z: number): true {
+  const { p, body } = m, { def } = b.world;
+  b.say(m, 'keg', 6);
+  if (p.frame === FRAME.SHIP) {
+    // To the other end of the deck he is on.
+    b.toShip(x, 0, z, o);
+    const aft = p.z < o.z, to = p.y < def.deck - 0.5 ? (aft ? def.cabin.z + 1 : def.hold.open.z1 - 0.3) : aft ? def.stern + 2.5 : def.bow - 3;
+    body.walk(def, b.ways, p.x * 0.6, p.y, to, 0.4, 1);
+  } else body.drift(p.x - x || 0.1, p.z - z, 1);
+  return true;
 }
 
 /** Seconds a way out of a blow is good for before he looks again. */

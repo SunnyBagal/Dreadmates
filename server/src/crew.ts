@@ -1,4 +1,4 @@
-import { HEROES, STATION, cleanName, freshAble, freshArms, heroOf } from '@dreadmates/shared';
+import { HEROES, MAX_CREW, STATION, cleanName, freshAble, freshArms, heroOf } from '@dreadmates/shared';
 import { PlayerSchema, type VoyageState } from './schema.ts';
 
 /** A number, if that is what came. `Number` itself throws at some of what a message can hold. */
@@ -12,16 +12,18 @@ export interface CrewHooks {
   board(p: PlayerSchema): void;
   /** They are going: take what they carry off them. */
   ashore(p: PlayerSchema): void;
+  /** Somebody new in this place, or as another hero: nothing the last one had begun is theirs. */
+  fresh(p: PlayerSchema): void;
 }
 /** Where a computer-run hero is kept in `players`. */
 export const mateKey = (hero: number): string => `mate:${hero}`;
 
 /**
- * Who is aboard. There are four heroes and four places, and one of each hero to a crew, so whoever is not taken by a friend
- * is free for a computer-run mate, and there is always a place for them.
+ * Who is aboard. There are more heroes than places, and one of each hero to a crew. Friends come first; the places they leave go to
+ * computer-run mates, in the order the captain asked for them. A friend who comes aboard a full ship takes the place of the last mate.
  */
 export class Crew {
-  /** Heroes the captain wants aboard whenever no friend plays them. */
+  /** Heroes the captain wants aboard whenever no friend plays them, in the order they were asked for. */
   private team = new Set<number>();
   /** Friends who have dropped off and may come back. A mate minds their body until then. */
   private away = new Set<string>();
@@ -37,7 +39,7 @@ export class Crew {
     const ask = num(o.hero), taken = this.taken(), free = HEROES.filter((h) => !taken.has(h.id));
     // Someone nobody plays yet, rather than sending a mate home.
     const hero = (free.find((h) => h.id === ask) ?? free.find((h) => !this.team.has(h.id)) ?? free[0] ?? HEROES[0]).id;
-    this.dismiss(hero);
+    this.dismiss(hero); this.makeRoom();
     const p = this.enlist(id, hero, false);
     this.call(p, o.name);
     if (first || !this.captain) this.st.captain = p.slot + 1;
@@ -81,7 +83,7 @@ export class Crew {
     p.hero = h.id;
     // A new hero starts afresh, and lets go of whatever the last one was doing.
     if (p.station === STATION.ROPE) p.station = STATION.NONE;
-    Object.assign(p, freshAble());
+    Object.assign(p, freshAble()); this.hooks.fresh(p);
     if (!own) p.name = h.name;
     this.muster();
     return true;
@@ -116,7 +118,7 @@ export class Crew {
   private wanted(team: unknown): void {
     if (!Array.isArray(team)) return;
     this.team.clear();
-    for (const h of team.slice(0, 8)) if (heroOf(num(h))) this.team.add(num(h));
+    for (const h of team.slice(0, HEROES.length)) if (heroOf(num(h))) this.team.add(num(h));
   }
   /** Heroes played by a friend, or kept for one. */
   private taken(): Set<number> { const s = new Set<number>(); for (const [id, p] of this.st.players) if (!p.bot || this.away.has(id)) s.add(p.hero); return s; }
@@ -125,8 +127,12 @@ export class Crew {
   private muster(): void {
     if (this.friends() === 0) { for (const h of HEROES) this.dismiss(h.id); return; }
     const here = new Set([...this.st.players.values()].map((p) => p.hero));
-    for (const h of HEROES) if (this.team.has(h.id) && !here.has(h.id)) this.enlist(mateKey(h.id), h.id, true);
+    for (const h of this.team) if (this.crew < MAX_CREW && !here.has(h)) this.enlist(mateKey(h), h, true);
   }
+  /** Bodies in the crew's places. Bo has one of his own. */
+  private get crew(): number { let n = 0; for (const p of this.st.players.values()) if (p.slot < MAX_CREW) n++; return n; }
+  /** A friend is coming: the mate asked for last goes home if every place is taken. */
+  private makeRoom(): void { for (const h of [...this.team].reverse()) { if (this.crew < MAX_CREW) return; this.dismiss(h); } }
   private dismiss(hero: number): void { const k = mateKey(hero), p = this.st.players.get(k); if (p) this.remove(k, p); }
   private remove(id: string, p: PlayerSchema): void { this.hooks.ashore(p); this.st.players.delete(id); }
   private enlist(id: string, hero: number, bot: boolean): PlayerSchema {
@@ -140,6 +146,7 @@ export class Crew {
     Object.assign(p, freshArms(), freshAble());
     this.hooks.board(p);
     this.st.players.set(id, p);
+    this.hooks.fresh(p);
     return p;
   }
 }

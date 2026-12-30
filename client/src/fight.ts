@@ -24,7 +24,7 @@ import { C, S } from './timeline.ts';
 /** Milliseconds a shot is asked for at the most: a little less than it takes to load the next. */
 const ASK = (GUN.reload - 0.2) * 1000;
 
-interface Hit { id: number; t: number; k: 'ship' | 'rock' | 'sea' | 'flesh'; ship: number; x: number; y: number; z: number }
+interface Hit { id: number; t: number; k: 'ship' | 'rock' | 'sea' | 'flesh' | 'smoke' | 'wall'; ship: number; x: number; y: number; z: number }
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const NEWS: Record<string, string> = {
   'foe-sunk': 'She is going down!', cargo: 'She is going down! Her cargo is afloat: sail close, look at it and press F.', sunk: 'She is lost! Go down with her, or swim for it.', 'new-ship': 'A new ship, and a fresh start.', tight: 'All patched. The pumps will clear the water.', 'tight-full': 'All patched, but there is too much water for the pumps. Fetch a bucket from the mast!',
@@ -53,7 +53,7 @@ export class Fight {
   onSold: (m: { kind: number; gold: number }) => void = () => {};
   /** Somebody in the crew has bought something. */
   onBought: (m: { ware: number }) => void = () => {};
-  /** A hook or a patch has been thrown. */
+  /** Somebody's ability has done something. */
   onAble: (type: string, m: any) => void = () => {};
   private queue: { type: string; m: any }[] = [];
   /** Seconds since each of our guns fired. */
@@ -84,7 +84,7 @@ export class Fight {
     this.since = def.cannons.map(() => 99);
   }
 
-  receive(type: string, m: any): void { this.queue.push({ type, m }); }
+  receive(type: string, m: any): void { if (type === 'not-yet') this.onAble(type, m); else this.queue.push({ type, m }); }
   /**
    * While she turns, point a little ahead: by the time the server fires she will have swung on, and the ball must still go where the gun points on our screen.
    * `turn` is how fast she swings.
@@ -236,7 +236,7 @@ export class Fight {
       this.onSold(m);
       return;
     }
-    if (type === 'bought') { this.tell(boughtNews(m.ware, m.to, m.slot === net.slot)); this.audio.coins(m.ware === WARE.BRIG); this.onBought(m); return; }
+    if (type === 'bought') { this.tell(boughtNews(m.ware, m.to, m.slot === net.slot)); this.audio.coins(m.ware === WARE.SHIP); this.onBought(m); return; }
     if (type === 'news') {
       if (m.id === 'foe-sighted') {
         this.tell(`${m.n > 1 ? 'Two raiders' : 'Raiders'} ${POINTS[m.to]}! Man the cannons.`);
@@ -274,10 +274,16 @@ export class Fight {
       if (f) this.blaze(RAIDER, f.pose, T[S.fspeed + f.o], s.gun, f.ship.guns[s.gun], camera); else this.blaze(this.def, ours, T[S.speed], s.gun, mesh.guns[s.gun], camera);
       return;
     }
-    if (type === 'hook' || type === 'patch') { this.onAble(type, m); return; }
+    if (type === 'hook' || type === 'able' || type === 'ult' || type === 'pair') { this.onAble(type, m); return; }
     if (type === 'skip') {
       // Off the water and on: the old ball ends here, and goes on as a new one.
       this.fx.stop(m.id, 0); this.fx.shoot(m);
+      if (m.bent) {
+        // Gale's wind has it: no splash, only air.
+        for (let i = 0; i < 6; i++) this.fx.puffAt(m.x, m.y, m.z, m.vx * 0.2 + Math.random() - 0.5, 5 + i * 3, m.vz * 0.2 + Math.random() - 0.5, 0.5, 0.5 + i * 0.07, -0.2, 0.5);
+        this.audio.play(Math.hypot(m.x - camera.x, m.y - camera.y, m.z - camera.z), 40, (v, a) => { a.hiss(0.7 * v, 900, 3400, 0.4, 0, 'bandpass'); a.tone(0.2 * v, 300, 900, 0.35, 0, 'triangle'); });
+        return;
+      }
       this.spray.splash(m.x, m.y, m.z, 7, 40); this.wake.puck(m.x, m.z, m.vx * 0.05, m.vz * 0.05, 1.1, 1, 1.6);
       this.audio.skip(Math.hypot(m.x - camera.x, m.y - camera.y, m.z - camera.z));
       return;
@@ -286,7 +292,10 @@ export class Fight {
     this.fx.stop(h.id, 0);
     const p = this.a;
     // It struck a keg, or someone: that has its own news to tell.
-    if (h.k === 'flesh') return;
+    // It went through something that was never there. Silk's own picture says the rest.
+    if (h.k === 'flesh' || h.k === 'smoke') return;
+    // Against Tully's oak: chips, and nothing worse. The wall tells its own tale.
+    if (h.k === 'wall') { p.x = h.x; p.y = h.y; p.z = h.z; this.fx.splinters(p, 0, 0, 14); return; }
     if (h.k === 'ship') {
       const pose = this.foes[h.ship - 1]?.pose ?? ours, s = h.x < 0 ? -1 : 1;
       shipToWorld(pose, h.x + s * 0.1, h.y, h.z, p);

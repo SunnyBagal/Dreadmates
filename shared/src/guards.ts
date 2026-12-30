@@ -152,13 +152,13 @@ export function headAt(kind: number, act: number, age: number, part: number, hol
   return at;
 }
 
-/** What a player's step is told of them, as synced. `wind` is 0 for none, or `WIND.whirl`, or whom the chain has: their slot plus one. */
+/** What a player's step is told of them, as synced. `wind` is 0 for none, or `TUG.whirl`, or whom the chain has: their slot plus one. */
 export interface Drawing { x: number; z: number; wind: number }
-export const WIND = { whirl: 255, /** From how far the whirl draws, and metres a second near the middle. */ far: 15, pace: 3.2, /** The chain's pace, and how near it brings you. */ chain: 5.4, near: 2.6 } as const;
+export const TUG = { whirl: 255, /** From how far the whirl draws, and metres a second near the middle. */ far: 15, pace: 3.2, /** The chain's pace, and how near it brings you. */ chain: 5.4, near: 2.6 } as const;
 /** Is there a rock between two points? Behind one there is no wind, and he loses sight of you. */
-export function hidden(ax: number, az: number, bx: number, bz: number, wide = 0.05): boolean {
+export function hidden(ax: number, az: number, bx: number, bz: number, wide = 0.05, posts: Iterable<{ x: number; z: number; r: number }> = LAIR.posts): boolean {
   const dx = bx - ax, dz = bz - az, dd = dx * dx + dz * dz || 1;
-  for (const o of LAIR.posts) {
+  for (const o of posts) {
     const t = clamp(((o.x - ax) * dx + (o.z - az) * dz) / dd, 0, 1);
     if (o.r > 0.3 && Math.hypot(ax + dx * t - o.x, az + dz * t - o.z) < o.r - wide) return true;
   }
@@ -174,14 +174,14 @@ export function drag(guards: ArrayLike<Drawing> | undefined, p: { slot?: number;
     const g = guards[i];
     if (!g.wind) continue;
     const dx = g.x - p.x, dz = g.z - p.z, far = Math.hypot(dx, dz);
-    if (g.wind === WIND.whirl) {
-      if (far > WIND.far || far < 1.6 || (p.frame === FRAME.WATER && p.y < -2.6) || hidden(g.x, g.z, p.x, p.z)) continue;
-      const by = Math.min(far - 1.5, WIND.pace * (1 - 0.5 * smoothstep(5, WIND.far, far)) * dt);
+    if (g.wind === TUG.whirl) {
+      if (far > TUG.far || far < 1.6 || (p.frame === FRAME.WATER && p.y < -2.6) || hidden(g.x, g.z, p.x, p.z)) continue;
+      const by = Math.min(far - 1.5, TUG.pace * (1 - 0.5 * smoothstep(5, TUG.far, far)) * dt);
       p.x += dx / far * by; p.z += dz / far * by;
     } else if (g.wind === (p.slot ?? -1) + 1) {
-      if (far < WIND.near) continue;
+      if (far < TUG.near) continue;
       p.vx *= 0.3; p.vz *= 0.3;
-      const by = Math.min(far - WIND.near, WIND.chain * dt);
+      const by = Math.min(far - TUG.near, TUG.chain * dt);
       p.x += dx / far * by; p.z += dz / far * by;
     } else continue;
     return true;

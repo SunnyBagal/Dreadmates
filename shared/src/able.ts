@@ -1,31 +1,43 @@
 import { BTN, FRAME, GRAVITY, approach, clamp, foeFrame, onDeck, onFoe, onShip } from './constants.ts';
 import { groundHeight, ISLANDS } from './islands.ts';
 import { HERO } from './heroes.ts';
+import { GAFF } from './heroes/hauls.ts';
+import { STEPS } from './heroes/steps.ts';
+import { MOVES } from './moves.ts';
 import type { Loot } from './loot.ts';
 import { collide, floorAt, type PlayerInput, type PlayerState } from './player.ts';
 import { TRIM_MAX, shipToWorld, worldToShip, type Pose, type Vec3 } from './sailing.ts';
 import { RAIDER, STATION, hullHalfWidth, railTop, type ShipDef } from './ship.ts';
 
 /**
- * The four abilities, all on one key. Whatever depends only on the player runs in the shared step, so it answers at once.
- * What it lands on is for the server to say: it does so while the hook or the patch is still in the air.
+ * The heroes' own abilities, all on one key. Whatever depends only on the player runs in the shared step, so it answers at once.
+ * What it lands on is for the server to say. `MOVES` has the words and the waits.
  */
 export interface Able {
   hero: number;
-  /** Steps until the ability is ready again. */
+  /** Steps until every charge of the ability is back. See `charges`. */
   cool: number;
-  /** Steps left of what it is doing: a burst of swimming, a ball made ready, or a hook in flight. */
+  /** Steps before the key is listened to again, whatever came of the last press. */
+  beat: number;
+  /** From here on each hero has their own use for them. Steps left of what it is doing: a burst of swimming, or a hook in flight. */
   knack: number;
-  /** One of HOOK, what it holds in the player's own space, and how much rope is out. */
+  /** Rook: one of HOOK, what it holds in the player's own space, and how much rope is out. */
   hook: number; ax: number; ay: number; az: number; rope: number;
 }
-export const freshAble = (): Omit<Able, 'hero'> => ({ cool: 0, knack: 0, hook: 0, ax: 0, ay: 0, az: 0, rope: 0 });
+export const freshAble = (): Omit<Able, 'hero'> => ({ cool: 0, beat: 0, knack: 0, hook: 0, ax: 0, ay: 0, az: 0, rope: 0 });
 
-/** Steps, sixty to the second. `tap` is the wait after a press that came to nothing. */
-export const COOL = { tap: 40, grapple: 210, skip: 480, stream: 480, patch: 540 } as const;
-export const coolOf = (hero: number): number => (hero === HERO.ROOK ? COOL.grapple : hero === HERO.EMBER ? COOL.skip : hero === HERO.NIX ? COOL.stream : COOL.patch);
-
-/** NONE, hanging from something high, hauling up to an edge, or let go and still flying. */
+/** Steps between two presses, the first of which came to nothing. */
+export const TAP = 30;
+/** How many charges are ready, and how much of the next is still to come, 1 to 0. */
+export const charges = (p: { hero?: number; cool?: number }): number => { const q = MOVES[p.hero ?? 0]?.q; return q ? q.charges - Math.ceil((p.cool ?? 0) / q.wait) : 0; };
+export const waiting = (p: { hero?: number; cool?: number }): number => { const q = MOVES[p.hero ?? 0]?.q, c = p.cool ?? 0; return q && c > 0 ? (c % q.wait || q.wait) / q.wait : 0; };
+/** Is the key listened to in the step about to be taken, with or without a charge? */
+export const hears = (p: PlayerState): boolean => !!p.hero && !!MOVES[p.hero] && p.cool !== undefined && !((p.beat ?? 0) > 1) && p.station !== STATION.ROPE && p.station !== STATION.DOWN;
+/** Would a press use a charge in the step about to be taken? */
+export const mayAble = (p: PlayerState): boolean => hears(p) && charges({ hero: p.hero, cool: Math.max(0, p.cool! - 1) }) > 0;
+/** It came to something: that is one charge gone. The shared step does this for what cannot fail, and the server for the rest. */
+export const spend = (p: { hero?: number; cool?: number }): void => { p.cool = (p.cool ?? 0) + (MOVES[p.hero ?? 0]?.q.wait ?? 0); };
+/** Rook's: NONE, hanging from something high, hauling up to an edge, or let go and still flying. */
 export const HOOK = { NONE: 0, SWING: 1, HAUL: 2, FLUNG: 3 } as const;
 /**
  * How far it reaches and how wide of the crosshair it still catches; how fast it flies, with a flight never so short that the server's word
@@ -34,42 +46,27 @@ export const HOOK = { NONE: 0, SWING: 1, HAUL: 2, FLUNG: 3 } as const;
  */
 export const GRAPPLE = { reach: 30, cone: 0.24, speed: 62, least: 14, haul: 15, gather: 70, reel: 6, pump: 15, brake: 3, top: 12, fling: 1.2, hands: 1.9, short: 2.3 } as const;
 /** A burst: steps, metres a second. Its current: how wide, how fast, seconds it runs, and metres between its links. */
-export const STREAM = { steps: 170, speed: 9.2, wide: 2.3, flow: 8.6, lasts: 10, link: 1.6, links: 40, leap: 7, up: 8 } as const;
-/** Steps a ball stays made ready. Then how often it hops, what each hop keeps of its way, and how high it leaves the water. */
-export const SKIP = { ready: 1500, hops: 7, keep: 0.9, bounce: 0.5, low: 3, high: 5.5 } as const;
-/** How far a patch can be thrown, and seconds in the air. */
-export const SLAP = { reach: 16, flight: 0.38 } as const;
+export const STREAM = { steps: 200, speed: 9.8, wide: 2.6, flow: 8.6, lasts: MOVES[HERO.NIX].q.lasts, link: 1.6, links: 48, leap: 7, up: 8 } as const;
+/** A ball that skips: what each hop keeps of its way, and how high it leaves the water. */
+export const SKIP = { keep: 0.9, bounce: 0.5, low: 3, high: 5.5 } as const;
 
 /** Still going the way they were thrown. Only steering, gently, changes that. */
-export const flying = (p: PlayerState): boolean => p.hook === HOOK.FLUNG || (p.hero === HERO.NIX && p.knack! > 0);
+export const flying = (p: PlayerState): boolean => p.hook === HOOK.FLUNG || !!STEPS[p.hero ?? 0]?.flies?.(p);
 export const bursting = (p: PlayerState): boolean => p.hero === HERO.NIX && p.knack! > 0;
-/** The next ball skips. */
-export const primed = (p: { hero?: number; knack?: number }): boolean => p.hero === HERO.EMBER && (p.knack ?? 0) > 0;
 
 /** The ability's part of a player's step, before they move. */
-export function stepAble(p: PlayerState, pressed: number): void {
+export function stepAble(p: PlayerState, i: PlayerInput, pressed: number): void {
   if (!p.hero || p.cool === undefined) return;
+  const heard = pressed & BTN.ABILITY && hears(p), may = heard && mayAble(p);
   if (p.cool > 0) p.cool--;
+  if (p.beat! > 0) p.beat!--;
   const wet = p.frame === FRAME.WATER;
   if (p.hook === HOOK.FLUNG && (p.grounded || wet)) p.hook = HOOK.NONE;
   if (p.station === STATION.DOWN) { p.knack = 0; p.hook = HOOK.NONE; return; }
-  if (p.knack! > 0) {
-    if (p.hero !== HERO.NIX || wet) p.knack!--;
-    // The leap never reached the water.
-    else if (p.grounded) { p.knack = 0; p.cool = Math.min(p.cool, COOL.tap); }
-    if (p.knack === 0 && p.hero === HERO.ROOK && p.hook && p.hook !== HOOK.FLUNG && !wet) p.station = STATION.ROPE;
-    if (p.knack === 0 && p.station === STATION.ROPE) p.rope = Math.hypot(p.x - p.ax!, p.y + GRAPPLE.hands - p.ay!, p.z - p.az!);
-  }
-  if (!(pressed & BTN.ABILITY)) return;
-  if (p.hero === HERO.EMBER && p.knack! > 0) { p.knack = 0; return; }
-  if (p.cool > 0 || p.station === STATION.ROPE) return;
-  if (p.hero === HERO.EMBER) p.knack = SKIP.ready;
-  else if (p.hero === HERO.NIX) {
-    const free = p.station === STATION.NONE;
-    if (!wet && (!free || !p.grounded)) return;
-    p.knack = STREAM.steps; p.cool = COOL.stream;
-    if (!wet) { p.vx = Math.sin(p.yaw) * STREAM.leap; p.vz = Math.cos(p.yaw) * STREAM.leap; p.vy = STREAM.up; p.grounded = false; }
-  } else p.cool = COOL.tap;
+  const own = STEPS[p.hero];
+  if (p.knack! > 0) { if (own?.during) own.during(p, i); else p.knack!--; }
+  if (!heard || p.station === STATION.ROPE) return;
+  if (may) { p.beat = TAP; own?.begin?.(p, i); } else if (own?.again?.(p, i)) p.beat = TAP;
 }
 
 /** On the end of the rope. `d` is the ship whose space they are in. */
@@ -135,10 +132,12 @@ export interface Catch {
   /** People in the water who could be fished out. */
   swimmers: Iterable<{ slot: number; frame: number; x: number; y: number; z: number }>;
   level(x: number, z: number): number;
+  /** Enemies on their feet, in the world: a number for each, and the middle of it. */
+  men?(fn: (id: number, x: number, y: number, z: number) => void): void;
 }
 /** What a throw would catch: something to go to (`hook`), or a thing (`item`) or a person (`mate`) to pull in. Where, in `frame` and in the world, and how far. */
-export interface Caught { hook: number; frame: number; x: number; y: number; z: number; item: number; mate: number; at: Vec3; far: number }
-export const noCatch = (): Caught => ({ hook: 0, frame: 0, x: 0, y: 0, z: 0, item: -1, mate: -1, at: { x: 0, y: 0, z: 0 }, far: 0 });
+export interface Caught { hook: number; frame: number; x: number; y: number; z: number; item: number; mate: number; /** An enemy, by the number `men` gave. */ man: number; at: Vec3; far: number }
+export const noCatch = (): Caught => ({ hook: 0, frame: 0, x: 0, y: 0, z: 0, item: -1, mate: -1, man: -1, at: { x: 0, y: 0, z: 0 }, far: 0 });
 
 const w: Vec3 = { x: 0, y: 0, z: 0 }, l: Vec3 = { x: 0, y: 0, z: 0 };
 /** How the yard lies when the sail is trimmed. */
@@ -148,7 +147,7 @@ export const yardAngle = (trim: number): number => trim * TRIM_MAX;
  * and the mark on screen is drawn from it.
  */
 export function aimHook(q: Catch, p: PlayerState & { slot: number }, eye: Vec3, dir: Vec3, out: Caught): boolean {
-  out.hook = 0; out.item = out.mate = -1; out.far = 0;
+  out.hook = 0; out.item = out.mate = out.man = -1; out.far = 0;
   // Nothing to be done from below deck.
   if (onDeck(p.frame) && p.y < (onFoe(p.frame) ? RAIDER : q.def).deck - 0.6) return false;
   let best = 1;
@@ -158,7 +157,7 @@ export function aimHook(q: Catch, p: PlayerState & { slot: number }, eye: Vec3, 
     const off = Math.acos(clamp((dx * dir.x + dy * dir.y + dz * dir.z) / far, -1, 1)) / cone + far * 0.004;
     if (off >= best || !sees(eye, wx, wy, wz)) return;
     best = off;
-    out.hook = hook; out.frame = frame; out.x = x; out.y = y; out.z = z; out.item = item; out.mate = mate; out.far = far;
+    out.hook = hook; out.frame = frame; out.x = x; out.y = y; out.z = z; out.item = item; out.mate = mate; out.man = -1; out.far = far;
     out.at.x = wx; out.at.y = wy; out.at.z = wz;
   };
   const ship = (d: ShipDef, pose: Pose, frame: number, trim: number): void => {
@@ -182,10 +181,15 @@ export function aimHook(q: Catch, p: PlayerState & { slot: number }, eye: Vec3, 
   }
   for (let i = 0; i < q.loot.length; i++) { const a = q.loot[i]; if (a.kind && !a.by && !a.deep && a.frame === FRAME.WATER) offer(0, FRAME.WATER, a.x, 0, a.z, a.x, q.level(a.x, a.z) + 0.2, a.z, i, -1, GRAPPLE.cone * 1.3); }
   if (onShip(p.frame) && q.afloat) for (const o of q.swimmers) if (o.slot !== p.slot && o.frame === FRAME.WATER && o.y > -4) offer(0, FRAME.WATER, o.x, o.y, o.z, o.x, q.level(o.x, o.z) + o.y + 1.2, o.z, -1, o.slot, GRAPPLE.cone);
+  // Whoever points at somebody means them, and not the rail they stand behind.
+  const rail = best;
+  if (out.hook) best = Math.min(1, best * 3);
+  q.men?.((id, x, y, z) => { if (Math.hypot(x - eye.x, y - eye.y, z - eye.z) > GAFF.reach) return; const was = best; offer(0, FRAME.LAND, x, y, z, x, y, z, -1, -1, GAFF.cone); if (best < was) out.man = id; });
+  if (out.man < 0) best = rail;
   return best < 1;
 }
 /** No island in the way. */
-function sees(from: Vec3, x: number, y: number, z: number): boolean {
+export function sees(from: Vec3, x: number, y: number, z: number): boolean {
   for (let k = 0.1; k < 0.93; k += 0.09) if (groundHeight(from.x + (x - from.x) * k, from.z + (z - from.z) * k) > from.y + (y - from.y) * k) return false;
   return true;
 }
@@ -208,18 +212,4 @@ export function ride(flows: ArrayLike<Flow>, p: PlayerState, dt: number): boolea
   const ox = best.x - p.x, oy = best.y - p.y, oz = best.z - p.z, on = ox * best.dx + oy * best.dy + oz * best.dz, pull = 3.4 * dt;
   p.vx += best.dx * k + (ox - best.dx * on) * pull; p.vy += best.dy * k + (oy - best.dy * on) * pull; p.vz += best.dz * k + (oz - best.dz * on) * pull;
   return true;
-}
-
-/** The hole a patch thrown from here would go for: the nearest, and rather the one they look at. Those `spoken` for are left. `p` is in the ship's own space. -1 for none. */
-export function aimPatch(holes: ArrayLike<Vec3 & { open: boolean }>, p: Vec3, yaw: number, spoken?: (hole: number) => boolean): number {
-  let best = -1, least = Infinity;
-  for (let i = 0; i < holes.length; i++) {
-    const h = holes[i];
-    if (!h.open || spoken?.(i)) continue;
-    const dx = h.x - p.x, dz = h.z - p.z, flat = Math.hypot(dx, dz) || 1e-6, far = Math.hypot(flat, h.y - p.y - 1);
-    if (far > SLAP.reach) continue;
-    const score = far - 3 * (Math.sin(yaw) * dx + Math.cos(yaw) * dz) / flat;
-    if (score < least) { least = score; best = i; }
-  }
-  return best;
 }

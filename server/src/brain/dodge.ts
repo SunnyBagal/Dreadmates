@@ -1,4 +1,4 @@
-import { ACT, FRAME, GRAVITY, LAIR, PLAYER, SWEEP, WIND, blowOf, carried, footing, groundHeight, touches, type Blow } from '@dreadmates/shared';
+import { ACT, FRAME, GRAVITY, LAIR, PLAYER, SWEEP, TUG, blowOf, carried, footing, groundHeight, touches, type Blow } from '@dreadmates/shared';
 
 /** A blow somebody has seen coming: whose, and how long ago it began. */
 export interface Threat { g: { kind: number; act: number; part: number; hold: number; out: number; x: number; z: number; yaw: number }; age: number }
@@ -22,7 +22,7 @@ function harm(o: Threat, b: Blow, p: Body, dx: number, dz: number, jump: boolean
     vx += (dx * pace - vx) * quick; vz += (dz * pace - vz) * quick;
     x += vx * STEP; z += vz * STEP;
     const ox = x - gx, oz = z - gz, far = Math.hypot(ox, oz) || 0.01;
-    if (g.act === ACT.WHIRL && t > -0.35 && far < WIND.far) { x -= ox / far * WIND.pace * 0.8 * STEP; z -= oz / far * WIND.pace * 0.8 * STEP; }
+    if (g.act === ACT.WHIRL && t > -0.35 && far < TUG.far) { x -= ox / far * TUG.pace * 0.8 * STEP; z -= oz / far * TUG.pace * 0.8 * STEP; }
     // Until it commits itself it turns with you.
     if (t < -b.aim) yaw = Math.atan2(ox, oz);
     if (t < 0) continue;
@@ -62,4 +62,4 @@ export function dodge(list: readonly Threat[], p: Body): Way | undefined {
   return best;
 }
 /** How far off a blow can still matter. */
-export const reachOf = (b: Blow, act: number): number => (act === ACT.WHIRL ? WIND.far : act === ACT.RING ? SWEEP.ring + 1 : act === ACT.TURN || act === ACT.FLING ? 8 : b.to + 4);
+export const reachOf = (b: Blow, act: number): number => (act === ACT.WHIRL ? TUG.far : act === ACT.RING ? SWEEP.ring + 1 : act === ACT.TURN || act === ACT.FLING ? 8 : b.to + 4);

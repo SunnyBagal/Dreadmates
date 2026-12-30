@@ -10,7 +10,7 @@ export interface Spied extends Vec3 { what: number; id: number; r: number }
 
 const p: Vec3 = { x: 0, y: 0, z: 0 };
 /** Is land or a rock in the way? The last stretch does not count: a thing may lie on a beach. */
-function hides(eye: Vec3, dir: Vec3, far: number): boolean {
+export function hides(eye: Vec3, dir: Vec3, far: number): boolean {
   for (let d = 4; d < far; d += 4) {
     p.x = eye.x + dir.x * d; p.y = eye.y + dir.y * d; p.z = eye.z + dir.z * d;
     if (inRock(p)) return true;

@@ -1,4 +1,5 @@
 import { BTN, FRAME, LOAD, bucketHook, hullHalfWidth, foeOf, isBucket, islandAt, landFloor, onDeck, onFoe, onShip, RAIDER, shipToWorld, stationById, worldToShip, type ShipDef } from '@dreadmates/shared';
+import { dash } from './quick.ts';
 import type { Brains } from './brains.ts';
 import { flat, vec, type Mind } from './mind.ts';
 import { deckOf, shoreAt } from './way.ts';
@@ -99,6 +100,7 @@ function board(b: Brains, m: Mind, dt: number): void {
   // Round her end rather than through her.
   if (p.frame === FRAME.WATER && far < 12) body.hold(BTN.JUMP);
   body.drift(w.x - p.x, w.z - p.z);
+  dash(m, w.x, w.z);
 }
 
 /** Walk to a station and take hold of it. True once his hands are on it. */

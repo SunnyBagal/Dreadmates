@@ -28,6 +28,9 @@ export class Haul {
   private def: ShipDef;
   private send: (type: string, m: unknown) => void;
   private random: () => number;
+  /** Somebody has set treasure down on our own deck that was never there before. */
+  onTreasure: (slot: number) => void = () => {};
+  private counted = new Uint8Array(LOOT_SLOTS);
   /** Per slot: seconds until fruit is back, or until flotsam sinks. */
   private timer = new Float32Array(LOOT_SLOTS);
   private bite = new Float32Array(BODIES);
@@ -145,7 +148,7 @@ export class Haul {
     return true;
   }
   /** A clear patch of the main deck or of the hold: level, nothing standing on it, and no work done beside it. */
-  private clearing(y: number): Vec3 | undefined {
+  clearing(y: number): Vec3 | undefined {
     const d = this.def, R = 0.4, open = y === d.deck, near = (a: { y: number }): boolean => Math.abs(a.y - y) < 0.8;
     for (let z = d.stern + 1.5; z < d.bow - 1.5; z += 0.4) for (const x of [-0.8, 0.8, 0, -1.6, 1.6]) {
       if (open ? Math.abs(deckHeight(d, z) - y) > 0.02 || Math.abs(x) > hullHalfWidth(d, z) - 0.8 : z < d.hold.z0 + 0.8 || z > d.hold.z1 - 0.8 || Math.abs(x) > holdHalfWidth(d, z, y + 0.1) - 0.5) continue;
@@ -254,6 +257,8 @@ export class Haul {
         && !lying.some((o) => o !== a && o.kind && !o.by && o.frame === FRAME.SHIP && Math.abs(o.y - p.y) < 0.8 && Math.hypot(o.x - x, o.z - z) < clear));
       const x = Math.max(-hullHalfWidth(d, at.z) + 0.6, Math.min(hullHalfWidth(d, at.z) - 0.6, at.x));
       this.rest(a, FRAME.SHIP, x, Math.max(d.hold.floor, floorAt(d, x, at.z, p.y)), at.z, yaw);
+      const n = lying.indexOf(a);
+      if ((a.kind === LOOT.CHEST || a.kind === LOOT.COFFER || a.kind === LOOT.HOARD) && !this.counted[n]) { this.counted[n] = 1; this.onTreasure(p.slot); }
       return;
     }
     const hers = this.hers[foeOf(p.frame)];
@@ -357,6 +362,7 @@ export class Haul {
     for (const p of st.players.values()) if (p.load && !canHold(p)) this.drop(p);
     for (let i = 0; i < LOOT_SLOTS; i++) {
       const a = st.loot[i];
+      if (!a.kind || a.deep) this.counted[i] = 0;
       // Half-dug sand slides back while nobody is at it.
       if (a.deep && a.work < 0) a.work = Math.min(0, a.work + dt / TOIL.rest);
       if (a.deep && a.work > 0 && !(this.worked >> i & 1)) a.work = Math.max(0, a.work - dt * 0.03);

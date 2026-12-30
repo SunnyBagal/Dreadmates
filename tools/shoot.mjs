@@ -139,6 +139,7 @@ const SHOTS = {
   hudstorm: { storm: 1, wait: 2500, yaw: 0.6, pitch: 0.05, place: [0, 2.2, 1], hud: [2, 2, 2, 0] },
   menusmall: { at: 'home', storm: 0, wait: 1500, menu: true, size: [1280, 720] },
   menubig: { at: 'home', storm: 0, wait: 1500, menu: true, size: [2560, 1440] },
+  pauseads: { storm: 0, wait: 1500, pause: true, query: '&ads=1' }, pauselaptop: { storm: 0, wait: 1500, pause: true, query: '&ads=1', size: [1440, 700] }, pauseheroes: { storm: 0, wait: 1500, pause: true, page: 'controls', to: '#hero-keys', size: [1280, 1000] }, pausekeys: { storm: 0, wait: 1500, pause: true, page: 'controls', query: '&ads=1', size: [1280, 680] },
   pausesmall: { storm: 0, wait: 1500, pause: true, size: [960, 540] },
   brigside: { level: 2, storm: 0, sail: 1, wait: 5000, cam: ship([-24, 5, 14], [0, 5, 0]) },
   brigstern: { level: 2, storm: 0, sail: 1, wait: 5000, cam: ship([13, 7, -30], [0, 5, 4]) },
@@ -198,6 +199,13 @@ const SHOTS = {
   wardenasleep: guard(0, ACT.ASLEEP, 5, 7, 0.5, 2.2), wardenawake: guard(0, ACT.HUNTING, 5, 6, 0.3, 1.7, 2.2), wardensmash: guard(0, ACT.SMASH, 0.85, 6.5, 0.4, 1.7, 2.6), wardenhit: guard(0, ACT.SMASH, 1.3, 6.5, 0.8, 2, 1.6), wardenwind: guard(0, ACT.THROW, 0.8, 6.5, 0.4, 1.7, 2.2), wardenthrow: guard(0, ACT.THROW, 1.32, 11, 1.1, 3, 1.4), wardenside: guard(0, ACT.HUNTING, 5, 6, 1.6, 1.8, 2), wardendead: guard(0, ACT.DEAD, 3, 6.5, 0.5, 2.4),
   // What it is like to stand there with all of them up.
   brawl: { at: 'lair', storm: 0, wait: 1200, land: [LAIR.x + 3, LAIR.z], yaw: Math.PI / 2, pitch: -0.05, after2: { guards: 'wake' }, then: 3300 },
+  // The Galleon, all round and below, from the wheel, at a gun, at a pier, and hurt.
+  galleonside: { level: 3, storm: 0, sail: 1, wait: 5000, cam: ship([-32, 7, 19], [0, 7, 0]) }, galleonstern: { level: 3, storm: 0, sail: 1, wait: 5000, cam: ship([17, 9, -38], [0, 6, 4]) },
+  galleondeck: { level: 3, storm: 0, wait: 2000, cam: ship([-2.2, 7, -13.4], [0.4, 3.2, 6]) }, galleonbow: { level: 3, storm: 0, wait: 2000, cam: ship([1.8, 5.6, 14.6], [0, 3, 0]) },
+  galleonhold: { level: 3, storm: 0, wait: 2000, cam: ship([0.1, 1.7, 3], [-0.1, 0.8, -6]) }, galleoncabin: { level: 3, storm: 0, wait: 1500, cam: ship([0.8, 2, -6.4], [-0.2, 0.3, -14]) },
+  galleonhelm: { level: 3, storm: 0, sail: 1, wait: 4000, station: 1 }, galleongun: { level: 3, storm: 0, wait: 2600, station: 14, yaw: 1.5, pitch: 0.03, foe: { far: 65, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  galleonhome: { level: 3, at: 'home', storm: 0, wait: 2500, cam: ship([-30, 11, -30], [2, 4, 2]) }, galleonscars: { level: 3, storm: 0, sail: 1, wait: 4000, test: { hull: 0.2 }, cam: ship([-30, 6, 16], [0, 6, 0]) },
+  galleonsea: { level: 3, storm: 1, sail: 1, wait: 4000, cam: ship([26, 10, 22], [0, 5, 0]) },
   brighome: { level: 2, at: 'home', storm: 0, wait: 2500, cam: ship([-24, 9, -24], [2, 3, 2]) },
   // Night and the hours between. Everything above is shot in the golden evening; HOUR=23 takes any of them at another hour, STORM=1 in bad weather, and TAG=night- goes before the names of the files.
   nightdeck: { hour: 23, storm: 0, wait: 2500, cam: ship([-1, 4.4, -6.2], [0.1, 1.9, 2.5]) },
@@ -282,6 +290,10 @@ const SHOTS = {
   sword: { ...onDeck, item: 1 }, swordfall: { ...onDeck, item: 1, swing: [0, 10] }, swordback: { ...onDeck, item: 1, swing: [1, 10] }, swordcleave: { ...onDeck, item: 1, swing: [2, 18] }, swordlunge: { ...onDeck, item: 1, ward: true, swing: [3, 11] }, swordward: { ...onDeck, item: 1, ward: true },
   tsword: { ...onDeck, third: true, item: 1 }, tswordfall: { ...onDeck, third: true, item: 1, swing: [0, 10] }, tswordcleave: { ...onDeck, third: true, item: 1, swing: [2, 18] }, tswordlunge: { ...onDeck, third: true, item: 1, ward: true, swing: [3, 11] }, tswordward: { ...onDeck, third: true, item: 1, ward: true },
   swordcrab: { ...byCrab, item: 1, swing: [0, 11] }, swordcrabheavy: { ...byCrab, item: 1, swing: [2, 19] }, swordswim: { storm: 0, wait: 1500, swim: true, yaw: 0.6, pitch: -0.1, item: 1, swing: [0, 11] }, tswordswim: { storm: 0, wait: 1500, swim: true, yaw: 0.6, pitch: -0.1, third: true, item: 1, swing: [0, 11] },
+  // T on a raider: the mark over her, from a gun, from the wheel, far off, at night and on a small screen.
+  foemarktwo: { storm: 0, wait: 2000, place: [1.2, 1.5, 3.2], yaw: 1.2, pitch: 0.06, foe: { far: 60, bearing: 0.9, heading: 0 }, test: { holdFire: true, foe2: { far: 75, bearing: 1.25, heading: 0 } }, key: 'KeyT', hold: 60, after: 700 },
+  foemark: { storm: 0, wait: 2000, station: 10, yaw: 1.5, pitch: 0.06, foe: { far: 60, bearing: 1.5, heading: 0 }, test: { holdFire: true }, key: 'KeyT', hold: 60, after: 700 }, foemarkhelm: { storm: 0, sail: 1, wait: 2000, station: 1, third: true, yaw: 0.6, pitch: -0.1, foe: { far: 90, bearing: 0.6, heading: 0 }, test: { holdFire: true }, key: 'KeyT', hold: 60, after: 700 },
+  foemarkfar: { storm: 0, wait: 2000, place: [1.2, 1.5, 3.2], yaw: 0.9, pitch: 0.02, size: [960, 540], foe: { far: 200, bearing: 0.9, heading: 0 }, test: { holdFire: true }, key: 'KeyT', hold: 60, after: 700 }, foemarknight: { hour: 23, storm: 0, wait: 2000, station: 10, yaw: 1.5, pitch: 0.05, foe: { far: 60, bearing: 1.5, heading: 0 }, test: { holdFire: true }, key: 'KeyT', hold: 60, after: 700 },
   brigcannon: { level: 2, storm: 0, wait: 1500, cam: ship([0.2, 4.4, -0.6], [2.9, 2.8, 2.6]) },
 };
 // The great wave: coming up astern, seen from the wheel and from the side; and taking her side-on.
@@ -312,7 +324,7 @@ async function one(name) {
     return p;
   };
   const isle = ISLANDS[['home', 'treasure', 'trader', 'lair'].indexOf(s.at)], berth = isle && berthOf(isle, SHIPS[(s.level ?? 1) - 1].beam);
-  const p = await open(`seed=7&storm=${process.env.STORM ?? s.storm}&ship=${s.level ?? 1}&hour=${s.hour ?? process.env.HOUR ?? 18}`);
+  const p = await open(`seed=7&storm=${process.env.STORM ?? s.storm}&ship=${s.level ?? 1}&hour=${s.hour ?? process.env.HOUR ?? 18}${s.query ?? ''}`);
   const room = new URL(p.url()).searchParams.get('room');
   for (let i = 0; i < (s.crew ?? 0); i++) await open(`room=${room}`);
   if (name !== 'menu') await p.evaluate((at) => window.__dm.net().room.send('test', { at }), berth ? [berth.x, berth.z, berth.heading] : [0, 0, 0]);
@@ -350,9 +362,9 @@ async function one(name) {
     const lead = () => {
       // Where she will be when a ball gets there, as seen from our own deck. The page knows nothing of this: it is the gunner's own judgement.
       const T = d.net().timeline.now, a = f.sight.aim, vx = Math.sin(T[15]) * T[16] - Math.sin(T[4]) * T[5], vz = Math.cos(T[15]) * T[16] - Math.cos(T[4]) * T[5];
-      let x = f.pose.x - a.x, z = f.pose.z - a.z;
-      for (let i = 0; i < 3; i++) { const t = f.sight.lag + Math.hypot(x, z) / 75; x = f.pose.x + vx * t - a.x; z = f.pose.z + vz * t - a.z; }
-      const far = Math.hypot(x, z), g = 20, v2 = 75 * 75, rise = f.pose.y + 1.1 - a.y;
+      let x = f.foes[0].pose.x - a.x, z = f.foes[0].pose.z - a.z;
+      for (let i = 0; i < 3; i++) { const t = f.sight.lag + Math.hypot(x, z) / 75; x = f.foes[0].pose.x + vx * t - a.x; z = f.foes[0].pose.z + vz * t - a.z; }
+      const far = Math.hypot(x, z), g = 20, v2 = 75 * 75, rise = f.foes[0].pose.y + 1.1 - a.y;
       return { yaw: Math.atan2(x, z), far, pitch: Math.atan((v2 - Math.sqrt(v2 * v2 - g * (g * far * far + 2 * rise * v2))) / (g * far)) };
     };
     setInterval(() => { if (d.net().timeline.now[12] !== 1) return; const to = lead(); d.controls.yaw += w(to.yaw - d.pose.heading - d.controls.yaw) * 0.5; d.controls.pitch += (to.pitch - d.controls.pitch) * 0.3; }, 16);
@@ -360,7 +372,7 @@ async function one(name) {
   if (s.struck) { await p.evaluate(() => { const d = window.__dm; dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }); await p.waitForFunction(() => window.__dm.fight().sight.home, null, { polling: 'raf', timeout: 9000 }); }
   if (s.flash) await p.waitForFunction(() => window.__dm.net().timeline.now[0] % 11.3 < 0.12, null, { polling: 'raf', timeout: 20000 });
   if (s.after2) { await p.evaluate((m) => window.__dm.net().room.send('test', m), s.after2); await p.waitForTimeout(s.then); }
-  if (s.track) await p.evaluate(() => { setInterval(() => { const d = window.__dm, f = d.fight().pose, m = d.memory[d.net().slot].feet; d.controls.yaw = Math.atan2(f.x - m.x, f.z - m.z) - d.pose.heading; d.controls.pitch = 0.01; }, 8); });
+  if (s.track) await p.evaluate(() => { setInterval(() => { const d = window.__dm, f = d.fight().foes[0].pose, m = d.memory[d.net().slot].feet; d.controls.yaw = Math.atan2(f.x - m.x, f.z - m.z) - d.pose.heading; d.controls.pitch = 0.01; }, 8); });
   if (s.item) { await p.evaluate((n) => { window.__dm.controls.item = n; }, s.item); await p.waitForTimeout(s.raise ?? 600); }
   for (let i = 0; i < (s.wheel ?? 0); i++) { await p.mouse.move(800, 450); await p.mouse.wheel(0, -100); await p.waitForTimeout(200); }
   if (s.away) { await p.waitForTimeout(s.away); await p.evaluate(() => { window.__dm.controls.item = 0; }); await p.waitForTimeout(500); }
@@ -375,6 +387,8 @@ async function one(name) {
   if (s.key) { await p.keyboard.down(s.key); await p.waitForTimeout(s.hold); }
   if (s.after) { if (s.key) await p.keyboard.up(s.key); await p.waitForTimeout(s.after); }
   if (s.pause) await p.evaluate(() => window.__dm.pause());
+  if (s.page) await p.click(`#pause [data-go="${s.page}"]`);
+  if (s.to) await p.locator(s.to).evaluate((e) => e.scrollIntoView());
   // Turn to a constellation and look at it long enough for it to answer.
   if (s.gaze !== undefined) { await p.evaluate((i) => { const d = window.__dm, c = d.constellations, v = c.middles[i].clone().applyMatrix3(d.env.u.uTurn.value); d.controls.yaw = Math.atan2(v.x, v.z) - d.pose.heading; d.controls.pitch = Math.asin(v.y) - 0.05; }, s.gaze); await p.waitForTimeout(3500); }
   if (s.flown) { await p.getByRole('button', { name: 'Flag', exact: true }).click(); await p.getByRole('button', { name: 'Surprise me' }).click(); await p.getByRole('button', { name: 'Fly it' }).click(); await p.waitForTimeout(2500); }

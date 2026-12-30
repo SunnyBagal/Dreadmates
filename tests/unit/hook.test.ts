@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRIG, CUTTER, FRAME, LOOT, LOOT_SLOTS, deckHeight, floorAt, handy, hullHalfWidth, stationInReach, type Handy, type Loot, type PlayerState, type ShipDef } from '@dreadmates/shared';
+import { BRIG, CUTTER, FRAME, GALLEON, LOOT, LOOT_SLOTS, deckHeight, floorAt, handy, hullHalfWidth, stationInReach, type Handy, type Loot, type PlayerState, type ShipDef } from '@dreadmates/shared';
 import { nearestAfloat } from '../../client/src/goal.ts';
 
 const pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 }, out: Handy = { act: '', item: -1 };
@@ -18,7 +18,7 @@ function* places(d: ShipDef) {
   }
 }
 
-describe.each([['cutter', CUTTER], ['brig', BRIG]] as const)('F on the deck of the %s', (_name, d) => {
+describe.each([['cutter', CUTTER], ['brig', BRIG], ['galleon', GALLEON]] as const)('F on the deck of the %s', (_name, d) => {
   it('hooks what floats by, wherever you stand and whatever gun or lever is in front of you, if you look at it', () => {
     let all = 0, inWay = 0, hooked = 0;
     for (const { p, at, yaw } of places(d)) {

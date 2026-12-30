@@ -119,11 +119,24 @@ export const ICONS = {
     { d: (x, y, z) => ring(x, y - 0.62, z, 0.14, 0.05), col: IRON, dark: 0.1 },
     { d: (x, y, z) => Math.min(cap(x, y, z, [0, 0.72, 0], [0.22, 0.95, 0], 0.06), cap(x, y, z, [0.22, 0.95, 0], [0.62, 0.92, 0], 0.06), cap(x, y, z, [0.62, 0.92, 0], [0.86, 0.55, 0], 0.06)), col: ROPE, lines: (x, y) => (x - y) * 13 },
   ], -0.08, 0, 0, -0.3, 0.3),
-  skip: () => [
-    { d: (x, y, z) => len(x - 0.5, y - 0.42, z) - 0.4, col: IRON, lines: (x, y) => (x * 0.4 + y) * 9, dark: 0.1 },
-    ...[[-0.72, 0.28, 0.4], [-0.1, 0.42, 0.62]].flatMap(([x, w, h]) => [-1, -0.35, 0.35, 1].map((s) => ({ d: (a, b, c) => cap(a, b, c, [x + s * w * 0.35, -0.62, 0.1 - Math.abs(s) * 0.1], [x + s * w * 0.95, -0.62 + h * (1.25 - Math.abs(s) * 0.5), 0.1], 0.09, 0.02), col: [0.62, 0.84, 0.86], lines: (a) => a * 12 }))),
-    { d: (x, y, z) => box(x, y + 0.78 - 0.05 * sin(x * 7 + 1), z, 1.05, 0.14, 0.3, 0.06) * 0.8, col: SEA, lines: (x, y) => (y - 0.05 * sin(x * 7 + 1)) * 13 },
+  aboard: () => [ // Two sabres crossed over a boarding line drawn tight.
+    ...pose(cutlass(), 0.06, 0.16, 0.12, -0.6).map((p) => ({ ...p, d: (x, y, z) => p.d(x * 1.12, y * 1.12, z * 1.12) * 0.88 })), ...pose(cutlass(), -0.06, 0.16, -0.12, 0.6, 0, Math.PI).map((p) => ({ ...p, d: (x, y, z) => p.d(x * 1.12, y * 1.12, z * 1.12) * 0.88 })),
+    { d: (x, y, z) => cap(x, y, z, [-1.02, -0.4, 0.36], [1.02, -0.72, 0.36], 0.12 + 0.018 * sin((x - y) * 26)), col: ROPE, lines: (x, y) => (x - y) * 9, dark: 0.02 },
+    { d: (x, y, z) => ell(x + 0.02, y + 0.56, z - 0.4, 0.2, 0.25, 0.18), col: ROPE, lines: (x, y) => (x + y) * 14, dark: 0.12 },
   ],
+  keg: () => { // A small keg caught in the gunner's tar, its fuse alight.
+    const k = cask([0.7, 0.2, 0.12], IRON).map((p) => ({ ...p, d: (x, y, z) => p.d(x * 1.28 + 0.1, y * 1.28 + 0.22, z * 1.28) * 0.78, lines: p.lines && ((x, y, z) => p.lines(x * 1.28 + 0.1, y * 1.28 + 0.22, z * 1.28)), mark: p.mark && ((x, y, z) => p.mark(x * 1.28 + 0.1, y * 1.28 + 0.22, z * 1.28)) }));
+    const spark = (n, a, b) => (x, y, z) => { const X = x - 0.62, Y = y - 0.72, t = Math.atan2(Y, X), r = len(X, Y); return Math.max(r - mix(a, b, Math.pow(Math.abs(cos(t * n)), 5)), Math.abs(z - 0.5) - 0.05) * 0.5; };
+    return [...k,
+      { d: (x, y, z) => smin(ell(x + 0.1, y + 0.86, z - 0.1, 0.78, 0.14, 0.6), Math.min(cap(x, y, z, [-0.5, -0.8, 0.5], [-0.66, -1.0, 0.5], 0.1, 0.06), cap(x, y, z, [0.36, -0.8, 0.5], [0.44, -1.02, 0.5], 0.11, 0.05)), 0.12), col: [0.16, 0.13, 0.12], lines: along(9), dark: 0.25 },
+      { d: (x, y, z) => Math.min(cap(x, y, z, [-0.05, 0.5, 0.2], [0.18, 0.78, 0.35], 0.055), cap(x, y, z, [0.18, 0.78, 0.35], [0.56, 0.7, 0.45], 0.055)), col: ROPE, lines: (x) => x * 16 },
+      { d: spark(4, 0.12, 0.4), col: [0.98, 0.6, 0.12], dark: -0.2 }, { d: (x, y, z) => len(x - 0.62, y - 0.72, z - 0.56) - 0.12, col: [1, 0.93, 0.6], dark: -0.3 }]; },
+  choir: () => { // Three muzzles in a row, all singing.
+    const gun = (x0, y0, s) => [
+      { d: (x, y, z) => { const X = (x - x0) / s, Y = (y - y0) / s, Z = z / s; return Math.max(len(X, Y) - 0.42, Math.abs(Z) - 0.3, -(Math.max(len(X, Y) - 0.25, -Z + 0.0))) * s * 0.9; }, col: IRON, lines: (x, y) => len(x - x0, y - y0) * 14, dark: 0.08 },
+      { d: (x, y, z) => ell(x - x0, y - y0, z - 0.05, 0.24 * s, 0.24 * s, 0.1), col: [1, 0.55, 0.1], tint: (x, y) => { const g = step(0.2 * s, 0.05, len(x - x0, y - y0)); return [1, mix(0.36, 0.86, g), mix(0.06, 0.4, g)]; }, dark: -0.25 }];
+    const note = (x0, y0, s) => ({ d: (x, y, z) => Math.min(ell((x - x0) / s, (y - y0) / s, z - 0.3, 0.2, 0.15, 0.12) * s, cap(x, y, z, [x0 + 0.16 * s, y0, 0.3], [x0 + 0.16 * s, y0 + 0.62 * s, 0.3], 0.045 * s), cap(x, y, z, [x0 + 0.16 * s, y0 + 0.62 * s, 0.3], [x0 + 0.42 * s, y0 + 0.42 * s, 0.3], 0.07 * s, 0.03 * s)), col: GOLD, lines: along(14) });
+    return [...gun(-0.6, -0.34, 0.9), ...gun(0.16, -0.5, 1), ...gun(0.8, -0.3, 0.66), note(-0.55, 0.32, 1), note(0.22, 0.26, 1.15), note(0.8, 0.22, 0.8)]; },
   stream: () => [ // A quick fish, and the curl of water it leaves behind.
     ...pose([
       { d: (x, y, z) => ell(x - 0.1, y - 0.16 * x * x, z, 0.72, 0.29 - 0.07 * x * 0.2, 0.2), col: [0.4, 0.68, 0.7], tint: (x, y) => (y < 0.12 * x + 0.02 ? [0.86, 0.84, 0.66] : [0.22, 0.52, 0.6]), lines: (x, y) => (x + 1.4 * y * y) * 10, dark: -0.05, mark: (x, y) => Math.max(step(0.075, 0.05, len(x - 0.52, y - 0.1)), step(0.03, 0.015, Math.abs(len(x - 0.66, y - 0.04) - 0.32)) * (Math.abs(y) < 0.22 && x < 0.5 ? 1 : 0)) },
@@ -133,9 +146,26 @@ export const ICONS = {
     ], 0.04, 0.26, 0, 0.3, 0.05, 0.2),
     ...[[0, 0.1], [0.3, -0.05]].map(([q, z], i) => ({ d: (x, y, c) => { const e = Math.max(Math.abs(x + i * 0.12) - 0.92 + q * 0.7, 0), h = -0.46 - q + 0.11 * sin(x * 4.2 + q * 7); return (len(e, y - h, (c - z) * 0.5) - 0.095 * (1 - 0.5 * clamp(Math.abs(x)))) * 0.75; }, col: SEA, lines: (x, y) => (y - 0.11 * sin(x * 4.2 + q * 7)) * 16 })),
   ],
-  patch: () => [
-    ...pose([{ d: board(0.98, 0.21, 0.09), col: WOOD, lines: wood(12) }, nail(-0.8, 0.07, 0.1), nail(-0.8, -0.08, 0.1), nail(0.8, 0.07, 0.1), nail(0.8, -0.08, 0.1)], 0, 0, 0.14, 0.55),
-    ...pose([{ d: board(0.98, 0.21, 0.09), col: [0.8, 0.54, 0.27], lines: wood(12) }, nail(-0.8, 0.07, 0.1), nail(-0.8, -0.08, 0.1), nail(0.8, 0.07, 0.1), nail(0.8, -0.08, 0.1)], 0, 0, -0.06, -0.55),
+  chain: () => { // Great links rising out of the sea, with a hook at the top.
+    const link = (x0, y0, a, side) => ({ d: put((x, y, z) => { const q = side ? z : x, w = side ? x : z, e = Math.max(Math.abs(y) - 0.13, 0); return len(len(q, e) - 0.19, w) - 0.08; }, x0, y0, 0, a), col: IRON, lines: along(12), dark: 0.05 });
+    return [link(-0.42, -0.52, -0.5, false), link(-0.17, -0.12, -0.55, true), link(0.08, 0.28, -0.5, false),
+      ...pose([{ d: (x, y, z) => smin(cap(x, y, z, [0, 0.3, 0], [0, 0, 0], 0.09), Math.max(len(len(x - 0.24, y + 0.0) - 0.26, z) - 0.09, y - 0.04 - (x > 0.24 ? 0.16 : 0)), 0.06), col: STEEL, lines: along(12), dark: 0.05 }], 0.44, 0.6, 0.1, 2.55),
+      { d: (x, y, z) => box(x, y + 0.84 - 0.06 * sin(x * 7 + 1), z - 0.12, 1.05, 0.15, 0.3, 0.06) * 0.8, col: SEA, lines: (x, y) => (y - 0.06 * sin(x * 7 + 1)) * 13 },
+      ...[-1, -0.3, 0.45, 1].map((s) => ({ d: (a, b, c) => cap(a, b, c, [-0.5 + s * 0.16, -0.7, 0.36], [-0.5 + s * 0.42, -0.36 - Math.abs(s) * 0.12, 0.36], 0.08, 0.02), col: [0.62, 0.84, 0.86], lines: (a) => a * 12 }))]; },
+  bulwark: () => pose([ // A wall of oak, edge-bound in iron, with balls stopped in it.
+    ...[-0.72, -0.36, 0, 0.36, 0.72].map((x, i) => ({ d: (a, b, c) => box(a - x, b - 0.03 * sin(i * 2.4), c, 0.165, 0.84 + 0.05 * sin(i * 2.4), 0.1, 0.03), col: [WOOD, [0.8, 0.54, 0.27], [0.66, 0.4, 0.19], [0.78, 0.5, 0.24], WOOD][i], lines: (a, b) => (a + 0.03 * sin(b * 5)) * 15 })),
+    ...[-0.5, 0.46].map((h) => ({ d: (x, y, z) => box(x, y - h, z - 0.1, 0.95, 0.09, 0.05, 0.02), col: IRON, lines: up(14), dark: 0.08, mark: (x) => step(0.93, 0.99, Math.abs(cos(x * 8.7))) * 0.7 })),
+    ...[[-0.3, 0.05, 0.17], [0.42, -0.14, 0.15]].map(([x, y, r]) => ({ d: (a, b, c) => len(a - x, b - y, c - 0.14) - r, col: IRON, lines: (a, b) => (a + b) * 11, dark: 0.22 })),
+  ], 0, 0, 0, -0.06, 0.08, 0.38),
+  spared: () => [ // A fist round a nail as long as itself, out of the sea.
+    ...pose([
+      { d: (x, y, z) => smin(box(x, y, z, 0.36, 0.3, 0.26, 0.14), cap(x, y, z, [0, -0.2, 0], [0, -0.95, 0], 0.23, 0.27), 0.12), col: [0.86, 0.58, 0.38], lines: along(10) },
+      ...[-0.24, -0.08, 0.08, 0.24].map((h) => ({ d: (x, y, z) => cap(x, y, z, [-0.3, h, 0.2], [0.24, h, 0.27], 0.095), col: [0.9, 0.62, 0.42], lines: (x) => x * 14 })),
+      { d: (x, y, z) => cap(x, y, z, [0.34, -0.14, 0.2], [0.02, 0.05, 0.42], 0.1), col: [0.92, 0.64, 0.44], lines: along(14) },
+      { d: (x, y, z) => box(x, y + 0.78, z, 0.33, 0.13, 0.33, 0.06), col: [0.24, 0.42, 0.62], lines: up(13) },
+    ], -0.02, 0.06, 0, -0.08),
+    ...pose([{ d: (x, y, z) => cap(x, y, z, [-0.95, 0, 0], [0.86, 0, 0], 0.03, 0.1), col: STEEL, lines: (x) => x * 12, dark: 0.02 }, { d: (x, y, z) => box(x - 0.92, y, z, 0.06, 0.22, 0.16, 0.03), col: STEEL, dark: 0.05 }], 0, 0.42, 0.12, 0.5),
+    { d: (x, y, z) => box(x, y + 0.95 - 0.05 * sin(x * 7 + 1), z - 0.2, 1.05, 0.11, 0.2, 0.06) * 0.8, col: SEA, lines: (x, y) => (y - 0.05 * sin(x * 7 + 1)) * 13 },
   ],
   breath: () => [[-0.22, -0.28, 0.6], [0.5, 0.38, 0.36], [-0.3, 0.72, 0.22], [0.42, -0.72, 0.18]].map(([x, y, r]) => ({ d: (a, b, c) => len(a - x, b - y, c) - r, col: [0.5, 0.8, 0.85], tint: (a, b) => { const g = step(0.34, 0.2, len(a - x + r * 0.4, b - y - r * 0.4) / r); return [mix(0.42, 1, g), mix(0.74, 1, g), mix(0.8, 0.98, g)]; }, lines: (a, b) => (len(a - x + r * 0.3, b - y - r * 0.3) / r) * 4.5, dark: -0.16 })),
   glass: () => pose([
@@ -180,4 +210,33 @@ export const ICONS = {
     { d: (x, y, z) => { const X = x - 0.12 - (y - 0.6) * 0.2; return Math.max(len(X, z) - 0.36 + 0.22 * (y - 0.6), Math.abs(y - 0.78) - 0.25) * 0.85; }, col: RED, lines: (x, y) => (x - y * 0.2) * 13 },
     { d: (x, y, z) => Math.min(cap(x, y, z, [0.2, 1.02, 0.1], [0.58, 0.96, 0.2], 0.03), cap(x, y, z, [0.58, 0.96, 0.2], [0.62, 0.66, 0.2], 0.04, 0.085)), col: GOLD, lines: (x) => x * 16 },
   ],
+  wave: () => [ // A great wave curling over, and a small ship riding down its face.
+    { d: (x, y, z) => { const face = len(x - 0.42, y - 0.12) - 0.62, back = len(x + 0.12, y + 0.42) - 1.02; return Math.max(Math.min(Math.max(back, -face, Math.abs(z) - 0.34), box(x, y + 0.82, z, 1.02, 0.18, 0.34, 0.1)), -y - 1, Math.abs(x) - 1.04) * 0.75; }, col: SEA, lines: (x, y) => len(x - 0.42, y - 0.12) * 14, dark: 0.04 },
+    ...[[-0.3, 0.72, 0.19], [-0.02, 0.78, 0.18], [0.24, 0.7, 0.15], [0.42, 0.55, 0.12], [-0.56, 0.52, 0.14]].map(([a, b, r]) => ({ d: (x, y, z) => len(x - a, y - b, z - 0.12) - r, col: [0.95, 0.96, 0.9], lines: (x, y) => (x + y) * 9, dark: -0.18 })),
+    { d: put((x, y, z) => Math.max(ell(x, y - 0.1, z, 0.36, 0.3, 0.16), y - 0.06), 0.42, -0.42, 0.3, -0.3), col: WOOD, lines: up(18) },
+    { d: put((x, y, z) => cap(x, y, z, [0, 0, 0], [0, 0.62, 0], 0.035), 0.42, -0.42, 0.3, -0.3), col: DARK },
+    { d: put((x, y, z) => box(x - 0.02, y - 0.36, z - 0.05 + x * x * 0.5, 0.24, 0.18, 0.03), 0.42, -0.42, 0.3, -0.3), col: BONE, lines: up(14), dark: -0.1 },
+  ],
+  fleet: () => [ // One ship, and two that are not there.
+    ...[[-0.52, 0.2, -0.35, 0.62], [0.54, 0.24, -0.35, 0.62], [0, -0.24, 0.25, 1]].flatMap(([a, b, c, k], i) => {
+      const at = (f) => { const g = put(f, 0, 0, 0, 0.04); return (x, y, z) => g((x - a) / k, (y - b) / k, (z - c) / k) * k; }, pale = i < 2;
+      return [
+        { d: at((x, y, z) => Math.max(ell(x, y + 0.16, z, 0.72, 0.46, 0.3), y + 0.26 - x * x * 0.3)), col: pale ? [0.4, 0.55, 0.58] : WOOD, lines: (x, y) => y * 16, dark: pale ? 0.05 : 0 },
+        { d: at((x, y, z) => Math.min(cap(x, y, z, [-0.2, -0.3, 0], [-0.2, 0.86, 0], 0.045), cap(x, y, z, [0.3, -0.3, 0], [0.3, 0.7, 0], 0.045))), col: pale ? [0.4, 0.55, 0.58] : DARK },
+        { d: at((x, y, z) => Math.min(box(x + 0.2, y - 0.3, z - 0.08 + (x + 0.2) ** 2 * 0.6, 0.29, 0.34, 0.03), box(x - 0.34, y - 0.24, z - 0.08 + (x - 0.34) ** 2 * 0.6, 0.2, 0.27, 0.03))), col: pale ? [0.72, 0.84, 0.82] : [0.3, 0.2, 0.34], lines: (x, y) => y * 13, dark: pale ? -0.12 : 0.05 },
+      ];
+    }),
+    { d: (x, y, z) => box(x, y + 0.82 - 0.05 * sin(x * 7), z - 0.4, 1.02, 0.12, 0.2, 0.06) * 0.8, col: SEA, lines: (x, y) => (y - 0.05 * sin(x * 7)) * 13 },
+  ],
+  supper: () => pose([ // A red-hot chilli with a flame for a stalk.
+    { d: (x, y, z) => { const t = clamp((x + 0.78) / 1.4), cy = -0.5 + 0.55 * t * t; return len(clamp(x, -0.78, 0.62) - x, y - cy, z) - 0.045 - 0.29 * Math.sin(Math.min(1, t * 1.15) * 1.9) ** 1.3; }, col: RED, lines: (x, y) => (y - x * 0.5) * 12, },
+    { d: (x, y, z) => Math.min(ell(x - 0.74, y - 0.08, z, 0.2, 0.25, 0.27), cap(x, y, z, [0.8, 0.12, 0], [1.02, 0.36, 0], 0.07, 0.05)), col: LEAF, lines: (x) => x * 14 },
+    ...[[0.1, 0.34, 0.95, 0.3], [-0.32, 0.12, 0.62, 0.22], [0.56, 0.42, 0.55, 0.2]].flatMap(([a, b, h, w]) => [
+      { d: (x, y, z) => { const t = clamp((y - b + 0.1) / h), r = w * Math.sqrt(t) * (1 - t) * 2.1 + 0.005; return Math.max(len(x - a - 0.1 * sin(y * 6 + a * 9) * t, (z + 0.05) * 1.6) - r, -y + b - 0.1, y - b - h) * 0.6; }, col: [1, 0.55, 0.12], tint: (x, y) => (Math.abs(x - a - 0.05 * sin(y * 6)) < w * 0.4 * (1 - clamp((y - b) / h)) ? [1, 0.88, 0.4] : [1, 0.52, 0.1]), lines: (x) => x * 10, dark: -0.22 },
+    ]),
+  ], -0.1, -0.12),
+  family: () => [[-0.5, 0.3, -0.3, 0.56], [0.52, 0.34, -0.3, 0.56], [0, -0.34, 0.3, 0.68]].flatMap(([a, b, c, k]) => ICONS.figs().map((p) => { // Figs, and more of the same.
+    const at = (f) => f && ((x, y, z) => f((x - a) / k, (y - b) / k, ((z ?? 0) - c) / k));
+    return { ...p, d: (x, y, z) => at(p.d)(x, y, z) * k, lines: at(p.lines) && ((x, y, z) => at(p.lines)(x, y, z) * k * 1.4), mark: at(p.mark), tint: at(p.tint) };
+  })),
 };

@@ -2,7 +2,7 @@ import {
   BLADE, EDGE, EYE, FRAME, HEADSHOT, ITEM, RAIDER, REACH, SIGHT, foeOf, onFoe, aimAt, flyBall, grip, gripAt, gunOf, outward, shipToWorld, strokeOf, wields, worldY,
   type PlayerInput, type PlayerState, type Pose, type Sea, type ShipDef, type Struck, type Timber, type Vec3,
 } from '@dreadmates/shared';
-import type { Targets } from './targets.ts';
+import { KIND, type Targets } from './targets.ts';
 
 /** How far back a shot may be judged, in steps. Half a second covers a slow connection and the picture's own delay. */
 export const PAST = 30;
@@ -27,6 +27,7 @@ export interface ShotNews { t: number; slot: number; item: number; a: [number, n
 /** What everyone is told of a stroke that found something. `cut` is which one, of CUT. */
 export interface CutNews { t: number; slot: number; cut: number; at: [number, number, number][] }
 
+export interface Glimpse { ago: number; eye: Vec3; ours: Pose; theirs: Pose[] }
 /** A raider, as far as a ball cares: whether she is there, and how she lies. */
 export interface Raided { is: number; pose: Pose }
 /** Turns a blow struck in the shared step into what it hit. The room calls in once for each. */
@@ -36,11 +37,15 @@ export class Arsenal {
   private foes: readonly Raided[];
   private targets: readonly Targets[];
   private send: (type: string, m: unknown) => void;
+  /** Somebody of ours has hurt something. */
+  private hit: (slot: number, damage: number) => void;
+  /** And who wants to know what it was. */
+  readonly found: ((slot: number, list: Targets, id: number) => void)[] = [];
   private from = vec(); private to = vec(); private dir = vec();
   private wood: Timber[];
 
-  constructor(def: ShipDef, foes: readonly Raided[], targets: readonly Targets[], send: (type: string, m: unknown) => void) {
-    this.targets = targets; this.send = send;
+  constructor(def: ShipDef, foes: readonly Raided[], targets: readonly Targets[], send: (type: string, m: unknown) => void, hit: (slot: number, damage: number) => void = () => {}) {
+    this.targets = targets; this.send = send; this.hit = hit;
     this.foes = foes; this.theirs = foes.map(() => new Past(pose0));
     this.wood = [{ def, pose: pose0() }, ...foes.map(() => ({ def: RAIDER, pose: pose0() }))];
   }
@@ -61,6 +66,8 @@ export class Arsenal {
       to.x = from.x + (to.x - from.x) * along; to.y = from.y + (to.y - from.y) * along; to.z = from.z + (to.z - from.z) * along;
       k = 'flesh';
       best.strike(id, gun.damage * (head ? HEADSHOT.times : 1), dir.x * gun.push, dir.z * gun.push, p.slot, true, head);
+      if (best.kind !== KIND.POWDER) for (const fn of this.found) fn(p.slot, best, id);
+      if (best.kind !== KIND.POWDER) this.hit(p.slot, gun.damage * (head ? HEADSHOT.times : 1));
     }
     this.send('shot', { t, slot: p.slot, item, a: [from.x, from.y, from.z], b: [to.x, to.y, to.z], k, ...(head ? { head } : {}) } satisfies ShotNews);
   }
@@ -98,10 +105,20 @@ export class Arsenal {
         at.push([chest.x + (to.x - chest.x) * h.along, chest.y + (to.y - chest.y) * h.along, chest.z + (to.z - chest.z) * h.along]);
         // Away from the striker, whichever way the edge was going.
         g.strike(h.id, k.damage, Math.sin(yaw) * k.push, Math.cos(yaw) * k.push, p.slot, false);
+        if (g.kind !== KIND.POWDER) for (const fn of this.found) fn(p.slot, g, h.id);
+        if (g.kind !== KIND.POWDER) this.hit(p.slot, k.damage);
       }
     }
     if (at.length) this.send('cut', { t, slot: p.slot, cut: p.cut ?? 0, at } satisfies CutNews);
   }
+  /** The world as somebody saw it when they pressed: their eyes, how the ships lay, and how many steps ago that was. Used again for the next. */
+  glimpse(p: PlayerState, i: PlayerInput, t: number, sea: Sea): Glimpse {
+    const g = this.glimpsed;
+    g.ago = this.eyes(p, i, t, sea); g.eye = this.from; g.ours = this.ours.at(g.ago);
+    this.foes.forEach((_, k) => { g.theirs[k] = this.theirs[k].at(g.ago); });
+    return g;
+  }
+  private glimpsed: Glimpse = { ago: 0, eye: vec(), ours: pose0(), theirs: [] };
   /** Puts the striker's eyes in `from`, as they stood when they saw what they struck at. Gives how many steps ago that was. */
   private eyes(p: PlayerState, i: PlayerInput, t: number, sea: Sea): number {
     const ago = i.seen === undefined ? 0 : Math.min(PAST, wrap(Math.round(t * 60) - i.seen)), { from } = this;

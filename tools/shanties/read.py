@@ -50,8 +50,8 @@ class Small(AceStepHandler):
     dtype = property(lambda self: torch.bfloat16, lambda self, v: None)
 mx.set_cache_limit(1 << 28)
 def hear(self, sound, pbar=None, encode_fn=None):
-    """Listen to the guide six seconds at a time, not thirty: a second of sound takes some 200 MB on its way in."""
-    fn, parts, hop, core, over = encode_fn or self._resolve_mlx_encode_fn(), [], 1920, 48000 * 4, 48000
+    """Listen to the guide two seconds at a time, not thirty: a second of sound takes some 200 MB on its way in."""
+    fn, parts, hop, core, over = encode_fn or self._resolve_mlx_encode_fn(), [], 1920, 48000, 23040
     for at in range(0, sound.shape[1], core):
         a, b = max(0, at - over), min(sound.shape[1], at + core + over); x = fn(sound[:, a:b, :]); x = x[:, (at - a) // hop:(min(at + core, sound.shape[1]) - a) // hop, :]
         mx.eval(x); parts.append(np.array(x)); mx.clear_cache()

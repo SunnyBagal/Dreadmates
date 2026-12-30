@@ -16,16 +16,24 @@
 .ico-hold { --x: 2; --y: 2; }
 .ico-free { --x: 3; --y: 2; }
 .ico-grapple { --x: 4; --y: 2; }
-.ico-skip { --x: 0; --y: 3; }
-.ico-stream { --x: 1; --y: 3; }
-.ico-patch { --x: 2; --y: 3; }
-.ico-breath { --x: 3; --y: 3; }
-.ico-glass { --x: 4; --y: 3; }
-.ico-ship { --x: 0; --y: 4; }
-.ico-gale { --x: 1; --y: 4; }
-.ico-straw { --x: 2; --y: 4; }
-.ico-pot { --x: 3; --y: 4; }
-.ico-figs { --x: 4; --y: 4; }
+.ico-aboard { --x: 0; --y: 3; }
+.ico-keg { --x: 1; --y: 3; }
+.ico-choir { --x: 2; --y: 3; }
+.ico-stream { --x: 3; --y: 3; }
+.ico-chain { --x: 4; --y: 3; }
+.ico-bulwark { --x: 0; --y: 4; }
+.ico-spared { --x: 1; --y: 4; }
+.ico-breath { --x: 2; --y: 4; }
+.ico-glass { --x: 3; --y: 4; }
+.ico-ship { --x: 4; --y: 4; }
+.ico-gale { --x: 0; --y: 5; }
+.ico-straw { --x: 1; --y: 5; }
+.ico-pot { --x: 2; --y: 5; }
+.ico-figs { --x: 3; --y: 5; }
+.ico-wave { --x: 4; --y: 5; }
+.ico-fleet { --x: 0; --y: 6; }
+.ico-supper { --x: 1; --y: 6; }
+.ico-family { --x: 2; --y: 6; }
 .bar.ship > i::after { background-position: 0px 0px; }
 .bar.me > i::after { background-position: 0px -58px; }
 .bar.mate-hp > i::after { background-position: 0px -102px; }

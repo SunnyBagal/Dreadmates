@@ -60,7 +60,7 @@ export function lamplit(s: { uniforms: Record<string, THREE.IUniform>; vertexSha
 }
 
 /** What a common surface does besides being lit: everything is off unless asked for. */
-export interface Ways { /** Fades into the sea below the surface. */ wet?: boolean; /** Lantern light baked in each corner's own `lamp`, in this colour. */ lamp?: THREE.IUniform; /** That light falls from straight above instead. */ above?: boolean; /** Glows by itself after dark, as the hold does. */ hold?: boolean }
+export interface Ways { /** Fades into the sea below the surface. */ wet?: boolean; /** Lantern light baked in each corner's own `lamp`, in this colour. */ lamp?: THREE.IUniform; /** That light falls from straight above instead. */ above?: boolean; /** Glows by itself after dark, as the hold does. */ hold?: boolean; /** Somebody: lit up a little when far off, so that they stand out from whatever is behind them. */ folk?: boolean; /** How far this shows through the haze and the dark, 0 to 1: the flash of a gun gives her away. */ fired?: THREE.IUniform }
 const OFF = { value: 0 }, ON = { value: 1 }, NO_LIGHT = { value: new THREE.Color(0) };
 /** Fades what is under water into the sea, or, seen from below, drowns it in the light down there. `vSea` holds the place in the world, and `wet` says in GLSL whether to. */
 const sink = (wet: string): string => /* glsl */ `
@@ -87,20 +87,26 @@ const sink = (wet: string): string => /* glsl */ `
 export function surface<T extends THREE.Material>(mat: T, env: Env, ways: Ways = {}): T {
   mat.onBeforeCompile = (s) => {
     const { uDeep, uShallow, uSeaY, uUnder, uDark, uNoise } = env.u;
-    Object.assign(s.uniforms, { uDeep, uShallow, uSeaY, uUnder, uDark, uNoise, uLamplight: ways.lamp ?? NO_LIGHT, uWet: ways.wet ? ON : OFF, uAbove: ways.above ? ON : OFF, uHold: ways.hold ? ON : OFF }, underUniforms(env));
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float lamp, shine; varying float vLamp, vShine; varying vec3 vSea;')
+    Object.assign(s.uniforms, { uDeep, uShallow, uSeaY, uUnder, uDark, uNoise, uLamplight: ways.lamp ?? NO_LIGHT, uWet: ways.wet ? ON : OFF, uAbove: ways.above ? ON : OFF, uHold: ways.hold ? ON : OFF, uFolk: ways.folk ? ON : OFF, uFired: ways.fired ?? OFF }, underUniforms(env));
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float lamp, shine; varying float vLamp, vShine; varying vec3 vSea; uniform float uFolk;')
+      // Far off somebody is drawn a little stouter, up to a hand's breadth round the trunk. Never his arms or his height, or he would be seen where no ball can hit him: see `RAIDERS.girth`.
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLamp = lamp; vShine = shine;')
+      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n#ifdef USE_SKINNING\ntransformed.xz += objectNormal.xz * (uFolk * 0.12 * smoothstep(20.0, 110.0, distance(cameraPosition, modelMatrix[3].xyz)) * (1.0 - smoothstep(0.28, 0.46, length(transformed.xz))));\n#endif')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvSea = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vLamp, vShine; varying vec3 vSea; uniform vec3 uDeep, uShallow, uLamplight; uniform float uSeaY, uUnder, uDark, uWet, uAbove, uHold; uniform sampler2D uNoise;\n${DEPTHS_GLSL}\n${UNDER_GLSL}`)
+      .replace('#include <common>', `#include <common>\nvarying float vLamp, vShine; varying vec3 vSea; uniform vec3 uDeep, uShallow, uLamplight; uniform float uSeaY, uUnder, uDark, uWet, uAbove, uHold, uFolk, uFired; uniform sampler2D uNoise;\n${DEPTHS_GLSL}\n${UNDER_GLSL}`)
       // Metal parts of a wooden thing catch the light.
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.36, vShine);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(metalness, 0.45, vShine);')
       .replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
         float lamps = vLamp + uAbove * (0.5 + 0.4 * dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
-        totalEmissiveRadiance += diffuseColor.rgb * (uLamplight * lamps + vec3(1.0, 0.72, 0.42) * (uHold * uDark * 0.75));`)
+        totalEmissiveRadiance += diffuseColor.rgb * (uLamplight * lamps + vec3(1.0, 0.72, 0.42) * (uHold * uDark * 0.75));
+        // From fifteen metres on, somebody shows in their own colours whatever the shade, with a pale edge. Far off that is all there is of them.
+        float off = uFolk * smoothstep(15.0, 70.0, distance(cameraPosition, vSea));
+        float edge = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+        totalEmissiveRadiance += (diffuseColor.rgb * 1.5 + vec3(1.0, 0.86, 0.66) * (0.12 + 0.75 * edge * edge)) * off * mix(1.0, 0.3, uDark);`)
       .replace('#include <tonemapping_fragment>', sink('uWet > 0.5'))
-      .replace('#include <fog_fragment>', 'if (uWet < 0.5 || uUnder < 0.5) {\n#include <fog_fragment>\n}');
+      .replace('#include <fog_fragment>', 'if (uWet < 0.5 || uUnder < 0.5) {\nvec3 plain = gl_FragColor.rgb;\n#include <fog_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, plain, uFired);\n}');
   };
   mat.customProgramCacheKey = () => 'surface';
   return mat;
@@ -111,9 +117,9 @@ export function surface<T extends THREE.Material>(mat: T, env: Env, ways: Ways =
  * so hulls, legs, anchors and reefs show near the surface and are lost with depth.
  * `extra` adds more code in the same place, with `vSea` holding the world position.
  */
-export function submerge<T extends THREE.Material>(mat: T, env: Env, extra?: { key: string; color?: string; normal?: string; head?: string; /** Move with the wind by each corner's own `sway`. */ sway?: boolean; /** Moves with the swell under water instead, by the same `sway`. */ surge?: boolean; /** Lantern light baked in each corner's own `lamp`, shown after dark. `true` is the common lantern colour. */ lamp?: true | THREE.IUniform }): T {
+export function submerge<T extends THREE.Material>(mat: T, env: Env, extra?: { key: string; color?: string; normal?: string; head?: string; /** Move with the wind by each corner's own `sway`. */ sway?: boolean; /** Moves with the swell under water instead, by the same `sway`. */ surge?: boolean; folk?: boolean; fired?: THREE.IUniform; /** Lantern light baked in each corner's own `lamp`, shown after dark. `true` is the common lantern colour. */ lamp?: true | THREE.IUniform }): T {
   // Nothing of its own to add: the common shader will do.
-  if (!extra || !(extra.color || extra.normal || extra.head || extra.sway || extra.surge)) return surface(mat, env, { wet: true, lamp: extra?.lamp === true ? env.u.uLamplight : extra?.lamp });
+  if (!extra || !(extra.color || extra.normal || extra.head || extra.sway || extra.surge)) return surface(mat, env, { wet: true, lamp: extra?.lamp === true ? env.u.uLamplight : extra?.lamp, folk: extra?.folk, fired: extra?.fired });
   mat.onBeforeCompile = (s) => {
     const { uDeep, uShallow, uSeaY, uUnder, uNoise } = env.u;
     Object.assign(s.uniforms, { uDeep, uShallow, uSeaY, uUnder, uNoise }, underUniforms(env));

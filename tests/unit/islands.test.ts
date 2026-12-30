@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BASKETS, BRIG, BTN, COUNTER_AT, CUTTER, LOAD, DT, FRAME, HOARD_AT, ISLANDS, PIER, PLAYER, SHIPS, STATION, Sea, TRADER, TRADER_AT, ashoreFrom, berthOf, deckHeight, digSite, groundHeight, hopAshore, hullHalfWidth, inland, islandAt, islandInSight, keepAfloat, landFloor, rng, shelter, shipPose, siteCount, stepPlayer, stepShip,
+  BASKETS, BTN, COUNTER_AT, CUTTER, LOAD, DT, FRAME, HOARD_AT, ISLANDS, PIER, PLAYER, SHIPS, STATION, Sea, TRADER, TRADER_AT, ashoreFrom, berthOf, deckHeight, digSite, groundHeight, hopAshore, hullHalfWidth, inland, islandAt, islandInSight, keepAfloat, landFloor, rng, shelter, shipPose, siteCount, stepPlayer, stepShip,
   SHOP, atTrader, shopWalls, walledAt,
   type PlayerInput, type PlayerState,
 } from '@dreadmates/shared';
@@ -153,7 +153,7 @@ describe('the lie of the land', () => {
   });
 });
 
-describe.each([CUTTER, BRIG])('stepping off the $name at a pier', (d) => {
+describe.each(SHIPS)('stepping off the $name at a pier', (d) => {
   it('is offered along the rail, and always lands on something dry', () => {
     const sea = new Sea();
     for (const isle of ISLANDS.filter((i) => i.pier)) for (const heading of [0, Math.PI]) {

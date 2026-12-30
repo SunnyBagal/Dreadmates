@@ -1,17 +1,18 @@
 /** The pirates a player can be. One of each to a crew. */
 export const HERO = { NONE: 0, ROOK: 1, EMBER: 2, NIX: 3, TULLY: 4, GALE: 5, SILK: 6, SAFFRON: 7, JUNO: 8 } as const;
 
-export interface Hero { id: number; name: string; trade: string; ability: string; /** The ability in one plain line. */ line: string }
+/** What they do is in `MOVES`. */
+export interface Hero { id: number; name: string; trade: string }
 /** In the order they stand in the choosing screen. */
 export const HEROES: readonly Hero[] = [
-  { id: HERO.ROOK, name: 'Rook', trade: 'the Boarder', ability: 'Grapple',
-    line: 'Throws a hook. Swing from the mast, haul yourself to a ship or a pier, or reel in floating loot.' },
-  { id: HERO.EMBER, name: 'Ember', trade: 'the Gunner', ability: 'Skipping Shot',
-    line: 'The next cannonball skips over the water and bites at the waterline.' },
-  { id: HERO.NIX, name: 'Nix', trade: 'the Diver', ability: 'Slipstream',
-    line: 'A burst of swimming that leaves a current. Friends can ride it, chest and all.' },
-  { id: HERO.TULLY, name: 'Tully', trade: 'the Shipwright', ability: 'Slap Patch',
-    line: 'Throws a patch that seals a hole from right across the deck.' },
+  { id: HERO.ROOK, name: 'Rook', trade: 'the Boarder' },
+  { id: HERO.EMBER, name: 'Ember', trade: 'the Gunner' },
+  { id: HERO.NIX, name: 'Nix', trade: 'the Diver' },
+  { id: HERO.TULLY, name: 'Tully', trade: 'the Shipwright' },
+  { id: HERO.GALE, name: 'Gale', trade: 'the Navigator' },
+  { id: HERO.SILK, name: 'Silk', trade: 'the Trickster' },
+  { id: HERO.SAFFRON, name: 'Saffron', trade: 'the Cook' },
+  { id: HERO.JUNO, name: 'Juno', trade: 'and Figs' },
 ];
 export const heroOf = (id: number): Hero | undefined => HEROES.find((h) => h.id === id);
 
