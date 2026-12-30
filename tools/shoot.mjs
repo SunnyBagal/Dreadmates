@@ -277,6 +277,9 @@ const SHOTS = {
   sword: { ...onDeck, item: 1 }, swordfall: { ...onDeck, item: 1, swing: [0, 10] }, swordback: { ...onDeck, item: 1, swing: [1, 10] }, swordcleave: { ...onDeck, item: 1, swing: [2, 18] }, swordlunge: { ...onDeck, item: 1, ward: true, swing: [3, 11] }, swordward: { ...onDeck, item: 1, ward: true },
   tsword: { ...onDeck, third: true, item: 1 }, tswordfall: { ...onDeck, third: true, item: 1, swing: [0, 10] }, tswordcleave: { ...onDeck, third: true, item: 1, swing: [2, 18] }, tswordlunge: { ...onDeck, third: true, item: 1, ward: true, swing: [3, 11] }, tswordward: { ...onDeck, third: true, item: 1, ward: true },
   swordcrab: { ...byCrab, item: 1, swing: [0, 11] }, swordcrabheavy: { ...byCrab, item: 1, swing: [2, 19] }, swordswim: { storm: 0, wait: 1500, swim: true, yaw: 0.6, pitch: -0.1, item: 1, swing: [0, 11] }, tswordswim: { storm: 0, wait: 1500, swim: true, yaw: 0.6, pitch: -0.1, third: true, item: 1, swing: [0, 11] },
+  // T on a raider: the mark over her, from a gun, from the wheel, far off, at night and on a small screen.
+  mark: { storm: 0, wait: 2000, station: 10, yaw: 1.5, pitch: 0.06, foe: { far: 60, bearing: 1.5, heading: 0 }, test: { holdFire: true }, key: 'KeyT', hold: 60, after: 700 }, markhelm: { storm: 0, sail: 1, wait: 2000, station: 1, third: true, yaw: 0.6, pitch: -0.1, foe: { far: 90, bearing: 0.6, heading: 0 }, test: { holdFire: true }, key: 'KeyT', hold: 60, after: 700 },
+  markfar: { storm: 0, wait: 2000, place: [1.2, 1.5, 3.2], yaw: 0.9, pitch: 0.02, size: [960, 540], foe: { far: 200, bearing: 0.9, heading: 0 }, test: { holdFire: true }, key: 'KeyT', hold: 60, after: 700 }, marknight: { hour: 23, storm: 0, wait: 2000, station: 10, yaw: 1.5, pitch: 0.05, foe: { far: 60, bearing: 1.5, heading: 0 }, test: { holdFire: true }, key: 'KeyT', hold: 60, after: 700 },
   brigcannon: { level: 2, storm: 0, wait: 1500, cam: ship([0.2, 4.4, -0.6], [2.9, 2.8, 2.6]) },
 };
 const want = process.argv.slice(2);

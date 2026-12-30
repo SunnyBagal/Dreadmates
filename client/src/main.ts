@@ -18,6 +18,7 @@ import { CLIMB_GLIDE, close as closeGap } from './glide.ts';
 import { GuardsView } from './guards.ts';
 import { Hud } from './hud.ts';
 import { joinFor } from './join.ts';
+import { Mark } from './mark.ts';
 import { Orders } from './orders.ts';
 import { Net } from './net.ts';
 import { Diver } from './diver.ts';
@@ -161,7 +162,7 @@ addEventListener('resize', resize);
 resize();
 
 controls.free = loose;
-const hud = new Hud(), orders = new Orders(controls, $('hud')), stall = new Stall($('hud'));
+const hud = new Hud(), orders = new Orders(controls, $('hud')), marked = new Mark($('hud')), stall = new Stall($('hud'));
 const stats = new Stats();
 const sea = new Sea();
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
@@ -256,6 +257,7 @@ function frame(now: number): void {
   controls.seen();
   weapons.show(hud, net.self);
   glass.update(net, fight, sea, camera, env.sight, controls.yaw + (deckPose(net.self.frame)?.heading ?? 0), hud, dt);
+  marked.update(net, fight, camera, env.sight, dt);
   orders.update(net, mode === 'playing', camera, feetOf, audio, dt);
   weapons.view.dress((net.self.hero || 1) - 1);
   hud.update(net, reachable, memory[net.slot].feet, controls.yaw + (deckPose(net.self.frame)?.heading ?? 0), fight, pose, camera.position, env.sight, dt);
@@ -733,12 +735,13 @@ form.oninput = (e) => {
 form.onreset = (e) => { e.preventDefault(); for (const k of Object.keys(DEFAULTS)) { show(k, DEFAULTS[k]); save(k, DEFAULTS[k]); } };
 form.onsubmit = (e) => e.preventDefault();
 
-/** Tap T to have Bo sail the way you are looking. Hold it and he stops the ship. */
+/** Tap T at an enemy to mark her for the guns, or anywhere else to have Bo sail the way you are looking. Hold it and he stops the ship. */
 /** Seconds T has been held, by the frames drawn meanwhile, or -1. A page that stalls during a tap is not a long press. */
 let held = -1;
 function order(stop: boolean): void {
   if (held < 0 || !net || mode !== 'playing') return;
   held = -1;
+  if (!stop && marked.press(net, fight, camera, env.sight, glass.zoom, audio)) return;
   net.order(stop ? 'stop' : wrapAngle(controls.yaw + (deckPose(net.self.frame)?.heading ?? 0)));
 }
 addEventListener('keyup', (e) => { if (e.code === 'KeyT') order(false); });

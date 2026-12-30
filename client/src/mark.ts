@@ -1,0 +1,70 @@
+import * as THREE from 'three';
+import { RAIDER, meant, type Vec3 } from '@dreadmates/shared';
+import type { Audio } from './audio.ts';
+import type { Fight } from './fight.ts';
+import { glimpse } from './goal.ts';
+import { icon } from './look.ts';
+import type { Net } from './net.ts';
+import { S } from './timeline.ts';
+
+/** Seconds our own mark is shown before the server has agreed to it. */
+const TRUST = 1;
+/** Metres over her deck at which the mark floats, clear of her masthead. */
+const OVER = 12.4;
+
+/** The enemy the crew's guns are to go for: T puts a mark over her that everybody sees. */
+export class Mark {
+  private box = document.createElement('div');
+  private ships: Vec3[] = [{ x: 0, y: 0, z: 0 }]; private ids = [0]; private n = 0;
+  private asked = -1; private left = 0;
+  private on = false; private at = '';
+  private v = new THREE.Vector3();
+
+  constructor(hud: HTMLElement) {
+    this.box.id = 'marked'; this.box.setAttribute('aria-hidden', 'true');
+    this.box.append(icon('guns')); hud.append(this.box);
+  }
+  /** Every enemy to be seen from here. The one place to change when there are more of them. */
+  private gather(net: Net, fight: Fight, eye: Vec3, sight: number): void {
+    this.n = 0;
+    const p = fight.pose;
+    if (net.timeline.now[S.foe] !== 1 || glimpse(Math.hypot(p.x - eye.x, p.z - eye.z), sight, fight.flashed) < 0.3) return;
+    const o = this.ships[this.n]; o.x = p.x; o.y = p.y + RAIDER.deck; o.z = p.z; this.ids[this.n++] = 0;
+  }
+  /** Whom the crew are to shoot, by number, or -1. */
+  private marked(net: Net): number { return this.left > 0 ? this.asked : (net.voyage.mark ?? 0) - 1; }
+  /** The enemy we are looking at, or -1. */
+  aimed(net: Net, fight: Fight, camera: THREE.PerspectiveCamera, sight: number, zoom: number): number {
+    this.gather(net, fight, camera.position, sight);
+    if (!this.n) return -1;
+    const i = meant(camera.position, camera.getWorldDirection(this.v), this.ships, this.n, 1400, zoom);
+    return i < 0 ? -1 : this.ids[i];
+  }
+  /** T went down and up. True if that was for an enemy, and not an order to the helm. */
+  press(net: Net, fight: Fight, camera: THREE.PerspectiveCamera, sight: number, zoom: number, audio: Audio): boolean {
+    const id = this.aimed(net, fight, camera, sight, zoom);
+    if (id < 0) return false;
+    if (id !== this.marked(net)) { this.asked = id; this.left = TRUST; net.markFoe(id); audio.spied(); }
+    return true;
+  }
+  /** Once a frame, when the camera stands where it will be drawn from. */
+  update(net: Net, fight: Fight, camera: THREE.PerspectiveCamera, sight: number, dt: number): void {
+    if (this.left > 0 && ((this.left -= dt) <= 0 || (net.voyage.mark ?? 0) - 1 === this.asked)) this.left = 0;
+    const id = this.marked(net), v = this.v;
+    let on = false;
+    if (id >= 0) {
+      this.gather(net, fight, camera.position, sight);
+      for (let i = 0; i < this.n; i++) if (this.ids[i] === id) {
+        const s = this.ships[i];
+        v.set(s.x, s.y + OVER, s.z).project(camera);
+        on = v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1.4;
+        if (on) {
+          // Close by her masthead is above the view: the mark stays at the top of it.
+          const at = `translate(${((v.x + 1) * innerWidth / 2).toFixed(1)}px, ${Math.max(innerHeight * 0.16, (1 - v.y) * innerHeight / 2).toFixed(1)}px)`;
+          if (at !== this.at) { this.at = at; this.box.style.transform = at; }
+        }
+      }
+    }
+    if (on !== this.on) { this.on = on; this.box.classList.toggle('on', on); }
+  }
+}
