@@ -89,8 +89,9 @@ export function surface<T extends THREE.Material>(mat: T, env: Env, ways: Ways =
     const { uDeep, uShallow, uSeaY, uUnder, uDark, uNoise } = env.u;
     Object.assign(s.uniforms, { uDeep, uShallow, uSeaY, uUnder, uDark, uNoise, uLamplight: ways.lamp ?? NO_LIGHT, uWet: ways.wet ? ON : OFF, uAbove: ways.above ? ON : OFF, uHold: ways.hold ? ON : OFF, uFolk: ways.folk ? ON : OFF, uFired: ways.fired ?? OFF }, underUniforms(env));
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float lamp, shine; varying float vLamp, vShine; varying vec3 vSea; uniform float uFolk;')
-      // Far off somebody is drawn a little stouter, up to a hand's breadth all round. That is still inside the shape the server tries a ball against.
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLamp = lamp; vShine = shine; transformed += normal * (uFolk * 0.12 * smoothstep(20.0, 110.0, distance(cameraPosition, modelMatrix[3].xyz)));')
+      // Far off somebody is drawn a little stouter, up to a hand's breadth round the trunk. Never his arms or his height, or he would be seen where no ball can hit him: see `RAIDERS.girth`.
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLamp = lamp; vShine = shine;')
+      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed.xz += objectNormal.xz * (uFolk * 0.12 * smoothstep(20.0, 110.0, distance(cameraPosition, modelMatrix[3].xyz)) * (1.0 - smoothstep(0.28, 0.46, length(transformed.xz))));')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvSea = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying float vLamp, vShine; varying vec3 vSea; uniform vec3 uDeep, uShallow, uLamplight; uniform float uSeaY, uUnder, uDark, uWet, uAbove, uHold, uFolk, uFired; uniform sampler2D uNoise;\n${DEPTHS_GLSL}\n${UNDER_GLSL}`)
