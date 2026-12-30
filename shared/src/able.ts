@@ -1,4 +1,4 @@
-import { BTN, FRAME, GRAVITY, approach, clamp, onShip } from './constants.ts';
+import { BTN, FRAME, GRAVITY, approach, clamp, onDeck, onFoe, onShip } from './constants.ts';
 import { groundHeight, ISLANDS } from './islands.ts';
 import { HERO } from './heroes.ts';
 import type { Loot } from './loot.ts';
@@ -130,7 +130,7 @@ function swing(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number): void {
 export interface Catch {
   def: ShipDef; pose: Pose; trim: number; afloat: boolean;
   /** The raider, if she can be boarded. */
-  foe?: Pose;
+  foe?: Pose; foeTrim?: number;
   loot: ArrayLike<Loot>;
   /** People in the water who could be fished out. */
   swimmers: Iterable<{ slot: number; frame: number; x: number; y: number; z: number }>;
@@ -150,7 +150,7 @@ export const yardAngle = (trim: number): number => trim * TRIM_MAX;
 export function aimHook(q: Catch, p: PlayerState & { slot: number }, eye: Vec3, dir: Vec3, out: Caught): boolean {
   out.hook = 0; out.item = out.mate = -1; out.far = 0;
   // Nothing to be done from below deck.
-  if (onShip(p.frame) && p.y < q.def.deck - 0.6) return false;
+  if (onDeck(p.frame) && p.y < (onFoe(p.frame) ? RAIDER : q.def).deck - 0.6) return false;
   let best = 1;
   const offer = (hook: number, frame: number, x: number, y: number, z: number, wx: number, wy: number, wz: number, item: number, mate: number, cone: number): void => {
     const dx = wx - eye.x, dy = wy - eye.y, dz = wz - eye.z, far = Math.hypot(dx, dy, dz);
@@ -175,7 +175,7 @@ export function aimHook(q: Catch, p: PlayerState & { slot: number }, eye: Vec3, 
     if (!here) for (let z = d.stern + 1; z < d.bow - 1.5; z += 1.2) at(HOOK.HAUL, side * hullHalfWidth(d, z), railTop(d, z), z, 0.3, GRAPPLE.cone * 1.3);
   };
   if (q.afloat) ship(q.def, q.pose, FRAME.SHIP, q.trim);
-  if (q.foe) ship(RAIDER, q.foe, FRAME.FOE, 0);
+  if (q.foe) ship(RAIDER, q.foe, FRAME.FOE, q.foeTrim ?? 0);
   for (const i of ISLANDS) if (Math.hypot(i.x - eye.x, i.z - eye.z) < i.r + 60) for (const b of i.boxes) for (let t = 5; t < GRAPPLE.reach; t += 3) {
     const x = clamp(eye.x + dir.x * t, b.x0 + 0.5, b.x1 - 0.5), z = clamp(eye.z + dir.z * t, b.z0 + 0.5, b.z1 - 0.5);
     if (Math.hypot(x - eye.x, z - eye.z) > (p.frame === FRAME.LAND ? 7 : 2.5)) offer(HOOK.HAUL, FRAME.LAND, x, b.top + 0.35, z, x, b.top, z, -1, -1, GRAPPLE.cone * 0.7);

@@ -58,7 +58,7 @@ test('the ship is never drawn anywhere between the lost one and the next', () =>
   line.time = 0.5;
   const seen = new Set<number>();
   for (let t = 0.6; t < 1.4; t += 1 / 240) {
-    line.time = t; line.update(t + line.delay, 0);
+    line.time = t; line.update(t + line.delay);
     expect(line.now[S.z]).toBe(line.now[S.x]);
     // The water in her and where she lies change together.
     expect(line.now[S.flood] > 1).toBe(line.now[S.x] === 0);
