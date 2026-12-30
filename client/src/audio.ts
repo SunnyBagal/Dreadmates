@@ -171,7 +171,7 @@ export class Audio {
   /** A mate calls out: two rough syllables, pitched by who it is. */
   call(far: number, who: number, loud: boolean): void {
     const v = this.near(far, 14) * (loud ? 1 : 0.65); if (v < 0.03) return;
-    const f = [118, 128, 196, 178, 98][who] ?? 118;
+    const f = [118, 128, 196, 178, 98, 210, 168, 150, 222, 132, 188][who] ?? 118;
     this.voiced(() => {
       this.tone(0.16 * v, f * 1.15, f * 1.4, 0.11, 0, 'sawtooth'); this.hiss(0.1 * v, 900, 1500, 0.1, 0, 'bandpass');
       this.tone(0.2 * v, f * 1.5, f * 0.9, 0.24, 0.1, 'sawtooth'); this.hiss(0.12 * v, 1300, 500, 0.2, 0.1, 'bandpass');
@@ -184,7 +184,7 @@ export class Audio {
   brim(): void { this.play(0, 1, (_v, a) => { a.tone(0.16, 1180, 1190, 0.16); a.tone(0.2, 1200, 2050, 0.2, 0.14); a.tone(0.15, 2040, 2020, 0.55, 0.32); a.tone(0.2, 660, 655, 1.2, 0.3); a.tone(0.1, 1320, 1310, 0.9, 0.3); }); }
   /** Somebody roars an ultimate, `who` by their hero, with a drum under it. Heard all over the fight. */
   roar(far: number, who: number): void {
-    const f = [0, 122, 150, 205, 92, 236, 178, 164, 218][who] ?? 130;
+    const f = [0, 122, 150, 205, 92, 236, 178, 164, 218, 138, 196][who] ?? 130;
     this.play(far, 90, (v, a) => {
       for (const [at, up, down, long] of [[0, 1.2, 1.7, 0.16], [0.17, 1.75, 1.6, 0.2], [0.38, 2, 0.95, 0.62]]) {
         a.tone(0.24 * v, f * up, f * down, long, at, 'sawtooth'); a.tone(0.1 * v, f * up * 2.02, f * down * 2, long, at, 'square'); a.hiss(0.2 * v, 1100, 1700 * down / 1.6, long, at, 'bandpass');

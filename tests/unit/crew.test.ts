@@ -25,7 +25,7 @@ describe('heroes', () => {
   });
   test('nonsense changes nothing', () => {
     const r = new TestRoom(), p = r.join('a', { hero: { a: 1 }, name: 7, team: 'all' });
-    for (const v of [0, 9, -1, NaN, null, undefined, 'x', {}, [], Infinity]) { r.room.crew.pick('a', v); r.room.crew.hire('a', [v]); r.room.crew.handOver('a', v); }
+    for (const v of [0, 11, -1, NaN, null, undefined, 'x', {}, [], Infinity]) { r.room.crew.pick('a', v); r.room.crew.hire('a', [v]); r.room.crew.handOver('a', v); }
     expect(p).toMatchObject({ hero: ROOK, name: 'Rook', bot: false });
     expect(aboard(r)).toEqual([[ROOK, false]]);
   });
@@ -53,7 +53,7 @@ describe('mates', () => {
     r.leave('b');
     expect(aboard(r)).toEqual([[ROOK, false], [EMBER, true], [NIX, true], [TULLY, true]]);
   });
-  test('any of the eight can be hired, but never more than there are places, and the first asked for come first', () => {
+  test('any of the ten can be hired, but never more than there are places, and the first asked for come first', () => {
     const r = new TestRoom();
     r.join('a', { hero: SILK, team: [JUNO, SAFFRON, ROOK, GALE] });
     expect(aboard(r)).toEqual([[ROOK, true], [SILK, false], [SAFFRON, true], [JUNO, true]]);

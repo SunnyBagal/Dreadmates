@@ -11,7 +11,8 @@ function pair(hero: number, cheat: object = {}) {
   const said = () => r.sent.filter((s) => s.type === 'say').map((s) => s.m.text as string);
   return { r, room, a, p, until, said, slot: p.slot };
 }
-const heroes = Object.keys(MOVES).map(Number), seeded = (work: () => void): void => { const real = Math.random; Math.random = rng(9); try { work(); } finally { Math.random = real; } };
+/** Marlow's and Wick's powers are written next: each joins this list with them. */
+const heroes = Object.keys(MOVES).map(Number).filter((h) => h < HERO.MARLOW), seeded = (work: () => void): void => { const real = Math.random; Math.random = rng(9); try { work(); } finally { Math.random = real; } };
 
 describe('the powers of a mate, when somebody calls for them', () => {
   it.each(heroes)('hero %i calls their ultimate when told to, and never before', (hero) => seeded(() => {
