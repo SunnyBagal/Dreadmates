@@ -1,4 +1,4 @@
-import { BAIL, BO, BTN, FRAME, GUN, HELM, HERO, HP, LEAK, LOAD, ORDER, STATION, bucketFree, bucketHook, clamp, holeInReach, hullHalfWidth, isBucket, onShip, wrapAngle } from '@dreadmates/shared';
+import { BAIL, BO, BTN, FRAME, GUN, HELM, HERO, HP, HULL, LEAK, leakage, LOAD, ORDER, STATION, bucketFree, bucketHook, canPlank, clamp, holdHalfWidth, holeInReach, hullHalfWidth, isBucket, onShip, wrapAngle } from '@dreadmates/shared';
 import { solve, type Lay } from '../mate.ts';
 import type { Brains } from './brains.ts';
 import { JOB } from './kinds.ts';
@@ -19,7 +19,7 @@ function sight(b: Brains, g: number): Lay {
 }
 const helmsman = (b: Brains, but?: Mind): boolean => b.spoken(STATION.HELM) || b.minds.some((m) => m !== but && m.job?.id === JOB.STEER && !m.down);
 /** Seconds until she goes down if nobody does anything. */
-const doom = (b: Brains): number => (b.holes ? (1 - b.world.sim.flood) / (b.holes * LEAK.rate) : 999);
+const doom = (b: Brains): number => (b.holes ? (1 - b.world.sim.flood) / (leakage(b.world.st.holes, b.world.st.hull) * LEAK.rate) : 999);
 
 const STEER: Job = {
   id: JOB.STEER, name: 'steer', old: true, station: () => STATION.HELM,
@@ -153,6 +153,28 @@ const MEND: Job = {
   },
 };
 
+/** A new plank on worn timbers, once the holes are shut: down below, up against her side. */
+const PLANK: Job = {
+  id: JOB.PLANK, name: 'plank her',
+  seek(b, m, offer) {
+    const { st, sim } = b.world;
+    if (b.holes || !st.planks || st.hull > 0.97 || sim.flood >= 0.6 || !onShip(m.p.frame)) return;
+    // In a fight only when she is in a bad way. A person at it is not crowded.
+    if (b.foe && st.hull > HULL.low) return;
+    if (b.folk.some((p) => !p.bot && p.held & BTN.MEND && canPlank(b.world.def, p, st.hull, st.planks))) return;
+    offer(0, (b.foe ? 52 : 31) + (1 - st.hull) * 14 + (m.p.hero === HERO.TULLY ? 5 : 0));
+  },
+  act(b, m, dt) {
+    const { st, def: d } = b.world, { p, body } = m;
+    if (b.holes || !st.planks || st.hull >= 0.999) return DONE;
+    const side = (m.step ||= p.x < 0 ? -1 : 1), z = d.hold.open.z0 - 0.8, x = side * (holdHalfWidth(d, z, d.hold.floor + 0.25) - 0.7);
+    if (!go(b, m, FRAME.SHIP, x, d.hold.floor, z, 0.4, dt)) return GOING;
+    body.face(side * Math.PI / 2, -0.25);
+    if (canPlank(d, p, st.hull, st.planks)) { body.hold(BTN.MEND); m.timer = 0; } else if ((m.timer += dt) > 3) return FAIL;
+    return GOING;
+  },
+};
+
 /** Where the bucket is filled: the foot of the stairs. */
 const BAILER: Job = {
   id: JOB.BAIL, name: 'bail', laden: false,
@@ -162,7 +184,9 @@ const BAILER: Job = {
     // The pumps see to a little water in a tight ship, but not while she leaks.
     const floor = mine ? 0.06 : told ? 0.02 : b.holes ? 0.2 : BAIL.tide;
     if (sim.flood < floor) return;
-    offer(0, 44 + sim.flood * 46 + (mine ? 4 : 0) + (m.p.hero === HERO.NIX ? 2 : 0));
+    // There are two buckets, so two may be at it.
+    const score = 44 + sim.flood * 46 + (mine ? 4 : 0) + (m.p.hero === HERO.NIX ? 2 : 0);
+    offer(0, score); offer(1, score - 1);
   },
   act(b, m, dt) {
     const { p, body } = m, { def: d, sim } = b.world, h = m.handy(b), hook = bucketHook(d);
@@ -216,4 +240,4 @@ const EAT: Job = {
     return GOING;
   },
 };
-export const AT_SEA: readonly Job[] = [STEER, WEIGH, MOOR, CANNON, MEND, BAILER, HANG, EAT];
+export const AT_SEA: readonly Job[] = [STEER, WEIGH, MOOR, CANNON, MEND, PLANK, BAILER, HANG, EAT];

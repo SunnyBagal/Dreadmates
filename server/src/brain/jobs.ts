@@ -21,4 +21,4 @@ export const SHOWN: Record<number, number | undefined> = {
   [JOB.DIG]: HELM.DIGGING, [JOB.FIGHT]: HELM.ON_FOOT, [JOB.FOLLOW]: HELM.FOLLOWING, [JOB.HOLD]: HELM.POSTED, [JOB.RESCUE]: HELM.RESCUING, [JOB.REVIVE]: HELM.RESCUING, [JOB.GUN]: HELM.GUNNING,
 };
 /** Is there a hole to patch, or timber worth making good? */
-export const needs = (b: Brains): boolean => b.holes > 0;
+export const needs = (b: Brains): boolean => b.holes > 0 || (b.world.st.planks > 0 && b.world.st.hull < 0.97);

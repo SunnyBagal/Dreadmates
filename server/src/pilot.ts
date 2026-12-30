@@ -65,20 +65,23 @@ export class Helmsman {
   readonly war: War = { holes: 0, hull: 1, guns: true, side: 0 };
   /** Somewhere to go before anything else: a swimmer to pick up, or loot to lie beside. He stops there. */
   errand: { x: number; z: number; doing: number } | undefined;
+  /** How fast she was going before the errand, and whether this one has been begun. */
+  private way = 0; private turned = false;
   /** Told to go somewhere during a raid: go there, and let the raider be. */
   private leave = false;
 
   go(isle: Island, raid: boolean): void { this.order = 'go'; this.bound = isle; this.lined = 0; this.leave = raid; }
   sail(course: number, raid: boolean): void { this.order = 'sail'; this.bound = undefined; this.course = course; this.leave = raid; }
-  stop(): void { this.order = 'stop'; this.bound = undefined; }
+  stop(): void { this.order = 'stop'; this.way = 0; this.bound = undefined; }
   /** Someone else has the wheel. When they let go he carries on the way they were heading. */
-  rest(s: Sim): void { this.order = 'keep'; this.bound = undefined; this.course = s.heading; this.leave = false; }
+  rest(s: Sim): void { this.order = 'keep'; this.bound = undefined; this.course = s.heading; this.leave = false; this.way = 0; }
 
   step(d: ShipDef, s: Sim, foe: Sim | undefined, hands: { sail: boolean; anchor: boolean }, t: number, dt: number): number {
     s.pace = 0;
     if (s.anchor > 0.6 && this.order !== 'sail' && this.order !== 'go') { this.course = s.heading; steer(s, s.heading, dt); return MATE.WAITING; }
     if (!foe) { this.leave = false; this.duel.reset(); }
-    if (this.errand) return this.visit(d, s, this.errand, dt);
+    if (this.errand) { if (!this.turned) { this.turned = true; this.way = Math.max(this.way, s.speed); } return this.visit(d, s, this.errand, dt); }
+    this.turned = false;
     if (this.order === 'stop') {
       steer(s, s.heading, dt);
       if (s.speed < 0.3 && s.sail < 0.02) { this.course = s.heading; return MATE.WAITING; }
@@ -96,6 +99,12 @@ export class Helmsman {
     }
     if (this.order === 'go') return this.approach(d, s, dt);
     // Left with the sail in and no orders: she lies where she is.
+    if (this.order === 'keep' && this.way > 1.5 && s.speed < this.way * 0.8) {
+      // Back to sailing, after stopping for something.
+      steer(s, safeHeading(d, s, this.course), dt); s.pace = 1;
+      return MATE.SAILING;
+    }
+    this.way = 0;
     if (this.order === 'keep' && s.sail < 0.05 && Math.abs(s.speed) < 0.5) { this.course = s.heading; steer(s, s.heading, dt); return MATE.WAITING; }
     steer(s, safeHeading(d, s, this.course), dt);
     if (this.order === 'sail') s.pace = 1;
