@@ -53,6 +53,8 @@ const STEER: Job = {
     // A person has a gun and she leaks: he lashes the wheel while there is sea room, and goes below.
     if (b.foe && b.manned && b.holes && !boarding(b) && m.order === ORDER.NONE && b.count(JOB.MEND, m) === 0 && b.clearAhead(9)) return offer(0, 38);
     // Told to board her, he keeps the wheel for anything less than a ship going down.
+    // After her: nothing else will bring her within reach. But her holes first, if there is nobody else to see to them.
+    if (b.chasing) return offer(0, b.holes && b.count(JOB.MEND, m) === 0 || sim.flood > DEEP && b.count(JOB.BAIL, m) === 0 ? 44 : 78);
     if (helm.fights(sim, b.prey)) return offer(0, boarding(b) ? 84 : 58);
     // Asked for with T, it comes before the work others can do.
     if (helm.bent) return offer(0, down ? 34 : b.asked ? 78 : 56);
@@ -164,12 +166,19 @@ const CANNON: Job = {
 
 /** Seconds from sinking, and water in the hold, at which a second pair of hands is spared in a fight. */
 const DIRE = 30, DEEP = 0.45;
+/** All were told, two went, and then a raider came: one stays at it, and this one can be spared for the guns. */
+const spare = (b: Brains, m: Mind, job: number): boolean => {
+  if (!b.foe || m.named) return false;
+  for (const o of b.minds) { if (o === m) { if (m.job?.id === job) return false; } else if (o.order === m.order && !o.down && o.job?.id === job) return true; }
+  return false;
+};
 const MEND: Job = {
   id: JOB.MEND, name: 'patch', laden: true,
   seek(b, m, offer) {
     const { st, sim } = b.world;
     if (!b.holes || sim.flood >= 1 || !onShip(m.p.frame)) return;
     // Two at it are enough, and one in a fight, unless she is about to go down.
+    if (m.order === ORDER.MEND && b.doom > DIRE && spare(b, m, JOB.MEND)) return;
     if (m.order !== ORDER.MEND && b.working(JOB.MEND, ORDER.MEND, m) >= (b.foe && b.doom > DIRE ? 1 : 2)) return;
     const worst = (b.foe ? 53 : 61) + clamp((150 - b.doom) / 120, 0, 1) * 38 + (m.p.hero === HERO.TULLY ? 5 : 0);
     for (let i = 0; i < st.holes.length; i++) {
@@ -225,6 +234,7 @@ const BAILER: Job = {
     // The pumps see to a little water in a tight ship, but not while she leaks.
     const floor = mine ? 0.06 : told ? 0.02 : b.holes ? 0.2 : BAIL.tide;
     if (sim.flood < floor) return;
+    if (told && !mine && sim.flood < DEEP && spare(b, m, JOB.BAIL)) return;
     if (!mine && !told && b.foe && sim.flood < DEEP && b.working(JOB.BAIL, ORDER.BAIL, m) > 0) return;
     // There are two buckets, so two may be at it.
     const score = 44 + sim.flood * 46 + (mine ? 4 : 0) + (m.p.hero === HERO.NIX ? 2 : 0);

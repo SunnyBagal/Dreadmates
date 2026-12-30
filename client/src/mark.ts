@@ -45,7 +45,9 @@ export class Mark {
   press(net: Net, fight: Fight, camera: THREE.PerspectiveCamera, sight: number, zoom: number, audio: Audio): boolean {
     const id = this.aimed(net, fight, camera, sight, zoom);
     if (id < 0) return false;
-    if (id !== this.marked(net)) { this.asked = id; this.left = TRUST; net.markFoe(id); audio.spied(); }
+    // Again on the same one: Bo may have been told to go elsewhere since, and this is the newer word.
+    net.markFoe(id);
+    if (id !== this.marked(net)) { this.asked = id; this.left = TRUST; audio.spied(); }
     return true;
   }
   /** Once a frame, when the camera stands where it will be drawn from. */

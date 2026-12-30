@@ -94,6 +94,8 @@ export class Helmsman {
   private met = 0; private bows = false;
   /** It carried us off from a raider he was fighting: he goes back to her. Or she lay still with her sail in, and is to lie still again. */
   private chase = false; private lay = false;
+  /** T on a raider: after her, however far off she is and wherever he was bound. The crew's brain says when that is over. */
+  hunt = false;
   /** Told to go somewhere during a raid: go there, and let the raider be. */
   private leave = false;
 
@@ -105,7 +107,7 @@ export class Helmsman {
 
   step(d: ShipDef, s: Sim, foe: Sim | undefined, hands: { sail: boolean; anchor: boolean }, t: number, dt: number): number {
     s.pace = 0;
-    if (s.anchor > 0.6 && this.order !== 'sail' && this.order !== 'go') { this.course = s.heading; steer(s, s.heading, dt); return MATE.WAITING; }
+    if (s.anchor > 0.6 && !this.hunt && this.order !== 'sail' && this.order !== 'go') { this.course = s.heading; steer(s, s.heading, dt); return MATE.WAITING; }
     if (!foe) { this.leave = this.chase = false; this.duel.reset(); }
     const wave = this.wave(d, s, t, foe);
     if (wave !== undefined && !(this.order === 'go' && s.speed < 3.4 && berthNear(d, s) === this.bound)) {
@@ -121,13 +123,13 @@ export class Helmsman {
     if (this.chase && Math.hypot(foe!.x - s.x, foe!.z - s.z) < 100) this.chase = false;
     if (this.errand) { if (!this.turned) { this.turned = true; this.way = Math.max(this.way, s.speed); } return this.visit(d, s, this.errand, dt); }
     this.turned = false;
-    if (this.order === 'stop') {
+    if (this.order === 'stop' && !this.hunt) {
       steer(s, s.heading, dt);
       if (s.speed < 0.3 && s.sail < 0.02) { this.course = s.heading; return MATE.WAITING; }
       if (s.speed > 0.3) s.pace = -1; else s.sail = Math.max(0, s.sail - dt * 0.8);
       return MATE.STOPPING;
     }
-    if (this.order === 'go' && this.docking(d, s, dt, hands.anchor)) return this.bound ? MATE.MOORING : MATE.WAITING;
+    if (this.order === 'go' && !this.hunt && this.docking(d, s, dt, hands.anchor)) return this.bound ? MATE.MOORING : MATE.WAITING;
     if (hands.anchor) s.anchor = Math.max(0, s.anchor - dt * 0.22);
     if (hands.sail) s.trim += clamp(clamp(wrapAngle(windDirection(t) - s.heading) / TRIM_MAX, -1, 1) - s.trim, -0.5 * dt, 0.5 * dt);
     if (this.fights(s, foe)) {
@@ -186,7 +188,12 @@ export class Helmsman {
   get duelling(): boolean { return this.duel.held !== undefined; }
   steady(s: Sim): boolean { const c = this.duel.held; return c !== undefined && Math.abs(wrapAngle(c - s.heading)) < 0.12; }
   /** Is there a raider near enough to fight, and have we not been told to leave her be? */
-  fights(s: Sim, foe: Sim | undefined): boolean { return !!foe && !this.leave && Math.hypot(foe.x - s.x, foe.z - s.z) < (this.chase ? 450 : 150); }
+  fights(s: Sim, foe: Sim | undefined): boolean {
+    if (!foe) return false;
+    const far = Math.hypot(foe.x - s.x, foe.z - s.z);
+    // After her at any distance, but once clear of her a ship in no state to fight is put to rights first.
+    return this.hunt ? far < 150 || !this.duel.worn(s, this.war) : !this.leave && far < (this.chase ? 450 : 150);
+  }
   get told(): 'keep' | 'sail' | 'stop' | 'go' { return this.order; }
   /** The island she lies at, anchored or nearly there. */
   docked(d: ShipDef, s: Sim): Island | undefined { return s.anchor > 0.6 ? berthNear(d, s, 4) : undefined; }

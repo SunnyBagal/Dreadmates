@@ -111,6 +111,12 @@ describe('A crew with some sense', () => {
     const peace = most({}), fight = most({ holdFire: true, foe: { far: 60, bearing: 1.5, heading: 0 } });
     expect(peace.n).toBe(2); expect(fight.n).toBe(1); expect(fight.guns).toBeGreaterThan(0); expect(peace.left).toBeLessThan(5);
   });
+  it('told to mend before a raider came, spare the second for the guns when she does', () => {
+    const v = crew({ breach: 4 }); v.tell(ORDER.MEND); const at = () => v.bots().filter((p) => v.job(p) === 'patch').length;
+    expect(v.until(4, () => at() === 2)).toBeLessThan(4);
+    v.r.cheat('a', { holdFire: true, foe: { far: 60, bearing: 1.5, heading: 0 } }); v.until(1, () => false); let most = 0;
+    v.until(6, () => false, () => { if (v.room.brains.doom > 30) most = Math.max(most, at()); }); expect(most).toBe(1);
+  });
   it('nobody told anything, do not all go below for a few holes either', () => {
     const v = crew({ breach: 5 }); let n = 0;
     expect(v.until(60, () => v.room.battle.openHoles === 0, () => { n = Math.max(n, v.bots().filter((p) => v.job(p) === 'patch').length); })).toBeLessThan(60); expect(n).toBe(2);
