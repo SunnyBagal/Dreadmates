@@ -6,6 +6,7 @@ import {
 } from '@dreadmates/shared';
 import { Ables } from './ables.ts';
 import { Arsenal } from './arsenal.ts';
+import { codes } from './codes.ts';
 import { Colours } from './colours.ts';
 import { Castaways, nextBerth } from './castaway.ts';
 import { Battle } from './battle.ts';
@@ -102,6 +103,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private w: Vec3 = { x: 0, y: 0, z: 0 };
 
   onCreate(options: { t?: number; storm?: number; seed?: number; level?: number; foe?: number; hour?: number; fleet?: number; mates?: number; flag?: string } = {}): void {
+    this.roomId = codes.give(() => this.locked);
     // A seed settles where in the wind and wave pattern a voyage starts, and every throw of the dice in its fights.
     if (options.seed !== undefined) this.dice = rng(finite(options.seed, 0, 1e6, 0) + 1);
     // Left to itself, every voyage sets out in the morning.
@@ -213,6 +215,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   onDrop(client: Client): void { this.crew.drop(client.sessionId); this.allowReconnection(client, AWAY).catch(() => {}); }
   onReconnect(client: Client): void { this.crew.back(client.sessionId); const p = this.state.players.get(client.sessionId); if (p) this.hands.fresh(p.slot); }
   onLeave(client: Client): void { const p = this.state.players.get(client.sessionId); if (p) this.blows.forget(p); this.crew.leave(client.sessionId); }
+
+  onDispose(): void { codes.free(this.roomId); }
 
   private faults = 0;
   /** Something went wrong in here. Say so, and sail on: otherwise one bad step would take every other crew's room down with it. */
