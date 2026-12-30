@@ -23,7 +23,7 @@ export function raid(seed: number, owner: 'idle' | 'guns' = 'idle', level = 1, s
     r.join('a', { hero: 3, team: (options as { team?: number[] }).team });
     r.cheat('a', { at: [0, 0, seed], anchor: 0, sail: 1, speed: 6, foe: { far: 190, bearing: (seed % 5 - 2) * 0.7, heading: Math.PI } });
     const o: Raid = { seconds: 0, sunkHer: 0, lostUs: false, bears: 0, range: 0, stray: 0, circles: 0, turning: 0, shots: 0, hits: 0, theirs: 0, hurt: 0, flood: 0, hull: 1, doing: {} };
-    let n = 0, sum = 0, square = 0, wait = 0, gun = -1; const lay = { traverse: 0, lift: 0, range: 0, lay: 0 };
+    let n = 0, sum = 0, square = 0, wait = 0, gun = -1; const lay = { traverse: 0, lift: 0, range: 0 };
     for (let i = 0; i < limit * 60; i++) {
       const s = room.sim, f = room.battle.foe, input = idle();
       if (owner === 'guns') {
@@ -33,7 +33,7 @@ export function raid(seed: number, owner: 'idle' | 'guns' = 'idle', level = 1, s
         if (best !== gun) { gun = best; wait = 2.5; r.cheat('a', { station: STATION.CANNON + gun }); }
         solve(d, room.pose, gun, s.speed, room.battle.foePose.x, room.battle.foePose.z, room.battle.foePose.y + 1.1, Math.sin(f.heading) * f.speed, Math.cos(f.heading) * f.speed, lay);
         wait -= DT;
-        input.yaw = d.cannons[gun].side * Math.PI / 2 + lay.traverse; input.pitch = lay.lay;
+        input.yaw = d.cannons[gun].side * Math.PI / 2 + lay.traverse; input.pitch = lay.lift;
         if (wait <= 0 && lay.range < 90 && Math.abs(lay.traverse) < GUN.traverse) { input.yaw += shake() * 0.16; input.pitch += shake() * 0.06; input.buttons = 4; wait = 1.6; }
       }
       r.step({ a: input });

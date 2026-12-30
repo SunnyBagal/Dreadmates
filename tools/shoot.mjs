@@ -88,7 +88,7 @@ const SHOTS = {
   gunfar: { storm: 0, wait: 2600, station: 12, yaw: 1.1, pitch: 0.4, foe: { far: 130, bearing: 1.1, heading: 0 }, test: { holdFire: true } },
   // No ship carries a mortar yet, so this lends her one, on our screen only.
 
-  // As a gunner who has put the ring on the diamond: held on her, loading, and as the ball goes home.
+  // As a gunner who judges her well: held on her, loading, and as the ball goes home.
   g_on: { storm: 0, sail: 1, wait: 3000, station: 12, yaw: 1.3, pitch: 0.1, foe: { far: 75, bearing: 1.3, heading: 0 }, test: { holdFire: true }, chase: true },
   g_onstorm: { storm: 1, sail: 1, wait: 3000, station: 12, yaw: 1.3, pitch: 0.1, foe: { far: 60, bearing: 1.3, heading: 0 }, test: { holdFire: true }, chase: true },
   g_loading: { storm: 0, sail: 1, wait: 3000, station: 12, yaw: 1.3, pitch: 0.1, foe: { far: 60, bearing: 1.3, heading: 0 }, test: { holdFire: true }, chase: true, click: 420 },
@@ -332,8 +332,19 @@ async function one(name) {
   if (s.cam) await p.evaluate((c) => window.__dm.cam(c), { ship: false, ...s.cam });
   await p.waitForTimeout(s.wait ?? 1000);
   // Catch the lightning, which comes round every 11.3 seconds of the shared clock.
-  if (s.chase) { await p.evaluate(() => { const d = window.__dm, f = d.fight().sight, w = (a) => Math.atan2(Math.sin(a), Math.cos(a)); setInterval(() => { if (!f.leads) return; const at = Math.atan2(f.leadAt.x - f.from.x, f.leadAt.z - f.from.z), now = Math.atan2(f.aim.vx, f.aim.vz); d.controls.yaw += w(at - now) * 0.5; d.controls.pitch += Math.max(-0.02, Math.min(0.02, (f.leadRange + 3 - Math.max(f.range, f.strikes ? f.leadRange : 0)) * 0.001)); }, 16); }); await p.waitForTimeout(1500); }
-  if (s.struck) { await p.evaluate(() => { const d = window.__dm; dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }); await p.waitForFunction(() => window.__dm.fight().sight.hit > 0.8, null, { polling: 'raf', timeout: 9000 }); }
+  if (s.chase) { await p.evaluate(() => {
+    const d = window.__dm, f = d.fight(), w = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    const lead = () => {
+      // Where she will be when a ball gets there, as seen from our own deck. The page knows nothing of this: it is the gunner's own judgement.
+      const T = d.net().timeline.now, a = f.sight.aim, vx = Math.sin(T[15]) * T[16] - Math.sin(T[4]) * T[5], vz = Math.cos(T[15]) * T[16] - Math.cos(T[4]) * T[5];
+      let x = f.pose.x - a.x, z = f.pose.z - a.z;
+      for (let i = 0; i < 3; i++) { const t = f.sight.lag + Math.hypot(x, z) / 75; x = f.pose.x + vx * t - a.x; z = f.pose.z + vz * t - a.z; }
+      const far = Math.hypot(x, z), g = 20, v2 = 75 * 75, rise = f.pose.y + 1.1 - a.y;
+      return { yaw: Math.atan2(x, z), far, pitch: Math.atan((v2 - Math.sqrt(v2 * v2 - g * (g * far * far + 2 * rise * v2))) / (g * far)) };
+    };
+    setInterval(() => { if (d.net().timeline.now[12] !== 1) return; const to = lead(); d.controls.yaw += w(to.yaw - d.pose.heading - d.controls.yaw) * 0.5; d.controls.pitch += (to.pitch - d.controls.pitch) * 0.3; }, 16);
+  }); await p.waitForTimeout(1500); }
+  if (s.struck) { await p.evaluate(() => { const d = window.__dm; dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }); await p.waitForFunction(() => window.__dm.fight().sight.home, null, { polling: 'raf', timeout: 9000 }); }
   if (s.flash) await p.waitForFunction(() => window.__dm.net().timeline.now[0] % 11.3 < 0.12, null, { polling: 'raf', timeout: 20000 });
   if (s.after2) { await p.evaluate((m) => window.__dm.net().room.send('test', m), s.after2); await p.waitForTimeout(s.then); }
   if (s.track) await p.evaluate(() => { setInterval(() => { const d = window.__dm, f = d.fight().pose, m = d.memory[d.net().slot].feet; d.controls.yaw = Math.atan2(f.x - m.x, f.z - m.z) - d.pose.heading; d.controls.pitch = 0.01; }, 8); });

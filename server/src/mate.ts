@@ -1,7 +1,6 @@
-import { GUN, hullHalfWidth, layFor, liftFor, shipToWorld, wrapAngle, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import { GUN, hullHalfWidth, liftFor, shipToWorld, wrapAngle, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
 
-/** `lift` tips the barrel itself. `lay` is what to ask of a gunner, who holds the range as she heaves: give it to `Battle.fire`. */
-export interface Lay { traverse: number; lift: number; range: number; lay: number }
+export interface Lay { traverse: number; lift: number; range: number }
 /**
  * How to lay a cannon to hit something `rise` metres above the sea at x, z that moves at vx, vz.
  * The ball keeps our own way, so only the difference between the two ships has to be led.
@@ -14,8 +13,6 @@ export function solve(d: ShipDef, pose: Pose, gun: number, speed: number, x: num
   out.range = Math.hypot(dx, dz);
   out.traverse = wrapAngle(Math.atan2(dx, dz) - pose.heading - c.side * Math.PI / 2);
   out.lift = liftFor(out.range, rise - p.y);
-  // On the sea a little past her, so it takes her in the side.
-  out.lay = layFor(d, out.range + 3);
   return out;
 }
 const port: Vec3 = { x: 0, y: 0, z: 0 };

@@ -1,15 +1,18 @@
 import * as THREE from 'three';
-import { GUN, MORTAR, clamp, hullHalfWidth, pitchFor, rangeOf, reachOf, shipToWorld, traverseOf, type CannonSpot, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import { GUN, MORTAR, clamp, hullHalfWidth, pitchFor, rangeOf, shipToWorld, traverseOf, type CannonSpot, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
 import type { Controls } from './controls.ts';
 
 const a: Vec3 = { x: 0, y: 0, z: 0 };
 const at = new THREE.Vector3(), to = new THREE.Vector3(), q = new THREE.Quaternion(), m = new THREE.Matrix4(), e = new THREE.Euler(0, 0, 0, 'YXZ'), up = new THREE.Vector3(0, 1, 0);
 
-/** The view of someone at a gun. Behind a cannon you look along the barrel. A mortar lifts you over the side, to look down on the ring. */
+/** The view of someone at a gun. Behind a cannon you look straight along the barrel. A mortar lifts you over the side, to look down on the ring. */
 export class GunView {
   /** 0 standing on deck, 1 settled at the gun. */
   private in = 0;
+  private last: CannonSpot | undefined;
   get settled(): number { return this.in; }
+  /** Are we at a mortar, with a ring to show instead of the dot? */
+  get ring(): boolean { return this.in > 0.5 && this.last?.kind === 'mortar'; }
 
   /** Stop at the ends of the gun's swing, so the aim answers at once when you turn back. */
   hold(c: CannonSpot, controls: Controls): void {
@@ -21,6 +24,7 @@ export class GunView {
   update(c: CannonSpot | undefined, def: ShipDef, pose: Pose, controls: Controls, camera: THREE.Camera, jolt: number, dt: number): void {
     this.in = clamp(this.in + (c ? dt : -dt) * 4.5, 0, 1);
     if (c) {
+      this.last = c;
       this.hold(c, controls);
       const yaw = pose.heading + controls.yaw, sin = Math.sin(yaw), cos = Math.cos(yaw);
       if (c.kind === 'mortar') {
@@ -34,9 +38,7 @@ export class GunView {
         shipToWorld(pose, c.side * hullHalfWidth(def, c.z), def.deck + 0.68 * def.fit, c.z, a);
         const back = 1.55 + 0.5 * def.fit;
         at.set(a.x - sin * back, a.y + EYE, a.z - cos * back);
-        // Along the barrel, but lowered part of the way to where the ball comes down, so a long shot does not leave the mark at the foot of the picture.
-        const down = Math.atan2(def.deck + 0.68 * def.fit + EYE, reachOf(def, controls.pitch));
-        q.setFromEuler(e.set(controls.pitch - 0.45 * (controls.pitch + down), yaw + Math.PI, 0));
+        q.setFromEuler(e.set(controls.pitch, yaw + Math.PI, 0));
       }
     }
     if (this.in === 0) return;
