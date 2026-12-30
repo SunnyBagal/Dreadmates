@@ -59,6 +59,9 @@ export class Battle {
     this.loaded = def.cannons.map(() => 0);
     this.timbers = new Timbers(st, def, random);
   }
+
+  /** Is this gun loaded, or as good as? */
+  ready(gun: number): boolean { return this.loaded[gun] <= EARLY; }
   /** Our own ship's side, and what is wrong with it. */
   readonly timbers: Timbers;
   get openHoles(): number { return this.timbers.open; }

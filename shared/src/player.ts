@@ -1,7 +1,8 @@
-import { BTN, FRAME, GRAVITY, approach, clamp } from './constants.ts';
+import { BTN, FRAME, GRAVITY, approach, clamp, smoothstep } from './constants.ts';
 import { STATION, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth, mastLadder, overOpening, railTop, solidTop, stationById, type Ladder, type ShipDef, type Station } from './ship.ts';
-import { islandAt, landFloor, groundHeight } from './islands.ts';
+import { PIER, islandAt, landFloor, type Island } from './islands.ts';
 import { ROCKS } from './sailing.ts';
+import { BODY, offWrecks, seaBed, stackWidth } from './deep.ts';
 import { layOf, traverseOf } from './combat.ts';
 import { stepArms, type Arms } from './weapons.ts';
 
@@ -89,9 +90,9 @@ function stepStation(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number): vo
   p.grounded = true;
   if (s.id === STATION.HELM) {
     // Like driving: the wheel turns only while you hold it, and springs back when you let go.
-    const turning = Math.sign(i.mx);
+    const turning = clamp(i.mx, -1, 1);
     p.ctl = approach(p.ctl, turning, (turning * p.ctl > 0 ? WHEEL_RATE : SPRING_RATE) * dt);
-    p.ctl2 = approach(p.ctl2, Math.sign(i.mz), PEDAL_RATE * dt);
+    p.ctl2 = approach(p.ctl2, clamp(i.mz, -1, 1), PEDAL_RATE * dt);
   }
   else if (s.id === STATION.SAIL) {
     p.ctl = clamp(p.ctl + i.mz * SAIL_RATE * dt, 0, 1);
@@ -143,12 +144,14 @@ export function aboardAt(d: ShipDef, x: number, z: number, out: { x: number; z: 
   return out;
 }
 const spot = { x: 0, z: 0 };
+/** Deeper than this beside her and you are diving, not boarding. */
+const GRIP = -2.6;
 /**
  * Has a swimmer here, in the ship's own space, got hold of the hull? They need only touch it and want to go up:
  * swim at it (`dx`, `dz` is where they are heading), or hold `jump` without swimming away.
  */
 export function grabsHull(d: ShipDef, p: { x: number; y: number; z: number }, dx: number, dz: number, jump: boolean): boolean {
-  if (p.y < d.keel - 1.5 || p.y > railTop(d, p.z)) return false;
+  if (p.y < GRIP || p.y > railTop(d, p.z)) return false;
   const z = clamp(p.z, d.stern + 0.01, d.bow - 0.01), far = Math.hypot(Math.max(0, Math.abs(p.x) - hullHalfWidth(d, z)), p.z - z);
   if (far > HULL.grab) return false;
   aboardAt(d, p.x, p.z, spot);
@@ -307,27 +310,92 @@ export function floorAt(d: ShipDef, x: number, z: number, y: number): number {
   return floor;
 }
 
+/** The surface holds you up to the first depth. Below the second you hang free, and swim whichever way you look. */
+const HOLD = { from: -1.55, to: -2.4 } as const;
+/** Look this far down while swimming on the surface and you go under, without the dive key. */
+const PLUNGE = -0.6;
+/** Metres a second up and down under water, and which way you drift when you do nothing. Wood wants the surface and gold wants the bottom. */
+interface Heft { up: number; down: number; idle: number }
+const FREE: Heft = { up: PLAYER.swim, down: PLAYER.swim, idle: 0.1 }, WOOD: Heft = { up: PLAYER.swim, down: 1.1, idle: 0.9 };
+const HEFT: Record<number, Heft> = {
+  [LOAD.CHEST]: { up: 1.6, down: PLAYER.swim, idle: -0.8 }, [LOAD.HOARD]: { up: 1.3, down: PLAYER.swim, idle: -1 }, [LOAD.COFFER]: { up: 2.4, down: PLAYER.swim, idle: -0.3 },
+  [LOAD.CRATE]: WOOD, [LOAD.BARREL]: WOOD, [LOAD.POWDER]: WOOD, [LOAD.PLANKS]: WOOD,
+};
+const BUOY = { lift: 0.6, from: 2.4, to: 7 } as const;
+/** Someone knocked out floats up. */
+const LIFELESS: Heft = { up: 0, down: 0, idle: 0.6 };
+
+/** Swimming, on the surface and under it. Nothing here needs the waves or the ship, so it replays exactly. */
 function stepSwimmer(p: PlayerState, i: PlayerInput, pressed: number, dt: number): void {
-  p.station = STATION.NONE;
+  const out = p.station === STATION.DOWN;
+  if (out) { i = limp(i); pressed = 0; } else p.station = STATION.NONE;
   p.grounded = false;
   if (p.y > -0.5) {
     wish(p, i, PLAYER.walk * ease(p), 0.8, dt);
     p.vy -= GRAVITY * dt;
   } else {
-    wish(p, i, PLAYER.swim * ease(p), 2.6, dt);
-    p.vy += ((PLAYER.float - p.y) * 9 - p.vy * 3.6) * dt;
+    const dive = (i.buttons & BTN.DIVE) !== 0, heft = out ? LIFELESS : HEFT[p.load] ?? FREE;
+    const free = dive || (i.mz > 0 && i.pitch < PLUNGE) ? 1 : smoothstep(-HOLD.from, -HOLD.to, -p.y);
+    // Under water you go the way you look. On the surface only which way you face matters.
+    let f = i.mz * (1 - free * (1 - Math.cos(i.pitch))), r = i.mx, up = clamp(i.mz * Math.sin(i.pitch) * free + (i.buttons & BTN.JUMP ? 1 : 0) - (dive ? 1 : 0), -1, 1);
+    const n = Math.hypot(f, r, up);
+    if (n > 1) { f /= n; r /= n; up /= n; }
+    const s = Math.sin(i.yaw), c = Math.cos(i.yaw), k = 1 - Math.exp(-2.6 * dt), pace = PLAYER.swim * ease(p);
+    p.vx += ((s * f - c * r) * pace - p.vx) * k;
+    p.vz += ((c * f + s * r) * pace - p.vz) * k;
+    // Left to yourself near the surface you float back up to it, so nobody who falls in stays under by accident.
+    const buoy = heft.idle + (heft === FREE ? BUOY.lift * (1 - smoothstep(BUOY.from, BUOY.to, -p.y)) : 0), rise = Math.abs(up) < 0.03 ? buoy : up * (up > 0 ? heft.up : heft.down);
+    p.vy += free * (rise - p.vy) * (p.vy < -PLAYER.swim - 0.5 ? Math.min(1, k * 2) : k) + (1 - free) * ((PLAYER.float - p.y) * 9 - p.vy * 3.6) * dt;
     if (pressed & BTN.JUMP && p.y > PLAYER.float - 0.35) p.vy = 3.6;
   }
   p.x += p.vx * dt;
   p.y += p.vy * dt;
   p.z += p.vz * dt;
+  const { x, y, z } = p;
   for (const r of ROCKS) {
-    const dx = p.x - r.x, dz = p.z - r.z, d = Math.hypot(dx, dz), lim = r.r + 1;
-    if (d < lim && d > 1e-6) { p.x = r.x + (dx / d) * lim; p.z = r.z + (dz / d) * lim; }
+    const dx = p.x - r.x, dz = p.z - r.z, lim = stackWidth(r, p.y);
+    if (Math.abs(dx) >= lim || Math.abs(dz) >= lim) continue;
+    const d = Math.hypot(dx, dz);
+    if (d < lim && d > 1e-6) { const by = Math.min(EASE, lim - d); p.x += (dx / d) * by; p.z += (dz / d) * by; }
   }
-  // Over the shallows the bottom comes up to meet your feet. The server then stands you on it.
-  const bed = groundHeight(p.x, p.z);
-  if (p.y < bed) { p.y = Math.min(bed, p.y + EASE); p.vy = Math.max(0, p.vy); }
+  const isle = islandAt(p.x, p.z);
+  if (isle) alongside(p, isle);
+  offWrecks(p, EASE);
+  // The bottom comes up to meet your feet, and you slide along it. In the shallows the server then stands you on it.
+  const bed = seaBed(p.x, p.z);
+  if (p.y < bed) {
+    const gx = (seaBed(p.x + 0.3, p.z) - seaBed(p.x - 0.3, p.z)) / 0.6, gz = (seaBed(p.x, p.z + 0.3) - seaBed(p.x, p.z - 0.3)) / 0.6;
+    const len = Math.hypot(gx, 1, gz), by = Math.min((bed - p.y) / len, EASE), into = (p.vy - p.vx * gx - p.vz * gz) / len;
+    p.x -= (gx / len) * by; p.y += by / len; p.z -= (gz / len) * by;
+    if (into < 0) { p.vx += (gx / len) * into; p.vy -= into / len; p.vz += (gz / len) * into; }
+  }
+  // Pressed from several sides at once, you are still only eased.
+  const by = Math.hypot(p.x - x, p.y - y, p.z - z);
+  if (by > EASE) { const k = EASE / by; p.x = x + (p.x - x) * k; p.y = y + (p.y - y) * k; p.z = z + (p.z - z) * k; }
+}
+/** Round a pier's posts and under its planks, and off whatever else stands in the shallows. */
+function alongside(p: PlayerState, isle: Island): void {
+  const r = PLAYER.radius;
+  for (const b of isle.boxes) if (p.x > b.x0 - r && p.x < b.x1 + r && p.z > b.z0 - r && p.z < b.z1 + r && p.y < b.bot && p.y > b.bot - BODY.high) {
+    p.y = Math.max(b.bot - BODY.high, p.y - EASE); p.vy = Math.min(0, p.vy);
+  }
+  let spare = off(p, isle.posts, EASE);
+  if (p.y < PIER.top) for (const o of isle.piers.posts) spare = round(p, o.x, o.z, 0.18 + r, spare);
+}
+/** Off anything round and upright. Together they move you no further than `spare`; gives what is left of it. */
+function off(p: PlayerState, posts: Island['posts'], spare: number): number {
+  for (const o of posts) if (p.y <= o.top - PLAYER.step) spare = round(p, o.x, o.z, o.r + PLAYER.radius, spare);
+  return spare;
+}
+function round(p: PlayerState, x: number, z: number, lim: number, spare: number): number {
+  const dx = p.x - x, dz = p.z - z;
+  if (Math.abs(dx) >= lim || Math.abs(dz) >= lim) return spare;
+  const far = Math.hypot(dx, dz);
+  if (far >= lim || far < 1e-6) return spare;
+  const by = Math.min(lim - far, spare), nx = dx / far, nz = dz / far, into = p.vx * nx + p.vz * nz;
+  p.x += nx * by; p.z += nz * by;
+  if (into < 0) { p.vx -= nx * into; p.vz -= nz * into; }
+  return spare - by;
 }
 
 /** Depth at which you start to float, and the shallower one where a swimmer can stand again. */
@@ -366,16 +434,7 @@ function stepLand(p: PlayerState, i: PlayerInput, dt: number): void {
       else if (min === k) { p.z -= by; p.vz = Math.min(0, p.vz); }
       else { p.z += by; p.vz = Math.max(0, p.vz); }
     }
-    for (const o of isle.posts) {
-      if (p.y > o.top - PLAYER.step) continue;
-      const dx = p.x - o.x, dz = p.z - o.z, lim = o.r + r;
-      if (Math.abs(dx) >= lim || Math.abs(dz) >= lim) continue;
-      const far = Math.hypot(dx, dz);
-      if (far >= lim || far < 1e-6) continue;
-      const by = Math.min(lim - far, spare), nx = dx / far, nz = dz / far, into = p.vx * nx + p.vz * nz;
-      p.x += nx * by; p.z += nz * by; spare -= by;
-      if (into < 0) { p.vx -= nx * into; p.vz -= nz * into; }
-    }
+    off(p, isle.posts, spare);
   }
   settle(p, y, landFloor(p.x, p.z, p.y));
 }
@@ -396,6 +455,6 @@ export function stationInReach(d: ShipDef, p: { x: number; y: number; z: number 
 }
 /** Nearest ladder to a point in ship space, if close enough to grab. */
 export function ladderInReach(d: ShipDef, x: number, y: number, z: number): Ladder | undefined {
-  if (y > 2.5) return undefined;
+  if (y > 2.5 || y < -3.5) return undefined;
   return d.ladders.find((l) => Math.hypot(l.x - x, l.z - z) < PLAYER.ladderReach);
 }

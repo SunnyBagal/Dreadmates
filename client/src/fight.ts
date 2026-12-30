@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  GUN, LOOT, MAX_CREW, MORTAR, RAIDER, STATION, ballAt, barrel, clamp, groundHeight, hullHalfWidth, launch, layOf, muzzle, reloadOf, sailEfficiency, shipPose, shipToWorld, smoothstep, sweepShip, traverseOf, windDirection, wrapAngle,
+  GUN, LOOT, BODIES, MORTAR, RAIDER, STATION, ballAt, barrel, clamp, groundHeight, hullHalfWidth, launch, layOf, muzzle, reloadOf, sailEfficiency, shipPose, shipToWorld, smoothstep, sweepShip, traverseOf, windDirection, wrapAngle,
   type PlayerInput, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
@@ -129,8 +129,7 @@ export class Fight {
       let to = 0, up: number = GUN.rest, k = 1 - Math.exp(-dt * 3);
       // Our own barrel lies just where we look.
       if (i === gun) { this.point(ours, c, traverseOf(c, controls.yaw), layOf(c, controls.pitch)); to = this.lie.traverse; up = this.lie.lift; k = 1; }
-      else if (T[S.bstation] === STATION.CANNON + i) { this.point(ours, c, T[S.bctl], T[S.bctl2]); to = this.lie.traverse; up = this.lie.lift; k = 1 - Math.exp(-dt * 24); }
-      else for (let p = 0; p < MAX_CREW; p++) {
+      else for (let p = 0; p < BODIES; p++) {
         const o = S.crew + p * C.size;
         if (p !== net.slot && T[o + C.on] && T[o + C.station] === STATION.CANNON + i) { this.point(ours, c, T[o + C.ctl], T[o + C.ctl2]); to = this.lie.traverse; up = this.lie.lift; k = 1 - Math.exp(-dt * 24); }
       }

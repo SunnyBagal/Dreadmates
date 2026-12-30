@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  EYE, FRAME, ITEM, MAX_CREW, RAIDER, aimAt, canPlank, flyBall, gunOf, holeInReach, loaded, wields,
+  EYE, FRAME, ITEM, BODIES, RAIDER, aimAt, canPlank, flyBall, gunOf, holeInReach, loaded, wields,
   type PlayerState, type Pose, type Sea, type ShipDef, type Timber, type Vec3,
 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
@@ -24,9 +24,9 @@ export class Weapons {
   /** Seconds since our last hit landed, for the crosshair. */
   struck = 9;
   /** Seconds since each crew slot's last blow. */
-  private since = new Float32Array(MAX_CREW).fill(9);
-  private odd = new Uint8Array(MAX_CREW);
-  private seen = new Int16Array(MAX_CREW).fill(-1);
+  private since = new Float32Array(BODIES).fill(9);
+  private odd = new Uint8Array(BODIES);
+  private seen = new Int16Array(BODIES).fill(-1);
   private queue: { type: string; m: any }[] = [];
   private part = -1;
   private a = vec(); private b = vec(); private d = vec(); private e = vec();

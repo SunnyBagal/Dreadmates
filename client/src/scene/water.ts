@@ -5,6 +5,49 @@ import type { Env } from './env.ts';
 export const DEPTHS_GLSL = /* glsl */ `
 vec3 depths(float down) { return mix(uShallow * 0.62, mix(uDeep, uShallow, 0.1) * 0.85, 1.0 - exp(-down * 0.22)); }`;
 
+/**
+ * Looking about under water, where `uUnder` is 1. `murk` is the light that comes from open water in a direction: green
+ * above, blue below, brightest towards the sun. `beams` is sunlight standing in the water in shafts, where the waves let it in.
+ * `drown` lays both over something at a point. Everything a diver sees goes through these, so it all fades into the same sea.
+ * Needs uShallow, uDeep and uNoise to be declared already.
+ */
+export const UNDER_GLSL = /* glsl */ `
+uniform vec3 uSunIn, uGlow; uniform float uEyeDeep, uMurk, uClock, uNight;
+vec3 murk(vec3 v) {
+  float z = max(0.0, uEyeDeep - v.y * 10.0);
+  vec3 c = mix(uShallow * 0.5, uDeep * 0.8, 1.0 - exp(-z * 0.065)) * exp(-z * vec3(0.07, 0.038, 0.026));
+  float s = max(dot(v, uSunIn), 0.0);
+  c += uGlow * vec3(0.42, 0.9, 0.8) * (pow(s, 3.0) * 0.16 + pow(s, 14.0) * 0.28) * exp(-uEyeDeep * 0.055);
+  return c;
+}
+float beams(vec3 v, float far) {
+  float reach = min(far, 28.0), stepped = reach / 8.0, sum = 0.0;
+  float d = stepped * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  vec2 slant = uSunIn.xz / uSunIn.y;
+  for (int i = 0; i < 8; i++) {
+    vec3 p = cameraPosition + v * d;
+    float deep = cameraPosition.y + uEyeDeep - p.y;
+    vec2 at = p.xz + slant * deep;
+    float n = textureLod(uNoise, at * 0.026 + uClock * 0.0024, 3.0).g + textureLod(uNoise, at.yx * 0.045 - uClock * 0.0038, 3.0).a;
+    sum += smoothstep(0.98, 1.26, n) * exp(-max(deep, 0.0) * 0.05 - d * 0.035) * step(0.0, deep) * smoothstep(0.0, 4.0, d);
+    d += stepped;
+  }
+  return sum * stepped * 0.06;
+}
+vec3 drown(vec3 c, vec3 at) {
+  vec3 v = at - cameraPosition;
+  float d = length(v);
+  v /= d;
+  float deep = max(0.0, cameraPosition.y + uEyeDeep - at.y);
+  // Red goes first. Close to your eyes some of it is left, or nothing down there would have any colour.
+  c *= exp(-deep * vec3(0.055, 0.026, 0.018)) * (1.0 - 0.72 * uNight);
+  vec3 k = exp(-d * uMurk * vec3(0.075, 0.05, 0.047));
+  float s = pow(max(dot(v, uSunIn), 0.0), 2.0);
+  return c * k + murk(v) * (1.0 - k) + uGlow * vec3(0.5, 0.95, 0.85) * beams(v, d) * (0.35 + 0.9 * s);
+}`;
+/** What `UNDER_GLSL` reads. */
+export const underUniforms = (env: Env): Record<string, THREE.IUniform> => ({ uSunIn: env.u.uSunIn, uGlow: env.u.uGlow, uEyeDeep: env.u.uEyeDeep, uMurk: env.u.uMurk, uClock: env.u.uTime, uNight: env.u.uDark });
+
 /** Adds the light of nearby lanterns, worked out once for every corner when the mesh was built. No real light is needed. */
 export function lamplit(s: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }, env: Env, light: THREE.IUniform = env.u.uLamplight): void {
   s.uniforms.uLamplight = light;
@@ -18,10 +61,10 @@ export function lamplit(s: { uniforms: Record<string, THREE.IUniform>; vertexSha
  * so hulls, legs, anchors and reefs show near the surface and are lost with depth.
  * `extra` adds more code in the same place, with `vSea` holding the world position.
  */
-export function submerge<T extends THREE.Material>(mat: T, env: Env, extra?: { key: string; color?: string; normal?: string; head?: string; /** Move with the wind by each corner's own `sway`. */ sway?: boolean; /** Lantern light baked in each corner's own `lamp`, shown after dark. `true` is the common lantern colour. */ lamp?: true | THREE.IUniform }): T {
+export function submerge<T extends THREE.Material>(mat: T, env: Env, extra?: { key: string; color?: string; normal?: string; head?: string; /** Move with the wind by each corner's own `sway`. */ sway?: boolean; /** Moves with the swell under water instead, by the same `sway`. */ surge?: boolean; /** Lantern light baked in each corner's own `lamp`, shown after dark. `true` is the common lantern colour. */ lamp?: true | THREE.IUniform }): T {
   mat.onBeforeCompile = (s) => {
     const { uDeep, uShallow, uSeaY, uUnder, uNoise } = env.u;
-    Object.assign(s.uniforms, { uDeep, uShallow, uSeaY, uUnder, uNoise });
+    Object.assign(s.uniforms, { uDeep, uShallow, uSeaY, uUnder, uNoise }, underUniforms(env));
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSea;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvSea = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     if (extra?.sway) {
@@ -31,20 +74,32 @@ export function submerge<T extends THREE.Material>(mat: T, env: Env, extra?: { k
           float gust = sin(uTime * (1.1 + uStorm) + position.x * 0.21 + position.z * 0.17) + 0.4 * sin(uTime * 3.7 + position.x * 1.3 + position.y);
           transformed.xz += uWind * sway * (uStorm * 1.6 + gust * (0.6 + uStorm)); transformed.y -= abs(gust) * sway * 0.25;`);
     }
+    if (extra?.surge) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float sway; uniform float uClock;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        // The swell leans everything one way and back, and a slower wave runs up each stem.
+        float tide = sin(uClock * 0.62 + position.x * 0.05 + position.z * 0.04), curl = sin(uClock * 1.15 + position.y * 0.55 + position.x * 0.9 + position.z * 0.7);
+        transformed.x += sway * (tide * 0.75 + curl * 0.32); transformed.z += sway * (tide * 0.4 + cos(uClock * 0.9 + position.y * 0.5 + position.z) * 0.34); transformed.y -= sway * tide * tide * 0.12;`);
     if (extra?.lamp) lamplit(s, env, extra.lamp === true ? undefined : extra.lamp);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vSea; uniform vec3 uDeep, uShallow; uniform float uSeaY, uUnder; uniform sampler2D uNoise;\n${DEPTHS_GLSL}\n${extra?.head ?? ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vSea; uniform vec3 uDeep, uShallow; uniform float uSeaY, uUnder; uniform sampler2D uNoise;\n${DEPTHS_GLSL}\n${UNDER_GLSL}\n${extra?.head ?? ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${extra?.color ?? ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${extra?.normal ?? ''}`)
       .replace('#include <tonemapping_fragment>', /* glsl */ `
         float down = uSeaY - vSea.y;
-        if (down > 0.0 && uUnder < 0.5) {
+        if (uUnder > 0.5) {
+          // Light the waves have gathered plays over whatever faces up.
+          float net = texture2D(uNoise, vSea.xz * 0.11 + uClock * 0.011).r * texture2D(uNoise, vSea.zx * 0.083 - uClock * 0.009).r;
+          float up = dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+          gl_FragColor.rgb *= 1.0 + (smoothstep(0.18, 0.62, net) * 2.6 - 0.35) * clamp(up * 0.8 + 0.2, 0.0, 1.0) * exp(-max(down, 0.0) * 0.075) * step(0.0, down) * min(1.0, uGlow.g * 1.3);
+          gl_FragColor.rgb = drown(gl_FragColor.rgb, vSea);
+        } else if (down > 0.0) {
           vec3 toEye = normalize(cameraPosition - vSea);
           float path = down / max(toEye.y, 0.3);
           gl_FragColor.rgb = mix(gl_FragColor.rgb, depths(down), 1.0 - exp(-path * 0.075 - down * down * 0.007));
         }
-        #include <tonemapping_fragment>`);
+        #include <tonemapping_fragment>`)
+      .replace('#include <fog_fragment>', 'if (uUnder < 0.5) {\n#include <fog_fragment>\n}');
   };
-  mat.customProgramCacheKey = () => `sea-${extra?.key ?? ''}${extra?.lamp ? '-lamp' : ''}`;
+  mat.customProgramCacheKey = () => `sea-${extra?.key ?? ''}${extra?.lamp ? '-lamp' : ''}${extra?.surge ? '-surge' : ''}`;
   return mat;
 }

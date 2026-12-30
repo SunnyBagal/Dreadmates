@@ -8,17 +8,19 @@ export interface Fault { t: number; what: string; more: string }
 
 /** Plays `minutes` with up to four crew and gives everything that went wrong. */
 export function fuzz(seed: number, minutes: number, level = 1): { faults: Fault[]; seen: Record<string, number> } {
-  const r = rng(seed), room = new TestRoom({ seed, level, foe: undefined }), st = room.room.state, faults: Fault[] = [], seen: Record<string, number> = {};
+  const r = rng(seed), room = new TestRoom({ mates: Number(process.env.MATES ?? 0), seed, level, foe: undefined }), st = room.room.state, faults: Fault[] = [], seen: Record<string, number> = {};
   const real = Math.random; Math.random = r;
   const hands = new Map<string, { i: PlayerInput; left: number }>(), was = new Map<string, { x: number; y: number; z: number; v: number; frame: number; station: number; hp: number; load: number }>(), down = new Map<string, number>(), still = new Map<string, number>();
   let n = 0, chest = '', cheated = false;
   const fault = (what: string, more: unknown = ''): void => { if (faults.length < 40) faults.push({ t: +(n / 60).toFixed(2), what, more: JSON.stringify(more) }); };
   const pick = <T>(a: readonly T[]): T => a[Math.floor(r() * a.length)];
   const join = (): void => { const id = `p${n}-${Math.floor(r() * 1e6)}`; room.join(id); };
+  /** The people aboard. Bo is one of the players too, but he never leaves. */
+  const people = (): string[] => [...st.players.keys()].filter((id: any) => !st.players.get(id).bot) as string[];
   join(); join();
   /** Drop the crew into the middle of something, as the browser tests do. */
   const scene = (): void => {
-    const id = pick([...st.players.keys()] as string[]); if (!id) return;
+    const id = pick(people()); if (!id) return;
     const isle = pick([HOME, TREASURE, TRADER, LAIR]), b = berthOf(isle, room.room.ship.beam), site = digSite(st.site), spots = [[site.x + 1, site.z], [TRADER.x + 17.5, TRADER.z], [LAIR.x + 10, LAIR.z], [isle.x + isle.side * 25, isle.z]];
     room.cheat(id, pick<object>([
       { at: [b.x, b.z, 0], anchor: 1, speed: 0 }, { at: [0, 0, 0], anchor: 0, sail: 1 }, { land: pick(spots) }, { land: pick(spots) }, { land: pick(spots) }, { foe: { far: 45, bearing: 1.5, heading: 0 } }, { flood: r() * 1.2 }, { breach: 3 },
@@ -27,8 +29,8 @@ export function fuzz(seed: number, minutes: number, level = 1): { faults: Fault[
   };
   for (; n < minutes * 3600 && faults.length < 40; n++) {
     cheated = r() < 1 / 400; if (cheated) scene();
-    if (r() < 1 / 2400 && st.players.size < 4) join();
-    if (r() < 1 / 3600 && st.players.size > 1) { const id = pick([...st.players.keys()] as string[]), load = st.players.get(id).load; room.leave(id); if (load && !isBucket(load) && !st.loot.some((a: any) => a.kind === load && !a.by)) fault('loot lost when someone left', load); was.delete(id); hands.delete(id); down.delete(id); }
+    if (r() < 1 / 2400 && people().length < 4) join();
+    if (r() < 1 / 3600 && people().length > 1) { const id = pick(people()), load = st.players.get(id).load; room.leave(id); if (load && !isBucket(load) && !st.loot.some((a: any) => a.kind === load && !a.by)) fault('loot lost when someone left', load); was.delete(id); hands.delete(id); down.delete(id); }
     const go: Record<string, PlayerInput> = {};
     for (const id of st.players.keys() as Iterable<string>) {
       let h = hands.get(id);

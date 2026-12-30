@@ -1,7 +1,7 @@
 import {
   PIT, fetchable, haulage, toilOf,
   CARGO, DRIFT, PLANKS, TIMBER, roomForPlanks,
-  BASKETS, BTN, FOOD, FRAME, HP, LOOT, LOOT_SLOTS, MAX_CREW, STATION, TOIL, WADE, atTrader, bucketFree, canHold, digSite, floorAt, groundHeight, handy, hullHalfWidth, inHaven, inRock, landFloor, offer, setDown, shipToWorld, siteCount,
+  BASKETS, BTN, FOOD, FRAME, HP, LOOT, seaBed, LOOT_SLOTS, BODIES, STATION, TOIL, WADE, atTrader, bucketFree, canHold, digSite, floorAt, groundHeight, handy, hullHalfWidth, inHaven, inRock, landFloor, offer, setDown, shipToWorld, siteCount,
   type Handy, type Pose, type Sea, type ShipDef, type ShipState, type Vec3,
 } from '@dreadmates/shared';
 import { LootSchema, type PlayerSchema, type VoyageState } from './schema.ts';
@@ -28,10 +28,10 @@ export class Haul {
   private random: () => number;
   /** Per slot: seconds until fruit is back, or until flotsam sinks. */
   private timer = new Float32Array(LOOT_SLOTS);
-  private bite = new Float32Array(MAX_CREW);
+  private bite = new Float32Array(BODIES);
   private find = FIND * 0.6;
   /** Who has not let go of F since they began to dig. */
-  private digging: boolean[] = Array(MAX_CREW).fill(false);
+  private digging: boolean[] = Array(BODIES).fill(false);
   /** Slots being worked at this step, as bits. */
   private worked = 0;
   /** Has the chest been aboard on this voyage yet? The first time it leaves harbour, raiders hear of it. */
@@ -42,7 +42,7 @@ export class Haul {
   constructor(st: VoyageState, def: ShipDef, send: (type: string, m: unknown) => void, random: () => number = Math.random) {
     this.st = st; this.def = def; this.send = send; this.random = random;
     for (let i = 0; i < LOOT_SLOTS; i++) { const a = new LootSchema(); a.kind = a.frame = a.x = a.y = a.z = a.yaw = a.by = a.work = 0; a.deep = false; st.loot.push(a); }
-    for (let i = 0; i < MAX_CREW; i++) st.busy.push(BUSY.NONE);
+    for (let i = 0; i < BODIES; i++) st.busy.push(BUSY.NONE);
     st.gold = 0; st.voyage = 0; st.food = FOOD.start;
     this.fitOut();
     PLOTS.forEach((_, i) => this.grow(i));
@@ -99,6 +99,15 @@ export class Haul {
     this.timer[slot] = AFLOAT;
   }
 
+  /** Lay something heavy on the sea bed, for a diver to find. It waits for ever. Gives the slot, or -1 if there is none. */
+  sink(kind: number, x: number, z: number, yaw: number): number {
+    const slot = this.free();
+    if (slot < 0) return -1;
+    this.lay(this.st.loot[slot], kind, FRAME.WATER, x, seaBed(x, z), z, yaw);
+    this.st.loot[slot].deep = true;
+    this.timer[slot] = Infinity;
+    return slot;
+  }
   /** Set something down ashore, in any free slot. Gives the slot, or -1 if there is none. It stays until someone takes it. */
   lodge(kind: number, x: number, z: number, yaw: number): number {
     for (let i = FLOTSAM; i < LOOT_SLOTS; i++) if (!this.st.loot[i].kind) { this.lay(this.st.loot[i], kind, FRAME.LAND, x, landFloor(x, z, 9, 9), z, yaw); return i; }
@@ -120,7 +129,7 @@ export class Haul {
 
   private bail = { flood: 0, free: true, thrown: false };
   /** When each slot last threw a bucketful. */
-  readonly threw = new Float64Array(MAX_CREW).fill(-9);
+  readonly threw = new Float64Array(BODIES).fill(-9);
   handyFor(p: PlayerSchema, pose: Pose, sea: Sea): Handy {
     this.bail.thrown = this.st.t - this.threw[p.slot] < 0.6;
     this.bail.flood = this.st.ship.flood; this.bail.free = bucketFree(this.st.players.values());
@@ -184,7 +193,7 @@ export class Haul {
   private into(a: LootSchema, x: number, z: number, y: number, yaw: number): void {
     const f = landFloor(x, z, y);
     if (f > WADE.float) return this.lay(a, a.kind, FRAME.LAND, x, f, z, yaw);
-    this.lay(a, a.kind, FRAME.WATER, x, 0, z, yaw);
+    this.lay(a, a.kind, FRAME.WATER, x, sinks(a.kind) ? seaBed(x, z) : 0, z, yaw);
     if (sinks(a.kind)) { a.deep = true; this.send('news', a.kind === LOOT.CHEST ? 'chest-sunk' : a.kind === LOOT.HOARD ? 'hoard-sunk' : 'coffer-sunk'); }
     this.timer[this.st.loot.indexOf(a)] = a.deep ? SUNK : AFLOAT;
   }
