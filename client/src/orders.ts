@@ -51,6 +51,7 @@ export class Orders {
     addEventListener('keyup', (e) => { if (e.code === 'KeyG') this.close(true); });
     addEventListener('blur', () => this.close(false));
   }
+  get shown(): boolean { return this.open; }
   join(net: Net): void { this.net = net; }
   /** News of something said. It is shown when the picture reaches its moment. */
   hear(m: { t: number; slot: number; text: string }): void { this.queue.push(m); }
@@ -74,7 +75,7 @@ export class Orders {
     this.open = true; this.x = this.y = 0; this.at = -1;
     this.name.textContent = this.who < 0 ? 'All mates' : n.nameOf(this.who) || 'Mate';
     this.mark();
-    this.box.hidden = false;
+    this.box.hidden = false; this.box.parentElement!.classList.add('ordering');
     this.controls.lean = (dx, dy) => this.lean(dx, dy);
     this.controls.pick = (k) => this.pick(k);
   }
@@ -97,7 +98,7 @@ export class Orders {
   }
   private close(give: boolean): void {
     if (!this.open) return;
-    this.open = false; this.box.hidden = true;
+    this.open = false; this.box.hidden = true; this.box.parentElement!.classList.remove('ordering');
     this.controls.lean = undefined; this.controls.pick = undefined;
     if (give && this.at >= 0) this.net?.tell(ORDERS[this.at].id, this.who);
   }

@@ -297,6 +297,7 @@ function drawNames(dt: number): void {
     names.put(i, p && !(i === n.slot && (first || close) && !fixedCamera) ? p.name : '', n.voyage.captain === i + 1, f.x, f.y + (down ? 0.9 : 2.12), f.z);
   }
   names.update(camera.position, def, pose, dt);
+  names.mesh.visible = !orders.shown;
 }
 
 /** Too far off to be seen through the haze or the dark. */

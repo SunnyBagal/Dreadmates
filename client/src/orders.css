@@ -1,6 +1,7 @@
 /* Orders to the mates: the wheel under G, and what they say back. */
-#orders { position: absolute; left: 50%; top: 50%; width: 460px; height: 460px; margin: -230px; border-radius: 50%; background: radial-gradient(circle, #1c100ae0 0 27%, #1c100a99 28% 56%, #1c100a00 71%); text-shadow: var(--edged); }
+#orders { position: absolute; left: 50%; top: 50%; width: 460px; height: 460px; margin: -230px; border-radius: 50%; background: radial-gradient(circle, #1c100ae8 0 27%, #1c100ac0 28% 58%, #1c100a00 71%); text-shadow: var(--edged); }
 #orders[hidden] { display: none; }
+#hud.ordering #prompt { visibility: hidden; }
 #orders > span { position: absolute; left: 50%; top: 50%; width: 112px; margin: -48px -56px; text-align: center; font-size: 17px; line-height: 1.05; opacity: .82; }
 #orders > span .ico { --s: 52px; display: block; margin: 0 auto 3px; }
 #orders > span kbd { position: absolute; left: 14px; top: -4px; }
