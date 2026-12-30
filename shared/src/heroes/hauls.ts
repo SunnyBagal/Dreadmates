@@ -7,7 +7,7 @@ export const LINES = { reach: 75, haul: 17, gap: 0.7, cut: 1.8, tow: 3, at: [-3,
 /** The chain: how far, how far over she lies in radians, water it lets in each second, and seconds of one man's hacking. A monster tears loose by itself, and `tear` is what that costs it. */
 export const DEVIL = { reach: 90, list: 0.3, water: 0.027, hack: 9, tear: 40 } as const;
 /** Nix out of the water on to a deck: how near, what it does, how hard. And what the current does for a ship: how near she must be to it, how much faster than her best, how quickly, and with a bulwark up. */
-export const SPLASH = { reach: 3.4, harm: 22, shove: 9 } as const;
+export const SPLASH = { reach: 3.4, harm: 22, shove: 9, /** Out of a spout there is more sea in it: how near then, and seconds that men lie flat. */ wider: 4.6, flat: 1.6 } as const;
 export const RACE = { wide: 5, best: 1.35, surf: 1.65, gather: 1.6, shove: 3.5, ram: 7, holes: 0.6 } as const;
 /** The bulwark: balls it takes, how high it stands over the deck; and the one ashore, in front of you: how far, how wide, and how many blows. */
 export const OAK = { balls: 7, high: 2.3, ahead: 2, half: 2.4, blows: 2, fall: 40, flat: 3 } as const;

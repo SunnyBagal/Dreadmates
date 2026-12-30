@@ -86,7 +86,7 @@ Everyone can still steer, shoot, fight, repair and dive.
 #### Nix, the Diver
 *Went down with a ship once. Came back up with a better one.*
 - **Passive, Salt Lungs:** double breath, and hears treasure ringing underwater.
-- **Slipstream:** a burst of swimming that leaves a current friends can ride, even carrying chests.
+- **Slipstream:** a burst of swimming that leaves a current friends can ride, even carrying chests. Press again and the sea throws Nix up on to a deck, and friends who swim into the spout after them.
 - **Limpet:** stick a charge under an enemy hull. It ticks loudly and can be pulled off.
 - **Ultimate, Chain the Devil:** chains an enemy keel to the seabed and stops the ship dead. *Answer: dive and cut the chain.*
 
@@ -107,7 +107,7 @@ Everyone can still steer, shoot, fight, repair and dive.
 #### Silk, the Trickster
 *Attended their own funeral. Stole the flowers.*
 - **Passive, Poker Face:** your ship's disguise survives closer inspection.
-- **Straw Man:** a dummy that appears to steer, aim or stand guard.
+- **Spitting Image** (was Straw Man): two exact doubles, of whoever Silk points at or of Silk. Any one hit bursts one in a cloud of soot.
 - **Booby Chest:** a fake treasure chest. Whoever opens it is covered in dye and marked for everyone.
 - **Ultimate, Dead Men's Fleet:** false ships with lanterns and sails surround yours. *Answer: only the real ship leaves a full wake.*
 

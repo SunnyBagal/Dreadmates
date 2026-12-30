@@ -1,5 +1,5 @@
 import {
-  BODIES, CHARGE, EYE, FRAME, HERO, PAIRS, STATION, TAP, WORKS, aimAt, sees, shipToWorld, spend, worldY,
+  BODIES, CHARGE, EYE, FRAME, HERO, PAIRS, STATION, TAP, WORKS, aimAt, sees, shipToWorld, spend, worldToShip, worldY,
   type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
 import { Gale } from './heroes/gale.ts';
@@ -45,11 +45,13 @@ export class Ables {
       ...world, put: this.put, clear: this.clear, work: this.work, boon: this.boon, has: (s, bit) => (st.boons[s] & bit) !== 0, who: this.who, where: this.where, sight: this.sight,
       aim: this.aim, near: this.near, pair: this.pair, charge: (s, n) => this.ults.charge(s, n), harm: (s, n) => this.ults.charge(s, n / CHARGE.harm), thump: this.thump, end: (s, kept) => this.ults.end(s, kept),
     };
-    this.tully = new Tully(this.kit);
-    this.parts = { [HERO.ROOK]: new Rook(this.kit), [HERO.EMBER]: new Ember(this.kit), [HERO.NIX]: new Nix(this.kit), [HERO.TULLY]: this.tully, [HERO.SILK]: new Silk(this.kit), [HERO.JUNO]: new Juno(this.kit), [HERO.GALE]: new Gale(this.kit), [HERO.SAFFRON]: new Saffron(this.kit) };
+    this.tully = new Tully(this.kit); this.nix = new Nix(this.kit);
+    this.parts = { [HERO.ROOK]: new Rook(this.kit), [HERO.EMBER]: new Ember(this.kit), [HERO.NIX]: this.nix, [HERO.TULLY]: this.tully, [HERO.SILK]: new Silk(this.kit), [HERO.JUNO]: new Juno(this.kit), [HERO.GALE]: new Gale(this.kit), [HERO.SAFFRON]: new Saffron(this.kit) };
   }
 
-  private tully: Tully;
+  private tully: Tully; private nix: Nix;
+  /** Has a spout thrown them, and are they still in the air? */
+  flung(slot: number): boolean { return this.nix.flung(slot); }
   /** What of a blow is left for them to bear. */
   soften(p: PlayerSchema, by: number): number { return this.tully.soften(p, by); }
 
@@ -122,6 +124,8 @@ export class Ables {
   }
 
   private thump: Kit['thump'] = (at, reach, harm, out) => {
+    const { battle } = this.world;
+    for (const frame of new Set(battle.ruses.dolls.map((d) => d.frame))) { const h = this.world.hull(frame); battle.ruses.jolt(frame, h ? worldToShip(h.pose, at.x, at.y, at.z, this.feet) : at, reach); }
     for (const p of this.world.st.players.values()) {
       const o = this.where(p, this.feet), dx = o.x - at.x, dz = o.z - at.z, d = Math.hypot(dx, o.y + 0.9 - at.y, dz);
       if (d > reach || this.world.st.hp[p.slot] <= 0) continue;

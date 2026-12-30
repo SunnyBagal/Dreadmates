@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { BTN, FRAME, GRAPPLE, HERO, HOOK, LOAD, LOOT, MOVES, STATION, STREAM, TAP, aimHook, charges, hookFlight, noCatch, shipToWorld, stepPlayer, type PlayerInput } from '@dreadmates/shared';
+import { BTN, FLOW, FRAME, GRAPPLE, HERO, HOOK, LOAD, LOOT, MOVES, PLAYER, RAIDER, SPOUT, STATION, STREAM, TAP, aimHook, charges, hookFlight, noCatch, shipToWorld, stepPlayer, type PlayerInput } from '@dreadmates/shared';
+import { LEFT, sea } from './play.ts';
 import { TestRoom, idle } from './room.ts';
 
 const { ROOK, NIX } = HERO, Q = BTN.ABILITY;
@@ -159,5 +160,44 @@ describe('slipstream', () => {
     r.step({ a: idle({ buttons: Q, mz: 1 }), b: idle({ mz: 1, yaw: Math.PI }) });
     r.run(3.2, { a: idle({ mz: 1 }), b: idle({ mz: 1, yaw: Math.PI }) });
     expect(b.z).toBeLessThan(70);
+  });
+});
+
+describe('the spout', () => {
+  /** Nix in the water, racing at her side from `off` metres away, who presses again after half a second. */
+  const race = (off: number, friend = false) => {
+    const w = sea([NIX, ROOK], 40), side = w.f.x - RAIDER.beam - off, b = w.ps[1]; w.r.cheat('a', { water: [side - 6, PLAYER.float, 0] });
+    if (friend) w.r.cheat('b', { water: [side - 9, PLAYER.float, 0] });
+    const h = (buttons = 0) => ({ a: idle({ yaw: LEFT, aimYaw: LEFT, mz: 1, buttons }), b: idle({ yaw: LEFT, aimYaw: LEFT, mz: 1 }) });
+    w.r.step(h(Q)); w.r.run(0.6, h()); w.r.step(h(Q));
+    return { w, b, h };
+  };
+  test('throws Nix from beside her on to her deck, and lays out whoever stands there', () => {
+    for (const off of [1, 4, 7]) {
+      const { w, h } = race(off); expect(w.told('spout')).toHaveLength(1);
+      const m = w.crew.fencers.men[1].p; let high = 0, down = false;
+      for (let i = 0; i < 120 && !down; i++) { Object.assign(w.crew.fencers.men[1].p, { x: w.p.frame === FRAME.FOE ? w.p.x + 1 : m.x, z: 0 }); w.r.step(h()); high = Math.max(high, w.p.y); down = w.p.frame === FRAME.FOE && w.p.grounded; }
+      expect(down).toBe(true); expect(high).toBeGreaterThan(3); w.r.step();
+      expect(w.told('splash')).toMatchObject([{ spout: true }]); expect(w.crew.health(1)).toBeLessThan(1);
+    }
+  });
+  test('goes on standing for a friend, who lands on her deck as well, and is gone after its time', () => {
+    const { w, b, h } = race(4, true); expect(w.st.flows.filter((f: any) => f.on === FLOW.SPOUT)).toHaveLength(1);
+    let up = false; for (let i = 0; i < 60 * 5 && !(b.frame === FRAME.FOE && b.grounded); i++) { w.r.step({ b: h().b }); up ||= w.r.room.ables.flung(b.slot); }
+    expect([up, b.frame]).toEqual([true, FRAME.FOE]);
+    w.r.run(SPOUT.lasts); expect(w.st.flows.some((f: any) => f.on === FLOW.SPOUT)).toBe(false); expect(w.r.room.ables.flung(b.slot)).toBe(false);
+  });
+  test('is one to a burst, and nothing without one', () => {
+    const { r, p } = atSea(NIX), told = () => r.sent.filter((m) => m.type === 'able' && m.m.k === 'spout').length; r.cheat('a', { water: [60, PLAYER.float, 60] }); r.run(0.3);
+    r.step({ a: idle({ buttons: Q, mz: 1 }) }); r.run(0.6, { a: idle({ mz: 1 }) }); r.step({ a: idle({ buttons: Q, mz: 1 }) }); expect(told()).toBe(1);
+    // Down in the sea again with some of the burst left, and long after it.
+    for (let i = 0; i < 240; i++) r.step({ a: idle({ mz: 1, buttons: i % 40 === 39 ? Q : 0 }) });
+    expect(told()).toBe(1); expect(p.frame).toBe(FRAME.WATER); expect(p.knack).toBe(0);
+  });
+  test('a hand that presses and the server agree to the last centimetre', () => {
+    const { r, p } = atSea(NIX); r.cheat('a', { water: [60, PLAYER.float, 60] }); r.run(0.3);
+    const mine = Object.fromEntries(Object.keys(p.toJSON()).map((k) => [k, p[k]])) as any;
+    for (let i = 0; i < 160; i++) { const a = idle({ mz: 1, yaw: 0.4, buttons: i === 0 || i === 40 ? Q : 0 }); r.step({ a }); stepPlayer(r.room.ship, mine, a, 1 / 60); }
+    expect(p.hook).toBe(1); expect(Math.hypot(mine.x - p.x, mine.y - p.y, mine.z - p.z)).toBeLessThan(0.02);
   });
 });

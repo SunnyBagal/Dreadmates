@@ -41,17 +41,17 @@ describe('pairs', () => {
   test('Smoked out: soot on the wind blinds her gunners', () => {
     const w = sea([HERO.SILK, HERO.GALE], 24);
     w.r.step({ a: idle({ buttons: Q }), b: idle({ buttons: Q, yaw: LEFT, aimYaw: LEFT }) }); w.r.run(0.2);
-    const [doll] = w.r.room.battle.ruses.dolls; doll.hit(); doll.hit(); w.r.step();
+    const [doll] = w.r.room.battle.ruses.dolls; doll.hit(); w.r.step();
     expect(w.pairs()).toEqual(['smoked']);
   });
   test('Smoked out: a wind that gets up while the soot still hangs is in time, once, and later is too late', () => {
     for (const [wait, said] of [[2, ['smoked']], [5, []]] as const) {
       const w = sea([HERO.SILK, HERO.GALE], 24); w.r.step({ a: idle({ buttons: Q }) }); w.r.run(0.2);
-      const [doll] = w.r.room.battle.ruses.dolls; doll.hit(); doll.hit(); w.r.run(wait); expect(w.pairs()).toEqual([]);
+      const [doll] = w.r.room.battle.ruses.dolls; doll.hit(); w.r.run(wait); expect(w.pairs()).toEqual([]);
       w.r.step({ b: idle({ buttons: Q, yaw: LEFT, aimYaw: LEFT }) }); w.r.run(1); expect(w.pairs()).toEqual(said);
     }
   });
-  test('Picked clean: while they gape at the straw man Figs goes through two pockets', () => {
+  test("Picked clean: while they gape at Silk's double Figs goes through two pockets", () => {
     const w = sea([HERO.JUNO, HERO.SILK], 20), at = V(); w.r.cheat('a', { place: [1, 1.5, 0] }); w.r.step({ b: idle({ buttons: Q }) });
     w.crew.stands(1, at); w.r.step({ a: idle({ buttons: Q, ...look(w, w.p, at.x, at.y + 0.9, at.z) }) }); w.r.run(3);
     expect(w.pairs()).toEqual(['picked']);

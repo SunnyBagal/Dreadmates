@@ -138,11 +138,14 @@ export const PICTURES: Readonly<Record<number, { q: Scene; ult: Scene }>> = {
   [HERO.NIX]: {
     q: (g, u) => {
       deck(g, 34, 84, 122); sea(g, u, 48);
-      const k = go(u, 0.05, 0.5), j = at(u, 0.5, 0.68), x = u < 0.5 ? mix(-8, 74, k) : mix(74, 97, j), y = u < 0.5 ? 58 : mix(56, 34, j) - hop(j) * 14;
-      thin(g, 1 - at(u, 0.75, 0.98), () => { g.lineCap = 'round'; for (let i = 0; i < 3; i++) { g.lineWidth = 1.6; g.strokeStyle = '#d8efe9'; g.beginPath(); for (let q = -6; q < Math.min(x, 74) - 6; q += 4) g.lineTo(q, 55 + i * 4 + Math.sin(q * 0.18 - u * 34 + i) * 1.5); g.stroke(); } });
-      felled(g, 104, 34, go(u, 0.66, 0.8), 13);
-      man(g, x, u < 0.5 ? 62 : y, '#d8742c', { hat: false, lean: u < 0.5 ? 1.35 : (1 - j) * 1.1, arm: u < 0.68 ? 2.9 : 0.6, step: u * 5 });
-      puff(g, 76, 48, at(u, 0.48, 0.68), '#e8f2ee', 11);
+      // Along through the water, then up on a spout and down on her deck.
+      const k = go(u, 0.03, 0.4), j = at(u, 0.42, 0.66), swims = u < 0.42, x = swims ? mix(-8, 68, k) : mix(68, 100, j), y = swims ? 60 : mix(52, 34, j) - hop(j) * 24;
+      thin(g, 1 - at(u, 0.6, 0.85), () => { g.lineCap = 'round'; for (let i = 0; i < 3; i++) { g.lineWidth = 1.6; g.strokeStyle = '#d8efe9'; g.beginPath(); for (let q = -6; q < Math.min(x, 66) - 6; q += 4) g.lineTo(q, 55 + i * 4 + Math.sin(q * 0.18 - u * 34 + i) * 1.5); g.stroke(); } });
+      const up = go(u, 0.4, 0.5) * (1 - go(u, 0.84, 1)) * 30;
+      if (up > 1) { area(g, '#e8f2ee', 61, 50, 65, 50 - up, 71, 50 - up + Math.sin(u * 60) * 2, 75, 50); for (let i = -1; i < 2; i++) line(g, 1.1, SEA, 68 + i * 3.4, 49, 68 + i * 2, 53 - up); puff(g, 68, 49 - up, at(u, 0.42, 0.72), '#e8f2ee', 9); }
+      felled(g, 111, 34, go(u, 0.66, 0.8), 13);
+      man(g, x, y, '#d8742c', { hat: false, lean: swims ? 1.35 : (1 - j) * 0.5, arm: u < 0.66 ? 2.9 : 0.6, step: u * 5 });
+      puff(g, 101, 33, at(u, 0.65, 0.85), '#e8f2ee', 12);
     },
     ult: (g, u) => {
       const up = go(u, 0.12, 0.42), down = go(u, 0.42, 0.62) * (1 + Math.sin(u * 30) * 0.05);
@@ -187,12 +190,16 @@ export const PICTURES: Readonly<Record<number, { q: Scene; ult: Scene }>> = {
   [HERO.SILK]: {
     q: (g, u) => {
       deck(g, 56);
-      const slip = go(u, 0.14, 0.5), hit = u > 0.72;
-      if (u > 0.12 && !hit) put(g, 58, 56, Math.sin(u * 50) * 0.04, 1, () => { line(g, 2.2, WOOD, 0, 0, 0, -13); area(g, BRASS, -4, -15, 4, -15, 5, -5, -5, -5); line(g, 2, WOOD, -8, -12, 8, -12); dot(g, 0, -18, 3.6, '#e2c36a', true); g.fillStyle = INK; g.beginPath(); g.ellipse(0, -20.5, 6, 1.6, 0, 0, TAU); g.fill(); for (let i = -1; i < 2; i++) line(g, 0.9, BRASS, i * 3, -5, i * 4, -1); });
-      thin(g, u < 0.14 ? 1 : 0.42, () => man(g, mix(58, 14, slip), 56, '#6b3f78', { left: u > 0.14, step: slip * 2, arm: 0.8 }));
-      man(g, 104, 56, THEIRS, { left: true, arm: 1.5, gun: true });
-      for (let i = 0; i < 2; i++) { const s = 0.42 + i * 0.2, k = at(u, s, s + 0.1); if (k > 0 && k < 1) dot(g, mix(88, 60, k), 43, 1.6, INK); puff(g, 88, 42, at(u, s, s + 0.12), '#8a7a68', 5); }
-      puff(g, 60, 44, at(u, 0.71, 1), '#2a2422', 24); puff(g, 72, 42, at(u, 0.74, 1), '#2a2422', 20);
+      const slip = go(u, 0.3, 0.6), coat = '#6b3f78', rook = '#a52e2b';
+      // Rook is real. Silk leaves another Rook, then another Silk, and is gone from both.
+      man(g, 14, 56, rook, { arm: 0.5 });
+      if (u > 0.1 && u < 0.72) man(g, 60, 56, rook, { arm: 0.5 });
+      if (u > 0.3) man(g, 38, 56, coat, { arm: 0.8 });
+      puff(g, 60, 48, at(u, 0.08, 0.26), '#d9d2c4', 9); puff(g, 38, 48, at(u, 0.28, 0.44), '#d9d2c4', 9);
+      thin(g, u < 0.3 ? 1 : 0.35 * (1 - at(u, 0.6, 0.75)), () => man(g, mix(38, 84, slip), 56, coat, { step: slip * 2, arm: 0.8 }));
+      man(g, 108, 56, THEIRS, { left: true, arm: 1.5, gun: true });
+      const k = at(u, 0.64, 0.72); if (k > 0 && k < 1) dot(g, mix(92, 62, k), 43, 1.6, INK); puff(g, 92, 42, at(u, 0.64, 0.78), '#8a7a68', 5);
+      puff(g, 60, 46, at(u, 0.71, 1), '#2a2422', 20); puff(g, 68, 43, at(u, 0.74, 1), '#2a2422', 15);
     },
     ult: (g, u) => {
       const show = go(u, 0.08, 0.3), burst = at(u, 0.66, 0.86), k = at(u, 0.5, 0.66), off = u < 0.66 ? show : 0;

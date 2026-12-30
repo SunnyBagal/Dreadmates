@@ -96,7 +96,7 @@ export class Juno implements HeroPart {
     const felt = m.list.feel?.(m.id, VERB.BLIND, 1, rob ? seconds : HOLDS, o.by, at) ?? 0;
     kit.tell('able', { t: kit.st.t, hero: HERO.JUNO, k: rob ? 'rob' : 'blind', slot: o.by, x: at.x, y: at.y, z: at.z, felt });
     if (rob) {
-      // Everyone is watching the straw man, so he has time for a second pocket.
+      // Everyone is watching Silk's double, so he has time for a second pocket.
       const silk = kit.work(WORK.STRAW);
       if (silk) { let twice = false; m.list.each?.((id) => { if (!twice && id !== m.id) { twice = true; m.list.feel?.(id, VERB.BLIND, 1, seconds, o.by, at); } }); if (twice) kit.pair('picked', silk.slot, o.by, at); }
       return this.home(o);

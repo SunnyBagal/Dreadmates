@@ -448,6 +448,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   /** A ball has come aboard. Anyone close to it is hurt and thrown. */
   private blast(at: Vec3): void {
     this.powder.jolt(shipToWorld(this.pose, at.x, at.y, at.z, this.w), 1.9);
+    this.battle.ruses.jolt(FRAME.SHIP, at, HP.radius);
     for (const p of this.state.players.values()) {
       if (p.frame !== FRAME.SHIP) continue;
       const dx = p.x - at.x, dz = p.z - at.z, far = Math.hypot(dx, p.y + 0.9 - at.y, dz);
@@ -692,7 +693,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       return;
     }
     this.loose[p.slot] -= dt;
-    if (this.breach(p) || (!(p.vy > 1 && bursting(p) && p.y > -0.6) && this.grab(p))) return;
+    if (this.breach(p) || (!(p.vy > 1 && (this.ables.flung(p.slot) || (bursting(p) && p.y > -0.6))) && this.grab(p))) return;
     if (p.frame === FRAME.LAND) {
       if (p.y < -0.9 && landFloor(p.x, p.z, p.y) < WADE.float) { p.frame = FRAME.WATER; p.y = waterY(p.y, this.sea.height(p.x, p.z)); p.grounded = false; return; }
       if (this.sim.flood >= 1 || p.vy > 0 || p.grounded) return;
@@ -706,11 +707,11 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (groundHeight(p.x, p.z) > WADE.stand) { p.frame = FRAME.LAND; p.y = worldY(p.y, this.sea.height(p.x, p.z)); return; }
     // Nobody is swum through by a hull, ours or hers. A foundering one lets them be.
     const level = this.sea.height(p.x, p.z);
-    for (const h of this.decks) if (this.afloat(h) && !(bursting(p) && p.y > h.def.deck - 0.5)) shove(h.def, h.pose, h.sim.speed, p, level);
+    for (const h of this.decks) if (this.afloat(h) && !((bursting(p) || this.ables.flung(p.slot)) && p.y > h.def.deck - 0.5)) shove(h.def, h.pose, h.sim.speed, p, level);
   }
-  /** Nix comes out of the sea so fast that the rail is no matter, and lands on whichever deck is there. */
+  /** Nix, or whoever Nix's spout has thrown, comes out of the sea so fast that the rail is no matter, and lands on whichever deck is there. */
   private breach(p: PlayerSchema): boolean {
-    if (p.frame !== FRAME.WATER || !bursting(p) || p.y < -0.2 || this.state.hp[p.slot] <= 0) return false;
+    if (p.frame !== FRAME.WATER || !(bursting(p) || this.ables.flung(p.slot)) || p.y < -0.2 || this.state.hp[p.slot] <= 0) return false;
     for (const h of this.decks) if (this.afloat(h) && alight(p, h, this.toShip(p, h.pose))) return true;
     return false;
   }

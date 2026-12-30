@@ -1,5 +1,5 @@
 import {
-  DEVIL, FRAME, HERO, RACE, RAIDER, SPLASH, STREAM, VERB, WORK, onDeck, onFoe, onShip, ride, worldToShip,
+  DEVIL, FLOW, FRAME, HERO, RACE, RAIDER, SPLASH, SPOUT, STREAM, VERB, WORK, onFoe, onShip, ride, worldToShip,
   type Vec3,
 } from '@dreadmates/shared';
 import { chore, type Chore } from '../chores.ts';
@@ -17,6 +17,8 @@ export class Nix implements HeroPart {
   private trail = new Map<number, Vec3>();
   /** Who is in the air over a deck, on the way down. */
   private leaping = new Set<number>();
+  /** Who has gone up in a spout, and is not down yet. */
+  readonly thrown = new Set<number>();
   private chain: { f?: Foe; beast?: { list: Targets; id: number; at: Vec3; left: number; felt: boolean }; job?: Chore; slot: number } | undefined;
   private rammed = 0;
   private w: Vec3 = { x: 0, y: 0, z: 0 };
@@ -28,6 +30,7 @@ export class Nix implements HeroPart {
   step(dt: number): void {
     const { st } = this.kit, f = st.flows;
     let any = false;
+    for (const p of st.players.values()) if (this.thrown.has(p.slot) && (p.frame === FRAME.WATER ? p.vy <= 0 && p.y < -0.6 : p.grounded && p.hero !== HERO.NIX)) this.thrown.delete(p.slot);
     for (let i = 0; i < f.length; i++) if (f[i].on) { if ((this.life[i] -= dt) <= 0) f[i].on = 0; else any = true; }
     for (const p of st.players.values()) {
       if (p.hero !== HERO.NIX) continue;
@@ -38,25 +41,38 @@ export class Nix implements HeroPart {
       const dx = p.x - last.x, dy = p.y - last.y, dz = p.z - last.z, far = Math.hypot(dx, dy, dz);
       if (far < STREAM.link) continue;
       const n = this.next++ % f.length, a = f[n];
-      a.x = last.x; a.y = last.y; a.z = last.z; a.dx = dx / far; a.dy = dy / far; a.dz = dz / far; a.on = 1; this.life[n] = STREAM.lasts; this.whose[n] = p.slot;
+      a.x = last.x; a.y = last.y; a.z = last.z; a.dx = dx / far; a.dy = dy / far; a.dz = dz / far; a.on = FLOW.RUNS; this.life[n] = STREAM.lasts; this.whose[n] = p.slot;
       last.x = p.x; last.y = p.y; last.z = p.z;
     }
     if (this.chain) this.drag(this.chain, dt);
     this.rammed -= dt;
     if (!any) return;
     this.race(dt);
-    for (const p of st.players.values()) ride(f, p, dt);
+    // Only a spout sends anybody up so fast.
+    for (const p of st.players.values()) if (ride(f, p, dt) && p.vy === SPOUT.up) this.thrown.add(p.slot);
     for (const a of st.loot) {
       if (!a.kind || a.by || a.deep || a.frame !== FRAME.WATER) continue;
-      for (let i = 0; i < f.length; i++) { const o = f[i]; if (o.on && o.y > -3.5 && (o.x - a.x) ** 2 + (o.z - a.z) ** 2 < STREAM.wide * STREAM.wide) { a.x += o.dx * STREAM.flow * 0.8 * dt; a.z += o.dz * STREAM.flow * 0.8 * dt; break; } }
+      for (let i = 0; i < f.length; i++) { const o = f[i]; if (o.on === FLOW.RUNS && o.y > -3.5 && (o.x - a.x) ** 2 + (o.z - a.z) ** 2 < STREAM.wide * STREAM.wide) { a.x += o.dx * STREAM.flow * 0.8 * dt; a.z += o.dz * STREAM.flow * 0.8 * dt; break; } }
     }
   }
+
+  /** The shared step has thrown them. The spout goes on standing there, for friends. */
+  again(p: PlayerSchema): boolean {
+    if (p.frame !== FRAME.WATER || p.hook !== 1 || p.vy !== SPOUT.up || this.thrown.has(p.slot)) return false;
+    const { st } = this.kit, n = this.next++ % st.flows.length, a = st.flows[n];
+    a.x = p.x; a.y = 0; a.z = p.z; a.dx = Math.sin(p.yaw); a.dy = 0; a.dz = Math.cos(p.yaw); a.on = FLOW.SPOUT; this.life[n] = SPOUT.lasts; this.whose[n] = p.slot;
+    this.thrown.add(p.slot); this.trail.delete(p.slot);
+    this.kit.tell('able', { t: st.t, hero: HERO.NIX, k: 'spout', slot: p.slot, x: p.x, z: p.z });
+    return true;
+  }
+  /** On the way up or down again by a spout: no rail stops them, and whichever deck is under them they land on. */
+  flung(slot: number): boolean { return this.thrown.has(slot); }
 
   /** The current under a ship: the way it runs there, and whose it is, or -1. */
   private under(x: number, z: number): number {
     const f = this.kit.st.flows;
     let best = -1, near = RACE.wide * RACE.wide;
-    for (let i = 0; i < f.length; i++) { const o = f[i]; if (!o.on || o.y < -5) continue; const far = (o.x - x) ** 2 + (o.z - z) ** 2; if (far < near) { near = far; best = i; } }
+    for (let i = 0; i < f.length; i++) { const o = f[i]; if (o.on !== FLOW.RUNS || o.y < -5) continue; const far = (o.x - x) ** 2 + (o.z - z) ** 2; if (far < near) { near = far; best = i; } }
     return best;
   }
   /** It carries ships as well: ours along her course, and a raider wherever it goes. */
@@ -87,21 +103,23 @@ export class Nix implements HeroPart {
 
   /** Out of the sea and down among them. */
   private splash(p: PlayerSchema): void {
-    if (onFoe(p.frame) && !p.grounded && p.knack > 0) { this.leaping.add(p.slot); return; }
-    if (!this.leaping.has(p.slot) || (onDeck(p.frame) && !p.grounded)) return;
-    this.leaping.delete(p.slot);
-    if (!onFoe(p.frame) || this.kit.st.hp[p.slot] <= 0) return;
+    const spout = this.thrown.has(p.slot), dry = p.frame !== FRAME.WATER;
+    if (dry && !p.grounded && p.knack > 0 && (spout || onFoe(p.frame))) { this.leaping.add(p.slot); return; }
+    if (!this.leaping.has(p.slot) || (dry && !p.grounded)) return;
+    this.leaping.delete(p.slot); if (dry) this.thrown.delete(p.slot);
+    if (!dry || this.kit.st.hp[p.slot] <= 0) return;
     const at = this.kit.where(p, { x: 0, y: 0, z: 0 });
     let n = 0;
     at.y += 0.9;
-    this.kit.near(at, SPLASH.reach, (f) => {
+    this.kit.near(at, spout ? SPLASH.wider : SPLASH.reach, (f) => {
       const d = Math.hypot(f.at.x - at.x, f.at.z - at.z) || 1;
       n++;
       f.list.feel?.(f.id, VERB.PUSH, SPLASH.shove, 0.4, p.slot, at);
+      if (spout) f.list.feel?.(f.id, VERB.HOLD, 1, SPLASH.flat, p.slot, at);
       f.list.strike(f.id, SPLASH.harm, (f.at.x - at.x) / d * 3, (f.at.z - at.z) / d * 3, p.slot, true);
       this.kit.harm(p.slot, SPLASH.harm);
-    }, KIND.MEN);
-    this.kit.tell('able', { t: this.kit.st.t, hero: HERO.NIX, k: 'splash', slot: p.slot, x: at.x, y: at.y - 0.9, z: at.z, n });
+    }, spout ? KIND.MEN | KIND.GUARDS : KIND.MEN);
+    this.kit.tell('able', { t: this.kit.st.t, hero: HERO.NIX, k: 'splash', slot: p.slot, x: at.x, y: at.y - 0.9, z: at.z, n, spout });
   }
 
   // The chain.

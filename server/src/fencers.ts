@@ -108,8 +108,8 @@ export class Fencers {
   /** Whom each goes for, and whose turn it is. The nearest go first, and whoever has begun is let finish. */
   private turns(up: (i: number) => boolean): void {
     const off = (m: Man, q: Mark) => Math.hypot(q.x - m.p.x, q.z - m.p.z) * (isDoll(q) ? q.draws : 1), far = (m: Man) => (m.mark ? off(m, m.mark) : 99);
-    // Her captain is not taken in by one he stands beside.
-    const wise = (q: Mark, i: number, m: Man) => !i && isDoll(q) && Math.hypot(q.x - m.p.x, q.z - m.p.z) < STRAW.captain;
+    // Her captain is not taken in by a pot he stands beside.
+    const wise = (q: Mark, i: number, m: Man) => !i && isDoll(q) && !!q.thing && Math.hypot(q.x - m.p.x, q.z - m.p.z) < STRAW.captain;
     this.attack.clear();
     this.men.forEach((m, i) => {
       if (!up(i)) return;
