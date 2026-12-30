@@ -192,7 +192,7 @@
 
 **Sponsor slots are empty boxes,** outlined only with `?ads=1`, and left out where the window is too small.
 
-**There may be two raiders, never more.** Pairs come only to a crew that has sold a few chests or sails a bigger ship; a free Brig does not count. The first raider of a voyage is gentle. They mend, pump, duck and board, and a sunk one leaves one barrel for certain, the rest by luck.
+**There may be two raiders, never more.** Pairs come only to a crew that has sold a few chests, or one if they sail the Galleon. The first raider of a voyage is gentle. They mend, pump, duck and board, and a sunk one leaves one barrel for certain, the rest by luck.
 
 **Some captains have one trick:** smoke, red-hot shot or a boarding hook. Each is seen coming and stopped by hurting the man at it. Hot shot opens a second hole and singes those near it, but sets nothing on fire.
 
