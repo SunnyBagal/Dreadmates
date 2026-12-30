@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { DRAWN, FRAME, GUARD_POSTS, LAIR, LOOT, RAIDER_SIZE, sightNow } from '@dreadmates/shared';
-import { Wire } from './wire.ts';
+import { DRAWN, FRAME, GUARD_POSTS, ITEM, LAIR, LOOT, RAIDER_SIZE, SPY, sightNow } from '@dreadmates/shared';
+import { idle, Wire } from './wire.ts';
 
 const open: Wire[] = [];
 const sail = (options: object): Wire => { const w = new Wire(options); open.push(w); w.join('a'); w.cheat('a', { at: [0, 0, 0], holdFire: true }); return w; };
@@ -93,15 +93,44 @@ describe('what each player is sent', () => {
     holdFoe(w, 600);
     const again = w.comeBack('a'); holdFoe(w, 600); w.run(0.1);
     expect(again.foe).toBeUndefined();
-    expect(w.room.lookout.eyes.size).toBe(1);
+    expect(w.room.veil.eyes.size).toBe(1);
   });
 
   it('tells everyone where the raider is for as long as one of the crew stands on her deck', () => {
     const w = sail({ hour: 0 }); w.join('b'); w.comeBack('b');
     w.cheat('a', { foe: { far: 600 } }); holdFoe(w, 600); w.run(0.1);
     expect(w.ears.get('b')!.foe).toBeUndefined(); expect(w.ears.get('b')!.state.fencers).toBeUndefined();
-    const p = w.player('a'); p.frame = FRAME.FOE; p.x = p.z = 0; p.y = 1.5; w.room.lookout.look(w.room.clients, 0);
+    const p = w.player('a'); p.frame = FRAME.FOE; p.x = p.z = 0; p.y = 1.5; w.room.veil.look(w.room.clients, 0);
     w.room.broadcastPatch();
     expect(w.ears.get('b')!.foe).toBeDefined();
+  });
+
+  it('shows things afloat further off through the spyglass, and what is marked to the whole crew for as long as the mark lasts', () => {
+    const w = sail({ hour: 12 }); w.join('b'); w.comeBack('b');
+    w.room.haul.float(LOOT.BARREL, 400, 0); w.run(0.2);
+    const i = w.room.state.loot.findIndex((a: any) => a.frame === FRAME.WATER && a.x === 400), kind = (id: string) => w.ears.get(id)!.state.loot[i].kind;
+    const spy = (id: string, m: object) => w.say(id, 'spy', m);
+    expect(kind('a')).toBeFalsy();
+    const glass = { a: idle({ item: ITEM.GLASS }) };
+    for (let n = 0; n < 60; n++) w.step(glass);
+    expect(kind('a')).toBe(LOOT.BARREL); expect(kind('b')).toBeFalsy();
+    spy('a', { what: SPY.LOOT, id: i });
+    for (let n = 0; n < 6; n++) w.step(glass);
+    expect(kind('b')).toBe(LOOT.BARREL); expect(w.ears.get('b')!.state.loot[i].x).toBe(400);
+    for (let n = 0; n < 22 * 60; n++) w.step(glass);
+    expect(kind('b')).toBeFalsy();
+  });
+
+  it('nobody can mark, and so learn of, a raider the dark hides from them', () => {
+    const w = sail({ hour: 0 }), glass = { a: idle({ item: ITEM.GLASS }) };
+    w.cheat('a', { foe: { far: 330 } }); for (let n = 0; n < 60; n++) { holdFoe(w, 330); w.step(glass); }
+    w.say('a', 'spy', { what: SPY.RAIDER, id: 0 }); for (let n = 0; n < 6; n++) { holdFoe(w, 330); w.step(glass); }
+    expect(w.sent.some((s) => s.type === 'spied')).toBe(false);
+    expect(w.ears.get('a')!.foe).toBeUndefined();
+    for (let n = 0; n < 60; n++) { holdFoe(w, 80); w.step(glass); }
+    w.say('a', 'spy', { what: SPY.RAIDER, id: 0 });
+    for (let n = 0; n < 60; n++) { holdFoe(w, 330); w.step(glass); }
+    expect(w.sent.some((s) => s.type === 'spied')).toBe(true);
+    expect(w.ears.get('a')!.foe).toBeDefined();
   });
 });

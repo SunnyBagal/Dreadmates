@@ -84,6 +84,15 @@ export class Audio {
     this.tone((big ? 0.75 : 0.5) * v, big ? 170 : 230, big ? 44 : 70, big ? 0.24 : 0.14, late + 0.012);
     this.hiss((big ? 0.4 : 0.22) * v, 1100 * dull + 200, 90, big ? 0.9 : 0.5, late + 0.03);
   }
+  /** The spyglass drawn out, or pushed shut: brass sliding on brass, and a stop. */
+  glass(out: boolean): void {
+    if (!this.near(0, 1)) return;
+    this.hiss(0.07, out ? 1800 : 3400, out ? 3800 : 1900, 0.14, 0, 'bandpass'); this.hiss(0.09, out ? 2200 : 3600, out ? 4400 : 2000, 0.1, 0.13, 'bandpass');
+    this.tone(0.05, 1500, 1150, 0.05, 0.23, 'triangle');
+  }
+  click(): void { if (!this.near(0, 1)) return; this.tone(0.06, 1700, 1300, 0.03, 0, 'triangle'); this.hiss(0.06, 4200, 2600, 0.04, 0, 'bandpass'); }
+  /** Something has been pointed out: two small bells. */
+  spied(): void { if (!this.near(0, 1)) return; this.tone(0.09, 988, 984, 0.35); this.tone(0.09, 1318, 1312, 0.6, 0.11); }
   private blades = new Map<BladeSound, Float32Array<ArrayBuffer>[]>();
   private cast = new Map<BladeSound, AudioBuffer[]>();
   private turn = 0;
@@ -141,6 +150,8 @@ export class Audio {
     this.tone(0.7 * v, 150, 45, 0.3); this.hiss(0.8 * v, 3400, 260, 0.38);
     for (let i = 0; i < 5; i++) this.hiss(0.35 * v, 2600 + Math.random() * 1500, 900, 0.05, 0.05 + Math.random() * 0.35, 'bandpass');
   }
+  /** Our own ball has gone home: a deep knock right in the ear, over the crash from across the water. */
+  struck(): void { if (!this.near(0, 1)) return; this.tone(0.6, 210, 62, 0.2, 0, 'triangle'); this.tone(0.22, 660, 520, 0.26, 0.03); this.hiss(0.32, 3000, 500, 0.12); }
   knock(): void { if (!this.near(0, 1)) return; this.tone(0.35, 230, 120, 0.09, 0, 'triangle'); this.hiss(0.25, 1900, 600, 0.05); }
   /** A blade going into sand. */
   dig(): void { if (!this.near(0, 1)) return; this.hiss(0.3, 2400, 500, 0.16, 0, 'bandpass'); this.tone(0.16, 150, 80, 0.08); this.hiss(0.14, 3800, 1500, 0.3, 0.3, 'bandpass'); }

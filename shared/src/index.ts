@@ -19,6 +19,7 @@ export * from './day.ts';
 export * from './music.ts';
 export * from './guards.ts';
 export * from './weapons.ts';
+export * from './spying.ts';
 export * from './flag.ts';
 export * from './sharks.ts';
 export * from './blade.ts';

@@ -40,7 +40,7 @@ export const HoleSchema = schema({
 }, 'Hole');
 export type HoleSchema = SchemaType<typeof HoleSchema>;
 
-/** What a player is only sent when they could see it. `lookout.ts` decides. Unsent, the raider and the guardians are missing, and a loot slot reads as empty. */
+/** What a player is only sent when they could see it. `veil.ts` decides. Unsent, the raider and the guardians are missing, and a loot slot reads as empty. */
 export const SEEN = { FOE: 1, GUARDS: 2, AFLOAT: 4 } as const;
 /** One thing worth having. See `Loot` in the shared rules. */
 export const LootSchema = schema({

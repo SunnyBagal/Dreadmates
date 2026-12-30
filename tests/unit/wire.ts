@@ -39,6 +39,8 @@ export class Wire extends TestRoom {
   comeBack(id: string): Ear { this.unplug(id); const e = this.plug(id); e.welcome(this.room); return e; }
   unplug(id: string): void { const e = this.ears.get(id)!; e.client.state = 2; this.room.clients.delete(e.client); this.ears.delete(id); }
   private plug(id: string): Ear { const e = new Ear(this, id); this.ears.set(id, e); this.room.clients.push(e.client); return e; }
+  /** A message, as their page would send it. */
+  say(id: string, type: string, m: unknown): void { this.room.onMessageEvents.emit(type, this.ears.get(id)!.client, m); }
   override step(hands: Record<string, PlayerInput> = {}): void { super.step(hands); if (++this.n % 2 === 0) this.room.broadcastPatch(); }
 }
 export { idle };

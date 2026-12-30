@@ -17,6 +17,7 @@ import { Guards } from './guards.ts';
 import { Hands, sound } from './hands.ts';
 import { Haul } from './haul.ts';
 import { Lookout } from './lookout.ts';
+import { Veil } from './veil.ts';
 import { Blows } from './blows.ts';
 import { Brains } from './brain/brains.ts';
 import { Helmsman, MATE, berthNear, warp } from './pilot.ts';
@@ -69,7 +70,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   readonly targets: Targets[] = [];
   private arsenal!: Arsenal;
   private raiders!: Raiders;
-  private lookout!: Lookout;
+  private veil!: Veil;
   private hands = new Hands();
   private powder!: Powder;
   /** Raiders may come. Off in tests, until one asks for them. */
@@ -155,7 +156,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     // Tests call the enemy when they want her.
     if (process.env.DM_TEST === '1' || options.foe === 0) { this.raids = false; this.battle.next = Infinity; }
     this.syncShip();
-    this.lookout = new Lookout(this.state, this.ship, this.pose);
+    this.veil = new Veil(this.state, this.ship, this.pose);
     this.onMessage('weather', (_c, v: unknown) => { this.stormTarget = finite(v, 0, 1, this.stormTarget); });
     this.onMessage('crew', (c, m: unknown) => {
       const p = this.state.players.get(c.sessionId), o = (m ?? {}) as Record<string, unknown>;
@@ -166,6 +167,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       if (v === 'stop') this.bo.stop();
       else if (p && typeof v === 'number' && Number.isFinite(v)) this.order(p, wrapAngle(v));
     });
+    const lookout = new Lookout(this.state, this.pose, (type, m) => { this.veil.spied(m as { t: number; what: number; id: number }); this.tell(type, m); });
+    this.onMessage('spy', (c, m: unknown) => { const p = this.state.players.get(c.sessionId); if (p && this.veil.knows(c, m)) lookout.spy(p, m); });
     this.onMessage('buy', (c, ware: unknown) => { const p = this.state.players.get(c.sessionId), done = p && this.till.buy(p, ware, this.pose); if (done && 'no' in done) c.send('refused', { ware, no: done.no }); });
     this.onMessage('hero', (c, v: unknown) => { this.crew.pick(c.sessionId, v); });
     this.onMessage('name', (c, v: unknown) => this.crew.rename(c.sessionId, v));
@@ -192,7 +195,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     p.x = h.x; p.y = h.y; p.z = h.z; p.station = STATION.HELM; p.ctl = this.sim.wheel; p.ctl2 = 0;
   }
 
-  onJoin(client: Client, options?: Wants): void { this.hands.fresh(this.crew.join(client.sessionId, options).slot); this.lookout.look(this.clients, this.stormTarget); }
+  onJoin(client: Client, options?: Wants): void { this.hands.fresh(this.crew.join(client.sessionId, options).slot); this.veil.look(this.clients, this.stormTarget); }
   /** Colyseus calls this instead of `onLeave` when nobody said goodbye. It keeps the seat, and calls `onLeave` if they never return.
    * That also comes back as a failed promise, as does someone cut off before they were quite aboard. Left unheard, either would stop the whole server. */
   onDrop(client: Client): void { this.crew.drop(client.sessionId); this.allowReconnection(client, AWAY).catch(() => {}); }
@@ -202,7 +205,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private faults = 0;
   /** Something went wrong in here. Say so, and sail on: otherwise one bad step would take every other crew's room down with it. */
   onUncaughtException(e: Error, where: string): void { if (this.faults++ < 5 || this.faults % 3600 === 0) console.error(`Fault ${this.faults} in ${where}, room ${this.roomId}:`, e); }
-  onBeforePatch(): void { this.lookout.look(this.clients, this.stormTarget); }
+  onBeforePatch(): void { this.veil.look(this.clients, this.stormTarget); }
 
   /** `brig` is the trader's to set: false until this crew has bought her. */
   private mayRefit(level: unknown): boolean { return level === 1 || this.state.brig; }
@@ -386,7 +389,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private layHoard = (): boolean => this.haul.lodge(LOOT.HOARD, HOARD_AT.x, HOARD_AT.z, HOARD_AT.yaw) >= 0;
   /** News carries its moment, so it is never told before what it is about can be seen. */
   private tell(type: string, m: unknown): void {
-    if (type === 'fire' && (m as { ship: number }).ship === 1) this.lookout.flash();
+    if (type === 'fire' && (m as { ship: number }).ship === 1) this.veil.flash();
     if (m !== 'foe-sighted') return this.broadcast(type, type === 'news' ? { t: this.state.t, id: m } : m);
     this.raiders.muster();
     // Which way to look, in eighths of a turn from the bow. She may still be too far off in the dark to be sent.

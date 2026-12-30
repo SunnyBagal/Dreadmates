@@ -1,5 +1,5 @@
 // Random hands on the real room, and what must stay true whatever they do. Used by room.test.ts, and by `node tests/unit/fuzz.ts <first seed> <seeds> <minutes>`.
-import { BTN, FRAME, ISLANDS, LOOT, LOOT_SLOTS, STATION, WORLD_RADIUS, berthOf, digSite, groundHeight, holdHalfWidth, isBucket, isClimbing, landFloor, rng, type PlayerInput } from '@dreadmates/shared';
+import { BTN, FRAME, ISLANDS, ITEM, LOOT, LOOT_SLOTS, STATION, WORLD_RADIUS, berthOf, digSite, groundHeight, holdHalfWidth, isBucket, isClimbing, landFloor, rng, type PlayerInput } from '@dreadmates/shared';
 import { TestRoom, idle } from './room.ts';
 
 const KEYS = [BTN.USE, BTN.USE, BTN.USE, BTN.JUMP, BTN.FIRE, BTN.FIRE, BTN.MEND, BTN.LOAD, BTN.EAT, BTN.ABILITY, BTN.ABILITY];
@@ -41,6 +41,9 @@ export function fuzz(seed: number, minutes: number, level = 1): { faults: Fault[
       if (type === 'ship') cheated = true;
       seen[`odd ${type}`] = (seen[`odd ${type}`] ?? 0) + 1;
     }
+    // Someone on the raider's deck, and marks through the spyglass that make some sense.
+    if (wild() < 1 / 1500 && st.foe && people().length) { cheated = true; room.cheat(people()[Math.floor(wild() * people().length)], { aboard: [wild() * 2 - 1, wild() * 8 - 4] }); }
+    if (wild() < 1 / 40) { const ids = [...st.players.keys()], who = ids[Math.floor(wild() * ids.length)], h = hands.get(who), m = { what: Math.floor(wild() * 7), id: wild() < 0.7 ? Math.floor(wild() * 5) : Math.floor(wild() * 45) - 1 }; if (h) h.i.item = ITEM.GLASS; try { room.room.onMessageEvents.emit('spy', { sessionId: who }, m); } catch (e) { fault('spying threw', [m, (e as Error).message]); } }
     // Left behind in the sea, where F held gives up, or below by a worn hull with planks to nail on.
     if (wild() < 1 / 1500 && people().length) {
       const id = people()[Math.floor(wild() * people().length)], d = room.room.ship; cheated = true;
@@ -77,7 +80,7 @@ export function fuzz(seed: number, minutes: number, level = 1): { faults: Fault[
       if (a.kind && !a.by && !a.deep && a.frame === FRAME.LAND && o.by && a.y < groundHeight(a.x, a.z) - 0.3) fault('loot under the ground', { kind: a.kind, x: a.x, y: a.y, z: a.z });
     }
     for (const [id, p] of st.players as Iterable<[string, any]>) {
-      if (![p.x, p.y, p.z, p.vx, p.vy, p.vz, p.yaw, p.ctl, p.ctl2].every(Number.isFinite)) { fault('player is not a number', { x: p.x, y: p.y, z: p.z, station: p.station }); return { faults, seen }; }
+      if (![p.x, p.y, p.z, p.vx, p.vy, p.vz, p.yaw, p.ctl, p.ctl2, p.cool, p.knack, p.hook, p.ax, p.ay, p.az, p.rope].every(Number.isFinite)) { fault('player is not a number', { x: p.x, y: p.y, z: p.z, station: p.station }); return { faults, seen }; }
       const held = load.get(p.slot) ?? 0, o = was.get(id);
       if (held > 1) fault('carries two things', { held });
       if (held && !p.load) fault('carries loot with empty hands', { slot: p.slot, frame: p.frame, station: p.station });

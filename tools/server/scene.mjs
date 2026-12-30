@@ -19,7 +19,7 @@ export class Stage {
     // Our own hands turn the handle: no timers.
     r.patchRate = null; r.setFixedTimestep(() => {}, 1);
     r.inputs = { get: (id) => { const q = this.queue.get(id) ?? []; this.queue.set(id, []); return q; } };
-    for (let i = 0; i < scene.crew; i++) this.join(`p${i}`, scene.wants);
+    for (let i = 0; i < scene.crew; i++) this.join(`p${i}`, typeof scene.wants === 'function' ? scene.wants(i) : scene.wants);
     scene.set?.(this);
   }
   join(id, wants) {
@@ -94,6 +94,18 @@ export const SCENES = {
     set: (s) => s.cheat(0, { at: [0, 0, 0], sail: 1, anchor: 0, speed: 6, foe: { far: 60, bearing: 1.5, heading: 0 } }),
     play: (s, i, t) => wander(i, t),
     keep: (s) => { const st = s.room.state; st.hp[0] = 100; s.room.sharks.calm = false; if (s.p(0).frame !== FRAME.WATER) s.cheat(0, { swim: true, over: 5 }); for (const q of st.sharks) if (!q.act) s.cheat(0, { shark: 14 }); s.cheat(0, { flood: Math.min(s.room.sim.flood, 0.3), breach: s.steps % 1200 ? 0 : 2, ...(st.foe === 1 ? {} : { foe: { far: 60, bearing: 1.5, heading: 0 } }) }); },
+  },
+  // A full crew and Bo in a sea fight: one at the wheel, and three over on her deck, who fight there and use their abilities as often as they may.
+  'four and Bo, boarding, with abilities': {
+    crew: 4, wants: (i) => ({ hero: 1 + (i % 4) }), options: { ...day, storm: 0.4 },
+    set: (s) => { s.cheat(0, { at: [0, 0, 0], sail: 0.6, anchor: 0, speed: 4, foe: { far: 24, bearing: 1.5, heading: 0 }, station: STATION.HELM }); for (const i of [1, 2, 3]) s.cheat(i, { aboard: [i - 2, i * 2 - 4] }); },
+    play: (s, i, t) => (i === 0 ? steers(t) : { ...wander(i, t), aimYaw: (t * 2 + i) % 6.28, item: 1, buttons: (Math.floor(t * 4 + i) % 3 ? 0 : BTN.FIRE) | (Math.floor(t * 2 + i) % 2 ? BTN.ABILITY : 0) }),
+    keep: (s) => {
+      const st = s.room.state;
+      if (st.foe !== 1) s.cheat(0, { foe: { far: 24, bearing: 1.5, heading: 0 } });
+      s.cheat(0, { flood: Math.min(s.room.sim.flood, 0.3), station: STATION.HELM });
+      for (const i of [1, 2, 3]) { const p = s.p(i); st.hp[i] = 100; p.cool = 0; if (s.steps % 180 === 0 && p.frame !== FRAME.FOE) s.cheat(i, { aboard: [i - 2, i * 2 - 4] }); }
+    },
   },
   'four, two ashore digging': {
     crew: 4, options: day, set: (s) => { const at = digSite(0); s.cheat(0, { at: [0, 0, 0], sail: 1, anchor: 0, speed: 8, site: 0, station: STATION.HELM }); for (const i of [2, 3]) s.cheat(i, { land: [at.x + 0.8, at.z + i - 2.5] }); },

@@ -1,79 +1,36 @@
-import { StateView } from '@colyseus/schema';
-import type { Client } from '@colyseus/core';
-import { DRAWN, FRAME, LAIR, PIT, RAIDER_SIZE, approach, onFoe, shipToWorld, sightNow, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
-import { SEEN, type PlayerSchema, type VoyageState } from './schema.ts';
+import { FRAME, GLASS, ISLANDS, ITEM, LOOT, SHARK, SPY, onFoe, shipToWorld, wields, type Pose, type Vec3 } from '@dreadmates/shared';
+import { FOE } from './battle.ts';
+import type { PlayerSchema, VoyageState } from './schema.ts';
 
-/**
- * Seconds ahead we judge the light, and metres added for what closes in while a message is on its way.
- * A thing is let go only `keep` metres further out than it was taken up, so one that hovers at the edge is not sent and unsent over and over.
- */
-const AHEAD = 2, LEAD = 14, KEEP = 25;
-/** The raider's own guns give her away for six seconds, on the compass and to the eye. */
-const FLASH = 7;
+/** Seconds before the same eye can mark something else. */
+const BREATHER = 0.5;
 
-/** What one player is being sent, beyond what everybody is. */
-interface Eyes { view: StateView; foe: boolean; guards: boolean; loot: boolean[] }
-
-/**
- * Sends each player only what they could see: the raider, the guardians, and loot adrift.
- * What the dark, the haze or the distance hides never leaves the server, so nobody can cheat by reading it, and it costs nothing.
- * Everything is sent well before it could be seen, so nothing ever pops in.
- * It works by tags on the owner's fields: taking a tag back deletes the field at the other end. Taking back the object itself would leave a stale copy there.
- */
+/** What the crew point out to each other through the spyglass. Clients say what they are looking at; this makes sure it is there to be seen. */
 export class Lookout {
-  private eyes = new Map<Client, Eyes>();
-  private st: VoyageState;
-  private ours: Pose;
-  /** The crew may change ships, so this is asked afresh each time. */
-  private def: ShipDef;
-  private flashed = -99;
-  private boarded = false;
-  private at: Vec3 = { x: 0, y: 0, z: 0 };
+  private last = new Map<number, number>();
+  private at: Vec3 = { x: 0, y: 0, z: 0 }; private eye: Vec3 = { x: 0, y: 0, z: 0 };
+  private st: VoyageState; private pose: Pose; private tell: (type: string, m: object) => void;
+  constructor(st: VoyageState, pose: Pose, tell: (type: string, m: object) => void) { this.st = st; this.pose = pose; this.tell = tell; }
 
-  constructor(st: VoyageState, def: ShipDef, ours: Pose) { this.st = st; this.ours = ours; this.def = def; }
-
-  /** The raider has fired, and everyone sees the flash. */
-  flash(): void { this.flashed = this.st.t; }
-
-  /** Before every update, and as soon as someone joins. `calm` is where the storm is heading. Players on a new connection are picked up here by themselves. */
-  look(clients: Iterable<Client>, calm: number): void {
-    const st = this.st, ahead = approach(st.storm, calm, AHEAD / 25);
-    const sight = Math.max(sightNow(st.t, st.storm), sightNow(st.t + AHEAD, ahead)), here = new Set<Client>();
-    // Whoever is aboard her is placed by where she is, so then the whole crew must know it.
-    this.boarded = false; for (const p of st.players.values()) if (onFoe(p.frame)) this.boarded = true;
-    for (const c of clients) {
-      here.add(c);
-      const p = st.players.get(c.sessionId);
-      if (p) this.show(this.open(c), p, sight);
-    }
-    // Gone, or back on a new connection. Their view must be handed back, or the next one to use it would see what they saw.
-    for (const [c, e] of this.eyes) if (!here.has(c)) { e.view.dispose(); this.eyes.delete(c); }
+  spy(p: PlayerSchema, m: unknown): boolean {
+    const { what, id } = (m ?? {}) as { what?: unknown; id?: unknown }, { st, at, eye } = this;
+    if (typeof what !== 'number' || typeof id !== 'number' || !Number.isInteger(id) || id < 0) return false;
+    if (wields(p) !== ITEM.GLASS || st.hp[p.slot] <= 0 || st.t - (this.last.get(p.slot) ?? -9) < BREATHER) return false;
+    if (!this.find(what, id, p.slot, at)) return false;
+    if (p.frame === FRAME.SHIP) shipToWorld(this.pose, p.x, p.y, p.z, eye); else if (onFoe(p.frame)) { eye.x = st.enemy.x; eye.z = st.enemy.z; } else { eye.x = p.x; eye.z = p.z; }
+    if (Math.hypot(at.x - eye.x, at.z - eye.z) > GLASS.far) return false;
+    this.last.set(p.slot, st.t);
+    this.tell('spied', { t: st.t, slot: p.slot, what, id });
+    return true;
   }
-
-  private open(c: Client): Eyes {
-    let e = this.eyes.get(c);
-    if (!e) { e = { view: new StateView(), foe: false, guards: false, loot: [] }; c.view = e.view; this.eyes.set(c, e); }
-    return e;
-  }
-
-  private show(e: Eyes, p: PlayerSchema, sight: number): void {
-    // The camera is not in your head: at the wheel it hangs well astern.
-    const { st, def } = this, back = (def.bow - def.stern) * 1.15 + 4, me = p.frame === FRAME.SHIP ? shipToWorld(this.ours, p.x, p.y, p.z, this.at) : onFoe(p.frame) ? st.enemy : p, x = me.x, z = me.z;
-    const near = (ox: number, oz: number, reach: number, had: boolean): boolean => Math.hypot(ox - x, oz - z) < reach + back + LEAD + (had ? KEEP : 0);
-
-    const foe = st.foe !== 0 && (this.boarded || st.t - this.flashed < FLASH || near(st.enemy.x, st.enemy.z, sight + RAIDER_SIZE, e.foe));
-    if (foe !== e.foe) { e.foe = foe; if (foe) e.view.add(st, SEEN.FOE); else e.view.remove(st, SEEN.FOE); }
-
-    const guards = near(LAIR.x, LAIR.z, Math.min(DRAWN.guards, sight + LAIR.r), e.guards);
-    if (guards !== e.guards) { e.guards = guards; if (guards) e.view.add(st, SEEN.GUARDS); else e.view.remove(st, SEEN.GUARDS); }
-
-    for (let i = 0; i < st.loot.length; i++) {
-      const a = st.loot[i], had = e.loot[i] ?? false;
-      // What the map and the crew already know of is no secret: the pit, whatever is ashore, aboard or in someone's arms, and their own lost chest.
-      const seen = a.frame !== FRAME.WATER || a.by > 0 || i < PIT || near(a.x, a.z, a.deep ? DRAWN.gulls : Math.min(DRAWN.afloat, sight), had);
-      if (seen === had) continue;
-      e.loot[i] = seen;
-      if (seen) e.view.add(a, SEEN.AFLOAT); else e.view.remove(a, SEEN.AFLOAT);
-    }
+  private find(what: number, id: number, by: number, out: Vec3): boolean {
+    const { st } = this, set = (o: { x: number; z: number }) => { out.x = o.x; out.z = o.z; return true; };
+    if (what === SPY.RAIDER) return st.foe === FOE.SAILING && set(st.enemy);
+    if (what === SPY.ISLAND) return id < ISLANDS.length && set(ISLANDS[id]);
+    if (what === SPY.SWIMMER) { for (const p of st.players.values()) if (p.slot === id && id !== by && p.frame === FRAME.WATER) return set(p); return false; }
+    if (what === SPY.SHARK) { const s = st.sharks[id]; return !!s && s.act !== SHARK.GONE && s.act !== SHARK.DEAD && set(s); }
+    // Nothing buried or sunk is given away, and nothing in someone's arms or on our own deck needs finding.
+    if (what === SPY.LOOT) { const l = st.loot[id]; return !!l && l.kind !== LOOT.NONE && !l.deep && !l.by && l.frame !== FRAME.SHIP && set(l); }
+    return false;
   }
 }

@@ -1,8 +1,8 @@
 import type * as THREE from 'three';
-import { HERO, HEROES, KNOTS, NAME_LONG, SHIPS, WARE, WARES, cleanName, heroOf } from '@dreadmates/shared';
-import { port, type Icon } from './look.ts';
+import { BO, HERO, HEROES, KNOTS, NAME_LONG, SHIPS, WARE, WARES, cleanName, heroOf } from '@dreadmates/shared';
 import type { Net } from './net.ts';
 import type { Env } from './scene/env.ts';
+import { icon, type Icon } from './look.ts';
 import { Stage } from './scene/stage.ts';
 
 const read = (k: string): string => { try { return localStorage.getItem(`dm-${k}`) ?? ''; } catch { return ''; } };
@@ -47,7 +47,7 @@ export class Chooser {
   private hulls: { box: HTMLElement; take: HTMLButtonElement; note: HTMLElement }[] = [];
   private pages: Record<string, HTMLElement> = {};
   private name = el('input');
-  private go = el('button', 'plate', 'Go aboard');
+  private go = el('button', 'plate main', 'Go aboard');
   private say = el('p', 'choose-say');
   private foot = el('div', 'choose-foot');
   private last = '';
@@ -60,13 +60,12 @@ export class Chooser {
     const heroes = (this.pages.heroes = el('div', 'cards'));
     for (const h of HEROES) {
       const box = el('article', 'card board'), take = el('button', 'take'), who = el('p', 'who'), mate = el('label', 'along'), along = el('input', 'switch'), crown = el('button', 'crown slab', 'Make captain');
-      along.type = 'checkbox';
-      mate.append(el('span', '', `${h.name} comes along`), along);
-      const line = el('div', 'line'), words = el('p');
-      words.append(el('b', '', h.ability), ` ${h.line}`);
-      line.append(port(ABLE[h.id], 'Q').box, words);
+      along.type = 'checkbox'; along.setAttribute('aria-label', `${h.name} comes along`);
+      mate.append(el('span', '', 'Comes along'), along);
+      const key = el('kbd', '', 'Q'), able = el('b', '', h.ability), line = el('p', 'line');
+      line.append(key, able, ` ${h.line}`);
       take.append(el('h3', '', h.name), el('span', 'trade', h.trade));
-      box.append(take, line, who, mate, crown);
+      box.append(icon(ABLE[h.id]), take, line, who, mate, crown);
       take.onclick = () => { this.net?.pickHero(h.id); write('hero', String(h.id)); };
       along.onchange = () => this.hire(h.id, along.checked);
       crown.onclick = () => { const p = this.who(h.id); if (p) this.net?.handOver(p.slot); };
@@ -120,7 +119,7 @@ export class Chooser {
   close(): void { this.root.hidden = true; }
   get opened(): boolean { return !this.root.hidden; }
 
-  private who(hero: number) { for (const p of this.net?.voyage.players.values() ?? []) if (p.hero === hero) return p; return undefined; }
+  private who(hero: number) { for (const p of this.net?.voyage.players.values() ?? []) if (p.hero === hero && p.slot !== BO) return p; return undefined; }
   private hire(hero: number, on: boolean): void {
     // What was chosen before stands for heroes a friend plays just now: they come back when the friend leaves.
     const team = new Set(lastChoice().team);
@@ -133,7 +132,7 @@ export class Chooser {
   frame(renderer: THREE.WebGLRenderer, dt: number): void {
     const n = this.net!, v = n.voyage;
     this.stage!.flag = v.flag;
-    let id = `${v.level} ${v.captain} ${v.brig} ${n.timeline.now[10] > 0.6}`;
+    let id = `${n.self.hero} ${v.level} ${v.captain} ${v.brig} ${n.timeline.now[10] > 0.6}`;
     v.players.forEach((p) => { id += `|${p.slot} ${p.hero} ${p.name} ${p.bot}`; });
     if (id !== this.last) { this.last = id; this.write(n); }
     if (this.measured !== innerWidth * 1e5 + innerHeight + (this.page === 'ships' ? 0.5 : 0)) this.measure();
@@ -166,9 +165,7 @@ export class Chooser {
       c.take.disabled = here || locked || !lead || !moored;
       c.note.textContent = here ? 'Your ship' : locked ? `Buy her from the trader on Penny Cay for ${WARES[WARE.BRIG].gold} gold` : !lead ? 'The captain picks the ship' : !moored ? 'Change ships when tied up at a pier' : 'Yours too. Press to sail her';
     });
-    let mates = 0, friends = 0;
-    // Bo comes with the ship, and is counted as neither.
-    v.players.forEach((p) => { const h = heroOf(p.hero); if (h) p.bot && p.name === h.name ? mates++ : friends++; });
+    const mates = [...v.players.values()].filter((p) => p.bot && p.name === heroOf(p.hero)?.name).length, friends = [...v.players.values()].filter((p) => p.slot !== BO).length - mates;
     this.say.textContent = `${friends === 1 ? 'You sail alone' : `${friends} friends aboard`}${mates ? `, with ${mates} hired ${mates === 1 ? 'mate' : 'mates'}` : ''}. ${lead ? 'You are the captain.' : ''}`;
     this.name.placeholder = heroOf(me)?.name ?? '';
   }

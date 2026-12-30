@@ -87,6 +87,8 @@ export class LootView {
   private gulls: THREE.InstancedMesh; private gullAt = new THREE.Vector3(NaN); private wing = { value: 0 };
   /** How far off things can be seen, and how dark it is. */
   sight = 1e3; dark = 0;
+  /** And how far off things afloat are worth drawing: further through the spyglass. */
+  far: number = DRAWN.afloat;
   /** How high above where it will lie a sinking thing still is, or -1 for one that is not in the depths. A new one falls from the surface. */
   private fall = new Float32Array(LOOT_SLOTS).fill(-1); private begun = false;
   /** Where a sunk chest lies, or undefined. */
@@ -194,7 +196,7 @@ export class LootView {
       const a = loot[i], k = this.stackOf[a.kind];
       if (!k || a.by || !a.deep || a.frame !== FRAME.WATER) this.fall[i] = -1;
       if (!k) continue;
-      if (!a.by && a.frame !== FRAME.SHIP && !(a.deep && a.frame === FRAME.WATER) && Math.hypot(a.x - eye.x, a.z - eye.z) > Math.min(this.sight, DRAWN.afloat)) continue;
+      if (!a.by && a.frame !== FRAME.SHIP && !(a.deep && a.frame === FRAME.WATER) && Math.hypot(a.x - eye.x, a.z - eye.z) > Math.min(this.sight, this.far)) continue;
       const big = a.kind === LOOT.COFFER ? SMALL : 1;
       if (a.by) {
         const h = holders[a.by - 1];
