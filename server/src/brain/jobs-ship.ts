@@ -46,6 +46,8 @@ const STEER: Job = {
     if (!onShip(m.p.frame)) { if (!down) offer(0, 30); return; }
     // Rocks do not wait.
     if (!down && sim.speed > 2 && !b.clearAhead(at ? 9 : 7)) return offer(0, 97);
+    // Nor does Gale's great wave: side on, it rolls her.
+    if (!down && helm.wave(def, sim, b.world.st.t, b.prey) !== undefined) return offer(0, 96);
     // Lying beside what she came for, the wheel has nothing more to do.
     if (helm.errand) return offer(0, flat(helm.errand, sim) < def.beam + 9 && sim.speed < 1.2 ? 20 : helm.errand.doing === HELM.FETCHING ? 74 : 40);
     // A person has a gun and she leaks: he lashes the wheel while there is sea room, and goes below.

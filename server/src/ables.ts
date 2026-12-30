@@ -59,8 +59,8 @@ export class Ables {
   press(p: PlayerSchema, i: PlayerInput): void { p.beat = Math.max(p.beat, TAP); if (this.parts[p.hero]?.press?.(p, i)) spend(p); }
   /** The same key, with nothing left to spend. */
   again(p: PlayerSchema, i: PlayerInput): void { if (this.parts[p.hero]?.again?.(p, i)) p.beat = Math.max(p.beat, TAP); }
-  /** Whether X is down, with each input. */
-  hear(p: PlayerSchema, i: PlayerInput, down: boolean): void { if (down && !this.held[p.slot]) this.ults.press(p, i); this.held[p.slot] = +down; }
+  /** Whether X is down, with each input, and where they look. */
+  hear(p: PlayerSchema, i: PlayerInput, down: boolean): void { if (down && !this.held[p.slot]) this.ults.press(p, i); this.held[p.slot] = +down; this.parts[p.hero]?.hear?.(p, i); }
   /** They fell or stepped into another space, or were put somewhere. */
   moved(p: PlayerSchema): void { this.parts[p.hero]?.moved?.(p); }
   /** Somebody new in this place, or another hero. */

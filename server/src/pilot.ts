@@ -1,4 +1,4 @@
-import { HELM, ISLANDS, ROCKS, TRIM_MAX, WORLD_RADIUS, approach, berthOf, clamp, windDirection, wrapAngle, type Island, type ShipDef } from '@dreadmates/shared';
+import { HELM, ISLANDS, RIDE, ROCKS, SWELL, TRIM_MAX, WORLD_RADIUS, approach, berthOf, clamp, windDirection, wrapAngle, type Island, type ShipDef, type Swell } from '@dreadmates/shared';
 import type { Sim } from './foe.ts';
 import { Duel, type War } from './brain/duel.ts';
 
@@ -7,17 +7,18 @@ import { Duel, type War } from './brain/duel.ts';
 /**
  * The heading nearest to `want` that passes every rock and island with room to spare, and turns back at the edge of the world.
  * `shy` is how much wider than its shallows an island is passed; `bound` is one she means to reach, and may come close to.
+ * `more` is how many metres further than usual to look ahead, and `like` the heading a way round should be nearest to: how she heads now, if not said.
  */
-export function safeHeading(d: ShipDef, s: Sim, want: number, shy = 8, bound?: Island): number {
+export function safeHeading(d: ShipDef, s: Sim, want: number, shy = 8, bound?: Island, more = 0, like = s.heading): number {
   if (Math.hypot(s.x, s.z) > WORLD_RADIUS - 90) want = Math.atan2(-s.x, -s.z);
-  // Never point closer to a rock than the angle its width fills. Of the ways past them that are clear of every one, the nearest to how she heads now.
-  const n = arcs(d, s, shy, bound);
+  // Never point closer to a rock than the angle its width fills. Of the ways past them that are clear of every one, the nearest to how she heads now, or to `like`.
+  const n = arcs(d, s, shy, bound, more);
   if (!inArc(n, want)) return want;
   let best = NaN, least = Infinity, near = 0;
   for (let i = 0; i < n; i++) {
     if (gaps[i] < gaps[near]) near = i;
     for (let side = -1; side <= 1; side += 2) {
-      const h = ats[i] + side * (clears[i] + 1e-6), off = Math.abs(wrapAngle(h - s.heading));
+      const h = ats[i] + side * (clears[i] + 1e-6), off = Math.abs(wrapAngle(h - like));
       if (off < least && !inArc(n, h)) { least = off; best = h; }
     }
   }
@@ -26,9 +27,9 @@ export function safeHeading(d: ShipDef, s: Sim, want: number, shy = 8, bound?: I
 }
 /** The rocks and islands near enough to matter: which way each lies, how wide a berth it needs to either side of that, and how far off it is. Used again at every call. */
 const ats: number[] = [], clears: number[] = [], gaps: number[] = [];
-function arcs(d: ShipDef, s: Sim, shy: number, bound?: Island): number {
-  // A bigger ship answers more slowly, so she looks further ahead and passes wider.
-  const room = d.beam * 2.5 + 2.9, look = 25 + (d.bow - d.stern) * 2.4;
+function arcs(d: ShipDef, s: Sim, shy: number, bound: Island | undefined, more: number): number {
+  // A bigger ship answers more slowly, so she looks further ahead and passes wider. So does one that wind or wave drives faster than she sails.
+  const room = d.beam * 2.5 + 2.9, look = 25 + (d.bow - d.stern) * 2.4 + more + Math.max(0, s.speed - d.handling.top) * 8;
   let count = 0;
   for (let n = 0; n < ROCKS.length + ISLANDS.length; n++) {
     const isle = ISLANDS[n - ROCKS.length], r = isle ?? ROCKS[n], wide = isle ? isle.r * 1.1 + shy : r.r;
@@ -53,6 +54,8 @@ export function alongside(s: Sim, other: Sim, range: number, side: number): { wa
 }
 
 export const MATE = HELM;
+/** Meeting the great wave: metres further than usual he looks for rocks, how far off its way she can be held while it carries her, and seconds before he is at the wheel and she begins to answer it. */
+const WAVE = { look: 150, lean: 0.5, answer: 2.2 } as const;
 
 /** Haul a slow ship gently into her berth beside an island. True once she lies there. */
 export function warp(d: ShipDef, s: Sim, isle: Island, dt: number): boolean {
@@ -83,19 +86,39 @@ export class Helmsman {
   errand: { x: number; z: number; doing: number } | undefined;
   /** How fast she was going before the errand, and whether this one has been begun. */
   private way = 0; private turned = false;
+  /** Gale's great wave, the state's own. The room hands it over. */
+  swell: Swell | undefined;
+  /** And the one she is still shouting for. */
+  readonly due: Swell = { from: 0, x: 0, z: 0, dir: 0 };
+  /** The wave he last made up his mind about, by when it was called, and whether he takes it on the bow. */
+  private met = 0; private bows = false;
+  /** It carried us off from a raider he was fighting: he goes back to her. Or she lay still with her sail in, and is to lie still again. */
+  private chase = false; private lay = false;
   /** Told to go somewhere during a raid: go there, and let the raider be. */
   private leave = false;
 
-  go(isle: Island, raid: boolean): void { this.order = 'go'; this.bound = isle; this.lined = 0; this.leave = raid; }
-  sail(course: number, raid: boolean): void { this.order = 'sail'; this.bound = undefined; this.course = course; this.leave = raid; }
-  stop(): void { this.order = 'stop'; this.way = 0; this.bound = undefined; }
+  go(isle: Island, raid: boolean): void { this.order = 'go'; this.bound = isle; this.lined = 0; this.leave = raid; this.chase = this.lay = false; }
+  sail(course: number, raid: boolean): void { this.order = 'sail'; this.bound = undefined; this.course = course; this.leave = raid; this.chase = this.lay = false; }
+  stop(): void { this.order = 'stop'; this.way = 0; this.bound = undefined; this.chase = this.lay = false; }
   /** Someone else has the wheel. When they let go he carries on the way they were heading. */
-  rest(s: Sim): void { this.order = 'keep'; this.bound = undefined; this.course = s.heading; this.leave = false; this.way = 0; this.duel.reset(); }
+  rest(s: Sim): void { this.order = 'keep'; this.bound = undefined; this.course = s.heading; this.leave = this.chase = this.lay = false; this.way = 0; this.duel.reset(); }
 
   step(d: ShipDef, s: Sim, foe: Sim | undefined, hands: { sail: boolean; anchor: boolean }, t: number, dt: number): number {
     s.pace = 0;
     if (s.anchor > 0.6 && this.order !== 'sail' && this.order !== 'go') { this.course = s.heading; steer(s, s.heading, dt); return MATE.WAITING; }
-    if (!foe) { this.leave = false; this.duel.reset(); }
+    if (!foe) { this.leave = this.chase = false; this.duel.reset(); }
+    const wave = this.wave(d, s, t, foe);
+    if (wave !== undefined && !(this.order === 'go' && s.speed < 3.4 && berthNear(d, s) === this.bound)) {
+      // On its face she goes twice as fast as she ever does, and it is slow work to turn her there: he looks for rocks all the way it could carry her.
+      // Something far off that he cannot pass and still ride must not send her into what is near.
+      const far = safeHeading(d, s, wave, 8, undefined, WAVE.look, wave);
+      steer(s, Math.abs(wrapAngle(far - wave)) < WAVE.lean ? far : safeHeading(d, s, wave, 8, undefined, WAVE.look / 3, wave), dt);
+      // She turns tightest at half her speed, so he takes the way off her until she is round.
+      const round = Math.abs(wrapAngle(wave - s.heading)) < (this.bows ? RIDE.bow : RIDE.stern) - 0.1;
+      s.pace = round ? this.bows ? 0.7 : 1 : clamp((d.handling.top * 0.5 - s.speed) * 0.7, -1, 1);
+      return MATE.WAVE;
+    }
+    if (this.chase && Math.hypot(foe!.x - s.x, foe!.z - s.z) < 100) this.chase = false;
     if (this.errand) { if (!this.turned) { this.turned = true; this.way = Math.max(this.way, s.speed); } return this.visit(d, s, this.errand, dt); }
     this.turned = false;
     if (this.order === 'stop') {
@@ -121,10 +144,38 @@ export class Helmsman {
       return MATE.SAILING;
     }
     this.way = 0;
+    if (this.lay && this.order === 'keep') {
+      steer(s, s.heading, dt);
+      if (s.speed > 0.3) { s.pace = -1; return MATE.STOPPING; }
+      this.lay = false; s.sail = 0;
+    }
     if (this.order === 'keep' && s.sail < 0.05 && Math.abs(s.speed) < 0.5) { this.course = s.heading; steer(s, s.heading, dt); return MATE.WAITING; }
     steer(s, safeHeading(d, s, this.course), dt);
     if (this.order === 'sail') s.pace = 1;
     return MATE.SAILING;
+  }
+
+  /**
+   * The heading on which to meet the great wave, while it is near enough to matter: stern to it, and she rides. Lying nearly bow to it with no time to
+   * come round, he keeps her bow to it, for half way round is where it would roll her.
+   */
+  wave(d: ShipDef, s: Sim, t: number, foe?: Sim): number | undefined {
+    const w = this.due.from ? this.due : this.swell;
+    if (!w?.from || s.anchor > 0.6 || s.flood >= 1 || this.war.aboard) return undefined;
+    const { dir } = w, sin = Math.sin(dir), cos = Math.cos(dir), age = t - w.from, ahead = (s.x - w.x) * sin + (s.z - w.z) * cos - SWELL.speed * age + SWELL.off, left = SWELL.lasts - SWELL.sink / 2 - age;
+    // Gone by, going down, never to reach us, or passing wide of us.
+    if (ahead < -SWELL.back * 0.75 || left <= 0 || ahead > SWELL.face + left * SWELL.speed || Math.abs((s.x - w.x) * cos - (s.z - w.z) * sin) > SWELL.wide + SWELL.soft) return undefined;
+    // The shout and the wave that comes of it are one.
+    if (Math.abs(this.met - w.from) > 1) {
+      this.met = w.from;
+      this.chase = this.fights(s, foe) && this.duel.doing !== HELM.RUNNING;
+      this.lay = this.order === 'keep' && !this.chase && s.sail < 0.05 && s.speed < 0.5;
+      if (this.order === 'keep' && !this.lay) this.way = Math.max(this.way, s.speed);
+      const off = Math.abs(wrapAngle(s.heading - dir)), time = Math.max(0, (ahead - SWELL.face * 0.7) / Math.max(5, SWELL.speed - s.speed * Math.cos(off)) - WAVE.answer), turn = time * d.handling.fast * 0.85;
+      const stern = off - RIDE.stern + 0.1, bow = Math.PI - RIDE.bow + 0.1 - off;
+      this.bows = stern > turn && bow < stern;
+    }
+    return this.bows ? wrapAngle(dir + Math.PI) : dir;
   }
 
   /** Tests keep the wheel where it is, and him off it. */
@@ -135,7 +186,7 @@ export class Helmsman {
   get duelling(): boolean { return this.duel.held !== undefined; }
   steady(s: Sim): boolean { const c = this.duel.held; return c !== undefined && Math.abs(wrapAngle(c - s.heading)) < 0.12; }
   /** Is there a raider near enough to fight, and have we not been told to leave her be? */
-  fights(s: Sim, foe: Sim | undefined): boolean { return !!foe && !this.leave && Math.hypot(foe.x - s.x, foe.z - s.z) < 150; }
+  fights(s: Sim, foe: Sim | undefined): boolean { return !!foe && !this.leave && Math.hypot(foe.x - s.x, foe.z - s.z) < (this.chase ? 450 : 150); }
   get told(): 'keep' | 'sail' | 'stop' | 'go' { return this.order; }
   /** The island she lies at, anchored or nearly there. */
   docked(d: ShipDef, s: Sim): Island | undefined { return s.anchor > 0.6 ? berthNear(d, s, 4) : undefined; }

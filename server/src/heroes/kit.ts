@@ -1,4 +1,4 @@
-import type { PlayerInput, Pose, Sea, ShipDef, Vec3 } from '@dreadmates/shared';
+import type { PlayerInput, Pose, Sea, ShipDef, Swell, Vec3 } from '@dreadmates/shared';
 import type { Glimpse } from '../arsenal.ts';
 import type { Battle, Sim } from '../battle.ts';
 import type { Hull } from '../decks.ts';
@@ -26,6 +26,8 @@ export interface AbleWorld {
   afloat(h: Hull): boolean;
   /** Who wants to know that somebody's own blade or ball has found something: `id` in that list. */
   hot: ((slot: number, list: Targets, id: number) => void)[];
+  /** The great wave somebody is shouting for: `from` is the moment it will rise, or 0. Whoever has our wheel hears the shout, and acts on it. */
+  due: Swell;
   /** Hurt one of the crew. */
   hurt(p: PlayerSchema, by: number): void;
   /** Help up one who is down. */
@@ -77,6 +79,8 @@ export interface HeroPart {
   may?(p: PlayerSchema, i: PlayerInput): string | undefined;
   /** X was pressed and the shout has gone out: for whatever must be settled then, such as where they were looking. */
   call?(p: PlayerSchema, i: PlayerInput): void;
+  /** Each input of theirs, for an ultimate that follows where they look. */
+  hear?(p: PlayerSchema, i: PlayerInput): void;
   /** The warning has run out. It takes hold. */
   ult(p: PlayerSchema): void;
   /** Its time is up, or it was ended. */
