@@ -291,7 +291,7 @@ export class Hud {
     this.mate(net, now, p.station);
     if (p.station === STATION.DOWN) { this.quiet(); return this.say('', wet >= 1 ? 'Knocked out. You will wake on the next ship.' : 'Knocked out. You will be back on your feet in a moment.'); }
     if (p.frame !== FRAME.SHIP) this.manning(false);
-    if (wet >= 1 && p.frame === FRAME.SHIP) { this.quiet(); this.manning(false); return this.say('Space', 'Swim for it, or stay with her to the end'); }
+    if (wet >= 1 && p.frame === FRAME.SHIP) { this.quiet(); this.manning(false); return wet < 1.8 ? this.say('Space', 'Swim for it, or stay with her to the end') : this.say('', ''); }
     if (p.frame === FRAME.WATER) {
       this.quiet();
       if (this.offer(net, handy, ours, me)) return;

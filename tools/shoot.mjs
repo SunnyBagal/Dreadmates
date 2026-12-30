@@ -99,7 +99,7 @@ const SHOTS = {
   ride2: { storm: 0, wait: 2600, test: { flood: 1.3 }, place: [0, 2.2, 1], yaw: 0, pitch: 0.25 },
   ride3: { storm: 0, wait: 1000, test: { flood: 1.65 }, place: [0.9, 1.5, 3], yaw: 3.14, pitch: 0.3 },
   ridethird: { storm: 0, wait: 2600, test: { flood: 1.3 }, place: [0, 2.2, 1], yaw: 0, pitch: 0, third: true },
-  rideblack: { storm: 0, wait: 1500, test: { flood: 1.8 }, place: [0, 2.2, 1] },
+  rideblack: { storm: 0, wait: 1500, test: { flood: 1.8 }, place: [0, 2.2, 1], yaw: 0, pitch: 0 },
   castaway: { storm: 0, wait: 1500, test: { flood: 1.4 }, swim: true },
   down: { storm: 0, wait: 700, test: { hurt: 100 }, third: true },
   swim: { storm: 0, wait: 2500, swim: true },

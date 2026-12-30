@@ -255,7 +255,7 @@ function frame(now: number): void {
   env.follow(ashore ? mine : shipAt, ashore ? undefined : ship.group.matrix, under ? 4 : easing ? pace.shadows : 1);
   // What the haze or the dark hides is not drawn. It has faded out by then, so nothing is seen to go.
   const sight = under ? env.murkSight : env.sight;
-  sky.visible = !under;
+  sky.visible = spray.group.visible = !under;
   sharks.update(t, sea, camera.position, sight, depths, audio, dt);
   diver.update(net, feetOf, under, depths, audio, dt);
   foundering.update(net, def, pose, sea, feetOf, under, depths, audio, dt);
