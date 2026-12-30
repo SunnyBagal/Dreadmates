@@ -1,5 +1,5 @@
 import {
-  BODIES, CHARGE, EYE, FRAME, HERO, PAIRS, TAP, WORKS, aimAt, sees, shipToWorld, spend, worldY,
+  BODIES, CHARGE, EYE, FRAME, HERO, PAIRS, STATION, TAP, WORKS, aimAt, sees, shipToWorld, spend, worldY,
   type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
 import type { AbleWorld, Found, HeroPart, Kit } from './heroes/kit.ts';
@@ -37,7 +37,7 @@ export class Ables {
     this.ults = new Ultimates({ st, part: (h) => this.parts[h], tell: world.tell, who: this.who, where: this.where, refuse });
     this.kit = {
       ...world, put: this.put, clear: this.clear, work: this.work, boon: this.boon, has: (s, bit) => (st.boons[s] & bit) !== 0, who: this.who, where: this.where, sight: this.sight,
-      aim: this.aim, near: this.near, pair: this.pair, charge: (s, n) => this.ults.charge(s, n), end: (s) => this.ults.end(s),
+      aim: this.aim, near: this.near, pair: this.pair, charge: (s, n) => this.ults.charge(s, n), harm: (s, n) => this.ults.charge(s, n / CHARGE.harm), thump: this.thump, end: (s) => this.ults.end(s),
     };
     this.parts = { [HERO.ROOK]: new Rook(this.kit), [HERO.NIX]: new Nix(this.kit) };
   }
@@ -110,6 +110,17 @@ export class Ables {
     });
   }
 
+  private thump: Kit['thump'] = (at, reach, harm, out) => {
+    for (const p of this.world.st.players.values()) {
+      const o = this.where(p, this.feet), dx = o.x - at.x, dz = o.z - at.z, d = Math.hypot(dx, o.y + 0.9 - at.y, dz);
+      if (d > reach || this.world.st.hp[p.slot] <= 0) continue;
+      if (p.station === STATION.NONE) {
+        const k = out / Math.max(0.4, Math.hypot(dx, dz)), h = this.world.hull(p.frame)?.pose.heading ?? 0, c = Math.cos(h), s = Math.sin(h);
+        p.vx += (c * dx - s * dz) * k; p.vz += (s * dx + c * dz) * k; p.vy = 4; p.grounded = false;
+      }
+      this.world.hurt(p, Math.round(harm * (1 - 0.8 * d / reach)));
+    }
+  };
   private pair: Kit['pair'] = (id, a, b, at) => {
     const { st } = this.world, last = this.said.get(id) ?? -99;
     if (a === b || st.t - last < AGAIN || !PAIRS.some((o) => o.id === id)) return;

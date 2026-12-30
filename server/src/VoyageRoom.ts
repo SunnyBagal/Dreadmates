@@ -147,7 +147,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       tell: (type, m) => this.tell(type, m), line: (p) => { this.lines[p.slot] = 0.4; }, raise: (p) => this.raise(p),
     });
     this.ables = new Ables({
-      st: this.state, def: this.ship, sim: this.sim, pose: this.pose, sea: this.sea, battle: this.battle, haul: this.haul, targets: this.targets,
+      st: this.state, def: this.ship, sim: this.sim, pose: this.pose, sea: this.sea, battle: this.battle, haul: this.haul, guards: this.guards, targets: this.targets,
       hurt: (p, by) => this.hurt(p, by), raise: (p) => this.raise(p), tell: (type, m) => this.tell(type, m), seal: (h) => { this.battle.timbers.seal(h); this.dry(); }, line: (p, s) => { this.lines[p.slot] = s; }, hull: (f) => this.hullOf(f), afloat: (h) => this.afloat(h),
     }, (p, why) => { for (const [id, o] of this.state.players) if (o === p) this.clients.find((c) => c.sessionId === id)?.send('not-yet', { why }); });
     // In tests of other things he keeps to the wheel, the anchor and the guns, unless they ask for the whole of him.
@@ -365,7 +365,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.ables.step(dt);
     this.battle.timbers.step(dt);
     this.watch(dt);
-    if (this.sim.flood < 1) this.recover(dt);
+    if (this.sim.flood < 1) { this.recover(dt); this.lost = false; }
     if (this.sim.flood >= 1) this.goDown();
     this.syncShip();
     this.band.step(st, dt);
