@@ -55,7 +55,7 @@ for (const round of [1, 2]) for (const name of names) {
     if (act.call) d[act.call]();
     if (act.item !== undefined) d.controls.item = act.item;
     if (act.then) setTimeout(() => d.net().room.send('test', act.then), 900);
-    if (act.zoom) setTimeout(() => { d.controls.zoomed = act.zoom; }, 1200);
+    if (act.zoom) { const up = setInterval(() => { if (d.controls.zooming) { d.controls.zoomed = act.zoom; clearInterval(up); } }, 50); }
     (act.heroes ?? []).forEach((h, i) => setTimeout(() => { d.net().pickHero(h); setTimeout(() => { for (const k of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(k, { code: 'KeyQ' })); }, 500); }, i * 1400));
     let was = now(), before = snap(), frames = 0;
     while (now() - began < act.ms) {
