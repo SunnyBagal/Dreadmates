@@ -22,12 +22,12 @@ test('man a cannon and sink a raider with 150 ms of delay, while a mate watches'
   const answer = await a.evaluate(async () => {
     const f = window.__dm.fight(), t0 = performance.now();
     window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); window.dispatchEvent(new MouseEvent('mouseup', { button: 0 }));
-    while (f.since[0][2] > 5 && performance.now() - t0 < 2000) await new Promise(requestAnimationFrame);
+    while (f.since[2] > 5 && performance.now() - t0 < 2000) await new Promise(requestAnimationFrame);
     return performance.now() - t0;
   });
   expect(answer).toBeLessThan(100);
   // The mate sees it fired too.
-  await expect.poll(() => b.evaluate(() => window.__dm.fight().since[0][2])).toBeLessThan(2);
+  await expect.poll(() => b.evaluate(() => window.__dm.fight().since[2])).toBeLessThan(2);
 
   // Keep the gun on her, holding the button to fire as fast as it loads.
   await a.evaluate(() => {

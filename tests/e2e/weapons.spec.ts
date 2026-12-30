@@ -16,7 +16,7 @@ const track = (p: Page, i: number) => p.evaluate((n) => {
   const d = window.__dm;
   d.sway(0); clearInterval(window.tracking);
   window.tracking = setInterval(() => {
-    const g = d.fight().crew[n].group.matrixWorld.elements, f = d.memory[d.net().slot].feet, dx = g[12] - f.x, dy = g[13] + 1.25 - f.y - 1.54, dz = g[14] - f.z;
+    const g = d.fight().foes[0].crew[n].group.matrixWorld.elements, f = d.memory[d.net().slot].feet, dx = g[12] - f.x, dy = g[13] + 1.25 - f.y - 1.54, dz = g[14] - f.z;
     d.controls.yaw = Math.atan2(dx, dz) - d.pose.heading; d.controls.pitch = Math.atan2(dy, Math.hypot(dx, dz));
   }, 4);
 }, i);
@@ -114,7 +114,7 @@ test('board her on a slow line: her deck holds you, the raised blade and the cut
   await send(a, { aboard: [0.3, -1.2] });
   await expect.poll(() => frame(a)).toBe(3000);
   // The mate sees where they stand: on her, not in the sea beside her.
-  await expect.poll(() => b.evaluate(() => { const d = window.__dm, c = d.crew[0].group.matrixWorld.elements, f = d.fight().crew[0].group.matrixWorld.elements; return Math.hypot(c[12] - f[12], c[14] - f[14]); })).toBeLessThan(10);
+  await expect.poll(() => b.evaluate(() => { const d = window.__dm, c = d.crew[0].group.matrixWorld.elements, f = d.fight().foes[0].crew[0].group.matrixWorld.elements; return Math.hypot(c[12] - f[12], c[14] - f[14]); })).toBeLessThan(10);
   await a.keyboard.press('2');
   await a.waitForTimeout(900);
   expect(await click(a)).toBeLessThan(100);
