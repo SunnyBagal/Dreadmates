@@ -55,8 +55,9 @@ export class Abilities {
     v.eye.x = feet.x; v.eye.y = feet.y + EYE; v.eye.z = feet.z;
     aimAt(controls.aimYaw, controls.aimPitch, v.look);
     v.awake = playing && net.hp > 0 && me.station !== STATION.DOWN;
-    v.ready = v.awake && mayAble(me);
-    v.press = v.ready && controls.tapped('KeyQ');
+    // The steps of this frame are already taken, and one of them may have heard the key: what counts is whether a charge was ready before.
+    const could = v.ready; v.ready = v.awake && mayAble(me);
+    v.press = v.awake && (could || v.ready) && controls.tapped('KeyQ');
     this.calls.update(v);
     v.hint = '';
     for (const k in this.views) this.views[k]!.draw?.(v);
