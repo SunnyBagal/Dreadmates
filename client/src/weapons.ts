@@ -98,7 +98,7 @@ export class Weapons {
   show(hud: Hud, me: PlayerState): void {
     const item = wields(me);
     hud.arms(item, loaded(me, item), gunOf(item)?.holds ?? 0, loading(item, me.charge ?? 0));
-    const hit = this.struck < 0.16;
+    const hit = this.struck < 0.16 || this.fight.sight.home;
     if (hit !== this.marked) { this.marked = hit; document.getElementById('dot')!.classList.toggle('hit', hit); }
   }
 

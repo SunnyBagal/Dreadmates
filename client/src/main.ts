@@ -226,7 +226,6 @@ function frame(now: number): void {
 
   fight.lie(T, sea, dt);
   drawCrew(t, dt);
-  fight.see = env.sight;
   fight.update(net, controls, sea, pose, ship, qShip, camera, mode === 'playing', dt);
   guards.update(t, camera.position, env.sight, fight, audio, dt);
   drawVoyage(t, dt);
@@ -489,7 +488,7 @@ function indoors(def: ShipDef, e: Vec3, back: Vec3, dt: number): void {
 /** The view from behind a gun, with everything that would hang in the way cleared. */
 function aimView(c: ShipDef['cannons'][number] | undefined, gun: number, dt: number): void {
   gunView.update(c, def, pose, controls, camera, fight.shake * sway * 0.03, dt);
-  $('dot').hidden = gunView.settled > 0.5;
+  $('dot').hidden = gunView.ring;
   ship.furlFor(gunView.settled > 0.25);
   // A mortar is out of the picture, below. A cannon is right in front of you, so it fades.
   ship.fade(c && c.kind !== 'mortar' ? gun : -1, dt);

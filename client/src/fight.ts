@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  GUN, LOOT, BODIES, MORTAR, RAIDER, RAIDER_FLAGS, STATION, ballAt, barrel, clamp, groundHeight, holdRange, hullHalfWidth, launch, layOf, muzzle, reloadOf, sailEfficiency, shipPose, shipToWorld, smoothstep, sweepShip, traverseOf, WARE, windDirection, wrapAngle,
+  GUN, LOOT, BODIES, MORTAR, RAIDER, RAIDER_FLAGS, STATION, ballAt, barrel, clamp, groundHeight, hullHalfWidth, launch, layOf, muzzle, reloadOf, sailEfficiency, shipPose, shipToWorld, smoothstep, sweepShip, traverseOf, WARE, windDirection, wrapAngle,
   type PlayerInput, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
@@ -15,9 +15,8 @@ import { RaiderCrew } from './scene/raiders.ts';
 import { ShipMesh, type ShipPose } from './scene/shipmesh.ts';
 import type { Spray } from './scene/spray.ts';
 import type { Wake } from './scene/wake.ts';
-import { glimpse, islandName } from './goal.ts';
+import { islandName } from './goal.ts';
 import { dugUp } from './goods.ts';
-import { type Course } from './gunner.ts';
 import { Sight } from './sight.ts';
 import { boughtNews } from './stall.ts';
 import { C, S } from './timeline.ts';
@@ -63,8 +62,7 @@ export class Fight {
   private shown: number[];
   /** Seconds for which our own throw of the bucket has already been seen. */
   private sloshed = 0;
-  private rests = { traverse: 0, lift: 0 }; private laid = { lift: 0, due: 0 }; private spare: Shot = { id: 0, ship: 0, gun: 0, t: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
-  private course: Course = { x: 0, z: 0, heading: 0, speed: 0, flood: 0, turn: 0 };
+  private rests = { traverse: 0, lift: 0 };
   /** The last shot of our own: when we clicked, by the shared clock. */
   private clickedAt = 0;
   /** A shot we have shown, and the server has not confirmed. */
@@ -146,19 +144,17 @@ export class Fight {
       const c = this.def.cannons[i];
       let to = 0, up: number = GUN.rest, k = 1 - Math.exp(-dt * 3);
       // Our own barrel lies just where we look.
-      if (i === gun) { this.point(ours, i, traverseOf(c, controls.yaw), layOf(c, controls.pitch), sea); to = this.rests.traverse; up = this.rests.lift; k = 1; }
+      if (i === gun) { this.point(ours, i, traverseOf(c, controls.yaw), layOf(c, controls.pitch)); to = this.rests.traverse; up = this.rests.lift; k = 1; }
       else for (let p = 0; p < BODIES; p++) {
         const o = S.crew + p * C.size;
-        if (p !== net.slot && T[o + C.on] && T[o + C.station] === STATION.CANNON + i) { this.point(ours, i, T[o + C.ctl], T[o + C.ctl2], sea); to = this.rests.traverse; up = this.rests.lift; k = 1 - Math.exp(-dt * 24); }
+        if (p !== net.slot && T[o + C.on] && T[o + C.station] === STATION.CANNON + i) { this.point(ours, i, T[o + C.ctl], T[o + C.ctl2]); to = this.rests.traverse; up = this.rests.lift; k = 1 - Math.exp(-dt * 24); }
       }
       g.traverse += (to - g.traverse) * k; g.lift += (up - g.lift) * k; g.kick = kick(this.since[0][i], reloadOf(c));
     });
 
     const aiming = manned && playing && T[S.flood] < 1 ? this.def.cannons[gun] : undefined, ring = aiming?.kind === 'mortar', cannon = !!aiming && !ring;
     if (cannon) {
-      const f = this.course, seen = T[S.foe] === 1 && glimpse(Math.hypot(T[S.fx] - camera.x, T[S.fz] - camera.z), this.see, this.flashed) > 0;
-      f.x = T[S.fx]; f.z = T[S.fz]; f.heading = T[S.fheading]; f.speed = T[S.fspeed]; f.flood = T[S.fflood]; f.turn = this.turn;
-      this.sight.solve(this.def, gun, ours, T[S.speed], traverseOf(aiming, controls.yaw), layOf(aiming, controls.pitch), sea, seen ? f : undefined);
+      this.sight.solve(this.def, gun, ours, T[S.speed], traverseOf(aiming, controls.yaw), layOf(aiming, controls.pitch), sea);
     } else if (ring) launch(this.def, ours, gun, traverseOf(aiming, controls.yaw), layOf(aiming, controls.pitch), 0, this.aim);
 
     // Your own gun answers at once, ball and all. A click while it loads is kept, and it goes off the moment it can.
@@ -209,17 +205,12 @@ export class Fight {
   private gunCamera: THREE.PerspectiveCamera | undefined; private gunReady = 1; private gunOn = false;
   /** Draw the gunner's marks, once the camera is where it will be for this frame. */
   mark(dt: number): void { if (this.gunCamera) this.sight.draw(this.gunOn, this.gunReady, this.gunCamera, dt); }
-  /** How far we can see in this haze. */
-  see = 1000;
 
   private ringed = true;
   /** How a gun aimed this way lies in the ship as we draw her. A mortar has no barrel to tip toward the sea: it only shows its range. */
-  private point(ours: Pose, gun: number, traverse: number, lay: number, sea: Sea): void {
+  private point(ours: Pose, gun: number, traverse: number, lay: number): void {
     const c = this.def.cannons[gun];
-    if (c.kind === 'mortar') { this.rests.traverse = traverse * 0.55; this.rests.lift = 0.04 + 0.24 * (lay / MORTAR.far); } else {
-      holdRange(this.def, ours, gun, traverse, lay, 0, sea.t, sea.storm, this.spare, this.laid);
-      barrel(ours, c, traverse, this.laid.lift, this.rests);
-    }
+    if (c.kind === 'mortar') { this.rests.traverse = traverse * 0.55; this.rests.lift = 0.04 + 0.24 * (lay / MORTAR.far); } else barrel(ours, c, traverse, lay, this.rests);
   }
 
   /** Where she lies this frame. Before anyone is drawn: some may be standing on her. */

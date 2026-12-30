@@ -1,4 +1,4 @@
-import { BREATH, isUnder, WRECKS, BAIL, throwsLeft, canPlank, leakage, PLANKS, FRAME, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, MEN, TRADER_AT, atTrader, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, worth, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
+import { BREATH, isUnder, WRECKS, BAIL, throwsLeft, canPlank, leakage, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, MEN, TRADER_AT, atTrader, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, worth, reachOf, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import { goods } from './goods.ts';
 import { glimpse, islandLabel, nearestAfloat, nextGoal, type Goal } from './goal.ts';
@@ -328,10 +328,10 @@ export class Hud {
         this.two.show('Speed', 0, Math.min(1, Math.abs(v)), now[S.anchor] > 0.6 ? 'anchor is down' : v < -0.02 ? 'going astern' : c2 < -0.1 ? 'braking' : v < 0.03 ? 'stopped' : c2 > 0.1 ? v > 0.8 ? 'full sail' : 'gathering speed' : 'running on');
       }
       if (s.id >= STATION.CANNON) {
-        // The distance is on the water, beside the mark. A mortar still wants its bar.
-        const c = d.cannons[s.id - STATION.CANNON], left = fight.loading[s.id - STATION.CANNON];
-        if (c.kind === 'mortar') this.two.show('Range', 0, clamp(c2 / MORTAR.far, 0, 1), `${Math.round(c2 / 5) * 5} m`); else this.two.hide();
-        this.one.show(c.kind === 'mortar' ? 'Mortar' : 'Cannon', 0, clamp(1 - left / reloadOf(c), 0, 1), left > 0 ? 'loading' : 'ready');
+        // How far she carries as she is laid, over a flat sea.
+        const c = d.cannons[s.id - STATION.CANNON], left = fight.loading[s.id - STATION.CANNON], mortar = c.kind === 'mortar', far = mortar ? c2 : reachOf(d, c2);
+        this.two.show('Range', 0, clamp(far / (mortar ? MORTAR.far : GUN.far), 0, 1), `${Math.round(far / 5) * 5} m`);
+        this.one.show(mortar ? 'Mortar' : 'Cannon', 0, clamp(1 - left / reloadOf(c), 0, 1), left > 0 ? 'loading' : 'ready');
       }
       else if (s.id === STATION.HELM) this.one.show('Wheel', 0.5, 0.5 + c / 2, Math.abs(c) < 0.04 ? 'straight' : c > 0 ? 'right' : 'left');
       else if (s.id === STATION.SAIL) {

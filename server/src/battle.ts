@@ -1,5 +1,5 @@
 import {
-  CREST, GUN, HAVEN, ISLANDS, RAIDER, ROCKS, WORLD_RADIUS, ballAt, clamp, holdRange, inRock, launch, reloadOf, shipPose, shipsApart, stepFlood, stepShip, sweepShip,
+  GUN, HAVEN, ISLANDS, RAIDER, ROCKS, WORLD_RADIUS, ballAt, clamp, inRock, launch, reloadOf, shipPose, shipsApart, stepFlood, stepShip, sweepShip,
   type Pose, type Sea, type ShipDef, type ShipState, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import { solve, type Lay } from './mate.ts';
@@ -13,7 +13,7 @@ export const freshShip = (): Sim => ({ x: 0, z: 0, heading: 0, speed: 0, flood: 
 export const FOE = { NONE: 0, SAILING: 1, SINKING: 2, /** Her crew are down and her colours are struck. She is ours, and will not float for long. */ TAKEN: 3 } as const;
 
 /** How the enemy fights: seconds between shots from one gun, how unsteady her gunners are sideways and up and down, in radians, once they have the range (the first shots go wide), and how far off she likes to lie. */
-const RAID = { reload: 9, side: 0.15, up: 0.06, range: 38, reach: 85, traverse: 0.5, damage: 0.027, leak: 0.003, wait: 75, again: 75, lost: 230, /** and seconds she may take over it */ linger: 90 };
+const RAID = { reload: 9, side: 0.15, up: 0.06, range: 38, reach: 85, traverse: 0.5, damage: 0.026, leak: 0.0022, wait: 75, again: 75, lost: 230, /** and seconds she may take over it */ linger: 90 };
 
 /** A click this many seconds before a gun is loaded still counts, and the wait is added to the next. The crew's own clocks run a little apart from ours. */
 const EARLY = 0.12;
@@ -27,8 +27,8 @@ const BALL = { harm: 100, radius: 0.3 } as const;
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const pose0 = (): Pose => ({ x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 });
 
-/** A ball in the air, how long it has been there, and the age at which it should reach its mark. 0 if nobody held a range. */
-type Flying = Shot & { age: number; due: number };
+/** A ball in the air, and how long it has been there. */
+type Flying = Shot & { age: number };
 
 /** Shots, holes, flooding and the enemy ship. The room owns the crew and their ship, and calls in here once a step. */
 export class Battle {
@@ -45,7 +45,6 @@ export class Battle {
   /** What else our balls can strike, besides ships. The room fills it. */
   targets: Targets[] = [];
   private shots: Flying[] = [];
-  private laid = { lift: 0, due: 0 };
   private ids = 0;
   private foeHoles = 0;
   private foeGuns = [0, 0, 0, 0];
@@ -55,7 +54,7 @@ export class Battle {
   private volleys = 0;
   private loaded: number[];
   private p = vec(); private q = vec(); private o = vec();
-  private aim: Lay = { traverse: 0, lift: 0, range: 0, lay: 0 };
+  private aim: Lay = { traverse: 0, lift: 0, range: 0 };
   private st: VoyageState;
   private def: ShipDef;
   private send: (type: string, m: unknown) => void;
@@ -80,16 +79,14 @@ export class Battle {
     if (this.loaded[gun] > EARLY || ship.flood >= 1) return false;
     this.loaded[gun] += reloadOf(this.def.cannons[gun]);
     const s = this.shot(0, gun);
-    // A voyage that has not begun has no clock and no weather yet.
-    holdRange(this.def, pose, gun, traverse, lay, ship.speed, this.st.t ?? 0, this.st.storm ?? 0, s, this.laid);
-    s.due = this.laid.due;
+    launch(this.def, pose, gun, traverse, lay, ship.speed, s);
     this.loose(s);
     return true;
   }
-  private shot(ship: number, gun: number): Flying { return { id: ++this.ids, ship, gun, t: this.st.t, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, due: 0 }; }
+  private shot(ship: number, gun: number): Flying { return { id: ++this.ids, ship, gun, t: this.st.t, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0 }; }
   private loose(s: Flying): void {
     this.shots.push(s);
-    const { age: _, due: __, ...m } = s;
+    const { age: _, ...m } = s;
     this.send('fire', m);
   }
 
@@ -195,12 +192,9 @@ export class Battle {
     return true;
   }
 
-  /** Has the sea stopped this ball? The age at which it went in, or -1. Short of its mark, the top of a wave does not stop it. */
+  /** Has the sea stopped this ball? The age at which it went in, or -1. */
   private sunk(s: Flying, p: Vec3, sea: Sea, from: number, to: number): number {
-    // At its mark it meets the sea, even if it comes out of the back of a wave there and would only graze it.
-    if (from < s.due && to >= s.due) { const q = ballAt(s, s.due, this.o); if (q.y < sea.height(q.x, q.z) + 0.3) return s.due; }
-    const deep = sea.height(p.x, p.z) - p.y;
-    if (deep <= 0 || (to < s.due && deep < CREST)) return -1;
+    if (p.y >= sea.height(p.x, p.z)) return -1;
     let lo = from, hi = to;
     for (let i = 0; i < 5; i++) { const mid = (lo + hi) / 2, q = ballAt(s, mid, this.o); if (q.y < sea.height(q.x, q.z)) hi = mid; else lo = mid; }
     return hi;
