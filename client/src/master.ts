@@ -30,6 +30,10 @@ export class MasterBar {
   private left = this.box.querySelector('b')! as HTMLElement; private was = this.box.querySelector('s')! as HTMLElement; private word = this.box.querySelector('p')!;
   private on = false; private n = -1; private slow = 1; private slowN = -1; private said = ''; private part = -1;
 
+  private red = document.getElementById('sting')!;
+  /** The edges of the picture go red for a moment: that one hit you. */
+  sting(): void { for (const a of this.red.getAnimations()) a.cancel(); this.red.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' }); }
+
   update(g: GuardsView, dt: number): void {
     const m = g.master, on = m.up && m.far < LAIR.r + 45;
     if (on !== this.on) { this.on = on; this.box.hidden = !on; this.slow = m.hp; }

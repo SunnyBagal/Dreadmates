@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ACT, DRAWN, GUARD, GUARD_POSTS, LAIR, SWEEP, TUG, blowOf, clamp, footing, groundHeight, swingAt, wrapAngle } from '@dreadmates/shared';
+import { ACT, DRAWN, FRAME, GUARD, GUARD_POSTS, LAIR, SWEEP, TUG, blowOf, clamp, footing, groundHeight, swingAt, touches, wrapAngle, type Vec3 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
 import type { Fight } from './fight.ts';
 import type { Net } from './net.ts';
@@ -63,7 +63,24 @@ export class GuardsView {
     for (let i = 0; i < this.meshes.length; i++) { const g = v.guards[i], at = 1 + i * FIELDS; o[at] = g.act; o[at + 1] = g.x; o[at + 2] = g.z; o[at + 3] = g.yaw; o[at + 4] = g.hp; o[at + 5] = g.nth; o[at + 6] = g.part; o[at + 7] = g.hold; o[at + 8] = g.out; o[at + 9] = g.wind; }
   }
 
-  update(t: number, eye: THREE.Vector3, sight: number, fight: Fight, audio: Audio, dt: number): void {
+  /** Called the moment one of their blows goes through us on our own screen. The server judges by the same moment and the same rule, but its word takes a while to come. */
+  onStruck: (heavy: boolean) => void = () => {};
+  /** The last blow to touch us, guardian by guardian. */
+  private felt = GUARD_POSTS.map(() => -1);
+  /** Is it going through us now? `feet` are where we are drawn. */
+  private touch(i: number, v: GuardView, x: number, y: number, z: number, yaw: number, feet: Vec3): void {
+    const b = blowOf(v.act, v.part), t = b ? v.age - v.hold! - b.wind : -1, net = this.net!;
+    if (!b?.hurt || t < 0 || t > b.strike || net.hp <= 0 || (net.self.frame !== FRAME.LAND && net.self.frame !== FRAME.WATER)) return;
+    const id = this.began[i].nth * 64 + (b.beat ? Math.floor(t / b.beat) : 0);
+    if (this.felt[i] === id) return;
+    const wet = net.self.frame === FRAME.WATER, dx = feet.x - x, dz = feet.z - z, sin = Math.sin(yaw), cos = Math.cos(yaw), low = v.act === ACT.RING || v.act === ACT.REAP || v.act === ACT.FLING;
+    if ((wet && net.self.y < -2.2) || !touches(v.act, b, t, dx * sin + dz * cos, dx * cos - dz * sin, wet ? 0 : feet.y - (low ? groundHeight(feet.x, feet.z) : y))) return;
+    this.felt[i] = id;
+    // On a raised blade it rings instead, and that is told by the server.
+    if (b.crush || !net.self.guard) this.onStruck(!!b.heavy || !!b.crush);
+  }
+
+  update(t: number, eye: THREE.Vector3, feet: Vec3, sight: number, fight: Fight, audio: Audio, dt: number): void {
     this.group.visible = this.count > 0 && Math.hypot(eye.x - LAIR.x, eye.z - LAIR.z) < Math.min(DRAWN.guards, sight + LAIR.r);
     this.hulks.length = 0;
     if (!this.count) return;
@@ -93,6 +110,7 @@ export class GuardsView {
       if (held) { v.act = held.act; v.age = held.age; v.time = 3; v.speed = 0; v.part = held.part ?? 0; v.hold = 0; v.out = held.out ?? 0; v.caught = false; }
       m.animate(v, dt);
       if (m.kind === GUARD.BELLWARDEN) this.havoc.draw(v, x, z, yaw, dt);
+      if (!held) this.touch(i, v, x, y, z, yaw, feet);
       if (!held) this.effects(i, v, x, y, z, yaw, eye, fight, audio, dt);
     }
   }

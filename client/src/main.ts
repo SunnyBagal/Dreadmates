@@ -94,6 +94,7 @@ trader.group.rotation.y = TRADER_AT.yaw;
 scene.add(trader.group);
 const guards = new GuardsView(env), masterBar = new MasterBar();
 scene.add(guards.group);
+guards.onStruck = (heavy) => { fight.shake = Math.max(fight.shake, heavy ? 1 : 0.65); audio.smack(0); if (heavy) audio.stomp(0, 0.7); masterBar.sting(); };
 /** Everybody's name, Bo's too. */
 const names = new Names(BODIES);
 scene.add(names.mesh);
@@ -247,7 +248,7 @@ function frame(now: number): void {
   fight.lie(T, sea, dt);
   drawCrew(t, dt);
   fight.update(net, controls, sea, pose, ship, qShip, camera, mode === 'playing', dt);
-  guards.update(t, camera.position, env.sight, fight, audio, dt); masterBar.update(guards, dt);
+  guards.update(t, camera.position, memory[net.slot].feet, env.sight, fight, audio, dt); masterBar.update(guards, dt);
   drawVoyage(t, dt);
   stall.update(net, pose, mode === 'playing', dt);
   controls.trading = hud.trading = stall.open;
