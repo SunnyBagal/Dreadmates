@@ -51,8 +51,8 @@ const HOME: Job = {
   id: JOB.HOME, name: 'come aboard', shared: true, laden: true,
   seek(b, m, offer) {
     if (onShip(m.p.frame) || b.world.sim.flood >= 1) return;
-    // Beaten: away from them and back to her, whatever he was told.
-    if (m.p.frame === FRAME.LAND && b.world.st.hp[m.p.slot] < BEATEN && b.hunted(m.p)) return offer(0, 130);
+    // Beaten: away from them and back to her, whatever he was told, and all the way.
+    if (m.p.frame === FRAME.LAND && b.world.st.hp[m.p.slot] < BEATEN && (b.hunted(m.p) || b.prowling())) return offer(0, 130);
     offer(0, b.world.helm.bent || m.p.frame === FRAME.WATER ? 68 : b.foe && b.folk.some((p) => !p.bot && onShip(p.frame)) ? 60 : 26);
   },
   act(b, m, dt) { if (onShip(m.p.frame)) return DONE; go(b, m, FRAME.SHIP, 0, 0, 0, 1, dt); return GOING; },
