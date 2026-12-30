@@ -2,7 +2,7 @@ import { FRAME, ISLANDS, ORDER, deckHeight, onShip, wrapAngle } from '@dreadmate
 import type { PlayerSchema } from '../schema.ts';
 import type { Brains } from './brains.ts';
 import { combat } from './combat.ts';
-import { place } from './company.ts';
+import { place, within } from './company.ts';
 import { JOB } from './kinds.ts';
 import { DONE, GOING, flat, vec, type Job, type Mind } from './mind.ts';
 import { go } from './travel.ts';
@@ -22,14 +22,14 @@ const FOLLOW: Job = {
   id: JOB.FOLLOW, name: 'go along', shared: true, laden: true,
   seek(b, m, offer) {
     const p = leader(b, m);
-    if (!p || (b.spent(m) && !onShip(p.frame))) return;
+    if (!p || m === b.keeper || (b.spent(m) && !onShip(p.frame)) || (onShip(m.p.frame) && !within(b, p))) return;
     if (m.order === ORDER.FOLLOW) return offer(p.slot, 30);
     // At anchor there is nothing to mind her for, and nobody goes ashore alone.
     if (b.world.sim.anchor > 0.6 && !b.world.helm.bent) offer(p.slot, 33);
   },
   act(b, m, dt) {
     const p = leader(b, m);
-    if (!p || p.slot !== m.at) return DONE;
+    if (!p || p.slot !== m.at || (onShip(m.p.frame) && !within(b, p))) return DONE;
     if (m.p.frame !== p.frame) {
       if (!m.step) { m.step = 1; if (p.frame === FRAME.LAND) b.say(m, 'ashore', 40); }
       if (p.frame === FRAME.WATER && m.p.frame === FRAME.SHIP && m.order !== ORDER.FOLLOW) return GOING;
@@ -57,7 +57,7 @@ const HOME: Job = {
 };
 const HOLD: Job = {
   id: JOB.HOLD, name: 'hold', shared: true, laden: true,
-  seek(_b, m, offer) { if (m.order === ORDER.HOLD) offer(0, 45); },
+  seek(b, m, offer) { if (m.order === ORDER.HOLD && m !== b.keeper) offer(0, 45); },
   act(b, m, dt) {
     const s = m.post;
     if (m.p.frame !== s.frame && !(m.p.frame === FRAME.WATER && s.frame === FRAME.SHIP)) Object.assign(s, { frame: m.p.frame, x: m.p.x, y: m.p.y, z: m.p.z });

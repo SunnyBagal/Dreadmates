@@ -37,6 +37,13 @@ export function place(b: Brains, m: Mind, p: PlayerSchema): typeof stand {
   return stand;
 }
 
+/** Can they be gone to from the ship as she lies? From one at anchor close by, or a few strokes from one lying still. Nobody goes over the side of a ship at sea to swim after somebody. */
+export function within(b: Brains, p: PlayerSchema): boolean {
+  if (p.frame !== FRAME.LAND && p.frame !== FRAME.WATER) return true;
+  const { sim } = b.world, far = flat(p, sim);
+  return sim.anchor > 0.6 ? far < (p.frame === FRAME.LAND ? 130 : 45) : p.frame === FRAME.WATER && sim.speed < 1 && far < 25;
+}
+
 /** Metres mates keep between one another. */
 const ROOM = 1.2;
 /** Nobody walks through a shipmate. The one behind hangs back, two who meet pass on the right, and one with nothing to do makes room. Whoever is at work stays where he is. */
@@ -59,6 +66,8 @@ export function apart(b: Brains, m: Mind): void {
     const right = -(dx * wz - dz * wx) / going, to = along < 0.8 && Math.abs(right) < 0.5 ? 1 : Math.sign(right) || 1;
     sx += -wz / going * to * push * 0.9; sz += wx / going * to * push * 0.9;
   }
+  // At the loot, or with his arms full, he keeps his line, or things go where they should not.
+  if (p.load || (m.job && m.job.id >= JOB.HOOK && m.job.id <= JOB.SWIM)) sx = sz = 0;
   if (slow === 1 && !sx && !sz) return;
   // Not off the edge of anything.
   const n = Math.hypot(sx, sz);
