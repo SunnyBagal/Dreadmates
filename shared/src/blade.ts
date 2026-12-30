@@ -62,7 +62,12 @@ export const STROKES: readonly Stroke[] = [
 /** In the water a cut and its recovery take this much longer: there is nothing to stand on, and one hand is busy keeping you up. */
 const DRAG = 1.5;
 const WET: readonly Stroke[] = STROKES.map((s) => ({ ...s, wind: s.wind, sweep: Math.round(s.sweep * DRAG), next: Math.round(s.next * DRAG) }));
-export const strokeOf = (cut: number, wet: boolean): Stroke => (wet ? WET : STROKES)[cut] ?? STROKES[0];
+/** A raider's: the same cuts, but he draws back long enough for you to see it and get your guard up, and hits less hard. */
+const THEIRS: readonly Stroke[] = STROKES.map((s, i) => ({ ...s, wind: [26, 24, 38, 26][i], sweep: s.sweep + 1, next: [50, 48, 74, 60][i], damage: [16, 16, 28, 18][i] }));
+/** Whose hand it is in, and where: ours on dry planks, ours in the water, or a raider's. */
+export const HAND = { DRY: 0, WET: 1, RAIDER: 2 } as const;
+const HANDS_OF = [STROKES, WET, THEIRS];
+export const strokeOf = (cut: number, hand: boolean | number): Stroke => HANDS_OF[+hand][cut] ?? STROKES[0];
 /** Steps after a cut is over in which the next still follows from it. */
 export const CHAIN = 18;
 /** How near something must be, from your middle to its edge, for all three cuts to find it. */

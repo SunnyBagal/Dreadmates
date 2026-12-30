@@ -24,6 +24,7 @@ const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const NEWS: Record<string, string> = {
   'foe-sunk': 'She is going down!', sunk: 'The ship is lost. Swim clear!', 'new-ship': 'A new ship, and a fresh start.', tight: 'All patched. The pumps will clear the water.', 'tight-full': 'All patched, but there is too much water for the pumps. Fetch a bucket from the mast!',
   planked: 'A new plank. She is sounder for it.', sound: 'Sound as the day she was launched.',
+  'foe-taken': 'She strikes her colours! Her cargo is ours.',
   'foe-leaves': 'The raiders turn away. They keep clear of the islands.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
   'lair-found': 'Widowmaw. The charts say nothing of it, and sailors will not speak of it.', 'lair-quiet': 'The island is quiet. For now.', 'hoard-sunk': 'The hoard has gone to the bottom!',
   'coffer-sunk': 'A small chest has gone to the bottom.', fruit: 'Fruit for the larder.', 'larder-full': 'The larder is full.', stowed: 'Planks for the store.',
@@ -204,7 +205,8 @@ export class Fight {
     this.ship.update(r, T[S.storm]);
     this.wake.ship(this.pose.x, this.pose.z, this.pose.heading, T[S.fspeed], dt, d, 1);
     const v = this.view;
-    this.men.update(this.crew, v, r.wheel, to, t, dt);
+    this.men.update(this.crew, v, r.wheel, to, t, T, dt);
+    this.ship.strike(T[S.foe] === 3, dt);
     // Smoke tells you how badly she is hurt.
     const hurt = T[S.fflood];
     if (hurt > 0.3 && Math.random() < dt * (3 + hurt * 9)) {

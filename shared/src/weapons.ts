@@ -162,5 +162,12 @@ export const RAIDER_POSTS = (d: ShipDef): { x: number; y: number; z: number; cro
   const helm = d.stations[0];
   return [{ x: helm.x, y: helm.y, z: helm.z, crosses: false }, { x: 1.35, y: d.deck, z: -2.35, crosses: true }, { x: 1.05, y: d.deck, z: 4.25, crosses: true }];
 };
+/**
+ * How they fight with cutlasses. `near`: metres at which they put up their muskets for steel. `pace`: how they close, as a share of a run. `at`: from how
+ * far they strike, and `reach` how far that carries. `ring`: where those wait whose turn it is not, with no more than `most` at you at once.
+ * `reel`: steps one stands open after a blow turned clean, and `flinch` after being cut. `firm`: steps before another cut can stop him in mid stroke.
+ * `guards`: how often he has his blade up when one of yours is coming, for `up` steps, and `gives`: how much of a cut goes home while he is on his feet and moving.
+ */
+export const FENCE = { near: 6, pace: 0.72, at: 1.75, reach: 2.15, arc: 0.8, ring: 3.2, most: 2, reel: 62, flinch: 16, firm: 110, guards: 0.5, up: 26, gives: 0.4 } as const;
 /** The synced byte about them: a bit for each still standing, one for which side they are on, and one each while they take aim. */
 export const MEN = { all: 7, port: 8, aim: 16 } as const;

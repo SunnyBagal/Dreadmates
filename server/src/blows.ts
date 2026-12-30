@@ -13,6 +13,8 @@ export interface Blow {
   heavy?: boolean;
   /** Called when a blade met it: MET.TURNED or MET.CLEAN. */
   met?: (how: number) => void;
+  /** Asked as it lands: is it still any danger to them? */
+  still?: () => boolean;
 }
 type Hurt = (p: PlayerSchema, by: number) => void;
 
@@ -57,7 +59,7 @@ export class Blows {
     this.waiting = this.waiting.filter((w) => {
       const seen = this.seen.get(w.p);
       if (seen !== undefined && now - w.step < PAST && ((seen - w.step) & 0xffff) > 0x7fff) return true;
-      if (alive(w.p)) this.told(w.p, w.b, land(w.p, w.b, this.heading(w.p), this.hurt));
+      if (alive(w.p) && w.b.still?.() !== false) this.told(w.p, w.b, land(w.p, w.b, this.heading(w.p), this.hurt));
       return false;
     });
   }

@@ -294,7 +294,7 @@ function drawNames(dt: number): void {
   const n = net!, title = notYet();
   for (let i = 0; i < BODIES; i++) {
     const f = memory[i].feet, p = memory[i].seen && !title ? n.mateAt(i) : undefined, down = p?.station === STATION.DOWN;
-    names.put(i, p && !(i === n.slot && (first || close) && !fixedCamera) ? p.name : '', n.voyage.captain === i + 1, f.x, f.y + (down ? 0.9 : 2.12), f.z);
+    names.put(i, p && !(i === n.slot && (first || close) && !fixedCamera) ? p.name : '', n.voyage.captain === i + 1, f.x, f.y + (down ? 0.9 : 2.12), f.z, under !== (memory[i].frame === FRAME.WATER && f.y + 1.56 < sea.height(f.x, f.z)));
   }
   names.update(camera, def, pose, dt);
 }

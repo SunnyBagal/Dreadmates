@@ -1,4 +1,4 @@
-import { ACT, BLOWS, BTN, EYE, FRAME, GUARDS, HERO, ITEM, LAIR, ORDER, PISTOL, RAIDERS, REACH, RIFLE, groundHeight, onShip } from '@dreadmates/shared';
+import { ACT, BLOWS, BTN, EYE, FRAME, GUARDS, HERO, ITEM, LAIR, ORDER, PISTOL, RAIDERS, REACH, RIFLE, HAND, HANDS, RAIDER, groundHeight, onFoe, onShip, strokeOf } from '@dreadmates/shared';
 import type { Brains } from './brains.ts';
 import { DONE, FAIL, GOING, flat, vec, type Mind } from './mind.ts';
 import { go, railBy } from './travel.ts';
@@ -37,6 +37,11 @@ export const combat = {
       }
       return best.id < 0 ? undefined : best;
     }
+    if (onFoe(p.frame)) {
+      let near = Infinity;
+      b.world.raiders.fencers.men.forEach((o, i) => { if (!(st.men >> i & 1)) return; const far = flat(o.p, p); if (far < near) { near = far; best.id = MEN + i; best.score = 74; } });
+      return best.id < 0 ? undefined : best;
+    }
     if (onShip(p.frame) && b.foe && b.world.sim.flood < 1) {
       b.at(p, w);
       let near = RIFLE.range * 0.45;
@@ -45,6 +50,7 @@ export const combat = {
     return best.id < 0 ? undefined : best;
   },
   act(b: Brains, m: Mind, dt: number): number {
+    if (m.at >= MEN && onFoe(m.p.frame)) return fence(b, m, dt);
     if (!mark(b, m.at)) return DONE;
     return m.at >= MEN ? musket(b, m, dt) : monster(b, m, dt);
   },
@@ -58,6 +64,22 @@ function shoot(b: Brains, m: Mind, item: number, ready: boolean, dt: number): vo
   if (p.item !== item || p.wait > 0 || !body.facing(Math.atan2(dx, dz) - heading, 0.3)) { m.timer = 0; i.item = item; return; }
   m.timer += dt;
   if (ready && m.timer > (item === ITEM.RIFLE ? SETTLE.rifle : SETTLE.pistol) && body.press(BTN.FIRE)) { m.shakeX = shake(b); m.shakeY = shake(b); m.timer = 0; }
+}
+
+/** Aboard her, steel to steel: close in, cut, and get the blade up when one comes the other way. */
+function fence(b: Brains, m: Mind, dt: number): number {
+  const { p, body } = m, i = m.at - MEN, o = b.world.raiders.fencers.men[i];
+  if (!(b.world.st.men >> i & 1)) return DONE;
+  const dx = o.p.x - p.x, dz = o.p.z - p.z, far = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz), k = strokeOf(o.cut, HAND.RAIDER);
+  body.input.item = ITEM.SWORD;
+  if (far > 2.4) { body.walk(RAIDER, b.ways, o.p.x, o.p.y, o.p.z, 1.6, 1, dt); return GOING; }
+  body.aim(yaw + b.heading(p), Math.atan2(o.p.y - p.y - 0.5, Math.max(far, 0.6)), b.heading(p));
+  if (far > 1.6) body.drift(dx, dz, 0.6);
+  // He sees most of them coming.
+  if (o.act > k.wind - 14 && o.act < k.wind + k.sweep && far < 2.6 && (m.step = m.step || (b.random() < 0.7 ? 1 : 2)) === 1) { body.input.hands = HANDS.GUARD; return GOING; }
+  if (!o.act) m.step = 0;
+  if (p.item === ITEM.SWORD && far < REACH && !p.wait) body.hold(BTN.FIRE);
+  return GOING;
 }
 
 /** At the rail with a rifle, at the men on her deck. */

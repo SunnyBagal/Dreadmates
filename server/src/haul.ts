@@ -12,6 +12,8 @@ export const BUSY = { NONE: 0, DIGGING: 1, HAULING: 2, EATING: 3, /** Holding F 
 const AFLOAT = 240, FIND = 45;
 /** Seconds a small chest can be raised from the sea bed before the sand has it. The great chest waits for ever. */
 const SUNK = 900;
+/** Metres from the middle of a prize at which her cargo floats. */
+const RAIDER_CLEAR = 5;
 /** Metres from the pit at which finds are set down. */
 const ASIDE = 1.1;
 const sinks = (kind: number): boolean => kind === LOOT.CHEST || kind === LOOT.COFFER || kind === LOOT.HOARD;
@@ -120,6 +122,25 @@ export class Haul {
     const r = this.random, cargo = CARGO.filter(([, chance]) => r() < chance).map(([kind]) => kind);
     const from = r() * 6.28;
     cargo.forEach((kind, i) => { const g = from + (i / cargo.length) * 6.28, far = 5 + r() * 4; this.float(kind, x + Math.sin(g) * far, z + Math.cos(g) * far); });
+  }
+
+  /**
+   * She has struck, and all that was in her is handed across: the whole of the `CARGO` table, not just what would have floated up. It is stacked
+   * on our deck where there is room, clear of everything else, and what there is no room for goes into the water by her.
+   */
+  prize(aboard: boolean, x: number, z: number): void {
+    const d = this.def, st = this.st, taken = (px: number, pz: number): boolean => st.loot.some((o) => o.kind && !o.by && o.frame === FRAME.SHIP && Math.abs(o.y - d.deck) < 0.8 && Math.hypot(o.x - px, o.z - pz) < 0.6);
+    let spot = 0;
+    for (const [kind] of CARGO) {
+      let px = 0, pz = 0, room = false;
+      for (; aboard && !room && spot < 24; spot++) {
+        px = (spot % 3 - 1) * 0.8; pz = d.mast.z - 1.9 - Math.floor(spot / 3) * 0.8;
+        room = Math.abs(floorAt(d, px, pz, d.deck) - d.deck) < 0.05 && !taken(px, pz);
+      }
+      const slot = room ? this.free() : -1;
+      if (slot >= 0) this.lay(st.loot[slot], kind, FRAME.SHIP, px, d.deck, pz, this.random() * 6.28);
+      else { const g = this.random() * 6.28, far = RAIDER_CLEAR + this.random() * 3; this.float(kind, x + Math.sin(g) * far, z + Math.cos(g) * far); }
+    }
   }
 
   /** For tests: something to carry. */

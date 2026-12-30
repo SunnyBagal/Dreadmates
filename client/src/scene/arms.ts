@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BLADE, ITEM, PISTOL, RIFLE, clamp, type Grip, type Vec3 } from '@dreadmates/shared';
+import { BLADE, HAND, ITEM, PISTOL, RIFLE, clamp, type Grip, type Vec3 } from '@dreadmates/shared';
 import type { CrewMesh } from './crew.ts';
 import { Fencer, Trails, layBlade, reachTo } from './fencer.ts';
 import * as models from './models/index.ts';
@@ -107,7 +107,7 @@ export class ArmsView {
    */
   update(eyes: boolean, item: number, since: number, charge: number, cut: number, guard: number, wet: boolean, speed: number, dt: number): void {
     const sword = item === ITEM.SWORD;
-    this.fencer.update(sword, cut, since, guard, wet, dt);
+    this.fencer.update(sword, cut, since, guard, wet ? HAND.WET : HAND.DRY, dt);
     // A blade is seen going back to the hip before anything else comes up.
     const putting = !sword && this.item === ITEM.SWORD && this.fencer.out > 0;
     if (item !== this.item && item && !putting) { this.item = item; this.shown = 0; this.weapon.geometry = this.shapes[item]!; }

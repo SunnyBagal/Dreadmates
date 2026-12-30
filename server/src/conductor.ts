@@ -67,7 +67,7 @@ export class Conductor {
     this.danger(s, sighted || s.foe === FOE.SAILING ? far : 1e9, woken, dt);
     const weighed = this.anchorWas > 0.85 && ship.anchor <= 0.85;
     if (ship.anchor > 0.95 || ship.anchor < 0.5 || weighed) this.anchorWas = ship.anchor;
-    const struck = this.foeWas === FOE.SAILING && s.foe === FOE.SINKING;
+    const struck = this.foeWas === FOE.SAILING && (s.foe === FOE.SINKING || s.foe === FOE.TAKEN);
     this.foeWas = s.foe;
 
     // Our own ship is lost. Nobody sings.

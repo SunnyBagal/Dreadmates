@@ -44,7 +44,7 @@ export class Body {
       this.goal = -1; this.stuck = 0; this.sx = this.sz = 0;
     }
     this.frame = p.frame; this.stood = heading;
-    i.mx = i.mz = i.buttons = 0;
+    i.mx = i.mz = i.buttons = 0; i.hands = 0;
     this.wx = this.wz = 0; this.look = undefined; this.pitch = 0; this.aimed = false;
   }
   /** Turn to face this way. */

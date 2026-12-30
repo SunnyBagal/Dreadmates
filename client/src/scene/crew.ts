@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BLADE, CUT, FRAME, ITEM, STATION, isBucket, isClimbing, type Grip } from '@dreadmates/shared';
+import { BLADE, CUT, FRAME, HAND, ITEM, STATION, isBucket, isClimbing, type Grip } from '@dreadmates/shared';
 import { Builder } from './build.ts';
 import type { Env } from './env.ts';
 import { Fencer, layBlade, reachTo } from './fencer.ts';
@@ -84,7 +84,7 @@ function model(who: number): THREE.BufferGeometry {
 export interface CrewView { frame: number; speed: number; forward: number; station: number; grounded: boolean; ctl: number; pitch: number; time: number; y: number; /** What the hands are busy with, and carrying. */ busy: number; load: number;
   /** The weapon in hand, seconds since its last blow, how far along loading is, and whether a gun is levelled or at rest. */
   item?: number; blow?: number; charge?: number; aim?: boolean;
-  /** Which stroke the last blow was, and whether the blade is raised. */ cut?: number; guard?: number;
+  /** Which stroke the last blow was, whether the blade is raised, and whether he cuts as raiders do. */ cut?: number; guard?: number; raider?: boolean;
   /** Metres a second upwards, for a swimmer, and how far under they are: 0 with the head out, 1 swimming free. */ rise?: number; under?: number;
   /** Which hero this is, one of HERO, for the way they carry themselves. */
   hero?: number }
@@ -181,7 +181,7 @@ export class CrewMesh {
   /** Pose from what they are doing. No animation files: every joint eases toward a target angle. */
   animate(v: CrewView, dt: number): void {
     const armed = v.item === ITEM.SWORD && v.station === STATION.NONE && !v.busy && !v.load;
-    this.fencer.update(armed, v.cut ?? 0, v.blow ?? 9, v.guard ?? 0, v.frame === FRAME.WATER, dt);
+    this.fencer.update(armed, v.cut ?? 0, v.blow ?? 9, v.guard ?? 0, v.raider ? HAND.RAIDER : v.frame === FRAME.WATER ? HAND.WET : HAND.DRY, dt);
     const w = this.want.fill(0);
     const set = (bone: number, x: number, y = 0, z = 0) => { w[bone * 3] = x; w[bone * 3 + 1] = y; w[bone * 3 + 2] = z; };
     const t = v.time, walk = Math.min(1, v.speed / 4.6);

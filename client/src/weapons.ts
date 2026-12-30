@@ -33,6 +33,8 @@ export class Weapons {
   /** What each last had in hand, to hear it drawn. */
   private had = new Int16Array(BODIES).fill(-1);
   readonly steel: Steel;
+  /** The same for the raider's men. */
+  private theirs: number[] = [];
   private queue: { type: string; m: any }[] = [];
   private part = -1;
   private a = vec(); private b = vec(); private d = vec(); private e = vec();
@@ -104,7 +106,13 @@ export class Weapons {
     const T = net.timeline.now, t = T[S.t], me = net.self, slot = net.slot, item = wields(me);
     this.struck += dt; this.firstPerson = eyes;
     this.fight.men.bits = net.voyage.men;
-    this.fight.crew.forEach((c, i) => this.view.give(c, this.fight.men.item(i)));
+    const men = this.fight.men;
+    this.fight.crew.forEach((c, i) => {
+      const it = men.item(i), far = this.fight.ship.group.visible ? c.group.getWorldPosition(this.look).distanceTo(this.eye) : 99;
+      this.view.give(c, it);
+      this.steel.drew(it, this.theirs[i] ?? -1, far, false); this.theirs[i] = it;
+      if (men.began[i]) { men.began[i] = false; this.steel.threat(men.cut[i], far); }
+    });
     // The counter goes up on the very step we press, and only then.
     const was = this.seen[slot], now = me.blows ?? 0, more = (now - was) & 255;
     this.seen[slot] = now;
@@ -168,7 +176,7 @@ export class Weapons {
       return;
     }
     if (type === 'met') {
-      const w = m as Met, own = w.slot === mine && this.firstPerson, who = this.crew[w.slot];
+      const w = m as Met, own = w.slot === mine && this.firstPerson, who = w.slot < 0 ? this.fight.crew[-1 - w.slot] : this.crew[w.slot];
       if (who) this.steel.parried(own ? this.view.fencer : who.fencer, own ? this.view.place : who.place, w.how, w.slot === mine, camera.position);
       return;
     }
