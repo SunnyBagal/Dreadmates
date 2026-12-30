@@ -8,8 +8,8 @@ export const fights = (...cases: [storm: number, pace: number, sail: number][]) 
   expect(fired / 12).toBeGreaterThan(4);
   expect(hits / fired).toBeGreaterThan(0.2); expect(hits / fired).toBeLessThan(0.8);
   // Even with nobody at the pumps there is time to notice, run below and start patching.
-  const sunk = runs.map((r) => r.sunkAt).filter(Boolean);
+  const sunk = runs.map((r) => r.sunkAt).filter(Boolean).sort((a, b) => a - b);
   for (const at of sunk) expect(at).toBeGreaterThan(40);
-  expect(sunk.filter((at) => at < 50).length).toBeLessThanOrEqual(1);
+  if (sunk.length) expect(sunk[sunk.length >> 1]).toBeGreaterThan(55);
   for (const r of runs) { expect(r.near).toBeLessThan(60); expect(r.rocks).toBe(0); }
 });
