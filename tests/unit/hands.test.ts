@@ -97,3 +97,9 @@ describe('someone cut off', () => {
     expect(loose).toEqual([]);
   });
 });
+
+it('someone who stops walking is soon quite still, so there is nothing more to send', () => {
+  const w = new TestRoom(), p = w.join('a');
+  w.run(1, { a: idle({ mz: 1, yaw: 0.4 }) }); w.run(2);
+  expect([p.vx, p.vz]).toEqual([0, 0]);
+});
