@@ -1,5 +1,5 @@
 // A fight on the black island in the real room, and the measure of how the mates do in it.
-// `node tests/unit/lair.ts [seeds] [mates] [good|idle|excellent] [seconds]` prints the table. The friend is one of the pretend players of `brawl.ts`, or stands by the hoard and does nothing.
+// `node tests/unit/lair.ts [seeds] [mates] [good|idle|excellent] [seconds]` prints the table. The friend is one of the pretend players of `brawl.ts`, or stands by the hoard and does nothing. Either lands again each time they are knocked down.
 import { ACT, DT, FRAME, GUARD, HOARD_AT, HP, ITEM, LAIR, ORDER, berthOf, onShip, rng } from '@dreadmates/shared';
 import { EXCELLENT, GOOD, bout, decide, fighter, watchThem, type Skill } from './brawl.ts';
 import { TestRoom, idle } from './room.ts';
@@ -21,11 +21,11 @@ export function lair(seed: number, count: number, skill: Skill | undefined, limi
   const real = Math.random; Math.random = rng(seed * 13 + 1);
   try {
     const r = new TestRoom({ seed, mates: count ? 1 : 0 }), { room } = r, st = room.state, a = r.join('a', { hero: 3, team: TEAM.slice(0, Math.max(0, count - 1)) });
-    const b = berthOf(LAIR, room.ship.beam), dice = rng(seed * 77 + 5), shore = LAIR.x - 36;
-    r.cheat('a', { at: [b.x, b.z, 0], anchor: 1, sail: 0, speed: 0, land: skill ? [shore, LAIR.z] : [HOARD_AT.x - 12, HOARD_AT.z] });
+    const b = berthOf(LAIR, room.ship.beam), dice = rng(seed * 77 + 5), shore = LAIR.x - 36, home = skill ? [shore, LAIR.z] : [HOARD_AT.x - 12, HOARD_AT.z];
+    r.cheat('a', { at: [b.x, b.z, 0], anchor: 1, sail: 0, speed: 0, land: home });
     r.step();
     const bots = [...st.players.values()].filter((p: any) => p.bot) as any[], W = st.guards.findIndex((g: any) => g.kind === GUARD.BELLWARDEN);
-    if (skill) bots.forEach((p, i) => { Object.assign(p, { frame: FRAME.LAND, station: 0, x: shore, z: LAIR.z + 2 * (i % 2 ? -1 - (i >> 1) : 1 + (i >> 1)), vx: 0, vy: 0, vz: 0 }); p.y = 9; });
+    if (skill && count) bots.forEach((p, i) => { Object.assign(p, { frame: FRAME.LAND, station: 0, x: shore, z: LAIR.z + 2 * (i % 2 ? -1 - (i >> 1) : 1 + (i >> 1)), vx: 0, vy: 0, vz: 0 }); p.y = 9; });
     if (count) room.brains.order(a, ORDER.FIGHT, -1);
     const o = bout(st, count + 1, skill ?? GOOD, dice, 4), f = fighter(a, dice);
     const out: Lair = { won: false, seconds: limit, least: 1, pair: 0, friend: 0, mates: 0, lost: {}, falls: 0, fell: 0, spent: {} };
@@ -36,14 +36,12 @@ export function lair(seed: number, count: number, skill: Skill | undefined, limi
       const t = n * DT;
       let hands = idle();
       watchThem(o, t);
-      if (skill) {
-        if (away > 0) { if ((away -= DT) <= 0) { away = 0; r.cheat('a', { land: [shore, LAIR.z] }); st.hp[a.slot] = HP.full; f.way = undefined; f.bite = 0; f.seen.clear(); } }
-        else if (st.hp[a.slot] <= 0) { away = HP.down + 14; out.fell++; }
-        else if (a.frame === FRAME.LAND) {
-          f.busy = Math.max(0, f.busy - DT);
-          if (f.bite > 0 && (f.bite -= DT) <= 0) st.hp[a.slot] = Math.min(HP.full, st.hp[a.slot] + 15);
-          decide(f, o, t); hands = { ...hands, ...o.input, hands: o.input.hands };
-        }
+      if (away > 0) { if ((away -= DT) <= 0) { away = 0; r.cheat('a', { land: home }); st.hp[a.slot] = HP.full; f.way = undefined; f.bite = 0; f.seen.clear(); } }
+      else if (st.hp[a.slot] <= 0) { away = HP.down + 14; out.fell++; }
+      else if (skill && a.frame === FRAME.LAND) {
+        f.busy = Math.max(0, f.busy - DT);
+        if (f.bite > 0 && (f.bite -= DT) <= 0) st.hp[a.slot] = Math.min(HP.full, st.hp[a.slot] + 15);
+        decide(f, o, t); hands = { ...hands, ...o.input, hands: o.input.hands };
       }
       r.step({ a: hands });
       let standing = st.hp[a.slot] > 0 && a.frame === FRAME.LAND;
@@ -51,7 +49,7 @@ export function lair(seed: number, count: number, skill: Skill | undefined, limi
         const hp = st.hp[p.slot], l = room.guards.last[p.slot];
         if (hp < was[i]) { const act = l.act; out.lost[act] = (out.lost[act] ?? 0) + was[i] - hp; if (hp <= 0) out.falls++; }
         was[i] = hp;
-        if (hp > 0 && p.frame === FRAME.LAND) standing = true;
+        if (count && hp > 0 && p.frame === FRAME.LAND) standing = true;
         const m = room.brains.mindOf(p.slot), job = m?.job?.name ?? 'nothing';
         const what = hp <= 0 ? 'down' : onShip(p.frame) ? (hp < 66 ? 'aboard, hurt' : 'aboard') : job !== 'fight' ? job : m.way.any && m.way.until > st.t - 0.1 ? 'dodging' : p.item === ITEM.SWORD ? 'cutting' : p.charge > 0 ? 'loading' : p.rifle + p.pistol ? 'loaded' : 'empty';
         out.spent[what] = (out.spent[what] ?? 0) + DT;
