@@ -1,4 +1,4 @@
-import { BAIL, BO, BTN, FRAME, GUN, HELM, HERO, HP, HULL, LEAK, leakage, LOAD, ORDER, STATION, bucketFree, bucketHook, canPlank, clamp, holdHalfWidth, holeInReach, hullHalfWidth, isBucket, onShip, wrapAngle } from '@dreadmates/shared';
+import { BAIL, BO, BTN, FRAME, GUN, HELM, HERO, HP, HULL, LEAK, leakage, shutSide, LOAD, ORDER, STATION, bucketFree, bucketHook, canPlank, clamp, holdHalfWidth, holeInReach, hullHalfWidth, isBucket, onShip, wrapAngle } from '@dreadmates/shared';
 import { solve, type Lay } from '../mate.ts';
 import type { Brains } from './brains.ts';
 import { JOB } from './kinds.ts';
@@ -25,7 +25,7 @@ const helmsman = (b: Brains, but?: Mind): boolean => b.spoken(STATION.HELM) || b
 /** Is Bo to lay us alongside her, as things stand now? */
 const boarding = (b: Brains): boolean => b.world.helm.war.board && b.world.helm.fighting !== HELM.EASING && b.world.helm.fighting !== HELM.RUNNING;
 /** Seconds until she goes down if nobody does anything. */
-const doom = (b: Brains): number => (b.holes ? (1 - b.world.sim.flood) / (leakage(b.world.st.holes, b.world.st.hull) * LEAK.rate) : 999);
+const doom = (b: Brains): number => (b.holes ? (1 - b.world.sim.flood) / (leakage(b.world.st.holes, b.world.st.hull, shutSide(b.world.st.works)) * LEAK.rate) : 999);
 
 const STEER: Job = {
   id: JOB.STEER, name: 'steer', old: true, station: () => STATION.HELM,

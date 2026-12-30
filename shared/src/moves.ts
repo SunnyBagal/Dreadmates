@@ -72,6 +72,9 @@ export const WORKS = 12;
 /** One of them. `slot` is whose it is, `x y z` lies in `frame`, and `from` and `until` are on the shared clock. */
 export interface Work { kind: number; slot: number; frame: number; x: number; y: number; z: number; yaw: number; n: number; from: number; until: number }
 
+/** The side of our ship the bulwark stands on, 1 or -1, or 0 when there is none. */
+export function shutSide(works: ArrayLike<Work>): number { for (let i = 0; i < works.length; i++) if (works[i].kind === WORK.BULWARK && works[i].frame === 0) return works[i].yaw; return 0; }
+
 /** What the server has laid on somebody for a while, one byte to each crew slot. */
 export const BOON = { /** Blade, pistol and the next cannon burn. */ HOT: 1, UNSEEN: 2, FIRE: 4, /** Cannot be felled. */ SPARED: 8, /** Carries Ember's keg on their back. */ KEG: 16 } as const;
 
