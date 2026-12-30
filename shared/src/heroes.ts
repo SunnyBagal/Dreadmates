@@ -12,6 +12,14 @@ export const HEROES: readonly Hero[] = [
     line: 'A burst of swimming that leaves a current. Friends can ride it, chest and all.' },
   { id: HERO.TULLY, name: 'Tully', trade: 'the Shipwright', ability: 'Slap Patch',
     line: 'Throws a patch that seals a hole from right across the deck.' },
+  { id: HERO.GALE, name: 'Gale', trade: 'the Navigator', ability: 'Second Wind',
+    line: 'A gale where she looks: it fills our sail, throws their shot over us, or blows men off their feet.' },
+  { id: HERO.SILK, name: 'Silk', trade: 'the Trickster', ability: 'Straw Man',
+    line: 'Leaves a likeness that draws their fire while Silk slips away unseen.' },
+  { id: HERO.SAFFRON, name: 'Saffron', trade: 'the Cook', ability: 'The Pot',
+    line: 'Sets down a pot that heals whoever stands round it and sets their weapons alight.' },
+  { id: HERO.JUNO, name: 'Juno', trade: 'and Figs', ability: 'Fetch!',
+    line: 'Sends Figs the monkey to steal a gun, blind a guardian or bring back loot.' },
 ];
 export const heroOf = (id: number): Hero | undefined => HEROES.find((h) => h.id === id);
 
