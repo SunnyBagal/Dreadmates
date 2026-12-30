@@ -77,8 +77,8 @@ export class Hud {
   private two = new Meter('gauge2');
   private hull = new Bar($('ship'));
   private health = new Bar($('health'));
-  private air = new Bar($('breath'));
   private mates = Array.from({ length: MAX_CREW - 1 }, () => { const b = bar('mate-hp', 'Mate'); b.show(false); $('vitals').append(b.box); return b; });
+  private air = new Bar($('breath'));
   private leak = '';
   private dial = new Dial();
   private told = '';
@@ -255,13 +255,13 @@ export class Hud {
     let open = 0;
     for (let i = 0; i < net.holes.length; i++) if (net.holes[i].open) open++;
     const wet = now[S.flood], hp = net.hp;
+    const water = Math.round(clamp(wet, 0, 1) * 100);
+    this.hull.set(net.voyage.hull); this.hull.water(wet); this.health.set(hp / 100);
+    const why = wet >= 1 ? 'going down' : open ? `${open} ${open === 1 ? 'hole' : 'holes'} below` : wet >= BAIL.tide ? 'bail her out' : wet > 0.01 ? 'pumping out' : '', leak = why && `${water}% water, ${why}`;
     // Breath is only of interest while there is less than a full one.
     const air = net.breath, short = air <= BREATH.low && isUnder(p);
     this.air.show(air < 1); this.air.set(air);
     if (short === $('gasp').hidden) $('gasp').hidden = !short;
-    const water = Math.round(clamp(wet, 0, 1) * 100);
-    this.hull.set(net.voyage.hull); this.hull.water(wet); this.health.set(hp / 100);
-    const why = wet >= 1 ? 'going down' : open ? `${open} ${open === 1 ? 'hole' : 'holes'} below` : wet >= BAIL.tide ? 'bail her out' : wet > 0.01 ? 'pumping out' : '', leak = why && `${water}% water, ${why}`;
     if (leak !== this.leak) { this.leak = leak; const e = $('water'); e.hidden = !leak; e.textContent = leak; }
     let crew = 0;
     for (let i = 0; i < MAX_CREW; i++) if (i !== net.slot && now[S.crew + i * C.size + C.on]) { const b = this.mates[crew++]; b.show(true); b.set((net.voyage.hp[i] ?? 100) / 100); }
