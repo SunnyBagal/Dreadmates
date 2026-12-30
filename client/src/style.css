@@ -10,7 +10,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #dot { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: var(--cream); box-shadow: 0 0 3px #000a; }
 #prompt { position: absolute; left: 0; right: 0; top: 61%; text-align: center; font-size: 24px; text-shadow: var(--edged); opacity: 0; transition: opacity .12s; white-space: pre; }
 #prompt.on { opacity: 1; } #prompt.low { top: auto; bottom: 158px; }
-#prompt i { display: inline-block; width: 1.3em; } #prompt { font-variant-numeric: lining-nums; }
+#prompt { font-variant-numeric: lining-nums; }
 #prompt kbd { min-width: 32px; height: 32px; margin: -4px 7px 0 0; font-size: 20px; line-height: 30px; }
 /* In the middle, but never over what the bars say. */
 #gauges { position: absolute; left: max(50%, 865px); bottom: 66px; transform: translateX(-50%); display: grid; gap: 13px; text-shadow: var(--edged); }
@@ -54,13 +54,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 /* The same diamond as on the rim of the compass, to say which mark is which. */
 #goal-line::before, #foe-line::before, #beast-line::before, #cargo-line::before { content: ""; display: inline-block; width: 8px; height: 13px; margin-right: 8px; vertical-align: -1px; background: currentColor; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 #goal-line { color: #ffd072; } #foe-line { color: #ff9c86; } #beast-line { color: #c3e683; } #cargo-line { color: #f4e6c4; }
+#keys { position: absolute; bottom: 22px; width: 100%; text-align: center; font-size: 16px; text-shadow: var(--edged); opacity: .9; }
 /* Big screens get bigger instruments, small ones smaller. */
 @media (min-height: 1150px) and (min-width: 1900px) { #compass, #hold-all, #notes, #gauges { zoom: 1.35; } #prompt { font-size: 32px; } #prompt.low { bottom: 225px; } #keys { font-size: 20px; } #news { padding: 0 500px; font-size: 42px; } }
-@media (min-height: 1300px) and (min-width: 2400px) { #compass, #hold-all, #notes, #gauges { zoom: 1.5; } #prompt { font-size: 36px; } #prompt.low { bottom: 250px; } #keys { font-size: 25px; } #news { font-size: 48px; } }
+@media (min-height: 1300px) and (min-width: 2400px) { #compass, #hold-all, #notes, #gauges { zoom: 1.5; } #prompt { font-size: 36px; } #prompt kbd { min-width: 46px; height: 46px; border-image-width: 13px; font-size: 28px; line-height: 43px; } #prompt.low { bottom: 250px; } #keys { font-size: 25px; } #news { font-size: 48px; } }
 @media (max-height: 620px) { #compass, #hold-all, #notes, #gauges { zoom: .8; } #keys { font-size: 14px; bottom: 16px; } #prompt { font-size: 22px; } }
 #grab { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font-size: 24px; text-shadow: var(--edged); } #grab[hidden] { display: none; }
 #keys[hidden] { display: none; }
-#keys { position: absolute; bottom: 22px; width: 100%; text-align: center; font-size: 16px; text-shadow: var(--edged); opacity: .9; }
 /* On a narrow window the purse needs the room. */
 @media (max-width: 1100px) { #news { font-size: 25px; } }
 @media (max-width: 1750px) { #keys { width: auto; left: 350px; right: 24px; text-align: right; } }

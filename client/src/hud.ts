@@ -9,6 +9,8 @@ import { BODIES, LOST, HELM, HELM_SAYS } from '@dreadmates/shared';
 
 const $ = (id: string) => document.getElementById(id)!;
 
+/** Between two things a hint says. */
+const GAP = '      ';
 /** A labelled bar that only touches the page when its reading changes. */
 class Meter {
   private box: HTMLElement;
@@ -109,16 +111,16 @@ export class Hud {
     // A key named inside the words, as in "W S  climb", is drawn as a key too.
     const words = (t: string) => t.split(/\s{5,}/).flatMap((part, i) => {
       const m = /^((?:[A-Z] )*[A-Z]|Mouse|Click) {2}(.+)$/.exec(part), said = m ? [...m[1].split(' ').flatMap(cap), m[2]] : [part];
-      return i ? [document.createElement('i'), ...said] : said;
+      return i ? [GAP, ...said] : said;
     });
-    this.prompt.replaceChildren(...cap(key), ...words(text), ...(key2 ? [document.createElement('i'), ...cap(key2), ...words(text2)] : []));
+    this.prompt.replaceChildren(...key.split(' ').flatMap(cap), ...words(text), ...(key2 ? [GAP, ...cap(key2), ...words(text2)] : []));
   }
   /** Top left while she is leaking: what to do about it, and how long there is to do it. */
   private warn(open: number, wet: number, leak: number): void {
     let text = '', left = 0;
     if (open && wet < 1) {
       left = Math.ceil((1 - wet) / (leak * LEAK.rate) / 5) * 5;
-      text = `${open} ${open === 1 ? 'hole' : 'holes'} below. Patch ${open === 1 ? 'it' : 'them'} or she sinks in ${left >= 60 ? `${Math.floor(left / 60)}\u00a0min${left % 60 ? `\u00a0${left % 60}\u00a0s` : ''}` : `${left}\u00a0s`}.`;
+      text = `${open} ${open === 1 ? 'hole' : 'holes'} below. Patch ${open === 1 ? 'it' : 'them'} or she sinks in ${left >= 60 ? `${Math.floor(left / 60)} min${left % 60 ? ` ${left % 60} s` : ''}` : `${left} s`}.`;
     }
     if (!open && wet >= BAIL.tide && wet < 1) text = `Too much water for the pumps, and she is slow. ${this.bailing ? 'Fill the bucket below, throw it over the side.' : 'The buckets hang on the mast.'} ${throws(wet)} would empty her.`;
     if (text === this.alarm) return;
@@ -128,7 +130,10 @@ export class Hud {
     if (!text) return;
     box.classList.toggle('grave', open > 0 && left <= 45);
     box.firstElementChild!.textContent = !open ? 'Bail her out' : left <= 45 ? 'She is sinking!' : 'Repairs needed';
-    box.lastElementChild!.textContent = text;
+    // The time to sink stays on one line.
+    const at = text.lastIndexOf(' in ') + 4, time = document.createElement('span');
+    if (open) { time.style.whiteSpace = 'nowrap'; time.textContent = text.slice(at); box.lastElementChild!.replaceChildren(text.slice(0, at), time); }
+    else box.lastElementChild!.textContent = text;
   }
   private bailing = false;
   private gunned = 0; private low = false;
@@ -235,7 +240,7 @@ export class Hud {
       case 'ashore': this.say('F', load ? `Carry ${thing} ashore` : 'Step ashore'); return true;
       case 'stow': this.say('F', `Stow the planks below      ${v.planks} of ${PLANKS.most} in the store`); return true;
       case 'drop': this.say('F', net.self.frame === FRAME.WATER ? `Let go of ${thing}${sinks ? '. It will sink' : ''}` : `Put ${thing} down`); return true;
-      case 'trade': if (this.trading) this.say('1', `to ${v.brig ? 3 : 4}  Buy`, 'E', 'Close'); else this.say('F', 'See what he sells'); return true;
+      case 'trade': if (this.trading) this.say(v.brig ? '1 2 3' : '1 2 3 4', 'Buy', 'E', 'Close'); else this.say('F', 'See what he sells'); return true;
       case 'sell': this.say('F', `Sell for ${worth(load, v.voyage)} gold`, 'E', list); return true;
       case 'sellall': {
         const b = haulage(v.loot, ours, v.voyage, this.bill);
