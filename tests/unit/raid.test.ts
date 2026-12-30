@@ -1,0 +1,32 @@
+import { expect, it } from 'vitest';
+import { STATION, rng } from '@dreadmates/shared';
+import { TestRoom, idle } from './room.ts';
+import { raid } from './raid.ts';
+
+// Before, he sailed round and round her: 2.7 whole circles a minute, turning four fifths of the time, and never fired. She sank us ten times in ten.
+it('Bo alone sinks a raider without waltzing round her', () => {
+  const all = [1, 2, 3, 4].map((s) => raid(s, 'idle', 1, 0, 150, { mates: 1 })), mean = (f: (r: (typeof all)[number]) => number) => all.reduce((n, r) => n + f(r), 0) / all.length;
+  expect(all.filter((r) => r.lostUs).length).toBe(0);
+  expect(all.filter((r) => r.sunkHer).length).toBeGreaterThanOrEqual(3);
+  expect(mean((r) => r.circles) / mean((r) => r.seconds) * 60).toBeLessThan(1);
+  expect(mean((r) => r.turning)).toBeLessThan(0.35);
+});
+
+it('Bo shows her to the gun a player has manned', () => {
+  for (const [seed, gun] of [[1, 0], [2, 1], [3, 1], [4, 0]]) {
+    const random = Math.random; Math.random = rng(seed);
+    try {
+      const r = new TestRoom({ seed, mates: 1 }), room = r.room, d = room.ship, side = d.cannons[gun].side;
+      r.join('a');
+      // She starts on the side away from that gun.
+      r.cheat('a', { at: [0, 0, seed], anchor: 0, sail: 1, speed: 6, station: STATION.CANNON + gun, holdFire: true, foe: { far: 60, bearing: -side * 1.5, heading: 0 } });
+      let bears = 0;
+      for (let i = 0; i < 40 * 60; i++) {
+        r.step({ a: idle({ yaw: side * Math.PI / 2 }) });
+        const s = room.sim, f = room.battle.foe, off = Math.atan2(f.x - s.x, f.z - s.z) - s.heading;
+        if (i > 15 * 60 && Math.sin(off) * side > 0.7 && Math.hypot(f.x - s.x, f.z - s.z) < 95) bears++;
+      }
+      expect(bears / (25 * 60)).toBeGreaterThan(0.6);
+    } finally { Math.random = random; }
+  }
+});
