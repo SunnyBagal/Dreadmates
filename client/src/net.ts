@@ -221,8 +221,8 @@ export class Net {
   isBot(slot: number): boolean { return this.bySlot[slot]?.bot === true; }
   nameOf(slot: number): string { return this.bySlot[slot]?.name || ''; }
   heroOf(slot: number): number { return this.bySlot[slot]?.hero ?? 0; }
-  /** Tell the mates to do something: one of ORDER, to one slot or to all of them (-1). */
-  tell(order: number, who = -1): void { this.room.send('crew', { order, who }); }
+  /** Tell the mates to do something: one of ORDER, to one slot or to all of them (-1). `yaw` and `pitch` are where we look in the world, for a power that is aimed. */
+  tell(order: number, who = -1, yaw?: number, pitch?: number): void { this.room.send('crew', { order, who, yaw, pitch }); }
   /** Step off for good. Not the same as losing the connection. */
   async leave(): Promise<void> { this.left = true; seat.forget(); this.onLost = () => {}; await this.room.leave(); }
   weather(v: number): void { this.room.send('weather', v); }
