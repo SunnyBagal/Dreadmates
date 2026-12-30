@@ -155,7 +155,7 @@ export class Abilities {
       for (let n = 0; n < BEADS; n++) {
         const s = n / (BEADS - 1), y = -sag * 4 * s * (1 - s) + (k < 1 ? Math.sin(s * 19 - r.age * 40) * 0.05 * s : 0);
         p.lerpVectors(from, to, s); p.y += y;
-        const wide = Math.max(0.017, 0.0011 * p.distanceTo(camera.position)), at = o + n * 6;
+        const off = p.distanceTo(camera.position), wide = Math.min(0.011 * off, Math.max(0.017, 0.0011 * off)), at = o + n * 6;
         this.spots[at] = p.x + side.x * wide; this.spots[at + 1] = p.y + side.y * wide; this.spots[at + 2] = p.z + side.z * wide;
         this.spots[at + 3] = p.x - side.x * wide; this.spots[at + 4] = p.y - side.y * wide; this.spots[at + 5] = p.z - side.z * wide;
       }
