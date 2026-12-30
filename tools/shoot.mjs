@@ -225,6 +225,16 @@ const SHOTS = {
   galleonhelm: { level: 3, storm: 0, sail: 1, wait: 4000, station: 1 }, galleongun: { level: 3, storm: 0, wait: 2600, station: 14, yaw: 1.5, pitch: 0.03, foe: { far: 65, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
   galleonhome: { level: 3, at: 'home', storm: 0, wait: 2500, cam: ship([-30, 11, -30], [2, 4, 2]) }, galleonscars: { level: 3, storm: 0, sail: 1, wait: 4000, test: { hull: 0.2 }, cam: ship([-30, 6, 16], [0, 6, 0]) },
   galleonsea: { level: 3, storm: 1, sail: 1, wait: 4000, cam: ship([26, 10, 22], [0, 5, 0]) },
+  // Every ship from the side, and what the owner asked to have changed on them: the anchor's lever, the way down, the hold, the stairs, the room under the quarterdeck and the mortar.
+  ...Object.fromEntries([['sloop', 4, 0.8], ['cutter', 1, 1], ['brig', 2, 1.65], ['galleon', 3, 2.2]].map(([n, level, k]) => [`line_${n}`, { level, storm: 0, hour: 11, sail: 1, wait: 4000, cam: ship([-15 * k, 4.5 * k, 9 * k], [0, 3.4 * k, 0]) }])),
+  sloopdeck: { level: 4, storm: 0, hour: 11, wait: 1500, cam: ship([-0.6, 4.6, -5], [0.1, 1.4, 2.6]) }, slooppier: { level: 4, storm: 0, hour: 11, wait: 1500, cam: ship([1.4, 3.6, 4.6], [-0.2, 1.4, -1.5]) },
+  brigfore: { level: 2, storm: 0, hour: 11, wait: 1500, cam: ship([1.6, 5, 0.6], [-0.6, 3, 11]) }, brighatch: { level: 2, storm: 0, hour: 11, wait: 1500, cam: ship([-1.9, 5, 8], [0, 1.4, 3.6]) },
+  brigstairs: { level: 2, storm: 0, hour: 11, wait: 1500, cam: ship([-0.4, 4.4, 0.4], [0.4, 3.2, -5.6]) }, brigstairside: { level: 2, storm: 0, hour: 11, wait: 1500, cam: ship([-0.6, 3.8, -2.6], [2.8, 2.9, -4.9]) },
+  brighouse: { level: 2, storm: 0, hour: 11, wait: 1500, cam: ship([0.5, 3.8, -5.9], [-0.1, 3.1, -11]) }, brighouseback: { level: 2, storm: 0, hour: 11, wait: 1500, cam: ship([-1.1, 3.9, -10.6], [0.5, 3.1, -5.6]) },
+  brigwalk: { level: 2, storm: 0, hour: 11, wait: 1500, place: [0, 2.2, -4.4], yaw: 3.14159, pitch: -0.05 }, brigrow: { level: 2, storm: 0, hour: 11, wait: 1500, cam: ship([-1.4, 5.4, -4.6], [1.6, 2.4, 5.4]) },
+  galleonstairs: { level: 3, storm: 0, hour: 11, wait: 1500, cam: ship([-0.6, 4.9, -0.6], [0.3, 3.7, -7.6]) }, galleonhouse: { level: 3, storm: 0, hour: 11, wait: 1500, cam: ship([0.7, 4.2, -8], [-0.1, 3.4, -15]) },
+  galleonmortar: { level: 3, storm: 0, hour: 11, wait: 1500, cam: ship([2.2, 6.9, -9.6], [-0.2, 5.2, -13.6]) }, galleonlower: { level: 3, storm: 0, hour: 11, wait: 1500, cam: ship([-0.6, 1.8, -5], [1.2, 0.5, 2.8]) },
+  galleonports: { level: 3, storm: 0, hour: 11, wait: 1500, cam: ship([14, 3.6, 6], [3, 1.6, 0]) },
   brighome: { level: 2, at: 'home', storm: 0, wait: 2500, cam: ship([-24, 9, -24], [2, 3, 2]) },
   // Night and the hours between. Everything above is shot in the golden evening; HOUR=23 takes any of them at another hour, STORM=1 in bad weather, and TAG=night- goes before the names of the files.
   nightdeck: { hour: 23, storm: 0, wait: 2500, cam: ship([-1, 4.4, -6.2], [0.1, 1.9, 2.5]) },

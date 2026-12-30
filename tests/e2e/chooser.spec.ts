@@ -1,8 +1,18 @@
-import { expect, test } from '@playwright/test';
-import { HEROES, LINEUP } from '@dreadmates/shared';
-import { open } from './helpers.ts';
+import { expect } from '@playwright/test';
+import { HEROES, LINEUP, SLOOP } from '@dreadmates/shared';
+import { open, test } from './helpers.ts';
 
 declare const window: any;
+
+test('a new crew starts on the Sloop and the invite names the friend already aboard', async ({ browser }) => {
+  const faults: string[] = [], captain = await open(browser, 'seed=5&port=2568&choose=1', faults);
+  await expect(captain.locator('#status')).toContainText('Sail solo');
+  expect(await captain.evaluate(() => window.__dm.net().voyage.level)).toBe(SLOOP.level);
+  const room = new URL(captain.url()).searchParams.get('room');
+  const mate = await open(browser, `room=${room}&port=2568&choose=1`, faults);
+  await expect(mate.locator('#status')).toContainText('Rook is aboard already.');
+  expect(faults).toEqual([]);
+});
 
 test('previewing a pirate keeps every target still and leaving keeps the preview', async ({ browser }) => {
   const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults);

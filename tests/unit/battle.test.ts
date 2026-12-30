@@ -60,6 +60,7 @@ describe('cannons', () => {
   it.each(SHIPS)('fires outward from every gun of the $name, clear of her own side', (d) => {
     const s = shot0(), p = { x: 0, y: 0, z: 0 }, q = { ...p };
     d.cannons.forEach((c, gun) => {
+      if (c.kind === 'mortar') return; // It turns all the way round, and has tests of its own below.
       for (const roll of [-0.15, 0, 0.15]) for (const turn of [-GUN.traverse, 0, GUN.traverse]) for (const lift of [GUN.low, GUN.high]) {
         const pose = { ...pose0(), roll };
         launch(d, pose, gun, turn, lift, 0, s);
@@ -91,12 +92,13 @@ describe('mortars, kept for bigger ships', () => {
     MORTARS.cannons.forEach((c, gun) => {
       for (const turn of [-MORTAR.traverse, 0, MORTAR.traverse]) {
         launch(MORTARS, pose, gun, turn, MORTAR.near, 0, s);
-        expect(Math.sign(s.vx)).toBe(c.side);
+        // Whichever way it is turned, for it turns all the way round.
+        expect(Math.cos(Math.atan2(s.vx, s.vz) - pose.heading - c.side * Math.PI / 2 - turn)).toBeCloseTo(1, 9);
         expect(inHull(MORTARS, s.x, s.y, s.z)).toBe(false);
         for (let a = 0; a < 0.3; a += 0.01) { ballAt(s, a, p); expect(inHull(MORTARS, p.x, p.y, p.z)).toBe(false); }
       }
       expect(layOf(c, 0.3)).toBe(rangeOf(0.3)); expect(reloadOf(c)).toBe(MORTAR.reload);
-      expect(traverseOf(c, c.side * Math.PI / 2 + 2)).toBeCloseTo(MORTAR.traverse, 9);
+      expect(traverseOf(c, c.side * Math.PI / 2 + 2)).toBeCloseTo(2, 9);
     });
   });
 });

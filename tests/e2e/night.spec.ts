@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { LOOT, hourAt } from '@dreadmates/shared';
-import { open, outToSea, send } from './helpers.ts';
+import { open, outToSea, send, test } from './helpers.ts';
 
 declare const window: any;
 /** What is really drawn: hidden parents count. */

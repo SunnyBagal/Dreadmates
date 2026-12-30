@@ -377,6 +377,8 @@ export class Brains {
     for (const p of this.folk) {
       const asked = this.minds.some((m) => (m.order === ORDER.FETCH || (m.order === ORDER.FOLLOW && m.told > this.sailedAt && !within(this, p))) && m.by === p.slot) && p.frame === FRAME.WATER;
       if (!asked && !this.adrift(p)) continue;
+      // From close by a ship at anchor they swim back quicker than she can be got under way.
+      if (!asked && sim.anchor > 0.6 && flat(p, sim) < (p.bot ? 32 : 12)) continue;
       const far = flat(p, sim) + (p.bot ? 60 : 0) - (asked ? 500 : 0);
       if (far < least) { least = far; best = p; }
     }
@@ -397,6 +399,8 @@ export class Brains {
         const far = flat(a, sim), off = Math.abs(wrapAngle(Math.atan2(a.x - sim.x, a.z - sim.z) - sim.heading));
         if (far > near || (!loot && (told === 'keep' ? sim.speed < 1 && far > 35 : off > 0.7))) continue;
         if (sim.anchor > 0.6 && !loot) continue;
+        // The anchor stays down while somebody is over the side for it.
+        if (sim.anchor > 0.6 && this.minds.some((m) => m.job?.id === JOB.SWIM && m.at === i)) continue;
         near = far; at = i;
       }
       if (at !== this.errandAt) { this.errandAt = at; this.errandSince = this.now; }

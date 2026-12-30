@@ -1,9 +1,15 @@
 import { loadavg } from 'node:os';
-import type { Browser, Page } from '@playwright/test';
+import { test as base, type Browser, type Page } from '@playwright/test';
 import { CLIENT, here } from './ports.ts';
 
 const BASE = `http://localhost:${CLIENT}`;
 declare const window: any;
+
+/**
+ * Every test cleans up after itself. A page that `open` made is nobody's but ours to close: left alone, the ships of all the tests before sail on and are
+ * drawn in the same browser. In one run of eight tests that made a start take 11 seconds, and the last one never got there in 25.
+ */
+export const test = base.extend<{ tidy: void }>({ tidy: [async ({ browser }, use) => { await use(); for (const c of browser.contexts()) await c.close(); }, { auto: true }] });
 
 /** Opens the game and fails the test on any console error or failed request. */
 export async function open(browser: Browser, query: string, faults: string[]): Promise<Page> {

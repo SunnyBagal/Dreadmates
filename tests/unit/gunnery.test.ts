@@ -28,7 +28,7 @@ function shoot(d: ShipDef, range: number, storm: number, speed: number, lag: num
     // Round and round in clear water.
     if (Math.hypot(ours.x, ours.z) > 60 && i % 180 === 100) ours.x = ours.z = 0;
     sea.set(st.t, storm); shipPose(d, ours, 0, sea, pose);
-    const gun = falls.length % 4;
+    const gun = falls.length % Math.min(4, d.cannons.length);
     if (i % 180 === 0) { g.solve(d, gun, pose, speed, 0.2, lay, sea); now = { fell: 0, said: g.range, off: [] }; }
     if (i % 180 === late) {
       expect(b.fire(gun, 0.2, lay, pose, ours)).toBe(true);

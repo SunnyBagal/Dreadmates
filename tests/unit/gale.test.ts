@@ -9,8 +9,10 @@ function sea(far = 40, more = {}, others: number[] = []) {
   Object.assign(foe, { speed: 0, sail: 0 });
   r.cheat('a', { place: [0, r.room.ship.deck, 0] }); r.run(0.2);
   const works = (kind: number) => st.works.filter((w: any) => w.kind === kind), told = (k: string) => r.sent.filter((m) => m.type === 'able' && m.m.k === k);
-  const q = (off: number) => r.step({ a: idle({ buttons: BTN.ABILITY, yaw: off, aimYaw: off + sim.heading }) });
-  return { r, p, mates, st, sim, battle, foe, works, told, q };
+  /** The moment her screen shows as she presses. */
+  const now = () => ({ seen: Math.round(st.t * 60) & 0xffff });
+  const q = (off: number) => r.step({ a: idle({ buttons: BTN.ABILITY, yaw: off, aimYaw: off + sim.heading, ...now() }) });
+  return { r, p, mates, st, sim, battle, foe, works, told, q, now };
 }
 
 describe('the wind', () => {
@@ -40,11 +42,11 @@ describe('the wind', () => {
     const m = r.sent.find((o) => o.type === 'skip')!; expect(m.m.bent).toBe(true); expect(m.m.id).toBe(s.id); expect(m.m.vy).toBeGreaterThan(20);
   });
   test('on her deck blows men back and off their feet, but only those she looks at', () => {
-    const { r, p, foe } = sea(14), men = foe.crew.fencers.men;
+    const { r, p, foe, now } = sea(14), men = foe.crew.fencers.men;
     p.frame = foeFrame(0); Object.assign(p, { x: 0, y: RAIDER.deck, z: -1, grounded: true });
     Object.assign(men[1].p, { x: 0, y: RAIDER.deck, z: 2 }); Object.assign(men[2].p, { x: 0, y: RAIDER.deck, z: -4 }); r.step();
     const a = men[1].p.z, b = men[2].p.z;
-    r.step({ a: idle({ buttons: BTN.ABILITY }) }); r.run(0.4);
+    r.step({ a: idle({ buttons: BTN.ABILITY, ...now() }) }); r.run(0.4);
     expect(men[1].p.z).toBeGreaterThan(a + 0.8); expect(men[2].p.z).toBeLessThan(b + 2.6);
     expect(p.cool).toBeGreaterThan(MOVES[HERO.GALE].q.wait - 60);
   });
@@ -52,11 +54,11 @@ describe('the wind', () => {
     const { p, q } = sea(200); p.frame = FRAME.WATER; q(0); expect(p.cool).toBe(0);
   });
   test('spreads fire from one burning man to the next, with Ember aboard', () => {
-    const { r, p, foe, st } = sea(14, {}, [HERO.EMBER]), men = foe.crew.fencers.men;
+    const { r, p, foe, st, now } = sea(14, {}, [HERO.EMBER]), men = foe.crew.fencers.men;
     p.frame = foeFrame(0); Object.assign(p, { x: 0, y: RAIDER.deck, z: -1, grounded: true });
     Object.assign(men[1].p, { x: 0, y: RAIDER.deck, z: 1.5 }); Object.assign(men[2].p, { x: 0.8, y: RAIDER.deck, z: 2.4 });
     foe.crew.feel(1, VERB.BURN, 1, 5, 0, { x: 0, y: 0, z: 0 }); r.step();
-    r.step({ a: idle({ buttons: BTN.ABILITY }) }); r.step();
+    r.step({ a: idle({ buttons: BTN.ABILITY, ...now() }) }); r.step();
     expect(st.foes[0].fencers[2].plight & PLIGHT.BURNING).toBeTruthy();
     expect(r.sent.some((m) => m.type === 'pair' && m.m.id === 'fanned')).toBe(true);
   });

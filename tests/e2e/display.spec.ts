@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { TREASURE } from '@dreadmates/shared';
-import { open, send } from './helpers.ts';
+import { open, send, test } from './helpers.ts';
 
 declare const window: any;
 

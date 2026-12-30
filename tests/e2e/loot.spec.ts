@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CUTTER, LOOT } from '../../shared/src/index.ts';
-import { open, outToSea, self, send } from './helpers.ts';
+import { open, outToSea, self, send, test } from './helpers.ts';
 
 declare const window: any;
 

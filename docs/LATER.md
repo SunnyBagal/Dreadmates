@@ -1,6 +1,5 @@
 # Later
 
-- Two people on the capstan raise the anchor faster.
 - Players on the same ship can push past each other but not stand in the same spot.
 - A third ship between or beyond the two.
 - Use the captain's chart table for the treasure map and changing ships.

@@ -49,6 +49,8 @@ export class Arsenal {
     this.foes = foes; this.theirs = foes.map(() => new Past(pose0));
     this.wood = [{ def, pose: pose0() }, ...foes.map(() => ({ def: RAIDER, pose: pose0() }))];
   }
+  /** How our ship lay so many steps ago. */
+  lay(ago: number): Pose { return this.ours.at(ago); }
   /** Once a step, when the ships have moved. */
   record(ours: Pose): void { Object.assign(this.ours.next(), ours); this.foes.forEach((f, i) => Object.assign(this.theirs[i].next(), f.pose)); }
 

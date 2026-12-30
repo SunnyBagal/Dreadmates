@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { FOR_SALE,
   DRAWN, GLASS, walledAt,
-  foeOf, onDeck, onFoe, onShip, seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, STATION, Sea, clamp, lerp, deckHeight, handy, holdCeiling, inHouse, captainsRoom, roomHalfWidth, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
+  foeOf, onDeck, onFoe, onShip, seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, SLOOP, STATION, Sea, clamp, lerp, deckHeight, handy, holdCeiling, inHouse, captainsRoom, roomHalfWidth, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
   TRADER, TRADER_AT, WARE, BUCKETS, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { GunView } from './aim.ts';
 import { RAIDER_SIZE } from './goal.ts';
 import { Abilities } from './able.ts';
+import { Advice } from './advice.ts';
 import { heroKeys, pairKeys } from './manual.ts';
 import { Audio, type Group } from './audio.ts';
 import { Chooser, lastChoice } from './choose.ts';
@@ -168,7 +169,7 @@ addEventListener('resize', resize);
 resize();
 
 controls.free = loose;
-const hud = new Hud(), orders = new Orders(controls, $('hud')), marked = new Mark($('hud')), stall = new Stall($('hud'));
+const hud = new Hud(), advice = new Advice(), orders = new Orders(controls, $('hud')), marked = new Mark($('hud')), stall = new Stall($('hud'));
 const stats = new Stats();
 const sea = new Sea();
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
@@ -273,6 +274,7 @@ function frame(now: number): void {
   marked.update(net, fight, camera, env.sight, dt);
   orders.update(net, mode === 'playing', camera, feetOf, audio, dt);
   weapons.view.dress(lookOf(net.self.hero));
+  advice.update(net, fight, guards, memory[net.slot].feet, mode === 'playing' && !stall.open && !abilities.calls.loud, dt);
   hud.update(net, reachable, memory[net.slot].feet, controls.yaw + (deckPose(net.self.frame)?.heading ?? 0), fight, pose, camera.position, env.sight, dt);
 
   const level = sea.height(camera.position.x, camera.position.z);
@@ -283,7 +285,8 @@ function frame(now: number): void {
   if (nowUnder !== under) { under = nowUnder; $('under').style.opacity = under ? '1' : '0'; }
   env.u.uUnder.value = under ? 1 : 0;
   // The band keeps the server's own time. What we see is held back a little, by more on a worse connection, and mates would hear one another late.
-  audio.band(net.timeline.clock(now / 1000), net.voyage.tune, net.voyage.tuneAt, net.voyage.take, net.voyage.danger);
+  // Its word takes half a ping to get here, so on a slow line the band would come in late by that much: reckon it in, and mates singing along keep together.
+  audio.band(net.timeline.clock(now / 1000) + Math.min(0.4, net.ping / 2000), net.voyage.tune, net.voyage.tuneAt, net.voyage.take, net.voyage.danger);
   audio.sink(under);
   const mine = memory[net.slot].feet, away = Math.hypot(mine.x - pose.x, mine.z - pose.z);
   env.u.uSeaY.value = under ? level : away > 30 ? sea.height(mine.x, mine.z) : sea.height(pose.x, pose.z);
@@ -581,7 +584,7 @@ function placeCamera(dt: number): void {
   if (Math.abs(camera.fov - fov) > 0.02) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-dt * (camera.fov < baseFov - 3 || glass.up > 0 ? 14 : 3))); camera.updateProjectionMatrix(); }
   if (first) { camera.position.copy(eye); chase = sunk = 0; close = false; }
   else {
-    const helm = n.self.station === STATION.HELM, below = aboard && (inHouse(on, local.y, local.z) || (local.y < on.deck - 0.5 && !(local.y + 1.5 > on.deck + 0.2 && overOpening(on, local.x, local.z, 0.1))));
+    const helm = n.self.station === STATION.HELM, below = aboard && ((inHouse(on, local.y, local.z) && Math.abs(local.x) < hullHalfWidth(on, local.z)) || (local.y < on.deck - 0.5 && !(local.y + 1.5 > on.deck + 0.2 && overOpening(on, local.x, local.z, 0.1))));
     chase += ((helm ? 1 : 0) - chase) * (1 - Math.exp(-dt * 3));
     if (chase < 0.002) chase = 0;
     // At the wheel the camera draws back to show the whole ship, riding high enough to see over the sail.
@@ -808,6 +811,8 @@ async function start(): Promise<void> {
   let note = '';
   const choice = lastChoice();
   if (num('ship') !== undefined) delete choice.level;
+  // A crew's first ship is the smallest.
+  else choice.level ??= SLOOP.level;
   const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour'), mates: num('mates'), hero: num('hero'), flag: savedFlag(), ...(testing && params.get('choose') !== '1' ? {} : choice) };
   const before = status.textContent;
   const { net: joined, fresh } = await joinFor(roomId, (id) => Net.join({ roomId: id, ...options }), (what) => { status.textContent = what; });
@@ -850,7 +855,8 @@ async function start(): Promise<void> {
   chooser.prepare(renderer);
   mark('drawn');
   joined.timeline.resync();
-  status.textContent = `${note}Sail solo or invite up to three friends.`;
+  const waiting = [0, 1, 2, 3].filter((i) => i !== joined.slot && !joined.isBot(i)).map((i) => joined.nameOf(i)).filter(Boolean);
+  status.textContent = note + (waiting.length ? `${new Intl.ListFormat('en').format(waiting)} ${waiting.length > 1 ? 'are' : 'is'} aboard already. Meet them on deck.` : 'Sail solo or invite up to three friends.');
   board.disabled = false;
   $('extras').hidden = false;
   loadMs = performance.now() - began;

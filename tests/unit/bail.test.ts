@@ -51,7 +51,7 @@ describe('a flooded ship', () => {
       while (left > 1e-9) { left = Math.max(0, left - BAIL.bucket); n++; }
       expect(throwsLeft(f)).toBe(n);
     }
-    expect([0, 0.05, 0.5, 1].map(throwsLeft)).toEqual([0, 1, 4, 8]);
+    expect([0, 0.05, 0.5, 1].map((f) => throwsLeft(f))).toEqual([0, 1, 4, 8]);
     expect(stepFlood(0.6, 0, DT)).toBe(0.6);
     expect(stepFlood(0.2, 0, DT)).toBeCloseTo(0.2 - LEAK.pump * DT, 9);
   });
