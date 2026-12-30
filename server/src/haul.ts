@@ -159,7 +159,7 @@ export class Haul {
     a.kind = LOOT.NONE; a.by = 0; p.load = 0;
     this.send('news', 'stowed');
   }
-  private take(p: PlayerSchema, slot: number): void {
+  take(p: PlayerSchema, slot: number): void {
     let a = this.st.loot[slot];
     if (a.kind === LOOT.FRUIT) {
       if (this.st.food >= FOOD.most) return this.send('news', 'larder-full');

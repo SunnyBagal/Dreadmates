@@ -2,8 +2,9 @@ import { Room, type Client } from '@colyseus/core';
 import {
   hopAshore,  AWAY, BAIL, BO, BODIES, BTN, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LEAK, LOAD, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
-  HANDS, RAIDER, freshArms, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
+  COOL, HANDS, RAIDER, SKIP, freshAble, freshArms, primed, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
+import { Ables } from './ables.ts';
 import { Arsenal } from './arsenal.ts';
 import { Battle, FOE, freshShip, type Sim } from './battle.ts';
 import { Crew, type Wants } from './crew.ts';
@@ -60,6 +61,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private bo = new Helmsman();
   /** What Bo and the heroes nobody plays are thinking. */
   private brains!: Brains;
+  private ables!: Ables;
   /** Seconds left on the floor, by slot. */
   private downed = new Float32Array(BODIES);
   /** Where each slot last asked to go, in the frame they are in, and whether they held Space: a swimmer who wants up is let up. */
@@ -114,6 +116,10 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       st: this.state, def: this.ship, foeDef: RAIDER, sim: this.sim, pose: this.pose, sea: this.sea, battle: this.battle, haul: this.haul, helm: this.bo, raiders: this.raiders, targets: this.targets,
       tell: (type, m) => this.tell(type, m), line: (p) => { this.lines[p.slot] = 0.4; }, raise: (p) => this.raise(p),
     });
+    this.ables = new Ables({
+      st: this.state, def: this.ship, sim: this.sim, pose: this.pose, sea: this.sea, battle: this.battle, haul: this.haul,
+      tell: (type, m) => this.tell(type, m), seal: (h) => this.seal(h), line: (p, s) => { this.lines[p.slot] = s; }, carry: (p, way) => this.carryOver(p, way),
+    });
     // In tests of other things he keeps to the wheel, the anchor and the guns, unless they ask for the whole of him.
     this.brains.free = options.mates === undefined ? process.env.DM_TEST !== '1' : finite(options.mates, 0, 1, 1) > 0;
     this.enlist();
@@ -144,7 +150,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     const p = new PlayerSchema();
     p.slot = BO; p.bot = true; p.name = 'Bo'; p.hero = 0;
     p.yaw = p.pitch = p.ctl = p.ctl2 = p.held = p.load = 0;
-    Object.assign(p, freshArms());
+    Object.assign(p, freshArms(), freshAble());
     this.state.players.set('bo', p);
     this.toWheel(p);
   }
@@ -271,20 +277,22 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.diving.step(dt);
     this.sharks.step(dt);
     this.powder.step(dt);
+    this.ables.step(dt);
     // Half-finished repairs work loose once nobody is at them.
     for (const h of st.holes) if (h.open && h.mend > 0) h.mend = Math.max(0, h.mend - dt * 0.25);
     this.watch(dt);
     this.recover(dt);
     if (this.sim.flood >= 1) this.goDown();
     this.syncShip();
-    for (const p of st.players.values()) { this.haulIn(p, dt); this.changeFrame(p, dt); if (p.frame !== FRAME.SHIP && isBucket(p.load)) p.load = LOAD.NONE; }
+    for (const p of st.players.values()) { this.haulIn(p, dt); const was = p.frame; this.changeFrame(p, dt); if (p.frame !== was) this.ables.moved(p); if (p.frame !== FRAME.SHIP && isBucket(p.load)) p.load = LOAD.NONE; }
   }
 
   /** One step of one player's hands and feet, whoever moves them. */
   private act(p: PlayerSchema, input: PlayerInput, dt: number): void {
     const st = this.state, pressed = input.buttons & ~p.held, fresh = (pressed & BTN.USE) !== 0;
-    const was = p.station, blows = p.blows;
+    const was = p.station, blows = p.blows, ready = p.cool <= 1 && pressed & BTN.ABILITY && was !== STATION.ROPE && st.hp[p.slot] > 0;
     stepPlayer(this.ship, p, input, dt);
+    if (ready) this.ables.press(p, input);
     if (p.blows !== blows && st.hp[p.slot] > 0) this.arsenal.blow(p, input, st.t - dt, this.sea);
     const s = Math.sin(input.yaw), c = Math.cos(input.yaw), i = p.slot * 3;
     this.wish[i] = s * input.mz - c * input.mx; this.wish[i + 1] = c * input.mz + s * input.mx; this.wish[i + 2] = input.buttons & BTN.DIVE ? -1 : input.buttons & BTN.JUMP;
@@ -293,7 +301,10 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if ((fresh || (pressed & BTN.FIRE && p.load === LOAD.BUCKET_FULL)) && was === STATION.NONE) this.use(p);
     this.haul.work(p, input.buttons, pressed, this.pose, this.sea, dt);
     const gun = p.station - STATION.CANNON;
-    if (input.buttons & BTN.FIRE && this.ship.cannons[gun]) this.battle.fire(gun, p.ctl, p.ctl2, this.pose, this.sim);
+    if (input.buttons & BTN.FIRE && this.ship.cannons[gun]) {
+      const skips = primed(p);
+      if (this.battle.fire(gun, p.ctl, p.ctl2, this.pose, this.sim, skips ? SKIP.hops : 0) && skips) { p.knack = 0; p.cool = COOL.skip; }
+    }
   }
 
   /** The black island: what guards it, and whether its hoard still lies there. */
@@ -312,7 +323,9 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   }
   private mend(h: { open: boolean; mend: number }, dt: number): void {
     h.mend += dt * (1 / LEAK.mend + 0.25);
-    if (h.mend < 1) return;
+    if (h.mend >= 1) this.seal(h);
+  }
+  private seal(h: { open: boolean; mend: number }): void {
     h.open = false; h.mend = 0;
     if (this.battle.openHoles === 0) this.tell('news', this.sim.flood < BAIL.tide ? 'tight' : 'tight-full');
   }
@@ -506,6 +519,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   /** Only the server moves someone between the ship, the water and the shore. */
   private changeFrame(p: PlayerSchema, dt: number): void {
     const d = this.ship;
+    if (p.station === STATION.ROPE) return;
     if (p.frame === FRAME.SHIP) {
       if (isClimbing(p.station)) return;
       // Below the floor of the hold there is only sea: someone let go of her side, deep down where she is narrow.
