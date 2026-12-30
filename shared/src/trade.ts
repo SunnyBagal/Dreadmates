@@ -18,8 +18,8 @@ export const CARGO: readonly [kind: number, chance: number][] = [[LOAD.BARREL, 1
 
 /** What the great chest brings. Each map leads to a richer one than the last. */
 export const chestValue = (voyage: number): number => 250 + voyage * 50;
-/** What lies on the black island is worth this many of them. */
-export const HOARD_WORTH = 4;
+/** What lies on the black island is worth this many of them: its master beats most crews, and the walk back to the ship is a long one. */
+export const HOARD_WORTH = 8;
 /** What the trader gives for something, in gold. 0 for what he does not want. */
 export function worth(kind: number, voyage: number): number {
   switch (kind) {
