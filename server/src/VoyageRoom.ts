@@ -2,7 +2,7 @@ import { Room, type Client } from '@colyseus/core';
 import {
   hopAshore, rng,  AWAY, ORDER, BAIL, BO, BODIES, BTN, HULL, canPlank, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LOAD, LOOT, MEN, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, FOR_SALE, maySail, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
-  CHARGE, FOE_MEN, HANDS, PISTOL, RIFLE, RAIDER, foeFrame, foeOf, freshAble, freshArms, hears, leftBehind, mayAble, onDeck, onFoe, onShip, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
+  CHARGE, FOE_MEN, HANDS, PISTOL, RIFLE, RAIDER, foeFrame, foeOf, bursting, freshAble, freshArms, hears, leftBehind, mayAble, onDeck, onFoe, onShip, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { Ables } from './ables.ts';
 import { Arsenal } from './arsenal.ts';
@@ -12,7 +12,7 @@ import { Battle } from './battle.ts';
 import { FOE, copyShip, freshShip, type Foe, type Sim } from './foe.ts';
 import { Conductor } from './conductor.ts';
 import { Crew, type Wants } from './crew.ts';
-import { carry, leap, overside, takeHold, type Hull } from './decks.ts';
+import { alight, carry, leap, overside, takeHold, type Hull } from './decks.ts';
 import { Diving } from './diving.ts';
 import { Guards } from './guards.ts';
 import { Hands, sound } from './hands.ts';
@@ -655,7 +655,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       return;
     }
     this.loose[p.slot] -= dt;
-    if (this.grab(p)) return;
+    if (this.breach(p) || (!(p.vy > 1 && bursting(p) && p.y > -0.6) && this.grab(p))) return;
     if (p.frame === FRAME.LAND) {
       if (p.y < -0.9 && landFloor(p.x, p.z, p.y) < WADE.float) { p.frame = FRAME.WATER; p.y = waterY(p.y, this.sea.height(p.x, p.z)); p.grounded = false; return; }
       if (this.sim.flood >= 1 || p.vy > 0 || p.grounded) return;
@@ -669,7 +669,13 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (groundHeight(p.x, p.z) > WADE.stand) { p.frame = FRAME.LAND; p.y = worldY(p.y, this.sea.height(p.x, p.z)); return; }
     // Nobody is swum through by a hull, ours or hers. A foundering one lets them be.
     const level = this.sea.height(p.x, p.z);
-    for (const h of this.decks) if (this.afloat(h)) shove(h.def, h.pose, h.sim.speed, p, level);
+    for (const h of this.decks) if (this.afloat(h) && !(bursting(p) && p.y > h.def.deck - 0.5)) shove(h.def, h.pose, h.sim.speed, p, level);
+  }
+  /** Nix comes out of the sea so fast that the rail is no matter, and lands on whichever deck is there. */
+  private breach(p: PlayerSchema): boolean {
+    if (p.frame !== FRAME.WATER || !bursting(p) || p.y < -0.2 || this.state.hp[p.slot] <= 0) return false;
+    for (const h of this.decks) if (this.afloat(h) && alight(p, h, this.toShip(p, h.pose))) return true;
+    return false;
   }
   /** Off a deck and into the water, or onto the ground under it, with the way they had. */
   private goSwimming(p: PlayerSchema, from: Hull, w: Vec3, y: number, land = false): void {
