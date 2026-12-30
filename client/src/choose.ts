@@ -18,9 +18,11 @@ export function lastChoice(): { hero?: number; name?: string; team?: number[]; b
   };
 }
 
-/** The picture of each hero's ability. */
-export const ABLE: Record<number, Icon> = { [HERO.ROOK]: 'grapple', [HERO.EMBER]: 'skip', [HERO.NIX]: 'stream', [HERO.TULLY]: 'patch',
-  [HERO.GALE]: 'gale', [HERO.SILK]: 'straw', [HERO.SAFFRON]: 'pot', [HERO.JUNO]: 'figs' };
+/** The pictures of each hero's two moves: on Q, and on X. */
+export const ABLE: Record<number, [Icon, Icon]> = {
+  [HERO.ROOK]: ['grapple', 'aboard'], [HERO.EMBER]: ['keg', 'choir'], [HERO.NIX]: ['stream', 'chain'], [HERO.TULLY]: ['bulwark', 'spared'],
+  [HERO.GALE]: ['gale', 'gale'], [HERO.SILK]: ['straw', 'straw'], [HERO.SAFFRON]: ['pot', 'pot'], [HERO.JUNO]: ['figs', 'figs'],
+};
 
 /** Something of a kind with a class and words of its own. */
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }

@@ -44,6 +44,8 @@ export class Controls {
   /** Keys pressed since the last frame looked. */
   private fresh = new Set<string>();
   private taps = 0;
+  /** X was pressed, however briefly. */
+  private called = false;
 
   constructor() {
     addEventListener('keydown', (e) => {
@@ -60,6 +62,7 @@ export class Controls {
       if (e.code === 'KeyE') this.taps |= BTN.EAT;
       if (e.code === 'KeyC') this.taps |= BTN.DIVE;
       if (e.code === 'KeyQ') this.taps |= BTN.ABILITY;
+      if (e.code === 'KeyX') this.called = true;
       if (e.code === 'KeyR' && !this.mending) this.taps |= BTN.LOAD;
       const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code);
       // The same key again puts the spyglass away.
@@ -100,7 +103,7 @@ export class Controls {
   tapped(code: string): boolean { return this.active && this.fresh.has(code); }
   /** The frame has seen every press. */
   seen(): void { this.clicked = false; this.fresh.clear(); }
-  release(): void { this.down.clear(); this.taps = 0; this.strike = 0; this.firing = this.warding = false; this.pulled = 0; }
+  release(): void { this.down.clear(); this.taps = 0; this.called = false; this.strike = 0; this.firing = this.warding = false; this.pulled = 0; }
   private axis(neg: string, pos: string, neg2: string, pos2: string): number {
     const d = this.down;
     return (d.has(pos) || d.has(pos2) ? 1 : 0) - (d.has(neg) || d.has(neg2) ? 1 : 0);
@@ -114,6 +117,6 @@ export class Controls {
     i.pitch = this.pitch;
     i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND | (this.mending ? 0 : BTN.LOAD) : 0) | (this.down.has('KeyE') ? BTN.EAT : 0) | (this.down.has('KeyQ') ? BTN.ABILITY : 0) | (this.down.has('KeyC') ? BTN.DIVE : 0) | (this.firing || performance.now() < this.pulled ? BTN.FIRE : 0) | this.taps | (this.strike > 0 && this.item === ITEM.SWORD ? BTN.FIRE : 0) : 0;
     this.taps = 0; this.strike = Math.max(0, this.strike - 1);
-    i.item = this.peeking && this.item === ITEM.HANDS ? ITEM.GLASS : this.item; i.hands = on && this.warding ? HANDS.GUARD : 0; i.aimYaw = this.aimYaw; i.aimPitch = this.aimPitch; i.seen = this.saw;
+    i.item = this.peeking && this.item === ITEM.HANDS ? ITEM.GLASS : this.item; i.hands = on ? (this.warding ? HANDS.GUARD : 0) | (this.called || this.down.has('KeyX') ? HANDS.ULT : 0) : 0; this.called = false; i.aimYaw = this.aimYaw; i.aimPitch = this.aimPitch; i.seen = this.saw;
   };
 }

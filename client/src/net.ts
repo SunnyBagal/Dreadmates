@@ -1,16 +1,18 @@
 import { Client, CloseCode, Predict, type Reconciler, type Room } from '@colyseus/sdk';
-import { FOES, FOE_MEN, FRAME, BODIES, ride, PORT, ROOM, shipOfLevel, stepPlayer, type Arms, type Flow, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState, type Swell } from '@dreadmates/shared';
+import { FOES, FOE_MEN, FRAME, BODIES, ride, PORT, ROOM, shipOfLevel, stepPlayer, type Arms, type Calling, type Flow, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState, type Swell, type Work } from '@dreadmates/shared';
 import { C, M, RAID, S, Timeline } from './timeline.ts';
 
 export type Mate = PlayerState & { slot: number; hero: number; name: string; bot: boolean };
 type Crew = Mate;
-interface Fencer { loose: boolean; x: number; y: number; z: number; yaw: number; armed: boolean; blows: number; cut: number; guard: boolean }
+interface Fencer { loose: boolean; x: number; y: number; z: number; yaw: number; armed: boolean; blows: number; cut: number; guard: boolean; plight: number }
 export interface Hole { x: number; y: number; z: number; open: boolean; mend: number; size: number }
 /** `ship` and `fencers` are missing while she is too far off, or too well hidden by the dark, for us to be told of her. */
 interface Raider { is: number; ship?: ShipState; men: number; fencers?: ArrayLike<Fencer> }
 interface Voyage { t: number; storm: number; swell?: Swell; level: number; captain: number; ship: ShipState; foes: ArrayLike<Raider>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; brig: boolean; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
 /** What the band plays. See `server/src/conductor.ts`. */
 interface Voyage { tune: number; tuneAt: number; danger: number }
+/** What the abilities have set up in the world and laid on the crew, and the ultimates. See `moves.ts` in the shared rules. */
+interface Voyage { works: ArrayLike<Work>; boons: ArrayLike<number>; ults: ArrayLike<number>; calling: Calling }
 type Input = { data: PlayerInput; send(): number };
 
 export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number; mates?: number; hero?: number; name?: string; team?: number[]; brig?: boolean; /** Our own flag, for a ship that is only just setting out. */ flag?: string }
@@ -90,7 +92,7 @@ export class Net {
       warnOnDivergence: 1e6,
     }) as unknown as Reconciler<Crew, PlayerInput>;
     room.onStateChange(() => this.record());
-    for (const type of ['fire', 'hit', 'news', 'sold', 'bought', 'refused', 'bail', 'blast', 'shot', 'cut', 'met', 'say', 'skip', 'hook', 'patch', 'spied']) room.onMessage(type, (m: any) => this.onBattle(type, m));
+    for (const type of ['fire', 'hit', 'news', 'sold', 'bought', 'refused', 'bail', 'blast', 'shot', 'cut', 'met', 'say', 'skip', 'hook', 'able', 'ult', 'pair', 'not-yet', 'spied']) room.onMessage(type, (m: any) => this.onBattle(type, m));
     room.reconnection.maxRetries = TRIES; room.reconnection.minUptime = 0; // Otherwise a line cut in the first moments aboard is never mended.
     room.onDrop(() => { this.givenUp = true; this.hold = this.keepSeat(); this.onHold(true); });
     room.onReconnect(() => { this.silent = 0; this.givenUp = false; this.keepSeat(); this.timeline.resync(); this.onHold(false); });

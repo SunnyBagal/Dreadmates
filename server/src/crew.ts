@@ -12,6 +12,8 @@ export interface CrewHooks {
   board(p: PlayerSchema): void;
   /** They are going: take what they carry off them. */
   ashore(p: PlayerSchema): void;
+  /** Somebody new in this place, or as another hero: nothing the last one had begun is theirs. */
+  fresh(p: PlayerSchema): void;
 }
 /** Where a computer-run hero is kept in `players`. */
 export const mateKey = (hero: number): string => `mate:${hero}`;
@@ -81,7 +83,7 @@ export class Crew {
     p.hero = h.id;
     // A new hero starts afresh, and lets go of whatever the last one was doing.
     if (p.station === STATION.ROPE) p.station = STATION.NONE;
-    Object.assign(p, freshAble());
+    Object.assign(p, freshAble()); this.hooks.fresh(p);
     if (!own) p.name = h.name;
     this.muster();
     return true;
@@ -144,6 +146,7 @@ export class Crew {
     Object.assign(p, freshArms(), freshAble());
     this.hooks.board(p);
     this.st.players.set(id, p);
+    this.hooks.fresh(p);
     return p;
   }
 }
