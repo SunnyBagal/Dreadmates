@@ -26,6 +26,10 @@
 .ico-breath { --x: 2; --y: 4; }
 .ico-glass { --x: 3; --y: 4; }
 .ico-ship { --x: 4; --y: 4; }
+.ico-gale { --x: 0; --y: 5; }
+.ico-straw { --x: 1; --y: 5; }
+.ico-pot { --x: 2; --y: 5; }
+.ico-figs { --x: 3; --y: 5; }
 .bar.ship > i::after { background-position: 0px 0px; }
 .bar.me > i::after { background-position: 0px -58px; }
 .bar.mate-hp > i::after { background-position: 0px -102px; }

@@ -18,15 +18,15 @@ export class Rook implements HeroPart {
   constructor(kit: Kit) {
     this.kit = kit;
     const { st, def, pose, sea } = kit;
-    this.seen = { def, pose, trim: 0, afloat: true, loot: st.loot, swimmers: { [Symbol.iterator]: () => st.players.values() as IterableIterator<PlayerSchema> }, level: (x, z) => sea.height(x, z) };
+    this.seen = { def, pose, foes: [], trim: 0, afloat: true, loot: st.loot, swimmers: { [Symbol.iterator]: () => st.players.values() as IterableIterator<PlayerSchema> }, level: (x, z) => sea.height(x, z) };
   }
 
   press(p: PlayerSchema, i: PlayerInput): boolean {
-    const { st, sim } = this.kit, { eye, dir, seen, caught } = this, hers = this.kit.hull(FRAME.FOE)!;
+    const { st, sim } = this.kit, { eye, dir, seen, caught } = this;
     this.kit.where(p, eye);
     eye.y += EYE;
     aimAt(i.aimYaw ?? 0, i.aimPitch ?? 0, dir);
-    seen.trim = sim.trim; seen.afloat = sim.flood < 1; seen.foe = this.kit.afloat(hers) ? hers.pose : undefined; seen.foeTrim = hers.sim.trim;
+    seen.trim = sim.trim; seen.afloat = sim.flood < 1; this.kit.battle.foes.forEach((f, i) => { const o = (seen.foes[i] ??= { trim: 0 }); o.pose = f.boardable ? f.pose : undefined; o.trim = f.trim; });
     const got = aimHook(seen, p, eye, dir, caught), flight = hookFlight(caught.far);
     this.kit.tell('hook', got
       ? { t: st.t, slot: p.slot, n: flight, frame: caught.frame, x: caught.x, y: caught.y - (caught.hook === HOOK.HAUL ? 0.3 : 0), z: caught.z, item: caught.item, mate: caught.mate, hook: caught.hook }

@@ -3,6 +3,7 @@ import { BLADE, HAND, ITEM, PISTOL, RIFLE, clamp, type Grip, type Vec3 } from '@
 import type { CrewMesh } from './crew.ts';
 import { Fencer, Trails, layBlade, reachTo } from './fencer.ts';
 import * as models from './models/index.ts';
+import { NEWCOMERS, coatOf, skinOf } from './newcomers.ts';
 
 const STREAKS = 14;
 const MUZZLE: Record<number, [number, number]> = { [ITEM.PISTOL]: [0.06, 0.32], [ITEM.RIFLE]: [0.07, 0.95] };
@@ -54,8 +55,9 @@ export class ArmsView {
   dress(who: number): void {
     if (who === this.who) return;
     this.who = who;
-    this.sleeve.geometry = models.sleeve(COATS[who % COATS.length]); this.cuff.geometry = models.sleeve(COATS[who % COATS.length], 1.1);
-    for (const h of HOLDS) { this.holds[h]?.dispose(); this.holds[h] = models.fist(h, SKINS[who % SKINS.length]); }
+    const coat = who < NEWCOMERS ? COATS[who % COATS.length] : coatOf(who), skin = who < NEWCOMERS ? SKINS[who % SKINS.length] : skinOf(who);
+    this.sleeve.geometry = models.sleeve(coat); this.cuff.geometry = models.sleeve(coat, 1.1);
+    for (const h of HOLDS) { this.holds[h]?.dispose(); this.holds[h] = models.fist(h, skin); }
     this.hand.geometry = this.holds.hilt!; this.spare.geometry = this.holds.stock!;
   }
   private who = -1;

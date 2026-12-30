@@ -11,7 +11,7 @@ function sea(hero: number = HERO.ROOK, far = 40) {
   part.ult = (q: unknown) => { log.push('ult'); real(q); };
   part.may = undefined;
   r.cheat('a', { at: [0, 0, 0], anchor: 1, speed: 0, holdFire: true, foe: { far, bearing: Math.PI / 2, heading: 0 } });
-  Object.assign(r.room.battle.foe, { speed: 0, sail: 0 });
+  Object.assign(r.room.battle.foes[0], { speed: 0, sail: 0 });
   r.step();
   return { r, p, a, log, st: r.room.state, ults: () => r.sent.filter((m) => m.type === 'ult').map((m) => m.m.k) };
 }
@@ -111,7 +111,7 @@ describe('an ultimate', () => {
 
 describe('the kit', () => {
   test('finds what someone looks at, and what stands near', () => {
-    const { r, p, a } = sea(HERO.ROOK, 40), k = a.kit, eye = { x: 0, y: 0, z: 0 }, f = r.room.battle.foe;
+    const { r, p, a } = sea(HERO.ROOK, 40), k = a.kit, eye = { x: 0, y: 0, z: 0 }, f = r.room.battle.foes[0];
     r.cheat('a', { place: [1.5, r.room.ship.deck, 0.4] }); r.run(0.2);
     k.where(p, eye);
     const yaw = Math.atan2(f.x - eye.x, f.z - eye.z);

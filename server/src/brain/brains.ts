@@ -1,8 +1,8 @@
 import {
-  ACT, BO, BTN, FOOD, FRAME, HELM, ISLANDS, ITEM, LAIR, LOOT, ORDER, ROCKS, STATION, TRADER, TREASURE, clamp, groundHeight, inWreck, inland, islandAt, isBucket, isClimbing, onDeck, onFoe, onShip, shipToWorld, stationById, worldToShip, worldY, wrapAngle,
+  ACT, BO, BTN, FOOD, FRAME, HELM, ISLANDS, ITEM, LAIR, LOOT, ORDER, ROCKS, STATION, TRADER, TREASURE, clamp, foeOf, groundHeight, inWreck, inland, islandAt, isBucket, isClimbing, onDeck, onFoe, onShip, shipToWorld, stationById, worldToShip, worldY, wrapAngle,
   type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
-import { FOE, type Sim } from '../battle.ts';
+import { FOE, type Foe } from '../foe.ts';
 import type { LootSchema, PlayerSchema } from '../schema.ts';
 import { JOB, JOBS, ORDERED, SHOWN, needs } from './jobs.ts';
 import { DONE, FAIL, Mind, flat, vec, type Job, type World } from './mind.ts';
@@ -27,9 +27,10 @@ export class Brains {
   readonly random: () => number;
   /** Off, they only steer, haul the anchor and serve the guns. Tests of other things want them out of the way. */
   free = true;
-  foe: Sim | undefined;
+  /** The raider we go for, of those there are: the one a person is aboard, or else the nearest. */
+  foe: Foe | undefined;
   /** The raider as the helm sees her: also once she has struck, while some of ours are on her deck. */
-  prey: Sim | undefined;
+  prey: Foe | undefined;
   /** Is one of the people aboard her? */
   crossing = false;
   /** Is a person at one of the guns? */
@@ -79,12 +80,12 @@ export class Brains {
   private near: { who: PlayerSchema | undefined; far: number } = { who: undefined, far: Infinity };
   /** Where somebody is in the world. */
   at(p: { frame: number; x: number; y: number; z: number }, out: Vec3): Vec3 {
-    if (onDeck(p.frame)) return shipToWorld(onShip(p.frame) ? this.world.pose : this.world.battle.foePose, p.x, p.y, p.z, out);
+    if (onDeck(p.frame)) return shipToWorld(onShip(p.frame) ? this.world.pose : this.world.battle.foes[foeOf(p.frame)].pose, p.x, p.y, p.z, out);
     out.x = p.x; out.z = p.z; out.y = p.frame === FRAME.WATER ? worldY(p.y, this.world.sea.height(p.x, p.z)) : p.y;
     return out;
   }
   toShip(x: number, y: number, z: number, out: Vec3): Vec3 { return worldToShip(this.world.pose, x, y, z, out); }
-  heading(p: { frame: number }): number { return onShip(p.frame) ? this.world.pose.heading : onDeck(p.frame) ? this.world.battle.foePose.heading : 0; }
+  heading(p: { frame: number }): number { return onShip(p.frame) ? this.world.pose.heading : onFoe(p.frame) ? this.world.battle.foes[foeOf(p.frame)].pose.heading : 0; }
   carried(p: PlayerSchema): LootSchema | undefined { return p.load && !isBucket(p.load) ? this.world.haul.carried(p) : undefined; }
   slotOf(a: LootSchema): number { return this.world.st.loot.indexOf(a); }
 
@@ -131,13 +132,13 @@ export class Brains {
     if (m.order === ORDER.BAIL) return sim.flood < 0.03;
     if (m.order === ORDER.MEND) return !needs(this);
     if (m.order === ORDER.FIGHT && (this.prowling() || this.crossing)) return false;
-    if (m.order === ORDER.GUNS || m.order === ORDER.FIGHT) return st.foe !== FOE.SAILING && this.now - m.told > 25 && !(m.order === ORDER.FIGHT && st.guards.some((g) => g.act >= 2 && g.act < 6));
+    if (m.order === ORDER.GUNS || m.order === ORDER.FIGHT) return !this.world.battle.foes.some((f) => f.sailing) && this.now - m.told > 25 && !(m.order === ORDER.FIGHT && st.guards.some((g) => g.act >= 2 && g.act < 6));
     if (m.order === ORDER.FETCH) { const p = this.person(m.by); return !p || onShip(p.frame); }
     if (m.order === ORDER.LOOT) return this.now - m.told > 20 && this.idleFor > 25;
     return false;
   }
   /** Is there truly nobody left to fight? Guardians we ran from are not done with. */
-  private get beaten(): boolean { const { foe, guards } = this.world.st; return foe === FOE.SINKING || foe === FOE.TAKEN || (foe !== FOE.SAILING && guards.length > 0 && guards.every((g) => g.act === ACT.DEAD)); }
+  private get beaten(): boolean { const { guards } = this.world.st, { foes } = this.world.battle; if (foes.some((f) => f.sailing)) return false; return foes.some((f) => f.is !== FOE.NONE) || (guards.length > 0 && guards.every((g) => g.act === ACT.DEAD)); }
   private idleFor = 0;
   /** Is a guardian awake and near enough to matter? */
   hunted(p: PlayerSchema): boolean { return this.world.st.guards.some((g) => g.act >= ACT.WAKING && flat(g, p) < 40); }
@@ -161,13 +162,14 @@ export class Brains {
       m.p = p; m.kept = p.slot !== BO && !id.startsWith('mate:'); n++;
     }
     if (this.minds.length > n) for (let i = this.minds.length - 1; i >= 0; i--) if (!this.folk.includes(this.minds[i].p) || !this.minds[i].p.bot || st.players.size === 0) this.minds.splice(i, 1);
-    this.foe = st.foe === FOE.SAILING && !w.battle.spared ? w.battle.foe : undefined;
     this.holes = w.battle.openHoles;
     const war = w.helm.war;
     war.holes = this.holes; war.hull = st.hull; war.side = 0;
-    this.crossing = this.folk.some((p) => !p.bot && onFoe(p.frame) && st.hp[p.slot] > 0);
+    const over = this.folk.find((p) => !p.bot && onFoe(p.frame) && st.hp[p.slot] > 0), theirs = over && w.battle.foes[foeOf(over.frame)];
+    this.crossing = over !== undefined;
+    this.foe = this.choose(theirs);
     // She has struck, but some of ours are still on her: he lies by her until they are off.
-    this.prey = this.foe ?? (st.foe === FOE.TAKEN && this.crossing ? w.battle.foe : undefined);
+    this.prey = theirs?.is === FOE.TAKEN ? theirs : this.foe;
     // Told to one mate, it is still Bo who must bring us there, unless he has orders of his own.
     const his = this.mindOf(BO)?.order;
     war.board = his === ORDER.FIGHT || (his === ORDER.NONE && this.minds.some((m) => m.order === ORDER.FIGHT)); war.aboard = this.crossing;
@@ -189,6 +191,15 @@ export class Brains {
       this.think(m);
       break;
     }
+  }
+
+  /** Which raider to go for. They stay with the one they are at until another is clearly nearer. */
+  private choose(boarded: Foe | undefined): Foe | undefined {
+    const about = this.world.battle.about(), { sim } = this.world;
+    let best = about.find((f) => f === boarded) ?? about.find((f) => f === this.foe);
+    if (best && best === boarded) return best;
+    for (const f of about) if (!best || flat(f, sim) < flat(best, sim) - 20) best = f;
+    return best;
   }
 
   /** The deck under them is not the one they knew: everyone looks about afresh. */

@@ -70,7 +70,7 @@ export function stepPlayer(d: ShipDef, p: PlayerState, i: PlayerInput, dt: numbe
   stepAble(p, i, pressed);
   if (p.station === STATION.ROPE) return stepRope(onFoe(p.frame) ? RAIDER : d, p, i, pressed, dt);
   if (p.frame === FRAME.WATER) return stepSwimmer(p, i, pressed, dt);
-  if (p.frame === FRAME.FOE) d = RAIDER;
+  if (onFoe(p.frame)) d = RAIDER;
   if (p.frame === FRAME.LAND) return stepLand(p, p.station === STATION.DOWN ? limp(i) : i, dt);
   if (p.station === STATION.DOWN) return stepDeck(d, p, limp(i), dt);
   if (p.station === STATION.CLIMB_MAST) {

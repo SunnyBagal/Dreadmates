@@ -10,7 +10,7 @@ function shoot(d: ShipDef, range: number, storm: number, speed: number, lag: num
   const st = new VoyageState(), ours = freshShip(), pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 }, sea = new Sea(), g = new Gunner(), falls: Fall[] = [], p: Vec3 = { x: 0, y: 0, z: 0 }, q: Vec3 = { x: 0, y: 0, z: 0 };
   const lay = liftFor(range, -(d.deck + 0.68 * d.fit)), late = Math.round(lag / DT);
   let shot: any, now: Fall;
-  st.ship = new ShipSchema(); st.enemy = new ShipSchema(); st.t = 100; st.storm = storm; st.foe = 0;
+  st.ship = new ShipSchema(); st.t = 100; st.storm = storm;
   const b = new Battle(st, d, (type, m: any) => {
     if (type === 'fire') shot = m;
     if (type !== 'hit') return;

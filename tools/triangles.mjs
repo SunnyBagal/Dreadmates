@@ -11,13 +11,15 @@ const VIEWS = {
   homeback: { ...isle(0, 0, 0), from: { x: -105, y: 14, z: -418 }, to: { x: 0, y: 2, z: -390 } },
   sea: { at: [0, 0, 0] }, helm: { at: [0, 0, 0], third: true },
   fight: { at: [0, 0, 0], foe: { far: 38, bearing: 0.7, heading: 0 }, from: { x: -14, y: 6, z: -16 }, to: { x: 12, y: 2, z: 14 } },
+  // Two raiders, one off each bow, and both in the picture.
+  pair: { at: [0, 0, 0], foe: { far: 38, bearing: 0.5, heading: 0 }, foe2: { far: 46, bearing: -0.3, heading: 0.4 }, from: { x: -4, y: 9, z: -22 }, to: { x: 4, y: 2, z: 20 } },
 };
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 async function one(name) {
   const v = VIEWS[name], p = await (await browser.newContext({ viewport: { width: 1600, height: 900 } })).newPage();
   await p.goto(`${URL_}/?test=1&seed=7&storm=0&dpr=1&port=${PORT}${HOUR ? `&hour=${HOUR}` : ''}`);
   await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 30000 });
-  await p.evaluate((v) => { const d = window.__dm; d.board(); d.net().room.send('test', { at: v.at, holdFire: true, ...(v.foe ? { foe: v.foe } : {}), ...(v.third ? { station: 1 } : {}) }); if (v.third) d.thirdPerson(true); if (v.from) d.cam({ ship: false, from: v.from, to: v.to }); }, v);
+  await p.evaluate((v) => { const d = window.__dm; d.board(); d.net().room.send('test', { at: v.at, holdFire: true, ...(v.foe ? { foe: v.foe } : {}), ...(v.foe2 ? { foe2: v.foe2 } : {}), ...(v.third ? { station: 1 } : {}) }); if (v.third) d.thirdPerson(true); if (v.from) d.cam({ ship: false, from: v.from, to: v.to }); }, v);
   await p.waitForTimeout(3000);
   const r = await p.evaluate(() => {
     const d = window.__dm, r = d.renderer, parts = Object.entries(d.parts()), was = r.renderBufferDirect, out = {}, at = {};

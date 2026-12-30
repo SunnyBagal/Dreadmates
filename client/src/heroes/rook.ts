@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  BODIES, FRAME, HERO, STATION, aimHook, hookFlight, noCatch, onFoe, onShip, shipToWorld,
+  BODIES, foeOf, FRAME, HERO, STATION, aimHook, hookFlight, noCatch, onFoe, onShip, shipToWorld,
   type Catch, type Vec3,
 } from '@dreadmates/shared';
 import type { Net } from '../net.ts';
@@ -55,10 +55,10 @@ export class RookView implements HeroView {
   draw(v: View): void {
     const { net, sea, eye, look } = v, me = net.self, T = net.timeline.now, loot = net.voyage.loot;
     // What the hook would catch, by the server's own rule.
-    this.seen ??= { def: v.def, pose: v.pose, trim: 0, afloat: true, loot, swimmers: { [Symbol.iterator]: () => net.voyage.players.values() }, level: (x, z) => sea.height(x, z) };
+    this.seen ??= { def: v.def, pose: v.pose, foes: [], trim: 0, afloat: true, loot, swimmers: { [Symbol.iterator]: () => net.voyage.players.values() }, level: (x, z) => sea.height(x, z) };
     const q = this.seen; q.def = v.def; q.loot = loot; q.trim = T[S.trim]; q.afloat = T[S.flood] < 1;
-    // Hers too, while she sails and once she has struck, but not when she is going down.
-    q.foe = (T[S.foe] === 1 || T[S.foe] === 3) && T[S.fflood] < 1 ? v.fight.pose : undefined; q.foeTrim = T[S.ftrim];
+    // Theirs too, while they sail and once they have struck, but not when they are going down.
+    for (const f of v.fight.foes) { const o = (q.foes[f.id] ??= { trim: 0 }); o.pose = f.boardable(T) ? f.pose : undefined; o.trim = T[S.ftrim + f.o]; }
     const got = me.hero === HERO.ROOK && (v.ready || v.press) && aimHook(q, me, eye, look, this.caught);
     this.mark.visible = got;
     if (got) this.mark.position.set(this.caught.at.x, this.caught.at.y, this.caught.at.z);
@@ -115,7 +115,7 @@ export class RookView implements HeroView {
   private holds(r: Thrown, { net, pose, fight, sea, crew }: View, out: THREE.Vector3): void {
     if (r.item >= 0) { const l = net.voyage.loot[r.item]; if (l.frame === FRAME.WATER) { out.set(l.x, sea.height(l.x, l.z) + 0.25, l.z); r.at.copy(out); } else out.copy(r.at); return; }
     if (r.mate >= 0) { const g = crew[r.mate]?.group; if (g) { out.copy(g.position); out.y += 1.1; r.at.copy(out); } else out.copy(r.at); return; }
-    if (onShip(r.frame) || onFoe(r.frame)) { shipToWorld(onShip(r.frame) ? pose : fight.pose, r.at.x, r.at.y, r.at.z, this.a); out.set(this.a.x, this.a.y, this.a.z); return; }
+    if (onShip(r.frame) || onFoe(r.frame)) { shipToWorld(onShip(r.frame) ? pose : fight.foes[foeOf(r.frame)].pose, r.at.x, r.at.y, r.at.z, this.a); out.set(this.a.x, this.a.y, this.a.z); return; }
     out.copy(r.at);
   }
   private towing(net: Net, r: Thrown): boolean { const l = net.voyage.loot[r.item]; return l.kind > 0 && l.by === 0 && l.frame === FRAME.WATER && r.age < r.flight + 5; }

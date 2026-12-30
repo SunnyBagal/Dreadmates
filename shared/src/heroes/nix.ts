@@ -1,5 +1,5 @@
 import { STREAM, TAP, spend } from '../able.ts';
-import { FRAME } from '../constants.ts';
+import { FRAME, onFoe } from '../constants.ts';
 import { STATION } from '../ship.ts';
 import type { HeroStep } from './steps.ts';
 
@@ -14,7 +14,7 @@ export const nix: HeroStep = {
   during(p) {
     if (p.frame === FRAME.WATER) p.knack!--;
     // The leap never reached the water, so it cost nothing. Unless it was on to her deck, which is worth as much.
-    else if (p.grounded) { p.knack = 0; if (p.frame !== FRAME.FOE) p.cool = 0; p.beat = TAP; }
+    else if (p.grounded) { p.knack = 0; if (!onFoe(p.frame)) p.cool = 0; p.beat = TAP; }
   },
   flies: (p) => p.knack! > 0,
 };

@@ -1,4 +1,4 @@
-import { FRAME } from './constants.ts';
+import { FRAME, onFoe } from './constants.ts';
 import { leftBehind } from './castaway.ts';
 import { bucketAct, type Bailing } from './bail.ts';
 import { ISLANDS, LAIR, TRADER, TREASURE, islandAt, landFloor } from './islands.ts';
@@ -112,7 +112,7 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
   out.act = ''; out.item = -1; out.station = undefined; out.ladder = undefined;
   if (p.station !== 0) return out;
   // Nothing aboard the raider is of any use to us but the way off her.
-  if (p.frame === FRAME.FOE) { if (p.load) out.act = 'drop'; return out; }
+  if (onFoe(p.frame)) { if (p.load) out.act = 'drop'; return out; }
   const aboard = p.frame === FRAME.SHIP, full = p.load > 0, gone = (bail?.flood ?? 0) >= 1;
   if (bail && aboard && bucketAct(d, p, yaw, bail, out)) return out;
   // Where they are, in the world and beside the ship.
