@@ -16,9 +16,12 @@ const open = async (n, query) => {
   p.on('console', (m) => { if (m.type() === 'error') faults.push(`page ${n}: ${m.text()}`); }); p.on('pageerror', (e) => faults.push(`page ${n}: ${e.message}`));
   await p.goto(`${a.page}/?test=1&dpr=0.4&port=${PORT}&${query}`); await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 60000 });
   await p.evaluate(() => {
-    const dm = window.__dm; dm.board(); const net = dm.net(), s = (window.__soak = { worst: 0, frames: 0, lost: false }), lost = net.onLost;
+    const dm = window.__dm; dm.board(); const net = dm.net(), s = (window.__soak = { worst: 0, moved: 0, frames: 0, lost: false }), lost = net.onLost;
     net.onLost = () => { s.lost = true; lost(); };
-    const keep = () => { s.worst = Math.max(s.worst, net.correction); s.frames++; requestAnimationFrame(keep); }; keep();
+    // Taking the wheel, a gun or a ladder, and coming aboard, are the server's to grant, and it sets you in place. That is not a mistake put right.
+    let was = '', calm = 0;
+    const keep = () => { const p = net.self, now = `${p.station} ${p.frame} ${p.load}`; if (now !== was) { was = now; calm = performance.now() + 700; }
+      if (performance.now() < calm) { s.moved = Math.max(s.moved, net.correction); net.correction = 0; } else s.worst = Math.max(s.worst, net.correction); s.frames++; requestAnimationFrame(keep); }; keep();
   });
   pages[n] = p; return p;
 };
@@ -35,7 +38,7 @@ const pick = (l) => l[Math.floor(Math.random() * l.length)], KEYS = ['w', 'w', '
 const SCENES = [{ at: [0, 0, 0], anchor: 0, sail: 1 }, { foe: { far: 60, bearing: 1.5, heading: 0 } }, { breach: 3 }, { flood: 0.4 }, { swim: true, over: 4 }, { hurt: 100 }, { guards: 'wake' }];
 await first.evaluate(() => window.__dm.net().room.send('test', { at: [0, 0, 0], anchor: 0, sail: 1 }));
 await wait(5000); const heap0 = await heap();
-for (const p of pages) await p.evaluate(() => { window.__soak.worst = 0; window.__soak.frames = 0; });
+for (const p of pages) await p.evaluate(() => { window.__soak.worst = window.__soak.moved = 0; window.__soak.frames = 0; });
 const until = performance.now() + Number(a.seconds) * 1000, began = performance.now();
 await Promise.all(pages.map(async (p, n) => {
   while (performance.now() < until) {
@@ -47,7 +50,7 @@ await Promise.all(pages.map(async (p, n) => {
 const spent = (performance.now() - began) / 1000; await wait(800);
 const heap1 = await heap(), said = await server.ask();
 const views = await Promise.all(pages.map((p) => p.evaluate(() => { const v = window.__dm.net().voyage; return { crew: [...v.players.keys()].filter((k) => k !== 'bo').length, gold: v.gold, level: v.level, ...window.__soak }; })));
-views.forEach((v, n) => console.log(`page ${n}   ${v.lost ? 'LOST THE LINE' : 'still aboard'}   crew ${v.crew}   gold ${v.gold}   put right at most ${(v.worst * 100).toFixed(1)} cm   ${(v.frames / spent).toFixed(0)} frames/s   memory ${heap0[n].toFixed(0)} -> ${heap1[n].toFixed(0)} MB`));
+views.forEach((v, n) => console.log(`page ${n}   ${v.lost ? 'LOST THE LINE' : 'still aboard'}   crew ${v.crew}   gold ${v.gold}   put right at most ${(v.worst * 100).toFixed(1)} cm (set in place ${(v.moved * 100).toFixed(0)})   ${(v.frames / spent).toFixed(0)} frames/s   memory ${heap0[n].toFixed(0)} -> ${heap1[n].toFixed(0)} MB`));
 console.log(`load ${loadavg()[0].toFixed(0)}; server faults ${said.faults}, bad numbers ${said.bad.length}`);
 const kinds = [...new Set(faults)]; console.log(kinds.length ? `${faults.length} errors in the pages:\n${kinds.slice(0, 8).join('\n')}` : 'No errors in the pages');
 await browser.close(); server.stop();
