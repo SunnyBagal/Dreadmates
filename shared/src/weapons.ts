@@ -37,14 +37,14 @@ export const freshArms = (): Arms => ({ item: ITEM.HANDS, pistol: PISTOL.holds, 
 export const gunOf = (item: number): Gun | undefined => (item === ITEM.PISTOL ? PISTOL : item === ITEM.RIFLE ? RIFLE : undefined);
 export const loaded = (a: Partial<Arms>, item: number): number => (item === ITEM.PISTOL ? a.pistol : item === ITEM.RIFLE ? a.rifle : 0) ?? 0;
 
-/** What is really in their hand. Full arms, a station or a climb leave it empty, and powder is no use once your head is under. */
+/** What is really in their hand. Full arms, a station or a climb leave it empty, and powder is no use once your head is under. A swimmer has no hand free for the spyglass. */
 export const wields = (p: PlayerState): number =>
-  p.station === STATION.NONE && !p.load && (p.item === ITEM.SWORD || !isUnder(p)) ? p.item ?? ITEM.HANDS : ITEM.HANDS;
+  p.station === STATION.NONE && !p.load && (p.item === ITEM.SWORD || !isUnder(p)) && !(p.item === ITEM.GLASS && p.frame === FRAME.WATER) ? p.item ?? ITEM.HANDS : ITEM.HANDS;
 
 /** One step of whatever is in hand. `pressed` holds the buttons that went down this step. */
 export function stepArms(p: PlayerState, i: PlayerInput, pressed: number): void {
   if (p.item === undefined) return;
-  const a = p as PlayerState & Arms, want = clamp(i.item ?? ITEM.HANDS, ITEM.HANDS, ITEM.RIFLE);
+  const a = p as PlayerState & Arms, want = clamp(i.item ?? ITEM.HANDS, ITEM.HANDS, ITEM.GLASS);
   if (want !== a.item) { a.item = want; a.charge = 0; a.wait = Math.max(a.wait, DRAW); }
   if (a.wait > 0) a.wait--;
   const item = wields(p), gun = gunOf(item);

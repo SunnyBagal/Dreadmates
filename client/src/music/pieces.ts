@@ -1,11 +1,11 @@
 import { TUNE, TUNES, partOf } from '../../../shared/src/music.ts';
 import { Band, beside, chord, lengthOf, tune, type Note } from './band.ts';
-import { box, clap, drum, fiddle, low, pluck, rng, stamp, throat, voice } from './synth.ts';
+import { box, clap, drum, fiddle, low, pluck, rng, stamp } from './synth.ts';
 
 /** How many layers each tune is made in. Only the battle has more than one: they come in as the danger grows. */
 export const LAYERS = (id: number): number => (id === TUNE.BATTLE ? 4 : 1);
 /** Loudness of each tune, set by measuring (tools/music.mjs) so that they sit where they should beside one another. */
-const LEVEL: Record<number, number> = { [TUNE.SAIL]: 0.1, [TUNE.NIGHT]: 0.115, [TUNE.LAIR]: 0.155, [TUNE.BATTLE]: 0.12, [TUNE.WON]: 0.11, [TUNE.DRUNKEN]: 0.117, [TUNE.BLOW]: 0.122, [TUNE.HOME]: 0.106 };
+const LEVEL: Record<number, number> = { [TUNE.SAIL]: 0.1, [TUNE.NIGHT]: 0.115, [TUNE.LAIR]: 0.155, [TUNE.BATTLE]: 0.12, [TUNE.WON]: 0.11, [TUNE.DRUNKEN]: 0.14, [TUNE.BLOW]: 0.15, [TUNE.HOME]: 0.14 };
 
 /** In six-eight the first of three leans on the others. Whole beats stay where they are. */
 const lilt = (x: number): number => { const b = Math.floor(x + 1e-9), g = x - b; return b + (g < 1 / 3 ? g * 1.1 : g < 2 / 3 ? 0.3667 + (g - 1 / 3) * 0.94 : 0.68 + (g - 2 / 3) * 0.96); };
@@ -46,27 +46,14 @@ function fiddles(b: Band, notes: readonly Note[], unit: number, start: number, o
 /** The chord note of this name nearest to `near`. */
 const voiced = (name: string, step: number, near: number): number => { const c = chord(name), pc = c[step % c.length]; let m = Math.floor(near / 12) * 12 + pc; if (m - near > 6) m -= 12; if (near - m > 6) m += 12; return m; };
 
-/** A crew. The first is the shantyman. */
-const CREW = Array.from({ length: 8 }, (_, i) => throat(i + 3));
-const PLACE = [0, -0.5, 0.45, -0.25, 0.65, -0.7, 0.25, 0.05];
-interface Sung { unit: number; start: number; say: readonly string[]; chords: readonly string[]; /** Beats each chord lasts. */ every: number; push: number; gain: number; up?: number; skip?: number; until?: number }
-/** One man sings the line, freely. */
-function solo(b: Band, notes: readonly Note[], o: Sung, who = 0): void {
-  each(b, notes, o.unit, o.start, (n, i, s) => b.lay(voice(CREW[who], n.midi + (o.up ?? 0), s * 0.94, o.say[i], o.push, b.r), n.at - 0.02, o.gain * swell(n.at, n.midi, 8), PLACE[who] * 0.4, 0.24, 0, 0.016), o.skip, o.until);
+interface Called { unit: number; chords: readonly string[]; /** Beats each chord lasts. */ every: number; gain: number; skip?: number; until?: number }
+/** The shantyman's line, when there is no sung file to play: one squeezebox, plainly. */
+function call(b: Band, notes: readonly Note[], o: Called): void { boxes(b, notes, o.unit, 0, { gain: o.gain, pan: 0.15, skip: o.skip, until: o.until }); }
+/** The crew's answer without the crew: fiddle and box together on the tune, and a second fiddle under them on whichever note of the chord lies to hand. */
+function answer(b: Band, notes: readonly Note[], o: Called): void {
+  fiddles(b, notes, o.unit, 0, { gain: o.gain, pan: -0.4, skip: o.skip, until: o.until }); boxes(b, notes, o.unit, 0, { gain: o.gain * 0.9, pan: 0.4, skip: o.skip, until: o.until });
+  each(b, notes, o.unit, 0, (n, _i, s) => { const c = chord(o.chords[Math.min(o.chords.length - 1, Math.floor(n.at / o.every + 1e-6))]); if (s > 0.2) b.lay(fiddle(beside(n.midi, c, -1), s * 0.95, b.r, 0.3), n.at, o.gain * 0.6, -0.65, 0.3); }, o.skip, o.until);
 }
-/** Everyone sings it: half on the tune, the rest on whichever notes of the chord lie to hand. Rough, and all slightly late in their own way. */
-function crew(b: Band, notes: readonly Note[], o: Sung, men = 6): void {
-  const each1 = o.gain / Math.sqrt(men);
-  for (let k = 0; k < men; k++) {
-    const who = CREW[(k + 1) % CREW.length], part = k % 6;
-    each(b, notes, o.unit, o.start, (n, i, s) => {
-      const c = chord(o.chords[Math.min(o.chords.length - 1, Math.floor((n.at - o.start) / o.every + 1e-6))]), m = n.midi + (o.up ?? 0);
-      const sung = part === 1 || part === 5 ? beside(m, c, -1) : part === 3 ? beside(m, c, 1) : m;
-      b.lay(voice(who, sung > 64 ? sung - 12 : sung < 43 ? sung + 12 : sung, s * (0.88 + (k % 3) * 0.04), o.say[i], o.push * (0.85 + who.rough * 0.15), b.r), n.at + who.late / TUNES[TUNE.DRUNKEN].beat, each1 * (part === 3 ? 0.6 : part === 1 || part === 5 ? 0.8 : 1), PLACE[(k + 1) % 8], 0.3, 0, 0.02);
-    }, o.skip, o.until);
-  }
-}
-const says = (s: string): string[] => s.split(/[\s|]+/).filter(Boolean);
 
 // --- Fair Wind: our own tune, for a ship under way. In D, in the old sailors' scale without its sharp seventh ---
 export const FAIR = {
@@ -118,11 +105,11 @@ function night(b: Band, part: number): void {
   const [s, how] = WATCH[Math.floor(part / 2) % WATCH.length], half = part % 2, names = s ? bars(s, half) : half ? ['Dm', 'Am', 'C', 'Dm'] : ['Dm', 'Dm', 'Am', 'Dm'];
   names.forEach((c, i) => { b.lay(pluck(voiced(c, 0, 43), 3, b.r, 0.85), i * 2, 0.6, -0.15, 0.3); if (how !== 'pluck' || i % 2) b.lay(pluck(voiced(c, 2, 55), 2.4, b.r, 0.8), i * 2 + 1 + (b.r() < 0.4 ? EIGHTH : 0), 0.34, -0.3, 0.35); });
   for (const at of [0, 4]) b.lay(low(38, b.seconds(at, 4), b.r), at, 0.2, 0.2, 0.4);
-  if (!s) { if (how === 'hum') names.forEach((c, i) => { for (let k = 0; k < 3; k++) b.lay(voice(CREW[k + 1], voiced(c, k, 50), b.seconds(i * 2, 2) * 0.97, 'u', 0.05, b.r), i * 2, 0.16, PLACE[k + 1], 0.4, 0, 0.04); }); return; }
+  if (!s) { if (how === 'hum') names.forEach((c, i) => { for (const k of [0, 2]) b.lay(box(voiced(c, k, 50), b.seconds(i * 2, 2) * 0.97, b.r, 0.8), i * 2, 0.12, 0.2, 0.4, 0, 0.04); }); return; }
   const notes = strain(s, half);
   if (how === 'pluck') each(b, notes, EIGHTH, 0, (n, _i, sec) => b.lay(pluck(n.midi, Math.max(1, sec * 1.6), b.r, 0.55), n.at, 0.62, 0.15, 0.35, 0, 0.015));
   if (how === 'box') boxes(b, notes, EIGHTH, 0, { gain: 0.36, pan: 0.2, air: 0.4, grace: 0.1 });
-  if (how === 'hum') each(b, notes, EIGHTH, 0, (n, _i, sec) => { for (let k = 0; k < 3; k++) b.lay(voice(CREW[k + 1], n.midi - 12, sec * 0.97, 'u', 0.08, b.r), n.at, 0.2, PLACE[k + 1], 0.4, 0, 0.03); });
+  if (how === 'hum') fiddles(b, notes, EIGHTH, 0, { gain: 0.3, pan: -0.2, air: 0.45, up: -12, grace: 0 });
 }
 
 // --- Widowmaw: scraps of the same tune gone wrong, over a drone that will not settle ---
@@ -139,9 +126,7 @@ function lair(b: Band, part: number, take: number): void {
   scrap.forEach((m, i) => b.lay(pluck(m - 0.13, 2.4, r, 0.35), 1 + i * 1.35 + (i === 3 ? 0.6 : 0), 0.5 - i * 0.04, 0.5 - i * 0.35, 0.8, 0, 0.05));
   // A slow heart.
   if ([2, 3, 5, 6].includes(k)) for (const at of [0, 0.36, 4, 4.36]) b.lay(drum(52, 0.8, r), at, at % 4 ? 0.22 : 0.36, 0, 0.5, 0, 0.004);
-  // Someone breathing who is not there, and the crew, far down.
-  if (k === 1 || k === 7) b.lay(voice(CREW[4], 50.3, 3.4, 'ou', 0, r), 4, 0.24, k === 1 ? -0.8 : 0.8, 0.9, 0, 0);
-  if (k === 5) for (const [i, m] of [50, 51, 57].entries()) b.lay(voice(CREW[i + 1], m, whole * 0.7, 'u', 0, r), 1 + i, 0.09, PLACE[i + 1], 0.9, 0, 0.05);
+  if (k === 5) for (const [i, m] of [50, 51, 57].entries()) b.lay(low(m, whole * 0.7, r), 1 + i, 0.07, i * 0.5 - 0.5, 0.9, 0, 0.05);
 }
 
 // --- Stand to the Guns: our own. Four layers, each let in by the danger ---
@@ -166,8 +151,7 @@ function battle(b: Band, part: number, take: number): void {
     for (let i = 0; i < 16; i++) { const hit = i % 4 === 2 ? 0.6 : i % 8 === 7 || i === 13 ? 0.5 : last && i > 9 ? 0.4 + i * 0.03 : r() < 0.35 ? 0.24 : 0; if (hit) b.lay(drum(128 + (i % 3) * 8, 0.3, r), at + i / 4, hit * 0.8, -0.35, 0.2, 2, 0.004); }
     b.lay(stamp(5, r), at + 1, 0.8, 0.1, 0.22, 2, 0.004); b.lay(stamp(5, r), at + 3, 0.9, 0.1, 0.22, 2, 0.004);
     for (const i of [0, 1.5, 2.5]) for (const [j, n] of [0, 1, 2].entries()) b.lay(pluck(voiced(c, n, 57 + j * 4), 0.5, r, 0.1), at + i + j * 0.012, 0.38, -0.5, 0.2, 2, 0.004);
-    // 3. The crew's shout, with the box behind them.
-    for (const i of bar % 2 ? [0, 2.5] : [0]) for (let v = 0; v < 4; v++) b.lay(voice(CREW[v + 1], voiced(c, v % 3 ? 2 : 0, 50), 0.26, 'ho', 0.85, r), at + i, 0.26, PLACE[v + 1], 0.35, 3, 0.012);
+    // 3. The boxes, and the tune over them.
     for (const n of [0, 1, 2]) b.lay(box(voiced(c, n, 60), b.seconds(at, 1.4), r, 0.1), at, 0.2, 0.4, 0.25, 3);
   }
   if (k !== 'z') { const notes = tune(GUNS[k], '', 'B').filter((n) => (half ? n.at >= 32 : n.at < 32)).map((n) => ({ ...n, at: n.at - half * 32 })); fiddles(b, notes, 0.5, 0, { gain: 0.68, pan: -0.15, layer: 3, up: 0, grace: 0.35 }); }
@@ -183,7 +167,6 @@ function won(b: Band): void {
     for (const n of [0, 1, 2]) { b.lay(box(voiced(c, n, 62), b.seconds(at, end ? 5 : 3.7), r, 0.2), at, 0.3, 0.35, 0.3); b.lay(pluck(voiced(c, n, 57), 1.6, r, 0.15), at + n * 0.03, 0.4, -0.4); }
   });
   fiddles(b, notes, 0.5, 0, { gain: 0.7, pan: -0.15, grace: 0.3 });
-  for (let v = 0; v < 7; v++) { b.lay(voice(CREW[v], v % 3 === 1 ? 57 : v % 3 ? 54 : 50, b.seconds(0, 2.2), 'hei', 0.95, r), 12, 0.3, PLACE[v], 0.4, 0, 0.03); b.lay(voice(CREW[v], v % 2 ? 57 : 62, 0.3, 'he', 1, r), 15, 0.32, PLACE[v], 0.4, 0, 0.03); }
   b.lay(stamp(8, r), 12, 1, 0, 0.3); b.lay(stamp(8, r), 15, 1.1, 0, 0.3);
 }
 
@@ -193,27 +176,21 @@ export const DRUNKEN = {
   verse: 'AA/A/ AA/A/ | A D F A | GG/G/ GG/G/ | G C E G | AA/A/ AA/A/ | A B c d | c A G E | D2 D2',
   chorus: 'A2 A A | A D F A | G2 G G | G C E G | A2 A A | A B c d | c A G E | D2 D2',
   chords: 'Dm Dm C C Dm Dm C Dm'.split(' '),
-  verseSay: says('o a i u i a | a e e o | o a i u i a | a e e o | o a i u i a | a e e o | e i i a | o i'),
-  chorusSay: says('hu ei a | a i ai e | hu ei a | a i ai e | hu ei a | a i ai e | e i i a | o i'),
 };
 function heave(b: Band, bars: number, beats: number, o: { stamp: number; clap: number; from?: number }): void {
   for (let i = o.from ?? 0; i < bars * beats; i++) { if (i % 2 === 0) b.lay(stamp(6, b.r), i, o.stamp, 0, 0.25, 0, 0.006); else if (o.clap) b.lay(clap(5, b.r), i, o.clap, 0.1, 0.25, 0, 0.006); }
 }
-function drunken(b: Band, part: number, take: number): void {
-  const verse = tune(DRUNKEN.verse), chorus = tune(DRUNKEN.chorus), c = DRUNKEN.chords, sung = { unit: 0.5, start: 0, chords: c, every: 2, up: -12 };
+function drunken(b: Band, part: number): void {
+  const verse = tune(DRUNKEN.verse), chorus = tune(DRUNKEN.chorus), c = DRUNKEN.chords, line = { unit: 0.5, chords: c, every: 2 };
   const chug = (gain: number) => c.forEach((n, bar) => { for (const at of [0.5, 1.5]) for (const s of [0, 1, 2]) b.lay(box(voiced(n, s, 62), 0.17, b.r, 0), bar * 2 + at, gain * 0.36, 0.45, 0.2, 0, 0.004); b.lay(pluck(voiced(n, 0, 43), 0.8, b.r, 0.5), bar * 2, gain, -0.3); b.lay(pluck(voiced(n, 2, 43), 0.8, b.r, 0.5), bar * 2 + 1, gain * 0.8, -0.3); });
-  if (part === 0) { heave(b, 8, 2, { stamp: 0.8, clap: 0, from: 4 }); boxes(b, chorus, 0.5, 0, { gain: 0.5, pan: 0.3, skip: 8 }); for (let k = 0; k < 5; k++) for (const at of [4, 6]) b.lay(voice(CREW[k + 1], k % 2 ? 50 : 45, 0.22, 'he', 0.9, b.r), at, 0.24, PLACE[k + 1], 0.3, 0, 0.02); return; }
+  if (part === 0) { heave(b, 8, 2, { stamp: 0.8, clap: 0, from: 4 }); boxes(b, chorus, 0.5, 0, { gain: 0.5, pan: 0.3, skip: 8 }); return; }
   const round = (part - 1) >> 1, isChorus = part % 2 === 0, bare = round === 2;
   if (!isChorus) {
-    // One man asks, and everyone tells him: early in the morning.
-    solo(b, verse, { ...sung, say: DRUNKEN.verseSay, push: 0.6, gain: 0.62, until: 12 }, round === 1 ? 6 : 0);
-    crew(b, verse, { ...sung, say: DRUNKEN.verseSay, push: 0.75, gain: 0.95, skip: 12 }, 6);
-    if (round) crew(b, verse, { ...sung, say: DRUNKEN.verseSay, push: 0.6, gain: 0.4, until: 12, skip: 4 }, 2);
-  } else crew(b, chorus, { ...sung, say: DRUNKEN.chorusSay, push: 0.85, gain: 1.1 }, 7);
+    // One asks, and everyone tells him: early in the morning.
+    call(b, verse, { ...line, gain: 0.55, until: 12 }); answer(b, verse, { ...line, gain: 0.5, skip: 12 });
+  } else answer(b, chorus, { ...line, gain: 0.52 });
   heave(b, 8, 2, { stamp: isChorus ? 0.85 : 0.6, clap: bare || isChorus ? 0.42 : 0 });
   if (!bare) chug(isChorus ? 0.5 : 0.36);
-  if (isChorus && !bare) (round + take) % 2 ? fiddles(b, chorus, 0.5, 0, { gain: 0.34, pan: -0.4 }) : boxes(b, chorus, 0.5, 0, { gain: 0.34, pan: 0.4 });
-  if (part === 8) for (let k = 0; k < 7; k++) b.lay(voice(CREW[k], [50, 57, 62][k % 3], 0.35, 'he', 1, b.r), 15, 0.3, PLACE[k], 0.4, 0, 0.02);
 }
 
 // --- Blow the Man Down: old, sung hauling up a sail ---
@@ -221,44 +198,37 @@ export const BLOW = {
   /** Written in eighths, six to the bar, with the pick-up at the end so that verse runs into verse. */
   verse: 'ABA FDF | ABA F2 D/F/ | A3 B3 | G3/2F/G E2F | GAG ECE | GFE B3 | AAA A2G | F3/2E/F D2F',
   chords: 'D D D Em A A A D'.split(' '),
-  say: says('a i a u e o | a o o i u i | ei ei | o e a au a | ei ei e e o a | i e u i | i i a ai u | o e a au o'),
 };
-function blow(b: Band, part: number, take: number): void {
-  const verse = tune(BLOW.verse, 'FC'), sung = { unit: EIGHTH, start: 0, chords: BLOW.chords, every: 2, up: -12, say: BLOW.say };
+function blow(b: Band, part: number): void {
+  const verse = tune(BLOW.verse, 'FC'), line = { unit: EIGHTH, chords: BLOW.chords, every: 2 };
   const strum = (gain: number) => BLOW.chords.forEach((n, bar) => { b.lay(pluck(voiced(n, 0, 43), 1, b.r, 0.5), bar * 2, gain, -0.25); b.lay(pluck(voiced(n, 2, 43), 1, b.r, 0.5), bar * 2 + 1, gain * 0.8, -0.25); for (const at of [2 * EIGHTH, 1 + 2 * EIGHTH]) for (const s of [0, 1, 2]) b.lay(box(voiced(n, s, 62), 0.2, b.r, 0), bar * 2 + at, gain * 0.3, 0.45, 0.2); });
-  if (part === 0) { boxes(b, verse, EIGHTH, 0, { gain: 0.52, pan: 0.25, skip: 8, until: 15.6 }); strum(0.4); heave(b, 8, 2, { stamp: 0.6, clap: 0, from: 8 }); solo(b, verse, { ...sung, push: 0.6, gain: 0.62, skip: 15.6 }); return; }
+  if (part === 0) { boxes(b, verse, EIGHTH, 0, { gain: 0.52, pan: 0.25, skip: 8, until: 15.6 }); strum(0.4); heave(b, 8, 2, { stamp: 0.6, clap: 0, from: 8 }); call(b, verse, { ...line, gain: 0.5, skip: 15.6 }); return; }
   const all = part % 2 === 0, last = part === 6, bare = part === 3;
-  if (all) crew(b, verse, { ...sung, push: 0.8, gain: 1.05, until: last ? 15.6 : 16 }, 7);
+  if (all) answer(b, verse, { ...line, gain: 0.5, until: last ? 15.6 : 16 });
   else {
-    const who = part === 3 ? 5 : 0, line = { ...sung, push: 0.6, gain: 0.64 };
-    solo(b, verse, { ...line, until: 2 + 5 * EIGHTH }, who); solo(b, verse, { ...line, skip: 7 + 2 * EIGHTH, until: 12 }, who); solo(b, verse, { ...line, skip: 15.6 }, who);
-    crew(b, verse, { ...sung, push: 0.8, gain: 0.95, skip: 2 + 5 * EIGHTH, until: 7 + 2 * EIGHTH }, 6); crew(b, verse, { ...sung, push: 0.8, gain: 0.95, skip: 12, until: 15.6 }, 6);
+    call(b, verse, { ...line, gain: 0.52, until: 2 + 5 * EIGHTH }); call(b, verse, { ...line, gain: 0.52, skip: 7 + 2 * EIGHTH, until: 12 }); call(b, verse, { ...line, gain: 0.52, skip: 15.6 });
+    answer(b, verse, { ...line, gain: 0.45, skip: 2 + 5 * EIGHTH, until: 7 + 2 * EIGHTH }); answer(b, verse, { ...line, gain: 0.45, skip: 12, until: 15.6 });
   }
   // A long pull on the first beat of each bar.
   heave(b, 8, 2, { stamp: all ? 0.85 : 0.62, clap: all || bare ? 0.36 : 0 });
   if (!bare) strum(all ? 0.48 : 0.36);
-  if (all) (part / 2 + take) % 2 ? fiddles(b, verse, EIGHTH, 0, { gain: 0.32, pan: -0.4, until: 15.6 }) : boxes(b, verse, EIGHTH, 0, { gain: 0.32, pan: 0.4, until: 15.6 });
-  if (last) for (let k = 0; k < 7; k++) b.lay(voice(CREW[k], [50, 57, 62][k % 3], 0.4, 'he', 1, b.r), 15, 0.28, PLACE[k], 0.4, 0, 0.02);
 }
 
 // --- The Long Haul Home: our own. Slow, for tired hands and evenings ---
 export const HOMEWARD = {
-  /** Written in eighths. One man calls for two bars and the crew answer for two. */
+  /** Written in eighths. One calls for two bars and the crew answer for two. */
   parts: ['A,2D2 D2EF | A4 F2z2 | B2A2 F2E2 | D6 z2', 'F2A2 A2Bc | d4 B2z2 | A2F2 E2D2 | E6 z2', 'd2B2 A2F2 | B4 A2z2 | d2B2 A2F2 | E6 z2', 'A,2D2 D2EF | A4 F2z2 | B2A2 F2E2 | D6 z2'],
   chords: ['D D G D', 'D G D A', 'G D G A', 'D D G D'],
-  say: ['o e a i a | o ei | ho ei a ei | o', 'o e a i a | o ei | ho ei a ei | o', 'ho ei a o | o ei | ho ei a o | ei', 'o e a i a | o ei | ho ei a ei | o'].map(says),
 };
 function homeward(b: Band, part: number): void {
-  const k = part === 0 ? 3 : (part - 1) % 4, second = part > 4, notes = tune(HOMEWARD.parts[k], 'FC'), names = HOMEWARD.chords[k].split(' '), sung = { unit: 0.5, start: 0, chords: names, every: 4, up: -12, say: HOMEWARD.say[k] };
+  const k = part === 0 ? 3 : (part - 1) % 4, second = part > 4, notes = tune(HOMEWARD.parts[k], 'FC'), names = HOMEWARD.chords[k].split(' '), line = { unit: 0.5, chords: names, every: 4 };
   names.forEach((c, bar) => {
     b.lay(low(voiced(c, 0, 38), b.seconds(bar * 4, 4) * 0.97, b.r), bar * 4, 0.3, 0.1, 0.35);
     for (const s of [0, 2]) b.lay(box(voiced(c, s, 57), b.seconds(bar * 4, 4) * 0.97, b.r, 0.6), bar * 4, 0.13, 0.4, 0.35);
     if (part) { b.lay(stamp(5, b.r), bar * 4, 0.6, 0, 0.3); if (second) b.lay(stamp(5, b.r), bar * 4 + 2, 0.36, 0, 0.3); }
   });
   if (part === 0) { fiddles(b, notes, 0.5, 0, { gain: 0.5, pan: -0.2, air: 0.4 }); return; }
-  solo(b, notes, { ...sung, push: 0.42, gain: 0.66, until: 8 }, second ? 6 : 0);
-  if (second) crew(b, notes, { ...sung, push: 0.2, gain: 0.3, until: 8 }, 3);
-  crew(b, notes, { ...sung, push: 0.6, gain: 1.05, skip: 8 }, 7);
+  call(b, notes, { ...line, gain: 0.5, until: 8 }); answer(b, notes, { ...line, gain: 0.46, skip: 8 });
   if (second) fiddles(b, notes, 0.5, 0, { gain: 0.26, pan: -0.4, air: 0.4, up: k === 2 ? 0 : 12, skip: 8 });
 }
 

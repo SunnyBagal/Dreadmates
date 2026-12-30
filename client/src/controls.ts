@@ -11,12 +11,14 @@ export class Controls {
   free = false;
   /** The left button is down: fire, and keep firing as each shot is loaded. */
   firing = false;
-  /** The right button, or Q: the blade is held up. */
+  /** The right button: the blade is held up. */
   warding = false;
   /** Steps for which a click with the blade is still remembered, so one that comes while the last cut is ending is not lost. */
   private strike = 0;
   /** Pressed since it was last looked at. */
   clicked = false;
+  /** The trigger counts as held until then, in page time: a cannon asked for while it loads goes off the moment it can, whatever the network does. */
+  pulled = 0;
   /** What we want in hand, one of ITEM. */
   item: number = ITEM.HANDS;
   /** R has a hole to mend here, so it does not also reload. */
@@ -25,6 +27,12 @@ export class Controls {
   trading = false;
   /** Where the crosshair points in the world, and the moment on screen, for judging shots. Set each frame. */
   aimYaw = 0; aimPitch = 0; saw = 0;
+  /** The right button is down: with empty hands, that is the spyglass. */
+  get peeking(): boolean { return this.warding; }
+  /** The wheel moves the spyglass, not the hand. `zoomed` counts notches until they are looked at, in being positive. */
+  zooming = false; zoomed = 0;
+  /** Slows the mouse while things are seen close up. */
+  fine = 1;
   private rolled = 0;
   /** While something else has the mouse and the numbers: the orders wheel. `pick` says whether it took the key. */
   lean: ((dx: number, dy: number) => void) | undefined;
@@ -51,11 +59,14 @@ export class Controls {
       if (e.code === 'KeyF') this.taps |= BTN.USE;
       if (e.code === 'KeyE') this.taps |= BTN.EAT;
       if (e.code === 'KeyC') this.taps |= BTN.DIVE;
+      if (e.code === 'KeyQ') this.taps |= BTN.ABILITY;
       if (e.code === 'KeyR' && !this.mending) this.taps |= BTN.LOAD;
-      const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
-      if (n >= 0 && !this.trading) this.item = n;
+      const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code);
+      // The same key again puts the spyglass away.
+      if (n >= 0 && !this.trading) this.item = n === ITEM.GLASS && this.item === n ? ITEM.HANDS : n;
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
+    addEventListener('contextmenu', (e) => { if (this.active) e.preventDefault(); });
     addEventListener('mousedown', (e) => {
       if (!this.active || !(document.pointerLockElement || this.free)) return;
       if (e.button === 2) this.warding = true;
@@ -65,13 +76,13 @@ export class Controls {
       this.taps |= BTN.FIRE;
     });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.firing = false; if (e.button === 2) this.warding = false; });
-    addEventListener('contextmenu', (e) => { if (this.active) e.preventDefault(); });
     addEventListener('wheel', (e) => {
       if (!this.active || !(document.pointerLockElement || this.free) || Math.abs(e.deltaY) < 4) return;
       // One notch is one weapon, and a trackpad's long glide is not twenty.
       const now = performance.now(), fresh = now - this.rolled > 130;
       this.rolled = now;
-      if (fresh) this.item = (this.item + (e.deltaY > 0 ? 1 : 3)) % 4;
+      if (fresh && this.zooming) this.zoomed += e.deltaY > 0 ? -1 : 1;
+      else if (fresh) this.item = (this.item + (e.deltaY > 0 ? 1 : 3)) % 4;
     }, { passive: true });
     addEventListener('blur', () => this.release());
     addEventListener('mousemove', (e) => {
@@ -79,8 +90,8 @@ export class Controls {
       if (!this.active || !document.pointerLockElement) return;
       // Some browsers report one huge jump when the pointer is first captured.
       if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
-      this.yaw -= e.movementX * 0.0022 * this.sensitivity;
-      this.pitch = clamp(this.pitch - e.movementY * 0.0022 * this.sensitivity * (this.invert ? -1 : 1), -1.45, 1.45);
+      this.yaw -= e.movementX * 0.0022 * this.sensitivity * this.fine;
+      this.pitch = clamp(this.pitch - e.movementY * 0.0022 * this.sensitivity * this.fine * (this.invert ? -1 : 1), -1.45, 1.45);
     });
   }
   /** Is this key being held? */
@@ -89,7 +100,7 @@ export class Controls {
   tapped(code: string): boolean { return this.active && this.fresh.has(code); }
   /** The frame has seen every press. */
   seen(): void { this.clicked = false; this.fresh.clear(); }
-  release(): void { this.down.clear(); this.taps = 0; this.strike = 0; this.firing = this.warding = false; }
+  release(): void { this.down.clear(); this.taps = 0; this.strike = 0; this.firing = this.warding = false; this.pulled = 0; }
   private axis(neg: string, pos: string, neg2: string, pos2: string): number {
     const d = this.down;
     return (d.has(pos) || d.has(pos2) ? 1 : 0) - (d.has(neg) || d.has(neg2) ? 1 : 0);
@@ -101,8 +112,8 @@ export class Controls {
     const full = Math.PI * 2;
     i.yaw = ((this.yaw % full) + full) % full;
     i.pitch = this.pitch;
-    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND | (this.mending ? 0 : BTN.LOAD) : 0) | (this.down.has('KeyE') ? BTN.EAT : 0) | (this.down.has('KeyC') ? BTN.DIVE : 0) | (this.firing ? BTN.FIRE : 0) | this.taps | (this.strike > 0 && this.item === ITEM.SWORD ? BTN.FIRE : 0) : 0;
+    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND | (this.mending ? 0 : BTN.LOAD) : 0) | (this.down.has('KeyE') ? BTN.EAT : 0) | (this.down.has('KeyQ') ? BTN.ABILITY : 0) | (this.down.has('KeyC') ? BTN.DIVE : 0) | (this.firing || performance.now() < this.pulled ? BTN.FIRE : 0) | this.taps | (this.strike > 0 && this.item === ITEM.SWORD ? BTN.FIRE : 0) : 0;
     this.taps = 0; this.strike = Math.max(0, this.strike - 1);
-    i.item = this.item; i.hands = on && (this.warding || this.down.has('KeyQ')) ? HANDS.GUARD : 0; i.aimYaw = this.aimYaw; i.aimPitch = this.aimPitch; i.seen = this.saw;
+    i.item = this.peeking && this.item === ITEM.HANDS ? ITEM.GLASS : this.item; i.hands = on && this.warding ? HANDS.GUARD : 0; i.aimYaw = this.aimYaw; i.aimPitch = this.aimPitch; i.seen = this.saw;
   };
 }

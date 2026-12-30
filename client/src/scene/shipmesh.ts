@@ -7,8 +7,28 @@ import { FlagCloth, flagTint } from './flag.ts';
 import { SAIL_MARK, sailTexture, woodTextures } from './textures.ts';
 import { bakeLamps } from './bake.ts';
 import { submerge, surface } from './water.ts';
+import { Wounds } from './wounds.ts';
 
 const OAK = 0xa9693a, OAK_DARK = 0x6b3d22, DECK = 0xc79a62, TAR = 0x2f211c, RED = 0x9c2f26, GOLD = 0xe0a43a, ROPE = 0xc9a86a, PINE = 0xd9b27a;
+
+/** Shot holes and rips in a sail, more and wider as `uTorn` rises to 1. `rent` is below zero where the cloth is gone. */
+const TORN = /* glsl */ `
+varying vec2 vCloth; uniform float uTorn;
+float rent(vec2 q) {
+  float far = 1.0;
+  for (int i = 0; i < 9; i++) {
+    float n = float(i), big = smoothstep(n / 9.0, n / 9.0 + 0.3, uTorn);
+    vec2 c = vec2(0.1 + 0.8 * fract(n * 0.618 + 0.21), 0.16 + 0.7 * fract(n * 0.755 + 0.4)), d = (q - c) * vec2(1.0, 0.8);
+    float a = atan(d.y, d.x), r = (0.028 + 0.03 * fract(n * 0.37)) * (1.0 + 0.24 * sin(a * 5.0 + n) + 0.16 * sin(a * 11.0 + n * 2.0));
+    if (big > 0.0) far = min(far, length(d) - r * big);
+    // Every third one has run down to the foot of the sail.
+    if (i % 3 == 1 && big > 0.4 && q.y < c.y) far = min(far, abs(q.x - c.x - sin(q.y * 31.0 + n) * 0.006) - (0.004 + 0.034 * (c.y - q.y)) * big);
+  }
+  return far;
+}`;
+/** Goes where a sail's colour is worked out. Frayed and dirty at the edge. */
+const TEAR = /* glsl */ `
+if (uTorn > 0.0) { float gap = rent(vCloth); if (gap < 0.0) discard; diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.014, gap)); }`;
 
 /** The ship being built. Building happens in one go, so the parts below can all read it. */
 let D: ShipDef;
@@ -49,7 +69,8 @@ export class ShipMesh {
   private rig = new THREE.Group();
   private anchor: THREE.Mesh;
   private cable: THREE.Mesh;
-  private sailU = { uSet: { value: 0 }, uFill: { value: 0.5 }, uFlap: { value: 0 } };
+  private sailU = { uSet: { value: 0 }, uFill: { value: 0.5 }, uFlap: { value: 0 }, uTorn: { value: 0 } };
+  private wounds: Wounds;
   private lamp: THREE.MeshStandardMaterial;
   /** How far her lanterns are opened, 0 to 1. */
   lit = 1;
@@ -145,6 +166,10 @@ export class ShipMesh {
     this.aimGuns();
     this.group.add(this.rig);
     this.sails();
+    // Asked again long after she was built, when another ship may be the one in `D`.
+    const here = <T>(f: () => T): T => { const was = D; D = def; const v = f(); D = was; return v; };
+    this.wounds = new Wounds(def, wetWood, (z, y) => here(() => sideAt(z, y)), (z) => here(() => sheer(z)));
+    this.group.add(this.wounds.group);
   }
 
   /** The hold's own lantern light is painted in its colours already. By night those colours glow by themselves, since no daylight brings them out. */
@@ -214,11 +239,12 @@ export class ShipMesh {
       }`;
     const patch = (text: string, uCut: THREE.IUniform) => (s: THREE.WebGLProgramParametersWithUniforms) => {
       Object.assign(s.uniforms, u, { uCut });
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${text}`)
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec2 vCloth;\n${text}`)
         .replace('#include <beginnormal_vertex>', /* glsl */ `
           vec3 c0 = cloth(position.xy);
           vec3 objectNormal = normalize(cross(cloth(position.xy + vec2(0.01, 0.0)) - c0, cloth(position.xy + vec2(0.0, 0.01)) - c0) + 1e-6);`)
-        .replace('#include <begin_vertex>', 'vec3 transformed = cloth(position.xy);');
+        .replace('#include <begin_vertex>', 'vec3 transformed = cloth(position.xy); vCloth = position.xy;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${TORN}`).replace('#include <map_fragment>', `#include <map_fragment>\n${TEAR}`);
       if (s.fragmentShader.includes('#include <emissivemap_fragment>')) {
         s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunDir, uSun;')
           // Low sun glowing through the cloth from behind.
@@ -249,6 +275,12 @@ export class ShipMesh {
       (kind === 'main' ? this.rig : this.group).add(mesh);
       if (kind === 'jib') this.jib = mesh;
     }
+  }
+
+  /** How much of her is left, 0 to 1: broken planking, boards over what has been mended, and sails in ribbons once she is badly hurt. */
+  hurt(sound: number, holes?: Parameters<Wounds['update']>[1]): void {
+    this.wounds.update(sound, holes);
+    this.sailU.uTorn.value = clamp((0.7 - sound) / 0.6, 0, 1);
   }
 
   private aimGuns(): void {
