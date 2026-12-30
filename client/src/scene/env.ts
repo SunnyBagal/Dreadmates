@@ -41,6 +41,7 @@ export class Env {
     /** Turns the stars from where they stand at one in the morning to where they are now. */
     uTurn: { value: new THREE.Matrix3() },
     uWind: { value: new THREE.Vector2() }, uFlash: { value: 0 },
+    /** How plainly a raider that has just fired shows through the haze and the dark, 0 to 1. */ uFired: { value: 0 },
     /** Sea level near the ship, and whether the camera is under water. */
     uSeaY: { value: 0 }, uUnder: { value: 0 },
     /** For looking about under water: how deep the eye is, the way sunlight falls there once the surface has bent it, its colour, and how murky it is (1 is a clear day). */

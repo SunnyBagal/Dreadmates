@@ -295,7 +295,9 @@ function frame(now: number): void {
   const foe = fight.ship.group;
   lamps.update(ourLamps, ship.group.matrix, !lost, foeLamps, foe.visible ? foe.matrix : undefined, mine, away, camera.position, dt);
   fight.ship.lit = lamps.foeLit;
-  if (hidden(fight.pose.x, fight.pose.z, RAIDER_SIZE)) foe.visible = false;
+  // Whoever has just fired shows, however dark or thick it is, and sinks back into it.
+  env.u.uFired.value = 0.6 * clamp((6 - fight.flashed) / 2, 0, 1);
+  if (fight.flashed > 6 && hidden(fight.pose.x, fight.pose.z, RAIDER_SIZE)) foe.visible = false;
   if (hidden(pose.x, pose.z, 15)) ship.group.visible = false;
   bucket.group.visible = ship.group.visible;
   for (let i = 0; i < BODIES; i++) {

@@ -166,15 +166,15 @@ export class CrewMesh {
 
   /** `lamp` is the colour of lantern light painted on someone who stands under lanterns that are not real lights. */
   constructor(slot: number, env: Env, lamp?: THREE.IUniform) {
-    CrewMesh.dry ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
-    CrewMesh.wet ??= submerge(CrewMesh.dry.clone(), env);
+    CrewMesh.dry ??= surface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }), env, { folk: true });
+    CrewMesh.wet ??= submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }), env, { key: 'folk', folk: true });
     this.bones = JOINTS.map(() => new THREE.Bone());
     JOINTS.forEach(([x, y, z, parent], i) => {
       const p = parent >= 0 ? JOINTS[parent] : [0, 0, 0];
       this.bones[i].position.set(x - p[0], y - p[1], z - p[2]);
       if (parent >= 0) this.bones[parent].add(this.bones[i]);
     });
-    this.mesh = new THREE.SkinnedMesh(modelOf(slot), lamp ? surface(CrewMesh.dry.clone(), env, { lamp, above: true }) : CrewMesh.dry);
+    this.mesh = new THREE.SkinnedMesh(modelOf(slot), lamp ? surface(CrewMesh.dry.clone(), env, { lamp, above: true, folk: true, fired: env.u.uFired }) : CrewMesh.dry);
     this.mesh.add(this.bones[0]);
     this.mesh.bind(new THREE.Skeleton(this.bones));
     this.mesh.castShadow = this.mesh.receiveShadow = true;

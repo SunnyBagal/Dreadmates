@@ -98,8 +98,8 @@ export class ShipMesh {
     this.lamp = new THREE.MeshStandardMaterial({ color: 0xffb14a, emissive: 0xff9a34, emissiveIntensity: 1.6, roughness: 0.3 });
 
     // What sits in the sea takes on its colour. What is inside the ship does not.
-    const lamp = painted && { key: 'ship', lamp: painted }, wetWood = submerge(wood.clone(), env, lamp), wetMetal = submerge(metal.clone(), env, lamp);
-    if (painted) for (const m of [wood, metal]) surface(m, env, { lamp: painted });
+    const lamp = painted && { key: 'ship', lamp: painted, fired: env.u.uFired }, wetWood = submerge(wood.clone(), env, lamp), wetMetal = submerge(metal.clone(), env, lamp);
+    if (painted) for (const m of [wood, metal]) surface(m, env, { lamp: painted, fired: env.u.uFired });
 
     const w = new Builder(), m = new Builder(), glow = new Builder(), out = new Builder(), below = new Builder();
     hull(out, w); transom(out, w, m); ladders(out);
