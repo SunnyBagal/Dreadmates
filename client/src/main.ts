@@ -19,6 +19,7 @@ import { C, S } from './timeline.ts';
 import { Weapons } from './weapons.ts';
 import { BucketView } from './scene/bucket.ts';
 import { CrewMesh, type CrewView } from './scene/crew.ts';
+import { settle } from './scene/settle.ts';
 import { EXPOSURE, Env, createSky } from './scene/env.ts';
 import { Islands } from './scene/islands.ts';
 import { loadKit } from './scene/kit.ts';
@@ -675,6 +676,7 @@ async function start(): Promise<void> {
   cull(false);
   env.follow(shipAt);
   mark('built');
+  settle(scene, env);
   await renderer.compileAsync(scene, camera);
   mark('compiled');
   wake.render(renderer, 0, 0, 0.016);
