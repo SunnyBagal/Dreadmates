@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BO, BRIG, CUTTER, STATION, floorAt, hullHalfWidth, isClimbing, rng, solidTop, type ShipDef } from '@dreadmates/shared';
+import { BO, CUTTER, SHIPS, STATION, floorAt, hullHalfWidth, isClimbing, rng, solidTop, type ShipDef } from '@dreadmates/shared';
 import { FOE } from '../../server/src/battle.ts';
 import { TestRoom } from './room.ts';
 
@@ -37,7 +37,7 @@ function deck(d: ShipDef, seed = 1) {
 }
 const sideOf = (d: ShipDef, station: number) => d.cannons[station - STATION.CANNON]?.side;
 
-describe.each([CUTTER, BRIG])('Bo on his feet: $name', (d) => {
+describe.each(SHIPS)('Bo on his feet: $name', (d) => {
   it('leaves the wheel for the gun that bears, changes sides with her, and takes the wheel back', () => {
     const v = deck(d);
     expect(v.bo.slot).toBe(BO);
@@ -64,10 +64,11 @@ describe.each([CUTTER, BRIG])('Bo on his feet: $name', (d) => {
     expect(v.bo.z).toBeLessThan(d.quarterZ);
     v.manned.add(0);
     v.run(9, true, 1);
-    expect(v.bo.station).toBe(STATION.CANNON + 2);
-    v.manned.clear(); v.manned.add(2);
+    const his = v.bo.station - STATION.CANNON;
+    expect(his).toBeGreaterThan(0); expect(d.cannons[his].side).toBe(1);
+    v.manned.clear(); v.manned.add(his);
     v.run(6, true, 1);
-    expect(v.bo.station).toBe(STATION.CANNON);
+    expect(v.bo.station).not.toBe(STATION.CANNON + his); expect(sideOf(d, v.bo.station)).toBe(1);
     v.check();
   });
   it('gives up the wheel to anybody who asks for it', () => {

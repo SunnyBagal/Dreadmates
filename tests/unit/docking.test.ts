@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { BRIG, CUTTER, DT, HAVEN, HELM_SAIL, HOME, ISLANDS, ROCKS, Sea, berthOf, inHaven, inland, rng, shipPose, stepShip } from '@dreadmates/shared';
+import { CUTTER, DT, HAVEN, HELM_SAIL, HOME, ISLANDS, ROCKS, SHIPS, Sea, berthOf, inHaven, inland, rng, shipPose, stepShip } from '@dreadmates/shared';
 import { Battle, FOE, freshShip } from '../../server/src/battle.ts';
 import { Helmsman, MATE } from '../../server/src/pilot.ts';
 import { ShipSchema, VoyageState } from '../../server/src/schema.ts';
 
 const hands = { sail: true, anchor: true };
 
-describe.each([CUTTER, BRIG])('Bo brings the $name in', (d) => {
+describe.each(SHIPS)('Bo brings the $name in', (d) => {
   it.each(ISLANDS.flatMap((from) => ISLANDS.filter((to) => to !== from).map((to) => ({ a: from.name, b: to.name, from, to }))))('from $a to $b, without touching anything', ({ from, to }) => {
     for (const storm of [0, 1]) {
       const s = { ...freshShip(), ...berthOf(from, d.beam) }, bo = new Helmsman(), b = berthOf(to, d.beam);

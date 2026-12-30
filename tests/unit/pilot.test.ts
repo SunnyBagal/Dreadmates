@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRIG, CUTTER, DT, GUN, HELM_SAIL, ROCKS, Sea, rng, shipPose, stepShip, wrapAngle, type ShipDef } from '@dreadmates/shared';
+import { DT, GUN, HELM_SAIL, ROCKS, SHIPS, Sea, rng, shipPose, stepShip, wrapAngle, type ShipDef } from '@dreadmates/shared';
 import { Battle, FOE, freshShip } from '../../server/src/battle.ts';
 import { Helmsman, MATE } from '../../server/src/pilot.ts';
 import { ShipSchema, VoyageState } from '../../server/src/schema.ts';
@@ -25,7 +25,7 @@ function voyage(d: ShipDef, seed = 1) {
   return { st, ours, bo, b, run };
 }
 
-describe.each([CUTTER, BRIG])('the helmsman on the $name', (d) => {
+describe.each(SHIPS)('the helmsman on the $name', (d) => {
   it('waits at anchor until told, then hauls it up and sails the way he was shown', () => {
     const v = voyage(d);
     expect(v.run(5).doing).toBe(MATE.WAITING);

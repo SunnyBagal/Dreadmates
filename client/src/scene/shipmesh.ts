@@ -67,6 +67,8 @@ export class ShipMesh {
   /** The mainsail's cloth, and the colour its mark is painted in. */
   private canvas: THREE.CanvasTexture | undefined; private mark = SAIL_MARK;
   private rig = new THREE.Group();
+  /** The yard and sail of a second mast, which swing with the great one. */
+  private foreRig: THREE.Group | undefined;
   private anchor: THREE.Mesh;
   private cable: THREE.Mesh;
   private sailU = { uSet: { value: 0 }, uFill: { value: 0.5 }, uFlap: { value: 0 }, uTorn: { value: 0 } };
@@ -103,7 +105,7 @@ export class ShipMesh {
 
     const w = new Builder(), m = new Builder(), glow = new Builder(), out = new Builder(), below = new Builder();
     hull(out, w); transom(out, w, m); ladders(out);
-    decks(w); rails(w); wheelStand(w); if (!enemy) compassPost(w); if (def.level > 1) cabin(w, m); stairs(w); mast(w, m); rigging(w); clutter(w, m);
+    decks(w); rails(w); wheelStand(w); if (!enemy) compassPost(w); if (def.level > 1) cabin(w, m); stairs(w); mast(w, m); if (D.fore) foreMast(w, m, D.fore); rigging(w); clutter(w, m);
     if (enemy) { const o = def.hold.open; w.color(OAK_DARK); w.boxAt(o.x * 2 + 0.2, 0.12, o.z1 - o.z0 + 0.2, 0, def.deck + 0.04, (o.z0 + o.z1) / 2); }
     else hold(below, m, glow);
     for (const c of def.cannons) gunport(w, m, c);
@@ -145,6 +147,13 @@ export class ShipMesh {
     ym.castShadow = true;
     this.rig.add(ym);
     this.rig.position.set(0, 0, D.mast.z);
+    if (D.fore) {
+      const f = this.foreRig = new THREE.Group(), spar = new Builder();
+      yardParts(spar, D.fore, D.fore.r, D.fore.top);
+      const fm = new THREE.Mesh(spar.build(), wood);
+      fm.castShadow = true;
+      f.add(fm); f.position.z = D.fore.z; this.group.add(f);
+    }
     const car = new Builder(), bar = new Builder();
     carriageParts(car); barrelParts(bar);
     const many = (b: Builder, mat: THREE.Material) => {
@@ -214,10 +223,13 @@ export class ShipMesh {
   private sails(): void {
     // Her measurements are handed over as numbers, so that every ship's sails share one shader.
     let cut: number[] = [];
-    const f = (n: number) => `uCut[${cut.push(n) - 1}]`, S = D.sail, Y = S.yard, bow = D.bow, M = D.mast.z, foot = S.drop / 8.6;
+    const f = (n: number) => `uCut[${cut.push(n) - 1}]`, Y = D.sail.yard, bow = D.bow;
+    // The jib hangs before the foremost mast there is.
+    const lead = D.fore ?? { z: D.mast.z, yard: Y };
+    let S = D.sail as { yard: number; drop: number; half: number }, thick = D.mast.r;
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, side: THREE.DoubleSide });
     const u = { ...this.sailU, uTime: this.env.u.uTime, uSunDir: this.env.u.uSunDir, uSun: this.env.u.uSun };
-    const shape = (kind: string) => /* glsl */ `
+    const shape = (kind: string, foot = S.drop / 8.6) => /* glsl */ `
       uniform float uSet, uFill, uFlap, uTime;
       vec3 cloth(vec2 q) {
         float u = q.x * 2.0 - 1.0, d = 1.0 - q.y;
@@ -225,12 +237,12 @@ export class ShipMesh {
         float drop = mix(${f(0.9 * D.fit)}, ${f(S.drop)}, uSet);
         float wide = mix(${f(S.half * 0.85)}, ${f(S.half)}, d * uSet);
         float belly = sin(min(1.0, d * 0.92 + 0.06) * 3.1416) * (1.0 - u * u * 0.75);
-        float z = belly * uFill * ${f(2.3 * foot)} * uSet + ${f(D.mast.r + 0.1)};
+        float z = belly * uFill * ${f(2.3 * foot)} * uSet + ${f(thick + 0.1)};
         z += sin(u * 7.0 + uTime * 5.5 + d * 4.0) * 0.10 * uFlap * d * uSet;
         z += (1.0 - uSet) * sin(q.y * 18.8) * 0.2 * (0.8 + 0.2 * sin(u * 25.0));
         float foot = (1.0 - u * u) * ${f(0.7 * foot)} * d * uSet;
-        return vec3(u * wide, ${f(Y - 0.1)} - d * drop + foot, z);` : /* glsl */ `
-        vec3 a = vec3(0.0, ${f(D.deck + D.rail + 0.9 * D.fit)}, ${f(bow + 3 * D.fit)}), b = vec3(0.0, ${f(Y - 1.6)}, ${f(M + 0.6)}), c = vec3(0.0, ${f(D.deck + 2.25)}, ${f(M + 1.6)});
+        return vec3(u * wide, ${f(S.yard - 0.1)} - d * drop + foot, z);` : /* glsl */ `
+        vec3 a = vec3(0.0, ${f(D.deck + D.rail + 0.9 * D.fit)}, ${f(bow + 3 * D.fit)}), b = vec3(0.0, ${f(lead.yard - 1.6)}, ${f(lead.z + 0.6)}), c = vec3(0.0, ${f(D.deck + 2.25)}, ${f(lead.z + 1.6)});
         float open = mix(0.12, 1.0, uSet);
         c = mix(mix(a, b, 0.35), c, open);
         vec3 p = mix(mix(a, c, q.x), b, q.y);
@@ -253,13 +265,15 @@ export class ShipMesh {
             totalEmissiveRadiance += diffuseColor.rgb * uSun * max(0.0, -dot(normalize(normal), sunV)) * 0.62;`);
       }
     };
-    for (const kind of ['main', 'jib']) {
+    for (const part of D.fore ? ['main', 'fore', 'jib'] : ['main', 'jib']) {
+      const kind = part === 'jib' ? 'jib' : 'main';
       cut = [];
+      if (part === 'fore') { S = D.fore!; thick = D.fore!.r; } else { S = D.sail; thick = D.mast.r; }
       const body = shape(kind), bend = patch(`uniform float uCut[${cut.length}];${body}`, { value: cut });
       const g = new THREE.PlaneGeometry(1, 1, 22, 16);
       g.translate(0.5, 0.5, 0);
       const mm = mat.clone();
-      const ours = kind === 'main' && !D.paint.cloth, map = sailTexture(ours);
+      const ours = part === 'main' && !D.paint.cloth, map = sailTexture(ours);
       mm.map = map;
       if (ours) this.canvas = map;
       if (D.paint.cloth) mm.color.setHex(D.paint.cloth);
@@ -272,7 +286,7 @@ export class ShipMesh {
       mesh.customDepthMaterial = depth;
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false;
-      (kind === 'main' ? this.rig : this.group).add(mesh);
+      (part === 'main' ? this.rig : part === 'fore' ? this.foreRig! : this.group).add(mesh);
       if (kind === 'jib') this.jib = mesh;
     }
   }
@@ -315,7 +329,7 @@ export class ShipMesh {
     this.flag.hoisted = 1 - this.struck;
   }
   /** Take the sails out of the picture for someone aiming a cannon. */
-  furlFor(gunner: boolean): void { this.rig.visible = !gunner; if (this.jib) this.jib.visible = !gunner; }
+  furlFor(gunner: boolean): void { this.rig.visible = !gunner; if (this.foreRig) this.foreRig.visible = !gunner; if (this.jib) this.jib.visible = !gunner; }
 
   update(p: ShipPose, storm: number): void {
     this.aimGuns();
@@ -327,7 +341,7 @@ export class ShipMesh {
     this.card?.rotation.set(CARD.lean, 0, p.heading);
     this.flag.update(p.wind - p.heading, storm, this.env.u.uTime.value);
     this.capstan.rotation.y = p.anchor * Math.PI * 4;
-    this.rig.rotation.y = p.trim * TRIM_MAX;
+    this.rig.rotation.y = p.trim * TRIM_MAX; if (this.foreRig) this.foreRig.rotation.y = this.rig.rotation.y;
     const d = this.def, az = d.capstanZ + 0.5;
     this.anchor.position.set(-halfWidth(d, az) - 0.22, lerp(d.deck - 0.85 * d.fit, -7, p.anchor), az);
     this.cable.position.copy(this.anchor.position).setY(this.anchor.position.y + 1.7 * d.fit);
@@ -759,6 +773,14 @@ function mast(b: Builder, m: Builder): void {
   }
   for (const [h, t] of [[N.rail, 0.055], [N.rail * 0.5, 0.03]]) { b.color(RED); b.path(Array.from({ length: 25 }, (_, i): V => [Math.cos(i / 24 * 6.2832) * (N.r + 0.02), N.y + h, M.z + Math.sin(i / 24 * 6.2832) * (N.r + 0.02)]), t, 6); }
 }
+/** The second mast: a plain tapered pole in its iron bands, held by a stay to each side. */
+function foreMast(b: Builder, m: Builder, F: NonNullable<ShipDef['fore']>): void {
+  const y = deckY(F.z), rad = (h: number) => lerp(F.r, 0.09, clamp((h - y) / (F.top - y), 0, 1));
+  b.color(PINE); b.bar([0, y, F.z], [0, F.top, F.z], F.r, 0.09, 12);
+  b.color(OAK_DARK); b.spin([0, y, F.z], [0, 1, 0], [[0, F.r + 0.24], [0.18, F.r + 0.22], [0.25, F.r + 0.05]], 10);
+  m.color(0x35353a); for (const t of [0.08, 0.3, 0.55, 0.8]) { const h = lerp(y, F.top, t); m.bar([0, h, F.z], [0, h + 0.12, F.z], rad(h) + 0.022, rad(h) + 0.022, 12); }
+  for (const s of [1, -1]) { const z = F.z - 1.7; b.color(0x3d2c1e); b.bar([s * (hullHalfWidth(z) + 0.05), sheer(z) + 0.05, z], [s * 0.12, F.yard - 2, F.z], 0.03, 0.025, 5, false); }
+}
 function rigging(b: Builder): void {
   const M = D.mast, Y = D.sail.yard, top: V = [0, Y - 2.7 * D.fit, M.z], f = D.fit;
   for (const s of [1, -1]) {
@@ -775,8 +797,10 @@ function rigging(b: Builder): void {
   }
   const tip = (o: number): V => [0, sheer(D.bow - 0.1) + 0.43 * f, D.bow + (3.35 + o) * f];
   b.color(ROPE, 0.75);
-  b.bar(tip(0), [0, Y - 1.4, M.z + 0.1], 0.028 * f, 0.028 * f, 4, false);
-  b.bar(tip(0.1), [0, M.top - 0.4, M.z], 0.022, 0.022, 4, false);
+  const F = D.fore;
+  b.bar(tip(0), [0, (F?.yard ?? Y) - 1.4, (F ?? M).z + 0.1], 0.028 * f, 0.028 * f, 4, false);
+  b.bar(tip(0.1), [0, (F ?? M).top - 0.4, (F ?? M).z], 0.022, 0.022, 4, false);
+  if (F) b.bar([0, F.top - 0.4, F.z], [0, M.top - 0.6, M.z], 0.022, 0.022, 4, false);
   // Coils left on deck.
   for (const [x, z, y] of [[-0.62 * hullHalfWidth(D.hold.open.z1), D.hold.open.z1 + 0.1, D.deck], [0.55 * hullHalfWidth(D.quarterZ - 1.4), D.stern + 1.3, D.quarterdeck]]) for (let k = 0; k < 4; k++) {
     b.color(ROPE, 0.85 + k * 0.07);
@@ -908,11 +932,11 @@ function anchorParts(b: Builder): void {
   b.path(Array.from({ length: 11 }, (_, i): V => [0, 1.62 + Math.sin(i / 10 * 6.283) * 0.13, Math.cos(i / 10 * 6.283) * 0.13]), 0.025, 5);
   b.color(0x6b3d22); b.bar([-0.42, 1.36, 0], [0.42, 1.36, 0], 0.055, 0.055, 6);
 }
-function yardParts(b: Builder): void {
-  const { yard: Y, half: H } = D.sail, z = D.mast.r + 0.06, f = D.fit;
+function yardParts(b: Builder, sail: { yard: number; half: number } = D.sail, r = D.mast.r, top = D.mast.top): void {
+  const { yard: Y, half: H } = sail, z = r + 0.06, f = D.fit;
   b.color(PINE); for (const s of [1, -1]) b.bar([0, Y + 0.05, z], [s * (H + 0.1), Y - 0.05, z], 0.17 * f, 0.08 * f, 10);
   b.color(ROPE);
   for (let x = -H * 0.83; x <= H * 0.84; x += H * 0.15) b.bar([x - 0.06, Y, z], [x + 0.06, Y, z], 0.18 * f, 0.18 * f, 8, false);
   // Lifts from the yard's ends to the masthead, clear of the lookout's rail.
-  for (const s of [1, -1]) b.bar([s * (H - 0.2), Y, z], [0, D.mast.top - 0.4, 0], 0.022, 0.022, 4, false);
+  for (const s of [1, -1]) b.bar([s * (H - 0.2), Y, z], [0, top - 0.4, 0], 0.022, 0.022, 4, false);
 }
