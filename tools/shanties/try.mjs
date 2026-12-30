@@ -1,4 +1,4 @@
-// Tries sung files in the real game, any that cut.mjs made: node tools/shanties/try.mjs <client port> <server port> <folder of parts> <outdir>
+// Tries sung files in the real game, any that cut.mjs made: node tools/shanties/try.mjs <client port> <server port> <folder of parts> <outdir> [pair,crew] [hour: 10 for Drunken Sailor, 23 for The Long Haul Home]
 // Two crewmates with the files, one more who joins halfway, one whose files do not come for 14 seconds and one who has none. The dev client must be running.
 import { chromium } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -6,7 +6,7 @@ import { loadavg } from 'node:os';
 import { RATE } from '../../client/src/music/synth.ts';
 import { wav } from '../music.mjs';
 import { aboard, apart, faults, shiftOf, tapeOf } from '../tape.mjs';
-const [web, port, folder, out, only = 'pair,crew'] = process.argv.slice(2), wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
+const [web, port, folder, out, only = 'pair,crew', hour = '10'] = process.argv.slice(2), wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
 mkdirSync(out, { recursive: true });
 /** `how`: 'here', 'late', when nothing comes for 14 seconds, or 'gone'. */
 const files = (how) => async (p) => {
@@ -19,7 +19,7 @@ const get = async (p) => [await tapeOf(p), await p.evaluate(() => window.unpacke
 const level = (t, from, secs) => { const a = Math.round((from - t.at) * RATE); let s = 0, n = 0; for (let i = a; i < a + secs * RATE; i++) if (i >= 0 && i < t.l.length) { s += t.l[i] ** 2; n++; } return (10 * Math.log10(s / Math.max(1, n) + 1e-12)).toFixed(0); };
 const levels = (t) => Array.from({ length: Math.floor(t.l.length / RATE / 2) }, (_, i) => level(t, t.at + i * 2, 2)).join(' ');
 for (const show of only.split(',')) {
-  const first = await aboard(browser, web, port, 'seed=5&hour=10', { before: files('here') }), room = await first.evaluate(() => window.__dm.net().room.roomId);
+  const first = await aboard(browser, web, port, `seed=5&hour=${hour}`, { before: files('here') }), room = await first.evaluate(() => window.__dm.net().room.roomId);
   const second = await aboard(browser, web, port, `room=${room}`, { before: files(show === 'pair' ? 'here' : 'late') });
   await first.evaluate((x) => window.__dm.net().room.send('test', x), { at: [0, 0, 0], anchor: 0, sail: 1, pace: 1, holdFire: true });
   await wait(show === 'pair' ? 26 : 16);
