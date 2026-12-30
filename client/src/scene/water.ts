@@ -70,6 +70,8 @@ const sink = (wet: string): string => /* glsl */ `
           float net = texture2D(uNoise, vSea.xz * 0.11 + uClock * 0.011).r * texture2D(uNoise, vSea.zx * 0.083 - uClock * 0.009).r;
           float up = dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
           gl_FragColor.rgb *= 1.0 + (smoothstep(0.18, 0.62, net) * 2.6 - 0.35) * clamp(up * 0.8 + 0.2, 0.0, 1.0) * exp(-max(down, 0.0) * 0.075) * step(0.0, down) * min(1.0, uGlow.g * 1.3);
+          // The sea glows faintly from every side. What faces down has only this, and without it a hull overhead is a flat black shape.
+          gl_FragColor.rgb += diffuseColor.rgb * (uShallow * 1.1 + uGlow * vec3(0.32, 0.55, 0.5)) * (0.7 - 0.62 * up) * exp(-max(down, 0.0) * 0.045) * step(0.0, down);
           gl_FragColor.rgb = drown(gl_FragColor.rgb, vSea);
         } else if (${wet} && down > 0.0) {
           vec3 toEye = normalize(cameraPosition - vSea);
