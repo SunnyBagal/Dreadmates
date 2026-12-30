@@ -129,6 +129,7 @@ export class Net {
   /** Does the server play whoever has this slot? And what are they called? */
   isBot(slot: number): boolean { return this.bySlot[slot]?.bot === true; }
   nameOf(slot: number): string { return this.bySlot[slot]?.name || ''; }
+  heroOf(slot: number): number { return this.bySlot[slot]?.hero ?? 0; }
   /** Tell the mates to do something: one of ORDER, to one slot or to all of them (-1). */
   tell(order: number, who = -1): void { this.room.send('crew', { order, who }); }
   /** Step off for good. Not the same as losing the connection. */
