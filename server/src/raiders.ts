@@ -95,6 +95,8 @@ export class Raiders implements Targets {
     if (struck) this.hurt(struck, RAIDERS.damage);
   }
 
+  /** Where one of them stands in the world, if he still does. */
+  stands(i: number, foe: Pose, out: Vec3): boolean { if (!(this.hp[i] > 0)) return false; shipToWorld(foe, this.x[i], POSTS[i].y, POSTS[i].z, out); return true; }
   sweep(from: Vec3, to: Vec3, radius: number, ago = 0): { id: number; along: number } | undefined {
     const m = this.past.at(ago);
     if (!m.on) return undefined;
