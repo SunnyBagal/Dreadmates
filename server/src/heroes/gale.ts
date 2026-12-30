@@ -1,5 +1,5 @@
 import {
-  BLOWS_ON, FRAME, GUST, HERO, HOOK, HP, MEETS, PLIGHT, RAIDER, RIDE, STATION, SWELL, VERB, WIND, WORK, crestAt, flungAside, inWind, meetsWall, meetsWave, noCrest, onFoe, onShip,
+  BLOWS_ON, FRAME, GUST, HERO, HOOK, HP, MEETS, PLIGHT, RAIDER, RIDE, STATION, SWELL, VERB, WIND, WORK, crestAt, flungAside, inWind, meetsWall, meetsWave, noCrest, onFoe, onShip, overRail,
   rideWave, windFill, windOn, windSide, worldToShip, wrapAngle,
   type Crest, type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
@@ -64,10 +64,23 @@ export class Gale implements HeroPart {
     let lit: Vec3 | undefined;
     for (const { list, id, at } of caught) {
       if (this.burning(list, id)) lit = at;
+      if (p.frame === FRAME.SHIP && this.flies(p, list, id, at)) continue;
       list.feel?.(id, VERB.PUSH, WIND.push * (1 - 0.5 * Math.hypot(at.x - eye.x, at.z - eye.z) / WIND.reach), WIND.blows, p.slot, eye);
     }
     // Fire and wind: whoever burns sets light to whoever is near.
     if (lit) { kit.near(lit, 5, (f) => { f.list.feel?.(f.id, VERB.BURN, 10, 4, p.slot, eye); }, KIND.MEN | KIND.GUARDS); this.with('fanned', p.slot, HERO.EMBER, lit); }
+    return true;
+  }
+  /** One of theirs aboard us with the rail close behind him goes over it, and he is gone. */
+  private flies(p: PlayerSchema, list: Targets, id: number, at: Vec3): boolean {
+    const { kit, eye } = this, foe = kit.battle.foes.findIndex((f) => f.crew === list), man = kit.battle.foes[foe]?.crew?.fencers.men[id];
+    if (!man?.over) return false;
+    const { heading } = kit.pose, s = Math.sin(heading), c = Math.cos(heading), far = Math.hypot(at.x - eye.x, at.z - eye.z) || 1, dx = (at.x - eye.x) / far, dz = (at.z - eye.z) / far;
+    if (!overRail(kit.def, man.p.x, man.p.z, c * dx - s * dz, s * dx + c * dz)) return false;
+    // Drawn as when Rook's boots do it.
+    kit.tell('able', { t: kit.st.t, hero: HERO.ROOK, k: 'overboard', slot: p.slot, foe, man: id, x: at.x, y: at.y, z: at.z, dx, dz });
+    list.strike(id, 1e3, 0, 0, p.slot);
+    kit.harm(p.slot, 60);
     return true;
   }
   private burning(list: Targets, id: number): boolean {

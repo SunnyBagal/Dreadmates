@@ -19,6 +19,23 @@ describe('a raider on our own deck, before Gale', () => {
     expect(w.work(WORK.WIND)).toMatchObject({ n: BLOWS_ON.GUST, frame: FRAME.SHIP }); expect(w.p.cool).toBeGreaterThan(0);
     w.r.run(0.4); expect(w.man.p.z).toBeGreaterThan(4); expect(w.crew.health(1)).toBe(1);
   });
+  it('goes over the rail when it is close behind him, on either side and whichever way we are heading', () => {
+    for (const heading of [0, 2]) for (const side of [1, -1]) {
+      const w = boarded(0, 0); w.sim.heading = heading; w.r.step(); w.put(side * (w.d.beam - 0.8), 0); w.r.step(); w.put(side * (w.d.beam - 0.8), 0);
+      w.q(side * LEFT); w.r.step();
+      expect(w.crew.health(1)).toBe(0); expect(w.st.foes[0].men & 2).toBe(0);
+      const [m] = w.told('overboard'); expect(m).toMatchObject({ foe: 0, man: 1, slot: w.p.slot });
+      // Out over the side he was standing at.
+      expect(m.dx * Math.cos(heading) - m.dz * Math.sin(heading)).toBeCloseTo(side, 1);
+    }
+  });
+  it('stays aboard with the rail beside him and not behind, or in the middle of her', () => {
+    for (const [x, z, yaw] of [[1.2, -3, Math.PI - 0.38], [0.6, 0, LEFT]]) { const w = boarded(x, z); w.q(yaw); w.r.run(0.3); expect(w.work(WORK.WIND).n).toBe(BLOWS_ON.GUST); expect(w.told('overboard')).toHaveLength(0); expect(w.crew.health(1)).toBe(1); }
+  });
+  it('in the middle of his leap across, falls short', () => {
+    const w = boarded(0, 0); Object.assign(w.man, { leap: 0.5 }); Object.assign(w.man.from, { x: 7, y: w.y, z: 0 }); Object.assign(w.man.to, { x: 1, y: w.y, z: 0 }); w.r.step();
+    expect(w.man.p.x).toBeGreaterThan(w.d.beam); w.q(LEFT); expect(w.told('overboard')).toHaveLength(1); expect(w.crew.health(1)).toBe(0);
+  });
   it('behind her, or on another level, is no reason: the sail and the wall are as they were', () => {
     for (const [yaw, on] of [[0, BLOWS_ON.SAIL], [LEFT, BLOWS_ON.WALL]]) { const w = boarded(0, -3); w.q(yaw); expect(w.work(WORK.WIND).n).toBe(on); }
     const w = boarded(0, 3); w.man.p.y -= 3; w.q(0); expect(w.work(WORK.WIND).n).toBe(BLOWS_ON.SAIL);
