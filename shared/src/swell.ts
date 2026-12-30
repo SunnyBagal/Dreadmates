@@ -10,7 +10,7 @@ export const SWELL = {
   /** Metres from rest to crest, how far its face reaches ahead of the crest and its back behind it, and how far to each side it stands full and then falls away. */
   high: 7, face: 24, back: 38, wide: 85, soft: 50,
   /** Metres a second, how far behind the spot it rises, and seconds it takes to rise, to run, and to sink again. */
-  speed: 21, off: 105, rise: 3, lasts: 17, sink: 4,
+  speed: 23, off: 115, rise: 3, lasts: 17, sink: 4,
 } as const;
 
 /** The wave as it is at one moment: how high it stands, 0 for none, where the middle of its crest is, and which way it goes. */
