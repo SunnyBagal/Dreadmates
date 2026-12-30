@@ -10,8 +10,8 @@ const PLANKS = 96, WIDE = 0.5, THICK = 0.15;
 const RISE = 0.16, WAVE = 0.3, FALL = 0.55;
 /** One plank: where its foot stands, which way it faces, how high it is, and how it is knocked about. `lie` is a lintel over a gun. */
 interface Plank { x: number; y: number; z: number; yaw: number; high: number; lie: boolean; late: number; lean: number; tip: number; jolt: number; off: number; fx: number; fy: number; fz: number }
-/** Corners round the light. */
-const ROUND = 56;
+/** Corners round the light, and its rows from her planks out over the sea: how far out, how high over the water, and how bright. */
+const ROUND = 48, GLOW = [[0.1, 1.5, 0], [0.12, 0.1, 1], [1.7, 0.14, 0.36], [5.5, 0.16, 0]] as const;
 const GONE = new THREE.Matrix4().makeScale(0, 0, 0);
 
 /** Tully's oak, on any of our ships and ashore. One draw call, however long the ship. */
@@ -34,10 +34,14 @@ export class TullyView implements HeroView {
     this.wood.frustumCulled = false; this.wood.visible = false; this.wood.castShadow = this.wood.receiveShadow = true;
     this.wood.matrixAutoUpdate = false;
     this.group.add(this.wood);
-    const g = new THREE.BufferGeometry(), index: number[] = [], shade = new Float32Array((ROUND + 1) * 2 * 3);
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((ROUND + 1) * 2 * 3), 3));
-    // Gold at the waterline, and nothing at the top of it.
-    for (let i = 0; i <= ROUND; i++) { shade.set([1, 0.62, 0.2, 0, 0, 0], i * 6); if (i < ROUND) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); }
+    const g = new THREE.BufferGeometry(), index: number[] = [], many = (ROUND + 1) * GLOW.length, shade = new Float32Array(many * 3);
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(many * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    // Gold where she meets the water, dying away over the sea and up her side, so that it has no edge anywhere.
+    for (let i = 0; i <= ROUND; i++) for (let k = 0; k < GLOW.length; k++) {
+      const o = i * GLOW.length + k, on = o + GLOW.length, l = GLOW[k][2];
+      shade.set([l, l * 0.55, l * 0.14], o * 3);
+      if (i < ROUND && k < GLOW.length - 1) index.push(o, o + 1, on, on, o + 1, on + 1);
+    }
     g.setAttribute('color', new THREE.BufferAttribute(shade, 3)); g.setIndex(index);
     this.light = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     this.light.frustumCulled = false; this.light.visible = false; this.light.matrixAutoUpdate = false; this.light.renderOrder = 6;
@@ -46,8 +50,8 @@ export class TullyView implements HeroView {
 
   // Not today.
 
-  /** The light that stands all round her while she is held up, and which ship it was cut for. */
-  private light: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; private cutFor = 0; private bright = 0; private spared = false;
+  /** The light that stands all round her while she is held up. */
+  private light: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; private bright = 0; private spared = false;
   private halo(v: View, dt: number): void {
     const works = v.net.voyage.works, { def, pose } = v; let on = false;
     for (let i = 0; i < works.length; i++) if (works[i].kind === WORK.SPARED && v.t >= works[i].from) on = true;
@@ -56,23 +60,24 @@ export class TullyView implements HeroView {
     this.bright += ((on ? 1 : 0) - this.bright) * (1 - Math.exp(-dt * (on ? 9 : 4)));
     this.light.visible = this.bright > 0.02;
     if (!this.light.visible) return;
-    if (this.cutFor !== def.level) {
-      this.cutFor = def.level;
-      const at = this.light.geometry.attributes.position as THREE.BufferAttribute, half = ROUND / 2;
-      for (let i = 0; i <= ROUND; i++) {
-        const side = i <= half ? 1 : -1, k = i <= half ? i / half : (ROUND - i) / half, z = def.stern + 0.02 + (def.bow - def.stern - 0.04) * (0.5 - Math.cos(k * Math.PI) / 2), x = side * (hullHalfWidth(def, z) + 0.45);
-        at.setXYZ(i * 2, x, -0.5, z); at.setXYZ(i * 2 + 1, x * 1.12, def.deck + 3.2, z * 1.04);
+    // It lies on the swell, and rides along with her.
+    const at = this.light.geometry.attributes.position as THREE.BufferAttribute, half = ROUND / 2, sin = Math.sin(pose.heading), cos = Math.cos(pose.heading), long = def.bow - def.stern, mid = (def.bow + def.stern) / 2;
+    for (let i = 0; i <= ROUND; i++) {
+      const side = i <= half ? 1 : -1, k = i <= half ? i / half : (ROUND - i) / half, z = def.stern + 0.02 + (long - 0.04) * (0.5 - Math.cos(k * Math.PI) / 2), wide = hullHalfWidth(def, z), end = (z - mid) / long * 2;
+      for (let n = 0; n < GLOW.length; n++) {
+        const [out, up] = GLOW[n], x = side * (wide + out * Math.sqrt(1 - end * end * 0.96)), l = z + end * Math.abs(end) * out, wx = pose.x + cos * x + sin * l, wz = pose.z - sin * x + cos * l;
+        at.setXYZ(i * GLOW.length + n, wx, v.sea.height(wx, wz) + up, wz);
       }
-      at.needsUpdate = true;
     }
-    this.light.material.opacity = this.bright * (0.62 + 0.12 * Math.sin(v.clock * 6));
-    this.light.matrix.compose(this.p.set(pose.x, pose.y, pose.z), this.q.setFromEuler(this.e.set(pose.pitch, pose.heading, pose.roll)), this.s.set(1, 1, 1)); this.light.matrixWorldNeedsUpdate = true;
+    at.needsUpdate = true;
+    this.light.material.opacity = this.bright * (0.8 + 0.16 * Math.sin(v.clock * 6));
+    this.m.compose(this.p.set(pose.x, pose.y, pose.z), this.q.setFromEuler(this.e.set(pose.pitch, pose.heading, pose.roll)), this.s.set(1, 1, 1));
     if (!on) return;
     // The sea runs off her in sheets, and sparks go up from her rails.
     const r = Math.random;
     for (let n = 0; n < 5; n++) {
       const z = def.stern + 1 + r() * (def.bow - def.stern - 2.5), side = r() < 0.5 ? -1 : 1;
-      shipLike(this.light.matrix, side * (hullHalfWidth(def, z) + 0.15), 0.4 + r() * def.deck, z, this.p);
+      shipLike(this.m, side * (hullHalfWidth(def, z) + 0.15), 0.4 + r() * def.deck, z, this.p);
       if (n < 4) v.spray.drop(this.p.x, this.p.y, this.p.z, Math.cos(pose.heading) * side * 1.2, 0.3, -Math.sin(pose.heading) * side * 1.2, 0.6);
       else if (r() < dt * 30) v.fight.fx.sparkAt(this.p.x, this.p.y + 1, this.p.z, 0, 6 + r() * 4, 0, 0.09, 0.9);
     }
