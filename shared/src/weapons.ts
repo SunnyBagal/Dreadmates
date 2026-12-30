@@ -156,7 +156,7 @@ export function passes(a: Vec3, b: Vec3, x: number, z: number, y0: number, y1: n
 }
 
 /** Raiders on foot: how tough, how often each musket speaks (seconds, and how much that varies), how long he takes aim, how far he will try, how badly he shoots, and what it costs you. `flinch` is how long a wound keeps him from taking aim again. */
-export const RAIDERS = { health: 60, flinch: 1.2, every: 5.5, vary: 4, aim: 1, range: 48, spread: 0.045, damage: 8, walk: 2.4, girth: 0.42, tall: 1.6 } as const;
+export const RAIDERS = { /** A rifle ball to the body leaves any of them on his feet, and one to the head none. The captain is a harder man. */ health: 100, captain: 120, /** a blow that is the end of anybody, a cannonball for one */ felled: 100, /** how much more steel, boots and powder do to them than a ball of the same weight */ blow: 1.9, flinch: 1.2, every: 5.5, vary: 4, aim: 1, range: 48, spread: 0.045, damage: 8, walk: 2.4, girth: 0.42, tall: 1.6, /** seconds a rifle must be on him before he sees it, how often he then ducks, for how long, how much shorter that makes him, and how long before he looks again */ sees: 0.45, wary: 0.5, low: 1.5, crouch: 0.85, bold: 3.5 } as const;
 /** Where they stand on her deck: the captain at his wheel, and two who cross to whichever side you are on. */
 export const RAIDER_POSTS = (d: ShipDef): { x: number; y: number; z: number; crosses: boolean }[] => {
   const helm = d.stations[0];
@@ -169,5 +169,5 @@ export const RAIDER_POSTS = (d: ShipDef): { x: number; y: number; z: number; cro
  * `guards`: how often he has his blade up when one of yours is coming, for `up` steps, and `gives`: how much of a cut goes home while he is on his feet and moving.
  */
 export const FENCE = { near: 6, pace: 0.72, at: 1.75, reach: 2.15, arc: 0.8, ring: 3.2, most: 2, reel: 62, flinch: 16, firm: 110, guards: 0.5, up: 26, gives: 0.4 } as const;
-/** The synced byte about them: a bit for each still standing, one for which side they are on, and one each while they take aim. */
-export const MEN = { all: 7, port: 8, aim: 16 } as const;
+/** The synced byte about them: a bit for each still standing, one for which side they are on, one each while they take aim, and one each with their heads down. */
+export const MEN = { all: 7, port: 8, aim: 16, duck: 64 } as const;

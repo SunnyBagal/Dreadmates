@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { RAID } from '../../server/src/battle.ts';
+import { TestRoom } from './room.ts';
+
+const at = (voyage: number, options: object = {}) => {
+  const room = new TestRoom({ seed: 3, ...options }), a = room.join('a'), r = room.room; r.state.voyage = voyage;
+  const meet = () => { r.battle.gone(r.battle.foes[0], 99); room.cheat('a', { at: [0, 0, 0], sail: 0, speed: 0, anchor: 1, holdFire: true, foe: { far: 60, bearing: 1.5, heading: 0 } }); room.step(); return r.battle.foes[0].hard; };
+  return { room, r, a, meet };
+};
+
+describe('how hard the raiders are', () => {
+  it('the first of each voyage is gentler, and they grow with every chest up to a point', () => {
+    const w = at(0), first = w.meet(), next = w.meet();
+    expect(first).toBeLessThan(next); expect(w.meet()).toBe(next);
+    w.r.state.voyage = 1; const again = w.meet();
+    expect(again).toBeGreaterThan(first); expect(w.meet()).toBeGreaterThan(again);
+    const late = at(9), later = at(30); expect(late.meet()).toBe(later.meet()); expect(late.meet()).toBe(RAID.hardest);
+    // Around the second chest she is a fair match.
+    const fair = at(2); fair.meet(); expect(fair.meet()).toBeCloseTo(1, 5);
+  });
+  it('two together are each less than one alone', () => {
+    const w = at(5); w.meet(); const alone = w.meet(); w.r.battle.gone(w.r.battle.foes[0], 99);
+    w.r.battle.random = () => 0; w.r.battle.raid(w.r.sim);
+    for (const f of w.r.battle.foes) { expect(f.sailing).toBe(true); expect(f.hard).toBeLessThan(alone); }
+  });
+  it('a crew who have never sold a chest are let go when they are all but done for, and nobody else is', () => {
+    for (const [voyage, spared] of [[0, true], [1, false]] as const) {
+      const w = at(voyage); w.meet(); expect(w.r.battle.spared).toBe(false);
+      w.r.state.hull = RAID.mercy - 0.05; w.room.run(0.2);
+      expect(w.r.battle.spared).toBe(spared);
+      expect(w.room.sent.filter((m) => m.m?.id === 'foe-spares')).toHaveLength(spared ? 1 : 0);
+    }
+  });
+});

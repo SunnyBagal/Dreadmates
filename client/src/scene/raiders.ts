@@ -18,6 +18,11 @@ export class RaiderCrew {
   readonly guards = POSTS.map(() => false);
   readonly cut = POSTS.map(() => 0);
   readonly began = POSTS.map(() => false);
+  /** What each has gone to do about her side: 1 hammering, 2 at the pump. */
+  readonly work = POSTS.map(() => 0);
+  /** Who stands on our deck, placed in our ship's space, and whose head is down. */
+  readonly over = POSTS.map(() => false);
+  private low = POSTS.map(() => false);
   /** Seconds since one was thrown over the side, or below zero, and which way in her own space. */
   private flown = POSTS.map(() => -1); private way = POSTS.map(() => ({ x: 0, z: 0 }));
   private armed = POSTS.map(() => false);
@@ -25,6 +30,8 @@ export class RaiderCrew {
   private at = POSTS.map((p) => ({ x: p.x, y: p.y, z: p.z }));
   private yaw = POSTS.map(() => 0);
   private pace = POSTS.map(() => 0);
+  /** The captain's musket: 3 in his hands, 4 levelled, 0 for none. */
+  private gun = 0;
   /** Which raider's they are. */
   private id: number;
   constructor(id: number) { this.id = id; }
@@ -37,7 +44,9 @@ export class RaiderCrew {
       const post = POSTS[i], up = (this.bits >> i & 1) === 1, m = M.at + (this.id * FOE_MEN + i) * M.size, loose = T[m + M.loose] === 1, at = this.at[i];
       this.since[i] += dt;
       let walking = false, forward = 1, speed = 0;
-      this.armed[i] = up && loose && T[m + M.armed] === 1; this.guards[i] = up && loose && T[m + M.guard] === 1;
+      this.work[i] = up && loose ? T[m + M.work] : 0; if (this.work[i] > 2) this.work[i] = 0; if (!i) this.gun = up && T[m + M.work] > 2 ? T[m + M.work] : 0; this.armed[i] = up && loose && T[m + M.armed] === 1; this.guards[i] = up && loose && T[m + M.guard] === 1;
+      const over = loose && T[m + M.over] === 1; if (over !== this.over[i]) { this.over[i] = over; at.x = T[m + M.x]; at.y = T[m + M.y]; at.z = T[m + M.z]; }
+      this.low[i] = up && !loose && i > 0 && (this.bits & MEN.duck << (i - 1)) !== 0;
       if (loose) {
         const x = T[m + M.x], y = T[m + M.y], z = T[m + M.z], dx = x - at.x, dz = z - at.z, far = Math.hypot(dx, dz);
         // Where the server has him, with the last of a step out of his post eased away.
@@ -55,7 +64,7 @@ export class RaiderCrew {
         this.blows[i] = -1; walking = up && Math.abs(off) > 0.01;
         if (up) { at.x = approach(at.x, goal, RAIDERS.walk * dt); at.y = post.y; at.z = approach(at.z, post.z, dt); }
         speed = walking ? RAIDERS.walk : 0;
-        const face = !post.crosses ? 0 : walking ? Math.sign(off) * Math.PI / 2 : to;
+        const face = !post.crosses ? (this.gun ? to : 0) : walking ? Math.sign(off) * Math.PI / 2 : to;
         if (up) this.yaw[i] += wrapAngle(face - this.yaw[i]) * still;
       }
       c.group.position.set(at.x, at.y, at.z); c.group.rotation.set(0, this.yaw[i], 0);
@@ -67,9 +76,9 @@ export class RaiderCrew {
         if (up && s > 1.5) { this.flown[i] = -1; c.group.visible = true; }
       }
       v.frame = FRAME.SHIP; v.grounded = true; v.forward = forward; v.speed = speed; v.time = t + i * 2; v.ctl = wheel; v.pitch = 0;
-      v.station = !up ? STATION.DOWN : post.crosses || loose ? STATION.NONE : STATION.HELM;
-      v.item = this.item(i);
-      v.aim = i > 0 && (this.bits & MEN.aim << (i - 1)) !== 0;
+      v.station = !up ? STATION.DOWN : post.crosses || loose || this.gun ? STATION.NONE : STATION.HELM;
+      v.item = this.item(i); v.busy = this.low[i] ? 7 : this.work[i] === 1 || this.work[i] === 2 ? 4 + this.work[i] : 0;
+      v.aim = i > 0 ? (this.bits & MEN.aim << (i - 1)) !== 0 : this.gun === 4;
       v.blow = this.since[i]; v.cut = this.cut[i]; v.guard = this.guards[i] ? 1 : 0; v.raider = true;
       v.charge = this.armed[i] || v.aim ? 0 : clamp(this.since[i] / 2.5, 0, 1) % 1;
       c.animate(v, dt);
@@ -77,6 +86,8 @@ export class RaiderCrew {
       c.recoil(up ? hit : 0);
     });
   }
+  /** Where he stands, in her space. */
+  place(i: number): { x: number; y: number; z: number } { return this.at[i]; }
   /** What each has in hand, for the mesh. */
-  item(i: number): number { return !(this.bits >> i & 1) ? ITEM.HANDS : this.armed[i] ? ITEM.SWORD : POSTS[i].crosses ? ITEM.RIFLE : ITEM.HANDS; }
+  item(i: number): number { return !(this.bits >> i & 1) || this.work[i] ? ITEM.HANDS : this.armed[i] ? ITEM.SWORD : POSTS[i].crosses || this.gun ? ITEM.RIFLE : ITEM.HANDS; }
 }

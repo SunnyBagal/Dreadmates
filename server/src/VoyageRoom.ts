@@ -260,6 +260,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (typeof m.swell === 'number') Object.assign(this.state.swell, { from: this.state.t, x: s.x, z: s.z, dir: s.heading + finite(m.swell, -4, 4, 0) });
     if (typeof m.holdFire === 'boolean') this.battle.holdFire = m.holdFire;
     if (Array.isArray(m.at)) { s.x = Number(m.at[0]); s.z = Number(m.at[1]); s.heading = Number(m.at[2] ?? s.heading); s.turn = 0; shipPose(this.ship, s, 0, this.sea, this.pose); this.bo.rest(s); }
+    // `holed` opens so many holes in the first raider, on the side we lie.
+    if (m.holed) { const f = this.battle.foes[0], l = worldToShip(f.pose, this.sim.x, 0, this.sim.z, this.v); for (let i = 0; i < finite(m.holed, 0, 10, 0); i++) f.hurts.strike(Math.sign(l.x) * RAIDER.beam, i * 1.1 - 2, 1); }
     // `foe` is the first raider, `foe2` the second.
     for (const [id, o] of [m.foe, m.foe2].entries()) if (o) {
       const f = o as Record<string, unknown>, foe = this.battle.foes[id];
@@ -696,6 +698,6 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
 
   private syncShip(): void {
     copyShip(this.state.ship, this.sim);
-    for (const f of this.battle.foes) if (f.is) copyShip(this.state.foes[f.id].ship, f);
+    for (const f of this.battle.foes) if (f.is) { const o = this.state.foes[f.id]; copyShip(o.ship, f); if (o.hull !== f.hurts.hull) o.hull = f.hurts.hull; }
   }
 }
