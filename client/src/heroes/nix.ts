@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BODIES, DEVIL, FLOW, FRAME, HERO, RAIDER, WORK, clamp, foeOf, hullHalfWidth, isUnder, onFoe, shipToWorld, worldY, type Vec3, type Work } from '@dreadmates/shared';
+import { hears, BODIES, DEVIL, FLOW, FRAME, HERO, RAIDER, WORK, clamp, foeOf, hullHalfWidth, isUnder, onFoe, shipToWorld, worldY, type Vec3, type Work } from '@dreadmates/shared';
 import { Builder } from '../scene/build.ts';
 import { submerge } from '../scene/water.ts';
 import type { HeroView, View } from './part.ts';
@@ -52,7 +52,7 @@ export class NixView implements HeroView {
     const up = diving && net.self.hook === 1;
     if (up && !this.spent) { this.own = v.clock + 1.5; this.burst(v, v.feet.x, v.feet.z); }
     this.spent = up;
-    if (diving && !up && net.self.frame === FRAME.WATER) v.hint = 'Spout!';
+    if (diving && !up && net.self.frame === FRAME.WATER && hears(net.self)) v.hint = 'Spout!';
     const f = net.voyage.flows;
     for (let i = 0; i < f.length; i++) {
       const o = f[i];
@@ -78,7 +78,7 @@ export class NixView implements HeroView {
   private burst(v: View, x: number, z: number): void {
     const y = v.sea.height(x, z), c = v.camera.position, far = Math.hypot(x - c.x, z - c.z), r = Math.random;
     for (let i = 0; i < 110; i++) { const g = r() * 6.283, s = r() * 2.4; v.spray.drop(x + Math.cos(g) * 0.5, y, z + Math.sin(g) * 0.5, Math.cos(g) * s, 5 + r() * 8, Math.sin(g) * s, 0.7 + r() * 0.7); }
-    for (let i = 0; i < 9; i++) v.fight.fx.puffAt(x + (r() - 0.5) * 1.6, y + 0.3 + r() * 1.2, z + (r() - 0.5) * 1.6, (r() - 0.5) * 2, 3 + r() * 4, (r() - 0.5) * 2, 0.5 + r() * 0.4, 0.7 + r() * 0.4, 0.05, 0.7);
+    for (let i = 0; i < 16; i++) v.fight.fx.puffAt(x + (r() - 0.5) * 1.2, y + r() * 0.8, z + (r() - 0.5) * 1.2, (r() - 0.5) * 2, 2 + i * 0.6, (r() - 0.5) * 2, 0.5 + r() * 0.4, 0.7 + r() * 0.3, 0.08, 0.85);
     v.wake.puck(x, z, 0, 0, 3.4, 1, 2.6);
     v.audio.play(far, 60, (n, a) => { a.hiss(0.9 * n, 500, 3200, 0.45); a.hiss(0.5 * n, 2400, 300, 0.9, 0.35); a.tone(0.7 * n, 60, 150, 0.35); });
   }
@@ -86,7 +86,8 @@ export class NixView implements HeroView {
   private column(v: View, x: number, z: number, dx: number, dz: number): void {
     const y = v.sea.height(x, z), r = Math.random;
     for (let n = Math.min(6, v.dt * 130 + r()); n >= 1; n--) { const g = r() * 6.283, s = r() * 0.7; v.spray.drop(x + Math.cos(g) * 0.55, y, z + Math.sin(g) * 0.55, dx * 1.6 + Math.cos(g) * s, 5.5 + r() * 3, dz * 1.6 + Math.sin(g) * s, 0.7 + r() * 0.4); }
-    if (r() < v.dt * 9) v.fight.fx.puffAt(x, y + 0.3 + r(), z, dx, 3 + r() * 1.5, dz, 0.45, 0.7, 0.05, 0.5);
+    // White all the way up, thin at the foot and spreading at the head.
+    if (r() < v.dt * 26) v.fight.fx.puffAt(x + (r() - 0.5) * 0.4, y + 0.1, z + (r() - 0.5) * 0.4, dx * 1.4, 6 + r() * 2, dz * 1.4, 0.4 + r() * 0.15, 0.55 + r() * 0.15, 0.1, 0.85);
     if (r() < v.dt * 9) v.wake.puck(x + (r() - 0.5), z + (r() - 0.5), 0, 0, 1.4 + r(), 0.9, 1.3);
     if (v.camera.position.y < 0.5 && r() < v.dt * 60) v.depths.bubble(x + (r() - 0.5) * 1.6, y - r() * 4, z + (r() - 0.5) * 1.6, 0.03 + r() * 0.06);
   }
