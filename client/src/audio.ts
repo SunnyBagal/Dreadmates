@@ -56,7 +56,7 @@ export class Audio {
   /** Loudness of one group, 0 to 1. Eased, so dragging a slider never crackles. */
   volume(g: Group, v: number): void { this.levels[g] = v; if (this.ctx) this.groups[g]!.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02); }
   /** Once a frame: keeps the band where the crew's shared clock says. With the slider at nought nothing is made at all. */
-  band(t: number, tune: number, tuneAt: number, danger: number): void { if (this.levels.music * this.levels.all > 0) this.music?.update(t, tune, tuneAt, danger); else this.music?.stop(); }
+  band(t: number, tune: number, tuneAt: number, take: number, danger: number): void { if (this.levels.music * this.levels.all > 0) this.music?.update(t, tune, tuneAt, take, danger); else this.music?.stop(); }
   /** Our ears go under, or come up. Everything turns dull at once. */
   sink(under: boolean): void { if (!this.ctx || under === this.under) return; this.under = under; this.water.frequency.setTargetAtTime(under ? 480 : 16000, this.ctx.currentTime, 0.06); }
   /** Whatever is played inside belongs to the voices group: cries, grunts and calls. `this.voiced(() => this.tone(...))` */

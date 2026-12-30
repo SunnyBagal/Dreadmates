@@ -10,7 +10,7 @@ export interface Hole { x: number; y: number; z: number; open: boolean; mend: nu
 interface Raider { is: number; ship?: ShipState; men: number; fencers?: ArrayLike<Fencer> }
 interface Voyage { t: number; storm: number; swell?: Swell; level: number; captain: number; ship: ShipState; foes: ArrayLike<Raider>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; fleet: number; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
 /** What the band plays. See `server/src/conductor.ts`. */
-interface Voyage { tune: number; tuneAt: number; danger: number }
+interface Voyage { tune: number; tuneAt: number; take: number; danger: number }
 /** What the abilities have set up in the world and laid on the crew, and the ultimates. See `moves.ts` in the shared rules. */
 interface Voyage { works: ArrayLike<Work>; boons: ArrayLike<number>; ults: ArrayLike<number>; calling: Calling }
 type Input = { data: PlayerInput; send(): number };
