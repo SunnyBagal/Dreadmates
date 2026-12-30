@@ -99,7 +99,7 @@ const sharks = new SharksView(env), diver = new Diver(), feetOf = (i: number): T
 scene.add(sharks.group);
 sharks.onFin = (x, z) => { wake.puck(x, z, 0, 0, 0.35, 0.55, 1.1); };
 const audio = new Audio(), controls = new Controls();
-const abilities = new Abilities(audio, spray, depths);
+const abilities = new Abilities(audio, spray, depths, env);
 scene.add(abilities.group);
 const gunView = new GunView(), foundering = new Foundering();
 /** Built once we know which ship this crew sails. */
@@ -111,7 +111,7 @@ function launch(d: ShipDef, slot: number): void {
   foeLamps = lanternsOf(RAIDER);
   fitOut(fight.hold);
   scene.add(...fight.foes.map((f) => f.ship.group), fight.fx.group, fight.sight.view.mesh);
-  fight.onAble = (type, m) => abilities.told(type, m, net!);
+  fight.onAble = (type, m) => abilities.told(type, m);
   weapons = new Weapons(camera, slot, d, pose, crew, fight, spray, wake, audio);
   scene.add(weapons.view.streaks, weapons.view.trails.mesh);
   weapons.steel.guards = guards; weapons.steel.sharks = sharks; audio.forge();
@@ -271,7 +271,7 @@ function frame(now: number): void {
   if (nowUnder !== under) { under = nowUnder; $('under').style.opacity = under ? '1' : '0'; }
   env.u.uUnder.value = under ? 1 : 0;
   // The band keeps the server's own time. What we see is held back a little, by more on a worse connection, and mates would hear one another late.
-  audio.band(net.timeline.clock(now / 1000), net.voyage.tune, net.voyage.tuneAt, net.voyage.danger);
+  audio.band(net.timeline.clock(now / 1000), net.voyage.tune, net.voyage.tuneAt, net.voyage.take, net.voyage.danger);
   audio.sink(under);
   const mine = memory[net.slot].feet, away = Math.hypot(mine.x - pose.x, mine.z - pose.z);
   env.u.uSeaY.value = under ? level : away > 30 ? sea.height(mine.x, mine.z) : sea.height(pose.x, pose.z);

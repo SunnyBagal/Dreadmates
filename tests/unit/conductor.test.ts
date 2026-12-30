@@ -5,7 +5,7 @@ import { TestRoom } from './room.ts';
 
 /** A voyage the conductor watches, and a note of every change he makes. */
 class Voyage {
-  readonly s: Stage = { t: whenHour(10), storm: 0, ship: { x: 0, z: 0, speed: 0, flood: 0, anchor: 1 }, foes: [{ is: 0, ship: { x: 0, z: 0, flood: 0 } }, { is: 0, ship: { x: 0, z: 0, flood: 0 } }], hull: 1, hp: [100, 100, 100, 100], guards: [], tune: 0, tuneAt: 0, danger: 0 };
+  readonly s: Stage = { t: whenHour(10), storm: 0, ship: { x: 0, z: 0, speed: 0, flood: 0, anchor: 1 }, foes: [{ is: 0, ship: { x: 0, z: 0, flood: 0 } }, { is: 0, ship: { x: 0, z: 0, flood: 0 } }], hull: 1, hp: [100, 100, 100, 100], guards: [], tune: 0, tuneAt: 0, take: 0, danger: 0 };
   readonly log: { said: number; tune: number; at: number }[] = [];
   private c = new Conductor();
   run(seconds: number, each: (s: Stage) => void = () => {}): this {
@@ -18,6 +18,13 @@ const sail = (v: Voyage) => { v.s.ship.anchor = 0; v.s.ship.speed = 7; return v;
 const raider = (v: Voyage, far: number) => { v.s.foes[0].is = 1; v.s.foes[0].ship.x = v.s.ship.x + far; v.s.foes[0].ship.z = v.s.ship.z; v.s.foes[0].ship.flood = 0; };
 
 describe('the conductor', () => {
+  it('takes the singings of a shanty in turn', () => {
+    // From early morning, and quickly, so that it stays day: by night they sing another.
+    const v = new Voyage(), takes: number[] = [], up = () => { sail(v); let was = 0; v.run(12, (s) => { if (s.tune === TUNE.DRUNKEN && was !== s.tune) takes.push(s.take); was = s.tune; }); };
+    v.s.t = whenHour(6.5);
+    for (let i = 0; i < 3; i++) { v.s.ship.anchor = 1; v.s.ship.speed = 0; v.run(110); up(); }
+    expect(takes).toEqual([0, 1, 2]);
+  });
   it('starts a shanty as the anchor comes up, and the sailing theme later', () => {
     const v = new Voyage().run(10);
     expect(v.tunes).toEqual([]);

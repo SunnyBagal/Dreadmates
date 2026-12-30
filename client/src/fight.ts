@@ -53,7 +53,7 @@ export class Fight {
   onSold: (m: { kind: number; gold: number }) => void = () => {};
   /** Somebody in the crew has bought something. */
   onBought: (m: { ware: number }) => void = () => {};
-  /** A hook or a patch has been thrown. */
+  /** Somebody's ability has done something. */
   onAble: (type: string, m: any) => void = () => {};
   private queue: { type: string; m: any }[] = [];
   /** Seconds since each of our guns fired. */
@@ -84,7 +84,7 @@ export class Fight {
     this.since = def.cannons.map(() => 99);
   }
 
-  receive(type: string, m: any): void { this.queue.push({ type, m }); }
+  receive(type: string, m: any): void { if (type === 'not-yet') this.onAble(type, m); else this.queue.push({ type, m }); }
   /**
    * While she turns, point a little ahead: by the time the server fires she will have swung on, and the ball must still go where the gun points on our screen.
    * `turn` is how fast she swings.
@@ -274,7 +274,7 @@ export class Fight {
       if (f) this.blaze(RAIDER, f.pose, T[S.fspeed + f.o], s.gun, f.ship.guns[s.gun], camera); else this.blaze(this.def, ours, T[S.speed], s.gun, mesh.guns[s.gun], camera);
       return;
     }
-    if (type === 'hook' || type === 'patch') { this.onAble(type, m); return; }
+    if (type === 'hook' || type === 'able' || type === 'ult' || type === 'pair') { this.onAble(type, m); return; }
     if (type === 'skip') {
       // Off the water and on: the old ball ends here, and goes on as a new one.
       this.fx.stop(m.id, 0); this.fx.shoot(m);

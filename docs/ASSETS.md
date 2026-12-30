@@ -21,7 +21,7 @@ Music is played by instruments made in code (`client/src/music`): no recordings 
 | Drunken Sailor | Traditional, public domain. Described aboard a whaler that sailed in 1839, and printed with its tune in Davis and Tozer, *Sailor Songs or "Chanties"*, third edition, 1891. Notes checked against https://thesession.org/tunes/15961 |
 | Blow the Man Down | Traditional, public domain. Quoted in the *Syracuse Daily Courier*, 25 July 1867, and included in Laura Alexandrine Smith, *The Music of the Waters*, 1888. Notes checked against two transcriptions on https://abcnotation.com |
 
-The dates are as Wikipedia gives them. The arrangements are ours, and for now the band plays them without voices.
+The dates are as Wikipedia gives them. The arrangements are ours. Drunken Sailor is sung by a model on our own computer: see `docs/SHANTIES.md` for it, its licence and the settings. The others are played by the band alone.
 
 Checked, not included:
 

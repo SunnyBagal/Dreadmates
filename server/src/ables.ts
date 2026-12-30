@@ -1,154 +1,121 @@
 import {
-  COOL, EYE, FRAME, HERO, HOOK, LOAD, SLAP, STATION, STREAM, aimAt, aimHook, aimPatch, hookFlight, noCatch, onFoe, onShip, ride, shipToWorld, worldToShip, worldY,
-  type Catch, type PlayerInput, type Pose, type Sea, type ShipDef, type Vec3,
+  BODIES, CHARGE, EYE, FRAME, HERO, PAIRS, TAP, WORKS, aimAt, sees, shipToWorld, spend, worldY,
+  type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
-import type { Battle, Sim } from './battle.ts';
-import { carry, type Hull } from './decks.ts';
-import type { Haul } from './haul.ts';
-import { FlowSchema, type HoleSchema, type LootSchema, type PlayerSchema, type VoyageState } from './schema.ts';
+import type { AbleWorld, Found, HeroPart, Kit } from './heroes/kit.ts';
+import { Nix } from './heroes/nix.ts';
+import { Rook } from './heroes/rook.ts';
+import { WorkSchema, type PlayerSchema } from './schema.ts';
+import { KIND, type Targets } from './targets.ts';
+import { Ultimates } from './ultimates.ts';
 
-export interface AbleWorld {
-  st: VoyageState; def: ShipDef; sim: Sim; pose: Pose; sea: Sea; battle: Battle; haul: Haul;
-  tell(type: string, m: unknown): void;
-  /** Close a hole for good. */
-  seal(hole: HoleSchema): void;
-  /** Haul a swimmer in on a line for so many seconds. */
-  line(p: PlayerSchema, seconds: number): void;
-  /** The ship this space belongs to, ours or hers. */
-  hull(frame: number): Hull | undefined;
-  /** Is she there, and not going down? */
-  afloat(h: Hull): boolean;
-}
+/** Seconds before the word for the same pair is shown again. */
+const AGAIN = 9;
+const BITS = 8;
+const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 
-/** The server's side of the four abilities: what a hook, a patch or a current really does. The room calls in for every fresh press, and once a step. */
+/** The server's side of the abilities: whose turn it is, what stands in the world by them, and what is laid on whom. What each does lies in `heroes`, one file to a hero. */
 export class Ables {
+  readonly parts: Readonly<Partial<Record<number, HeroPart>>>;
+  readonly ults: Ultimates;
+  readonly kit: Kit;
   private world: AbleWorld;
-  private eye: Vec3 = { x: 0, y: 0, z: 0 }; private dir: Vec3 = { x: 0, y: 0, z: 0 }; private w: Vec3 = { x: 0, y: 0, z: 0 };
-  private caught = noCatch();
-  private seen: Catch;
-  private patches: { hole: number; left: number }[] = [];
-  /** Things and people on their way in along a rope, and how long until the hook has them. */
-  private tows: { by: number; item: number; mate: number; left: number; loot?: LootSchema }[] = [];
-  /** Seconds each link of a current has left. */
-  private life = new Float32Array(STREAM.links);
-  private next = 0;
-  private trail = new Map<number, Vec3>();
+  /** Seconds each boon has left, by slot and bit. */
+  private boons = new Float32Array(BODIES * BITS);
+  private said = new Map<string, number>();
+  private feet = vec(); private eye = vec(); private dir = vec();
+  private found: Found = { list: undefined!, id: 0, at: vec(), far: 0 };
+  /** Whether X was down in each slot's last input. */
+  private held = new Uint8Array(BODIES);
 
-  constructor(world: AbleWorld) {
+  /** `refuse` tells one player why their ultimate did not go off. */
+  constructor(world: AbleWorld, refuse: (p: PlayerSchema, why: string) => void = () => {}) {
     this.world = world;
-    const { st, def, pose, sea } = world;
-    for (let i = 0; i < STREAM.links; i++) { const f = new FlowSchema(); f.on = f.x = f.y = f.z = f.dx = f.dy = f.dz = 0; st.flows.push(f); }
-    this.seen = { def, pose, foes: [], trim: 0, afloat: true, loot: st.loot, swimmers: { [Symbol.iterator]: () => st.players.values() as IterableIterator<PlayerSchema> }, level: (x, z) => sea.height(x, z) };
+    const { st } = world;
+    for (let i = 0; i < WORKS; i++) { const w = new WorkSchema(); w.kind = w.slot = w.frame = w.x = w.y = w.z = w.yaw = w.n = w.from = w.until = 0; st.works.push(w); }
+    for (let i = 0; i < BODIES; i++) st.boons.push(0);
+    this.ults = new Ultimates({ st, part: (h) => this.parts[h], tell: world.tell, who: this.who, where: this.where, refuse });
+    this.kit = {
+      ...world, put: this.put, clear: this.clear, work: this.work, boon: this.boon, has: (s, bit) => (st.boons[s] & bit) !== 0, who: this.who, where: this.where, sight: this.sight,
+      aim: this.aim, near: this.near, pair: this.pair, charge: (s, n) => this.ults.charge(s, n), end: (s) => this.ults.end(s),
+    };
+    this.parts = { [HERO.ROOK]: new Rook(this.kit), [HERO.NIX]: new Nix(this.kit) };
   }
 
-  /** Someone pressed the key, and it was ready. The shared step has already done its part. */
-  press(p: PlayerSchema, i: PlayerInput): void {
-    if (p.hero === HERO.ROOK) this.grapple(p, i);
-    else if (p.hero === HERO.TULLY) this.patch(p, i);
-  }
-
-  private grapple(p: PlayerSchema, i: PlayerInput): void {
-    const { st, sim } = this.world, { eye, dir, seen, caught } = this;
-    this.where(p, eye);
-    eye.y += EYE;
-    aimAt(i.aimYaw ?? 0, i.aimPitch ?? 0, dir);
-    seen.trim = sim.trim; seen.afloat = sim.flood < 1; this.world.battle.foes.forEach((f, i) => { const o = (seen.foes[i] ??= { trim: 0 }); o.pose = f.boardable ? f.pose : undefined; o.trim = f.trim; });
-    const got = aimHook(seen, p, eye, dir, caught), flight = hookFlight(caught.far);
-    this.world.tell('hook', got
-      ? { t: st.t, slot: p.slot, n: flight, frame: caught.frame, x: caught.x, y: caught.y - (caught.hook === HOOK.HAUL ? 0.3 : 0), z: caught.z, item: caught.item, mate: caught.mate, hook: caught.hook }
-      : { t: st.t, slot: p.slot, n: 18, frame: -1, x: eye.x + dir.x * 19, y: eye.y + dir.y * 19, z: eye.z + dir.z * 19, item: -1, mate: -1, hook: 0 });
-    if (!got) return;
-    p.cool = COOL.grapple;
-    if (!caught.hook) { this.tows.push({ by: p.slot, item: caught.item, mate: caught.mate, left: flight / 60, loot: st.loot[caught.item] }); return; }
-    // The step takes them there when the flight is over. Someone going to another space belongs to it from now on, so their own screen knows in time.
-    p.knack = flight; p.hook = caught.hook;
-    if (p.frame !== caught.frame) this.over(p, caught.frame);
-    p.ax = caught.x; p.ay = caught.y; p.az = caught.z;
-  }
-  /** They fell or stepped into another space while the hook was in the air: it has nothing to pull on. */
-  moved(p: PlayerSchema): void { if (p.hero === HERO.ROOK && p.hook && p.hook !== HOOK.FLUNG) { p.hook = HOOK.NONE; p.knack = 0; } }
-  /** Someone's feet, in the world. */
-  private where(p: PlayerSchema, out: Vec3): void {
-    const on = this.world.hull(p.frame);
-    if (on) { shipToWorld(on.pose, p.x, p.y, p.z, out); return; }
-    out.x = p.x; out.z = p.z; out.y = p.frame === FRAME.WATER ? worldY(p.y, this.world.sea.height(p.x, p.z)) : p.y;
-  }
-  /** Into another space, on the rope already, and still where they were in the world, with the way they had. */
-  private over(p: PlayerSchema, frame: number): void {
-    const w = this.w, to = this.world.hull(frame);
-    this.where(p, w);
-    carry(p, this.world.hull(p.frame), to);
-    if (to) worldToShip(to.pose, w.x, w.y, w.z, w);
-    p.frame = frame; p.x = w.x; p.y = w.y; p.z = w.z; p.vy = 0;
-    p.station = STATION.ROPE; p.grounded = false;
-  }
-
-  private patch(p: PlayerSchema, i: PlayerInput): void {
-    const { st, pose, sea } = this.world, w = this.w;
-    if (p.frame === FRAME.LAND || onFoe(p.frame)) return;
-    if (onShip(p.frame)) { w.x = p.x; w.y = p.y; w.z = p.z; } else worldToShip(pose, p.x, worldY(p.y, sea.height(p.x, p.z)), p.z, w);
-    const hole = aimPatch(st.holes, w, onShip(p.frame) ? i.yaw : i.yaw - pose.heading, (h) => this.patches.some((a) => a.hole === h));
-    if (hole < 0) return;
-    p.cool = COOL.patch;
-    this.patches.push({ hole, left: SLAP.flight });
-    const h = st.holes[hole];
-    this.world.tell('patch', { t: st.t, slot: p.slot, hole, x: h.x, y: h.y, z: h.z });
-  }
+  /** Someone pressed the key, and `mayAble` said it was ready before their step. The shared step has already done its part. */
+  press(p: PlayerSchema, i: PlayerInput): void { p.beat = Math.max(p.beat, TAP); if (this.parts[p.hero]?.press?.(p, i)) spend(p); }
+  /** The same key, with nothing left to spend. */
+  again(p: PlayerSchema, i: PlayerInput): void { if (this.parts[p.hero]?.again?.(p, i)) p.beat = Math.max(p.beat, TAP); }
+  /** Whether X is down, with each input. */
+  hear(p: PlayerSchema, i: PlayerInput, down: boolean): void { if (down && !this.held[p.slot]) this.ults.press(p, i); this.held[p.slot] = +down; }
+  /** They fell or stepped into another space, or were put somewhere. */
+  moved(p: PlayerSchema): void { this.parts[p.hero]?.moved?.(p); }
+  /** Somebody new in this place, or another hero. */
+  fresh(slot: number): void { this.ults.fresh(slot); this.held[slot] = 0; for (let b = 0; b < BITS; b++) this.boon(slot, 1 << b, 0); }
 
   /** Once a step, after everybody has moved. */
   step(dt: number): void {
     const { st } = this.world;
-    for (let k = this.patches.length - 1; k >= 0; k--) {
-      const a = this.patches[k];
-      if ((a.left -= dt) > 0) continue;
-      this.patches.splice(k, 1);
-      const h = st.holes[a.hole];
-      if (h.open) this.world.seal(h);
-    }
-    for (let k = this.tows.length - 1; k >= 0; k--) if (!this.tow(this.tows[k], dt)) this.tows.splice(k, 1);
-    this.current(dt);
-  }
-  private who(slot: number): PlayerSchema | undefined { for (const p of this.world.st.players.values()) if (p.slot === slot) return p; return undefined; }
-
-  /** Bring something in. False when there is no more to be done. */
-  private tow(a: (typeof this.tows)[number], dt: number): boolean {
-    if ((a.left -= dt) > 0) return true;
-    const { st, haul } = this.world, p = this.who(a.by);
-    if (!p || p.station === STATION.DOWN || a.left < -5) return false;
-    if (a.mate >= 0) { const o = this.who(a.mate); if (o) this.world.line(o, 5); return false; }
-    const l = a.loot!;
-    if (!l.kind || l.by || l.deep || l.frame !== FRAME.WATER) return false;
-    const w = this.w;
-    this.where(p, w);
-    const dx = w.x - l.x, dz = w.z - l.z, far = Math.hypot(dx, dz) || 1e-6, by = 14 * dt;
-    // With their hands full it is left floating beside them.
-    if (far < (p.load ? 3.2 : 1.6)) { if (!p.load || p.load === LOAD.BUCKET) { p.load = 0; haul.take(p, a.item); } return false; }
-    l.x += (dx / far) * by; l.z += (dz / far) * by;
-    st.loot[a.item].yaw += dt;
-    return true;
+    this.ults.step(dt);
+    for (const k in this.parts) this.parts[k]!.step?.(dt);
+    for (const w of st.works) if (w.kind && st.t >= w.until) w.kind = 0;
+    for (let k = 0; k < this.boons.length; k++) if (this.boons[k] > 0 && (this.boons[k] -= dt) <= 0) this.boon(Math.floor(k / BITS), 1 << k % BITS, 0);
   }
 
-  /** The water Nix leaves behind, and what it carries off. */
-  private current(dt: number): void {
-    const { st } = this.world, f = st.flows;
-    let any = false;
-    for (let i = 0; i < f.length; i++) if (f[i].on) { if ((this.life[i] -= dt) <= 0) f[i].on = 0; else any = true; }
-    for (const p of st.players.values()) {
-      if (p.hero !== HERO.NIX) continue;
-      if (!(p.knack > 0) || p.frame !== FRAME.WATER) { this.trail.delete(p.slot); continue; }
-      const last = this.trail.get(p.slot);
-      if (!last) { this.trail.set(p.slot, { x: p.x, y: p.y, z: p.z }); continue; }
-      const dx = p.x - last.x, dy = p.y - last.y, dz = p.z - last.z, far = Math.hypot(dx, dy, dz);
-      if (far < STREAM.link) continue;
-      const n = this.next++ % f.length, a = f[n];
-      a.x = last.x; a.y = last.y; a.z = last.z; a.dx = dx / far; a.dy = dy / far; a.dz = dz / far; a.on = 1; this.life[n] = STREAM.lasts;
-      last.x = p.x; last.y = p.y; last.z = p.z;
-    }
-    if (!any) return;
-    for (const p of st.players.values()) ride(f, p, dt);
-    for (const a of st.loot) {
-      if (!a.kind || a.by || a.deep || a.frame !== FRAME.WATER) continue;
-      for (let i = 0; i < f.length; i++) { const o = f[i]; if (o.on && o.y > -3.5 && (o.x - a.x) ** 2 + (o.z - a.z) ** 2 < STREAM.wide * STREAM.wide) { a.x += o.dx * STREAM.flow * 0.8 * dt; a.z += o.dz * STREAM.flow * 0.8 * dt; break; } }
-    }
+  private put: Kit['put'] = ({ kind, slot, frame, x, y, z, seconds, yaw = 0, n = 0 }) => {
+    const { st } = this.world, w = st.works.find((o) => !o.kind);
+    if (!w) return undefined;
+    w.slot = slot; w.frame = frame; w.x = x; w.y = y; w.z = z; w.yaw = yaw; w.n = n; w.from = st.t; w.until = st.t + seconds; w.kind = kind;
+    return w;
+  };
+  private clear = (w: WorkSchema): void => { w.kind = 0; };
+  private work: Kit['work'] = (kind, slot) => this.world.st.works.find((w) => w.kind === kind && (slot === undefined || w.slot === slot));
+  private boon = (slot: number, bit: number, seconds: number): void => {
+    const b = this.world.st.boons, now = seconds > 0 ? b[slot] | bit : b[slot] & ~bit;
+    this.boons[slot * BITS + 31 - Math.clz32(bit)] = Math.max(0, seconds);
+    if (b[slot] !== now) b[slot] = now;
+  };
+  private who = (slot: number): PlayerSchema | undefined => { for (const p of this.world.st.players.values()) if (p.slot === slot) return p; return undefined; };
+  private where = (p: PlayerSchema, out: Vec3): Vec3 => {
+    const on = this.world.hull(p.frame);
+    if (on) return shipToWorld(on.pose, p.x, p.y, p.z, out);
+    out.x = p.x; out.z = p.z; out.y = p.frame === FRAME.WATER ? worldY(p.y, this.world.sea.height(p.x, p.z)) : p.y;
+    return out;
+  };
+  private sight: Kit['sight'] = (p, i, eye, dir) => { this.where(p, eye); eye.y += EYE; aimAt(i.aimYaw ?? 0, i.aimPitch ?? 0, dir); };
+
+  private aim: Kit['aim'] = (p, i, cone, far, kinds = KIND.foes) => {
+    const { eye, dir } = this;
+    let best = 1, got: Found | undefined;
+    this.sight(p, i, eye, dir);
+    for (const list of this.world.targets) if ((list.kind ?? 0) & kinds) list.each?.((id, at, radius) => {
+      const dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z, d = Math.hypot(dx, dy, dz) || 1e-6;
+      if (d > far + radius) return;
+      // Something big is under the crosshair long before its middle is.
+      const off = Math.max(0, Math.acos(Math.max(-1, Math.min(1, (dx * dir.x + dy * dir.y + dz * dir.z) / d))) - Math.atan2(radius, d)) / cone + (d / far) * 0.2;
+      if (off < best && sees(eye, at.x, at.y, at.z)) { best = off; got = { list, id, at: { ...at }, far: d }; }
+    });
+    return got;
+  };
+  private near: Kit['near'] = (at, r, fn, kinds = KIND.foes) => {
+    for (const list of this.world.targets) if ((list.kind ?? 0) & kinds) this.reach(list, at, r, fn);
+  };
+  private reach(list: Targets, at: Vec3, r: number, fn: (f: Found) => void): void {
+    const f = this.found;
+    list.each?.((id, o, radius) => {
+      const d = Math.max(0, Math.hypot(o.x - at.x, o.y - at.y, o.z - at.z) - radius);
+      if (d > r) return;
+      f.list = list; f.id = id; f.far = d; f.at.x = o.x; f.at.y = o.y; f.at.z = o.z;
+      fn(f);
+    });
   }
+
+  private pair: Kit['pair'] = (id, a, b, at) => {
+    const { st } = this.world, last = this.said.get(id) ?? -99;
+    if (a === b || st.t - last < AGAIN || !PAIRS.some((o) => o.id === id)) return;
+    this.said.set(id, st.t);
+    this.ults.charge(a, CHARGE.pair); this.ults.charge(b, CHARGE.pair);
+    const p = this.who(a), o = at ?? (p ? this.where(p, this.feet) : this.feet);
+    this.world.tell('pair', { t: st.t, id, a, b, x: o.x, y: o.y, z: o.z });
+  };
 }

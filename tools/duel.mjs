@@ -13,9 +13,9 @@ async function run(ship, storm, side) {
     const lead = () => {
       // Where she will be when a ball gets there, as seen from our own deck. The page knows nothing of this: it is the gunner's own judgement.
       const T = d.net().timeline.now, a = f.sight.aim, vx = Math.sin(T[15]) * T[16] - Math.sin(T[4]) * T[5], vz = Math.cos(T[15]) * T[16] - Math.cos(T[4]) * T[5];
-      let x = f.pose.x - a.x, z = f.pose.z - a.z;
-      for (let i = 0; i < 3; i++) { const t = f.sight.lag + Math.hypot(x, z) / 75; x = f.pose.x + vx * t - a.x; z = f.pose.z + vz * t - a.z; }
-      const far = Math.hypot(x, z), g = 20, v2 = 75 * 75, rise = f.pose.y + 1.1 - a.y;
+      let x = f.foes[0].pose.x - a.x, z = f.foes[0].pose.z - a.z;
+      for (let i = 0; i < 3; i++) { const t = f.sight.lag + Math.hypot(x, z) / 75; x = f.foes[0].pose.x + vx * t - a.x; z = f.foes[0].pose.z + vz * t - a.z; }
+      const far = Math.hypot(x, z), g = 20, v2 = 75 * 75, rise = f.foes[0].pose.y + 1.1 - a.y;
       return { yaw: Math.atan2(x, z), far, pitch: Math.atan((v2 - Math.sqrt(v2 * v2 - g * (g * far * far + 2 * rise * v2))) / (g * far)) };
     };
     d.board();
