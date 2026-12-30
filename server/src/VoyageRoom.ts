@@ -3,6 +3,7 @@ import {
   DT, hopAshore, rng,  AWAY, ORDER, BAIL, BO, BODIES, BTN, HULL, canPlank, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LOAD, LOOT, MEN, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, FOR_SALE, maySail, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
   CHARGE, FOE_MEN, HOTSHOT, HANDS, PISTOL, RIFLE, RAIDER, foeFrame, foeOf, SPY, bursting, freshAble, freshArms, hears, leftBehind, mayAble, onDeck, onFoe, onShip, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
+  MARK, RAIDER_SIZE, hides, sightNow,
 } from '@dreadmates/shared';
 import { Ables } from './ables.ts';
 import { Arsenal } from './arsenal.ts';
@@ -38,6 +39,8 @@ const finite = (v: unknown, lo: number, hi: number, or: number): number =>
 const HEAD = 1.5;
 /** Seconds before raiders find a ship that has left harbour with a chest aboard. */
 const GREED = 9;
+/** How far to one side of a raider T still means her, in radians. */
+const NEARLY = 0.25;
 
 export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }> {
   maxClients = MAX_CREW;
@@ -241,11 +244,27 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private order(p: PlayerSchema, yaw: number): void {
     const raid = this.battle.foes.some((f) => f.sailing), deck = this.hullOf(p.frame), w = deck ? shipToWorld(deck.pose, p.x, p.y, p.z, this.w) : p;
     const isle = p.frame === FRAME.LAND ? islandAt(p.x, p.z) : islandInSight(w.x, w.z, yaw);
+    // Nearly at a raider is meant for her. Taken for a course it would send him past her, and off.
+    const e = p.frame === FRAME.LAND ? undefined : this.nearly(w, yaw, isle ? NEARLY / 2 : NEARLY);
+    if (e) return this.brains.mark(e.id);
     if (!isle) { this.brains.sailed('sail'); return this.bo.sail(yaw, raid); }
     // Already there.
     if (this.sim.anchor > 0.6 && berthNear(this.ship, this.sim, 4) === isle) return this.brains.sailed('here');
     this.brains.sailed('sail');
     this.bo.go(isle, raid);
+  }
+
+  /** The raider in plain sight nearest to the way somebody looks, if she is within `slack` of it. */
+  private nearly(from: { x: number; z: number }, yaw: number, slack: number): Foe | undefined {
+    const st = this.state, sight = sightNow(st.t, st.storm) + RAIDER_SIZE, eye = { x: from.x, y: this.ship.deck + 2, z: from.z };
+    let best: Foe | undefined;
+    for (const f of this.battle.foes) {
+      if (!f.sailing) continue;
+      const dx = f.x - from.x, dz = f.z - from.z, far = Math.hypot(dx, dz), off = Math.abs(wrapAngle(Math.atan2(dx, dz) - yaw));
+      if (off >= slack || far > sight || far < 1 || hides(eye, { x: dx / far, y: (f.pose.y + RAIDER.deck + 7 - eye.y) / far, z: dz / far }, far - MARK.half - 5)) continue;
+      slack = off; best = f;
+    }
+    return best;
   }
 
   /** Only wired up when the server runs with DM_TEST=1: jumps straight to a situation worth testing. */
@@ -622,6 +641,9 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       // With nobody at the wheel she runs on by herself, or is hauled in beside a pier.
       // A mate who leaves it in a fight lashes the wheel first, so she keeps her way and her course while the sea ahead is clear.
       if (!(this.brains.free && this.brains.foe && this.bo.duelling && s.anchor < 0.02 && this.brains.clearAhead(7))) s.pace = 0;
+      // Below for a moment, and she we are after lies behind us: he takes the way off her first, or she sails on the wrong way.
+      const { prey } = this.brains;
+      if (this.brains.chasing && s.speed > 0.5 && Math.abs(wrapAngle(Math.atan2(prey!.x - s.x, prey!.z - s.z) - s.heading)) > 1.2) s.pace = -1;
       s.wheel = approach(s.wheel, 0, dt);
       if (this.bo.told === 'go' && this.bo.docking(this.ship, s, dt, false)) this.state.mate = MATE.MOORING;
     }
