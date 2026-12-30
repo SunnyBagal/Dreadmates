@@ -1,7 +1,8 @@
-import { GUN, STATION, clamp, floorAt, hullHalfWidth, liftFor, shipToWorld, solidTop, stationById, wrapAngle, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import { GUN, STATION, clamp, floorAt, hullHalfWidth, layFor, liftFor, shipToWorld, solidTop, stationById, wrapAngle, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
 import type { Battle, Sim } from './battle.ts';
 
-export interface Lay { traverse: number; lift: number; range: number }
+/** `lift` tips the barrel itself. `lay` is what to ask of a gunner, who holds the range as she heaves: give it to `Battle.fire`. */
+export interface Lay { traverse: number; lift: number; range: number; lay: number }
 /**
  * How to lay a cannon to hit something `rise` metres above the sea at x, z that moves at vx, vz.
  * The ball keeps our own way, so only the difference between the two ships has to be led.
@@ -14,6 +15,8 @@ export function solve(d: ShipDef, pose: Pose, gun: number, speed: number, x: num
   out.range = Math.hypot(dx, dz);
   out.traverse = wrapAngle(Math.atan2(dx, dz) - pose.heading - c.side * Math.PI / 2);
   out.lift = liftFor(out.range, rise - p.y);
+  // On the sea a little past her, so it takes her in the side.
+  out.lay = layFor(d, out.range + 3);
   return out;
 }
 const port: Vec3 = { x: 0, y: 0, z: 0 };
@@ -36,7 +39,7 @@ export class Mate implements Vec3 {
   private d: ShipDef;
   private wait = 0;
   private shakeX = 0; private shakeY = 0;
-  private lay: Lay = { traverse: 0, lift: 0, range: 0 };
+  private lay: Lay = { traverse: 0, lift: 0, range: 0, lay: 0 };
   private random: () => number;
 
   constructor(d: ShipDef, random: () => number = Math.random) { this.d = d; this.random = random; this.reset(); }
@@ -76,7 +79,7 @@ export class Mate implements Vec3 {
     const l = solve(this.d, pose, this.gun, ours.speed, foePose.x, foePose.z, foePose.y + 1.1, Math.sin(foe.heading) * foe.speed, Math.cos(foe.heading) * foe.speed, this.lay);
     const bears = Math.abs(l.traverse) < GUN.traverse && l.range < BO.fire;
     this.ctl += (clamp(l.traverse + this.shakeX, -GUN.traverse, GUN.traverse) - this.ctl) * (1 - Math.exp(-dt * 9));
-    this.ctl2 += (clamp(l.lift + this.shakeY, GUN.low, GUN.high) - this.ctl2) * (1 - Math.exp(-dt * 9));
+    this.ctl2 += (clamp(l.lay + this.shakeY, GUN.low, GUN.high) - this.ctl2) * (1 - Math.exp(-dt * 9));
     this.wait -= dt;
     if (!bears || this.wait > 0 || !battle.fire(this.gun, this.ctl, this.ctl2, pose, ours)) return;
     this.wait = BO.reload * (0.85 + this.random() * 0.3);

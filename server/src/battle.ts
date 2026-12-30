@@ -1,5 +1,5 @@
 import {
-  GUN, HAVEN, HOLES, ISLANDS, RAIDER, ROCKS, WORLD_RADIUS, ballAt, clamp, holeFor, inRock, launch, reloadOf, shipPose, shipsApart, stepFlood, stepShip, sweepShip,
+  CREST, GUN, HAVEN, HOLES, ISLANDS, RAIDER, ROCKS, WORLD_RADIUS, ballAt, clamp, holdRange, holeFor, inRock, launch, reloadOf, shipPose, shipsApart, stepFlood, stepShip, sweepShip,
   type Pose, type Sea, type ShipDef, type ShipState, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import { solve, type Lay } from './mate.ts';
@@ -23,6 +23,9 @@ const BALL = { harm: 100, radius: 0.3 } as const;
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const pose0 = (): Pose => ({ x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 });
 
+/** A ball in the air, how long it has been there, and the age at which it should reach its mark. 0 if nobody held a range. */
+type Flying = Shot & { age: number; due: number };
+
 /** Shots, holes, flooding and the enemy ship. The room owns the crew and their ship, and calls in here once a step. */
 export class Battle {
   readonly foe: Sim = freshShip();
@@ -35,7 +38,8 @@ export class Battle {
   haven = false;
   /** What else our balls can strike, besides ships. The room fills it. */
   targets: Targets[] = [];
-  private shots: (Shot & { age: number })[] = [];
+  private shots: Flying[] = [];
+  private laid = { lift: 0, due: 0 };
   private ids = 0;
   private foeHoles = 0;
   private foeGuns = [0, 0, 0, 0];
@@ -45,7 +49,7 @@ export class Battle {
   private volleys = 0;
   private loaded: number[];
   private p = vec(); private q = vec(); private l = vec(); private o = vec();
-  private aim: Lay = { traverse: 0, lift: 0, range: 0 };
+  private aim: Lay = { traverse: 0, lift: 0, range: 0, lay: 0 };
   private st: VoyageState;
   private def: ShipDef;
   private send: (type: string, m: unknown) => void;
@@ -65,14 +69,17 @@ export class Battle {
   fire(gun: number, traverse: number, lay: number, pose: Pose, ship: Sim): boolean {
     if (this.loaded[gun] > EARLY || ship.flood >= 1) return false;
     this.loaded[gun] += reloadOf(this.def.cannons[gun]);
-    this.shoot(0, this.def, pose, gun, traverse, lay, ship.speed);
+    const s = this.shot(0, gun);
+    // A voyage that has not begun has no clock and no weather yet.
+    holdRange(this.def, pose, gun, traverse, lay, ship.speed, this.st.t ?? 0, this.st.storm ?? 0, s, this.laid);
+    s.due = this.laid.due;
+    this.away(s);
     return true;
   }
-  private shoot(ship: number, d: ShipDef, pose: Pose, gun: number, traverse: number, lay: number, speed: number): void {
-    const s = { id: ++this.ids, ship, gun, t: this.st.t, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0 };
-    launch(d, pose, gun, traverse, lay, speed, s);
+  private shot(ship: number, gun: number): Flying { return { id: ++this.ids, ship, gun, t: this.st.t, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, due: 0 }; }
+  private away(s: Flying): void {
     this.shots.push(s);
-    const { age: _, ...m } = s;
+    const { age: _, due: __, ...m } = s;
     this.send('fire', m);
   }
 
@@ -166,8 +173,21 @@ export class Battle {
     if (Math.abs(a.traverse) > RAID.traverse || a.range > RAID.reach) return false;
     const wild = 1 + 1.4 * Math.exp(-this.volleys++ / 5);
     const shake = () => (this.random() + this.random() + this.random() - 1.5) * wild;
-    this.shoot(1, RAIDER, this.foePose, gun, a.traverse + shake() * RAID.side, clamp(a.lift + shake() * RAID.up, GUN.low, GUN.high), f.speed);
+    const s = this.shot(1, gun);
+    launch(RAIDER, this.foePose, gun, a.traverse + shake() * RAID.side, clamp(a.lift + shake() * RAID.up, GUN.low, GUN.high), f.speed, s);
+    this.away(s);
     return true;
+  }
+
+  /** Has the sea stopped this ball? The age at which it went in, or -1. Short of its mark, the top of a wave does not stop it. */
+  private sunk(s: Flying, p: Vec3, sea: Sea, from: number, to: number): number {
+    // At its mark it meets the sea, even if it comes out of the back of a wave there and would only graze it.
+    if (from < s.due && to >= s.due) { const q = ballAt(s, s.due, this.o); if (q.y < sea.height(q.x, q.z) + 0.3) return s.due; }
+    const deep = sea.height(p.x, p.z) - p.y;
+    if (deep <= 0 || (to < s.due && deep < CREST)) return -1;
+    let lo = from, hi = to;
+    for (let i = 0; i < 5; i++) { const mid = (lo + hi) / 2, q = ballAt(s, mid, this.o); if (q.y < sea.height(q.x, q.z)) hi = mid; else lo = mid; }
+    return hi;
   }
 
   private fly(ours: Sim, pose: Pose, sea: Sea, dt: number): void {
@@ -181,7 +201,7 @@ export class Battle {
         for (const g of this.targets) { const h = g.sweep(this.o, p, BALL.radius); if (h) { k = 'flesh'; g.strike(h.id, BALL.harm, s.vx * 0.05, s.vz * 0.05, -1); break; } }
       }
       if (!k && inRock(p)) k = 'rock';
-      if (!k && p.y < sea.height(p.x, p.z)) k = 'sea';
+      if (!k) { const w = this.sunk(s, p, sea, from, to); if (w >= 0) { k = 'sea'; t = w; ballAt(s, w, p); } }
       if (!k && to < 9) continue;
       this.shots.splice(i, 1);
       this.send('hit', { id: s.id, t: s.t + t, k: k || 'sea', ship, x: at.x, y: at.y, z: at.z });
