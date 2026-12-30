@@ -37,13 +37,15 @@ export class Duel {
   get held(): number | undefined { return this.course; }
   reset(): void { this.course = undefined; this.since = 0; this.berth = 0; this.doing = HELM.CLOSING; }
 
+  /** Is she in no state to fight anybody? Then he runs. */
+  worn(s: Sim, war: War): boolean { return war.hull < 0.18 || s.flood > (this.doing === HELM.RUNNING ? 0.5 : 0.82) || (war.holes >= 4 && s.flood > 0.5); }
   /** Gives the course and the pace. */
   step(d: ShipDef, s: Sim, f: Sim, war: War, dt: number, out: { want: number; pace: number }): number {
     const dx = f.x - s.x, dz = f.z - s.z, far = Math.hypot(dx, dz), to = Math.atan2(dx, dz), off = wrapAngle(to - s.heading), top = d.handling.top;
     this.since += dt;
     const was = this.doing, sticky = this.since < KEEP;
     // First, are we fit to fight at all?
-    const worn = war.hull < 0.18 || s.flood > (was === HELM.RUNNING ? 0.5 : 0.82) || (war.holes >= 4 && s.flood > 0.5);
+    const worn = this.worn(s, war);
     const wet = s.flood > (was === HELM.EASING ? 0.22 : 0.45) && war.holes > 0;
     if (war.board && war.aboard) this.turn(HELM.BOARDING);
     else if (worn) this.turn(HELM.RUNNING);

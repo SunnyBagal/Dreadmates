@@ -227,3 +227,7 @@
 **An ultimate that is aimed follows the eyes for as long as it runs.** `Ables.hear` passes every input on to the hero.
 
 **What felled you is kept for a second,** because the word of it can arrive before the fall is seen.
+
+**T on a raider means after her as well as fire at her.** Bo gives chase as far as she can be seen, until a newer order. A ship in no state to fight is mended first.
+
+**Within a minute of the berth he was sent to, Bo passes loose cargo by,** but not a treasure chest.
