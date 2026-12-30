@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { HERO, HEROES, KNOTS, NAME_LONG, SHIPS, cleanName, heroOf } from '@dreadmates/shared';
+import { HERO, HEROES, KNOTS, NAME_LONG, SHIPS, WARE, WARES, cleanName, heroOf } from '@dreadmates/shared';
 import { port, type Icon } from './look.ts';
 import type { Net } from './net.ts';
 import type { Env } from './scene/env.ts';
@@ -163,7 +163,7 @@ export class Chooser {
       const c = this.hulls[i], here = v.level === d.level, locked = d.level > 1 && v.brig === false;
       c.box.classList.toggle('mine', here); c.box.classList.toggle('locked', locked);
       c.take.disabled = here || locked || !lead || !moored;
-      c.note.textContent = here ? 'Your ship' : locked ? 'Buy her from the trader on Penny Cay' : !lead ? 'The captain picks the ship' : !moored ? 'Change ships when tied up at a pier' : '';
+      c.note.textContent = here ? 'Your ship' : locked ? `Buy her from the trader on Penny Cay for ${WARES[WARE.BRIG].gold} gold` : !lead ? 'The captain picks the ship' : !moored ? 'Change ships when tied up at a pier' : '';
     });
     let mates = 0, friends = 0;
     // Bo comes with the ship, and is counted as neither.

@@ -78,6 +78,17 @@ export class Timbers {
     if (st.repair > 0) st.repair = Math.max(0, st.repair - dt * EBB);
   }
 
+  /** The crew has changed ships, and `was` is the hold of the one they left. Her hurts are theirs to mend still: each goes to the same place in the new one's side. */
+  carry(was: ShipDef['hold']): void {
+    const now = this.def.hold;
+    for (const h of this.st.holes) {
+      if (h.x === 0) continue;
+      holeFor(this.def, h.x, now.z0 + ((h.z - was.z0) / (was.z1 - was.z0)) * (now.z1 - now.z0), (h.y - was.floor - 0.45) / 0.45, this.l);
+      h.x = this.l.x; h.y = this.l.y; h.z = this.l.z;
+    }
+    this.st.repair = 0;
+  }
+
   /** As sound as the day she was launched. */
   renew(): void {
     for (const h of this.st.holes) { h.open = false; h.mend = h.x = h.y = h.z = h.size = 0; }

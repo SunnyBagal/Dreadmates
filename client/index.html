@@ -53,6 +53,7 @@
         <g id="card"><path class="main" d="M0 0L-21.81 -52.66A57 57 0 0 1 21.81 -52.66Z"/><path class="mid" d="M0 0L21.81 -52.66A57 57 0 0 1 52.66 -21.81Z"/><path class="main" d="M0 0L52.66 -21.81A57 57 0 0 1 52.66 21.81Z"/><path class="mid" d="M0 0L52.66 21.81A57 57 0 0 1 21.81 52.66Z"/><path class="main" d="M0 0L21.81 52.66A57 57 0 0 1 -21.81 52.66Z"/><path class="mid" d="M0 0L-21.81 52.66A57 57 0 0 1 -52.66 21.81Z"/><path class="main" d="M0 0L-52.66 21.81A57 57 0 0 1 -52.66 -21.81Z"/><path class="mid" d="M0 0L-52.66 -21.81A57 57 0 0 1 -21.81 -52.66Z"/><circle class="band" r="25"/><g class="star"><path d="M0 0L-3.44 -8.31L0.00 -27.00L3.44 -8.31Z"/><path d="M0 0L3.44 -8.31L14.85 -14.85L8.31 -3.44Z"/><path d="M0 0L8.31 -3.44L27.00 -0.00L8.31 3.44Z"/><path d="M0 0L8.31 3.44L14.85 14.85L3.44 8.31Z"/><path d="M0 0L3.44 8.31L0.00 27.00L-3.44 8.31Z"/><path d="M0 0L-3.44 8.31L-14.85 14.85L-8.31 3.44Z"/><path d="M0 0L-8.31 3.44L-27.00 0.00L-8.31 -3.44Z"/><path d="M0 0L-8.31 -3.44L-14.85 -14.85L-3.44 -8.31Z"/></g><path class="lines" d="M5.36 -12.93L21.81 -52.66M12.93 -5.36L52.66 -21.81M12.93 5.36L52.66 21.81M5.36 12.93L21.81 52.66M-5.36 12.93L-21.81 52.66M-12.93 5.36L-52.66 21.81M-12.93 -5.36L-52.66 -21.81M-5.36 -12.93L-21.81 -52.66"/><text class="main" transform="rotate(0)" y="-37">N</text><text class="mid" transform="rotate(45)" y="-39">NE</text><text class="main" transform="rotate(90)" y="-37">E</text><text class="mid" transform="rotate(135)" y="-39">SE</text><text class="main" transform="rotate(180)" y="-37">S</text><text class="mid" transform="rotate(225)" y="-39">SW</text><text class="main" transform="rotate(270)" y="-37">W</text><text class="mid" transform="rotate(315)" y="-39">NW</text></g>
         <circle class="shade" r="56"/>
         <g id="wind"><path d="M0-86 5-73 0-76-5-73Z"/></g>
+        <g id="cargo-3" class="cargo" style="display:none"><path d="M0-77 4-70 0-63-4-70Z"/></g><g id="cargo-2" class="cargo" style="display:none"><path d="M0-77 4-70 0-63-4-70Z"/></g><g id="cargo" class="cargo" style="display:none"><path d="M0-81 6-70 0-59-6-70Z"/></g>
         <g id="goal" style="display:none"><path d="M0-81 6-70 0-59-6-70Z"/></g>
         <g id="beast" style="display:none"><path d="M0-81 6-70 0-59-6-70Z"/></g>
         <g id="foe" style="display:none"><path d="M0-81 6-70 0-59-6-70Z"/></g>
@@ -72,6 +73,7 @@
       <p class="line mate"><b>Bo</b><span id="bo"></span></p>
       <p class="line" id="goal-line" style="display:none"></p>
       <p class="line" id="foe-line" style="display:none"></p>
+      <p class="line" id="cargo-line" style="display:none"></p>
       <p class="line" id="beast-line" role="alert" style="display:none"></p>
     </div>
   </div>
@@ -116,7 +118,7 @@
     </form>
     <div data-page="controls" hidden>
       <h3>On foot</h3>
-      <dl><dt>W A S D</dt><dd>Move</dd><dt>Mouse</dt><dd>Look around</dd><dt>Space</dt><dd>Jump, or push up in the water</dd><dt>W, swimming</dt><dd>Swim at the ship to climb her side. S lets go</dd><dt>F</dt><dd>Use, climb, lift, put down. Hold to dig</dd><dt>E</dt><dd>Eat fruit to heal</dd></dl>
+      <dl><dt>W A S D</dt><dd>Move</dd><dt>Mouse</dt><dd>Look around</dd><dt>Space</dt><dd>Jump, or push up in the water</dd><dt>W, swimming</dt><dd>Swim at the ship to climb her side. S lets go</dd><dt>F</dt><dd>Use, climb, lift, put down. Hold to dig</dd><dt>E</dt><dd>Eat fruit to heal. At the trader, open or close his price list</dd><dt>1 2 3 4</dt><dd>With his list open, buy what stands beside the number</dd></dl>
       <h3>Your ability, on Q</h3>
       <dl><dt>Rook</dt><dd>Hook the ring you see. W A S D swing, Q reels in, Space lets go</dd><dt>Ember</dt><dd>Makes the next cannonball skip. Aim it low</dd><dt>Nix</dt><dd>Races through the water, or dives over the rail. Swim into the current to ride it</dd><dt>Tully</dt><dd>Throws a patch at the nearest hole</dd></dl>
       <h3>At the wheel</h3>

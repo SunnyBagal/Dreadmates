@@ -8,6 +8,8 @@ import { stepArms, type Arms } from './weapons.ts';
 import { STREAM, bursting, flying, stepAble, stepRope, type Able } from './able.ts';
 
 export interface PlayerState extends Partial<Arms>, Partial<Able> {
+  /** Their place in the crew. */
+  slot?: number;
   frame: number;
   /** Feet. On the ship: ship-local. In the water: world x and z, with y measured from the wave surface. Ashore: world, with y from the resting sea. */
   x: number; y: number; z: number;

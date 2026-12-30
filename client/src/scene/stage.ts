@@ -41,7 +41,7 @@ export class Stage {
     s.castShadow = true; s.shadow.mapSize.set(1024, 1024); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.05; s.shadow.radius = 3;
     const c = s.shadow.camera; c.left = c.bottom = -9; c.right = c.top = 9; c.near = 1; c.far = 40;
     this.scene.add(s, s.target, new THREE.HemisphereLight(0x9fc0e8, 0x4a3426, 1.7), ...this.lamps, this.quay, this.fleet);
-    this.crew = HEROES.map((h, i) => { const m = new CrewMesh(h.id - 1, env); m.group.rotation.y = i * 1.3; this.quay.add(m.group); return m; });
+    this.crew = HEROES.map((h, i) => { const m = new CrewMesh(h.id - 1, env); m.group.rotation.y = (1.5 - i) * 0.3; this.quay.add(m.group); return m; });
     this.quay.position.y = this.fleet.position.y = HIGH;
     this.quay.add(pier(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 })));
     this.fleet.visible = false;
