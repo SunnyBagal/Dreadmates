@@ -1,27 +1,29 @@
 /* Choosing a pirate, a crew and a ship. The heroes themselves are drawn on the canvas behind, one over each card. The wood and iron come from look.css. */
 .choose { position: fixed; inset: 0; } .choose[hidden], .choose [hidden] { display: none; }
-.choose button:disabled { cursor: default; } .choose p { margin: 0; }
-.choose :focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }
-.choose-tabs { position: absolute; left: 0; right: 0; top: min(2vh, 18px); display: flex; justify-content: center; gap: 6px; font-size: clamp(14px, 2.4vh, 22px); }
-.choose-tabs button { min-width: 6.4em; opacity: .8; } .choose-tabs button[aria-current="true"] { opacity: 1; color: var(--sun); }
-.choose-foot { position: absolute; left: 50%; bottom: 0; width: min(96vw, 156vh, 1620px); translate: -50% 0; padding-bottom: min(1.6vh, 14px); display: grid; gap: min(1vh, 9px); font-size: clamp(12.5px, 1.9vh, 18px); }
-.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: min(.8vw, 12px); } .cards.two { grid-template-columns: 1fr 1fr; }
-.card { position: relative; display: flex; flex-direction: column; min-height: 13.6em; filter: drop-shadow(0 6px 14px #0008); } .cards.two .card { min-height: 10em; }
-.card.mine::before { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 0, #ffc45c66, #ffc45c14 70%); box-shadow: inset 0 0 0 3px var(--sun); pointer-events: none; }
-.card.taken, .card.locked { filter: drop-shadow(0 6px 14px #0008) brightness(.68) saturate(.7); }
+.choose button { cursor: pointer; } .choose button:disabled { cursor: default; }
+/* The one the keys are on glows like the chosen card; no ring is drawn round it. */
+.choose :focus-visible { outline: none; } .choose button:focus-visible:not(.take), .choose input:focus-visible, .along:has(:focus-visible) .switch { filter: drop-shadow(0 0 6px #ffc35c) drop-shadow(0 0 1.5px #ffe1a6); }
+.take:focus-visible::after { background: #fff3dc22; }
+.choose-tabs { position: absolute; left: 0; right: 0; top: min(3vh, 26px); display: flex; justify-content: center; gap: 8px; }
+.choose-tabs button { padding: 0 10px 2px; font-size: clamp(19px, 3vh, 28px); } .choose-tabs button:not([aria-current="true"]) { filter: brightness(.8); } .choose-tabs button:hover { filter: brightness(1.3); }
+.choose-foot { position: absolute; left: 50%; bottom: 0; width: min(94vw, 150vh, 1560px); translate: -50% 0; padding-bottom: min(3vh, 26px); display: grid; gap: min(2.2vh, 20px); font-size: clamp(14px, 2.05vh, 21px); }
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: min(1.2vw, 18px); } .cards.two { grid-template-columns: 1fr 1fr; }
+.card { position: relative; display: flex; flex-direction: column; min-height: 11.6em; filter: drop-shadow(0 6px 10px #0007); }
+.cards.two .card { min-height: 8.4em; }
+.card.mine { filter: drop-shadow(0 0 7px #ffc35c) drop-shadow(0 0 2px #ffe1a6); } .card.taken, .card.locked { filter: brightness(.62); }
+/* What the hero can do, in the corner. */
+.card > .ico { --s: 3.1em; position: absolute; right: .35em; top: .2em; }
 /* The whole card is the button; what else can be pressed lies above it. */
-.take { padding: .35em .7em 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-shadow: inherit; cursor: pointer; } .take::after { content: ""; position: absolute; inset: 0; }
-.take:not(:disabled):hover::after { background: #fff3dc14; }
-.card h3 { display: inline; margin: 0 .35em 0 0; font: 700 1.8em/1 var(--carved); color: var(--sun); } .trade { font-weight: 600; }
-.card .line { display: flex; gap: .95em; margin: .5em .7em 0; font-weight: 500; line-height: 1.32; } .line b { display: block; color: #ffe1a6; }
-.card p.line { display: block; } .card .port { flex: none; zoom: .86; margin-top: 2px; }
-.who { margin: auto .7em .5em !important; padding-top: .3em; font-weight: 700; } .card.mine .who { color: var(--sun); } .who:empty { display: none; }
+.take { padding: .5em .8em 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .take::after { content: ""; position: absolute; inset: 0; }
+.take:not(:disabled):hover::after { background: #fff3dc12; }
+.card h3 { display: block; margin: 0 .35em 0 0; font: 700 1.95em/1 var(--carved); color: var(--sun); } .card.taken h3, .card.locked h3 { color: #cdbb9b; } .trade { opacity: .85; }
+.card .line { margin: .4em .8em 0; line-height: 1.25; } .card .line b { color: #ffe1a6; } .card .line b::after { content: "."; }
+.card kbd { min-width: max(27px, 1.55em); height: max(27px, 1.55em); padding: 0 .3em; font-size: max(16px, 1.05em); line-height: max(25px, 1.42em); margin: -.4em .35em -.35em 0; vertical-align: middle; }
+.who { margin: auto .8em .5em; padding-top: .4em; font-weight: 700; } .card.mine .who { color: var(--sun); } .who:empty { display: none; }
 .card.captain .who::before { content: ""; display: inline-block; width: 1.5em; height: 1em; margin-right: .4em; vertical-align: -.12em; background: var(--hat) center / contain no-repeat; }
-.along { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: auto .4em .2em; padding: .15em .3em; font-weight: 600; cursor: pointer; }
-.along:hover { background: #fff3dc14; } .along .switch { flex: none; zoom: .9; }
-.crown { position: relative; z-index: 1; margin: 0 .3em .2em; align-self: flex-start; }
-.choose-bar { display: flex; align-items: center; gap: .9em; } .choose-say { flex: 1; font-weight: 600; text-shadow: var(--edged); }
-.called { display: flex; align-items: center; gap: .7em; font-weight: 600; text-shadow: var(--edged); }
-.called input { width: 11em; padding: .4em .5em; border: 0 solid transparent; border-image: url("/ui/key.webp") 27 / 9px; background: #0b0806 content-box; background-clip: padding-box; color: var(--cream); font: inherit; }
-.called input::placeholder { color: #fff3dc99; }
-.choose-bar .plate { font-size: 1.65em; }
+.along { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: auto .6em .5em; padding: .3em .4em; border-radius: 8px; cursor: pointer; } .along:hover { background: #fff3dc10; } .along .switch { flex: none; } .along { white-space: nowrap; }
+.crown { position: relative; z-index: 1; margin: 0 .5em .3em; font-size: 1em; align-self: flex-start; }
+.choose-bar { display: flex; align-items: center; gap: 1em; } .choose-say { flex: 1; margin: 0; text-shadow: var(--edged); }
+.choose .called { display: flex; align-items: center; gap: .7em; text-shadow: var(--edged); } .choose .called input { width: 12em; padding: .45em .9em .5em; border: 0 solid transparent; border-image: url("/ui/key.webp") 27 fill / 9px; background: none; color: #2b170c; font: 700 1.05em/1.2 var(--plain); }
+.choose .called input::placeholder { color: #2b170caa; }
+.choose-bar .main { padding: 0 14px 2px; font-size: 1.7em; } .choose-bar .invite { font-size: 1.15em; }

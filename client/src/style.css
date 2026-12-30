@@ -12,11 +12,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #dot { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: var(--cream); box-shadow: 0 0 3px #000a; }
 #prompt { position: absolute; left: 0; right: 0; top: 61%; text-align: center; font-size: 24px; text-shadow: var(--edged); opacity: 0; transition: opacity .12s; white-space: pre; }
 #prompt.on { opacity: 1; } #prompt.low { top: auto; bottom: 158px; }
-#prompt i { display: inline-block; width: 1.6em; }
-#prompt kbd { min-width: 32px; height: 32px; margin: -4px 10px 0 0; font-size: 20px; line-height: 30px; }
+#prompt { font-variant-numeric: lining-nums; }
+#prompt kbd { min-width: 32px; height: 32px; margin: -4px 7px 0 0; font-size: 20px; line-height: 30px; }
 /* In the middle, but never over what the bars say. */
-#gauges { position: absolute; left: max(50%, 780px); bottom: 66px; transform: translateX(-50%); display: grid; gap: 13px; text-shadow: var(--edged); }
-.gauge { display: grid; grid-template-columns: 5em 200px 11em; gap: 8px; align-items: center; white-space: nowrap; font-size: 19px; }
+#gauges { position: absolute; left: max(50%, 865px); bottom: 66px; transform: translateX(-50%); display: grid; gap: 13px; text-shadow: var(--edged); }
+.gauge { display: grid; grid-template-columns: 5em 258px 11em; gap: 8px; align-items: center; white-space: nowrap; font-size: 19px; }
 .gauge > span:first-child { text-align: right; }
 .gauge[hidden] { display: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -24,7 +24,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 /* Words lie straight on the sea and the sky, so each carries its own dark edge. */
 #hold-all, #compass { text-shadow: var(--edged); }
 #vitals { display: grid; gap: 21px; margin: 12px 0 6px; } .mate-hp + .mate-hp { margin-top: -3px; }
-#water { position: absolute; left: calc(var(--long) + 21px); top: 20px; line-height: 1; color: #a9dff0; } .bar.ship .pct { align-self: flex-start; margin-top: -3px; }
+#water { position: absolute; left: calc(var(--long) + 21px); top: 21px; line-height: 1; color: #d6f4ff; } .bar.ship .pct { align-self: flex-start; margin-top: -4px; }
 #eat { margin-left: 6px; } #notes { position: absolute; left: 18px; top: 14px; width: 350px; display: grid; gap: 4px; }
 /* The next thing to do is a scrap of the same map as the logo. */
 #task, #alarm { text-wrap: pretty; } #task { font-size: 18px; line-height: 1.2; }
@@ -53,23 +53,25 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #card text { text-anchor: middle; dominant-baseline: central; font-family: var(--plain); font-weight: 700; text-shadow: none; } #card text.main { fill: #2b1a10; font-size: 23px; } #card text.mid { fill: #57514a; font-size: 13px; }
 .shade { fill: none; stroke: #1d120a; stroke-opacity: .28; stroke-width: 4; }
 .marks > g:not(#card) { stroke: #1b100a; stroke-width: 1.8; stroke-linejoin: round; } #wind { fill: #bfe3e6; } #goal { fill: #f0b93a; } #foe { fill: #d8301f; } #beast { fill: #8fbf45; } .cargo { fill: #f4e6c4; }
-.log { width: 100%; margin-top: 5px; text-align: center; font-size: 18px; line-height: 1.22; } .log p { margin: 0; }
+.log { font-variant-numeric: lining-nums; width: 100%; margin-top: 5px; text-align: center; font-size: 18px; line-height: 1.22; } .log p { margin: 0; }
 .pair { display: flex; justify-content: center; gap: 30px; margin-bottom: 5px; } .pair b { display: block; font: 700 29px/1 var(--carved); font-variant-numeric: lining-nums tabular-nums; } .pair span { font-size: 16px; }
 .mate b { margin-right: 7px; font: 700 20px/1 var(--carved); color: var(--sun); }
 /* The same diamond as on the rim of the compass, to say which mark is which. */
 #goal-line::before, #foe-line::before, #beast-line::before, #cargo-line::before { content: ""; display: inline-block; width: 8px; height: 13px; margin-right: 8px; vertical-align: -1px; background: currentColor; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 #goal-line { color: #ffd072; } #foe-line { color: #ff9c86; } #beast-line { color: #c3e683; } #cargo-line { color: #f4e6c4; }
+#keys { position: absolute; bottom: 22px; width: 100%; text-align: center; font-size: 16px; text-shadow: var(--edged); opacity: .9; }
 /* Big screens get bigger instruments, small ones smaller. */
-@media (min-height: 1150px) and (min-width: 1900px) { #compass, #hold-all, #notes, #gauges, #able { zoom: 1.35; } #prompt { font-size: 32px; } #keys { font-size: 20px; } #news { padding: 0 500px; font-size: 42px; } }
+@media (min-height: 1150px) and (min-width: 1900px) { #compass, #hold-all, #notes, #gauges, #able { zoom: 1.35; } #prompt { font-size: 32px; } #prompt.low { bottom: 225px; } #keys { font-size: 20px; } #news { padding: 0 500px; font-size: 42px; } }
+@media (min-height: 1300px) and (min-width: 2400px) { #compass, #hold-all, #notes, #gauges, #able { zoom: 1.5; } #prompt { font-size: 36px; } #prompt kbd { min-width: 46px; height: 46px; border-image-width: 13px; font-size: 28px; line-height: 43px; } #prompt.low { bottom: 250px; } #keys { font-size: 25px; } #news { font-size: 48px; } }
 @media (max-height: 620px) { #compass, #hold-all, #notes, #gauges, #able { zoom: .8; } #keys { font-size: 14px; bottom: 16px; } #prompt { font-size: 22px; } }
 #cut-off { position: fixed; left: 50%; top: 30%; z-index: 5; width: 330px; transform: translateX(-50%); text-align: center; } #cut-off[hidden] { display: none; } #cut-off b { display: block; font-size: 22px; }
 #grab { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font-size: 24px; text-shadow: var(--edged); } #grab[hidden] { display: none; }
 #keys[hidden] { display: none; }
-#keys { position: absolute; bottom: 22px; width: 100%; text-align: center; font-size: 16px; text-shadow: var(--edged); opacity: .9; }
 /* On a narrow window the purse needs the room. */
 @media (max-width: 1100px) { #news { font-size: 25px; } }
-@media (max-width: 1750px) { #keys { width: auto; left: 420px; right: 116px; text-align: right; } }
-@media (max-width: 1180px) { #gauges { left: auto; right: 0; bottom: 84px; transform: none; } .gauge { grid-template-columns: 5em 180px 11em; } #keys { left: 340px; } #able { bottom: 176px; } }
+@media (max-width: 1750px) { #keys { width: auto; left: 350px; right: 24px; text-align: right; } }
+@media (max-width: 1400px) { #keys { font-size: 15px; } }
+@media (max-width: 1180px) { #gauges { left: auto; right: 0; bottom: 24px; transform: none; } .gauge { grid-template-columns: 3.6em 258px 8em; font-size: 17px; } #water { font-size: 16px; } #keys { left: 340px; } #able { bottom: 118px; } #gauges:has(.gauge:not([hidden])) ~ #keys { display: none; } #prompt.low { bottom: 37vh; } }
 #stats { position: fixed; left: 12px; top: 12px; margin: 0; padding: 8px 12px; border-radius: 6px; background: #0b1a20c8; color: #d9efe8; font: 12px/1.5 ui-monospace, Menlo, monospace; pointer-events: none; }
 #menu { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 14px; padding: 7vh 7vw; background: linear-gradient(75deg, #0c2731d9 0, #0c273166 38%, #0c273100 62%); }
 #menu[hidden] { display: none; }
@@ -92,15 +94,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #pause nav .main { display: flex; justify-content: space-between; align-items: center; }
 #pause nav #exit { margin-top: auto; }
 #pause nav #pause-hint { margin: 0; min-height: 1.4em; font-size: .85em; }
-.panel [data-page] { padding: 5cqh 4cqw 4cqh; overflow: auto; display: flex; flex-direction: column; gap: 2.6cqh; }
-/* Three more sliders: a little closer together, so that all of it fits. */
-.panel form[data-page] { gap: 1.2cqh; padding-block: 4.4cqh 3.6cqh; }
-.panel fieldset { border: 0; margin: 0; padding: 0; } .panel legend { padding: 0; font-size: 1.1em; } .panel small { display: block; margin: 0 0 1.2cqh; font-size: .88em; font-weight: 500; opacity: .8; }
+.panel [data-page] { padding: 3.4cqh 4cqw 2.4cqh; overflow: auto; scrollbar-width: thin; scrollbar-color: #8c5c33 #0000; display: flex; flex-direction: column; gap: 1.7cqh; }
+.panel fieldset { border: 0; margin: 0; padding: 0; } .panel legend { padding: 0; font-size: 1.1em; } .panel small { display: block; margin: 0 0 .5cqh; font-size: .88em; font-weight: 500; opacity: .8; }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
 .seg input { position: absolute; opacity: 0; pointer-events: none; }
 .seg span { display: block; border: 12px solid transparent; border-image: url("/ui/slab.webp") 48 fill / 14px; font: 700 1.1em/1 var(--carved); text-align: center; cursor: pointer; } .seg span:hover { filter: brightness(1.28); }
 .seg input:checked + span { border-image-source: url("/ui/plate.webp"); color: #2a1408; text-shadow: 0 1px 0 #ffdca866; } .seg input:focus-visible + span { outline: 3px solid var(--cream); }
-.row { display: grid; grid-template-columns: 11em 1fr 3em; gap: 14px; align-items: center; min-height: 4.4cqh; }
+.row { display: grid; grid-template-columns: 11em 1fr 3em; gap: 14px; align-items: center; min-height: 3.6cqh; }
 .row input[type="range"] { width: 100%; margin: 0; } .row output { text-align: right; font-variant-numeric: tabular-nums; }
 .switch { justify-self: end; grid-column: 2 / -1; }
 #pause [type="reset"] { margin-top: auto; align-self: flex-start; }

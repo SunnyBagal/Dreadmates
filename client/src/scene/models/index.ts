@@ -8,6 +8,6 @@ export { cutlass } from './cutlass.ts';
 export { spyglass } from './spyglass.ts';
 export { planks } from './timber.ts';
 export { WRIST, fist, mitt, sleeve, type Hold } from './hand.ts';
-export { PAIL, barrel, bucket, bucketWater, powderKeg } from './cooper.ts';
+export { barrel, bucket, bucketWater, powderKeg } from './cooper.ts';
 export { CARD, cardTexture, compassCard, helmCompass } from './compass.ts';
 export { itemMaterial } from './shape.ts';
