@@ -41,7 +41,7 @@ export class RookView implements HeroView {
     const s = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), x = s.getContext('2d')!;
     for (const [c, k] of [['#1c0f08cc', 9], ['#ffd27a', 4.5]] as const) { x.strokeStyle = c; x.lineWidth = k; for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(32, 32, 22, i * 1.571 + 0.35, i * 1.571 + 1.22); x.stroke(); } }
     const rope = new Builder();
-    rope.color(0xb08a55); rope.bar([0, 0, 0], [0, 0, 1], 0.055, 0.055, 7, false);
+    rope.color(0xb08a55); rope.bar([0, 0, 0], [0, 0, 1], 0.09, 0.09, 7, false);
     this.cable = new THREE.InstancedMesh(rope.build(false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), LINES.at.length * PIECES);
     this.claws = new THREE.InstancedMesh(b.build(false), iron, LINES.at.length);
     for (const o of [this.cable, this.claws]) { o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; o.visible = false; o.castShadow = true; this.group.add(o); }
@@ -214,7 +214,7 @@ export class RookView implements HeroView {
       this.cable.setMatrixAt(i * PIECES + n, m.compose(p, qt, this.last.set(1, 1, p.distanceTo(q) * 1.02)));
       p.copy(q);
     }
-    this.claws.setMatrixAt(i, m.compose(p, qt, this.last.setScalar(fallen ? 0.001 : 3)));
+    this.claws.setMatrixAt(i, m.compose(p, qt, this.last.setScalar(fallen ? 0.001 : 4)));
   }
   private towing(net: Net, r: Thrown): boolean { const l = net.voyage.loot[r.item]; return l.kind > 0 && l.by === 0 && l.frame === FRAME.WATER && r.age < r.flight + 5; }
   private adrift(net: Net, r: Thrown): boolean { return net.timeline.now[S.crew + r.mate * C.size + C.frame] === FRAME.WATER && r.age < r.flight + 5; }
