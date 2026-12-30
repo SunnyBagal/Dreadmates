@@ -15,6 +15,7 @@ const SWORD_GRIP = dir(0, 0, 1), SWORD_ARM = dir(-0.25, 0.9, -0.25), SWING_ARM =
 const PISTOL_GRIP = dir(0, 1, 0.35), PISTOL_ARM = dir(-0.18, -0.12, -1);
 const RIFLE_GRIP = dir(0, 0.8, 0.6), RIFLE_ARM = dir(-0.55, -0.35, -0.8);
 const STOCK_GRIP = dir(-0.3, 0.35, 1), STOCK_ARM = dir(0.5, -0.8, -0.5);
+const GLASS_ARM = dir(-0.45, -0.75, -0.5);
 const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0);
 const ease = (u: number): number => u * u * (3 - 2 * u);
 
@@ -125,7 +126,7 @@ export class ArmsView {
       this.left.visible = true;
       g.position.set(lerp(0.2, 0, u) + swayX * (1 - u), lerp(-0.34, -0.012, u) - swayY * (1 - u), lerp(-0.42, -0.3, u));
       g.rotation.set(lerp(0.75, 0, u), lerp(0.5, 0, u), 0);
-      grasp(this.right, 0, -0.03, -0.02, PISTOL_GRIP, SWORD_ARM); grasp(this.left, 0, -0.035, 0.2, STOCK_GRIP, STOCK_ARM);
+      grasp(this.right, 0, -0.03, -0.02, PISTOL_GRIP, GLASS_ARM); grasp(this.left, 0, -0.035, 0.2, STOCK_GRIP, STOCK_ARM);
       return;
     }
     const rifle = this.item === ITEM.RIFLE, k = since < 0.04 ? since / 0.04 : Math.exp(-(since - 0.04) * (rifle ? 7 : 9.5)), ram = busy * Math.max(0, Math.sin(charge * Math.PI * 7));

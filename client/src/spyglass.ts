@@ -143,7 +143,9 @@ export class Spyglass {
       const m = marks[i];
       if (t > m.until || !this.where(m.what, m.id, net, fight, sea, m.at)) marks.splice(i, 1);
     }
-    const last = marks[marks.length - 1];
+    // The raider has a line of her own there already.
+    let last: Mark | undefined;
+    for (const m of marks) if (m.what !== SPY.RAIDER) last = m;
     if (last) hud.spied(view, Math.atan2(last.at.x - e.x, last.at.z - e.z), `${this.name(net, last.what, last.id)} ${metres(Math.hypot(last.at.x - e.x, last.at.z - e.z))}`);
     else hud.spied(view, undefined, '');
     if (marks.length) camera.updateMatrixWorld();
@@ -151,7 +153,7 @@ export class Spyglass {
       const c = this.chips[i], m = marks[i];
       let on = false;
       if (m) {
-        const lift = m.what === SPY.ISLAND ? 0 : m.what === SPY.RAIDER ? 9 : 0.9;
+        const lift = m.what === SPY.ISLAND ? 0 : m.what === SPY.RAIDER ? 10.5 : 0.9;
         v.set(m.at.x, m.at.y + lift, m.at.z).project(camera);
         on = v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1;
         if (on) {

@@ -183,13 +183,13 @@ const SHOTS = {
   // Weapons, in the hand and in a mate's. `click` is how long after the trigger the picture is taken.
   // The spyglass: on its way up, at the eye at each zoom, in a storm, at night, and in a mate's hand. `wheel` is notches of zoom.
   glassup: { storm: 0, wait: 1800, item: 4, raise: 90, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.05 },
-  glass: { storm: 0, wait: 1800, item: 4, place: [1.4, 1.5, -0.4], yaw: 1.5, pitch: 0.005, after: 1500, foe: { far: 120, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
-  glassfar: { storm: 0, wait: 1800, item: 4, wheel: 2, place: [1.4, 1.5, -0.4], yaw: 1.5, pitch: 0.005, after: 1500, foe: { far: 200, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
-  glassstorm: { storm: 1, wait: 1800, item: 4, wheel: 1, place: [1.4, 1.5, -0.4], yaw: 1.5, pitch: 0.005, after: 1500, foe: { far: 90, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
-  glassnight: { hour: 23, storm: 0, wait: 1800, item: 4, wheel: 1, place: [1.4, 1.5, -0.4], yaw: 1.5, pitch: 0.005, after: 1500, foe: { far: 80, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
-  glassmark: { storm: 0, wait: 1800, item: 4, place: [1.4, 1.5, -0.4], yaw: 1.5, pitch: 0.005, away: 1700, foe: { far: 120, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  glass: { storm: 0, wait: 1800, item: 4, place: [1.4, 1.5, -0.4], track: true, after: 1500, foe: { far: 120, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  glassfar: { storm: 0, wait: 1800, item: 4, wheel: 2, place: [1.4, 1.5, -0.4], track: true, after: 1500, foe: { far: 200, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  glassstorm: { storm: 1, wait: 1800, item: 4, wheel: 1, place: [1.4, 1.5, -0.4], track: true, after: 1500, foe: { far: 90, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  glassnight: { hour: 23, storm: 0, wait: 1800, item: 4, wheel: 1, place: [1.4, 1.5, -0.4], track: true, after: 1500, foe: { far: 80, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  glassmark: { storm: 0, wait: 1800, item: 4, place: [1.4, 1.5, -0.4], track: true, away: 1700, foe: { far: 120, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
   glassthird: { storm: 0, wait: 1800, item: 4, place: [0, 1.5, -1.3], yaw: 0.3, pitch: 0, cam: ship([1.7, 3.3, 1], [0, 2.8, -1.2]) },
-  glassside: { storm: 0, wait: 1800, item: 4, place: [0, 1.5, -1.3], yaw: 0.3, pitch: 0.2, cam: ship([2.2, 3.2, -1.8], [0, 2.8, -1.2]) },
+  glassside: { storm: 0, wait: 1800, item: 4, place: [0, 1.5, -1.3], yaw: 0.3, pitch: 0.2, cam: ship([1.6, 3.2, -0.9], [0, 2.9, -1.2]) },
   sword: { storm: 0, wait: 1800, item: 1, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.1 },
   swing: { storm: 0, wait: 1800, item: 1, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.1, click: 60 },
   pistol: { storm: 0, wait: 1800, item: 2, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.05 },
@@ -267,6 +267,7 @@ async function one(name) {
   if (s.struck) { await p.evaluate(() => { const d = window.__dm; dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }); await p.waitForFunction(() => window.__dm.fight().sight.hit > 0.8, null, { polling: 'raf', timeout: 9000 }); }
   if (s.flash) await p.waitForFunction(() => window.__dm.net().timeline.now[0] % 11.3 < 0.12, null, { polling: 'raf', timeout: 20000 });
   if (s.after2) { await p.evaluate((m) => window.__dm.net().room.send('test', m), s.after2); await p.waitForTimeout(s.then); }
+  if (s.track) await p.evaluate(() => { setInterval(() => { const d = window.__dm, f = d.fight().pose, m = d.memory[d.net().slot].feet; d.controls.yaw = Math.atan2(f.x - m.x, f.z - m.z) - d.pose.heading; d.controls.pitch = 0.01; }, 8); });
   if (s.item) { await p.evaluate((n) => { window.__dm.controls.item = n; }, s.item); await p.waitForTimeout(s.raise ?? 600); }
   for (let i = 0; i < (s.wheel ?? 0); i++) { await p.mouse.move(800, 450); await p.mouse.wheel(0, -100); await p.waitForTimeout(200); }
   if (s.away) { await p.waitForTimeout(s.away); await p.evaluate(() => { window.__dm.controls.item = 0; }); await p.waitForTimeout(500); }
