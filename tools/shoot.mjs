@@ -109,6 +109,8 @@ const SHOTS = {
   volley: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: 0.05, foe: { far: 40, bearing: 1.5, heading: 0 }, test: { holdFire: true }, click: 120, cam: ship([8, 3.4, 3], [3, 1.6, -2]) },
   enemy: { storm: 0, wait: 3000, foe: { far: 26, bearing: 1.5, heading: 0 }, test: { holdFire: true }, cam: ship([10, 3.5, 8], [24, 3, 2]) },
   enemypair: { storm: 0, hour: 11, wait: 3000, foe: { far: 34, bearing: 0.5, heading: 0 }, test: { holdFire: true, foe2: { far: 44, bearing: -0.3, heading: 0.4 } }, cam: ship([-4, 9, -20], [4, 2, 20]) },
+  mending: { storm: 0, hour: 11, wait: 500, foe: { far: 20, bearing: 1.5, heading: 0 }, test: { anchor: 1, holdFire: true }, then: { holed: 4 }, cam: ship([13, 4.4, 4], [20, 2.2, 0]) },
+  pumping: { storm: 0, hour: 11, wait: 500, foe: { far: 20, bearing: 1.5, heading: 0, flood: 0.5 }, test: { anchor: 1, holdFire: true }, cam: ship([13, 4.4, 4], [20, 2.2, 0]) },
   enemyhurt: { storm: 0, wait: 3500, foe: { far: 30, bearing: 1.5, heading: 0, flood: 0.8 }, test: { holdFire: true }, cam: ship([10, 3.5, 6], [30, 3, 2]) },
   holed: { storm: 0, wait: 1500, test: { breach: 3 }, cam: ship([-0.3, 1.0, 1.2], [0.8, 0.1, -3]) },
   flooded: { storm: 0, wait: 1500, test: { breach: 2, flood: 0.45 }, cam: ship([-0.1, 1.15, 1.6], [0.2, 0.2, -3]) },

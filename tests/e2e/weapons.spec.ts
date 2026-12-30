@@ -37,16 +37,20 @@ test('shoot the raider\'s crew from a moving deck with 150 ms of delay: your han
   await a.waitForTimeout(700);
   await a.evaluate(() => { window.__dm.net().correction = 0; });
   expect(await click(a)).toBeLessThan(100);
-  // The captain falls, on both screens, and the mate sees who fired.
-  await expect.poll(() => men(a)).toBe(6);
-  await expect.poll(() => men(b)).toBe(6);
-  expect((await self(a)).rifle).toBe(0);
+  // One ball to the body goes home and leaves the captain on his feet.
+  await expect.poll(async () => (await self(a)).rifle).toBe(0);
+  await a.waitForTimeout(400);
+  expect(await men(a)).toBe(7);
   await expect(a.locator('#shots .in')).toHaveCount(0);
   // One ball only. R loads another, slowly.
   await a.keyboard.press('r');
   await expect.poll(async () => (await self(a)).charge).toBeGreaterThan(0);
   expect((await self(a)).rifle).toBe(0);
   await expect.poll(async () => (await self(a)).rifle, { timeout: 5000 }).toBe(1);
+  // The second fells him, on both screens.
+  expect(await click(a)).toBeLessThan(100);
+  await expect.poll(() => men(a)).toBe(6);
+  await expect.poll(() => men(b)).toBe(6);
 
   // Two pistol balls hurt one of the others and no more. The wheel changes weapon too.
   await a.evaluate(() => { const n = window.__dm.net(), on = n.onBattle; window.flesh = 0; n.onBattle = (k: string, m: any) => { on(k, m); if (k === 'shot' && m.slot === n.slot && m.k === 'flesh') window.flesh++; }; });
