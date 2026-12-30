@@ -1,5 +1,7 @@
 import { BLADES, forge, type BladeSound } from './forge.ts';
 import { Player } from './music/player.ts';
+import { RATE } from './music/synth.ts';
+import { TOLD, type Told, type Wrath } from './wrath.ts';
 
 /** What each slider in the Esc panel moves. `all` is over the other three. */
 export type Group = 'all' | 'music' | 'effects' | 'voices';
@@ -10,12 +12,17 @@ export interface Maker {
   tone(gain: number, from: number, to: number, seconds: number, after?: number, type?: OscillatorType): void;
 }
 
+/** Leaves room at the top for several blows at once, and for guns over them. */
+const MIGHT = 0.8;
+
 /** Every sound is made here from noise and sine waves. Nothing is downloaded. */
 export class Audio {
   private ctx: AudioContext | undefined;
   /** Where `hiss` and `tone` play: effects, or voices inside `voiced`. */
   private out!: GainNode;
   private groups: Partial<Record<Group, GainNode>> = {};
+  /** The guardians' own way out, by the effects slider and by the voices slider: squashed with everything else, their blows would lose their weight. */
+  private might!: { effects: GainNode; voices: GainNode };
   private noise!: AudioBuffer;
   /** Everything is heard through this. Under water it lets only the low sounds by. */
   private water!: BiquadFilterNode;
@@ -48,13 +55,15 @@ export class Audio {
     this.water = c.createBiquadFilter(); this.water.type = 'lowpass'; this.water.Q.value = 0.4; this.water.frequency.value = 16000;
     all.connect(this.water).connect(limit).connect(c.destination);
     this.out = effects;
+    const loose = (g: 'effects' | 'voices') => { const n = c.createGain(); n.gain.value = this.levels[g] * MIGHT; n.connect(all); return n; };
+    this.might = { effects: loose('effects'), voices: loose('voices') };
     this.music = new Player(c, music);
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
   /** Loudness of one group, 0 to 1. Eased, so dragging a slider never crackles. */
-  volume(g: Group, v: number): void { this.levels[g] = v; if (this.ctx) this.groups[g]!.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02); }
+  volume(g: Group, v: number): void { this.levels[g] = v; if (this.ctx) { this.groups[g]!.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02); if (g === 'effects' || g === 'voices') this.might[g].gain.setTargetAtTime(v * MIGHT, this.ctx.currentTime, 0.02); } }
   /** Once a frame: keeps the band where the crew's shared clock says. With the slider at nought nothing is made at all. */
   band(t: number, tune: number, tuneAt: number, take: number, danger: number): void { if (this.levels.music * this.levels.all > 0) this.music?.update(t, tune, tuneAt, take, danger); else this.music?.stop(); }
   /** Our ears go under, or come up. Everything turns dull at once. */
@@ -135,6 +144,29 @@ export class Audio {
     // Far steel loses its top, and so does anything under water.
     f.type = 'lowpass'; f.frequency.value = slow < 1 ? 900 : 16000 / (1 + far / 12);
     s.connect(f).connect(g).connect(this.out); s.start(t);
+  }
+  private told = new Map<Wrath, (Told | AudioBuffer)[]>();
+  private brewing = false;
+  /** Has the guardians' sounds made, off to the side, before anyone can reach the black island. */
+  brew(): void {
+    if (this.brewing) return;
+    this.brewing = true;
+    const w = new Worker(new URL('./wrath-worker.ts', import.meta.url), { type: 'module' });
+    w.onmessage = (e: MessageEvent<Told & { kind: Wrath }>) => { const { kind, l, r } = e.data, had = this.told.get(kind); if (had) had.push({ l, r }); else this.told.set(kind, [{ l, r }]); };
+  }
+  /** One of the guardians' sounds. `pitch` below 1 is bigger and slower. The band steps back for the great ones, so that they land in a hush. */
+  wrath(kind: Wrath, far: number, loud = 1, pitch = 1): void {
+    const set = this.told.get(kind), v = this.near(far, TOLD[kind][2]) * loud;
+    if (!set || v < 0.02) return;
+    const c = this.ctx!, s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
+    this.turn = (this.turn + 1 + Math.floor(Math.random() * 3)) % 12;
+    const at = this.turn % set.length; let b = set[at];
+    if (!(b instanceof AudioBuffer)) { const t = b; b = set[at] = c.createBuffer(2, t.l.length, RATE); b.copyToChannel(t.l, 0); b.copyToChannel(t.r, 1); }
+    s.buffer = b; s.playbackRate.value = pitch * (0.96 + Math.random() * 0.08); g.gain.value = v;
+    // The bottom of it carries; the crunch is lost on the way.
+    f.type = 'lowpass'; f.Q.value = 0.5; f.frequency.value = 15000 / (1 + far / 16);
+    s.connect(f).connect(g).connect(kind === 'roar' || kind === 'growl' ? this.might.voices : this.might.effects); s.start();
+    if (kind !== 'step' && v * TOLD[kind][1] > 0.35) this.music!.give(Math.min(1, v));
   }
   /** A mate calls out: two rough syllables, pitched by who it is. */
   call(far: number, who: number, loud: boolean): void {
