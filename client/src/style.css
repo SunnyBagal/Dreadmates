@@ -91,34 +91,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #menu h1 { margin: 0 0 1vh -1.5vw; line-height: 0; } #menu h1 img { width: min(50vw, 100vh, 1120px); height: auto; }
 #menu p { margin: 0; max-width: 34em; font-size: 22px; text-shadow: var(--edged); }
 #menu #board { padding: 5px 22px 7px; font-size: 34px; }
-#menu :focus-visible, #pause :focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }
-#pause option { color: #000; }
+#menu :focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }
 #extras { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; font-size: 15px; } #extras[hidden] { display: none; }
 
-#pause { position: fixed; inset: 0; display: grid; place-items: center; background: #0a1c2433; }
-#pause { outline: 0; }
-#pause[hidden], #pause [hidden] { display: none; }
-/* A 12 by 10 panel, as large as the window comfortably allows. */
-.panel { container-type: size; width: min(860px, 92vw, 110vh); aspect-ratio: 12 / 10; display: grid; grid-template-columns: 33% 1fr; filter: drop-shadow(0 18px 30px #000a); font-size: clamp(14px, 2.1vh, 19px); }
-.panel nav { display: flex; flex-direction: column; gap: 1.5cqh; padding: 4cqh 2.4cqw 3cqh; background: #0705033d; }
-.panel h2 { margin: 0 -1.5cqw; line-height: 0; } .panel h2 img { width: 100%; height: auto; }
-.panel nav p { margin: 0 0 2cqh; opacity: .85; }
-#pause nav button { text-align: left; font-size: 1.22em; } #pause nav button:not([aria-current="true"], .main) { filter: brightness(.86); } #pause nav button:hover { filter: brightness(1.28); }
-#pause nav .main { display: flex; justify-content: space-between; align-items: center; }
-#pause nav #exit { margin-top: auto; }
-#pause nav #pause-hint { margin: 0; min-height: 1.4em; font-size: .85em; }
-.panel [data-page] { padding: 3.4cqh 4cqw 2.4cqh; overflow: auto; scrollbar-width: thin; scrollbar-color: #8c5c33 #0000; display: flex; flex-direction: column; gap: 1.7cqh; }
-.panel fieldset { border: 0; margin: 0; padding: 0; } .panel legend { padding: 0; font-size: 1.1em; } .panel small { display: block; margin: 0 0 .5cqh; font-size: .88em; font-weight: 500; opacity: .8; }
-.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
-.seg input { position: absolute; opacity: 0; pointer-events: none; }
-.seg span { display: block; border: 12px solid transparent; border-image: url("/ui/slab.webp") 48 fill / 14px; font: 700 1.1em/1 var(--carved); text-align: center; cursor: pointer; } .seg span:hover { filter: brightness(1.28); }
-.seg input:checked + span { border-image-source: url("/ui/plate.webp"); color: #2a1408; text-shadow: 0 1px 0 #ffdca866; } .seg input:focus-visible + span { outline: 3px solid var(--cream); }
-.row { display: grid; grid-template-columns: 11em 1fr 3em; gap: 14px; align-items: center; min-height: 3.6cqh; }
-.row input[type="range"] { width: 100%; margin: 0; } .row output { text-align: right; font-variant-numeric: tabular-nums; }
-.switch { justify-self: end; grid-column: 2 / -1; }
-#pause [type="reset"] { margin-top: auto; align-self: flex-start; }
-.panel h3 { margin: 0 0 -1cqh; font: 700 1.35em/1.1 var(--carved); color: var(--sun); }
-.panel dl { display: grid; grid-template-columns: 6.5em 1fr; gap: 1.1cqh 14px; margin: 0; } .panel dd { margin: 0; font-weight: 500; }
 #dot.hit { width: 17px; height: 17px; margin: -8.5px; border-radius: 0; box-shadow: none; background: linear-gradient(45deg, transparent 45%, #fff 45% 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, #fff 45% 55%, transparent 55%); }
 /* The spyglass: a round view with a soft edge and a line of brass, what it is on, and the marks the crew leave. */
 #glass { position: absolute; inset: 0; --r: 45vmin; background: radial-gradient(circle at center, #0000 calc(var(--r) * .82), #06040366 calc(var(--r) * .92), #060403 var(--r), #060403 calc(var(--r) + 1px), #7d5524 calc(var(--r) + 2px), #d2a04e calc(var(--r) + 5px), #5a3a17 calc(var(--r) + 10px), #0a0705 calc(var(--r) + 14px)); }

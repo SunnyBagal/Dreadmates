@@ -105,7 +105,7 @@ describe.each(SHIPS)('ship: $name', (D) => {
       expect(Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z)).toBeLessThan(0.01);
     }
     for (const c of D.cannons) expect(Math.abs(c.x)).toBeLessThan(hullHalfWidth(D, c.z));
-    expect(D.cannons).toHaveLength(4);
+    expect(D.cannons).toHaveLength(D.level > 2 ? 8 : 4);
   });
 });
 

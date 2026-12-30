@@ -144,7 +144,7 @@ export const VoyageState = schema({
   /** The crew's shared purse and larder, how many chests they have sold, and which spot this map marks. */
   gold: t.uint32(), food: t.uint8(), voyage: t.uint8(), site: t.uint8(),
   /** How many of each thing the trader has left, and whether this crew may sail the Brig. See `WARES`. */
-  stock: t.array('uint8'), brig: t.boolean(),
+  stock: t.array('uint8'), /** The ships the crew have bought: a bit for each one's level. */ fleet: t.uint8(),
   /** What the ship is about, as far as the mates decide it: one of HELM. */
   mate: t.uint8(),
   /** The island he is bound for, plus one. 0 for none. */
@@ -154,8 +154,8 @@ export const VoyageState = schema({
   sharks: t.array(SharkSchema),
   /** Has this crew been close enough to the black island to know it again? */
   lair: t.boolean(),
-  /** What the band plays: `tune` (one of TUNE) begins at `tuneAt` on the shared clock and whatever came before it stops there. `danger` is how fierce the battle music is, 0 to 200. */
-  tune: t.uint8(), tuneAt: t.float64(), danger: t.uint8(),
+  /** What the band plays: `tune` (one of TUNE) begins at `tuneAt` on the shared clock and whatever came before it stops there. `take` counts how often this tune has been played, so that its singings take turns. `danger` is how fierce the battle music is, 0 to 200. */
+  tune: t.uint8(), tuneAt: t.float64(), take: t.uint8(), danger: t.uint8(),
   players: t.map(PlayerSchema),
 }, 'Voyage');
 export type VoyageState = SchemaType<typeof VoyageState>;

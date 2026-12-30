@@ -5,7 +5,9 @@ import { ISLANDS, groundHeight, hullHalfWidth, solidTop, walledAt, worldToShip, 
 /** One line of the sheet for each name, in its own pixels. */
 const WIDE = 512, TALL = 72, FONT = '800 44px "Alegreya SC", Georgia, serif';
 /** How tall a line is on screen, in page pixels: far off, close by, and what it would measure in the world in between. */
-const SMALL = 25, LARGE = 40, METRES = 0.44;
+const SMALL = 21, LARGE = 40, METRES = 0.44;
+/** A name lifted more lines than this over those nearer says nothing of whose it is any more, so it fades. */
+const ADRIFT = 1.6;
 /** How plainly a name shows through a wall. */
 const BEHIND = 0.34;
 /** The clear edge under the letters, as a share of a line. The line is set this much lower, so the letters themselves sit just over the hat. Lines may overlap by as much at top and bottom. */
@@ -103,7 +105,7 @@ export class Names {
     this.spread(camera, dt);
     const i = (this.turn = (this.turn + 1) % this.n), o = this.at.array, k = i * 3;
     if (this.show.array[i * 3 + 1] > 0) this.hid[i] = this.blocked(eye, o[k], o[k + 1] - 0.3, o[k + 2], d, pose) ? 1 : 0;
-    for (let j = 0; j < this.n; j++) this.plain[j] += ((this.cut[j] ? 0 : this.hid[j] ? BEHIND : 1) - this.plain[j]) * (1 - Math.exp(-dt * (this.cut[j] ? 16 : 8)));
+    for (let j = 0; j < this.n; j++) this.plain[j] += ((this.cut[j] || this.lines[j].to > this.lines[j].tall * ADRIFT ? 0 : this.hid[j] ? BEHIND : 1) - this.plain[j]) * (1 - Math.exp(-dt * (this.cut[j] ? 16 : 8)));
     this.at.needsUpdate = this.show.needsUpdate = true;
   }
   /** Lay them out on the page as the shader will, and lift those that would lie over one nearer. */

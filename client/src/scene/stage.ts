@@ -14,7 +14,7 @@ const HIGH = 60;
 export const PLACES = HEROES.length;
 
 /**
- * Where a voyage is chosen: an end of a pier at dusk with all the heroes on it, or both ships laid side by side to one scale.
+ * Where a voyage is chosen: an end of a pier at dusk with all the heroes on it, or the ships laid side by side to one scale.
  * It has the same lights as the sea, in number and kind, so nothing new has to be compiled for it.
  */
 export class Stage {
@@ -25,7 +25,7 @@ export class Stage {
   /** Lit plainly, or standing back in the shade: friends' heroes and hired mates are lit too. */
   readonly bright = new Float32Array(PLACES).fill(1);
   showing: 'heroes' | 'ships' = 'heroes';
-  /** The crew's flag, as text. Both ships fly it. */
+  /** The crew's flag, as text. They all fly it. */
   flag = '';
   private env: Env;
   private crew: CrewMesh[];
@@ -91,11 +91,11 @@ export class Stage {
       this.lamps[0].position.set(-see * cam.aspect * 0.3, HIGH + 2.1, -1.1); this.lamps[1].position.set(see * cam.aspect * 0.3, HIGH + 2.4, -1.6);
     } else {
       this.berth();
-      const see = Math.max(27 / (room * 0.88), 52 / (wide * cam.aspect)), far = see / 2 / tan;
+      const see = Math.max(32 / (room * 0.88), 92 / (wide * cam.aspect)), far = see / 2 / tan;
       cam.position.set(0, HIGH + see * (0.5 - foot) - 1, far); cam.lookAt(0, cam.position.y - see * 0.02, 0);
-      const gap = (see * cam.aspect * wide) / 2;
+      const gap = (see * cam.aspect * wide) / SHIPS.length;
       this.rig.wind = Math.sin(this.time * 0.4) * 0.3 + 0.6;
-      this.ships.forEach((s, i) => { s.turn.position.set((i - 0.5) * gap, 1.6 + Math.sin(this.time * 0.8 + i * 2) * 0.12, 0); s.turn.rotation.set(0, 0.9 + this.time * 0.16 + i * 0.5, Math.sin(this.time * 0.7 + i) * 0.02); s.mesh.fly(this.flag); s.mesh.update(this.rig, 0); });
+      this.ships.forEach((s, i) => { s.turn.position.set((i - (SHIPS.length - 1) / 2) * gap, 1.6 + Math.sin(this.time * 0.8 + i * 2) * 0.12, 0); s.turn.rotation.set(0, 0.9 + this.time * 0.16 + i * 0.5, Math.sin(this.time * 0.7 + i) * 0.02); s.mesh.fly(this.flag); s.mesh.update(this.rig, 0); });
       this.sun.position.set(-20, HIGH + 30, 34); this.sun.target.position.set(0, HIGH + 6, 0);
     }
     renderer.render(this.scene, cam);

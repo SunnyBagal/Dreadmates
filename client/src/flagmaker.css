@@ -21,6 +21,10 @@
 .loft :is(.cloths, .badges, .dye) input:checked + span { box-shadow: 0 0 0 2px #1d0f09, 0 0 0 5px var(--sun); }
 .loft .dyes { display: grid; gap: 10px; } .loft .dye, .loft .words { display: grid; grid-template-columns: 7.4em 1fr; align-items: center; } .loft .dye legend, .loft .words legend { float: left; padding: 0; } .loft .dye > div, .loft .words > div { grid-column: 2; }
 .loft .dye span { width: 28px; height: 28px; }
+.loft .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.loft .seg input { position: absolute; opacity: 0; pointer-events: none; }
+.loft .seg span { display: block; border: 12px solid transparent; border-image: url("/ui/slab.webp") 48 fill / 14px; font: 700 1.1em/1 var(--carved); text-align: center; cursor: pointer; } .loft .seg span:hover { filter: brightness(1.28); }
+.loft .seg input:checked + span { border-image-source: url("/ui/plate.webp"); color: #2a1408; text-shadow: 0 1px 0 #ffdca866; } .loft .seg input:focus-visible + span { outline: 3px solid var(--cream); }
 .loft .seg { gap: 0; } .loft .words .seg span { padding: 0 3px; white-space: nowrap; }
 #flagmaker input:focus-visible + span, #flagmaker :focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; } #flagmaker:focus-visible { outline: 0; }
 /* A short window: the flag gives way first. */
