@@ -17,7 +17,7 @@ export const PlayerSchema = schema({
   /** Weapons. See `Arms` in the shared rules. */
   item: t.uint8(), pistol: t.uint8(), rifle: t.uint8(), wait: t.uint8(), charge: t.uint8(), blows: t.uint8(), guard: t.uint8(), cut: t.uint8(),
   /** The hero's ability. See `Able` in the shared rules. */
-  cool: t.uint16(), knack: t.uint16(), hook: t.uint8(), ax: t.float32(), ay: t.float32(), az: t.float32(), rope: t.float32(),
+  cool: t.uint16(), beat: t.uint8(), knack: t.uint16(), hook: t.uint8(), ax: t.float32(), ay: t.float32(), az: t.float32(), rope: t.float32(),
   /** Who they are: one of HERO, the name over their head, and whether the server plays them. */
   hero: t.uint8(), name: t.string(), bot: t.boolean(),
 }, 'Player');
@@ -86,6 +86,14 @@ export const ManSchema = schema({
   plight: t.uint8(),
 }, 'Man');
 export type ManSchema = SchemaType<typeof ManSchema>;
+/** What stands in the world by somebody's ability. See `Work` in the shared rules. The slots are fixed, and an empty one has no `kind`. */
+export const WorkSchema = schema({
+  kind: t.uint8(), slot: t.uint8(), frame: t.uint16(), x: t.float32(), y: t.float32(), z: t.float32(), yaw: t.float32(), n: t.uint8(), from: t.float64(), until: t.float64(),
+}, 'Work');
+export type WorkSchema = SchemaType<typeof WorkSchema>;
+/** The ultimate being called or running. See `Calling` in the shared rules. `hero` is 0 while there is none. */
+export const CallingSchema = schema({ hero: t.uint8(), slot: t.uint8(), at: t.float64(), until: t.float64() }, 'Calling');
+export type CallingSchema = SchemaType<typeof CallingSchema>;
 export const VoyageState = schema({
   /** Simulated seconds. Waves, ship and crew are all drawn against this one clock. */
   t: t.float64(),
@@ -119,6 +127,10 @@ export const VoyageState = schema({
   breath: t.array('uint8'),
   loot: t.array(LootSchema),
   flows: t.array(FlowSchema),
+  works: t.array(WorkSchema),
+  /** By crew slot: what the server has laid on them for a while (bits of BOON), and how full their ultimate is, 0 to 100. */
+  boons: t.array('uint8'), ults: t.array('uint8'),
+  calling: CallingSchema,
   /** The crew's shared purse and larder, how many chests they have sold, and which spot this map marks. */
   gold: t.uint32(), food: t.uint8(), voyage: t.uint8(), site: t.uint8(),
   /** How many of each thing the trader has left, and whether this crew may sail the Brig. See `WARES`. */

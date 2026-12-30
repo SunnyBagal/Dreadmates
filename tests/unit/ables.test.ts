@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { BTN, COOL, FRAME, GRAPPLE, HERO, HOOK, LOAD, LOOT, SKIP, STATION, STREAM, aimHook, hookFlight, noCatch, shipToWorld, stepPlayer, type PlayerInput } from '@dreadmates/shared';
+import { BTN, FRAME, GRAPPLE, HERO, HOOK, LOAD, LOOT, MOVES, STATION, STREAM, TAP, aimHook, charges, hookFlight, noCatch, shipToWorld, stepPlayer, type PlayerInput } from '@dreadmates/shared';
 import { TestRoom, idle } from './room.ts';
 
-const { ROOK, EMBER, NIX, TULLY } = HERO, Q = BTN.ABILITY;
+const { ROOK, NIX } = HERO, Q = BTN.ABILITY;
 /** A hand's crosshair, in the world, on something in the world, from somebody's eye. */
 function at(r: TestRoom, id: string, x: number, y: number, z: number, over: Partial<PlayerInput> = {}): PlayerInput {
   const p = r.player(id), w = p.frame === FRAME.SHIP ? shipToWorld(r.room.pose, p.x, p.y, p.z, { x: 0, y: 0, z: 0 }) : p;
@@ -22,7 +22,8 @@ describe('grapple', () => {
     const y = onShip(r, d.sail.half * 0.94, d.sail.yard, d.mast.z);
     r.step({ a: at(r, 'a', y.x, y.y, y.z, { buttons: Q }) });
     expect(p.hook).toBe(HOOK.SWING);
-    expect(p.cool).toBe(COOL.grapple);
+    expect(p.cool).toBe(MOVES[ROOK].q.wait);
+    expect(charges(p)).toBe(2);
     // The flight is long enough for the word to reach a slow connection.
     expect(p.knack).toBeGreaterThanOrEqual(GRAPPLE.least);
     r.run(0.7);
@@ -67,7 +68,7 @@ describe('grapple', () => {
     const { r, p } = start(ROOK), d = r.room.ship;
     r.cheat('a', { place: [0, d.deck, 0.9] });
     r.run(0.3);
-    const seen = r.room.ables.seen, eye = onShip(r, p.x, p.y + 1.54, p.z);
+    const seen = r.room.ables.parts[ROOK].seen, eye = onShip(r, p.x, p.y + 1.54, p.z);
     // Whatever way round she lies, some part of the pier can be hooked.
     let dir: any, got = noCatch();
     for (let g = 0; g < 6.28 && !dir; g += 0.05) for (const u of [-0.1, -0.2, -0.3]) { const v = { x: Math.sin(g) * Math.cos(u), y: Math.sin(u), z: Math.cos(g) * Math.cos(u) }; if (aimHook(seen, p, eye, v, got) && got.frame === FRAME.LAND) { dir = [g, u]; break; } }
@@ -97,7 +98,7 @@ describe('grapple', () => {
     const { r, p } = atSea(ROOK);
     r.step({ a: idle({ aimPitch: 1.4, aimYaw: 3, buttons: Q }) });
     expect(p.hook).toBe(HOOK.NONE);
-    expect(p.cool).toBe(COOL.tap);
+    expect([p.cool, p.beat]).toEqual([0, TAP]);
   });
   test('never pulls on a hook it has left behind', () => {
     const { r, p } = atSea(ROOK), d = r.room.ship, y = onShip(r, d.sail.half * 0.94, d.sail.yard, d.mast.z);
@@ -126,34 +127,6 @@ describe('a slow connection', () => {
     expect(Math.hypot(word.x - p.x, word.y - p.y, word.z - p.z)).toBeLessThan(0.05);
   });
   test('no hook lands sooner than 230 ms', () => { expect(hookFlight(3) / 60).toBeGreaterThan(0.23); });
-});
-
-describe('skipping shot', () => {
-  const shot = (r: TestRoom) => r.sent.filter((m) => m.type === 'skip').length;
-  test('the ball bounces on, and only the one', () => {
-    const { r, p } = atSea(EMBER);
-    r.cheat('a', { station: STATION.CANNON });
-    r.step({ a: idle({ buttons: Q, yaw: Math.PI / 2 }) });
-    expect(p.knack).toBe(SKIP.ready);
-    r.step({ a: idle({ buttons: BTN.FIRE, yaw: Math.PI / 2, pitch: -0.03 }) });
-    expect(p.cool).toBe(COOL.skip);
-    r.run(6, { a: idle({ yaw: Math.PI / 2 }) });
-    expect(shot(r)).toBe(SKIP.hops);
-    r.step({ a: idle({ buttons: BTN.FIRE, yaw: Math.PI / 2, pitch: -0.03 }) });
-    r.run(3);
-    expect(shot(r)).toBe(SKIP.hops);
-  });
-  test('hurts a raider twice as much, at the waterline', () => {
-    const { r, p } = atSea(EMBER);
-    r.cheat('a', { foe: { far: 70, bearing: Math.PI / 2, heading: 0 }, holdFire: true });
-    r.cheat('a', { station: STATION.CANNON });
-    const f = r.room.battle.foe; Object.assign(f, { speed: 0, sail: 0, anchor: 1 });
-    const hit = (buttons: number, pitch: number) => { const was = f.flood; p.cool = 0; if (buttons) r.step({ a: idle({ buttons, yaw: Math.PI / 2, pitch }) }); r.step({ a: idle({ buttons: BTN.FIRE, yaw: Math.PI / 2, pitch }) }); r.run(2.2, { a: idle({ yaw: Math.PI / 2, pitch }) }); return f.flood - was; };
-    // Aimed far too low: an ordinary ball is lost in the sea.
-    expect(hit(0, -0.09)).toBeLessThan(0.01);
-    // One hit does 0.026 and then leaks a little.
-    expect(hit(Q, -0.09)).toBeGreaterThan(2 * 0.026);
-  });
 });
 
 describe('slipstream', () => {
@@ -186,34 +159,5 @@ describe('slipstream', () => {
     r.step({ a: idle({ buttons: Q, mz: 1 }), b: idle({ mz: 1, yaw: Math.PI }) });
     r.run(3.2, { a: idle({ mz: 1 }), b: idle({ mz: 1, yaw: Math.PI }) });
     expect(b.z).toBeLessThan(70);
-  });
-});
-
-describe('slap patch', () => {
-  test('seals a hole from right across the ship', () => {
-    const { r, p } = atSea(TULLY), d = r.room.ship;
-    r.cheat('a', { breach: 1 });
-    r.cheat('a', { place: [0, d.quarterdeck, d.stern + 1] });
-    expect(r.room.battle.openHoles).toBe(1);
-    r.step({ a: idle({ buttons: Q }) });
-    expect(p.cool).toBe(COOL.patch);
-    expect(r.room.battle.openHoles).toBe(1);
-    r.run(0.5);
-    expect(r.room.battle.openHoles).toBe(0);
-  });
-  test('with nothing to patch it is ready again at once', () => {
-    const { r, p } = atSea(TULLY);
-    r.step({ a: idle({ buttons: Q }) });
-    expect(p.cool).toBeLessThanOrEqual(COOL.tap);
-    r.run(1);
-    expect(p.cool).toBe(0);
-  });
-  test('two patches never go for one hole', () => {
-    const { r } = atSea(TULLY);
-    r.cheat('a', { breach: 2 });
-    const p = r.player('a');
-    r.step({ a: idle({ buttons: Q }) }); p.cool = 0; r.step(); r.step({ a: idle({ buttons: Q }) });
-    r.run(0.6);
-    expect(r.room.battle.openHoles).toBe(0);
   });
 });

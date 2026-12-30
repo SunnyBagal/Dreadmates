@@ -2,7 +2,7 @@ import {
   BLADE, EDGE, EYE, FRAME, ITEM, REACH, SIGHT, aimAt, flyBall, grip, gripAt, gunOf, outward, shipToWorld, strokeOf, wields, worldY,
   type PlayerInput, type PlayerState, type Pose, type Sea, type ShipDef, type Struck, type Timber, type Vec3,
 } from '@dreadmates/shared';
-import type { Targets } from './targets.ts';
+import { KIND, type Targets } from './targets.ts';
 
 /** How far back a shot may be judged, in steps. Half a second covers a slow connection and the picture's own delay. */
 export const PAST = 30;
@@ -34,11 +34,13 @@ export class Arsenal {
   private foeThere = false;
   private targets: readonly Targets[];
   private send: (type: string, m: unknown) => void;
+  /** Somebody of ours has hurt something. */
+  private hit: (slot: number, damage: number) => void;
   private from = vec(); private to = vec(); private dir = vec();
   private wood: Timber[];
 
-  constructor(def: ShipDef, foeDef: ShipDef, targets: readonly Targets[], send: (type: string, m: unknown) => void) {
-    this.targets = targets; this.send = send;
+  constructor(def: ShipDef, foeDef: ShipDef, targets: readonly Targets[], send: (type: string, m: unknown) => void, hit: (slot: number, damage: number) => void = () => {}) {
+    this.targets = targets; this.send = send; this.hit = hit;
     this.wood = [{ def, pose: pose0() }, { def: foeDef, pose: pose0() }];
   }
   /** Once a step, when both ships have moved. */
@@ -58,6 +60,7 @@ export class Arsenal {
       to.x = from.x + (to.x - from.x) * along; to.y = from.y + (to.y - from.y) * along; to.z = from.z + (to.z - from.z) * along;
       k = 'flesh';
       best.strike(id, gun.damage, dir.x * gun.push, dir.z * gun.push, p.slot, true);
+      if (best.kind !== KIND.POWDER) this.hit(p.slot, gun.damage);
     }
     this.send('shot', { t, slot: p.slot, item, a: [from.x, from.y, from.z], b: [to.x, to.y, to.z], k } satisfies ShotNews);
   }
@@ -95,6 +98,7 @@ export class Arsenal {
         at.push([chest.x + (to.x - chest.x) * h.along, chest.y + (to.y - chest.y) * h.along, chest.z + (to.z - chest.z) * h.along]);
         // Away from the striker, whichever way the edge was going.
         g.strike(h.id, k.damage, Math.sin(yaw) * k.push, Math.cos(yaw) * k.push, p.slot, false);
+        if (g.kind !== KIND.POWDER) this.hit(p.slot, k.damage);
       }
     }
     if (at.length) this.send('cut', { t, slot: p.slot, cut: p.cut ?? 0, at } satisfies CutNews);

@@ -67,7 +67,7 @@ export function stepPlayer(d: ShipDef, p: PlayerState, i: PlayerInput, dt: numbe
   p.yaw = i.yaw;
   p.pitch = i.pitch;
   stepArms(p, i, pressed);
-  stepAble(p, pressed);
+  stepAble(p, i, pressed);
   if (p.station === STATION.ROPE) return stepRope(onFoe(p.frame) ? RAIDER : d, p, i, pressed, dt);
   if (p.frame === FRAME.WATER) return stepSwimmer(p, i, pressed, dt);
   if (p.frame === FRAME.FOE) d = RAIDER;

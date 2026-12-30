@@ -98,7 +98,7 @@ const sharks = new SharksView(env), diver = new Diver(), feetOf = (i: number): T
 scene.add(sharks.group);
 sharks.onFin = (x, z) => { wake.puck(x, z, 0, 0, 0.35, 0.55, 1.1); };
 const audio = new Audio(), controls = new Controls();
-const abilities = new Abilities(audio, spray, depths);
+const abilities = new Abilities(audio, spray, depths, env);
 scene.add(abilities.group);
 const gunView = new GunView(), foundering = new Foundering();
 /** Built once we know which ship this crew sails. */
@@ -110,7 +110,7 @@ function launch(d: ShipDef, slot: number): void {
   foeLamps = lanternsOf(RAIDER);
   fitOut(fight.hold);
   scene.add(fight.ship.group, fight.fx.group, fight.sight.view.mesh);
-  fight.onAble = (type, m) => abilities.told(type, m, net!);
+  fight.onAble = (type, m) => abilities.told(type, m);
   weapons = new Weapons(camera, slot, d, pose, crew, fight, spray, wake, audio);
   scene.add(weapons.view.streaks, weapons.view.trails.mesh);
   weapons.steel.guards = guards; weapons.steel.sharks = sharks; audio.forge();
