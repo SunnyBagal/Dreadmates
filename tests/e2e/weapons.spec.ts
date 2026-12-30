@@ -114,7 +114,8 @@ test('hold the right button with empty hands: the spyglass comes up, and what it
   await expect.poll(() => a.evaluate(() => window.__dm.camera.fov)).toBeLessThan(fov / 2);
   // The mate sees it up, and hears what was seen.
   await expect.poll(() => b.evaluate(() => [...window.__dm.net().voyage.players.values()].some((p: { item: number }) => p.item === 4))).toBe(true);
-  for (const p of [a, b]) await expect(p.locator('#spied-marks')).toContainText('Raider');
+  for (const p of [a, b]) await expect.poll(() => p.evaluate(() => window.__dm.glass().marks.length)).toBe(1);
+  await expect(a.locator('#spied-marks')).toContainText('Raider');
   // The wheel zooms, and leaves the hand alone.
   await a.evaluate(() => window.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 })));
   await expect(a.locator('#glass-power')).toHaveText('×5');
