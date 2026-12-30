@@ -21,9 +21,9 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
     q: { name: 'Grapple', wait: s(8), charges: 3, lasts: 0,
       line: 'Throws a hook. Swing, haul yourself aboard and land boots first, or drag a man off his feet.',
       cost: 'Three throws, and each takes 8 seconds to come back.', answer: 'A raider beside the hook cuts the line, and Rook drops into the sea.' },
-    ult: { name: 'All Aboard!', shout: 'All aboard!', warn: 1.1, lasts: 14,
+    ult: { name: 'All Aboard!', shout: 'All aboard!', warn: 1.1, lasts: 10,
       line: 'Three lines bite into a raider and drag her alongside, tied fast. Everybody over the rail!',
-      cost: 'We are tied to her too, and cannot sail away.', answer: 'Her men chop the lines. When all three are cut she is free.' },
+      cost: 'We are tied to her too, and cannot sail away.', answer: 'Her men chop the lines, one after another. When all three are cut she is free.' },
   },
   [HERO.EMBER]: {
     q: { name: 'Sticky Keg', wait: s(28), charges: 1, lasts: 6,

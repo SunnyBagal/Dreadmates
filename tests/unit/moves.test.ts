@@ -186,6 +186,14 @@ describe('All Aboard!', () => {
       expect(w.crew.fencers.chores.length).toBe(0);
     }
   });
+  test('one of her men at a time is at the lines, and only by cutting do they get the next', () => {
+    const w = sea([HERO.ROOK], 40); w.ult('a'); let most = 0, cut = 0;
+    for (let i = 0; i < 600 && w.work(WORK.LINES); i++) {
+      w.r.step(); const { chores } = w.crew.fencers; most = Math.max(most, chores.length);
+      const n = w.told('chopped').length; if (n > cut) { cut = n; expect(chores.length).toBe(n < 3 ? 1 : 0); }
+    }
+    expect(most).toBe(1); expect(cut).toBeGreaterThan(0);
+  });
   test('the bulwark falls across', () => {
     const w = sea([HERO.ROOK, HERO.TULLY], 40); w.ult('a'); w.r.run(3);
     w.r.step({ b: idle({ buttons: Q, aimYaw: LEFT }) }); w.r.run(0.2);

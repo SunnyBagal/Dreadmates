@@ -204,14 +204,16 @@ export class Rook implements HeroPart {
     const { f, w } = l, hers = worldToShip(f.pose, this.kit.sim.x, 0, this.kit.sim.z, this.w).x < 0 ? -1 : 1;
     l.tied = true;
     f.crew?.each((i) => f.crew!.feel(i, VERB.HOLD, 1, LINES.stagger, w.slot, f.pose));
-    LINES.at.forEach((z, i) => {
-      const c = chore(hers * (hullHalfWidth(RAIDER, z) - 0.6), RAIDER.deck, z, LINES.cut, () => {
+    const chop = (i: number): void => {
+      const c = chore(hers * (hullHalfWidth(RAIDER, LINES.at[i]) - 0.6), RAIDER.deck, LINES.at[i], LINES.cut, () => {
         w.n &= ~(1 << i);
         this.kit.tell('able', { t: this.kit.st.t, hero: HERO.ROOK, k: 'chopped', slot: w.slot, i });
-        if (!w.n) this.kit.end(w.slot);
+        if (!w.n) this.kit.end(w.slot); else if (this.lines === l) chop(i + 1);
       });
       l.chores.push(c); f.crew?.fencers.chores.push(c);
-    });
+    };
+    // One man at a time takes the axe to them, and the rest stay at their guns.
+    chop(0);
     this.kit.tell('able', { t: this.kit.st.t, hero: HERO.ROOK, k: 'crunch', slot: w.slot, side: l.side });
   }
   /** Tully's wall falls across, and flattens whoever stands under it. */
