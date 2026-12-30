@@ -210,6 +210,16 @@ const SHOTS = {
   behind: { storm: 0, wait: 1800, item: 3, third: true, place: [1.2, 1.5, -0.4], yaw: 1.4, pitch: 0, foe: { far: 24, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
   raiders: { storm: 0, wait: 1000, foe: { far: 20, bearing: 1.5, heading: 0 }, test: { anchor: 1 }, cam: ship([10, 4.6, 5], [20, 2.4, 5]) },
   climbing: { storm: 0, wait: 900, place: [0, 1.5, 0.95], yaw: 0, pitch: 0, cam: ship([7, 3.2, 4], [2.4, 1.2, 0]), climb: 1000 },
+  // The flag: from the deck, from the wheel looking up, from 60 metres, and the page it is made on.
+  flagdeck: { storm: 0, sail: 1, wait: 2500, place: [1.4, 1.5, 4.4], yaw: 3.5, pitch: 0.95 }, flagstorm: { storm: 1, sail: 0.7, wait: 4000, place: [1.4, 1.5, 4.4], yaw: 3.5, pitch: 0.95 }, flagnight: { hour: 23, storm: 0, sail: 1, wait: 2500, place: [1.4, 1.5, 4.4], yaw: 3.5, pitch: 0.95 },
+  flagfar: { storm: 0, sail: 1, wait: 4000, cam: ship([-60, 6, 8], [0, 7, 0]) }, flagfarnight: { hour: 23, storm: 0, sail: 1, wait: 4000, cam: ship([-60, 6, 8], [0, 7, 0]) }, flagfarstorm: { storm: 1, sail: 0.7, wait: 4000, cam: ship([-60, 6, 8], [0, 7, 0]) },
+  flagnear: { storm: 0, sail: 1, wait: 2500, cam: ship([-4.5, 14.5, 2.6], [0.3, 14, 1.2]) }, flagback: { storm: 0, sail: 1, wait: 2500, cam: ship([4.8, 14.5, 1.6], [0.3, 14, 1.2]) }, flagbrig: { level: 2, storm: 0, sail: 1, wait: 2500, cam: ship([-24, 9, 14], [0, 13, 0]) },
+  flagnest: { storm: 0, sail: 1, wait: 3000, place: [0, 10.5, 0.85], yaw: 0.5, pitch: 0.2 }, flagfoe: { storm: 0, wait: 3000, foe: { far: 34, bearing: 1.5, heading: 0 }, test: { holdFire: true }, cam: ship([10, 6, 8], [33, 8, 2]) },
+  flagchoose: { storm: 0, wait: 1500, choose: 'Pirates', flown: true }, flagmaker: { storm: 0, wait: 1500, pause: true, maker: true }, flagmakersmall: { storm: 0, wait: 1500, pause: true, maker: true, size: [960, 540] }, flagmakerbig: { storm: 0, wait: 1500, pause: true, maker: true, size: [2560, 1440] },
+  // Night skies: looking up from the wheel, through the masts, and out at sea.
+  sky22: { hour: 22, storm: 0, wait: 3500, place: [1.2, 2.2, -4.2], yaw: 0, pitch: 0.62 }, sky02: { hour: 2, storm: 0, wait: 3500, place: [1.2, 2.2, -4.2], yaw: 0, pitch: 0.62 }, skyeast22: { hour: 22, storm: 0, wait: 3500, place: [1.2, 2.2, -4.2], yaw: 1.7, pitch: 0.5 }, skyeast02: { hour: 2, storm: 0, wait: 3500, place: [1.2, 2.2, -4.2], yaw: 1.7, pitch: 0.5 },
+  skygaze0: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 0 }, skygaze1: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 1 }, skygaze2: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 2 }, skygaze3: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 3 }, skygaze4: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 4 }, skygaze5: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 5 }, skygaze6: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 6 }, skygaze7: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 7 },
+  skysouth22: { hour: 22, storm: 0, wait: 3500, place: [1.2, 2.2, 1.6], yaw: 3.14, pitch: 0.5 }, skywest02: { hour: 2, storm: 0, wait: 3500, place: [-1.2, 2.2, 3], yaw: -1.6, pitch: 0.5 }, skymasts: { hour: 23.5, storm: 0, sail: 1, wait: 3500, place: [0.7, 1.5, 4.5], yaw: 3.5, pitch: 0.8 }, skystorm: { hour: 23, storm: 0.5, wait: 3500, place: [1.2, 2.2, -4.2], yaw: 0, pitch: 0.62 }, skyside: { hour: 1, storm: 0, wait: 3500, cam: ship([-10, 2.5, -13], [2, 14, 12]) },
   choose: { storm: 0, wait: 1800, choose: 'Pirates' },
   chooseships: { storm: 0, wait: 2500, choose: 'Ships' },
   choosesmall: { storm: 0, wait: 1800, choose: 'Pirates', crew: 1, size: [960, 540] },
@@ -257,7 +267,7 @@ async function one(name) {
   if (name !== 'menu' && !s.menu && !s.choose) await p.evaluate(() => { window.__dm.board(); window.__dm.stats.toggle(); });
   if (s.mortar) await p.evaluate(() => { for (const c of window.__dm.def().cannons) c.kind = 'mortar'; });
   if (s.sail !== undefined || s.station) await p.evaluate(([sail, station]) => window.__dm.net().room.send('test', { sail, anchor: 0, trim: 0.25, speed: sail ? 7 : 0, station, pace: 1 }), [s.sail ?? 0, s.station ?? 0]);
-  if (s.place) await p.evaluate(([place, yaw, pitch]) => { const d = window.__dm; d.net().room.send('test', { place }); d.controls.yaw = yaw; d.controls.pitch = pitch; }, [s.place, s.yaw, s.pitch]);
+  if (s.place) await p.evaluate(([place, yaw, pitch]) => { const d = window.__dm; d.net().room.send('test', { place }); d.controls.yaw = yaw; d.controls.pitch = pitch; }, [s.place, s.yaw ?? 0, s.pitch ?? 0]);
   if (s.dive) await p.evaluate((q) => window.__dm.net().room.send('test', { water: [q.x, q.y, q.z] }), s.dive);
   if (s.shark) await p.evaluate((h) => { window.__dm.sharks.hold = h; }, s.shark);
   if (s.swim) await p.evaluate(() => window.__dm.net().room.send('test', { swim: true }));
@@ -287,6 +297,10 @@ async function one(name) {
   if (s.key) { await p.keyboard.down(s.key); await p.waitForTimeout(s.hold); }
   if (s.after) { await p.keyboard.up(s.key); await p.waitForTimeout(s.after); }
   if (s.pause) await p.evaluate(() => window.__dm.pause());
+  // Turn to a constellation and look at it long enough for it to answer.
+  if (s.gaze !== undefined) { await p.evaluate((i) => { const d = window.__dm, c = d.constellations, v = c.middles[i].clone().applyMatrix3(d.env.u.uTurn.value); d.controls.yaw = Math.atan2(v.x, v.z) - d.pose.heading; d.controls.pitch = Math.asin(v.y) - 0.05; }, s.gaze); await p.waitForTimeout(3500); }
+  if (s.flown) { await p.getByRole('button', { name: 'Flag', exact: true }).click(); await p.getByRole('button', { name: 'Surprise me' }).click(); await p.getByRole('button', { name: 'Fly it' }).click(); await p.waitForTimeout(2500); }
+  if (s.maker) { await p.evaluate(() => window.__dm.flagMaker.show()); await p.waitForTimeout(700); }
   if (s.cam && name.startsWith('sea')) await p.evaluate(() => { document.getElementById('hud').hidden = true; });
   await p.screenshot({ path: `${OUT}${process.env.TAG ?? ''}${name}.png` });
   const info = await p.evaluate(() => { const d = window.__dm; return `calls ${d.stats.calls} tris ${d.stats.triangles} load ${Math.round(d.loadMs())} ms speed ${d.net().timeline.now[5].toFixed(1)} err ${d.renderer.getContext().getError()}`; });

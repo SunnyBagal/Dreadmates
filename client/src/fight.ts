@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  GUN, LOOT, BODIES, MORTAR, RAIDER, STATION, ballAt, barrel, clamp, groundHeight, hullHalfWidth, launch, layOf, muzzle, reloadOf, sailEfficiency, shipPose, shipToWorld, smoothstep, sweepShip, traverseOf, WARE, windDirection, wrapAngle,
+  GUN, LOOT, BODIES, MORTAR, RAIDER, RAIDER_FLAGS, STATION, ballAt, barrel, clamp, groundHeight, hullHalfWidth, launch, layOf, muzzle, reloadOf, sailEfficiency, shipPose, shipToWorld, smoothstep, sweepShip, traverseOf, WARE, windDirection, wrapAngle,
   type PlayerInput, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
@@ -125,6 +125,8 @@ export class Fight {
     for (const g of this.since) for (let i = 0; i < g.length; i++) g[i] += dt;
 
     this.enemy(T, t, sea, ours, dt);
+    // The next raider comes under another flag. It changes only while there is none about.
+    if (!T[S.foe]) this.ship.fly(RAIDER_FLAGS[(net.voyage.voyage ?? 0) % RAIDER_FLAGS.length]);
 
     // Guns point where their gunners look; an untended one settles level.
     shipMesh.guns.forEach((g, i) => {
