@@ -1,4 +1,4 @@
-import { ACT, BLOWS, BTN, EYE, FRAME, GUARDS, HERO, ITEM, LAIR, ORDER, PISTOL, RAIDERS, REACH, RIFLE, HAND, HANDS, RAIDER, groundHeight, onFoe, onShip, strokeOf } from '@dreadmates/shared';
+import { ACT, BLOWS, BO, BTN, EYE, FRAME, GUARDS, HERO, ITEM, LAIR, ORDER, PISTOL, RAIDERS, REACH, RIFLE, HAND, HANDS, RAIDER, STATION, groundHeight, onFoe, onShip, strokeOf } from '@dreadmates/shared';
 import type { Brains } from './brains.ts';
 import { DONE, FAIL, GOING, flat, vec, type Mind } from './mind.ts';
 import { JOB } from './kinds.ts';
@@ -45,10 +45,12 @@ export const combat = {
       b.world.raiders.fencers.men.forEach((o, i) => { if (!(st.men >> i & 1)) return; const far = flat(o.p, p); if (far < near) { near = far; best.id = MEN + i; best.score = 74; } });
       return best.id < 0 ? undefined : best;
     }
-    if (onShip(p.frame) && b.foe && b.world.sim.flood < 1) {
+    // The wheel is Bo's when he is to lay us alongside: he leaves the muskets to the others.
+    if (onShip(p.frame) && b.foe && !(p.slot === BO && b.world.helm.war.board && !b.spoken(STATION.HELM)) && b.world.sim.flood < 1) {
       b.at(p, w);
       let near = RIFLE.range * 0.45;
-      for (let i = 0; i < 3; i++) if (mark(b, MEN + i)) { const far = Math.hypot(t.x - w.x, t.z - w.z); if (far < near) { near = far; best.id = MEN + i; best.score = 47 + (p.hero === HERO.ROOK ? 3 : 0); } }
+      // Told to fight, they clear her muskets and leave her captain, the first of them, to whoever goes across.
+      for (let i = told ? 1 : 0; i < 3; i++) if (mark(b, MEN + i)) { const far = Math.hypot(t.x - w.x, t.z - w.z); if (far < near) { near = far; best.id = MEN + i; best.score = 47 + (p.hero === HERO.ROOK ? 3 : 0); } }
     }
     return best.id < 0 ? undefined : best;
   },
