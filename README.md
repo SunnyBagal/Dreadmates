@@ -52,6 +52,8 @@ pnpm test:e2e      # real browsers, including 150 ms of delay
 
 `node tools/music.mjs <folder> [tune]` renders the music to WAV files and prints how loud, in tune and in time it is. `node tools/listen.mjs <client port> <server port> <folder>` records it from the running game.
 
+`node tools/budget.mjs` says in about a minute whether the game is within its budget. `tools/hitches.mjs` names every long frame, `tools/soak.mjs` shows whether anything grows, and `tools/looks.mjs` compares pictures before and after a change.
+
 `tools/server/` holds the server's own tools: `step` times each part of a step, `weigh` weighs what is sent, `line` plays over bad connections, `rough` sends nonsense to your own local server, `rooms` opens and closes rooms, and `soak` plays with four browsers.
 
 `node tools/load.mjs --players 100` fills a server with players and times both ends. See [a hundred players](docs/HUNDRED_PLAYERS.md).

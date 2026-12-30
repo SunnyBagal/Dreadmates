@@ -170,4 +170,8 @@
 
 **Late inputs are caught up gently,** at most four a step and only after a long wait, so nobody sees a mate dart.
 
+**The title shows as soon as its own shaders are ready;** the rest are made behind it. All common surfaces share one shader and differ only in numbers, because each new shader costs a first visitor 0.05 to 0.1 seconds. New surfaces go through `surface()` or `submerge()` in `client/src/scene/water.ts`.
+
+**The sound card is opened before play and stays silent until the first click or key.** Opening it on that click stopped the page for a quarter of a second.
+
 **Pinned versions:** see each `package.json`. The dev start uses pnpm and Node's own TypeScript support, so there is no extra runner.
