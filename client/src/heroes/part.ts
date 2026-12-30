@@ -26,6 +26,8 @@ export interface View {
   ready: boolean;
   /** The shared clock as it is drawn, the page's own seconds, and seconds since the last frame. */
   t: number; clock: number; dt: number;
+  /** A word or two under our own dial: what the key would do if it went down now. Empty at the start of every frame. */
+  hint: string;
 }
 
 /** One hero as they are seen and heard: a class in a file of its own. All of it draws everybody's, not only our own. */

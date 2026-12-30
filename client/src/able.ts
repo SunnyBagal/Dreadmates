@@ -17,15 +17,16 @@ import type { Wake } from './scene/wake.ts';
 export class Abilities {
   readonly group = new THREE.Group();
   readonly calls: Calls;
-  private views = HERO_VIEWS();
+  private views: ReturnType<typeof HERO_VIEWS>;
   private v: View;
 
   constructor(audio: Audio, spray: Spray, depths: Underworld, env: Env) {
     this.v = {
       audio, spray, depths, env, net: undefined!, def: undefined!, pose: undefined!, fight: undefined!, sea: undefined!, controls: undefined!, camera: undefined!, crew: [], wake: undefined!, feet: undefined!,
-      first: false, eye: { x: 0, y: 0, z: 0 }, look: { x: 0, y: 0, z: 1 }, awake: false, press: false, ready: false, t: 0, clock: 0, dt: 0,
+      first: false, eye: { x: 0, y: 0, z: 0 }, look: { x: 0, y: 0, z: 1 }, awake: false, press: false, ready: false, t: 0, clock: 0, dt: 0, hint: '',
     };
     this.calls = new Calls();
+    this.views = HERO_VIEWS(env);
     for (const k in this.views) { const g = this.views[k]!.group; if (g) this.group.add(g); }
   }
 
@@ -50,6 +51,8 @@ export class Abilities {
     v.ready = v.awake && mayAble(me);
     v.press = v.ready && controls.tapped('KeyQ');
     this.calls.update(v);
+    v.hint = '';
     for (const k in this.views) this.views[k]!.draw?.(v);
+    this.calls.hint(v.hint);
   }
 }
