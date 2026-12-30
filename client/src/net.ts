@@ -153,7 +153,7 @@ export class Net {
       if (Math.abs(c.frame ?? 0) < 1) this.correction = Math.max(this.correction, Math.hypot(c.x ?? 0, c.y ?? 0, c.z ?? 0));
     }
     this.correction *= Math.exp(-dt * 0.8);
-    this.timeline.update(now / 1000, dt);
+    this.timeline.update(now / 1000);
   }
 
   /** Our own predicted player. Read positions through `value` so they are smooth between steps. */
