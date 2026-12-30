@@ -217,7 +217,7 @@ test('a keg, the oak and the choir, seen by both of two friends, with 150 ms of 
   await expect.poll(() => drawn(a, HERO.TULLY)).toBe(true);
 
   // An ultimate is called: both read the shout, both hear of the pair, and the raider feels it.
-  await send(a, { place: [0, CUTTER.deck, 0.4], ult: 100 }); await look(a, Math.PI / 2, 0); await a.waitForTimeout(500);
+  await send(a, { place: [0, CUTTER.deck, 0.4], ult: 100, foe: { far: 45, bearing: Math.PI / 2, heading: 0 } }); await look(a, Math.PI / 2, 0); await a.waitForTimeout(500);
   await a.keyboard.press('x');
   for (const p of [a, b]) await expect(p.locator('#shout.on')).toContainText('Sing, my beauties!');
   for (const p of [a, b]) await expect.poll(() => works(p, WORK.CHOIR)).toHaveLength(1);
