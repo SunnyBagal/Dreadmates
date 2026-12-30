@@ -24,7 +24,8 @@ import { C, S } from './timeline.ts';
 interface Hit { id: number; t: number; k: 'ship' | 'rock' | 'sea' | 'flesh'; ship: number; x: number; y: number; z: number }
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const NEWS: Record<string, string> = {
-  'foe-sunk': 'She is going down!', sunk: 'The ship is lost. Swim clear!', 'new-ship': 'A new ship, and a fresh start.', tight: 'All patched. The pumps will clear the water.', 'tight-full': 'All patched, but there is too much water for the pumps. Fetch the bucket from the mast!',
+  'foe-sunk': 'She is going down!', sunk: 'The ship is lost. Swim clear!', 'new-ship': 'A new ship, and a fresh start.', tight: 'All patched. The pumps will clear the water.', 'tight-full': 'All patched, but there is too much water for the pumps. Fetch a bucket from the mast!',
+  planked: 'A new plank. She is sounder for it.', sound: 'Sound as the day she was launched.',
   'foe-leaves': 'The raiders turn away. They keep clear of the islands.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
   'lair-found': 'Widowmaw. The charts say nothing of it, and sailors will not speak of it.', 'lair-quiet': 'The island is quiet. For now.', 'hoard-sunk': 'The hoard has gone to the bottom!',
   'coffer-sunk': 'A small chest has gone to the bottom.', fruit: 'Fruit for the larder.', 'larder-full': 'The larder is full.', stowed: 'Planks for the store.',
@@ -36,7 +37,7 @@ export class Fight {
   readonly fx: BattleFx;
   readonly sight = new Sight();
   readonly ship: ShipMesh;
-  readonly hold: HoldDamage;
+  hold: HoldDamage;
   readonly crew: CrewMesh[];
   readonly men = new RaiderCrew();
   readonly pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };

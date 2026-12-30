@@ -1,25 +1,25 @@
-import { expect, it } from 'vitest';
-import { CUTTER, DT, GUN, HELM_SAIL, Sea, rng, shipPose, stepShip } from '@dreadmates/shared';
+import { describe, expect, it } from 'vitest';
+import { DT, GUN, HELM_SAIL, SHIPS, Sea, rng, shipPose, stepShip, type ShipDef } from '@dreadmates/shared';
 import { Battle, FOE, freshShip } from '../../server/src/battle.ts';
 import { solve } from '../../server/src/mate.ts';
 import { Helmsman } from '../../server/src/pilot.ts';
 import { ShipSchema, VoyageState } from '../../server/src/schema.ts';
 
 /** One player at the guns while Bo steers. At `shaky` 1 they hit a bit under half the time, at a half about three times in four, and they are not quite as fast as the gun. Gives the seconds from their first shot to her sinking. */
-function duel(seed: number, storm: number, shaky: number): number {
+function duel(d: ShipDef, seed: number, storm: number, shaky: number): number {
   const st = new VoyageState(), ours = freshShip(), pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 }, sea = new Sea(), bo = new Helmsman(), r = rng(seed + 99), lay = { traverse: 0, lift: 0, range: 0, lay: 0 };
   st.ship = new ShipSchema(); st.enemy = new ShipSchema(); st.t = seed * 40; st.storm = storm; st.foe = 0;
-  const b = new Battle(st, CUTTER, () => {}, () => {}, rng(seed)), shake = () => r() + r() + r() - 1.5;
+  const b = new Battle(st, d, () => {}, () => {}, rng(seed)), shake = () => r() + r() + r() - 1.5;
   Object.assign(ours, { anchor: 0, sail: 1, speed: 6 });
   b.arrive(ours, 210);
   let begun = 0, wait = 0;
   for (let i = 0; i < 200 * 60; i++) {
     st.t += DT; sea.set(st.t, storm);
-    bo.step(CUTTER, ours, b.foe, { sail: true, anchor: true }, st.t, DT);
+    bo.step(d, ours, b.foe, { sail: true, anchor: true }, st.t, DT);
     if (ours.pace > 0.1) ours.sail = Math.min(1, ours.sail + HELM_SAIL.out * DT); else if (ours.pace < -0.1) ours.sail = Math.max(0, ours.sail - HELM_SAIL.in * DT);
-    stepShip(CUTTER, ours, st.t, storm, DT); shipPose(CUTTER, ours, ours.turn, sea, pose);
+    stepShip(d, ours, st.t, storm, DT); shipPose(d, ours, ours.turn, sea, pose);
     if ((wait -= DT) <= 0) for (const g of [2, 3]) {
-      const f = b.foe, a = solve(CUTTER, pose, g, ours.speed, b.foePose.x, b.foePose.z, b.foePose.y + 1.1, Math.sin(f.heading) * f.speed, Math.cos(f.heading) * f.speed, lay);
+      const f = b.foe, a = solve(d, pose, g, ours.speed, b.foePose.x, b.foePose.z, b.foePose.y + 1.1, Math.sin(f.heading) * f.speed, Math.cos(f.heading) * f.speed, lay);
       if (a.range > 90 || Math.abs(a.traverse) > GUN.traverse || !b.fire(g, a.traverse + shake() * 0.16 * shaky, a.lay + shake() * 0.06 * shaky, pose, ours)) continue;
       wait = 1.5; begun ||= i / 60;
       break;
@@ -30,8 +30,10 @@ function duel(seed: number, storm: number, shaky: number): number {
   return Infinity;
 }
 
-it.each([[0, 1], [1, 1], [0, 0.5], [1, 0.5]])('a fight for one player lasts 30 to 60 seconds (storm %d, hands that shake %d)', (storm, shaky) => {
-  const last = Array.from({ length: 11 }, (_, i) => duel(i, storm, shaky)).sort((a, b) => a - b);
-  expect(last[5]).toBeGreaterThan(30); expect(last[5]).toBeLessThan(60);
-  expect(last[1]).toBeGreaterThan(22); expect(last[9]).toBeLessThan(75);
+describe.each(SHIPS)('$name', (d) => {
+  it.each([[0, 1], [1, 1], [0, 0.5], [1, 0.5]])('a fight for one player lasts 30 to 60 seconds (storm %d, hands that shake %d)', (storm, shaky) => {
+    const last = Array.from({ length: 11 }, (_, i) => duel(d, i, storm, shaky)).sort((a, b) => a - b);
+    expect(last[5]).toBeGreaterThan(30); expect(last[5]).toBeLessThan(60);
+    expect(last[1]).toBeGreaterThan(22); expect(last[9]).toBeLessThan(75);
+  });
 });

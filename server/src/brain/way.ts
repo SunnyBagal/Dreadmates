@@ -213,8 +213,9 @@ function shoreNet(i: Island): Net {
   }, (a, b, x, z) => Math.abs(a - b) < UP || Math.abs(groundHeight(x, z) - (a + b) / 2) < 0.4);
 }
 
-const decks = new WeakMap<ShipDef, Net>(), shores = new Map<number, Net>();
-export function deckOf(d: ShipDef): Net { let n = decks.get(d); if (!n) decks.set(d, (n = deckNet(d))); return n; }
+/** By the ship's level: every room has its own copy of her, and a crew may change ships. */
+const decks = new Map<number, Net>(), shores = new Map<number, Net>();
+export function deckOf(d: ShipDef): Net { let n = decks.get(d.level); if (!n) decks.set(d.level, (n = deckNet(d))); return n; }
 export function shoreOf(i: Island): Net { let n = shores.get(i.id); if (!n) shores.set(i.id, (n = shoreNet(i))); return n; }
 /** Work out every island before anyone sails, so no voyage has to wait for it. */
 export function chart(): void { for (const i of ISLANDS) shoreOf(i); }

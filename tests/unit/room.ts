@@ -15,7 +15,10 @@ export class TestRoom {
     this.room.setFixedTimestep(() => {}, 1);
     this.room.inputs = { get: (id: string) => { const q = this.queue.get(id) ?? []; this.queue.set(id, []); return q; } };
   }
-  join(id: string): any { this.room.onJoin({ sessionId: id }); return this.player(id); }
+  join(id: string, wants?: object): any { this.room.onJoin({ sessionId: id }, wants); return this.player(id); }
+  /** Cut off without a goodbye, and back again. */
+  drop(id: string): void { this.room.allowReconnection = () => {}; this.room.onDrop({ sessionId: id }); }
+  back(id: string): void { this.room.onReconnect({ sessionId: id }); }
   leave(id: string): void { this.room.onLeave({ sessionId: id }); }
   player(id: string): any { return this.room.state.players.get(id); }
   /** The jumps the browser tests use. */
