@@ -2,6 +2,7 @@
 // Every line is one round of that, measured after a full clearing of memory: anything that keeps growing is a leak.
 // `page_MB` is the page's whole process, with the sound and music that `heap_MB` leaves out. `graphics_MB` is the browser's drawing process.
 //   URL=http://localhost:<client> PORT=<server> node tools/soak.mjs [seconds: 600]
+// HEADLESS=1 opens no window, so nobody can close it halfway. Memory means the same; frame times then do not wait for the screen.
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { loadavg } from 'node:os';
@@ -9,7 +10,7 @@ import { SHIPS } from '../shared/src/index.ts';
 const URL_ = process.env.URL, PORT = process.env.PORT, seconds = Number(process.argv[2] ?? 600);
 if (!URL_ || !PORT) { console.error('Say which game: URL=http://localhost:<client port> PORT=<server port>'); process.exit(1); }
 const args = ['--use-angle=metal', '--window-size=1920,1200', '--window-position=0,0', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'];
-const browser = await chromium.launch({ channel: 'chrome', headless: false, args }), extra = await chromium.launch({ channel: 'chrome', args: args.slice(0, 1) });
+const browser = await chromium.launch({ channel: 'chrome', headless: !!process.env.HEADLESS, args }), extra = await chromium.launch({ channel: 'chrome', args: args.slice(0, 1) });
 const p = await (await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })).newPage(), cdp = await p.context().newCDPSession(p), faults = new Set();
 p.on('pageerror', (e) => faults.add(e.message)); p.on('console', (m) => { if (m.type() === 'error') faults.add(m.text()); });
 await p.goto(`${URL_}/?test=1&dpr=1&pace=0&seed=5&port=${PORT}`);
@@ -33,6 +34,7 @@ do {
   await cdp.send('HeapProfiler.collectGarbage');
   const m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
   rows.push({ second: Math.round((Date.now() - began) / 1000), heap_MB: +(m.JSHeapUsedSize / 1e6).toFixed(1), page_MB: await size('renderer'), graphics_MB: await size('GPU'), ...(await p.evaluate(() => { const i = window.__dm.renderer.info; return { shapes: i.memory.geometries, textures: i.memory.textures, shaders: i.programs.length }; })), page_parts: m.Nodes, listeners: m.JSEventListeners, p95_ms: +t.p95.toFixed(1), p99_ms: +t.p99.toFixed(1), worst_ms: +t.max.toFixed(1), load: Math.round(loadavg()[0]) });
+  console.log(JSON.stringify(rows.at(-1))); // As it goes, so a run cut short still tells something.
 } while (Date.now() - began < seconds * 1000);
 console.table(rows); console.log('Sound was', await p.evaluate(() => window.__dm.audio.ctx?.state)); if (faults.size) console.log('The page complained:', [...faults]);
 await browser.close(); await extra.close();
