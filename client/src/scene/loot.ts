@@ -4,7 +4,7 @@ import { coinGeometry } from './coin.ts';
 import { Builder } from './build.ts';
 import type { Env } from './env.ts';
 import type { Kit } from './kit.ts';
-import { barrel, itemMaterial, powderKeg } from './models/index.ts';
+import { barrel, itemMaterial, planks, powderKeg } from './models/index.ts';
 import { woodTextures } from './textures.ts';
 import { submerge } from './water.ts';
 
@@ -110,8 +110,8 @@ export class LootView {
     chest(cw, cm); basket(bk); hoard(hw, hm);
     const chests = { meshes: [many(cw, wood, LOOT_SLOTS), many(cm, metal, LOOT_SLOTS)], n: 0 }, one = (g: Builder | THREE.BufferGeometry, mat: THREE.Material) => ({ meshes: [many(g, mat, LOOT_SLOTS)], n: 0 });
     // A small chest is the same chest, smaller, so both draw in one call.
-    this.stacks = [chests, one(bk, soft), one(barrel(), item), one(powderKeg(), item), { meshes: [many(hw, wood, 1), many(hm, metal, 1)], n: 0 }];
-    this.stackOf = { [LOOT.CHEST]: chests, [LOOT.COFFER]: chests, [LOOT.FRUIT]: this.stacks[1], [LOOT.BARREL]: this.stacks[2], [LOOT.POWDER]: this.stacks[3], [LOOT.HOARD]: this.stacks[4] };
+    this.stacks = [chests, one(bk, soft), one(barrel(), item), one(powderKeg(), item), { meshes: [many(hw, wood, 1), many(hm, metal, 1)], n: 0 }, one(planks(), item)];
+    this.stackOf = { [LOOT.CHEST]: chests, [LOOT.COFFER]: chests, [LOOT.FRUIT]: this.stacks[1], [LOOT.BARREL]: this.stacks[2], [LOOT.POWDER]: this.stacks[3], [LOOT.HOARD]: this.stacks[4], [LOOT.PLANKS]: this.stacks[5] };
 
     // X marks the spot: two strokes of red paint that follow the ground.
     const g = new THREE.PlaneGeometry(1, 1, 12, 5);
@@ -213,7 +213,7 @@ export class LootView {
       }
       else {
         const y = sea.height(a.x, a.z), s = Math.sin(sea.t * 1.3 + i * 2), c = Math.cos(sea.t * 0.9 + i);
-        m.compose(at.set(a.x, y - 0.26 + s * 0.04, a.z), q.setFromEuler(e.set(s * 0.16, a.yaw + sea.t * 0.05, c * 0.2)), size.setScalar(big));
+        m.compose(at.set(a.x, y - (a.kind === LOOT.PLANKS ? 0.07 : 0.26) + s * 0.04, a.z), q.setFromEuler(e.set(s * 0.16, a.yaw + sea.t * 0.05, c * 0.2)), size.setScalar(big));
       }
       if (a.kind === LOOT.POWDER && !a.deep && a.work > 0) { at.set(0, 0.92, 0).applyMatrix4(m); this.onSpark(at.x, at.y, at.z); }
       for (const o of k.meshes) o.setMatrixAt(k.n, m);

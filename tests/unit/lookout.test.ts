@@ -74,7 +74,7 @@ describe('what each player is sent', () => {
   it('keeps loot adrift to itself until it is near, and never hides what the crew know of', () => {
     const w = sail({ hour: 12 });
     w.room.haul.float(LOOT.BARREL, 900, 0); w.run(0.2);
-    const i = w.room.state.loot.findIndex((a: any) => a.frame === FRAME.WATER), mine = () => w.ears.get('a')!.state.loot[i];
+    const i = w.room.state.loot.findIndex((a: any) => a.frame === FRAME.WATER && a.x === 900), mine = () => w.ears.get('a')!.state.loot[i];
     expect(i).toBeGreaterThan(0);
     expect(mine().kind).toBeFalsy(); expect(mine().x).toBeUndefined();
     expect(w.ears.get('a')!.state.loot[0].kind).toBe(LOOT.CHEST);

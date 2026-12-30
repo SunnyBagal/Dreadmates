@@ -12,9 +12,16 @@ export const WORLD_RADIUS = 1100;
  * Which space a player's x/y/z are measured in. The gap between values is deliberate:
  * the reconciler sees a frame change as a 1000-unit jump and cuts instead of gliding.
  */
-export const FRAME = { SHIP: 0, WATER: 1000, LAND: 2000 } as const;
+export const FRAME = { SHIP: 0, WATER: 1000, LAND: 2000, /** The raider's deck, in her own space. */ FOE: 3000 } as const;
+/** Aboard our own ship, aboard the raider, or on either deck. Ask these instead of `!== FRAME.SHIP`, which also means ashore, swimming and aboard her. */
+export const onShip = (frame: number): boolean => frame === FRAME.SHIP;
+export const onFoe = (frame: number): boolean => frame === FRAME.FOE;
+export const onDeck = (frame: number): boolean => frame === FRAME.SHIP || frame === FRAME.FOE;
 
 export const BTN = { JUMP: 1, USE: 2, FIRE: 4, MEND: 8, EAT: 16, /** Reload the gun in hand. */ LOAD: 32, /** The hero's own ability. */ ABILITY: 64, /** Go under while swimming. */ DIVE: 128 } as const;
+
+/** More buttons, sent as `hands`: `buttons` is full. */
+export const HANDS = { /** The blade is up to turn a blow. */ GUARD: 1, /** Every bit in use. The server ignores the rest. */ all: 1 } as const;
 
 /** What a player has out. Number keys choose it, starting from 1 for empty hands. */
 export const ITEM = { HANDS: 0, SWORD: 1, PISTOL: 2, RIFLE: 3, /** The spyglass. */ GLASS: 4 } as const;

@@ -178,7 +178,9 @@ export function islandAt(x: number, z: number, pad = 45): Island | undefined {
   for (const i of ISLANDS) if (Math.abs(x - i.x) < i.r * 1.2 + pad && Math.abs(z - i.z) < i.r * 1.2 + pad) return i;
   return undefined;
 }
-export function groundHeight(x: number, z: number): number { const i = islandAt(x, z); return i ? heightOn(i, x, z) : SEABED; }
+/** Far enough out for an island's slope to have reached the floor of the open sea, so that it never ends in a cliff. */
+const SLOPE = 76;
+export function groundHeight(x: number, z: number): number { const i = islandAt(x, z, SLOPE); return i ? heightOn(i, x, z) : SEABED; }
 /** The highest thing you could be standing on at a point, starting from height `y`. */
 export function landFloor(x: number, z: number, y: number, reach = 0.7): number {
   const i = islandAt(x, z);

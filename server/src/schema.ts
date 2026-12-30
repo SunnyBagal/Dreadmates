@@ -15,7 +15,7 @@ export const PlayerSchema = schema({
   /** As fine as the input they come from, so nothing is lost and prediction still agrees to the last bit. */
   yaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }), pitch: t.quantized({ min: -1.6, max: 1.6, bits: 16 }),
   /** Weapons. See `Arms` in the shared rules. */
-  item: t.uint8(), pistol: t.uint8(), rifle: t.uint8(), wait: t.uint8(), charge: t.uint8(), blows: t.uint8(),
+  item: t.uint8(), pistol: t.uint8(), rifle: t.uint8(), wait: t.uint8(), charge: t.uint8(), blows: t.uint8(), guard: t.uint8(), cut: t.uint8(),
   /** Who they are: one of HERO, the name over their head, and whether the server plays them. */
   hero: t.uint8(), name: t.string(), bot: t.boolean(),
 }, 'Player');
@@ -88,6 +88,8 @@ export const VoyageState = schema({
   hp: t.array('uint8'),
   /** What each crew slot's hands are busy with: 0 nothing, 1 digging, 2 hauling, 3 eating. */
   busy: t.array('uint8'),
+  /** Breath left by crew slot, in hundredths. Only what is below full matters to anyone. */
+  breath: t.array('uint8'),
   loot: t.array(LootSchema),
   /** The crew's shared purse and larder, how many chests they have sold, and which spot this map marks. */
   gold: t.uint32(), food: t.uint8(), voyage: t.uint8(), site: t.uint8(),
@@ -110,6 +112,8 @@ export const InputSchema = schema({
   pitch: t.quantized({ min: -1.6, max: 1.6, bits: 16 }),
   buttons: t.uint8(),
   item: t.uint8(),
+  /** See HANDS in the shared rules. */
+  hands: t.uint8(),
   aimYaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }),
   aimPitch: t.quantized({ min: -1.6, max: 1.6, bits: 16 }),
   seen: t.uint16(),

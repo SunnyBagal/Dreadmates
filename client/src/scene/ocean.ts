@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Sea, WAVES, WAVE_COUNT, hullSectionGLSL, surfGLSL, waveBodyGLSL, type ShipDef } from '@dreadmates/shared';
 import { SEA_LAMPS, SKY_GLSL, type Env } from './env.ts';
 import { SLICES, arcOf, fanOf, sliceOf } from './fan.ts';
+import { UNDER_GLSL, underUniforms } from './water.ts';
 import { WAKE_SIZE, type Wake } from './wake.ts';
 
 const CELL = 0.6, CELLS = 96, LEVELS = 7;
@@ -70,7 +71,7 @@ export class Ocean {
 
   constructor(env: Env, wake: Wake, d: ShipDef) {
     this.u = {
-      ...env.u, ...wake.u,
+      ...env.u, ...underUniforms(env), ...wake.u,
       uAmpW: { value: new Float32Array(WAVE_COUNT) }, uPhase: { value: new Float32Array(WAVE_COUNT) },
       uLength: { value: WAVES.map((w) => w.length) },
       uOrigin: { value: new THREE.Vector2() }, uShipInv: { value: this.inverse }, uFog: { value: 0 }, uSunk: { value: 0 },
@@ -104,7 +105,27 @@ export class Ocean {
         ${SKY_GLSL}
         uniform vec3 uDeep, uShallow; uniform sampler2D uRipple, uWake; uniform vec2 uWakeOrigin; uniform mat4 uShipInv; uniform float uFog, uUnder, uSunk; uniform vec3 uLamplight; uniform vec4 uLamps[${SEA_LAMPS}];
         varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold, vSurf;
+        ${UNDER_GLSL}
         ${hullSectionGLSL(d)}
+        /** The surface from beneath: overhead a bright round window on the sky, broken by the ripples. All round it the water below, mirrored. */
+        vec3 fromBelow(vec3 v, vec3 n, float dist, float wake) {
+          float cosIn = max(dot(v, n), 0.0), bent = 1.776 * (1.0 - cosIn * cosIn), open = 1.0 - smoothstep(0.7, 1.04, bent);
+          vec3 c = murk(reflect(v, -n)) * 1.25 + uShallow * 0.05 * (1.0 - uDark);
+          if (open > 0.0) {
+            vec3 out1 = normalize(vec3((v.xz - n.xz * cosIn) * 1.333, 0.0).xzy + n * sqrt(max(0.02, 1.0 - bent)));
+            out1.y = max(out1.y, 0.03);
+            vec3 sky = skyBase(normalize(out1)) * mix(vec3(0.62, 0.95, 0.92), vec3(0.75, 0.9, 1.0), uDark);
+            sky += uGlow * (pow(max(dot(normalize(out1), uSunDir), 0.0), 240.0) * 9.0 + pow(max(dot(normalize(out1), uSunDir), 0.0), 18.0) * 0.5);
+            c = mix(c, sky, open * 0.92);
+          }
+          // The bright rim of the window, and threads of light over the rest.
+          float web = texture2D(uNoise, vRest * 0.085 + n.xz * 0.25).r * texture2D(uNoise, vRest * 0.061 - n.xz * 0.2).r;
+          c += (uShallow * 0.35 + uGlow * vec3(0.3, 0.5, 0.45)) * smoothstep(0.2, 0.75, web) * (0.35 + 0.65 * open) * (1.0 - 0.7 * uStorm);
+          c = mix(c, vec3(0.75, 0.95, 0.92) * (0.18 + 0.5 * uAir) * mix(uShallow * 2.0 + 0.2, vec3(1.0), 0.4) * mix(1.0, 0.25, uDark), clamp(wake * 0.85, 0.0, 0.8));
+          vec3 k = exp(-dist * uMurk * vec3(0.06, 0.04, 0.038));
+          float s = pow(max(dot(v, uSunIn), 0.0), 2.0);
+          return c * k + murk(v) * (1.0 - k) + uGlow * vec3(0.5, 0.95, 0.85) * beams(v, dist) * (0.35 + 0.9 * s);
+        }
         void main() {
           vec3 view = cameraPosition - vWorld;
           float dist = length(view);
@@ -119,6 +140,17 @@ export class Ocean {
               float over = max(max(${d.stern.toFixed(1)} - s.z, s.z - ${(d.bow - 1.2).toFixed(1)}), 0.0);
               hug = 1.0 - smoothstep(0.0, 1.0, length(vec2(max(abs(s.x) - w, 0.0), over)));
             }
+          }
+          if (uUnder > 0.5) {
+            vec2 flow = uWind * uTime;
+            vec2 q1 = texture2D(uRipple, vRest * 0.1 + flow * 0.016).xy * 2.0 - 1.0, q2 = texture2D(uRipple, vRest.yx * 0.043 - flow.yx * 0.009).xy * 2.0 - 1.0;
+            vec2 wuv = (vWorld.xz - uWakeOrigin) / ${WAKE_SIZE}.0 + 0.5;
+            float churn = texture2D(uWake, wuv).r * step(0.0, min(min(wuv.x, wuv.y), min(1.0 - wuv.x, 1.0 - wuv.y)));
+            churn = max(churn * smoothstep(0.25, 0.7, texture2D(uNoise, vRest * 0.16).r + churn * 0.5), hug * 0.5);
+            gl_FragColor = vec4(fromBelow(-view, normalize(vec3(vN.x, vN.y, vN.z) + vec3(q1.x + q2.x, 0.0, q1.y + q2.y) * mix(0.13, 0.26, uStorm)), dist, churn), 1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+            return;
           }
           float near = 1.0 / (1.0 + dist * 0.012);
           vec2 drift = uWind * uTime;
@@ -195,8 +227,6 @@ export class Ocean {
           float web = texture2D(uNoise, vRest * 0.085 + rip * 0.16 + drift * 0.006).r * texture2D(uNoise, vRest * 0.061 - rip * 0.12 - drift * 0.005).r;
           c += (uShallow * 1.5 + uSun * 0.25) * see * smoothstep(0.12, 0.85, web) * 0.2 * clear;
           c += body * see * dot(rip, uSunDir.xz) * 2.4;
-          if (uUnder > 0.5) see = 0.0;
-          if (uUnder > 0.5) c = mix(uShallow, uDeep, 0.35) + uSun * pow(max(dot(-view, uSunDir), 0.0), 6.0) * 0.4 * mix(1.0, 0.15, uDark);
           // Haze takes the colour of the sky behind it, so the far edge melts into the horizon.
           vec3 haze = skyBase(normalize(vec3(-view.x, 0.012, -view.z)));
           c = mix(c, haze, 1.0 - exp(-pow(dist * uFog, 1.6)));
