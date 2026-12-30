@@ -23,6 +23,8 @@ export class Foe implements Sim {
   readonly hurts = new Hurts();
   /** What the heroes are doing to her. */
   readonly plights = new Plights(1);
+  /** How good her gunners and how stout her side: 1 is a fair match for one good hand and a mate. The battle says when she turns up. */
+  hard = 1;
   guns = [0, 0, 0, 0];
   /** Which side of us she lies, how many shots she has fired, seconds since she struck, and seconds since she gave us up. */
   side = 1; /** Seconds left in which the rest of a broadside may follow its first gun, and until the next of them. */ salvo = 0; gap = 0; volleys = 0; held = 0; away = 0;

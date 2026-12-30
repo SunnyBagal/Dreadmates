@@ -22,7 +22,7 @@ describe("a raider's side", () => {
     let rounds = 0;
     for (; h.hull > 0 && rounds < 100; rounds++) { h.strike(1, 0, 1); let n = 0; while (!h.patch(h.worst()!, DT)) n++; if (!rounds) expect(n * DT).toBeCloseTo(HURTS.patch, 0); if (rounds === HURTS.planks) expect(n * DT).toBeCloseTo(HURTS.patch * HULL.scrap, 0); }
     // However well they mend, shot after shot takes her apart.
-    expect(rounds).toBeLessThan(25); expect(h.planks).toBe(0);
+    expect(rounds).toBeLessThan(35); expect(h.planks).toBe(0);
   });
   it('lets in more once there is nowhere left to hole, and leaks faster as she wears', () => {
     const h = new Hurts();

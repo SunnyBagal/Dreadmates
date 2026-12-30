@@ -31,6 +31,7 @@ const NEWS: Record<string, string> = {
   planked: 'A new plank. She is sounder for it.', sound: 'Sound as the day she was launched.',
   boarders: 'Boarders! Swords out!',
   'foe-taken': 'She strikes her colours! Her cargo is ours.',
+  'foe-spares': 'They have had their sport, and let you go. Mend her, and try the next one.',
   'foe-leaves': 'The raiders turn away. They keep clear of the islands.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
   'lair-found': 'Widowmaw. The charts say nothing of it, and sailors will not speak of it.', 'lair-quiet': 'The island is quiet. For now.', 'hoard-sunk': 'The hoard has gone to the bottom!',
   'coffer-sunk': 'A small chest has gone to the bottom.', fruit: 'Fruit for the larder.', 'larder-full': 'The larder is full.', stowed: 'Planks for the store.',
