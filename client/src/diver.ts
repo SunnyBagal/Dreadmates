@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { BREATH, FRAME, MAX_CREW, isUnder } from '@dreadmates/shared';
+import { BREATH, FRAME, BODIES, isUnder } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
 import type { Net } from './net.ts';
 import type { Underworld } from './scene/deep.ts';
@@ -7,11 +7,11 @@ import { C, S } from './timeline.ts';
 
 /** Breath, seen and heard: the bubbles everyone under water lets out, your own heart when air runs short, and the gasp as you come up. */
 export class Diver {
-  private next = new Float32Array(MAX_CREW); private beat = 0; private hum = 0; private deep = 0; private was = false;
+  private next = new Float32Array(BODIES); private beat = 0; private hum = 0; private deep = 0; private was = false;
 
   update(net: Net, feet: (slot: number) => THREE.Vector3, eyeUnder: boolean, depths: Underworld, audio: Audio, dt: number): void {
     const T = net.timeline.now, me = net.self;
-    for (let i = 0; i < MAX_CREW; i++) {
+    for (let i = 0; i < BODIES; i++) {
       const at = S.crew + i * C.size, mine = i === net.slot;
       if (!mine && T[at + C.on] !== 1) continue;
       const frame = mine ? me.frame : T[at + C.frame], y = mine ? me.y : T[at + C.y];
