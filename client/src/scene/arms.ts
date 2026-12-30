@@ -1,20 +1,21 @@
 import * as THREE from 'three';
-import { ITEM, PISTOL, RIFLE, SWORD, clamp, type Vec3 } from '@dreadmates/shared';
+import { BLADE, ITEM, PISTOL, RIFLE, clamp, type Grip, type Vec3 } from '@dreadmates/shared';
 import type { CrewMesh } from './crew.ts';
+import { Fencer, Trails, layBlade, reachTo } from './fencer.ts';
 import * as models from './models/index.ts';
 
 const STREAKS = 14;
-/** Seconds a swing takes to cross in front of you. */
-const SWING = 0.26;
 const MUZZLE: Record<number, [number, number]> = { [ITEM.PISTOL]: [0.06, 0.32], [ITEM.RIFLE]: [0.07, 0.95] };
 const COATS = [0xa52e2b, 0xe07b2a, 0x1d8f8c, 0x55713a];
 const v = new THREE.Vector3(), a3 = new THREE.Vector3(), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), size = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
 /** How each fist lies on its weapon: the way the thumb end points, and the way the arm runs back from it. The weapon points along +z, and right is -x. */
 const dir = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z).normalize();
-const SWORD_GRIP = dir(0, 0, 1), SWORD_ARM = dir(-0.25, 0.9, -0.25), SWING_ARM = dir(-0.1, -0.35, -1), armNow = new THREE.Vector3();
 const PISTOL_GRIP = dir(0, 1, 0.35), PISTOL_ARM = dir(-0.18, -0.12, -1);
 const RIFLE_GRIP = dir(0, 0.8, 0.6), RIFLE_ARM = dir(-0.55, -0.35, -0.8);
 const STOCK_GRIP = dir(-0.3, 0.35, 1), STOCK_ARM = dir(0.5, -0.8, -0.5);
+/** Our own sword arm, from the eyes, with right at -x and forward at +z as the models have it. */
+const SHOULDER = new THREE.Vector3(-0.27, -0.46, -0.12), POLE = new THREE.Vector3(-0.55, -1, -0.1), UPPER = 0.36, LOWER = 0.36;
+const elbow = new THREE.Vector3(), wrist = new THREE.Vector3(), blade = new THREE.Vector3(), edge = new THREE.Vector3(), limb = new THREE.Vector3(), thumb = new THREE.Vector3();
 const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0);
 const ease = (u: number): number => u * u * (3 - 2 * u);
 
@@ -27,6 +28,11 @@ export class ArmsView {
   /** First person: a grip that is thrown about, with the weapon and both forearms on it. */
   private grip = new THREE.Group();
   private weapon: THREE.Mesh; private right: THREE.Mesh; private left: THREE.Mesh;
+  /** The sword arm bends at the wrist, so its hand and sleeve are two pieces. */
+  private hand: THREE.Mesh; private sleeve: THREE.Mesh;
+  /** Our own blade. Everyone else's is on their own body. */
+  readonly fencer = new Fencer();
+  readonly trails = new Trails();
   private shown = 0; private item: number = ITEM.HANDS; private stride = 0;
   private lines = Array.from({ length: STREAKS }, () => ({ age: 9, far: 0, from: new THREE.Vector3(), dir: new THREE.Vector3() }));
   private nextLine = 0;
@@ -37,10 +43,11 @@ export class ArmsView {
     const arm = models.forearm(COATS[slot % COATS.length]);
     this.weapon = new THREE.Mesh(this.shapes[1], this.mat); this.right = new THREE.Mesh(arm, this.mat); this.left = new THREE.Mesh(arm, this.mat);
     this.left.scale.x = -1;
+    this.hand = new THREE.Mesh(models.fist(), this.mat); this.sleeve = new THREE.Mesh(models.sleeve(COATS[slot % COATS.length]), this.mat);
     // Models point along +z and a camera looks along -z.
     const turned = new THREE.Group();
     turned.rotation.y = Math.PI;
-    turned.add(this.weapon, this.right, this.left);
+    turned.add(this.weapon, this.right, this.left, this.hand, this.sleeve);
     this.grip.add(turned);
     this.grip.visible = false;
     camera.add(this.grip);
@@ -58,13 +65,15 @@ export class ArmsView {
       if (!item) return;
       m = new THREE.Mesh(this.shapes[item], this.mat);
       // The palm is a little below the wrist, and a weapon carries on where the arm points.
-      m.position.set(-0.025, -0.25, 0.02); m.rotation.x = Math.PI / 2;
       m.castShadow = true;
       c.hand.add(m);
       this.held.set(c, m);
     }
     m.visible = item > 0;
-    if (item) m.geometry = this.shapes[item]!;
+    if (!item) return;
+    m.geometry = this.shapes[item]!;
+    // A cutlass is laid by the fencer who holds it.
+    if (item === ITEM.SWORD) { m.position.set(0, 0, 0); m.rotation.x = 0; } else { m.position.set(-0.025, -0.25, 0.02); m.rotation.x = Math.PI / 2; c.hand.position.set(0, 0, 0); c.hand.quaternion.identity(); }
   }
   /** Where a ball leaves the gun someone is holding. */
   muzzle(c: CrewMesh, item: number, out: Vec3): void { const m = this.held.get(c); if (m) this.tip(m, item, out); }
@@ -89,31 +98,55 @@ export class ArmsView {
 
   /**
    * Our own hands. `since` is how long ago the last blow was, `charge` how far along loading is, 0 to 1.
-   * `odd` sends every other swing back the way the last one came.
+   * `cut` is which stroke the last blow was, `guard` above 0 while the blade is raised, and `pace` how fast strokes go.
    */
-  update(eyes: boolean, item: number, since: number, charge: number, odd: boolean, speed: number, dt: number): void {
-    if (item !== this.item && item) { this.item = item; this.shown = 0; this.weapon.geometry = this.shapes[item]!; }
-    this.shown = clamp(this.shown + (item ? dt : -dt) * 6.5, 0, 1);
+  update(eyes: boolean, item: number, since: number, charge: number, cut: number, guard: number, pace: number, speed: number, dt: number): void {
+    const sword = item === ITEM.SWORD;
+    this.fencer.update(sword, cut, since, guard, pace, dt);
+    // A blade is seen going back to the hip before anything else comes up.
+    const putting = !sword && this.item === ITEM.SWORD && this.fencer.out > 0;
+    if (item !== this.item && item && !putting) { this.item = item; this.shown = 0; this.weapon.geometry = this.shapes[item]!; }
+    this.shown = putting || sword ? 1 : clamp(this.shown + (item ? dt : -dt) * 6.5, 0, 1);
+    if (!item && !putting && this.item === ITEM.SWORD) { this.shown = 0; this.item = ITEM.HANDS; }
     this.grip.visible = eyes && this.shown > 0;
     this.stride += dt * speed * 2.1;
-    if (this.grip.visible) this.pose(since, charge, odd, Math.min(1, speed / 4.6));
+    if (this.grip.visible) this.pose(since, charge, Math.min(1, speed / 4.6));
     this.fly(dt);
   }
-  private pose(since: number, charge: number, odd: boolean, walk: number): void {
+  /** Where the bright part of our own blade is, in the world, for the line it leaves in the air. */
+  readonly place = (g: Grip, near: THREE.Vector3, tip: THREE.Vector3): void => {
+    const m = this.grip.matrixWorld;
+    near.set(g.hand[0] + g.dir[0] * BLADE * 0.72, g.hand[1] + g.dir[1] * BLADE * 0.72, -g.hand[2] - g.dir[2] * BLADE * 0.72).applyMatrix4(m);
+    tip.set(g.hand[0] + g.dir[0] * BLADE, g.hand[1] + g.dir[1] * BLADE, -g.hand[2] - g.dir[2] * BLADE).applyMatrix4(m);
+  };
+  private pose(since: number, charge: number, walk: number): void {
     const g = this.grip, up = ease(this.shown), swayX = Math.sin(this.stride) * 0.011 * walk, swayY = Math.abs(Math.cos(this.stride)) * 0.013 * walk;
     // Lean in and out of a job over its first and last eighth.
-    const busy = ease(clamp(Math.min(charge, 1 - charge) * 8, 0, 1));
-    if (this.item === ITEM.SWORD) {
+    const busy = ease(clamp(Math.min(charge, 1 - charge) * 8, 0, 1)), sword = this.item === ITEM.SWORD;
+    this.hand.visible = this.sleeve.visible = sword; this.right.visible = !sword;
+    if (sword) {
       this.left.visible = false;
-      const side = odd ? -1 : 1, u = clamp(since / SWING, 0, 1), cut = ease(u), back = ease(clamp((since - SWING) / 0.16, 0, 1));
-      // Right shoulder to left hip and back again, then to rest with the point up.
-      const live = since < SWORD.again / 60 + 0.1 ? 1 - back : 0, turn = side * (-1.25 + cut * 2.5);
-      g.position.set(lerp(0.3, -side * -0.26 + -side * cut * 0.5, live) + swayX, lerp(-0.31, -0.1 - cut * 0.2, live) - swayY - (1 - up) * 0.5, lerp(-0.52, -0.6 - Math.sin(u * Math.PI) * 0.14, live));
-      // At rest the arm comes in from below. In a swing it stretches out behind the blade, clear of the view.
-      grasp(this.right, 0, 0, 0, SWORD_GRIP, armNow.lerpVectors(SWORD_ARM, SWING_ARM, live).normalize());
-      g.rotation.set(lerp(0.95, 0.35 - cut * 0.4, live), lerp(0.42, turn, live), lerp(-0.12, side * -1.15, live), 'YXZ');
+      const n = this.fencer.now, e = this.fencer.edge, calm = 1 - this.fencer.live;
+      g.position.set(swayX * 1.4 * calm, -swayY * 1.4 * calm, 0); g.rotation.set(0, 0, 0);
+      blade.set(-n.dir[0], n.dir[1], n.dir[2]); edge.set(-e[0], e[1], e[2]);
+      this.weapon.position.set(-n.hand[0], n.hand[1], n.hand[2]);
+      layBlade(blade, edge, this.weapon.quaternion);
+      // The forearm from the elbow, and a fist that lies between it and the blade: a cutlass sits slantwise in the palm.
+      wrist.copy(this.weapon.position);
+      reachTo(SHOULDER, wrist, UPPER, LOWER, POLE, elbow);
+      limb.subVectors(elbow, this.weapon.position).normalize();
+      thumb.copy(blade).addScaledVector(limb, 0.18).normalize();
+      grasp(this.hand, this.weapon.position.x, this.weapon.position.y, this.weapon.position.z, thumb, limb);
+      this.sleeve.quaternion.copy(this.hand.quaternion);
+      // The sleeve meets the hand at the wrist and runs from there to the elbow.
+      wrist.set(models.WRIST.x, 0, models.WRIST.z).applyQuaternion(this.hand.quaternion).add(this.hand.position);
+      limb.subVectors(elbow, wrist).normalize();
+      thumb.set(0, 1, 0).applyQuaternion(this.hand.quaternion);
+      grasp(this.sleeve, 0, 0, 0, thumb, limb);
+      this.sleeve.position.copy(wrist).sub(v.set(models.WRIST.x, 0, models.WRIST.z).applyQuaternion(this.sleeve.quaternion));
       return;
     }
+    this.weapon.position.set(0, 0, 0); this.weapon.quaternion.identity();
     const rifle = this.item === ITEM.RIFLE, k = since < 0.04 ? since / 0.04 : Math.exp(-(since - 0.04) * (rifle ? 7 : 9.5)), ram = busy * Math.max(0, Math.sin(charge * Math.PI * 7));
     this.left.visible = rifle || busy > 0.02;
     if (rifle) {
@@ -142,7 +175,7 @@ export class ArmsView {
     this.streaks.instanceMatrix.needsUpdate = true;
   }
   /** Everything on show, for compiling before play. */
-  all(): void { this.grip.visible = this.weapon.visible = this.streaks.visible = true; }
+  all(): void { this.grip.visible = this.weapon.visible = this.streaks.visible = this.trails.mesh.visible = true; }
 }
 const ax = new THREE.Vector3(), ay = new THREE.Vector3(), az = new THREE.Vector3();
 /** Close a fist at a point on the weapon. */

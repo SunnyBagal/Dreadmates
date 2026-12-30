@@ -25,7 +25,6 @@ export class Weapons {
   struck = 9;
   /** Seconds since each crew slot's last blow. */
   private since = new Float32Array(BODIES).fill(9);
-  private odd = new Uint8Array(BODIES);
   private seen = new Int16Array(BODIES).fill(-1);
   private queue: { type: string; m: any }[] = [];
   private part = -1;
@@ -54,10 +53,10 @@ export class Weapons {
       // Guns are shown fired by their own message, on the moment. A swing has nothing else to tell of it.
       if (was >= 0 && was !== now && v.item === ITEM.SWORD) this.strikes(slot);
     }
-    v.blow = this.since[slot]; v.odd = this.odd[slot] === 1; v.aim = true;
+    v.blow = this.since[slot]; v.cut = a?.cut ?? 0; v.guard = a?.guard ?? 0; v.aim = true;
     this.view.give(this.crew[slot], v.item);
   }
-  private strikes(slot: number): void { this.since[slot] = 0; this.odd[slot] ^= 1; }
+  private strikes(slot: number): void { this.since[slot] = 0; }
 
   /** Before inputs are sent: what the crosshair is on, and which moment we are looking at. */
   aim(controls: Controls, net: Net, camera: THREE.PerspectiveCamera, feet: THREE.Vector3): void {
@@ -101,7 +100,7 @@ export class Weapons {
       this.strikes(slot);
       if (item === ITEM.SWORD) this.audio.swish();
     }
-    this.view.update(eyes && !this.busy, item, this.since[slot], loading(item, me.charge ?? 0), this.odd[slot] === 1, me.grounded ? Math.hypot(me.vx, me.vz) : 0, dt);
+    this.view.update(eyes && !this.busy, item, this.since[slot], loading(item, me.charge ?? 0), me.cut ?? 0, me.guard ?? 0, 1, me.grounded ? Math.hypot(me.vx, me.vz) : 0, dt);
     if (blow && gunOf(item)) this.fire(item, controls, sea, T, camera, feet, eyes);
     const c = loading(item, me.charge ?? 0), part = c > 0 ? Math.min(2, Math.floor(c * 3)) : -1;
     if (part !== this.part) { this.part = part; if (part >= 0) this.audio.ram(part); }
