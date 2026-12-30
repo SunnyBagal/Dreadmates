@@ -3,6 +3,7 @@ import { HEROES, SHIPS } from '@dreadmates/shared';
 import { Builder } from './build.ts';
 import { CrewMesh, type CrewView } from './crew.ts';
 import type { Env } from './env.ts';
+import { settle } from './settle.ts';
 import { ShipMesh, type ShipPose } from './shipmesh.ts';
 
 /** The stage stands high above the real sea, whose colour fades whatever lies below it. */
@@ -47,6 +48,7 @@ export class Stage {
     this.quay.position.y = this.fleet.position.y = HIGH;
     this.quay.add(pier(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 })));
     this.fleet.visible = false;
+    settle(this.scene, env);
   }
 
   /** A hero has just been picked: a small flourish. */
@@ -61,6 +63,7 @@ export class Stage {
       this.fleet.add(turn);
       this.ships.push({ mesh, turn });
     }
+    settle(this.fleet, this.env);
   }
 
   /** `foot` is how much of the page the cards take up at the bottom, from 0 to 1, and `wide` how much of its width they span. */

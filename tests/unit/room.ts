@@ -9,9 +9,12 @@ export class TestRoom {
   readonly room: any = new VoyageRoom();
   readonly sent: { type: string; m: any }[] = [];
   private queue = new Map<string, PlayerInput[]>();
+  /** Milliseconds in which the server did nothing. Otherwise a test's clock is exactly its steps, however long they take. */
+  lost = 0;
   constructor(options: object = {}) {
     this.room.broadcast = (type: string, m: unknown) => { this.sent.push({ type, m }); };
     this.room.onCreate({ seed: 5, foe: 0, mates: 0, ...options });
+    this.room.wall = () => this.room.ran * 1000 + this.lost;
     this.room.setFixedTimestep(() => {}, 1);
     this.room.inputs = { get: (id: string) => { const q = this.queue.get(id) ?? []; this.queue.set(id, []); return q; } };
   }

@@ -1,0 +1,93 @@
+// Is the game still within its budget? One minute, four players, ten scenes, looking all the way round in each. Exits with 1 if not.
+//   lockf -k /tmp/dreadmates.lock env URL=http://localhost:<client> PORT=<server> node tools/budget.mjs [scene ...]
+// Counts are the same however busy the Mac is, so they are always judged. Times are only judged in a visible window (the default; HEADLESS=1 hides it) and when the load is below 12.
+// SHIP=2 sails the Brig. SHOTS=<folder> keeps a picture of each scene. Build first (`pnpm build`, then `vite preview`): the dev server's pages are slower to start.
+import { chromium } from '@playwright/test';
+import { loadavg } from 'node:os';
+import { ISLANDS, SHIPS, berthOf } from '../shared/src/index.ts';
+const URL_ = process.env.URL, PORT = process.env.PORT, SHIP = Number(process.env.SHIP ?? 1), QUIET = 12;
+if (!URL_ || !PORT) { console.error('Say which game: URL=http://localhost:<client port> PORT=<server port>. 5173 and 2567 are the game people play on.'); process.exit(1); }
+/** The most each may be. `judge` marks those that only mean something on a quiet machine. */
+const MOST = {
+  calls: 150, triangles_k: 500,
+  /** Kilobytes of garbage our page makes in a frame: about 80 in a silent fight, most of it in Three.js, and 125 with the guns heard. It costs 0.02 ms a frame to clear away. This catches a leap. */
+  garbage_KB: 150,
+  /** Times a frame Three.js looks a material's shader up again: one material on two kinds of mesh, or `needsUpdate` in a loop. See scene/settle.ts. */
+  lookups: 0.5,
+};
+const TIMES = { script_ms: 7, p95_ms: 17.5, p99_ms: 33.4 };
+/** For the whole visit. `costly` counts shaders whose expensive half is their own: each is 0.05 to 0.1 s of a first visit. */
+const VISIT = { costly: 24, programs: 60, download_MB: 15, late_shaders: 0 };
+
+const berth = (i) => { const b = berthOf(ISLANDS[i], SHIPS[SHIP - 1].beam); return [b.x, b.z, b.heading]; }, land = (i) => [ISLANDS[i].x + ISLANDS[i].side * 25, ISLANDS[i].z], fight = { at: [0, 0, 0], sail: 1, anchor: 0, speed: 8, pace: 1, foe: { far: 38, bearing: 1.5, heading: 0 }, flood: 0.3 }, DECK = [1, SHIPS[SHIP - 1].deck, 2];
+const SCENES = {
+  harbour: { hour: 18, storm: 0, at: berth(0), anchor: 1 },
+  fight: { hour: 18, storm: 1, ...fight },
+  chase: { hour: 12, storm: 0, ...fight, third: true, station: 1 },
+  trader: { hour: 22, storm: 0, foe: undefined, at: berth(2), anchor: 1, land: land(2) },
+  night: { hour: 23, storm: 1, ...fight, place: DECK },
+  // On the raider's deck with a cutlass, where her crew may well knock you out, and at the longest reach of the spyglass.
+  boarded: { mauled: true, hour: 11, storm: 0.3, ...fight, foe: { far: 26, bearing: 1.57, heading: 0 }, holdFire: true, hands: { item: 1 }, then: { aboard: [0.3, -1.2] } },
+  glass: { hour: 18, storm: 1, ...fight, foe: { far: 200, bearing: 1.5, heading: 0 }, holdFire: true, place: DECK, hands: { item: 4, zoom: 2 } },
+  dive: { hour: 12, storm: 0, ...fight, foe: undefined, sail: 0, speed: 0, anchor: 1, flood: 0, water: [14, -5, 4] },
+  // Last, for the guardians knock you out, and after the sinking there is no ship.
+  lair: { hour: 18, storm: 0, at: berth(3), anchor: 1, land: land(3), guards: 'wake' },
+  sinking: { hour: 18, storm: 1, ...fight, foe: undefined, place: DECK, flood: 0.985 },
+};
+const HIDDEN = !!process.env.HEADLESS, names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(SCENES);
+const browser = await chromium.launch({ channel: 'chrome', headless: HIDDEN, args: ['--window-size=1920,1200', '--window-position=0,0', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] });
+// The other three are never seen.
+const extra = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal'] });
+const faults = [], open = async (query, size, where = extra) => {
+  const p = await (await where.newContext({ viewport: size, deviceScaleFactor: 1 })).newPage();
+  p.on('pageerror', (e) => faults.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') faults.push(m.text()); });
+  await p.addInitScript(() => { const G = WebGL2RenderingContext.prototype, link = G.linkProgram; window.links = 0; G.linkProgram = function (q) { window.links++; return link.call(this, q); }; });
+  await p.goto(`${URL_}/?test=1&dpr=1&pace=0&port=${PORT}${query}`);
+  await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 60000 });
+  return p;
+};
+const page = await open(`&seed=5&ship=${SHIP}`, { width: 1920, height: 1080 }, browser), room = new URL(page.url()).searchParams.get('room');
+const start = await page.evaluate(() => {
+  const d = window.__dm, list = d.renderer.info.programs.map((q) => ({ big: q.type.includes('Standard') || q.type.includes('Physical'), k: q.cacheKey.split(',') }));
+  const half = ({ k }) => [...k.slice(0, -3), k.at(-3) & ~1, k.at(-2) & ~32, k.at(-1)].join();
+  // Count every look-up of a shader, for whatever is in the scene now or later.
+  let scene = d.parts().sky; while (scene.parent) scene = scene.parent;
+  const seen = new WeakSet(), wrap = (m) => { if (!m || seen.has(m)) return; seen.add(m); const real = m.customProgramCacheKey; m.customProgramCacheKey = function () { window.lookups++; return real.call(this); }; };
+  window.lookups = 0; window.watch = () => scene.traverse((o) => { for (const m of [o.material].flat()) wrap(m); wrap(o.customDepthMaterial); });
+  return { costly: new Set(list.filter((q) => q.big).map(half)).size, programs: list.length, download_MB: +(performance.getEntriesByType('resource').reduce((n, e) => n + e.encodedBodySize, 0) / 1e6).toFixed(2), ready_ms: Math.round(d.loadMs()) };
+});
+// Three more aboard, with drawing switched off: friends would be on machines of their own.
+await Promise.all([0, 1, 2].map(async (n) => { const p = await open(`&room=${room}`, { width: 64, height: 64 }); await p.evaluate((n) => { const d = window.__dm; d.board(); d.renderer.render = () => {}; d.net().room.send('test', { station: 10 + n }); d.controls.yaw = n % 2 ? -1.57 : 1.57; window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }, n); }));
+await page.evaluate(() => window.__dm.board());
+const links = await page.evaluate(() => window.links), rows = {}, bad = [];
+for (const name of names) {
+  const s = SCENES[name], load = loadavg()[0];
+  await page.waitForFunction(() => window.__dm.net().hp > 0, null, { timeout: 30000 });
+  await page.evaluate((s) => { const d = window.__dm, { third, hands, then, mauled, ...m } = s; d.net().room.send('test', { foe: undefined, ...m }); d.thirdPerson(!!third);
+    d.controls.zoomed = 0; d.controls.item = hands?.item ?? 0;
+    setTimeout(() => { if (then) d.net().room.send('test', then); if (hands?.zoom) { const up = setInterval(() => { if (d.controls.zooming) { d.controls.zoomed = hands.zoom; clearInterval(up); } }, 50); } }, 900); }, s);
+  await page.waitForTimeout(2200);
+  const r = await page.evaluate(async () => {
+    const d = window.__dm, out = { calls: 0, triangles_k: 0 }; window.watch(); window.lookups = 0; d.stats.reset();
+    let frames = 0, made = 0, was = performance.memory.usedJSHeapSize; const began = performance.now(), from = d.controls.yaw;
+    await new Promise((done) => { const tick = () => {
+      const k = (performance.now() - began) / 4000, now = performance.memory.usedJSHeapSize;
+      frames++; if (now > was) made += now - was; was = now;
+      out.calls = Math.max(out.calls, d.stats.calls); out.triangles_k = Math.max(out.triangles_k, Math.round(d.stats.triangles / 1000));
+      d.controls.yaw = from + k * Math.PI * 2; d.controls.pitch = -0.08;
+      if (k < 1) requestAnimationFrame(tick); else done(); }; requestAnimationFrame(tick); });
+    const t = d.stats.summary(), a = (n) => +n.toFixed(1);
+    return { ...out, garbage_KB: a(made / frames / 1024), lookups: a(window.lookups / frames), script_ms: a(d.stats.cpu), p95_ms: a(t.p95), p99_ms: a(t.p99), worst_ms: a(t.max) };
+  });
+  if (!s.mauled && await page.evaluate(() => window.__dm.net().hp <= 0)) bad.push(`${name}: knocked out before the end, so this was not a fair look`);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+  const quiet = !HIDDEN && Math.max(load, loadavg()[0]) < QUIET;
+  for (const [k, most] of Object.entries({ ...MOST, ...(quiet ? TIMES : {}) })) if (r[k] > most) bad.push(`${name}: ${k} is ${r[k]}, and may be ${most}`);
+  rows[name] = { ...r, load: Math.round(load), times: quiet ? 'judged' : HIDDEN ? 'hidden, not judged' : 'too busy to judge' };
+}
+start.late_shaders = await page.evaluate((n) => window.links - n, links);
+for (const [k, most] of Object.entries(VISIT)) if (start[k] > most) bad.push(`${k} is ${start[k]}, and may be ${most}${k === 'late_shaders' ? ' (made during play, which halts a frame)' : ''}`);
+console.table(rows); console.log(start); for (const f of new Set(faults)) bad.push(`the page complained: ${f}`);
+console.log(bad.length ? `OVER BUDGET\n  ${bad.join('\n  ')}` : 'Within budget.');
+await browser.close(); await extra.close();
+process.exit(bad.length ? 1 : 0);

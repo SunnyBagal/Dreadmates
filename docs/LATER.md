@@ -12,7 +12,8 @@
 - More treasure islands, and maps that say less.
 - Moving fruit and crates between hands without putting them down.
 - Mortars on a bigger ship: the aiming is built and tested, no ship carries one.
-- Do not send a raider or loot that the dark hides: about 46% less data for a lone player at sea, measured.
+- Send sharks only to those who could see them, as is done for the raider and loot.
+- Stop someone with the room link from holding seats they do not use, up to two minutes today.
 - One shared sea with several crews, starting at 24 players: see HUNDRED_PLAYERS.md for the order of work.
 - Keep the finds left in a pit when the great chest is sold. Today they are lost with the old map.
 - Draw a ramrod while the rifle is loaded.
