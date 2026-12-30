@@ -21,15 +21,15 @@ vec3 murk(vec3 v) {
   return c;
 }
 float beams(vec3 v, float far) {
-  float reach = min(far, 30.0), stepped = reach / 6.0, sum = 0.0;
+  float reach = min(far, 28.0), stepped = reach / 8.0, sum = 0.0;
   float d = stepped * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   vec2 slant = uSunIn.xz / uSunIn.y;
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < 8; i++) {
     vec3 p = cameraPosition + v * d;
     float deep = cameraPosition.y + uEyeDeep - p.y;
     vec2 at = p.xz + slant * deep;
-    float n = textureLod(uNoise, at * 0.017 + uClock * 0.0021, 1.0).g + textureLod(uNoise, at.yx * 0.031 - uClock * 0.0034, 1.0).a;
-    sum += smoothstep(1.02, 1.36, n) * exp(-max(deep, 0.0) * 0.05 - d * 0.035) * step(0.0, deep) * smoothstep(0.0, 4.0, d);
+    float n = textureLod(uNoise, at * 0.026 + uClock * 0.0024, 3.0).g + textureLod(uNoise, at.yx * 0.045 - uClock * 0.0038, 3.0).a;
+    sum += smoothstep(0.98, 1.26, n) * exp(-max(deep, 0.0) * 0.05 - d * 0.035) * step(0.0, deep) * smoothstep(0.0, 4.0, d);
     d += stepped;
   }
   return sum * stepped * 0.06;

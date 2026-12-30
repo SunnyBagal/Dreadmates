@@ -7,6 +7,7 @@
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="preload" as="image" href="/logo.webp">
 <link rel="stylesheet" href="/src/style.css">
+<link rel="stylesheet" href="/src/choose.css">
 <link rel="stylesheet" href="/src/look.css">
 </head>
 <body>
@@ -25,7 +26,7 @@
     <div id="vitals">
       <div class="bar ship" id="ship"><span class="name">Ship</span><i><b></b></i><i class="wet"><b id="flood"></b></i><span class="pct"></span><span class="note" id="water" hidden></span></div>
       <div class="bar me" id="health"><span class="name">You</span><i><b></b></i><span class="pct"></span><span class="note" id="eat" hidden><kbd>E</kbd>Eat to heal</span></div>
-      <div class="bar tube air" id="breath" hidden><span class="sr">Breath</span><i><b></b></i><span class="ico ico-breath"></span><span class="note" id="gasp" hidden>Swim up for air</span></div>
+      <div class="bar tube air" id="breath" role="img" aria-label="Breath" hidden><i><b></b></i><span class="ico ico-breath"></span><span class="note" id="gasp" hidden>Swim up for air</span></div>
     </div>
     <div id="purse">
       <span class="store"><i class="ico ico-gold"></i><b id="gold">0</b><span class="sr">gold</span></span>
@@ -92,6 +93,7 @@
       <button id="resume" class="plate main">Resume <kbd>Esc</kbd></button>
       <button data-go="settings" class="slab">Settings</button>
       <button data-go="controls" class="slab">Controls</button>
+      <button id="crewing" class="slab">Crew and ship</button>
       <button class="invite slab" data-label="Invite a mate">Invite a mate</button>
       <button id="exit" class="slab">Exit to title</button>
       <p id="pause-hint" role="status"></p>

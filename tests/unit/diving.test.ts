@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   BANKS, BREATH, BTN, CUTTER, DEEP, FACE, FRAME, HOME, HP, ISLANDS, LOAD, LOOT, PIER, PLAYER, ROCKS, STATION, WADE, WRECK, WRECKS,
-  groundHeight, hullHalfWidth, hullProfile, isUnder, keelLine, railTop, rng, seaBed, stepPlayer, waterY, worldToShip, worldY, wreckToWorld,
+  groundHeight, hullHalfWidth, hullProfile, isUnder, keelLine, railTop, rng, seaBed, shipToWorld, stepPlayer, waterY, worldToShip, worldY, wreckToWorld,
   type PlayerInput, type PlayerState,
 } from '@dreadmates/shared';
 import { DT, TestRoom, idle } from './room.ts';
@@ -208,6 +208,22 @@ describe('in the room', () => {
       dive(at.x, w.y + 0.2, at.z); r.step(); r.step({ a: idle({ buttons: BTN.USE }) });
       expect(p.load).toBe(LOAD.COFFER);
       r.cheat('a', { place: [0, CUTTER.deck, 0] });
+    }
+  });
+});
+
+describe('letting go of the hull', () => {
+  it.each([1, 2])('deep beside ship %i puts you back in the water, at the same height, not under her deck', (level) => {
+    for (const side of [1, -1]) for (const z of [-4.2, -1, 2]) for (const deep of [-1, -1.8, -2.55]) {
+      const r = new TestRoom({ level }), p = r.join('a'), st = r.room.state, d = r.room.ship;
+      r.cheat('a', { at: [0, 0, 0], anchor: 1, speed: 0 }); r.step();
+      // Hands on her side, as the server leaves someone who has just taken hold.
+      p.frame = FRAME.SHIP; p.station = STATION.CLIMB_HULL; p.x = side * hullHalfWidth(d, z); p.y = deep; p.z = z; p.vx = p.vy = p.vz = 0;
+      r.step({ a: idle({ mz: -1 }) });
+      const w = r.room.pose, was = shipToWorld(w, side * hullHalfWidth(d, z), deep, z, { x: 0, y: 0, z: 0 });
+      expect(p.frame).toBe(FRAME.WATER);
+      expect(Math.abs(worldY(p.y, r.room.sea.height(p.x, p.z)) - was.y)).toBeLessThan(0.15);
+      expect(st.hp[p.slot]).toBe(100);
     }
   });
 });

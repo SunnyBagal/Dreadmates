@@ -13,6 +13,16 @@ The logo and the icon are our own drawing, lettering included: no font and no tr
 
 The bars, frames, papers, plates, keys and small pictures of the display are our own drawing too: `node tools/ui/bake.mjs` works them in code and bakes `client/public/ui`. No picture was traced or downloaded.
 
+Music is played by instruments made in code (`client/src/music`): no recordings and no samples. The tunes:
+
+| Tune | Where it comes from |
+|---|---|
+| Fair Wind, Dog Watch, Widowmaw, Stand to the Guns, Struck Her Colours, The Long Haul Home | Our own |
+| Drunken Sailor | Traditional, public domain. Described aboard a whaler that sailed in 1839, and printed with its tune in Davis and Tozer, *Sailor Songs or "Chanties"*, third edition, 1891. Notes checked against https://thesession.org/tunes/15961 |
+| Blow the Man Down | Traditional, public domain. Quoted in the *Syracuse Daily Courier*, 25 July 1867, and included in Laura Alexandrine Smith, *The Music of the Waters*, 1888. Notes checked against two transcriptions on https://abcnotation.com |
+
+The dates are as Wikipedia gives them. The arrangements are ours, and the crew sings vowels, not words.
+
 Checked, not included:
 
 | Asset | Licence | Note |

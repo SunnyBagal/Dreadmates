@@ -1,0 +1,294 @@
+import {
+  BTN, FOOD, FRAME, HELM, ISLANDS, ITEM, LOOT, ORDER, ROCKS, STATION, TRADER, TREASURE, clamp, groundHeight, inland, islandAt, isBucket, isClimbing, onDeck, onShip, shipToWorld, stationById, worldToShip, worldY, wrapAngle,
+  type PlayerInput, type Vec3,
+} from '@dreadmates/shared';
+import { FOE, type Sim } from '../battle.ts';
+import type { LootSchema, PlayerSchema } from '../schema.ts';
+import { JOB, JOBS, ORDERED, needs } from './jobs.ts';
+import { DONE, FAIL, Mind, flat, vec, type Job, type World } from './mind.ts';
+import { reflex } from './reflex.ts';
+import { line, type Line } from './talk.ts';
+import { Ways, chart } from './way.ts';
+
+/** Seconds between a mate's second thoughts, and how much better something must be before he drops what he is at. */
+const THINK = 0.3, STICK = 9;
+/** Seconds he leaves alone what he could not manage. */
+const SULK = 14;
+/** How much an order weighs. More than a fight, less than a ship going down. */
+const TOLD = 40;
+
+/** The heads of Bo and every hero the server plays. The room asks once a step for what their hands do, and moves them by the ordinary rules. */
+export class Brains {
+  readonly ways = new Ways();
+  readonly world: World;
+  readonly minds: Mind[] = [];
+  /** Everybody there is, people first. */
+  readonly folk: PlayerSchema[] = [];
+  readonly random: () => number;
+  /** Off, they only steer, haul the anchor and serve the guns. Tests of other things want them out of the way. */
+  free = true;
+  foe: Sim | undefined;
+  /** Is a person at one of the guns? */
+  manned = false;
+  holes = 0;
+  now = 0;
+  /** When each guardian began what it is doing. */
+  readonly began: number[] = [];
+  private acts: number[] = [];
+  private asea = new Map<number, number>(); private still = new Map<number, number>();
+  private next = 0;
+  private planned = 0;
+  private lootGiven = new Map<number, number>();
+  private errandAt = -1; private errandSince = 0;
+  private a = vec();
+  /** What the ship herself is about, when a hand elsewhere than the wheel decides it. */
+  doing = -1;
+
+  constructor(world: World, random: () => number = Math.random) { this.world = world; this.random = random; chart(); }
+
+  mindOf(slot: number): Mind | undefined { for (const m of this.minds) if (m.p.slot === slot) return m; return undefined; }
+  /** Is another mate at this, or on his way to it? */
+  claimed(job: Job, at: number, but: Mind): boolean { for (const m of this.minds) if (m !== but && m.job === job && m.at === at && !m.down) return true; return false; }
+  /** How many others are at any job of this kind. */
+  count(id: number, but?: Mind): number { let n = 0; for (const m of this.minds) if (m !== but && m.job?.id === id && !m.down) n++; return n; }
+  /** A person at this station, or walking up to it. They always have first call on it. */
+  spoken(station: number): boolean {
+    const s = stationById(this.world.def, station);
+    for (const p of this.folk) {
+      if (p.bot || !onShip(p.frame) || this.world.st.hp[p.slot] <= 0) continue;
+      if (p.station === station) return true;
+      if (!s || p.station !== STATION.NONE || Math.abs(p.y - s.y) > 1) continue;
+      const dx = s.x - p.x, dz = s.z - p.z, far = Math.hypot(dx, dz), speed = Math.hypot(p.vx, p.vz);
+      if (far > 4 || p.load && !isBucket(p.load)) continue;
+      if (speed > 1 ? p.vx * dx + p.vz * dz > 0.88 * far * speed : far < 1.1 && Math.sin(p.yaw) * (s.prop.x - p.x) + Math.cos(p.yaw) * (s.prop.z - p.z) > 0) return true;
+    }
+    return false;
+  }
+  person(slot: number): PlayerSchema | undefined { for (const p of this.folk) if (p.slot === slot) return p; return undefined; }
+  /** The nearest person to a mate, wherever they stand, in metres over the ground. */
+  nearest(p: PlayerSchema): { who: PlayerSchema | undefined; far: number } {
+    const near = this.near; near.who = undefined; near.far = Infinity;
+    const at = this.at(p, this.a), x = at.x, z = at.z;
+    for (const q of this.folk) { if (q.bot || this.world.st.hp[q.slot] <= 0) continue; const o = this.at(q, this.a), far = Math.hypot(o.x - x, o.z - z); if (far < near.far) { near.far = far; near.who = q; } }
+    return near;
+  }
+  private near: { who: PlayerSchema | undefined; far: number } = { who: undefined, far: Infinity };
+  /** Where somebody is in the world. */
+  at(p: { frame: number; x: number; y: number; z: number }, out: Vec3): Vec3 {
+    if (onDeck(p.frame)) return shipToWorld(onShip(p.frame) ? this.world.pose : this.world.battle.foePose, p.x, p.y, p.z, out);
+    out.x = p.x; out.z = p.z; out.y = p.frame === FRAME.WATER ? worldY(p.y, this.world.sea.height(p.x, p.z)) : p.y;
+    return out;
+  }
+  toShip(x: number, y: number, z: number, out: Vec3): Vec3 { return worldToShip(this.world.pose, x, y, z, out); }
+  heading(p: { frame: number }): number { return onShip(p.frame) ? this.world.pose.heading : onDeck(p.frame) ? this.world.battle.foePose.heading : 0; }
+  carried(p: PlayerSchema): LootSchema | undefined { return p.load && !isBucket(p.load) ? this.world.haul.carried(p) : undefined; }
+  slotOf(a: LootSchema): number { return this.world.st.loot.indexOf(a); }
+
+  /** Say something over his head, unless he has only just spoken. */
+  say(m: Mind, what: Line, gap = 7): void {
+    if (this.now - m.said < gap) return;
+    m.said = this.now;
+    this.world.tell('say', { t: this.now, slot: m.p.slot, text: line(what, m.p.hero, this.random) });
+  }
+
+  /** An order from somebody to one mate, or to all of them (-1). */
+  order(from: PlayerSchema, order: number, who: number): void {
+    if (!(order > ORDER.NONE && order <= ORDER.FREE)) return;
+    let n = 0;
+    for (const m of this.minds) {
+      if (who >= 0 && m.p.slot !== who) continue;
+      m.order = order === ORDER.FREE ? ORDER.NONE : order; m.by = from.slot; m.told = this.now; m.think = 0;
+      if (order === ORDER.HOLD) Object.assign(m.post, { frame: m.p.frame, x: m.p.x, y: m.p.y, z: m.p.z });
+      // Answers come one after another, not in chorus.
+      m.said = this.now - 9;
+      if (!m.down) this.answers.push({ m, at: this.now + 0.25 + n++ * 0.55, what: this.fits(order) ? (`yes${order}` as Line) : (`no${order}` as Line) });
+    }
+    if (order === ORDER.FETCH && from.frame === FRAME.LAND) { const isle = islandAt(from.x, from.z); if (isle) this.world.helm.go(isle, true); }
+  }
+  private answers: { m: Mind; at: number; what: Line }[] = [];
+  /** Is there anything to be done about an order? */
+  private fits(order: number): boolean {
+    const { st, sim } = this.world;
+    if (order === ORDER.BAIL) return sim.flood > 0.03;
+    if (order === ORDER.MEND) return needs(this);
+    if (order === ORDER.FIGHT) return !!this.foe || st.guards.some((g) => g.act >= 2 && g.act !== 6);
+    return true;
+  }
+  /** Is what he was told to do done with? Told to bail, he stops when she is dry; told to follow, only when told something else. */
+  private settled(m: Mind): boolean {
+    const { st, sim } = this.world;
+    if (this.now - m.told < 2) return false;
+    if (m.order === ORDER.BAIL) return sim.flood < 0.03;
+    if (m.order === ORDER.MEND) return !needs(this);
+    if (m.order === ORDER.GUNS || m.order === ORDER.FIGHT) return st.foe !== FOE.SAILING && this.now - m.told > 25 && !(m.order === ORDER.FIGHT && st.guards.some((g) => g.act >= 2 && g.act < 6));
+    if (m.order === ORDER.FETCH) { const p = this.person(m.by); return !p || onShip(p.frame); }
+    if (m.order === ORDER.LOOT) return this.now - m.told > 20 && this.idleFor > 25;
+    return false;
+  }
+  private idleFor = 0;
+
+  /** Once a step, before anybody moves. */
+  begin(dt: number): void {
+    const w = this.world, { st } = w;
+    this.now = st.t; this.doing = -1;
+    this.ways.begin();
+    this.folk.length = 0;
+    for (const p of st.players.values()) if (!p.bot) this.folk.push(p);
+    let n = 0;
+    for (const p of st.players.values()) if (p.bot) {
+      this.folk.push(p);
+      let m = this.mindOf(p.slot);
+      if (!m) { m = new Mind(); this.minds.push(m); }
+      m.p = p; n++;
+    }
+    if (this.minds.length > n) for (let i = this.minds.length - 1; i >= 0; i--) if (!this.folk.includes(this.minds[i].p) || !this.minds[i].p.bot || st.players.size === 0) this.minds.splice(i, 1);
+    this.foe = st.foe === FOE.SAILING && !w.battle.haven ? w.battle.foe : undefined;
+    this.holes = w.battle.openHoles;
+    const war = w.helm.war;
+    war.holes = this.holes; war.hull = st.hull; war.side = 0;
+    let guns = 0; this.manned = false;
+    for (const p of this.folk) { const c = w.def.cannons[p.station - STATION.CANNON]; if (c) { guns++; if (!p.bot) { this.manned = true; war.side = war.side && war.side !== c.side ? 0 : c.side; } } }
+    war.guns = guns > 0;
+    for (const p of this.folk) this.asea.set(p.slot, p.frame === FRAME.WATER && st.hp[p.slot] > 0 ? (this.asea.get(p.slot) ?? 0) + dt : 0);
+    for (const p of this.folk) this.still.set(p.slot, p.held || Math.hypot(p.vx, p.vz) > 1.2 ? 0 : (this.still.get(p.slot) ?? 0) + dt);
+    for (let i = 0; i < st.guards.length; i++) if (st.guards[i].act !== this.acts[i]) { this.acts[i] = st.guards[i].act; this.began[i] = st.t; }
+    if ((this.planned -= dt) <= 0) { this.planned = 0.4; this.plan(); }
+    for (let i = this.answers.length - 1; i >= 0; i--) if (this.answers[i].at <= this.now) { const { m, what } = this.answers.splice(i, 1)[0]; m.said = -9; this.say(m, what, 0); }
+    // One mate thinks in any one step.
+    for (const m of this.minds) m.think -= dt;
+    for (let k = 0; k < this.minds.length; k++) {
+      const m = this.minds[(this.next + k) % this.minds.length];
+      if (m.think > 0 && m.job) continue;
+      this.next = (this.next + k + 1) % this.minds.length;
+      m.think = THINK;
+      this.think(m);
+      break;
+    }
+  }
+
+  /** The deck under them is not the one they knew: everyone looks about afresh. */
+  moved(): void { for (const m of this.minds) { m.begin(undefined, -1); m.think = 0; } }
+
+  /** How long somebody has been in the water. */
+  afloat(p: PlayerSchema): number { return this.asea.get(p.slot) ?? 0; }
+  /** In the water and doing nothing about it: knocked out, or nobody at the keys. */
+  limp(p: PlayerSchema): boolean { return p.station === STATION.DOWN || (this.still.get(p.slot) ?? 0) > 3; }
+  /** Would the ship do well to go to someone in the water? Not in the shallows, where they are only wading ashore. */
+  adrift(p: PlayerSchema): boolean {
+    if (p.frame !== FRAME.WATER || this.afloat(p) < 1.5 || this.world.st.hp[p.slot] <= 0) return false;
+    const i = islandAt(p.x, p.z);
+    return !(i && inland(i, p.x, p.z) > -22) && groundHeight(p.x, p.z) < -5;
+  }
+
+  /** What the ship herself should be doing, beyond her orders: picking up swimmers, then loot, then the next leg of a voyage somebody asked for. */
+  private plan(): void {
+    const { st, sim, helm, def } = this.world;
+    helm.errand = undefined;
+    if (!this.free || sim.flood >= 1) return;
+    let best: PlayerSchema | undefined, least = Infinity;
+    for (const p of this.folk) {
+      const asked = this.minds.some((m) => m.order === ORDER.FETCH && m.by === p.slot) && p.frame === FRAME.WATER;
+      if (!asked && !this.adrift(p)) continue;
+      const far = flat(p, sim) + (p.bot ? 60 : 0) - (asked ? 500 : 0);
+      if (far < least) { least = far; best = p; }
+    }
+    if (best) { helm.errand = { x: best.x, z: best.z, doing: HELM.FETCHING }; this.errandAt = -1; return; }
+    const loot = this.minds.some((m) => m.order === ORDER.LOOT), told = helm.told;
+    if (this.foe || helm.docked(def, sim)) { this.errandAt = -1; return; }
+    // Something floating near our way, or anywhere about if we have nothing better to do.
+    if (told !== 'stop') {
+      let at = -1, near = loot || told === 'keep' ? 150 : 80;
+      for (let i = 0; i < st.loot.length; i++) {
+        const a = st.loot[i];
+        if (!a.kind || a.by || a.frame !== FRAME.WATER || (this.lootGiven.get(i) ?? 0) > this.now) continue;
+        if (a.kind === LOOT.FRUIT && this.full) continue;
+        if (a.deep ? !loot && a.kind !== LOOT.CHEST && a.kind !== LOOT.HOARD && told !== 'keep' : false) continue;
+        const isle = islandAt(a.x, a.z);
+        if (isle && inland(isle, a.x, a.z) > -14) continue;
+        const far = flat(a, sim), off = Math.abs(wrapAngle(Math.atan2(a.x - sim.x, a.z - sim.z) - sim.heading));
+        if (far > near || (!loot && told !== 'keep' && off > 0.7)) continue;
+        if (sim.anchor > 0.6 && !loot) continue;
+        near = far; at = i;
+      }
+      if (at !== this.errandAt) { this.errandAt = at; this.errandSince = this.now; }
+      // Long enough at one thing: leave it.
+      if (at >= 0 && this.now - this.errandSince > 75) { this.lootGiven.set(at, this.now + 150); this.errandAt = -1; at = -1; }
+      if (at >= 0) { const a = st.loot[at]; helm.errand = { x: a.x, z: a.z, doing: HELM.SALVAGE }; this.idleFor = 0; return; }
+    }
+    if (loot && !helm.bent) this.voyage();
+  }
+  /** Told to go looting, with nothing at hand: the X, then the trader. */
+  private voyage(): void {
+    const { st, helm, haul, def, sim } = this.world, chest = haul.chest;
+    this.idleFor += 0.4;
+    // Everyone must be aboard, and no hands full.
+    for (const p of this.folk) if (!onShip(p.frame) || this.carried(p)) { this.idleFor = 0; return; }
+    const here = helm.docked(def, sim);
+    if (chest.kind && chest.frame === FRAME.LAND && chest.deep && here !== TREASURE) { this.idleFor = 0; return helm.go(TREASURE, false); }
+    let goods = false;
+    for (const a of st.loot) if (a.kind && a.kind !== LOOT.FRUIT && !a.by && a.frame === FRAME.SHIP) goods = true;
+    if (goods && here !== TRADER && this.idleFor > 3) { this.idleFor = 0; return helm.go(TRADER, false); }
+  }
+  get full(): boolean { return this.world.st.food >= FOOD.most; }
+
+  /** Weigh up everything there is to do. */
+  private think(m: Mind): void {
+    const { st } = this.world, p = m.p;
+    if (st.hp[p.slot] <= 0) { m.begin(undefined, -1); return; }
+    if (m.order && this.settled(m)) { const was = m.order; m.order = ORDER.NONE; this.say(m, `did${was}` as Line, 1); }
+    let best: Job | undefined, at = -1, top = -Infinity;
+    const wanted = ORDERED[m.order];
+    for (const job of JOBS) {
+      if (!this.free && !job.old) continue;
+      job.seek(this, m, (to, score) => {
+        const mine = m.job === job && m.at === to;
+        if (!job.shared && !mine && this.claimed(job, to, m)) return;
+        if (m.sulking(job, to, this.now)) return;
+        if (wanted?.includes(job.id)) score += TOLD;
+        if (mine) score += STICK;
+        if (score > top) { top = score; best = job; at = to; }
+      });
+    }
+    if (best !== m.job || at !== m.at) m.begin(best, at);
+  }
+
+  /** What a mate's hands do this step. */
+  hands(p: PlayerSchema, dt: number): readonly PlayerInput[] {
+    const m = this.mindOf(p.slot), w = this.world;
+    if (!m) return NOTHING;
+    const heading = this.heading(p), { body } = m;
+    m.stale = true; m.age += dt; m.wait -= dt;
+    const hp = w.st.hp[p.slot];
+    m.hurt = hp < m.hp ? 0 : m.hurt + dt; m.hp = hp;
+    body.begin(p, heading);
+    if (m.job?.id !== JOB.FIGHT) body.input.item = ITEM.HANDS;
+    if (hp > 0 && p.station !== STATION.DOWN) {
+      const { job } = m, holds = p.station !== STATION.NONE && !isClimbing(p.station);
+      if (isClimbing(p.station)) { if (p.station === STATION.CLIMB_MAST) body.work(0, -1); }
+      else if (reflex(this, m, dt)) { if (holds) body.press(BTN.USE); }
+      // Hands off the last thing before the next.
+      else if (holds && job?.station?.(m.at) !== p.station) body.press(BTN.USE);
+      else if (job && p.load && !job.laden && !isBucket(p.load) && this.putDown(m)) { /* setting it down */ }
+      else if (job) {
+        const how = job.act(this, m, dt);
+        if (how === FAIL || body.hopeless) { m.sulk(job, m.at, this.now + SULK * (0.8 + this.random() * 0.5)); m.begin(undefined, -1); }
+        else if (how === DONE) m.begin(undefined, -1);
+      }
+    }
+    return body.finish(heading, this.now, dt);
+  }
+  /** Let go of what he carries, facing inboard so it does not go over the side. True while he is at it. */
+  putDown(m: Mind): boolean {
+    const { p, body } = m, act = m.handy(this).act;
+    if (act === 'drop' || act === 'stow') { body.press(BTN.USE); return true; }
+    if (onShip(p.frame)) body.face(p.x > 0 ? -Math.PI / 2 : Math.PI / 2); else body.face(body.input.yaw + 1);
+    return act !== '';
+  }
+  /** Nothing in our way on this heading for so many seconds? */
+  clearAhead(seconds: number): boolean {
+    const s = this.world.sim, far = Math.max(3, s.speed) * seconds + 12, sin = Math.sin(s.heading), cos = Math.cos(s.heading), wide = this.world.def.beam + 7;
+    const hits = (x: number, z: number, r: number): boolean => { const dx = x - s.x, dz = z - s.z, along = clamp(dx * sin + dz * cos, 0, far); return Math.hypot(dx - sin * along, dz - cos * along) < r + wide; };
+    return !ROCKS.some((r) => hits(r.x, r.z, r.r)) && !ISLANDS.some((i) => hits(i.x, i.z, i.r * 1.1 + 4)) && Math.hypot(s.x + sin * far, s.z + cos * far) < 1040;
+  }
+}
+const NOTHING: readonly PlayerInput[] = [];

@@ -173,6 +173,7 @@ export class Islands {
   update(eye: THREE.Vector3, sight: number, under = false): void {
     this.smoke.update(eye, sight);
     this.shop.update(eye, sight);
+    this.smoke.group.visible = this.shop.group.visible = !under;
     for (const p of this.parts) {
       // Lost in the haze or the dark: only its lamps still show, and those are not ours to draw.
       const far = Math.hypot(eye.x - p.isle.x, eye.z - p.isle.z), seen = far - p.isle.r * 1.15 < sight;
