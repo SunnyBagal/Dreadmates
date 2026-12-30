@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FRAME, LOOT, LOOT_SLOTS, PIT, clamp, digSite, groundHeight, rng, type Loot, type Sea } from '@dreadmates/shared';
+import { DRAWN, FRAME, LOOT, LOOT_SLOTS, PIT, clamp, digSite, groundHeight, rng, type Loot, type Sea } from '@dreadmates/shared';
 import { coinGeometry } from './coin.ts';
 import { Builder } from './build.ts';
 import type { Env } from './env.ts';
@@ -191,7 +191,7 @@ export class LootView {
     for (let i = 0; i < loot.length; i++) {
       const a = loot[i], k = this.stackOf[a.kind];
       if (!k) continue;
-      if (!a.by && a.frame !== FRAME.SHIP && !(a.deep && a.frame === FRAME.WATER) && Math.hypot(a.x - eye.x, a.z - eye.z) > Math.min(this.sight, 220)) continue;
+      if (!a.by && a.frame !== FRAME.SHIP && !(a.deep && a.frame === FRAME.WATER) && Math.hypot(a.x - eye.x, a.z - eye.z) > Math.min(this.sight, DRAWN.afloat)) continue;
       const big = a.kind === LOOT.COFFER ? SMALL : 1;
       if (a.by) {
         const h = holders[a.by - 1];
@@ -253,7 +253,7 @@ export class LootView {
     this.wing.value += dt * 8.5;
     // By dark they have gone to roost, unless something in the water keeps them up.
     const awake = this.sunk ? 1 : 1 - this.dark;
-    this.gulls.visible = awake > 0.05 && Math.hypot(eye.x - this.gullAt.x, eye.z - this.gullAt.z) < Math.min(this.sight + 20, 420);
+    this.gulls.visible = awake > 0.05 && Math.hypot(eye.x - this.gullAt.x, eye.z - this.gullAt.z) < Math.min(this.sight + 20, DRAWN.gulls);
     if (!this.gulls.visible) return;
     const wide = this.sunk ? 7 : 24, high = this.sunk ? 7 : 17;
     for (let i = 0; i < GULLS; i++) {

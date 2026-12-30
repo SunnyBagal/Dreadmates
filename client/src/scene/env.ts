@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { hourAt, lerp, smoothstep, windDirection } from '@dreadmates/shared';
+import { hourAt, lerp, sightIn, smoothstep, windDirection } from '@dreadmates/shared';
 import { Hours, film } from './hours.ts';
 import { noiseTexture, rippleNormals } from './textures.ts';
 import { DEPTHS_GLSL } from './water.ts';
@@ -87,7 +87,7 @@ export class Env {
     this.sun.shadow.intensity = smoothstep(0.02, 0.25, h.lit) * (1 - k * dark);
   }
   /** How far off the haze hides everything, in metres. What lies beyond need not be drawn. */
-  get sight(): number { return 2.05 / this.hours.haze; }
+  get sight(): number { return sightIn(this.hours.haze); }
   /**
    * Keep the shadow area over whatever the player is standing on. On a slow machine shadows are drawn afresh only every
    * so many frames (`every`). In between the old ones are carried along with the ship they fall on, or they would slip across her deck.
