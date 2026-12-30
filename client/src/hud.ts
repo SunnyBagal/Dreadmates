@@ -5,7 +5,7 @@ import { glimpse, islandLabel, astray, nearestAfloat, nextGoal, type Goal } from
 import { Bar, bar } from './look.ts';
 import type { Net } from './net.ts';
 import { C, S } from './timeline.ts';
-import { BODIES, HELM, HOOK, HELM_SAYS } from '@dreadmates/shared';
+import { BODIES, HELM, HOOK, HELM_SAYS, foeOf } from '@dreadmates/shared';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -38,7 +38,7 @@ export const pointName = (angle: number): string => POINTS[((Math.round((-angle 
 class Dial {
   private seen = new Map<string, string>();
   /** Something to steer by: a diamond on the rim, red for the enemy, gold for where we are bound, green for a monster, cream for cargo afloat, pale blue for what the crew have spied. `at` is its direction. Pass undefined to hide it. */
-  mark(id: 'foe' | 'goal' | 'beast' | 'cargo' | 'spied', view: number, at: number | undefined, text: string): void {
+  mark(id: 'foe' | 'foe2' | 'goal' | 'beast' | 'cargo' | 'spied', view: number, at: number | undefined, text: string): void {
     this.point(id, view, text ? at : undefined);
     const line = `${id}-line`;
     if (this.seen.get(line) === text) return;
@@ -275,13 +275,13 @@ export class Hud {
     // The black island is on no chart: it shows once the crew have been there, or while it is close.
     const wide = Math.hypot(LAIR.x - me.x, LAIR.z - me.z), known = v.lair && wide > LAIR.r + 10;
     this.monster(known || (wide < 260 && wide > LAIR.r + 10) ? `${v.lair ? LAIR.name : 'Unknown island'} ${Math.round(wide / 10) * 10} m` : '', LAIR.x, LAIR.z);
-    // Dark or haze that hides her from the eye hides her here too, and she fades in and out with it.
-    const dx = now[S.fx] - eye.x, dz = now[S.fz] - eye.z, plain = now[S.foe] === 0 ? 0 : glimpse(Math.hypot(dx, dz), sight, fight.flashed);
-    if (plain === 0) this.dial.mark('foe', view, undefined, '');
-    else {
-      const hurt = now[S.fflood];
-      this.dial.fade('foe', plain);
-      this.dial.mark('foe', view, Math.atan2(dx, dz), hurt >= 1 ? 'Raider sinking' : `Raider ${Math.round(Math.hypot(dx, dz) / 5) * 5} m${hurt > 0.02 ? `, ${Math.round(hurt * 100)}% flooded` : ''}`);
+    // Dark or haze that hides a raider from the eye hides her here too, and she fades in and out with it.
+    for (const f of fight.foes) {
+      const { o } = f, mark = f.id ? 'foe2' : 'foe', dx = now[S.fx + o] - eye.x, dz = now[S.fz + o] - eye.z, plain = f.is(now) === 0 ? 0 : glimpse(Math.hypot(dx, dz), sight, f.flashed);
+      if (plain === 0) { this.dial.mark(mark, view, undefined, ''); continue; }
+      const hurt = now[S.fflood + o];
+      this.dial.fade(mark, plain);
+      this.dial.mark(mark, view, Math.atan2(dx, dz), hurt >= 1 ? 'Raider sinking' : `Raider ${Math.round(Math.hypot(dx, dz) / 5) * 5} m${hurt > 0.02 ? `, ${Math.round(hurt * 100)}% flooded` : ''}`);
     }
     // What is afloat to be hooked: the nearest in words, and the two after it as smaller diamonds.
     const near3 = nearestAfloat(v.loot, me, this.afloat);
@@ -328,10 +328,11 @@ export class Hud {
       return;
     }
     if (p.station === STATION.ROPE) { this.quiet(); return this.say('Space', 'Let go', p.hook === HOOK.SWING ? 'Q' : '', 'Hold to reel in      W A S D  swing'); }
-    if (p.frame === FRAME.FOE) {
+    const her = net.voyage.foes[foeOf(p.frame)];
+    if (her) {
       this.quiet();
       if (this.offer(net, handy, ours, me)) return;
-      return this.say('', now[S.foe] === 3 ? 'She is ours, and going down by the head. Jump for your own deck' : net.voyage.men & MEN.all ? 'Cut down her crew and she strikes her colours' : '');
+      return this.say('', her.is === 3 ? 'She is ours, and going down by the head. Jump for your own deck' : her.men & MEN.all ? 'Cut down her crew and she strikes her colours' : '');
     }
     if (p.frame === FRAME.LAND) {
       this.quiet();
@@ -379,7 +380,7 @@ export class Hud {
     this.quiet();
     // Looking at an island: Bo can take her there.
     const isle = islandInSight(me.x, me.z, view), moored = now[S.anchor] > 0.6 && isle !== undefined && Math.hypot(now[S.x] - isle.x, now[S.z] - isle.z) < isle.r + 32;
-    const there = isle && !moored && net.voyage.bound !== isle.id + 1 && now[S.foe] !== 1 ? `Sail to ${islandLabel(isle.id, net.voyage.lair)}` : '';
+    const there = isle && !moored && net.voyage.bound !== isle.id + 1 && !fight.foes.some((f) => f.is(now) === 1) ? `Sail to ${islandLabel(isle.id, net.voyage.lair)}` : '';
     const near = handy.act === 'station' ? handy.station : undefined;
     if (near) {
       if (near.id < STATION.CLIMB_PORT) for (let i = 0; i < BODIES; i++) {

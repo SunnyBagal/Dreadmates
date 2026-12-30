@@ -9,16 +9,19 @@ const player = (o: Partial<PlayerState> = {}): PlayerState => ({
 });
 const input = (o: Partial<PlayerInput> = {}): PlayerInput => ({ mx: 0, mz: 0, yaw: 0, pitch: 0, buttons: 0, ...o });
 
+/** The sea's shader text, run as JavaScript. */
+const shade = (): Function => new Function('px', 'pz', 'uAmp', 'uPhase', 'uSwell', 'uSwellHigh', `${waveBodyGLSL().replace(/float /g, 'let ').replace(/\b(sin|cos|sqrt|min|max|abs)\(/g, 'Math.$1(')}; return [ox, oy, oz, swell, swx, swz];`);
+
 describe('waves', () => {
   it('the shader text gives the same surface as the game code', () => {
-    const js = waveBodyGLSL().replace(/float /g, 'let ').replace(/\b(sin|cos|sqrt|min|max)\(/g, 'Math.$1(');
-    const shader = new Function('px', 'pz', 'uAmp', 'uPhase', `${js}; return [ox, oy, oz];`);
-    const r = rng(1), sea = new Sea(), out = { x: 0, y: 0, z: 0 };
+    const shader = shade();
+    const r = rng(1), flat = { x: 0, y: 0, z: 0, w: 1 }, sea = new Sea(), out = { x: 0, y: 0, z: 0 };
     for (let n = 0; n < 500; n++) {
       sea.set(r() * 5000, r());
       const x = (r() - 0.5) * 2000, z = (r() - 0.5) * 2000;
       sea.displace(x, z, out);
-      const g = shader(x, z, sea.amp, sea.phase);
+      const g = shader(x, z, sea.amp, sea.phase, flat, 0);
+      expect(g.slice(3)).toEqual([0, 0, 0]);
       expect(g[0]).toBeCloseTo(out.x, 4);
       expect(g[1]).toBeCloseTo(out.y, 4);
       expect(g[2]).toBeCloseTo(out.z, 4);

@@ -1,5 +1,5 @@
 import { HELM, ISLANDS, ROCKS, TRIM_MAX, WORLD_RADIUS, approach, berthOf, clamp, windDirection, wrapAngle, type Island, type ShipDef } from '@dreadmates/shared';
-import type { Sim } from './battle.ts';
+import type { Sim } from './foe.ts';
 import { Duel, type War } from './brain/duel.ts';
 
 /** Seamanship shared by the enemy captain and the crew's own helmsman. */

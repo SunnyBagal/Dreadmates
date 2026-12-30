@@ -85,6 +85,44 @@ if (words.includes('model')) {
   c.save(`${OUT}strip-model-${item}.png`);
 }
 
+// Pirates by look (see lookOf): front, side, back and walking, then all of them 40 metres off. `heroes` for the four newest, or numbers after it.
+if (words.includes('heroes')) {
+  const stub = new Proxy({}, { get: () => new Proxy({}, { get: () => ({ value: 0 }) }) }), nums = words.filter((w) => /^\d+$/.test(w)).map(Number), whos = nums.length ? nums : [8, 9, 10, 11], each = 320, tall = 400;
+  const c = new Canvas(each * 8, tall * whos.length + 300), heroOfLook = (who) => (who < 4 ? who + 1 : who >= 8 ? who - 3 : 0);
+  const put = (who, moment, speed, turn, cam, x, y, w, h, sky = true) => {
+    const body = new CrewMesh(who, stub), view = { frame: 0, speed, forward: speed, station: 0, grounded: true, ctl: 0, pitch: 0, time: 0, y: 0, busy: 0, load: 0, item: 0, hero: heroOfLook(who) };
+    for (let n = 0; n < 60; n++) { view.time = moment + n * DT; body.animate(view, DT); }
+    body.group.rotation.y = turn; body.group.updateMatrixWorld(true); body.mesh.skeleton.update();
+    if (sky) c.sky(x, y, w, h, 0.1);
+    c.mesh(body.mesh, cam, x, y, w, h);
+    return body.mesh.geometry.getAttribute('position').count / 3;
+  };
+  const near = new THREE.PerspectiveCamera(34, each / tall, 0.05, 100); near.position.set(0, 1.25, 4.3); near.lookAt(0, 1.08, 0); near.updateMatrixWorld(true);
+  whos.forEach((who, r) => {
+    let n = 0;
+    [[4.6, 0, 0], [4.6, 0, 0.7], [4.6, 0, 1.57], [4.6, 0, 2.6], [0.6, 0, 0.3], [0.7, 0, -0.5], [2, 4.6, 0.9], [2.12, 4.6, 1.57]].forEach(([moment, speed, turn], i) => { n = put(who, moment, speed, turn, near, i * each, r * tall, each, tall); });
+    console.log('look', who, 'triangles', n);
+  });
+  // As small as they are at 40 metres on a 1080p screen, twice over.
+  const far = new THREE.PerspectiveCamera(70, 1, 0.1, 100), all = [0, 1, 2, 3, 8, 9, 10, 11]; far.position.set(0, 1.6, 40); far.lookAt(0, 1.2, 0); far.zoom = 4320 / 300; far.updateProjectionMatrix(); far.updateMatrixWorld(true);
+  all.forEach((who, i) => put(who, 4.6, 0, i % 2 ? 0.6 : 2.6, far, i * each, tall * whos.length, 300, 300));
+  c.save(`${OUT}strip-heroes.png`);
+}
+
+// Figs at everything he does, from the front quarter and close to.
+if (words.includes('figs')) {
+  const { FigsMesh } = await import(new URL('src/scene/figs.ts', root).href), each = 400, c = new Canvas(each * 6, each * 2), cam = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
+  cam.position.set(0.75, 0.62, 1.35); cam.lookAt(0, 0.27, -0.03); cam.updateMatrixWorld(true);
+  [[0, 2, 0], [0, 6, 0], [0, 11, 0], [0, 16, 0], [0, 21, 0], [3, 3, 0, true], [1, 1, 6], [1, 1.12, 6], [1, 1.3, 6, true], [4, 1, 6], [2, 1, 0], [2, 1.3, 0]].forEach(([act, until, speed, load], i) => {
+    const f = new FigsMesh(new THREE.MeshStandardMaterial());
+    for (let t = 0; t < until; t += DT) f.animate(act, t, speed, 0, !!load, DT);
+    f.group.updateMatrixWorld(true); f.mesh.skeleton.update();
+    const x = (i % 6) * each, y = Math.floor(i / 6) * each; c.sky(x, y, each, each, 0.1); c.mesh(f.mesh, cam, x, y, each, each);
+    if (!i) console.log('triangles', f.mesh.geometry.getAttribute('position').count / 3);
+  });
+  c.save(`${OUT}strip-figs.png`);
+}
+
 /** What a player does through a strip, as the arms are told it: a list of moments, one a step. */
 const swing = (cuts, from, to) => {
   const s = []; let step = 0, ago = 9;

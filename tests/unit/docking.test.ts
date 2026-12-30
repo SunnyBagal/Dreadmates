@@ -39,17 +39,17 @@ describe('raiders and islands', () => {
   it('leave a ship in harbour alone, keep out of its waters, and are gone', () => {
     for (let seed = 1; seed <= 4; seed++) {
       const st = new VoyageState(), pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 }, sea = new Sea(), log: any[] = [];
-      st.ship = new ShipSchema(); st.enemy = new ShipSchema(); st.t = seed * 50; st.storm = 0; st.foe = 0;
+      st.ship = new ShipSchema(); st.t = seed * 50; st.storm = 0;
       const b = new Battle(st, CUTTER, (type, m) => log.push([type, m]), () => {}, rng(seed)), ours = { ...freshShip(), ...berthOf(HOME, CUTTER.beam) };
       b.haven = true;
       b.arrive(ours, 130, seed);
       let inside = 0, i = 0;
-      for (; i < 120 * 60 && st.foe !== FOE.NONE; i++) {
+      for (; i < 120 * 60 && st.foes[0].is !== FOE.NONE; i++) {
         st.t += DT; sea.set(st.t, 0); shipPose(CUTTER, ours, 0, sea, pose);
         b.step(ours, pose, sea, DT);
-        inside = Math.max(inside, HOME.r + HAVEN - Math.hypot(b.foe.x - HOME.x, b.foe.z - HOME.z));
+        inside = Math.max(inside, HOME.r + HAVEN - Math.hypot(b.foes[0].x - HOME.x, b.foes[0].z - HOME.z));
       }
-      expect(st.foe).toBe(FOE.NONE);
+      expect(st.foes[0].is).toBe(FOE.NONE);
       expect(i / 60).toBeLessThan(60);
       expect(inside).toBeLessThan(5);
       expect(log.filter(([t]) => t === 'fire')).toHaveLength(0);
@@ -57,18 +57,18 @@ describe('raiders and islands', () => {
       // And none comes looking while we stay there.
       b.next = 1; ours.anchor = 0;
       for (let k = 0; k < 20 * 60; k++) b.step(ours, pose, sea, DT);
-      expect(st.foe).toBe(FOE.NONE);
+      expect(st.foes[0].is).toBe(FOE.NONE);
     }
   });
   it('never arrive on top of an island', () => {
     const st = new VoyageState();
-    st.ship = new ShipSchema(); st.enemy = new ShipSchema(); st.t = 0; st.storm = 0; st.foe = 0;
+    st.ship = new ShipSchema(); st.t = 0; st.storm = 0;
     const b = new Battle(st, CUTTER, () => {}, () => {}, rng(2)), r = rng(9);
     for (let i = 0; i < 400; i++) {
       const ours = { ...freshShip(), x: -900 + r() * 1000, z: -950 + r() * 1000 };
       if (Math.hypot(ours.x, ours.z) > 900) continue;
       b.arrive(ours);
-      expect(inHaven(b.foe.x, b.foe.z)).toBe(false);
+      expect(inHaven(b.foes[0].x, b.foes[0].z)).toBe(false);
     }
   });
 });

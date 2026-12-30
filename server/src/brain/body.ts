@@ -1,4 +1,4 @@
-import { FRAME, ITEM, RAIDER, clamp, wrapAngle, type PlayerInput, type ShipDef } from '@dreadmates/shared';
+import { FRAME, ITEM, RAIDER, onFoe, clamp, wrapAngle, type PlayerInput, type ShipDef } from '@dreadmates/shared';
 import type { PlayerSchema } from '../schema.ts';
 import { deckOf, shoreAt, type Net, type Ways } from './way.ts';
 
@@ -63,7 +63,7 @@ export class Body {
   walk(d: ShipDef, ways: Ways, x: number, y: number, z: number, near: number, pace = 1, dt = 1 / 60): boolean {
     const p = this.p, far = Math.hypot(x - p.x, z - p.z);
     if (far < near && Math.abs(y - p.y) < 0.9) { this.stuck = 0; return true; }
-    const net = p.frame === FRAME.SHIP ? deckOf(d) : p.frame === FRAME.FOE ? deckOf(RAIDER) : shoreAt(p.x, p.z);
+    const net = p.frame === FRAME.SHIP ? deckOf(d) : onFoe(p.frame) ? deckOf(RAIDER) : shoreAt(p.x, p.z);
     const from = net ? net.near(p.x, p.y, p.z) : -1, to = net ? net.near(x, y, z, 2) : -1;
     if (!net || from < 0 || to < 0) { this.steer(x, z, pace, far); this.watch(dt); return false; }
     if ((this.recheck -= dt) <= 0 || this.goal !== to || this.net !== net) {

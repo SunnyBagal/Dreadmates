@@ -1,7 +1,9 @@
 // Does the game stay as it was after a long time? Four players sail, fight and go down with the ship, over and over.
 // Every line is one round of that, measured after a full clearing of memory: anything that keeps growing is a leak.
+// `page_MB` is the page's whole process, with the sound and music that `heap_MB` leaves out. `graphics_MB` is the browser's drawing process.
 //   URL=http://localhost:<client> PORT=<server> node tools/soak.mjs [seconds: 600]
 import { chromium } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { loadavg } from 'node:os';
 import { SHIPS } from '../shared/src/index.ts';
 const URL_ = process.env.URL, PORT = process.env.PORT, seconds = Number(process.argv[2] ?? 600);
@@ -15,6 +17,9 @@ await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 60000 });
 const room = new URL(p.url()).searchParams.get('room');
 await Promise.all([0, 1, 2].map(async (n) => { const q = await (await extra.newContext({ viewport: { width: 64, height: 64 } })).newPage(); await q.goto(`${URL_}/?test=1&dpr=1&room=${room}&port=${PORT}`); await q.waitForFunction(() => window.__dm?.ready(), null, { timeout: 60000 }); await q.evaluate((n) => { const d = window.__dm; d.board(); d.renderer.render = () => {}; setInterval(() => d.net().room.send('test', { station: 10 + n }), 5000); d.controls.yaw = n % 2 ? -1.57 : 1.57; window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }, n); }));
 await p.evaluate(() => window.__dm.board());
+// A real key, so that the sound plays as it does for a player.
+await p.keyboard.press('Shift');
+const whole = await browser.newBrowserCDPSession(), size = async (type) => { const ids = (await whole.send('SystemInfo.getProcessInfo')).processInfo.filter((q) => q.type === type).map((q) => q.id); return ids.length ? Math.round(execFileSync('ps', ['-o', 'rss=', '-p', ids.join()]).toString().trim().split(/\s+/).reduce((n, k) => n + Number(k), 0) / 1024) : 0; };
 await cdp.send('HeapProfiler.enable'); await cdp.send('Performance.enable');
 const rows = [], began = Date.now(), deck = [1, SHIPS[0].deck, 2], send = (m) => p.evaluate((m) => window.__dm.net().room.send('test', m), m), wait = (ms) => p.waitForTimeout(ms);
 do {
@@ -27,7 +32,7 @@ do {
   await send({ flood: 0.98 }); await wait(8000);
   await cdp.send('HeapProfiler.collectGarbage');
   const m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
-  rows.push({ second: Math.round((Date.now() - began) / 1000), heap_MB: +(m.JSHeapUsedSize / 1e6).toFixed(1), ...(await p.evaluate(() => { const i = window.__dm.renderer.info; return { shapes: i.memory.geometries, textures: i.memory.textures, shaders: i.programs.length }; })), page_parts: m.Nodes, listeners: m.JSEventListeners, p95_ms: +t.p95.toFixed(1), p99_ms: +t.p99.toFixed(1), worst_ms: +t.max.toFixed(1), load: Math.round(loadavg()[0]) });
+  rows.push({ second: Math.round((Date.now() - began) / 1000), heap_MB: +(m.JSHeapUsedSize / 1e6).toFixed(1), page_MB: await size('renderer'), graphics_MB: await size('GPU'), ...(await p.evaluate(() => { const i = window.__dm.renderer.info; return { shapes: i.memory.geometries, textures: i.memory.textures, shaders: i.programs.length }; })), page_parts: m.Nodes, listeners: m.JSEventListeners, p95_ms: +t.p95.toFixed(1), p99_ms: +t.p99.toFixed(1), worst_ms: +t.max.toFixed(1), load: Math.round(loadavg()[0]) });
 } while (Date.now() - began < seconds * 1000);
-console.table(rows); if (faults.size) console.log('The page complained:', [...faults]);
+console.table(rows); console.log('Sound was', await p.evaluate(() => window.__dm.audio.ctx?.state)); if (faults.size) console.log('The page complained:', [...faults]);
 await browser.close(); await extra.close();

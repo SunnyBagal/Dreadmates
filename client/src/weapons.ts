@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  CUT, EYE, FRAME, ITEM, BODIES, RAIDER, aimAt, canPlank, flyBall, gunOf, holeInReach, isUnder, loaded, wields,
+  CUT, EYE, FOE_MEN, FRAME, ITEM, foeMan, BODIES, RAIDER, aimAt, canPlank, flyBall, gunOf, holeInReach, isUnder, loaded, wields,
   type PlayerState, type Pose, type Sea, type ShipDef, type Timber, type Vec3,
 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
@@ -43,7 +43,9 @@ export class Weapons {
   private part = -1;
   private a = vec(); private b = vec(); private d = vec(); private e = vec();
   private look = new THREE.Vector3();
-  private wood: Timber[];
+  /** Our own ship first, then the raiders. `about` is those of them that are there. */
+  private wood: Timber[]; private about: Timber[] = [];
+  private timber(T: ArrayLike<number>): Timber[] { const { about, wood } = this; about.length = 0; about.push(wood[0]); for (const f of this.fight.foes) if (f.is(T)) about.push(wood[f.id + 1]); return about; }
   private slot: number;
   private fight: Fight; private spray: Spray; private wake: Wake; private audio: Audio; private crew: CrewMesh[];
 
@@ -51,7 +53,7 @@ export class Weapons {
     this.slot = slot; this.fight = fight; this.spray = spray; this.wake = wake; this.audio = audio; this.crew = crew;
     this.view = new ArmsView(camera, slot);
     this.steel = new Steel(fight, audio);
-    this.wood = [{ def, pose: ours }, { def: RAIDER, pose: fight.pose }];
+    this.wood = [{ def, pose: ours }, ...fight.foes.map((f) => ({ def: RAIDER, pose: f.pose }))];
   }
   receive(type: string, m: any): void { this.queue.push({ type, m }); }
 
@@ -82,9 +84,10 @@ export class Weapons {
     // In third person the camera sits off to one side, so aim from the eyes at what the crosshair covers.
     let far = 25;
     const off = Math.hypot(camera.position.x - feet.x, camera.position.y - eyeY, camera.position.z - feet.z);
-    if (T[S.foe]) {
-      const dx = T[S.fx] - camera.position.x, dz = T[S.fz] - camera.position.z, along = dx * look.x + dz * look.z;
-      if (along > 0 && Math.abs(dx * look.z - dz * look.x) < 9) far = along;
+    let near = Infinity;
+    for (const f of this.fight.foes) if (f.is(T)) {
+      const dx = T[S.fx + f.o] - camera.position.x, dz = T[S.fz + f.o] - camera.position.z, along = dx * look.x + dz * look.z;
+      if (along > 0 && along < near && Math.abs(dx * look.z - dz * look.x) < 9) near = far = along;
     }
     if (off < 0.3) far = 1000;
     const x = camera.position.x + look.x * far - feet.x, y = camera.position.y + look.y * far - eyeY, z = camera.position.z + look.z * far - feet.z;
@@ -111,14 +114,12 @@ export class Weapons {
   update(net: Net, controls: Controls, sea: Sea, camera: THREE.PerspectiveCamera, feet: THREE.Vector3, eyes: boolean, dt: number): void {
     const T = net.timeline.now, t = T[S.t], me = net.self, slot = net.slot, item = wields(me);
     this.struck += dt; this.headed += dt; this.firstPerson = eyes;
-    this.fight.men.bits = net.voyage.men;
-    const men = this.fight.men;
-    this.fight.crew.forEach((c, i) => {
-      const it = men.item(i), far = this.fight.ship.group.visible ? c.group.getWorldPosition(this.look).distanceTo(this.eye) : 99;
+    for (const f of this.fight.foes) { const { men } = f; men.bits = net.voyage.foes[f.id].men; f.crew.forEach((c, i) => {
+      const it = men.item(i), n = f.id * FOE_MEN + i, far = f.seen ? c.group.getWorldPosition(this.look).distanceTo(this.eye) : 99;
       this.view.give(c, it);
-      this.steel.drew(it, this.theirs[i] ?? -1, far, false); this.theirs[i] = it;
+      this.steel.drew(it, this.theirs[n] ?? -1, far, false); this.theirs[n] = it;
       if (men.began[i]) { men.began[i] = false; this.steel.threat(men.cut[i], far); }
-    });
+    }); }
     // The counter goes up on the very step we press, and only then.
     const was = this.seen[slot], now = me.blows ?? 0, more = (now - was) & 255;
     this.seen[slot] = now;
@@ -129,7 +130,7 @@ export class Weapons {
     }
     this.view.update(eyes && !this.busy, item, this.since[slot], loading(item, me.charge ?? 0), me.cut ?? 0, me.guard ?? 0, me.frame === FRAME.WATER, me.grounded ? Math.hypot(me.vx, me.vz) : 0, dt);
     this.eye.copy(camera.position);
-    if (item === ITEM.SWORD) this.steel.update(this.view.fencer, me.frame === FRAME.WATER, feet, controls.aimYaw, controls.aimPitch, T[S.foe] ? this.wood : this.wood.slice(0, 1), dt);
+    if (item === ITEM.SWORD) this.steel.update(this.view.fencer, me.frame === FRAME.WATER, feet, controls.aimYaw, controls.aimPitch, this.timber(T), dt);
     this.trail(slot, eyes, camera);
     if (blow && gunOf(item)) this.fire(item, controls, sea, T, camera, feet, eyes);
     const c = loading(item, me.charge ?? 0), part = c > 0 ? Math.min(2, Math.floor(c * 3)) : -1;
@@ -142,7 +143,7 @@ export class Weapons {
     const l = this.view.trails;
     l.begin();
     for (let i = 0; i < this.crew.length; i++) if (i !== mine && this.crew[i].group.visible) l.add(this.crew[i].fencer, this.crew[i].place);
-    for (const c of this.fight.crew) if (this.fight.ship.group.visible) l.add(c.fencer, c.place);
+    for (const f of this.fight.foes) if (f.seen) for (const c of f.crew) l.add(c.fencer, c.place);
     if (eyes) { camera.updateMatrixWorld(); l.add(this.view.fencer, this.view.place); } else l.add(this.crew[mine].fencer, this.crew[mine].place);
     l.end();
   }
@@ -156,7 +157,7 @@ export class Weapons {
     if (eyes) this.view.ownMuzzle(item, a); else this.view.muzzle(this.crew[this.slot], item, a);
     e.x = feet.x; e.y = feet.y + EYE; e.z = feet.z;
     aimAt(controls.aimYaw, controls.aimPitch, d);
-    flyBall(e, d, gunOf(item)!.range, (x, z) => sea.height(x, z), T[S.foe] ? this.wood : this.wood.slice(0, 1), b);
+    flyBall(e, d, gunOf(item)!.range, (x, z) => sea.height(x, z), this.timber(T), b);
     this.view.streak(a, b);
     this.flash(a, d, big, eyes, T);
     this.audio.shot(0, big);
@@ -182,15 +183,15 @@ export class Weapons {
       return;
     }
     if (type === 'met') {
-      const w = m as Met, own = w.slot === mine && this.firstPerson, who = w.slot < 0 ? this.fight.crew[-1 - w.slot] : this.crew[w.slot];
+      const w = m as Met, own = w.slot === mine && this.firstPerson, who = w.slot < 0 ? this.raider(w.slot) : this.crew[w.slot];
       if (who) this.steel.parried(own ? this.view.fencer : who.fencer, own ? this.view.place : who.place, w.how, w.slot === mine, camera.position);
       return;
     }
     const s = m as Shot, { a, b, d } = this, big = s.item === ITEM.RIFLE;
     this.set(a, s.a); this.set(b, s.b);
     if (s.slot !== mine) {
-      const man = s.slot < 0 ? this.fight.crew[-1 - s.slot] : this.crew[s.slot];
-      if (s.slot < 0) this.fight.men.since[-1 - s.slot] = this.fight.flashed = 0; else this.strikes(s.slot);
+      const man = s.slot < 0 ? this.raider(s.slot) : this.crew[s.slot];
+      if (s.slot < 0) { const { id, man } = foeMan(s.slot), f = this.fight.foes[id]; if (f) f.men.since[man] = f.flashed = 0; } else this.strikes(s.slot);
       if (man) this.view.muzzle(man, s.item, a);
       const far = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) || 1;
       d.x = (b.x - a.x) / far; d.y = (b.y - a.y) / far; d.z = (b.z - a.z) / far;
@@ -202,6 +203,8 @@ export class Weapons {
     } else if (s.head) { this.headed = 0; this.audio.head(); } else if (s.k === 'flesh') this.struck = 0;
     this.land(s.k, b, sea, camera);
   }
+  /** The raider's man behind a slot below zero. */
+  private raider(slot: number): CrewMesh | undefined { const { id, man } = foeMan(slot); return this.fight.foes[id]?.crew[man]; }
   private set(o: Vec3, a: number[]): void { o.x = a[0]; o.y = a[1]; o.z = a[2]; }
   private dust(p: Vec3): void { for (let i = 0; i < 5; i++) this.fight.fx.puffAt(p.x, p.y, p.z, (Math.random() - 0.5) * 2.4, Math.random() * 1.6, (Math.random() - 0.5) * 2.4, 0.07, 0.35 + Math.random() * 0.2, -0.45, 0.6); }
   private land(k: string, p: Vec3, sea: Sea, camera: THREE.PerspectiveCamera): void {

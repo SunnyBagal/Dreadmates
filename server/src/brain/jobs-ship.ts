@@ -18,7 +18,7 @@ const shake = (b: Brains): number => b.random() + b.random() + b.random() - 1.5;
 
 /** Lay gun `g` on the raider. */
 function sight(b: Brains, g: number): Lay {
-  const { def, pose, sim, battle } = b.world, f = b.foe!, at = battle.foePose;
+  const { def, pose, sim } = b.world, f = b.foe!, at = f.pose;
   return solve(def, pose, g, sim.speed, at.x, at.z, at.y + 1.1, Math.sin(f.heading) * f.speed, Math.cos(f.heading) * f.speed, lay);
 }
 const helmsman = (b: Brains, but?: Mind): boolean => b.spoken(STATION.HELM) || b.minds.some((m) => m !== but && m.job?.id === JOB.STEER && !m.down);
@@ -30,7 +30,7 @@ const doom = (b: Brains): number => (b.holes ? (1 - b.world.sim.flood) / (leakag
 const STEER: Job = {
   id: JOB.STEER, name: 'steer', old: true, station: () => STATION.HELM,
   seek(b, m, offer) {
-    const { sim, helm, st, def } = b.world;
+    const { sim, helm, def } = b.world;
     if (sim.flood >= 1 || b.spoken(STATION.HELM)) return;
     if (helm.frozen) return;
     const down = sim.anchor > 0.6, at = m.p.station === STATION.HELM;
@@ -45,7 +45,7 @@ const STEER: Job = {
     if (helm.fights(sim, b.prey)) return offer(0, boarding(b) ? 84 : 58);
     if (helm.bent) return offer(0, down ? 34 : 56);
     if (down) return offer(0, b.free ? 4.5 : 10);
-    offer(0, st.foe ? 44 : sim.speed > 1 || helm.told === 'stop' ? 38 : 12);
+    offer(0, b.world.battle.any ? 44 : sim.speed > 1 || helm.told === 'stop' ? 38 : 12);
   },
   act(b, m, dt) {
     const { sim, helm, def, st } = b.world;
@@ -54,9 +54,10 @@ const STEER: Job = {
     if (!take(b, m, STATION.HELM, dt)) return GOING;
     m.step++;
     const trimmed = b.folk.some((p) => p.station === STATION.SAIL);
-    if (b.world.battle.boarded && !helm.errand && !helm.war.board) {
+    const f = b.prey;
+    if (f?.boarded && !helm.errand && !helm.war.board) {
       // Some of ours are aboard her, and he was not told to lie alongside. He heaves to within a swim of them, and keeps out of her way.
-      const f = b.world.battle.foe, far = flat(f, sim), off = wrapAngle(Math.atan2(f.x - sim.x, f.z - sim.z) - sim.heading);
+      const far = flat(f, sim), off = wrapAngle(Math.atan2(f.x - sim.x, f.z - sim.z) - sim.heading);
       m.body.work(far > 32 ? clamp(-off * 1.5, -1, 1) : 0, far > 32 ? 0.45 : sim.speed > 0.4 ? -1 : 0);
       return GOING;
     }
@@ -109,7 +110,7 @@ const CANNON: Job = {
     // Nobody sinks a ship we are about to board. Those told to man the guns still do.
     if (f && helm.war.board && !told && flat(f, sim) < PRIZED) return;
     // Nobody fires into her while friends are aboard.
-    if (!f || b.world.battle.boarded || flat(f, sim) > GUNNER.ready) {
+    if (!f || f.boarded || flat(f, sim) > GUNNER.ready) {
       // Told to stand by the guns: he goes to the nearest and waits.
       if (told) def.cannons.forEach((_, i) => { if (free(i)) offer(i, 20 - nearness(i)); });
       return;

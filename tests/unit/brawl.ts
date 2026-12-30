@@ -1,5 +1,5 @@
 import {
-  ACT, BLOWS, BTN, CUTTER, DT, EYE, FOOD, FRAME, GUARDS, HANDS, HP, ITEM, LAIR, PISTOL, RAIDER, REACH, RIFLE, SWEEP, Sea, freshArms, groundHeight, landFloor, rng, stepPlayer, wrapAngle,
+  ACT, BLOWS, BTN, CUTTER, DT, EYE, FOOD, FRAME, GUARDS, HANDS, HP, ITEM, LAIR, PISTOL, REACH, RIFLE, SWEEP, Sea, freshArms, groundHeight, landFloor, rng, stepPlayer, wrapAngle,
   type PlayerInput,
 } from '@dreadmates/shared';
 import { Arsenal } from '../../server/src/arsenal.ts';
@@ -45,7 +45,7 @@ export function brawl(size: number, seed: number, skill = CAREFUL, fruit = 3 + s
   let landed = 0;
   const { st, guards } = island(seed, () => { landed++; }), r = rng(seed * 77 + 5), gs = st.guards;
   const all: Fighter[] = Array.from({ length: size }, (_, i) => ({ p: crewOf(st, i, LAIR.x - 36, LAIR.z + (i - (size - 1) / 2) * 2), busy: 0, bite: 0, side: r() < 0.5 ? 1 : -1, seen: new Map(), out: 0 }));
-  const started = new Float64Array(gs.length), was = new Uint8Array(gs.length), arsenal = new Arsenal(CUTTER, RAIDER, [guards], () => {}), sea = new Sea().set(0, 0);
+  const started = new Float64Array(gs.length), was = new Uint8Array(gs.length), arsenal = new Arsenal(CUTTER, [], [guards], () => {}), sea = new Sea().set(0, 0);
   let falls = 0, blows = 0;
   const input: PlayerInput = { mx: 0, mz: 0, yaw: 0, pitch: 0, buttons: 0, item: ITEM.HANDS, aimYaw: 0, aimPitch: 0 };
 

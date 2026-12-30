@@ -8,10 +8,10 @@ test('a keg beside the raider holes her, and when she sinks her cargo can be hoo
   const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults);
   await outToSea(p);
   await send(p, { foe: { far: 60, bearing: 1.5, heading: 0 }, holdFire: true });
-  await expect.poll(() => p.evaluate(() => window.__dm.net().voyage.foe)).toBe(1);
+  await expect.poll(() => p.evaluate(() => window.__dm.net().voyage.foes[0].is)).toBe(1);
   await p.waitForTimeout(500);
   await send(p, { mine: true });
-  await expect.poll(() => p.evaluate(() => window.__dm.net().voyage.enemy.flood)).toBeGreaterThan(0.35);
+  await expect.poll(() => p.evaluate(() => window.__dm.net().voyage.foes[0].ship.flood)).toBeGreaterThan(0.35);
   expect(await p.evaluate(() => window.__dm.net().holes.length && [...window.__dm.net().holes].some((h: any) => h.open))).toBe(false);
 
   await send(p, { foe: { far: 60, bearing: 1.5, heading: 0, flood: 1 } });

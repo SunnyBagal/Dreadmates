@@ -7,7 +7,7 @@ const vec = () => ({ x: 0, y: 0, z: 0 });
 
 /** Rook out at sea, the raider lying `gap` metres off his ship's right side. `turn` swings both ships round, `yaw` is how much further round she points. */
 function beside(gap = 5, speed = 0, wheel = 0, yaw = 0) {
-  const room = new TestRoom(), a = room.join('a', { hero: HERO.ROOK }), r = room.room, f = r.battle.foe;
+  const room = new TestRoom(), a = room.join('a', { hero: HERO.ROOK }), r = room.room, f = r.battle.foes[0];
   room.cheat('a', { at: [0, 0, 0], anchor: speed ? 0 : 1, sail: speed ? 1 : 0, speed, pace: speed ? 1 : 0, wheel, holdFire: true, mates: false, foe: { far: 60, bearing: 1.57, heading: 0 } });
   const off = r.ship.beam + RAIDER.beam + gap;
   /** Laid beside us, then left to sail as she will. */
@@ -19,7 +19,7 @@ function beside(gap = 5, speed = 0, wheel = 0, yaw = 0) {
   };
   /** The crosshair on a point of the raider's, and the key. */
   const aim = (x: number, y: number, z: number, over: Partial<PlayerInput> = {}) => {
-    const to = shipToWorld(r.battle.foePose, x, y, z, vec()), me = at(a), dx = to.x - me.x, dy = to.y - me.y - 1.54, dz = to.z - me.z, yaw = Math.atan2(dx, dz);
+    const to = shipToWorld(r.battle.foes[0].pose, x, y, z, vec()), me = at(a), dx = to.x - me.x, dy = to.y - me.y - 1.54, dz = to.z - me.z, yaw = Math.atan2(dx, dz);
     return { aimYaw: yaw, aimPitch: Math.atan2(dy, Math.hypot(dx, dz)), yaw: yaw - (r.hullOf(a.frame)?.pose.heading ?? 0), buttons: Q, ...over };
   };
   const rail = () => aim(-hullHalfWidth(RAIDER, 0), railTop(RAIDER, 0), 0), yard = () => {
@@ -27,7 +27,7 @@ function beside(gap = 5, speed = 0, wheel = 0, yaw = 0) {
     return aim(RAIDER.mast.x - long * Math.cos(turn), RAIDER.sail.yard, RAIDER.mast.z + long * Math.sin(turn));
   };
   /** She fills, and goes. */
-  const founder = () => { f.flood = 0.999; for (let n = 0; n < 200 && r.state.foe !== SINKING; n++) { f.flood = Math.max(f.flood, 0.999) + 0.0005; step(); } };
+  const founder = () => { f.flood = 0.999; for (let n = 0; n < 200 && r.state.foes[0].is !== SINKING; n++) { f.flood = Math.max(f.flood, 0.999) + 0.0005; step(); } };
   const stand = () => { room.cheat('a', { place: [r.ship.beam - 0.9, r.ship.deck, 0.4] }); for (let n = 0; n < 20; n++) step(); };
   lay(); room.step(); stand();
   return { room, r, a, f, lay, step, at, aim, rail, yard, founder };
@@ -95,22 +95,22 @@ describe('the hook and the raider', () => {
     const w = beside(12);
     w.room.cheat('a', { fell: 63 });
     w.step(w.rail());
-    until(w, () => { if (w.a.station === STATION.ROPE) expect(w.r.state.foe).toBe(SAILING); return w.r.state.foe !== SAILING; });
-    expect(w.r.state.foe).toBe(TAKEN);
+    until(w, () => { if (w.a.station === STATION.ROPE) expect(w.r.state.foes[0].is).toBe(SAILING); return w.r.state.foes[0].is !== SAILING; });
+    expect(w.r.state.foes[0].is).toBe(TAKEN);
   });
   test('a ship that has struck can be hooked, and striking leaves him on the rope', () => {
     const w = beside(5);
-    w.step(w.rail()); w.r.battle.strike(); w.step();
+    w.step(w.rail()); w.r.battle.strike(w.r.battle.foes[0]); w.step();
     expect([w.a.frame, w.a.station]).toEqual([FRAME.FOE, STATION.ROPE]);
     until(w, landed(w));
     const v = beside(5);
-    v.r.battle.strike(); v.step(); v.step(v.rail());
+    v.r.battle.strike(w.r.battle.foes[0]); v.step(); v.step(v.rail());
     until(v, landed(v));
   });
   test('one that is going down cannot be hooked', () => {
     const w = beside(5);
     w.f.flood = 1; w.step(); w.step();
-    expect(w.r.state.foe).toBe(SINKING);
+    expect(w.r.state.foes[0].is).toBe(SINKING);
     w.step(w.rail());
     expect(w.a.frame).toBe(FRAME.SHIP);
   });
@@ -120,7 +120,7 @@ describe('the hook and the raider', () => {
     if (when !== 'in the air') until(w, () => w.a.knack === 0);
     if (when === 'hauling') for (let n = 0; n < 8; n++) w.step();
     w.founder();
-    until(w, () => w.r.state.foe === 0, {}, true, 6000);
+    until(w, () => w.r.state.foes[0].is === 0, {}, true, 6000);
     w.step();
     expect(w.a.frame).not.toBe(FRAME.FOE);
     expect([w.a.station === STATION.ROPE, w.a.hook === HOOK.SWING || w.a.hook === HOOK.HAUL]).toEqual([false, false]);
@@ -139,12 +139,12 @@ describe('the hook and the raider', () => {
     w.step(w.yard()); until(w, () => w.a.knack === 0);
     w.r.battle.done = true; w.r.battle.away = 1e4;
     for (let n = 0; n < 30; n++) w.step();
-    expect([w.r.state.foe, w.a.station]).toEqual([SAILING, STATION.ROPE]);
+    expect([w.r.state.foes[0].is, w.a.station]).toEqual([SAILING, STATION.ROPE]);
   });
   test('brings loot in from the sea to her deck', () => {
     const w = beside(12);
     w.room.cheat('a', { aboard: [-RAIDER.beam + 0.9, 0.4] }); w.step();
-    const side = shipToWorld(w.r.battle.foePose, -RAIDER.beam - 7, 0, 0.4, vec());
+    const side = shipToWorld(w.r.battle.foes[0].pose, -RAIDER.beam - 7, 0, 0.4, vec());
     w.room.cheat('a', { afloat: [LOOT.BARREL, side.x, side.z] });
     w.step(w.aim(-RAIDER.beam - 7, 0.2, 0.4));
     until(w, () => w.a.load === LOAD.BARREL, {}, true, 200);
@@ -160,7 +160,7 @@ describe('the hook and the raider', () => {
     // His screen has him on his own deck till the word is there, and the hook is still in the air when it is.
     for (let n = 0; n < 9; n++) { w.step(wait); stepPlayer(d, mine, wait, DT); stepPlayer(d, word, wait, DT); }
     expect(word.knack).toBeGreaterThan(0);
-    const from = shipToWorld(w.r.pose, mine.x, mine.y, mine.z, vec()), to = shipToWorld(w.r.battle.foePose, word.x, word.y, word.z, vec());
+    const from = shipToWorld(w.r.pose, mine.x, mine.y, mine.z, vec()), to = shipToWorld(w.r.battle.foes[0].pose, word.x, word.y, word.z, vec());
     expect(Math.hypot(from.x - to.x, from.y - to.y, from.z - to.z)).toBeLessThan(0.5);
     for (let n = 0; n < 150; n++) {
       const walk = idle({ yaw: n * 0.01, mz: n > 100 ? 1 : 0 });

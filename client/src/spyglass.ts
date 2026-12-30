@@ -107,7 +107,7 @@ export class Spyglass {
     const e = camera.position, clear = (x: number, z: number, r: number) => Math.hypot(x - e.x, z - e.z) < Math.min(GLASS.far, sight + r), { v } = this;
     ISLANDS.forEach((i) => { if (clear(i.x, i.z, i.r)) this.put(SPY.ISLAND, i.id, i.x, 6, i.z, i.r * 0.8); });
     ROCKS.forEach((k, i) => { if (clear(k.x, k.z, k.r)) this.put(SPY.ROCK, i, k.x, k.h * 0.4, k.z, k.r); });
-    if (this.where(SPY.RAIDER, 0, net, fight, sea, v) && glimpse(Math.hypot(v.x - e.x, v.z - e.z), sight, fight.flashed) > 0.3) this.put(SPY.RAIDER, 0, v.x, v.y, v.z, 6);
+    for (const f of fight.foes) if (this.where(SPY.RAIDER, f.id, net, fight, sea, v) && glimpse(Math.hypot(v.x - e.x, v.z - e.z), sight, f.flashed) > 0.3) this.put(SPY.RAIDER, f.id, v.x, v.y, v.z, 6);
     for (let i = 0; i < net.voyage.loot.length; i++) if (this.where(SPY.LOOT, i, net, fight, sea, v) && clear(v.x, v.z, 0)) this.put(SPY.LOOT, i, v.x, v.y, v.z, 0.6);
     for (let i = 0; i < BODIES; i++) if (this.where(SPY.SWIMMER, i, net, fight, sea, v) && clear(v.x, v.z, 0)) this.put(SPY.SWIMMER, i, v.x, v.y, v.z, 0.7);
     for (let i = 0; i < this.sharks.length; i++) if (this.where(SPY.SHARK, i, net, fight, sea, v) && clear(v.x, v.z, 0)) this.put(SPY.SHARK, i, v.x, v.y, v.z, 1);
@@ -115,7 +115,7 @@ export class Spyglass {
   /** Where something is now, or false if it is no longer there to be pointed at. */
   private where(what: number, id: number, net: Net, fight: Fight, sea: Sea, out: Vec3): boolean {
     const T = net.timeline.now, at = (x: number, y: number, z: number) => { out.x = x; out.y = y; out.z = z; return true; };
-    if (what === SPY.RAIDER) return T[S.foe] === 1 && at(fight.pose.x, fight.pose.y + RAIDER.deck, fight.pose.z);
+    if (what === SPY.RAIDER) { const f = fight.foes[id]; return !!f && f.is(T) === 1 && at(f.pose.x, f.pose.y + RAIDER.deck, f.pose.z); }
     if (what === SPY.ISLAND) return at(ISLANDS[id].x, 14, ISLANDS[id].z);
     if (what === SPY.SHARK) { const g = this.sharks[id]?.group, a = g?.position; return !!a && g!.visible && a.y > sea.height(a.x, a.z) - 1.6 && at(a.x, a.y + 0.6, a.z); }
     if (what === SPY.LOOT) {

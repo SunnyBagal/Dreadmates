@@ -175,7 +175,7 @@ test('Rook hooks the raider and lands on her deck, with 150 ms of delay', async 
   // He was seen on the rope, was never thrown about the picture, and the server had nothing to put right.
   expect(how.ropes).toBeGreaterThan(0); expect(how.most).toBeLessThan(0.6); expect(how.correction).toBeLessThan(0.3);
   // With nobody to dispute her deck she strikes, and he stands on it still, and walks.
-  await expect.poll(() => p.evaluate(() => window.__dm.net().voyage.foe)).toBe(3);
+  await expect.poll(() => p.evaluate(() => window.__dm.net().voyage.foes[0].is)).toBe(3);
   await expect(p.locator('#prompt')).toContainText('She is ours');
   await face(p, 0); await p.keyboard.down('w'); await p.waitForTimeout(500); await p.keyboard.up('w');
   const after = await self(p);

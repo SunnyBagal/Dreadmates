@@ -41,7 +41,6 @@ export class Env {
     /** Turns the stars from where they stand at one in the morning to where they are now. */
     uTurn: { value: new THREE.Matrix3() },
     uWind: { value: new THREE.Vector2() }, uFlash: { value: 0 },
-    /** How plainly a raider that has just fired shows through the haze and the dark, 0 to 1. */ uFired: { value: 0 },
     /** Sea level near the ship, and whether the camera is under water. */
     uSeaY: { value: 0 }, uUnder: { value: 0 },
     /** For looking about under water: how deep the eye is, the way sunlight falls there once the surface has bent it, its colour, and how murky it is (1 is a clear day). */
@@ -187,7 +186,7 @@ export function createSky(env: Env): THREE.Mesh {
       // One star at most in each small cell of the sky. Brightness varies widely, so a few stand out from the dust.
       vec3 stars(vec3 d, float size) {
         vec3 cell = floor(d * size), h = hash3(cell);
-        float lum = pow(h.z, 9.0) * 1.7 + 0.1 * step(0.55, h.z);
+        float lum = pow(h.z, 7.0) * 1.7 + 0.16 * step(0.3, h.z);
         float far = length(d * size - cell - 0.3 - 0.4 * h);
         float twinkle = 0.75 + 0.25 * sin(uTime * (1.5 + h.x * 3.0) + h.y * 40.0);
         return mix(vec3(0.7, 0.82, 1.0), vec3(1.0, 0.86, 0.7), h.x) * lum * twinkle * smoothstep(0.17, 0.0, far);
@@ -204,7 +203,11 @@ export function createSky(env: Env): THREE.Mesh {
           if (uDark > 0.02) {
             // Haze hides the lowest stars, so a dark island never seems to blot them out as it fades.
             vec3 e = d * uTurn;
-            c += (stars(e, 85.0) + stars(e.zxy, 46.0) * 1.3) * uDark * uDark * clear * smoothstep(0.1, 0.42, d.y) * (1.0 - moon);
+            // A pale river of stars too far off to tell apart runs right across, with dark shoals in it.
+            float bank = dot(e, vec3(0.62, 0.35, 0.70)), along = atan(dot(e, vec3(-0.749, 0.0, 0.663)), dot(e, vec3(0.232, -0.935, 0.262))) * 0.4775,
+              mist = textureLod(uNoise, vec2(along, bank * 0.6), 0.0).g * 0.7 + textureLod(uNoise, vec2(along * 3.0, bank * 1.9), 0.0).b * 0.3, river = exp(-bank * bank * 16.0) * smoothstep(0.25, 0.75, mist + 0.12);
+            c += (stars(e, 85.0) + stars(e.zxy, 46.0) * 1.3 + (stars(e.yzx, 72.0) + stars(-e.xzy, 97.0)) * (0.75 + river) + vec3(0.075, 0.095, 0.15) * river)
+              * uDark * uDark * clear * smoothstep(0.1, 0.42, d.y) * (1.0 - moon);
             // The moon: a pale disc with seas on it, and a ring of light in the damp air.
             vec3 side = normalize(cross(uSunDir, vec3(0.0, 1.0, 0.0))), over = cross(side, uSunDir);
             vec2 face = vec2(dot(d, side), dot(d, over)) * 25.8;
