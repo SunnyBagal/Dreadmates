@@ -67,7 +67,7 @@ export class Player {
     if (this.c.state !== 'running') return this.stop();
     // Frames come unevenly, so the difference is eased. A jump means one clock was moved, and we join in afresh.
     if (Math.abs(off - this.offset) > 0.5) this.stop();
-    this.offset = Number.isNaN(this.offset) ? off : this.offset + (off - this.offset) * 0.02;
+    this.offset = Number.isNaN(this.offset) ? off : this.offset + (off - this.offset) * 0.05;
     if (tune !== this.told || tuneAt !== this.toldAt) this.hear(tune, tuneAt, t);
     if (danger !== this.danger) {
       this.danger = danger;
