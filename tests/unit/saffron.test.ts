@@ -23,6 +23,7 @@ describe('the pot', () => {
     expect(st.hp[mates[0].slot]).toBeGreaterThan(40 + POT.heals * 2.5); expect(st.hp[mates[0].slot]).toBeLessThan(40 + POT.heals * 3 + 12);
     expect(st.boons[p.slot] & BOON.HOT).toBeTruthy();
     r.run(POT.lasts); expect(works(WORK.POT)).toHaveLength(0);
+    expect(POT.heals * POT.lasts).toBeLessThan(72 / 2 - 5);
   });
   test('sets a man alight when a hot blade finds him, and does not when it is cold', () => {
     for (const hot of [true, false]) {
@@ -70,6 +71,6 @@ describe("the devil's supper", () => {
   test('burns the men a mate looks at, and the ship alongside', () => {
     const o = sea(14); o.board(o.p, 0, -2); Object.assign(o.foe.crew.fencers.men[1].p, { x: 0, y: RAIDER.deck, z: 1.5 }); call(o);
     let man = 0; for (let i = 0; i < 90; i++) { o.r.step(); man |= o.st.foes[0].fencers[1].plight | o.st.foes[0].fencers[2].plight | o.st.foes[0].fencers[0].plight; }
-    expect(man & PLIGHT.BURNING).toBeTruthy();
+    expect(man & PLIGHT.BURNING).toBeTruthy(); expect(man & PLIGHT.BLIND).toBeTruthy();
   });
 });
