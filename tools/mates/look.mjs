@@ -1,4 +1,4 @@
-// Pictures of the mates at work, one after another: URL=http://localhost:<client port> PORT=<server port> node tools/mates/look.mjs [wheel|holed|dig|raid|lair ...]
+// Pictures of the mates at work, one after another: URL=http://localhost:<client port> PORT=<server port> node tools/mates/look.mjs [wheel|holed|dig|raid|fight|board|lair ...]
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { HOARD_AT, LAIR, SHIPS, TREASURE, berthOf, digSite, groundHeight } from '../../shared/src/index.ts';
@@ -12,6 +12,8 @@ const SCENES = {
   deck: { at: [0, 0, 0], test: { breach: 4, flood: 0.35, anchor: 0, sail: 0.6, speed: 5 }, cam: { ship: true, from: v(-1, 5, -8.4), to: v(0.1, 1.6, 2.5) }, every: 2500, shots: 8 },
   dig: { at: berth(TREASURE), land: [spot.x + 3, spot.z], site: 0, order: 4, cam: { ship: false, from: v(spot.x + 7, groundHeight(spot.x, spot.z) + 3.4, spot.z + 6), to: v(spot.x, groundHeight(spot.x, spot.z) + 0.7, spot.z) }, every: 2500, shots: 10, wait: 6000 },
   raid: { at: [0, 0, 0], test: { anchor: 0, sail: 1, speed: 6, holdFire: false, foe: { far: 100, bearing: 1.2, heading: 0 } }, cam: { ship: true, from: v(-3, 7, -13), to: v(0.4, 1.8, 4) }, every: 4000, shots: 8 },
+  fight: { at: [0, 0, 0], test: { anchor: 0, sail: 1, speed: 6, foe: { far: 75, bearing: 1.2, heading: 0 } }, every: 900, shots: 2, wheel: true, lean: [-40, 95] },
+  board: { at: [0, 0, 0], test: { anchor: 0, sail: 1, speed: 6, foe: { far: 60, bearing: 1.2, heading: 0 } }, order: 6, cam: { ship: true, from: v(-9, 9, -15), to: v(1, 1.5, 1) }, wait: 6000, every: 3500, shots: 9 },
   lair: { at: berth(LAIR), land: [HOARD_AT.x - 12, HOARD_AT.z], order: 6, cam: { ship: false, from: v(HOARD_AT.x - 26, groundHeight(HOARD_AT.x - 26, HOARD_AT.z) + 6, HOARD_AT.z - 8), to: v(HOARD_AT.x - 4, groundHeight(HOARD_AT.x, HOARD_AT.z) + 1, HOARD_AT.z) }, every: 2500, shots: 9, wait: 7000 },
 };
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -24,11 +26,11 @@ const one = async (name) => {
   await p.waitForTimeout(600);
   if (s.order) await p.evaluate((order) => window.__dm.net().room.send('crew', { order, who: -1 }), s.order);
   if (s.cam) await p.evaluate((c) => window.__dm.cam(c), s.cam);
-  if (s.wheel) { await p.keyboard.down('g'); await p.waitForTimeout(400); }
+  if (s.wheel) { await p.keyboard.down('g'); await p.waitForTimeout(400); if (s.lean) { await p.evaluate((l) => window.__dm.controls.lean?.(...l), s.lean); await p.waitForTimeout(150); } }
   if (s.wait) await p.waitForTimeout(s.wait);
   for (let i = 0; i < s.shots; i++) {
     await p.screenshot({ path: `${OUT}mates-${name}-${i}.png` });
-    if (s.wheel) { await p.keyboard.press('Digit1'); await p.keyboard.up('g'); }
+    if (s.wheel) { if (!s.lean) await p.keyboard.press('Digit1'); await p.keyboard.up('g'); }
     await p.waitForTimeout(s.every);
   }
   console.log(name, 'done'); await ctx.close();

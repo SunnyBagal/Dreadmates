@@ -2,7 +2,7 @@
 import { BTN, FRAME, ISLANDS, LOOT, LOOT_SLOTS, STATION, WORLD_RADIUS, berthOf, digSite, groundHeight, holdHalfWidth, isBucket, isClimbing, landFloor, rng, type PlayerInput } from '@dreadmates/shared';
 import { TestRoom, idle } from './room.ts';
 
-const KEYS = [BTN.USE, BTN.USE, BTN.USE, BTN.JUMP, BTN.FIRE, BTN.FIRE, BTN.MEND, BTN.LOAD, BTN.EAT];
+const KEYS = [BTN.USE, BTN.USE, BTN.USE, BTN.JUMP, BTN.FIRE, BTN.FIRE, BTN.MEND, BTN.LOAD, BTN.EAT, BTN.ABILITY, BTN.ABILITY];
 const [HOME, TREASURE, TRADER, LAIR] = ISLANDS;
 /** What a message may carry when somebody writes their own. */
 const ODD: unknown[] = [undefined, null, NaN, Infinity, -Infinity, -1, 0.5, 3, 1e308, 2 ** 53, '', 'stop', 'x'.repeat(3000), '\u0000\ud800', [], [NaN, NaN, NaN], [1, 1, 1, 1, 1, 1, 1, 1, 1], {}, { a: { b: [{}] } }, { length: 1e9 }, { __proto__: null, toString: 1 }, true, new Uint8Array(100), new Date(NaN)];
@@ -16,7 +16,7 @@ export function fuzz(seed: number, minutes: number, level = 1): { faults: Fault[
   let n = 0, chest = '', cheated = false;
   const fault = (what: string, more: unknown = ''): void => { if (faults.length < 40) faults.push({ t: +(n / 60).toFixed(2), what, more: JSON.stringify(more) }); };
   const pick = <T>(a: readonly T[]): T => a[Math.floor(r() * a.length)];
-  const join = (): void => { const id = `p${n}-${Math.floor(r() * 1e6)}`; room.join(id); };
+  const join = (): void => { const id = `p${n}-${Math.floor(r() * 1e6)}`; room.join(id, { hero: 1 + Math.floor(r() * 4) }); };
   /** The people aboard. Bo is one of the players too, but he never leaves. */
   const people = (): string[] => [...st.players.keys()].filter((id: any) => !st.players.get(id).bot) as string[];
   join(); join();
@@ -90,11 +90,11 @@ export function fuzz(seed: number, minutes: number, level = 1): { faults: Fault[
         // Nothing moves anyone more than 10 cm a step beyond their own way. Squeezed between two things on deck it can briefly be 20.
         const far = Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z), own = Math.max(o.v, Math.hypot(p.vx, p.vy, p.vz)) / 60;
 // The hull shoulders swimmers aside faster than that, so that she never sails through them.
-        if (!cheated && !woke && p.frame !== FRAME.WATER && far > own * 1.05 + 0.2 && p.station === o.station && (p.station === STATION.NONE || isClimbing(p.station))) fault(`moved too far in one step in frame ${p.frame}, station ${p.station}, ${far > 1 ? 'metres' : 'under a metre'}`, { far, own, by: [p.x - o.x, p.y - o.y, p.z - o.z].map((v) => +v.toFixed(3)), at: [p.x, p.y, p.z].map((v) => +v.toFixed(2)), use: go[id]?.buttons, flood: s.flood, ship: Math.hypot(p.x - s.x, p.z - s.z), speed: s.speed, news: news.map((m) => m.type) });
+        if (!cheated && !woke && p.frame !== FRAME.WATER && far > own * 1.05 + 0.2 && p.station === o.station && (p.station === STATION.NONE || (isClimbing(p.station) && p.station !== STATION.ROPE))) fault(`moved too far in one step in frame ${p.frame}, station ${p.station}, ${far > 1 ? 'metres' : 'under a metre'}`, { far, own, by: [p.x - o.x, p.y - o.y, p.z - o.z].map((v) => +v.toFixed(3)), at: [p.x, p.y, p.z].map((v) => +v.toFixed(2)), use: go[id]?.buttons, flood: s.flood, ship: Math.hypot(p.x - s.x, p.z - s.z), speed: s.speed, news: news.map((m) => m.type) });
       }
       if (p.frame === FRAME.SHIP && p.y < -2.5 && !isClimbing(p.station)) fault('fell through the ship', { x: p.x, y: p.y, z: p.z, station: p.station });
       if (p.frame === FRAME.LAND && p.y < landFloor(p.x, p.z, p.y + 1, 1) - 2.2) fault('under the ground', { x: p.x, y: p.y, z: p.z });
-      if (isClimbing(p.station) && o && o.station === p.station) { still.set(id, (still.get(id) ?? 0) + 1); if (still.get(id) === 20 * 60 && p.station !== STATION.CLIMB_MAST) fault('climbing for 20 seconds', { station: p.station, x: p.x, y: p.y, z: p.z }); } else still.set(id, 0);
+      if (isClimbing(p.station) && p.station !== STATION.ROPE && o && o.station === p.station) { still.set(id, (still.get(id) ?? 0) + 1); if (still.get(id) === 20 * 60 && p.station !== STATION.CLIMB_MAST) fault('climbing for 20 seconds', { station: p.station, x: p.x, y: p.y, z: p.z }); } else still.set(id, 0);
       was.set(id, { x: p.x, y: p.y, z: p.z, v: Math.hypot(p.vx, p.vy, p.vz), frame: p.frame, station: p.station, hp, load: p.load });
     }
     const slots = [...st.players.values()].map((p: any) => p.slot);

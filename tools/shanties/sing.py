@@ -1,0 +1,48 @@
+"""Second half: sings what read.py wrote down, once for each seed.
+Run inside the model's own folder:  uv run --no-sync python <repo>/tools/shanties/sing.py <song.npz> <outdir> <seed@strength> ...
+Strength from 0 to 1 is for how much of the work it keeps to the guide tune. Needs about 4 GB, where the model's own way needs 13: its singer is packed to 8 bits, once, beside the weights."""
+import json, math, os, sys, time
+from types import SimpleNamespace
+sys.path.insert(0, os.getcwd())
+import mlx.core as mx, mlx.nn as nn, numpy as np, soundfile
+from diffusers.models import AutoencoderOobleck
+from acestep.core.generation.handler.mlx_vae_decode_native import MlxVaeDecodeNativeMixin
+from acestep.models.mlx.dit_generate import mlx_generate_diffusion
+from acestep.models.mlx.dit_model import MLXDiTDecoder
+from acestep.models.mlx.vae_convert import convert_and_load
+from acestep.models.mlx.vae_model import MLXAutoEncoderOobleck
+
+start = time.time(); mx.set_cache_limit(1 << 30)
+MODEL = os.environ.get("MODEL", "acestep-v15-turbo"); home = f"checkpoints/{MODEL}"; packed = f"checkpoints/{MODEL}-8bit.safetensors"
+def pack(m):
+    nn.quantize(m, group_size=64, bits=8, class_predicate=lambda _, x: isinstance(x, nn.Linear) and x.weight.shape[-1] % 64 == 0 and x.weight.size > 100_000)
+def singer():
+    config = json.load(open(f"{home}/config.json")); n = config["num_hidden_layers"]
+    config.setdefault("layer_types", ["sliding_attention" if (i + 1) % 2 else "full_attention" for i in range(n)])
+    m = MLXDiTDecoder.from_config(SimpleNamespace(**config))
+    if not os.path.exists(packed):
+        w = []
+        for k, v in mx.load(f"{home}/model.safetensors").items():
+            if not k.startswith("decoder.") or "rotary_emb" in k: continue
+            k = k[8:]
+            if k.startswith("proj_in.1."): k = k.replace("proj_in.1.", "proj_in."); v = v.swapaxes(1, 2) if k.endswith("weight") else v
+            elif k.startswith("proj_out.1."): k = k.replace("proj_out.1.", "proj_out."); v = v.transpose(1, 2, 0) if k.endswith("weight") else v
+            w.append((k, v))
+        m.load_weights(w); w.clear(); pack(m)
+        from mlx.utils import tree_flatten
+        mx.save_safetensors(packed + ".tmp.safetensors", dict(tree_flatten(m.parameters()))); os.replace(packed + ".tmp.safetensors", packed)
+        m = MLXDiTDecoder.from_config(SimpleNamespace(**config))
+    pack(m); m.load_weights(packed); mx.eval(m.parameters()); m.materialize_static_buffers(); mx.clear_cache()
+    return m
+
+if __name__ == "__main__":
+    src, out = sys.argv[1], sys.argv[2]; z = np.load(src); rest = json.loads(str(z["rest"])); arrays = {k: z[k] for k in z.files if k not in ("shape", "rest")}
+    dit = singer(); print(f"singer ready in {time.time() - start:.0f} s, {mx.get_active_memory() / 1e9:.1f} GB", flush=True)
+    pt = AutoencoderOobleck.from_pretrained("checkpoints/vae"); vae = MLXAutoEncoderOobleck.from_pytorch_config(pt); convert_and_load(pt, vae); del pt
+    ear = MlxVaeDecodeNativeMixin(); ear.disable_tqdm = True; ear.mlx_vae_chunk_size = 256
+    for a in sys.argv[3:]:
+        t = time.time(); seed, how = a.split("@")
+        got = mlx_generate_diffusion(dit, **arrays, src_latents_shape=tuple(int(x) for x in z["shape"]), **{**rest, "seed": int(seed), "audio_cover_strength": float(how), "disable_tqdm": False})
+        sound = np.array(ear._mlx_decode_single(mx.array(got["target_latents"]), decode_fn=vae.decode))[0]; mx.clear_cache()
+        to = f"{out}/{os.path.basename(src)[:-4]}-{how}-{seed}.wav"; soundfile.write(to, sound / max(1, abs(sound).max()), 48000)
+        print(f"{to} in {time.time() - t:.0f} s ({got['time_costs']['diffusion_per_step_time_cost']:.1f} s a step), most memory {mx.get_peak_memory() / 1e9:.1f} GB", flush=True)

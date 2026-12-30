@@ -15,7 +15,6 @@ const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
 /** How strongly something lets each pitch through, and by how much it turns it. */
 type Body = (f: number) => [gain: number, turn: number];
-const resonance = (f: number, at: number, width: number): [number, number] => { const r = f / at, a = 1 - r * r, b = (f * width) / (at * at); return [1 / Math.hypot(a, b), -Math.atan2(b, a)]; };
 /** Wooden boxes: a few broad humps over a floor, and a roll-off at the top. */
 const wood = (humps: readonly (readonly [at: number, gain: number, width: number])[], floor: number, top: number): Body => (f) => {
   let g = floor;
@@ -207,48 +206,4 @@ function hands(n: number, r: Rng): Float32Array {
     breath(out, r, at + 0.012, 0.075, f * 1.08, 1.5, 0.5 * g * w, 0.001);
   }
   return close(out, 0.05);
-}
-
-// --- Throats ---
-/** Where a grown man's mouth rings for each vowel. */
-const MOUTH: Record<string, readonly number[]> = { a: [710, 1130, 2480, 3350], e: [510, 1780, 2470, 3400], i: [310, 2120, 2820, 3500], o: [480, 860, 2420, 3250], u: [330, 780, 2280, 3200] };
-const WIDTH = [85, 105, 150, 230, 320];
-export interface Throat { id: number; /** Size of the head: under 1 is a big man. */ size: number; rate: number; depth: number; /** Half-tones out of tune. */ off: number; late: number; rough: number }
-/** A singer who is the same person every time he opens his mouth. */
-export const throat = (id: number): Throat => { const r = rng(id * 7919 + 13); return { id, size: 0.93 + r() * 0.17, rate: 4.4 + r() * 1.3, depth: 0.35 + r() * 0.5, off: (r() - 0.5) * 0.2, late: (r() - 0.35) * 0.04, rough: 0.35 + r() * 0.65 }; };
-const mouth = (vowel: string, size: number): Body => { const at = [...MOUTH[vowel], 4300]; return (f) => { let g = 1, turn = 0; for (let i = 0; i < 5; i++) { const [a, b] = resonance(f, at[i] * size, WIDTH[i]); g *= a; turn += b; } return [g * Math.min(1.6, 0.75 + f / 1500), turn]; }; };
-/**
- * One sung syllable. `say` is a vowel, with an `h` before it for a breath ("he"), or a second vowel to glide to ("ei").
- * `push` runs from a hum at 0 to a shout at 1.
- */
-export const voice = (who: Throat, midi: number, seconds: number, say: string, push: number, r: Rng): Float32Array => { const s = near(seconds), p = Math.round(push * 6) / 6; return once(`voice${who.id},${midi},${s},${say},${p}`, r, (q) => sing(who, midi, s, say, p, q), 2); };
-function sing(who: Throat, midi: number, seconds: number, say: string, push: number, r: Rng): Float32Array {
-  const h = say[0] === 'h', v = h ? say.slice(1) : say, f = hz(midi + who.off + (r() - 0.5) * 0.12), hold = Math.max(0.07, seconds), out = blank(hold + 0.16);
-  const slope = 1.32 - push * 0.42, wide = 0.013, at = (vowel: string, k: number) => wave(`v${who.id}${vowel}${Math.round(push * 9)}`, f * (1 + k * wide), slope, mouth(vowel, who.size));
-  const last = v[1] ?? v[0], flat = at(v[0], -1), sharp = at(v[0], 1), flat2 = last === v[0] ? flat : at(last, -1), sharp2 = last === v[0] ? sharp : at(last, 1), shut = at('u', 0);
-  const pitch = new Drift(r, 0.16), shake = new Drift(r, 0.03), force = new Drift(r, 0.2), start = r() * 6.28, scoop = (0.35 + r() * 0.9) * (h ? 1.5 : 1);
-  // Lips, breath and pitch move slowly, so they are worked out every 16 samples and the loudness glides between.
-  let p = r() * TABLE, env = 0;
-  for (let i = 0; i < out.length; i += 16) {
-    const s = i / RATE, e = s + 16 / RATE, end = Math.min(out.length, i + 16), wander = pitch.next(), jit = shake.next(), press = force.next();
-    const vib = Math.sin(start + s * who.rate * 6.283) * who.depth * ease((s - 0.25) / 0.5), lean = vib * 0.5 + 0.5, fall = s > hold ? (s - hold) * 0.5 : 0;
-    const step = f * (1 + vib * wide + wander * 0.0045 + jit * 0.0035 - scoop * 0.0578 * Math.exp(-s * 26) - fall * 0.2) * (TABLE / RATE);
-    const glide = flat2 === flat ? 0 : ease((s - hold * 0.45) / (hold * 0.4)), open = h ? 1 : ease(s / 0.07);
-    // The four wave shapes in play and how much of each. Every syllable opens from a closed mouth.
-    const g1 = (1 - lean) * (1 - glide) * open, g2 = lean * (1 - glide) * open, g3 = (1 - lean) * glide * open, g4 = lean * glide * open, g5 = 0.7 * (1 - open);
-    const to = ease(e / (h ? 0.035 : 0.05)) * (e > hold ? Math.exp(-(e - hold) / 0.032) : 1) * (1 - (0.1 + 0.2 * push) * Math.min(1, e / hold) + press * 0.12) * (1 + jit * 0.12 * push), rise = (to - env) / 16, rough = who.rough * push * 0.3;
-    for (let j = i; j < end; j++) {
-      p += step; env += rise;
-      const n = p | 0, k = p - n, q = n & MASK, w = (n + 1) & MASK;
-      let x = (flat[q] * g1 + sharp[q] * g2) * (1 - k) + (flat[w] * g1 + sharp[w] * g2) * k;
-      if (glide > 0) x += (flat2[q] * g3 + sharp2[q] * g4) * (1 - k) + (flat2[w] * g3 + sharp2[w] * g4) * k;
-      if (open < 1) x += (shut[q] * (1 - k) + shut[w] * k) * g5;
-      // A hoarse voice beats at half its own pitch.
-      out[j] = x * env * (1 + rough * SINE[(n >> 1) & MASK]);
-    }
-    env = to;
-  }
-  if (h) breath(out, r, 0, 0.11, 1500, 0.7, 0.3 * (0.4 + push), 0.02);
-  breath(out, r, 0, hold, 2300 * who.size, 0.7, 0.03 + 0.02 * push, 0.05);
-  return close(out);
 }

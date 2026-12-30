@@ -1,4 +1,4 @@
-import { HELM, ISLANDS, HAVEN, clamp, wrapAngle, type ShipDef } from '@dreadmates/shared';
+import { HELM, ISLANDS, HAVEN, RAIDER, clamp, wrapAngle, type ShipDef } from '@dreadmates/shared';
 import type { Sim } from '../battle.ts';
 
 /** How things stand with us, for whoever decides how to fight her. */
@@ -9,9 +9,15 @@ export interface War {
   guns: boolean;
   /** Which side a person has a gun manned on: 1 port, -1 starboard, 0 neither or both. She is shown to that side. */
   side: number;
+  /** We mean to board her: lie against her side, and stay there. */
+  board: boolean;
+  /** Some of ours are on her deck. Her guns are silent, and nobody leaves them there. */
+  aboard: boolean;
 }
 /** Metres: the range the guns like, the edges of what will do, and out of reach of hers. */
 const RANGE = { like: 44, near: 27, far: 74, safe: 96 } as const;
+/** Metres of water left between the two ships for a leap across. A person clears two and a half without trying. */
+const LEAP = 0.3;
 /** Seconds a plan is kept, so nobody changes their mind at every wave. */
 const KEEP = 8;
 /** Seconds it takes to bring her beam on. */
@@ -29,7 +35,7 @@ export class Duel {
   private side = 1;
   /** The course he is holding for the gunners, if he is holding one. */
   get held(): number | undefined { return this.course; }
-  reset(): void { this.course = undefined; this.since = 0; this.doing = HELM.CLOSING; }
+  reset(): void { this.course = undefined; this.since = 0; this.berth = 0; this.doing = HELM.CLOSING; }
 
   /** Gives the course and the pace. */
   step(d: ShipDef, s: Sim, f: Sim, war: War, dt: number, out: { want: number; pace: number }): number {
@@ -39,7 +45,8 @@ export class Duel {
     // First, are we fit to fight at all?
     const worn = war.hull < 0.18 || s.flood > (was === HELM.RUNNING ? 0.5 : 0.82) || (war.holes >= 4 && s.flood > 0.5);
     const wet = s.flood > (was === HELM.EASING ? 0.22 : 0.45) && war.holes > 0;
-    if (worn) this.turn(HELM.RUNNING);
+    if (war.board && war.aboard) this.turn(HELM.BOARDING);
+    else if (worn) this.turn(HELM.RUNNING);
     else if (wet && f.flood < 0.75) this.turn(HELM.EASING);
     else if (was === HELM.RUNNING || was === HELM.EASING) this.turn(HELM.CLOSING);
 
@@ -51,6 +58,9 @@ export class Duel {
       out.pace = 1;
       return this.doing;
     }
+
+    if (war.board) { this.turn(HELM.BOARDING); this.lay(d, s, f, off, war, out); return this.doing; }
+    if (this.doing === HELM.BOARDING) this.turn(HELM.CLOSING);
 
     // Where she will be by the time we have turned.
     const soon = 2.2, fx = f.x + Math.sin(f.heading) * f.speed * soon, fz = f.z + Math.cos(f.heading) * f.speed * soon;
@@ -92,6 +102,33 @@ export class Duel {
     out.pace = clamp(f.speed / top + 0.1 + lead * 0.035, 0.25, 1);
     return this.doing;
   }
+  /**
+   * Alongside her, and going her way at her speed. She turns away from anyone who comes close, so the place beside her swings with her,
+   * and he steers by how that place moves, and not only by where it is.
+   */
+  private lay(d: ShipDef, s: Sim, f: Sim, off: number, war: War, out: { want: number; pace: number }): void {
+    const sin = Math.sin(f.heading), cos = Math.cos(f.heading), dx = s.x - f.x, dz = s.z - f.z;
+    // Where we are as she sees it: out from her side, and ahead.
+    const x = cos * dx - sin * dz, z = sin * dx + cos * dz, far = Math.hypot(x, z), beam = d.beam + RAIDER.beam + LEAP;
+    if (this.berth === 0 || Math.abs(x) > beam) this.berth = x < 0 ? -1 : 1;
+    const ex = this.berth * beam - x, ez = -z, swing = f.turn * this.berth * beam;
+    // She lies still, with some of ours on her: he stops beside her, and backs down again if he has run past.
+    if (war.aboard && far < 22 && Math.abs(ex) < 8) {
+      const go = clamp(f.speed + (Math.abs(ez) < 1.5 ? 0 : ez * 0.3), -1.5, 3);
+      out.want = f.heading + clamp(ex * 0.15, -0.5, 0.5) * (s.speed < 0 ? -1 : 1);
+      out.pace = clamp((go - s.speed) * 0.6, -1, 1);
+      return;
+    }
+    // In fast from far off, and gently at the last.
+    const vx = clamp(ex * 0.4, -1, 1) * Math.min(3 + far * 0.12, 9), vz = Math.max(0.6, f.speed - swing + clamp(ez * 0.35, -5, 6)), fast = Math.hypot(vx, vz);
+    out.want = f.heading + Math.atan2(vx, vz) + f.turn * 0.8;
+    // Bow on to her and close, he comes in slowly: he means to lie beside her, not to ram her.
+    const most = Math.abs(off) < 0.6 && far < 30 ? Math.max(3.5, f.speed + 1.5) : d.handling.top;
+    // A ship turns tightest at half speed. Flat out, two of them can chase each other's sterns in a ring for ever.
+    const round = Math.abs(wrapAngle(out.want - s.heading)) > 0.9 ? d.handling.top * 0.45 : Infinity, like = Math.min(fast, most, round);
+    out.pace = clamp(like / d.handling.top + (like - s.speed) * 0.45, -1, 1);
+  }
+  private berth = 0;
   private turn(to: number): void { if (this.doing === to) return; this.doing = to; this.since = 0; this.course = undefined; }
   /** Straight away from her, bending toward a harbour if one lies that way: raiders keep out of those. */
   private away(s: Sim, to: number): number {

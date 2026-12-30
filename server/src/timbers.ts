@@ -38,9 +38,13 @@ export class Timbers {
   patch(h: HoleSchema, dt: number): boolean {
     h.mend += dt * (1 / patchTime(this.st.planks) + EBB);
     if (h.mend < 1) return false;
+    this.seal(h);
+    return true;
+  }
+  /** A patch is on, however it got there. */
+  seal(h: HoleSchema): void {
     h.open = false; h.mend = 0;
     if (this.st.planks > 0) this.gain(HULL.hole * h.size * HULL.patched);
-    return true;
   }
 
   /** One step of nailing on a new plank, by someone standing at `x`, `z`. True when it is on. The nearest old patch goes. */

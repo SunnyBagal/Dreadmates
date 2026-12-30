@@ -1,6 +1,6 @@
 import { clamp, lerp } from './constants.ts';
 
-export const STATION = { NONE: 0, HELM: 1, SAIL: 2, CAPSTAN: 3, /** One for each cannon, counting up. */ CANNON: 10, /** Knocked out for a few seconds. */ DOWN: 50, CLIMB_PORT: 100, CLIMB_STARBOARD: 101, CLIMB_MAST: 102, /** Straight up the outside of the hull, wherever you grabbed it. */ CLIMB_HULL: 103 } as const;
+export const STATION = { NONE: 0, HELM: 1, SAIL: 2, CAPSTAN: 3, /** One for each cannon, counting up. */ CANNON: 10, /** Knocked out for a few seconds. */ DOWN: 50, CLIMB_PORT: 100, CLIMB_STARBOARD: 101, CLIMB_MAST: 102, /** Straight up the outside of the hull, wherever you grabbed it. */ CLIMB_HULL: 103, /** On the end of a grapple's rope. */ ROPE: 104 } as const;
 /** Where you stand to use something, and where the thing itself is. */
 export interface Station { id: number; name: string; x: number; y: number; z: number; prop: { x: number; z: number }; hint: string }
 /** A cannon fires where the barrel points. A mortar is told where the ball should land: it is kept for bigger ships. */

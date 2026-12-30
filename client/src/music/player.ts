@@ -8,6 +8,8 @@ interface Part {
   /** When it begins on the shared clock, and when it must stop, if that is before its natural end. */
   due: number; until: number;
   layers: AudioBuffer[]; ready: boolean;
+  /** Whether a sung file for it is on its way, here, or not to be had, and when it was asked for on the sound card's clock. */
+  song: 'none' | 'coming' | 'here'; asked: number; ordered: boolean;
   sources: AudioBufferSourceNode[]; gains: GainNode[];
   /** On the sound card's clock: its first beat, the first beat of the part after it, and when it has rung out. */
   from: number; next: number; over: number;
@@ -18,10 +20,25 @@ const hold = (g: AudioParam, at: number): void => { if (g.cancelAndHoldAtTime) g
 
 /** Ask for a part this many seconds before it is due, and set it going this many before. */
 const ASK = 9, SET = 0.5;
+/** If the singers have not turned up this long before a part is due, the band makes it too, and plays it alone if they never do. */
+const DOUBT = 3;
 /** Our place and the crew's may drift this far apart before we stop easing and simply cut in where they are. */
 const LOST = 0.18;
 /** Loudness of the music at a full slider. */
 const FULL = 2;
+
+/** Sung parts as they came, still packed small. One that failed is forgotten, so that it is asked for again another time. */
+const shelf = new Map<string, Promise<ArrayBuffer | null>>();
+const songOf = (tune: number, part: number): string => `${import.meta.env.BASE_URL}songs/${TUNES[tune].sung}-${part}.mp3`;
+function bring(url: string): Promise<ArrayBuffer | null> {
+  let had = shelf.get(url);
+  if (!had) {
+    had = fetch(url).then((r) => (r.ok && r.headers.get('content-type')?.startsWith('audio') ? r.arrayBuffer() : null)).catch(() => null);
+    shelf.set(url, had);
+    void had.then((b) => { if (!b) shelf.delete(url); });
+  }
+  return had;
+}
 
 /**
  * Plays what the server's conductor chose, at the place the shared clock says, so a whole crew hears one band.
@@ -40,9 +57,9 @@ export class Player {
   private told = -1; private toldAt = 0;
   /** The sound card's clock less the shared one. */
   private offset = NaN;
-  private wait = 0; private danger = -1;
-  /** For tests and tools: parts made, started and joined late, and the furthest one began from its place. */
-  readonly tally = { made: 0, started: 0, joined: 0, astray: 0 };
+  private wait = 0; private danger = -1; private stocked = false;
+  /** For tests and tools: parts made by the band, sung from a file, started and joined late, and the furthest one began from its place. */
+  readonly tally = { made: 0, sung: 0, started: 0, joined: 0, astray: 0 };
 
   constructor(c: AudioContext, out: AudioNode) {
     this.c = c;
@@ -82,6 +99,7 @@ export class Player {
 
   /** Word from the server: whatever plays now ends at `at`, and `tune` begins there. */
   private hear(tune: number, at: number, t: number): void {
+    if (!this.stocked) { this.stocked = true; void this.stock(); }
     this.told = tune; this.toldAt = at;
     this.until = Math.min(this.until, at);
     for (let i = this.parts.length - 1; i >= 0; i--) {
@@ -106,13 +124,28 @@ export class Player {
       if (!p) {
         // Too little of it left to be worth coming in for.
         if (due + long - t < 1.5) continue;
-        p = { id: ++this.ids, tune: this.tune, at: this.at, part: k, due, until: Infinity, layers: [], ready: false, sources: [], gains: [], from: 0, next: 0, over: 0 };
+        p = { id: ++this.ids, tune: this.tune, at: this.at, part: k, due, until: Infinity, layers: [], ready: false, song: 'none', asked: now, ordered: false, sources: [], gains: [], from: 0, next: 0, over: 0 };
         this.parts.push(p);
-        this.ask({ id: p.id, tune: p.tune, take: Math.abs(Math.floor(p.at)) % 997, part: k });
+        if (d.sung) void this.sing(p);
       }
-      if (p.ready && !p.sources.length && due - t < SET) this.start(p, t, now);
+      if (p.sources.length) continue;
+      if (!p.ordered && p.song !== 'here' && (p.song === 'none' || due - t < DOUBT)) { p.ordered = true; this.ask({ id: p.id, tune: p.tune, take: Math.abs(Math.floor(p.at)) % 997, part: k }); }
+      // Give the singers until the last moment, or a second when we come in part way.
+      const late = due - t < 0.3, hope = p.song === 'coming' && (!late || (due < t && now - p.asked < 1));
+      if (p.ready && !hope && due - t < SET) this.start(p, t, now);
     }
   }
+  /** Fetch and unpack the sung part. The browser unpacks it off the page's own thread. */
+  private async sing(p: Part): Promise<void> {
+    p.song = 'coming';
+    const packed = await bring(songOf(p.tune, p.part)), b = packed && (await this.c.decodeAudioData(packed.slice(0)).catch(() => null));
+    if (!b) { p.song = 'none'; return; }
+    p.song = 'here';
+    if (p.sources.length) return;
+    p.layers = [b]; p.ready = true; this.tally.sung++;
+  }
+  /** Bring every song in quietly, one file at a time, so that they are to hand before anybody calls for one. */
+  async stock(): Promise<void> { for (let t = 0; t < TUNES.length; t++) if (TUNES[t].sung) for (let k = 0; k < TUNES[t].parts; k++) await bring(songOf(t, k)); }
   private ask(o: Order): void {
     if (!this.worker) {
       this.worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
@@ -122,7 +155,7 @@ export class Player {
   }
   private receive(m: Made): void {
     const p = this.parts.find((x) => x.id === m.id);
-    if (!p) return;
+    if (!p || p.song === 'here' || p.sources.length) return;
     const b = this.c.createBuffer(2, m.l.length, RATE);
     b.copyToChannel(m.l, 0); b.copyToChannel(m.r, 1);
     p.layers[m.layer] = b;
