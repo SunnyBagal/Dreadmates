@@ -38,7 +38,7 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
       line: 'A burst of swimming that leaves a current for friends, loot and the ship. Leap out of it on to a deck and bowl men over.',
       cost: 'Only starts in the water, or with a dive into it.', answer: 'The current carries anybody. Swim or sail out of it.' },
     ult: { name: 'Chain the Devil', shout: 'Down, you devil!', warn: 1.6, lasts: 12,
-      line: 'A great chain comes up from the deep, takes a raider by the keel and stops her dead, one side pulled under.',
+      line: 'A great chain comes up from the deep, takes a raider by the keel and stops her dead, one side pulled under where nobody can mend it.',
       cost: 'She must be within 90 metres, and her high side can still shoot.', answer: 'Her men hack at the chain. It takes one of them 9 seconds.' },
   },
   [HERO.TULLY]: {

@@ -238,6 +238,15 @@ describe('Chain the Devil', () => {
     expect(w.told('hacked').length).toBe(1);
     expect(Math.abs(w.f.list)).toBeLessThan(0.05);
   });
+  test('nobody can mend a side that is held under', () => {
+    const dry = (chained: boolean) => {
+      const w = sea([HERO.NIX], 60); for (const z of [-3, 0, 3]) w.f.hurts.strike(-RAIDER.beam, z, 1);
+      w.f.flood = 0.3; if (chained) w.ult('a'); w.r.run(DEVIL.hack - 1);
+      return { flood: w.f.flood, at: w.crew.fencers.men.some((m: any) => m.work) };
+    };
+    const free = dry(false), held = dry(true);
+    expect(free.at).toBe(true); expect(held.at).toBe(false); expect(held.flood).toBeGreaterThan(free.flood + 0.1);
+  });
   test('a monster is held for as much of it as it feels, tears loose, and is hurt by it', () => {
     for (const share of [0.125, 0]) {
       const w = sea([HERO.NIX], 0), held: number[] = [], hurt: number[] = [];
