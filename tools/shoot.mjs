@@ -88,6 +88,13 @@ const SHOTS = {
   flooded: { storm: 0, wait: 1500, test: { breach: 2, flood: 0.45 }, cam: ship([-0.1, 1.15, 1.6], [0.2, 0.2, -3]) },
   patch: { storm: 0, wait: 1500, test: { breach: 2, flood: 0.1 }, place: [0.7, -0.45, -2.4], yaw: 1.6, pitch: -0.4 },
   sinking: { storm: 0, wait: 5200, test: { flood: 1 }, cam: { ship: false, from: { x: -17, y: 6, z: 10 }, to: { x: 0, y: 0, z: 0 } } },
+  // Going down with her, through your own eyes and from behind; swimming clear; and the next ship a long way off.
+  ride1: { storm: 0, wait: 2600, test: { flood: 1.01 }, place: [0, 2.2, 1], yaw: 0, pitch: 0 },
+  ride2: { storm: 0, wait: 2600, test: { flood: 1.3 }, place: [0, 2.2, 1], yaw: 0, pitch: 0.25 },
+  ride3: { storm: 0, wait: 1000, test: { flood: 1.65 }, place: [0.9, 1.5, 3], yaw: 3.14, pitch: 0.3 },
+  ridethird: { storm: 0, wait: 2600, test: { flood: 1.3 }, place: [0, 2.2, 1], yaw: 0, pitch: 0, third: true },
+  rideblack: { storm: 0, wait: 1500, test: { flood: 1.8 }, place: [0, 2.2, 1] },
+  castaway: { storm: 0, wait: 1500, test: { flood: 1.4 }, swim: true },
   down: { storm: 0, wait: 700, test: { hurt: 100 }, third: true },
   swim: { storm: 0, wait: 2500, swim: true },
   pause: { storm: 0, wait: 1500, pause: true },
