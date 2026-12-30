@@ -81,7 +81,7 @@ export function randomFlag(random: () => number): Flag {
   const ground = pick(FLAG_COLOURS.length), dark = light(FLAG_COLOURS[ground].hex) < 0.2;
   // The badge must show on both colours under it, so those two are kept on the same side, light or dark.
   const ink = colour((c) => flagContrast(c, ground) > 4.2, dark ? 1 : 0);
-  const second = colour((c) => c !== ground && flagContrast(c, ink) > 2.9 && flagContrast(c, ground) > 1.3, ground);
+  const second = colour((c) => c !== ground && flagContrast(c, ink) > 3.4 && flagContrast(c, ground) > 1.3, ground);
   const pattern = second === ground ? 0 : random() < 0.12 ? 0 : 1 + pick(FLAG_PATTERNS.length - 1);
   // A badge sits where its pattern leaves room for it.
   const kind = FLAG_PATTERNS[pattern], place = kind === 'Side by side' || kind === 'Wedge' ? (random() < 0.5 ? 1 : 0) : kind === 'Quarters' ? (random() < 0.4 ? 3 : 0) : kind === 'Plain' || kind === 'Bars' ? [0, 0, 1, 3][pick(4)] : 0;

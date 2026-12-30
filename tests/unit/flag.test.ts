@@ -39,7 +39,7 @@ test('a flag by chance can always be read, and they differ', () => {
     const f = randomFlag(r);
     seen.add(writeFlag({ ...f, name: '' })); badges.add(f.badge);
     expect(flagContrast(f.ink, f.ground)).toBeGreaterThan(3.8);
-    if (f.pattern) { expect(flagContrast(f.ink, f.second)).toBeGreaterThan(2.8); expect(f.second).not.toBe(f.ground); }
+    if (f.pattern) { expect(flagContrast(f.ink, f.second)).toBeGreaterThan(3.4); expect(f.second).not.toBe(f.ground); }
     expect(f.badge).toBeGreaterThan(0);
   }
   expect(seen.size).toBeGreaterThan(1200);
