@@ -22,6 +22,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 /* Words lie straight on the sea and the sky, so each carries its own dark edge. */
 #hold-all, #compass { text-shadow: 0 0 2px #000, 0 1px 2px #000d, 0 0 5px #000a, 0 0 12px #0008; }
 #vitals { display: grid; gap: 9px; }
+.bar.air { --deep: #1c6f86; --hue: #8fe3ea; }
 .bar { position: relative; display: flex; align-items: center; height: 19px; white-space: nowrap; } .bar[hidden] { display: none; }
 /* A bar lies in a gilt tray: a leaf at the near end, a knob at the far one. */
 .bar i { position: relative; width: 250px; height: 15px; margin-left: 13px; background: #07090bd0; box-shadow: 0 0 0 1px #0009; }

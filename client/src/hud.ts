@@ -1,4 +1,4 @@
-import { BAIL, FOOD, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, TRADER_AT, atTrader, carry, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, offer, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
+import { BREATH, isUnder, WRECKS, BAIL, FOOD, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, TRADER_AT, atTrader, carry, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, offer, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import { goods } from './goods.ts';
 import { glimpse, islandLabel, nextGoal, type Goal } from './goal.ts';
@@ -100,6 +100,7 @@ export class Hud {
   private two = new Meter('gauge2');
   private hull = new Bar($('ship'));
   private health = new Bar($('health'));
+  private air = new Bar($('breath'));
   private mates = Array.from({ length: MAX_CREW - 1 }, () => Bar.mate());
   private leak = '';
   private dial = new Dial();
@@ -275,6 +276,10 @@ export class Hud {
     for (let i = 0; i < net.holes.length; i++) if (net.holes[i].open) open++;
     const wet = now[S.flood], hp = net.hp;
     this.hull.set(1 - wet); this.health.set(hp / 100);
+    // Breath is only of interest while there is less than a full one.
+    const air = net.breath, short = air <= BREATH.low && isUnder(p);
+    this.air.show(air < 1); this.air.set(air);
+    if (short === $('gasp').hidden) $('gasp').hidden = !short;
     const leak = wet >= 1 ? 'going down' : open ? `${open} ${open === 1 ? 'hole' : 'holes'} below` : wet >= BAIL.tide ? 'bail her out' : wet > 0.01 ? 'pumping out' : '';
     if (leak !== this.leak) { this.leak = leak; const e = $('water'); e.hidden = !leak; e.textContent = leak; }
     let crew = 0;
@@ -288,7 +293,8 @@ export class Hud {
       this.quiet();
       if (this.offer(net, handy, ours)) return;
       if (wet >= 1) this.say('', 'Swim clear. A new ship is on its way.');
-      else this.say('', islandAt(me.x, me.z, 12) ? 'Swim for the beach, or at the ship. Hold W and you climb her side' : 'Swim at the ship and hold W. You climb straight up her side');
+      else if (net.self.y < -2.4) this.say('C', 'down', 'Space', WRECKS.some((w) => Math.hypot(me.x - w.x, me.z - w.z) < 24) ? 'up      There is a wreck here. Look inside it' : 'up      You swim the way you look');
+      else this.say('', islandAt(me.x, me.z, 12) ? 'Swim for the beach, or at the ship. Hold W and you climb her side' : 'Swim at the ship and hold W to climb her side. C dives');
       return;
     }
     if (p.frame === FRAME.LAND) {
