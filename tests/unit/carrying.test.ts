@@ -6,18 +6,21 @@ const seeded = (work: () => void): void => { const real = Math.random; Math.rand
 /** Runs until `done`, and gives the seconds it took and every trip: who had what in his arms, and for how long. */
 function watch(r: TestRoom, limit: number, done: () => boolean) {
   const { state } = r.room, trips: { slot: number; item: number; seconds: number }[] = [], now = new Map<number, (typeof trips)[number]>();
-  let i = 0;
+  const things = [...state.loot];
+  let i = 0, most = 0;
   for (; i < limit * 60 && !done(); i++) {
     r.step();
     for (const p of state.players.values()) {
-      const mine = state.loot.map((l: any, k: number) => (l.kind && l.by === p.slot + 1 ? k : -1)).filter((k: number) => k >= 0);
-      expect(mine.length).toBeLessThanOrEqual(1);
+      let mine = -1, has = 0;
+      for (let k = 0; k < things.length; k++) if (things[k].kind && things[k].by === p.slot + 1) { mine = k; has++; }
+      most = Math.max(most, has);
       const t = now.get(p.slot);
-      if (t && t.item !== mine[0]) now.delete(p.slot);
-      if (mine.length && !now.has(p.slot)) { const n = { slot: p.slot, item: mine[0], seconds: 0 }; now.set(p.slot, n); trips.push(n); }
-      if (mine.length) now.get(p.slot)!.seconds += 1 / 60;
+      if (t && t.item !== mine) now.delete(p.slot);
+      if (has && !now.has(p.slot)) { const n = { slot: p.slot, item: mine, seconds: 0 }; now.set(p.slot, n); trips.push(n); }
+      if (has) now.get(p.slot)!.seconds += 1 / 60;
     }
   }
+  expect(most).toBeLessThanOrEqual(1);
   return { seconds: i / 60, trips };
 }
 
