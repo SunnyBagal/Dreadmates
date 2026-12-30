@@ -17,7 +17,7 @@ function deck(d: ShipDef, seed = 1) {
       const a = r.player('a'), b = r.player('b');
       if (helm) a.station = STATION.HELM; else if (a.station === STATION.HELM) { a.station = 0; a.x = 0; a.z = d.mast.z + 2; a.y = d.deck; }
       if (manned.size) b.station = STATION.CANNON + [...manned][0]; else { b.station = 0; b.x = 0; b.z = d.mast.z + 3; b.y = d.deck; }
-      if (side) { room.state.foe = FOE.SAILING; Object.assign(room.battle.foe, { x: side * 45, z: 0, heading: 0, speed: 0, flood: 0 }); } else room.state.foe = FOE.NONE;
+      if (side) { room.state.foes[0].is = FOE.SAILING; Object.assign(room.battle.foes[0], { x: side * 45, z: 0, heading: 0, speed: 0, flood: 0 }); } else room.state.foes[0].is = FOE.NONE;
       Object.assign(room.sim, { x: 0, z: 0, heading: 0, turn: 0, speed: 0 });
       const { x, y, z } = bo;
       r.step();
@@ -86,7 +86,7 @@ it('Bo aims well, but not perfectly', () => {
     const v = deck(CUTTER, seed);
     v.run(40, true, seed % 2 ? 1 : -1);
     shots += v.r.sent.filter((l) => l.type === 'fire').length; hits += v.r.sent.filter((l) => l.type === 'hit' && l.m.k === 'ship').length;
-    expect(v.state.foe).toBe(FOE.SAILING);
+    expect(v.state.foes[0].is).toBe(FOE.SAILING);
   }
   expect(shots).toBeGreaterThan(60);
   expect(hits / shots).toBeGreaterThan(0.4); expect(hits / shots).toBeLessThan(0.9);

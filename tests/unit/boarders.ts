@@ -14,18 +14,18 @@ export function board(seed: number, crew: Skill[], most = 90): { won: boolean; s
   players.forEach((p, i) => Object.assign(p, { frame: FRAME.FOE, x: 0.5 - i, y: RAIDER.deck, z: -1.2, station: STATION.NONE, grounded: true }));
   const heads = crew.map(() => ({ seen: -1, will: false, stroke: -1 }));
   let n = 0;
-  const men = r.raiders.fencers.men, standing = (i: number) => (r.state.men >> i & 1) === 1;
-  for (; n < most * 60 && r.state.foe === 1 && players.some((p, i) => p.frame === FRAME.FOE && r.state.hp[p.slot] > 0 && i >= 0); n++) {
+  const men = r.battle.foes[0].crew.fencers.men, standing = (i: number) => (r.state.foes[0].men >> i & 1) === 1;
+  for (; n < most * 60 && r.state.foes[0].is === 1 && players.some((p, i) => p.frame === FRAME.FOE && r.state.hp[p.slot] > 0 && i >= 0); n++) {
     const go: Record<string, PlayerInput> = {};
     players.forEach((p, i) => {
       const s = SKILL[crew[i]], h = heads[i], foes = men.map((m: any, k: number) => ({ m, k, far: Math.hypot(m.p.x - p.x, m.p.z - p.z) })).filter((f: any) => standing(f.k)).sort((a: any, b: any) => a.far - b.far), f = foes[0];
       if (!f || p.frame !== FRAME.FOE) return;
-      const yaw = Math.atan2(f.m.p.x - p.x, f.m.p.z - p.z), heading = r.battle.foePose.heading;
+      const yaw = Math.atan2(f.m.p.x - p.x, f.m.p.z - p.z), heading = r.battle.foes[0].pose.heading;
       const o = idle({ item: ITEM.SWORD, yaw, aimYaw: yaw + heading, aimPitch: Math.atan2(f.m.p.y - p.y - 0.5, Math.max(0.5, f.far)), seen: Math.round(r.state.t * 60) & 0xffff });
       // Whoever is about to strike and near enough to.
       const threat = foes.find((t: any) => t.m.act > s.late && t.far < 2.7 && t.m.act < strokeOf(t.m.cut, HAND.RAIDER).wind + 9);
       if (threat) {
-        const id = threat.k * 1000 + r.state.fencers[threat.k].blows;
+        const id = threat.k * 1000 + r.state.foes[0].fencers[threat.k].blows;
         if (h.seen !== id) { h.seen = id; h.will = random() < s.guards; }
         if (h.will) { const to = Math.atan2(threat.m.p.x - p.x, threat.m.p.z - p.z); o.yaw = to; o.hands = HANDS.GUARD; go[ids[i]] = o; return; }
       }
@@ -36,7 +36,7 @@ export function board(seed: number, crew: Skill[], most = 90): { won: boolean; s
     room.step(go);
   }
   Math.random = real;
-  return { won: r.state.foe === 3, seconds: n / 60, hp: players.map((p) => r.state.hp[p.slot]), room };
+  return { won: r.state.foes[0].is === 3, seconds: n / 60, hp: players.map((p) => r.state.hp[p.slot]), room };
 }
 if (process.argv[1]?.endsWith('boarders.ts')) {
   const fights = Number(process.argv[2] ?? 40);

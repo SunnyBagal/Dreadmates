@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CUTTER, DT, FIRES, FRAME, HP, KEG, LOOT, RAIDER, Sea, groundHeight, rng, type Pose } from '@dreadmates/shared';
-import { Battle, FOE, freshShip } from '../../server/src/battle.ts';
+import { Battle, freshShip } from '../../server/src/battle.ts';
 import { Haul } from '../../server/src/haul.ts';
 import { Powder } from '../../server/src/powder.ts';
 import { PlayerSchema, ShipSchema, VoyageState } from '../../server/src/schema.ts';
@@ -25,7 +25,7 @@ function crew(slot: number, frame: number, x: number, y: number, z: number): Pla
 
 beforeEach(() => {
   st = new VoyageState(); log = []; targets = [];
-  Object.assign(st, { t: 0, storm: 0, foe: FOE.NONE, ship: new ShipSchema(), enemy: new ShipSchema() });
+  Object.assign(st, { t: 0, storm: 0, ship: new ShipSchema() });
   for (let i = 0; i < 4; i++) st.hp.push(HP.full);
   const send = (type: string, m: unknown) => { log.push({ type, m }); };
   pose = pose0(); sea = new Sea().set(10, 0);
@@ -33,8 +33,8 @@ beforeEach(() => {
   haul = new Haul(st, CUTTER, send, rng(4));
   for (const a of st.loot) a.kind = LOOT.NONE;
   powder = new Powder({
-    st, def: CUTTER, pose, sea, targets, send, foe: () => (st.foe === FOE.SAILING ? { def: RAIDER, pose: battle.foePose } : undefined),
-    holeOurs: (x, z) => battle.breach(x, z), holeFoe: () => battle.batter(), hurt: (p, by) => { st.hp[p.slot] = Math.max(0, st.hp[p.slot] - by); },
+    st, def: CUTTER, pose, sea, targets, send, foe: (id) => (id === 0 && battle.foes[0].sailing ? { def: RAIDER, pose: battle.foes[0].pose } : undefined),
+    holeOurs: (x, z) => battle.breach(x, z), holeFoe: (id) => battle.batter(battle.foes[id]), hurt: (p, by) => { st.hp[p.slot] = Math.max(0, st.hp[p.slot] - by); },
   });
   targets.push(powder); battle.targets = targets;
 });
@@ -91,11 +91,11 @@ describe('a powder keg', () => {
 
   it('floated against a raider, does her more harm than several cannonballs, but only while it is beside her', () => {
     battle.arrive(freshShip(), 100, 0);
-    Object.assign(battle.foePose, pose0(), { x: 60, z: 60 });
+    Object.assign(battle.foes[0].pose, pose0(), { x: 60, z: 60 });
     const a = keg(FRAME.WATER, 85, 0, 60); powder.strike(st.loot.indexOf(a), 50); run(0.1);
-    expect(battle.foe.flood).toBe(0);
+    expect(battle.foes[0].flood).toBe(0);
     const b = keg(FRAME.WATER, 60 + RAIDER.beam + 1.5, 0, 60); powder.strike(st.loot.indexOf(b), 50); run(0.1);
-    expect(battle.foe.flood).toBeGreaterThan(0.35); expect(battle.foe.flood).toBeLessThan(1);
+    expect(battle.foes[0].flood).toBeGreaterThan(0.35); expect(battle.foes[0].flood).toBeLessThan(1);
   });
 
   it('is set off by our own cannonball, and by one that comes aboard close to it', () => {

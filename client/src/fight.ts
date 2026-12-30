@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  GUN, LOOT, BODIES, MORTAR, RAIDER, RAIDER_FLAGS, STATION, ballAt, barrel, clamp, groundHeight, hullHalfWidth, launch, layOf, muzzle, reloadOf, sailEfficiency, shipPose, shipToWorld, smoothstep, sweepShip, traverseOf, WARE, windDirection, wrapAngle,
+  FOES, GUN, LOOT, BODIES, MORTAR, RAIDER, STATION, ballAt, barrel, clamp, groundHeight, hullHalfWidth, launch, layOf, muzzle, reloadOf, shipToWorld, sweepShip, traverseOf, WARE,
   type PlayerInput, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
@@ -8,13 +8,13 @@ import type { Controls } from './controls.ts';
 import type { Net } from './net.ts';
 import { BattleFx } from './scene/battle.ts';
 import { explode } from './scene/blast.ts';
-import { CrewMesh, type CrewView } from './scene/crew.ts';
 import type { Env } from './scene/env.ts';
 import { HoldDamage } from './scene/hold.ts';
-import { RaiderCrew } from './scene/raiders.ts';
-import { ShipMesh, type ShipPose } from './scene/shipmesh.ts';
+import type { ShipMesh } from './scene/shipmesh.ts';
 import type { Spray } from './scene/spray.ts';
 import type { Wake } from './scene/wake.ts';
+import { FoeView } from './foe.ts';
+import { kick } from './kick.ts';
 import { islandName } from './goal.ts';
 import { dugUp } from './goods.ts';
 import { Sight } from './sight.ts';
@@ -40,11 +40,9 @@ const POINTS = ['ahead', 'off the left bow', 'to the left', 'off the left quarte
 export class Fight {
   readonly fx: BattleFx;
   readonly sight = new Sight();
-  readonly ship: ShipMesh;
+  /** The raiders, by number. Most of the time neither is there: ask `is`. */
+  readonly foes: FoeView[];
   hold: HoldDamage;
-  readonly crew: CrewMesh[];
-  readonly men = new RaiderCrew();
-  readonly pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
   /** How hard the view is shaking, 0 to 1. */
   shake = 0;
   /** Seconds until each of our guns is loaded. */
@@ -58,8 +56,8 @@ export class Fight {
   /** A hook or a patch has been thrown. */
   onAble: (type: string, m: any) => void = () => {};
   private queue: { type: string; m: any }[] = [];
-  /** Seconds since each gun fired, ours then theirs. */
-  private since: number[][];
+  /** Seconds since each of our guns fired. */
+  since: number[];
   /** Shots we have already shown because we fired them ourselves. */
   private shown: number[];
   /** Seconds for which our own throw of the bucket has already been seen. */
@@ -71,31 +69,19 @@ export class Fight {
   private asking = false;
   /** Balls of ours still in the air, and one asked for while the gun loads. */
   private mine = new Set<number>(); private wanted = false;
-  private rig: ShipPose = { wheel: 0, sail: 1, trim: 0, anchor: 0, fill: 0.8, heading: 0, wind: 0 };
-  private view: CrewView = { frame: 0, speed: 0, forward: 0, station: 0, grounded: true, ctl: 0, pitch: 0, time: 0, y: 0, busy: 0, load: 0 };
-  private e = new THREE.Euler(0, 0, 0, 'YXZ'); private one = new THREE.Vector3(1, 1, 1); private at = new THREE.Vector3();
   private a = vec(); private b = vec(); private c = vec(); private d = vec();
   private aim: Shot = { id: 0, ship: 0, gun: 0, t: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
-  private turn = 0; private lastHeading = 0; private wasOpen = 0;
+  private wasOpen = 0;
   private def: ShipDef; private spray: Spray; private wake: Wake; private audio: Audio;
 
-  constructor(env: Env, def: ShipDef, spray: Spray, wake: Wake, audio: Audio, foeLight?: THREE.IUniform) {
+  constructor(env: Env, def: ShipDef, spray: Spray, wake: Wake, audio: Audio, foeLights: readonly THREE.IUniform[] = []) {
     this.def = def; this.spray = spray; this.wake = wake; this.audio = audio;
     this.fx = new BattleFx(env);
-    this.ship = new ShipMesh(env, RAIDER, true, foeLight);
-    this.ship.group.matrixAutoUpdate = false;
+    this.foes = Array.from({ length: FOES }, (_, i) => new FoeView(i, env, foeLights[i]));
     this.hold = new HoldDamage(env, def);
     this.loading = def.cannons.map(() => 0);
     this.shown = def.cannons.map(() => 0);
-    this.since = [def.cannons.map(() => 99), RAIDER.cannons.map(() => 99)];
-    // Her captain at the wheel and a gunner on each side.
-    const helm = RAIDER.stations[0], posts: [number, number, number, number][] = [[helm.x, RAIDER.quarterdeck, helm.z, 0], ...[2, 3].map((i): [number, number, number, number] => { const s = RAIDER.stations.find((o) => o.id === STATION.CANNON + i)!; return [s.x, RAIDER.deck, s.z, RAIDER.cannons[i].side * Math.PI / 2]; })];
-    this.crew = posts.map(([x, y, z, yaw], i) => {
-      const c = new CrewMesh(i ? 5 : 4, env, foeLight);
-      c.group.position.set(x, y, z); c.group.rotation.y = yaw;
-      this.ship.group.add(c.group);
-      return c;
-    });
+    this.since = def.cannons.map(() => 99);
   }
 
   receive(type: string, m: any): void { this.queue.push({ type, m }); }
@@ -126,20 +112,15 @@ export class Fight {
   }
   private tell(text: string): void { this.news = text; this.newsFor = 4.5; }
 
-  /** Seconds since the raider last fired and gave herself away. */
-  flashed = 99;
   update(net: Net, controls: Controls, sea: Sea, ours: Pose, shipMesh: ShipMesh, tilt: THREE.Quaternion, lens: THREE.PerspectiveCamera, playing: boolean, dt: number): void {
     const camera = lens.position, T = net.timeline.now, t = T[S.t], me = net.self, gun = me.station - STATION.CANNON, manned = this.def.cannons[gun] !== undefined;
     this.newsFor -= dt; if (this.newsFor <= 0) this.news = '';
     this.shake *= Math.exp(-dt * 5);
     this.sloshed = Math.max(0, this.sloshed - dt);
-    this.flashed += dt;
     for (let i = 0; i < this.loading.length; i++) this.loading[i] = Math.max(0, this.loading[i] - dt);
-    for (const g of this.since) for (let i = 0; i < g.length; i++) g[i] += dt;
+    for (let i = 0; i < this.since.length; i++) this.since[i] += dt;
 
-    this.enemy(T, t, sea, ours, dt);
-    // The next raider comes under another flag. It changes only while there is none about.
-    if (!T[S.foe]) this.ship.fly(RAIDER_FLAGS[(net.voyage.voyage ?? 0) % RAIDER_FLAGS.length]);
+    for (const f of this.foes) { f.update(T, t, net.voyage.voyage ?? 0, ours, this.wake, this, dt); if (f.seen && T[S.fflood + f.o] >= 1) this.founder(f.pose, RAIDER, sea, dt); }
 
     // Guns point where their gunners look; an untended one settles level.
     shipMesh.guns.forEach((g, i) => {
@@ -151,7 +132,7 @@ export class Fight {
         const o = S.crew + p * C.size;
         if (p !== net.slot && T[o + C.on] && T[o + C.station] === STATION.CANNON + i) { this.point(ours, i, T[o + C.ctl], T[o + C.ctl2]); to = this.rests.traverse; up = this.rests.lift; k = 1 - Math.exp(-dt * 24); }
       }
-      g.traverse += (to - g.traverse) * k; g.lift += (up - g.lift) * k; g.kick = kick(this.since[0][i], reloadOf(c));
+      g.traverse += (to - g.traverse) * k; g.lift += (up - g.lift) * k; g.kick = kick(this.since[i], reloadOf(c));
     });
 
     const aiming = manned && playing && T[S.flood] < 1 ? this.def.cannons[gun] : undefined, ring = aiming?.kind === 'mortar', cannon = !!aiming && !ring;
@@ -173,7 +154,8 @@ export class Fight {
         controls.pulled = performance.now() + ASK;
         this.loading[gun] = reloadOf(aiming);
         this.shown[gun]++;
-        this.blaze(0, this.def, ours, T[S.speed], gun, shipMesh.guns[gun], camera);
+        this.since[gun] = 0;
+        this.blaze(this.def, ours, T[S.speed], gun, shipMesh.guns[gun], camera);
         this.shake = Math.max(this.shake, 0.5);
         this.clickedAt = t;
         if (cannon) {
@@ -185,7 +167,7 @@ export class Fight {
 
     while (this.queue.length && (this.queue[0].m.t <= t || this.queue[0].type === 'fire' && this.shown[this.queue[0].m.gun] > 0 && this.queue[0].m.ship === 0)) this.play(this.queue.shift()!, net, ours, sea, camera, shipMesh);
 
-    if (ring || this.ringed) this.fx.arc(this.aim, ring ? this.landing(sea, T[S.foe] > 0) : -1, camera);
+    if (ring || this.ringed) this.fx.arc(this.aim, ring ? this.landing(sea, T) : -1, camera);
     this.ringed = ring;
     this.gunCamera = lens; this.gunReady = cannon ? 1 - this.loading[gun] / reloadOf(aiming!) : 1; this.gunOn = cannon;
 
@@ -215,48 +197,13 @@ export class Fight {
     if (c.kind === 'mortar') { this.rests.traverse = traverse * 0.55; this.rests.lift = 0.04 + 0.24 * (lay / MORTAR.far); } else barrel(ours, c, traverse, lay, this.rests);
   }
 
-  private battered = 0;
-  /** Where she lies this frame. Before anyone is drawn: some may be standing on her. */
-  lie(T: Float64Array, sea: Sea, dt: number): void {
-    if (!(T[S.foe] > 0)) return;
-    const swing = clamp(wrapAngle(T[S.fheading] - this.lastHeading) / dt, -0.5, 0.5);
-    this.lastHeading = T[S.fheading];
-    this.turn += (swing - this.turn) * (1 - Math.exp(-dt * 5));
-    shipPose(RAIDER, { x: T[S.fx], z: T[S.fz], heading: T[S.fheading], speed: T[S.fspeed], flood: T[S.fflood] }, this.turn, sea, this.pose);
-    this.tilt.setFromEuler(this.e.set(this.pose.pitch, this.pose.heading, this.pose.roll));
-    this.ship.group.matrix.compose(this.at.set(this.pose.x, this.pose.y, this.pose.z), this.tilt, this.one);
-    this.ship.group.matrixWorldNeedsUpdate = true;
-  }
-  /** How she is turned and tipped. */
-  readonly tilt = new THREE.Quaternion();
-  private enemy(T: Float64Array, t: number, sea: Sea, ours: Pose, dt: number): void {
-    const on = T[S.foe] > 0 && T[S.fflood] < 1.97, d = RAIDER;
-    this.ship.group.visible = on;
-    if (!on) { this.battered = 0; return; }
-    const r = this.rig;
-    r.wheel = T[S.fwheel]; r.sail = T[S.fsail]; r.trim = T[S.ftrim]; r.heading = T[S.fheading]; r.wind = windDirection(t);
-    r.fill += (0.25 + sailEfficiency(r.heading, r.trim, t) * 0.75 - r.fill) * (1 - Math.exp(-dt * 2.5));
-    // Her guns follow us round.
-    const to = Math.atan2(ours.x - this.pose.x, ours.z - this.pose.z) - this.pose.heading;
-    this.ship.guns.forEach((g, i) => {
-      const off = wrapAngle(to - d.cannons[i].side * Math.PI / 2), aim = Math.abs(off) < 1 ? clamp(off, -GUN.traverse, GUN.traverse) : 0;
-      g.traverse += (aim - g.traverse) * (1 - Math.exp(-dt * 2)); g.lift += ((Math.abs(off) < 1 ? 0.12 : GUN.rest) - g.lift) * (1 - Math.exp(-dt * 2)); g.kick = kick(this.since[1][i], GUN.reload);
-    });
-    this.ship.update(r, T[S.storm]);
-    // Hers is told by the water in her. She pumps it out, but her scars stay.
-    this.battered = Math.max(this.battered, Math.min(1, T[S.fflood]));
-    this.ship.hurt(1 - this.battered);
-    this.wake.ship(this.pose.x, this.pose.z, this.pose.heading, T[S.fspeed], dt, d, 1);
-    const v = this.view;
-    this.men.update(this.crew, v, r.wheel, to, t, T, dt);
-    this.ship.strike(T[S.foe] === 3, dt);
-    // Smoke tells you how badly she is hurt.
-    const hurt = T[S.fflood];
-    if (hurt > 0.3 && Math.random() < dt * (3 + hurt * 9)) {
-      shipToWorld(this.pose, (Math.random() - 0.5) * 2, d.deck + 0.4, (Math.random() - 0.5) * 5, this.a);
-      this.fx.puffAt(this.a.x, this.a.y, this.a.z, 0.8, 2.4 + Math.random(), 0.8, 0.5, 2.6, hurt > 0.6 && Math.random() < 0.25 ? 0.6 : -0.65, 0.5);
-    }
-    if (hurt >= 1) this.founder(this.pose, d, sea, dt);
+  /** Where the raiders lie this frame. Before anyone is drawn: some may be standing on one. */
+  lie(T: Float64Array, sea: Sea, dt: number): void { for (const f of this.foes) f.lie(T, sea, dt); }
+  /** Smoke tells you how badly a raider is hurt. */
+  suffer(p: Pose, hurt: number, dt: number): void {
+    if (hurt <= 0.3 || Math.random() >= dt * (3 + hurt * 9)) return;
+    shipToWorld(p, (Math.random() - 0.5) * 2, RAIDER.deck + 0.4, (Math.random() - 0.5) * 5, this.a);
+    this.fx.puffAt(this.a.x, this.a.y, this.a.z, 0.8, 2.4 + Math.random(), 0.8, 0.5, 2.6, hurt > 0.6 && Math.random() < 0.25 ? 0.6 : -0.65, 0.5);
   }
 
   /** Boiling water round a ship as she goes under. */
@@ -268,8 +215,7 @@ export class Fight {
     this.spray.splash(this.a.x, sea.height(this.a.x, this.a.z), this.a.z, 3, 4);
   }
 
-  private blaze(who: number, d: ShipDef, pose: Pose, speed: number, gun: number, g: { traverse: number; lift: number }, camera: THREE.Vector3): void {
-    this.since[who][gun] = 0;
+  private blaze(d: ShipDef, pose: Pose, speed: number, gun: number, g: { traverse: number; lift: number }, camera: THREE.Vector3): void {
     const yaw = d.cannons[gun].side * Math.PI / 2 + g.traverse, flat = Math.cos(g.lift);
     muzzle(d, d.cannons[gun], g.traverse, this.a, g.lift);
     this.b.x = Math.sin(yaw) * flat; this.b.y = Math.sin(g.lift); this.b.z = Math.cos(yaw) * flat;
@@ -293,7 +239,7 @@ export class Fight {
     if (type === 'bought') { this.tell(boughtNews(m.ware, m.to, m.slot === net.slot)); this.audio.coins(m.ware === WARE.BRIG); this.onBought(m); return; }
     if (type === 'news') {
       if (m.id === 'foe-sighted') {
-        this.tell(`Raiders ${POINTS[m.to]}! Man the cannons.`);
+        this.tell(`${m.n > 1 ? 'Two raiders' : 'Raiders'} ${POINTS[m.to]}! Man the cannons.`);
         this.audio.bell(3);
       } else if (m.id.startsWith('dug:')) {
         const [, kind, left] = m.id.split(':').map(Number);
@@ -312,7 +258,8 @@ export class Fight {
     }
     if (type === 'fire') {
       const s = m as Shot;
-      if (s.ship) this.flashed = 0;
+      const f = this.foes[s.ship - 1];
+      if (f) f.flashed = 0;
       if (s.ship === 0 && this.shown[s.gun] > 0) {
         this.shown[s.gun] = 0;
         this.mine.add(s.id);
@@ -322,9 +269,9 @@ export class Fight {
         return;
       }
       this.fx.shoot(s);
-      const d = s.ship ? RAIDER : this.def, p = s.ship ? this.pose : ours, g = (s.ship ? this.ship : mesh).guns[s.gun];
+      (f ?? this).since[s.gun] = 0;
       if (s.ship === 0) this.loading[s.gun] = reloadOf(this.def.cannons[s.gun]);
-      this.blaze(s.ship, d, p, T[s.ship ? S.fspeed : S.speed], s.gun, g, camera);
+      if (f) this.blaze(RAIDER, f.pose, T[S.fspeed + f.o], s.gun, f.ship.guns[s.gun], camera); else this.blaze(this.def, ours, T[S.speed], s.gun, mesh.guns[s.gun], camera);
       return;
     }
     if (type === 'hook' || type === 'patch') { this.onAble(type, m); return; }
@@ -341,7 +288,7 @@ export class Fight {
     // It struck a keg, or someone: that has its own news to tell.
     if (h.k === 'flesh') return;
     if (h.k === 'ship') {
-      const pose = h.ship ? this.pose : ours, s = h.x < 0 ? -1 : 1;
+      const pose = this.foes[h.ship - 1]?.pose ?? ours, s = h.x < 0 ? -1 : 1;
       shipToWorld(pose, h.x + s * 0.1, h.y, h.z, p);
       this.fx.splinters(p, Math.cos(pose.heading) * s, -Math.sin(pose.heading) * s, h.ship ? 26 : 16);
       if (h.ship) {
@@ -372,15 +319,12 @@ export class Fight {
   }
 
   /** Seconds until a ball fired now would land. */
-  private landing(sea: Sea, foe: boolean): number {
+  private landing(sea: Sea, T: Float64Array): number {
     for (let age = 0.1; age < 5; age += 0.05) {
       const p = ballAt(this.aim, age, this.c);
-      if (foe && sweepShip(RAIDER, this.pose, this.aim, age - 0.05, age, this.d) >= 0) return age;
+      for (const f of this.foes) if (f.is(T) && sweepShip(RAIDER, f.pose, this.aim, age - 0.05, age, this.d) >= 0) return age;
       if (p.y < sea.height(p.x, p.z) || p.y < groundHeight(p.x, p.z)) return age;
     }
     return 5;
   }
 }
-
-/** Thrown back in a blink, then hauled slowly forward as it is loaded. */
-const kick = (age: number, reload: number): number => (age < 0.07 ? age / 0.07 : 1 - smoothstep(reload * 0.2, reload * 0.9, age));

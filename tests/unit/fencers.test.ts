@@ -10,7 +10,7 @@ function aboard(z = 0.2) {
   room.cheat('a', { at: [0, 0, 0], anchor: 1, sail: 0, speed: 0, holdFire: true, foe: { far: 30, bearing: 1.57, heading: 0 } });
   room.step();
   Object.assign(a, { frame: FRAME.FOE, x: 0.3, y: RAIDER.deck, z, station: STATION.NONE, grounded: true });
-  return { room, r, a, men: r.raiders.fencers.men as any[], hits: () => HP.full - r.state.hp[a.slot] };
+  return { room, r, a, men: r.battle.foes[0].crew.fencers.men as any[], hits: () => HP.full - r.state.hp[a.slot] };
 }
 const wins = (crew: Skill[], n: number) => { let won = 0; for (let i = 0; i < n; i++) if (board(i + 1, crew).won) won++; return won / n; };
 
@@ -51,36 +51,36 @@ describe("the raider's crew with steel in hand", () => {
   it('goes back to wheel and muskets once she is rid of us', () => {
     const w = aboard();
     w.room.run(1.5, { a: idle() });
-    expect(w.men.every((m) => m.loose)).toBe(true); expect(w.r.battle.boarded).toBe(true);
+    expect(w.men.every((m) => m.loose)).toBe(true); expect(w.r.battle.foes[0].boarded).toBe(true);
     w.room.cheat('a', { place: [0, w.r.ship.deck, 0.6] });
     w.room.run(18, { a: idle() });
-    expect(w.men.map((m) => m.loose)).toEqual([false, false, false]); expect(w.r.battle.boarded).toBe(false);
+    expect(w.men.map((m) => m.loose)).toEqual([false, false, false]); expect(w.r.battle.foes[0].boarded).toBe(false);
     w.men.forEach((m, i) => { expect(Math.abs(m.p.x)).toBeCloseTo(Math.abs(POSTS[i].x), 1); expect(m.p.z).toBeCloseTo(POSTS[i].z, 1); });
   });
   it('draws steel when one of us comes close, aboard or not', () => {
     const w = aboard();
     w.room.cheat('a', { place: [0, w.r.ship.deck, 0.6] }); w.room.run(6);
-    expect(w.r.state.fencers.some((m: any) => m.armed)).toBe(false);
-    const f = w.r.battle.foePose; Object.assign(w.a, { frame: FRAME.WATER, x: f.x - 6, y: -1.2, z: f.z });
+    expect(w.r.state.foes[0].fencers.some((m: any) => m.armed)).toBe(false);
+    const f = w.r.battle.foes[0].pose; Object.assign(w.a, { frame: FRAME.WATER, x: f.x - 6, y: -1.2, z: f.z });
     w.room.step(); w.room.step();
-    expect(w.r.state.fencers.every((m: any) => m.armed)).toBe(true);
+    expect(w.r.state.foes[0].fencers.every((m: any) => m.armed)).toBe(true);
   });
 });
 
 describe('taking her', () => {
   const take = (near = true) => {
     const w = aboard();
-    if (!near) Object.assign(w.r.battle.foe, { x: 300, z: 300 });
+    if (!near) Object.assign(w.r.battle.foes[0], { x: 300, z: 300 });
     w.room.step();
-    for (let i = 0; i < 3; i++) w.r.raiders.strike(i, RAIDERS.health);
-    expect(w.r.state.men & MEN.all).toBe(0);
+    for (let i = 0; i < 3; i++) w.r.battle.foes[0].crew.strike(i, RAIDERS.health);
+    expect(w.r.state.foes[0].men & MEN.all).toBe(0);
     w.room.step();
     return w;
   };
   const goods = (w: ReturnType<typeof aboard>, frame: number) => w.r.state.loot.filter((l: any) => l.kind && !l.deep && l.frame === frame && l.kind !== LOOT.CHEST);
   it('strikes her colours when the last of them is down with one of us aboard, and all her cargo is on our deck', () => {
     const w = take();
-    expect(w.r.state.foe).toBe(3);
+    expect(w.r.state.foes[0].is).toBe(3);
     expect(w.room.sent.filter((m) => m.m?.id === 'foe-taken')).toHaveLength(1);
     const got = goods(w, FRAME.SHIP);
     expect(got.length).toBeGreaterThanOrEqual(3);
@@ -90,20 +90,20 @@ describe('taking her', () => {
     const before = goods(w, FRAME.WATER).length;
     w.room.cheat('a', { place: [0, w.r.ship.deck, 0.6], holdFire: false });
     w.room.run(130);
-    expect(w.r.state.foe).toBe(0); expect(goods(w, FRAME.WATER).length).toBe(before);
+    expect(w.r.state.foes[0].is).toBe(0); expect(goods(w, FRAME.WATER).length).toBe(before);
     expect(w.room.sent.filter((m) => m.type === 'fire')).toHaveLength(0);
     expect(w.room.sent.filter((m) => m.m?.id === 'foe-sunk')).toHaveLength(0);
   });
   it('floats her cargo beside her if our own ship is too far off', () => {
     const w = take(false);
-    expect(w.r.state.foe).toBe(3); expect(goods(w, FRAME.SHIP)).toHaveLength(0);
+    expect(w.r.state.foes[0].is).toBe(3); expect(goods(w, FRAME.SHIP)).toHaveLength(0);
     expect(goods(w, FRAME.WATER).length).toBeGreaterThanOrEqual(3);
   });
   it('is not done with muskets alone: with nobody of ours aboard she fights on', () => {
     const w = aboard();
     w.room.cheat('a', { place: [0, w.r.ship.deck, 0.6] }); w.room.step();
-    for (let i = 0; i < 3; i++) w.r.raiders.strike(i, RAIDERS.health);
+    for (let i = 0; i < 3; i++) w.r.battle.foes[0].crew.strike(i, RAIDERS.health);
     w.room.run(2);
-    expect(w.r.state.foe).toBe(1);
+    expect(w.r.state.foes[0].is).toBe(1);
   });
 });

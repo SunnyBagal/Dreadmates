@@ -25,13 +25,13 @@ export function raid(seed: number, owner: 'idle' | 'guns' = 'idle', level = 1, s
     const o: Raid = { seconds: 0, sunkHer: 0, lostUs: false, bears: 0, range: 0, stray: 0, circles: 0, turning: 0, shots: 0, hits: 0, theirs: 0, hurt: 0, flood: 0, hull: 1, doing: {} };
     let n = 0, sum = 0, square = 0, wait = 0, gun = -1; const lay = { traverse: 0, lift: 0, range: 0 };
     for (let i = 0; i < limit * 60; i++) {
-      const s = room.sim, f = room.battle.foe, input = idle();
+      const s = room.sim, f = room.battle.foes[0], input = idle();
       if (owner === 'guns') {
         // One gun at a time, moving to whichever bears.
         let best = -1, off = 9;
-        d.cannons.forEach((_c: unknown, g: number) => { solve(d, room.pose, g, s.speed, room.battle.foePose.x, room.battle.foePose.z, room.battle.foePose.y + 1.1, Math.sin(f.heading) * f.speed, Math.cos(f.heading) * f.speed, lay); const k = Math.abs(lay.traverse) - (g === gun ? 0.3 : 0); if (k < off) { off = k; best = g; } });
+        d.cannons.forEach((_c: unknown, g: number) => { solve(d, room.pose, g, s.speed, room.battle.foes[0].pose.x, room.battle.foes[0].pose.z, room.battle.foes[0].pose.y + 1.1, Math.sin(f.heading) * f.speed, Math.cos(f.heading) * f.speed, lay); const k = Math.abs(lay.traverse) - (g === gun ? 0.3 : 0); if (k < off) { off = k; best = g; } });
         if (best !== gun) { gun = best; wait = 2.5; r.cheat('a', { station: STATION.CANNON + gun }); }
-        solve(d, room.pose, gun, s.speed, room.battle.foePose.x, room.battle.foePose.z, room.battle.foePose.y + 1.1, Math.sin(f.heading) * f.speed, Math.cos(f.heading) * f.speed, lay);
+        solve(d, room.pose, gun, s.speed, room.battle.foes[0].pose.x, room.battle.foes[0].pose.z, room.battle.foes[0].pose.y + 1.1, Math.sin(f.heading) * f.speed, Math.cos(f.heading) * f.speed, lay);
         wait -= DT;
         input.yaw = d.cannons[gun].side * Math.PI / 2 + lay.traverse; input.pitch = lay.lift;
         if (wait <= 0 && lay.range < 90 && Math.abs(lay.traverse) < GUN.traverse) { input.yaw += shake() * 0.16; input.pitch += shake() * 0.06; input.buttons = 4; wait = 1.6; }
@@ -39,8 +39,8 @@ export function raid(seed: number, owner: 'idle' | 'guns' = 'idle', level = 1, s
       r.step({ a: input });
       const far = Math.hypot(f.x - s.x, f.z - s.z);
       if (s.flood >= 1) { o.lostUs = true; break; }
-      if (room.state.foe === 2) { o.sunkHer = n / 60; break; }
-      if (!room.state.foe || (!n && far > 130)) continue;
+      if (room.state.foes[0].is === 2) { o.sunkHer = n / 60; break; }
+      if (!room.state.foes[0].is || (!n && far > 130)) continue;
       if (process.env.TRACE && n % 90 === 0) console.log((n / 60).toFixed(1), 'off', Math.round(Math.atan2(Math.sin(Math.atan2(f.x - s.x, f.z - s.z) - s.heading), Math.cos(Math.atan2(f.x - s.x, f.z - s.z) - s.heading)) * 57), 'far', far.toFixed(0), 'turn', s.turn.toFixed(2), 'gun', gun, 'does', room.state.mate, room.brains.minds[0].job?.name, 'pace', s.pace.toFixed(1), 'v', s.speed.toFixed(1), f.speed.toFixed(1), 'side', room.bo.war.side);
       n++; sum += far; square += far * far;
       if (d.cannons.some((_c: unknown, g: number) => { solve(d, room.pose, g, s.speed, f.x, f.z, 1.1, Math.sin(f.heading) * f.speed, Math.cos(f.heading) * f.speed, lay); return Math.abs(lay.traverse) < GUN.traverse && lay.range < 95; })) o.bears++;

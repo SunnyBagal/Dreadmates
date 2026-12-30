@@ -147,7 +147,7 @@ describe('skipping shot', () => {
     const { r, p } = atSea(EMBER);
     r.cheat('a', { foe: { far: 70, bearing: Math.PI / 2, heading: 0 }, holdFire: true });
     r.cheat('a', { station: STATION.CANNON });
-    const f = r.room.battle.foe; Object.assign(f, { speed: 0, sail: 0, anchor: 1 });
+    const f = r.room.battle.foes[0]; Object.assign(f, { speed: 0, sail: 0, anchor: 1 });
     const hit = (buttons: number, pitch: number) => { const was = f.flood; p.cool = 0; if (buttons) r.step({ a: idle({ buttons, yaw: Math.PI / 2, pitch }) }); r.step({ a: idle({ buttons: BTN.FIRE, yaw: Math.PI / 2, pitch }) }); r.run(2.2, { a: idle({ yaw: Math.PI / 2, pitch }) }); return f.flood - was; };
     // Aimed far too low: an ordinary ball is lost in the sea.
     expect(hit(0, -0.09)).toBeLessThan(0.01);

@@ -7,14 +7,14 @@ import { ShipSchema, VoyageState } from '../../server/src/schema.ts';
 const hands = { sail: true, anchor: true };
 function voyage(d: ShipDef, seed = 1) {
   const st = new VoyageState(), ours = freshShip(), pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 }, sea = new Sea(), bo = new Helmsman();
-  st.ship = new ShipSchema(); st.enemy = new ShipSchema(); st.t = seed * 40; st.storm = 0; st.foe = 0;
+  st.ship = new ShipSchema(); st.t = seed * 40; st.storm = 0;
   const b = new Battle(st, d, () => {}, () => {}, rng(seed));
   b.next = Infinity;
   let doing = 0, rocks = 0;
   const run = (seconds: number, each?: () => void) => {
     for (let i = 0; i < seconds * 60; i++) {
       st.t += DT; sea.set(st.t, 0);
-      doing = bo.step(d, ours, st.foe === FOE.SAILING ? b.foe : undefined, hands, st.t, DT);
+      doing = bo.step(d, ours, st.foes[0].is === FOE.SAILING ? b.foes[0] : undefined, hands, st.t, DT);
       if (ours.pace > 0.1) ours.sail = Math.min(1, ours.sail + HELM_SAIL.out * DT); else if (ours.pace < -0.1) ours.sail = Math.max(0, ours.sail - HELM_SAIL.in * DT);
       stepShip(d, ours, st.t, 0, DT); shipPose(d, ours, ours.turn, sea, pose); b.step(ours, pose, sea, DT); b.patchAll();
       for (const r of ROCKS) if (Math.hypot(ours.x - r.x, ours.z - r.z) < r.r + d.beam + 1.31) rocks++;
@@ -54,7 +54,7 @@ describe.each([CUTTER, BRIG])('the helmsman on the $name', (d) => {
       v.b.arrive(v.ours, 110, 0.8);
       v.run(25);
       expect(v.run(50, () => {
-        const f = v.b.foe, off = Math.abs(wrapAngle(Math.atan2(f.x - v.ours.x, f.z - v.ours.z) - v.ours.heading));
+        const f = v.b.foes[0], off = Math.abs(wrapAngle(Math.atan2(f.x - v.ours.x, f.z - v.ours.z) - v.ours.heading));
         all++;
         if (Math.abs(off - Math.PI / 2) < GUN.traverse && Math.hypot(f.x - v.ours.x, f.z - v.ours.z) < GUN.far) bears++;
       }).rocks).toBe(0);

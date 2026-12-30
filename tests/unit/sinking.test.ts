@@ -159,19 +159,19 @@ describe('where the next ship comes', () => {
     for (let i = 0; i < 600; i++) {
       const g = random() * 6.28, far = Math.sqrt(random()) * (WORLD_RADIUS - 5), from = { x: Math.sin(g) * far, z: Math.cos(g) * far };
       const foe = i % 2 ? { x: from.x + 40, z: from.z - 20 } : undefined, wait = i % 3 ? [] : [{ x: from.x + 12, z: from.z }];
-      const at = nextBerth(from, wait, foe, random), off = Math.hypot(at.x - from.x, at.z - from.z);
+      const at = nextBerth(from, wait, foe ? [foe] : [], random), off = Math.hypot(at.x - from.x, at.z - from.z);
       expect(off).toBeGreaterThanOrEqual(LOST.near); expect(off).toBeLessThanOrEqual(LOST.far);
       expect(Math.hypot(at.x, at.z)).toBeLessThan(WORLD_RADIUS - 20);
       for (const k of ROCKS) expect(Math.hypot(k.x - at.x, k.z - at.z)).toBeGreaterThan(k.r + 20);
       for (const k of ISLANDS) expect(Math.hypot(k.x - at.x, k.z - at.z)).toBeGreaterThan(k.r + HAVEN);
       if (foe) expect(Math.hypot(foe.x - at.x, foe.z - at.z)).toBeGreaterThan(120);
-      if (room(at.x, at.z, foe) < 0) tight++;
+      if (room(at.x, at.z, foe ? [foe] : []) < 0) tight++;
     }
     expect(tight).toBeLessThan(6);
   });
   it('even beside the black island and up against a pier', () => {
     for (const k of ISLANDS) for (let i = 0; i < 40; i++) {
-      const g = random() * 6.28, from = { x: k.x + Math.sin(g) * (k.r + 12), z: k.z + Math.cos(g) * (k.r + 12) }, at = nextBerth(from, [], undefined, random);
+      const g = random() * 6.28, from = { x: k.x + Math.sin(g) * (k.r + 12), z: k.z + Math.cos(g) * (k.r + 12) }, at = nextBerth(from, [], [], random);
       expect(room(at.x, at.z)).toBeGreaterThanOrEqual(0);
       expect(Math.hypot(at.x - LAIR.x, at.z - LAIR.z)).toBeGreaterThan(LAIR.r + 80);
     }
@@ -183,11 +183,11 @@ describe('the raider that sank her', () => {
     const { r } = wreck(1), st = r.room.state;
     r.cheat('a', { foe: { far: 45, bearing: 1.5, heading: 0 } });
     sink(r, { a: () => idle({ mz: 1 }) });
-    expect(st.foe).toBe(FOE.SAILING);
+    expect(st.foes[0].is).toBe(FOE.SAILING);
     r.sent.length = 0;
     let far = 0;
-    for (let i = 0; i < 100 * 60 && st.foe === FOE.SAILING; i++) { r.step(); far = Math.hypot(r.room.battle.foe.x - r.room.sim.x, r.room.battle.foe.z - r.room.sim.z); expect(far).toBeGreaterThan(90); }
-    expect(st.foe).toBe(FOE.NONE); expect(far).toBeGreaterThan(200);
+    for (let i = 0; i < 100 * 60 && st.foes[0].is === FOE.SAILING; i++) { r.step(); far = Math.hypot(r.room.battle.foes[0].x - r.room.sim.x, r.room.battle.foes[0].z - r.room.sim.z); expect(far).toBeGreaterThan(90); }
+    expect(st.foes[0].is).toBe(FOE.NONE); expect(far).toBeGreaterThan(200);
     expect(r.sent.filter((s) => s.type === 'fire' && s.m.ship === 1)).toHaveLength(0);
   });
 });

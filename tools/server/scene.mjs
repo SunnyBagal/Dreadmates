@@ -47,7 +47,7 @@ export class Stage {
 
 const wander = (i, t) => { const s = t + i * 7; return { mz: 1, mx: Math.sin(s * 0.9) > 0.6 ? 1 : 0, yaw: (s * 0.7) % 6.28, pitch: Math.sin(s) * 0.4, buttons: s % 3 < 0.1 ? BTN.JUMP : 0 }; };
 const steers = (t) => ({ mz: 1, mx: Math.floor(t / 9) % 3 - 1, yaw: Math.abs(Math.sin(t * 0.7)) });
-const shoots = (s, t) => { const o = s.room.battle.foe, w = s.room.sim; return { yaw: wrapAngle(Math.atan2(o.x - w.x, o.z - w.z) - w.heading + Math.sin(t) * 0.05 + 6.2831) + 0, pitch: pitchFor(Math.hypot(o.x - w.x, o.z - w.z)), buttons: BTN.FIRE }; };
+const shoots = (s, t) => { const o = s.room.battle.foes[0], w = s.room.sim; return { yaw: wrapAngle(Math.atan2(o.x - w.x, o.z - w.z) - w.heading + Math.sin(t) * 0.05 + 6.2831) + 0, pitch: pitchFor(Math.hypot(o.x - w.x, o.z - w.z)), buttons: BTN.FIRE }; };
 const swordsman = (s, i, t) => {
   const p = s.p(i), g = [...s.room.state.guards].filter((q) => q.act !== 6).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
   if (!g) return wander(i, t);
@@ -62,14 +62,14 @@ export const SCENES = {
   // One player.
   'alone, moored, still': { crew: 1, options: { ...day, foe: 0 } },
   'alone, sailing by day': { crew: 1, options: day, set: (s) => s.cheat(0, { at: [0, 0, 0], sail: 1, anchor: 0, speed: 8, station: STATION.HELM }), play: (s, i, t) => steers(t) },
-  'alone, raider unseen by night': { crew: 1, options: night, set: (s) => s.cheat(0, { at: [0, 0, 0], sail: 1, anchor: 0, speed: 9, holdFire: true, foe: { far: 330, bearing: 2.6 }, station: STATION.HELM }), play: (s, i, t) => ({ mz: 1 }), keep: (s) => { const f = s.room.battle.foe, o = s.room.sim; if (Math.hypot(f.x - o.x, f.z - o.z) < 240) s.cheat(0, { foe: { far: 330, bearing: 2.6 } }); } },
+  'alone, raider unseen by night': { crew: 1, options: night, set: (s) => s.cheat(0, { at: [0, 0, 0], sail: 1, anchor: 0, speed: 9, holdFire: true, foe: { far: 330, bearing: 2.6 }, station: STATION.HELM }), play: (s, i, t) => ({ mz: 1 }), keep: (s) => { const f = s.room.battle.foes[0], o = s.room.sim; if (Math.hypot(f.x - o.x, f.z - o.z) < 240) s.cheat(0, { foe: { far: 330, bearing: 2.6 } }); } },
   // Four.
   'four, sailing by day': { crew: 4, options: day, set: (s) => s.cheat(0, { at: [0, 0, 0], sail: 1, anchor: 0, speed: 8, station: STATION.HELM }), play: (s, i, t) => (i ? wander(i, t) : steers(t)) },
   'four, sea fight in a storm': {
     crew: 4, options: { ...day, storm: 1 },
     set: (s) => { s.cheat(0, { at: [0, 0, 0], sail: 1, anchor: 0, speed: 8, foe: { far: 40, bearing: 1.5, heading: 0 }, station: STATION.HELM }); s.cheat(1, { station: STATION.CANNON }); s.cheat(2, { station: STATION.CANNON + 1 }); spill(s, 12, { x: 30, z: 60 }); },
     play: (s, i, t) => (i === 0 ? steers(t) : i < 3 ? shoots(s, t) : { ...wander(i, t), buttons: BTN.MEND }),
-    keep: (s) => { s.cheat(0, { flood: Math.min(s.room.sim.flood, 0.3), station: STATION.HELM, ...(s.room.state.foe === 1 ? {} : { foe: { far: 45, bearing: 1.5, heading: 0 } }) }); s.cheat(1, { station: STATION.CANNON }); s.cheat(2, { station: STATION.CANNON + 1 }); },
+    keep: (s) => { s.cheat(0, { flood: Math.min(s.room.sim.flood, 0.3), station: STATION.HELM, ...(s.room.state.foes[0].is === 1 ? {} : { foe: { far: 45, bearing: 1.5, heading: 0 } }) }); s.cheat(1, { station: STATION.CANNON }); s.cheat(2, { station: STATION.CANNON + 1 }); },
   },
   // Everything the game has, all at once: two fight guardians, two fight the raider, and the sea is full of loot.
   'everything at once': {
@@ -82,7 +82,7 @@ export const SCENES = {
     play: (s, i, t) => (i === 0 ? steers(t) : i === 1 ? shoots(s, t) : swordsman(s, i, t)),
     keep: (s) => {
       const st = s.room.state;
-      s.cheat(0, { flood: Math.min(s.room.sim.flood, 0.3), station: STATION.HELM, ...(st.foe === 1 ? {} : { foe: { far: 45, bearing: 1.5, heading: 0 } }) }); s.cheat(1, { station: STATION.CANNON });
+      s.cheat(0, { flood: Math.min(s.room.sim.flood, 0.3), station: STATION.HELM, ...(st.foes[0].is === 1 ? {} : { foe: { far: 45, bearing: 1.5, heading: 0 } }) }); s.cheat(1, { station: STATION.CANNON });
       for (const i of [2, 3]) { st.hp[i] = 100; if (s.p(i).frame !== FRAME.LAND || Math.hypot(s.p(i).x - LAIR.x, s.p(i).z - LAIR.z) > LAIR.r) s.cheat(i, { land: [GUARD_POSTS[0].x + 4, GUARD_POSTS[0].z + i * 2] }); }
       if (!s.room.guards.alive) s.cheat(2, { guards: 'sleep' });
       if (!s.room.guards.awake) s.cheat(2, { guards: 'wake' });
@@ -93,7 +93,7 @@ export const SCENES = {
     crew: 1, wants: { hero: 0, team: [0, 1, 2, 3] }, options: { ...day, storm: 0.6, mates: 1 },
     set: (s) => s.cheat(0, { at: [0, 0, 0], sail: 1, anchor: 0, speed: 6, foe: { far: 60, bearing: 1.5, heading: 0 } }),
     play: (s, i, t) => wander(i, t),
-    keep: (s) => { const st = s.room.state; st.hp[0] = 100; s.room.sharks.calm = false; if (s.p(0).frame !== FRAME.WATER) s.cheat(0, { swim: true, over: 5 }); for (const q of st.sharks) if (!q.act) s.cheat(0, { shark: 14 }); s.cheat(0, { flood: Math.min(s.room.sim.flood, 0.3), breach: s.steps % 1200 ? 0 : 2, ...(st.foe === 1 ? {} : { foe: { far: 60, bearing: 1.5, heading: 0 } }) }); },
+    keep: (s) => { const st = s.room.state; st.hp[0] = 100; s.room.sharks.calm = false; if (s.p(0).frame !== FRAME.WATER) s.cheat(0, { swim: true, over: 5 }); for (const q of st.sharks) if (!q.act) s.cheat(0, { shark: 14 }); s.cheat(0, { flood: Math.min(s.room.sim.flood, 0.3), breach: s.steps % 1200 ? 0 : 2, ...(st.foes[0].is === 1 ? {} : { foe: { far: 60, bearing: 1.5, heading: 0 } }) }); },
   },
   // A full crew and Bo in a sea fight: one at the wheel, and three over on her deck, who fight there and use their abilities as often as they may.
   'four and Bo, boarding, with abilities': {
@@ -102,7 +102,7 @@ export const SCENES = {
     play: (s, i, t) => (i === 0 ? steers(t) : { ...wander(i, t), aimYaw: (t * 2 + i) % 6.28, item: 1, buttons: (Math.floor(t * 4 + i) % 3 ? 0 : BTN.FIRE) | (Math.floor(t * 2 + i) % 2 ? BTN.ABILITY : 0) }),
     keep: (s) => {
       const st = s.room.state;
-      if (st.foe !== 1) s.cheat(0, { foe: { far: 24, bearing: 1.5, heading: 0 } });
+      if (st.foes[0].is !== 1) s.cheat(0, { foe: { far: 24, bearing: 1.5, heading: 0 } });
       s.cheat(0, { flood: Math.min(s.room.sim.flood, 0.3), station: STATION.HELM });
       for (const i of [1, 2, 3]) { const p = s.p(i); st.hp[i] = 100; p.cool = 0; if (s.steps % 180 === 0 && p.frame !== FRAME.FOE) s.cheat(i, { aboard: [i - 2, i * 2 - 4] }); }
     },

@@ -12,7 +12,7 @@ export class Ear {
     void wire;
   }
   /** The raider, if we have been told where she is. */
-  get foe(): any { return this.state.enemy?.x === undefined ? undefined : this.state.enemy; }
+  get foe(): any { const s = this.state.foes[0]?.ship; return s?.x === undefined ? undefined : s; }
   /** Past the code and the clock reading. */
   private read(d: Uint8Array): void { const b = d.slice(d[0] & 224 ? 9 : 1); if (b.length) this.decoder.decode(b); }
   /** The whole state, as someone gets it on joining or coming back. */

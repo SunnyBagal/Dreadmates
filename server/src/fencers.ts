@@ -1,11 +1,12 @@
 import {
-  CUT, DT, EYE, FENCE, FRAME, ITEM, MET, RAIDER, RAIDER_POSTS, STATION, WARD, approach, meets, shipToWorld, stepPlayer, strokeOf, worldToShip, wrapAngle, HAND,
-  type PlayerState, type Pose, type Vec3,
+  CUT, DT, EYE, FENCE, FRAME, manSlot, ITEM, MET, RAIDER, RAIDER_POSTS, STATION, WARD, approach, meets, shipToWorld, stepPlayer, strokeOf, worldToShip, wrapAngle, HAND,
+  type PlayerState, type Vec3,
 } from '@dreadmates/shared';
 import type { Blow } from './blows.ts';
 import { Body } from './brain/body.ts';
 import { Ways } from './brain/way.ts';
-import { ManSchema, type PlayerSchema, type VoyageState } from './schema.ts';
+import { type Foe, manFoe } from './foe.ts';
+import type { ManSchema, PlayerSchema, VoyageState } from './schema.ts';
 
 const POSTS = RAIDER_POSTS(RAIDER);
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
@@ -23,7 +24,7 @@ interface Man {
   /** Which of our strokes he has already made up his mind about. */
   saw: number;
 }
-interface Outside { st: VoyageState; hit: (p: PlayerSchema, b: Blow) => void; feet: (p: PlayerSchema, out: Vec3) => Vec3; random: () => number; send: (type: string, m: unknown) => void }
+interface Outside { st: VoyageState; foe: Foe; hit: (p: PlayerSchema, b: Blow) => void; feet: (p: PlayerSchema, out: Vec3) => Vec3; random: () => number; send: (type: string, m: unknown) => void }
 
 /**
  * The raider's crew with steel in their hands. They leave their posts when one of us comes aboard, close in, and take turns: two at most
@@ -45,8 +46,7 @@ export class Fencers {
 
   constructor(o: Outside) {
     this.o = o;
-    o.st.fencers.clear();
-    for (const _ of POSTS) { const m = new ManSchema(); Object.assign(m, { loose: false, x: 0, y: 0, z: 0, yaw: 0, armed: false, blows: 0, cut: 0, guard: false }); o.st.fencers.push(m); }
+    manFoe(o.st.foes[o.foe.id], POSTS.length);
     this.muster();
   }
   muster(): void {
@@ -60,15 +60,15 @@ export class Fencers {
   }
 
   /** Once a step. `up` says who still stands, and `side` which way their posts lie. */
-  step(up: (i: number) => boolean, foe: Pose, side: number): void {
-    const { st } = this.o;
+  step(up: (i: number) => boolean, side: number): void {
+    const { st, foe } = this.o;
     this.ways.begin();
     this.aboard.length = 0;
     let near = false;
     for (const p of st.players.values()) {
       if (st.hp[p.slot] <= 0) continue;
-      if (p.frame === FRAME.FOE) { if (p.station === STATION.NONE || p.y > RAIDER.deck - 0.2) this.aboard.push(p); continue; }
-      const l = this.in(p, foe);
+      if (p.frame === foe.frame) { if (p.station === STATION.NONE || p.y > RAIDER.deck - 0.2) this.aboard.push(p); continue; }
+      const l = this.in(p);
       near ||= Math.abs(l.x) < RAIDER.beam + FENCE.near && l.z > RAIDER.stern - FENCE.near && l.z < RAIDER.bow + FENCE.near && l.y > -2.5 && l.y < 6;
     }
     this.boarded = this.aboard.length > 0; this.landed = this.aboard.some((p) => p.station !== STATION.ROPE);
@@ -78,12 +78,12 @@ export class Fencers {
       m.armed = this.boarded || near ? WARY : Math.max(0, m.armed - DT);
       m.rest = Math.max(0, m.rest - 1); m.firm = Math.max(0, m.firm - 1); m.reel = Math.max(0, m.reel - 1); m.guard = Math.max(0, m.guard - 1);
       if (m.armed) m.loose = true;
-      if (m.loose) this.live(m, i, foe, side);
+      if (m.loose) this.live(m, i, side);
       this.show(m, i);
     });
   }
   /** A player's feet, in her space. */
-  private in(p: PlayerSchema, foe: Pose): Vec3 { const w = this.o.feet(p, this.a); return worldToShip(foe, w.x, w.y, w.z, this.b); }
+  private in(p: PlayerSchema): Vec3 { const w = this.o.feet(p, this.a); return worldToShip(this.o.foe.pose, w.x, w.y, w.z, this.b); }
 
   private attack = new Set<Man>();
   /** Whom each goes for, and whose turn it is. The nearest go first, and whoever has begun is let finish. */
@@ -100,11 +100,11 @@ export class Fencers {
     for (const m of waiting) if (this.attack.size < FENCE.most) this.attack.add(m);
   }
 
-  private live(m: Man, i: number, foe: Pose, side: number): void {
+  private live(m: Man, i: number, side: number): void {
     const { p, body } = m, post = POSTS[i];
     body.begin(p as PlayerSchema, 0);
-    if (m.mark && m.armed) this.fight(m, m.mark, foe);
-    else if (m.armed) { m.act = 0; const q = this.nearest(foe); if (q) body.face(body.toward(q.x, q.z)); }
+    if (m.mark && m.armed) this.fight(m, m.mark);
+    else if (m.armed) { m.act = 0; const q = this.nearest(); if (q) body.face(body.toward(q.x, q.z)); }
     else {
       const x = post.crosses ? post.x * side : post.x;
       if (body.walk(RAIDER, this.ways, x, post.y, post.z, 0.12, 0.5, DT)) { p.x = approach(p.x, x, 0.02); p.z = approach(p.z, post.z, 0.02); p.vx = p.vz = 0; body.face(0); if (p.x === x && p.z === post.z) m.loose = false; }
@@ -114,22 +114,22 @@ export class Fencers {
   }
   private spot = vec();
   /** The nearest of us who is not aboard, in her space. */
-  private nearest(foe: Pose): Vec3 | undefined {
+  private nearest(): Vec3 | undefined {
     let best = 12, any = false;
     for (const p of this.o.st.players.values()) {
-      if (this.o.st.hp[p.slot] <= 0 || p.frame === FRAME.FOE) continue;
-      const l = this.in(p, foe), far = Math.max(0, Math.abs(l.x) - RAIDER.beam);
+      if (this.o.st.hp[p.slot] <= 0 || p.frame === this.o.foe.frame) continue;
+      const l = this.in(p), far = Math.max(0, Math.abs(l.x) - RAIDER.beam);
       if (far < best) { best = far; any = true; Object.assign(this.spot, l); }
     }
     return any ? this.spot : undefined;
   }
 
-  private fight(m: Man, q: PlayerSchema, foe: Pose): void {
+  private fight(m: Man, q: PlayerSchema): void {
     const { p, body } = m, { random } = this.o, dx = q.x - p.x, dz = q.z - p.z, far = Math.hypot(dx, dz) || 0.01, yaw = Math.atan2(dx, dz), level = Math.abs(q.y - p.y) < 1.1, hers = this.attack.has(m);
     // Nobody stands in another man's boots.
     for (const o of this.men) if (o !== m && o.mark) { const ox = p.x - o.p.x, oz = p.z - o.p.z, off = Math.hypot(ox, oz); if (off < 1.3) body.drift(ox || 0.1, oz, 0.45 * (1.3 - off)); }
     if (m.reel) { m.act = 0; if (m.reel > 40) body.drift(-dx, -dz, 0.3); return; }
-    if (m.act) return this.stroke(m, q, foe, far, yaw, level);
+    if (m.act) return this.stroke(m, q, far, yaw, level);
     body.face(yaw);
     // One of ours is on its way: sometimes he has his blade up in time.
     if (q.item === ITEM.SWORD && q.charge && q.blows !== m.saw && far < 3 && Math.abs(wrapAngle(q.yaw - yaw + Math.PI)) < 0.9) {
@@ -145,7 +145,7 @@ export class Fencers {
     if (!hers || m.rest) { if (random() < DT * 0.4) m.side = -m.side; body.drift(dz * m.side, -dx * m.side, 0.3); }
   }
   private begin(m: Man, cut: number): void { m.act = 1; m.cut = cut; m.struck = false; m.guard = 0; }
-  private stroke(m: Man, q: PlayerSchema, foe: Pose, far: number, yaw: number, level: boolean): void {
+  private stroke(m: Man, q: PlayerSchema, far: number, yaw: number, level: boolean): void {
     const { p, body } = m, { random } = this.o, k = strokeOf(m.cut, HAND.RAIDER), heavy = m.cut === CUT.CLEAVE;
     m.act++;
     // He follows you while he draws back. For the last part of it he has made up his mind, and you may step aside.
@@ -154,11 +154,11 @@ export class Fencers {
     if (!m.struck && m.act >= k.wind + k.sweep * 0.5) {
       m.struck = true;
       if (far < FENCE.reach && level && Math.abs(wrapAngle(yaw - p.yaw)) < FENCE.arc) {
-        const me = shipToWorld(foe, p.x, p.y, p.z, this.a), x = me.x, z = me.z, you = this.o.feet(q, this.b);
+        const me = shipToWorld(this.o.foe.pose, p.x, p.y, p.z, this.a), x = me.x, z = me.z, you = this.o.feet(q, this.b);
         this.o.hit(q, {
           by: k.damage, dx: x - you.x, dz: z - you.z, out: heavy ? 5 : 2.6, up: heavy ? 2 : 0, heavy,
           met: (how) => { if (how === MET.CLEAN) { m.reel = FENCE.reel; m.act = 0; } },
-          still: () => q.frame === FRAME.FOE && Math.hypot(q.x - p.x, q.z - p.z) < FENCE.reach + 0.5,
+          still: () => q.frame === this.o.foe.frame && Math.hypot(q.x - p.x, q.z - p.z) < FENCE.reach + 0.5,
         });
       }
     }
@@ -168,12 +168,12 @@ export class Fencers {
   }
 
   /** Our steel, or a ball, has found him. `x` and `z` point the way it was going, in the world. Gives how much of it went home. */
-  struck(i: number, x: number, z: number, foe: Pose, shot: boolean, damage: number): number {
-    const m = this.men[i], s = Math.sin(foe.heading), c = Math.cos(foe.heading), lx = c * x - s * z, lz = s * x + c * z;
+  struck(i: number, x: number, z: number, shot: boolean, damage: number): number {
+    const m = this.men[i], s = Math.sin(this.o.foe.heading), c = Math.cos(this.o.foe.heading), lx = c * x - s * z, lz = s * x + c * z;
     if (m.guard && !shot && meets({ guard: 99, yaw: m.p.yaw }, -lx, -lz) !== MET.NOT) {
       // Turned, and he comes straight back at you. A heavy cut beats his blade down.
       const heavy = damage >= strokeOf(CUT.CLEAVE, false).damage;
-      this.o.send('met', { t: this.o.st.t, slot: -1 - i, how: MET.TURNED, heavy });
+      this.o.send('met', { t: this.o.st.t, slot: manSlot(this.o.foe.id, i), how: MET.TURNED, heavy });
       m.guard = 0; m.rest = 0;
       if (heavy) m.reel = FENCE.flinch * 2;
       return heavy ? WARD.heavy : WARD.through;
@@ -186,12 +186,12 @@ export class Fencers {
     return shot || m.reel > FENCE.flinch * 2 ? 1 : FENCE.gives;
   }
   /** His eyes, in the world: for whoever aims at him. */
-  eyes(i: number, foe: Pose, out: Vec3): Vec3 { const { p } = this.men[i]; return shipToWorld(foe, p.x, p.y + EYE, p.z, out); }
+  eyes(i: number, out: Vec3): Vec3 { const { p } = this.men[i]; return shipToWorld(this.o.foe.pose, p.x, p.y + EYE, p.z, out); }
   /** Who is at his post, with his musket or his wheel. */
   posted(i: number): boolean { return !this.men[i].loose; }
 
   private show(m: Man, i: number): void {
-    const s = this.o.st.fencers[i], put = <K extends keyof ManSchema>(k: K, v: ManSchema[K]): void => { if (s[k] !== v) s[k] = v; };
+    const s = this.o.st.foes[this.o.foe.id].fencers[i], put = <K extends keyof ManSchema>(k: K, v: ManSchema[K]): void => { if (s[k] !== v) s[k] = v; };
     put('loose', m.loose); put('armed', m.armed > 0);
     if (!m.loose) return;
     put('x', m.p.x); put('y', m.p.y); put('z', m.p.z); put('yaw', m.p.yaw); put('guard', m.guard > 0);
