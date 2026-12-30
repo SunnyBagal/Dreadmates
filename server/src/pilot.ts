@@ -114,6 +114,8 @@ export class Helmsman {
   docked(d: ShipDef, s: Sim): Island | undefined { return s.anchor > 0.6 ? berthNear(d, s, 4) : undefined; }
   /** Slow enough beside her berth for the anchor to go down. */
   landing(d: ShipDef, s: Sim): boolean { return this.order === 'go' && s.speed < 0.9 && s.anchor < 1 && berthNear(d, s) === this.bound; }
+  /** In her berth, or being hauled the last of the way into it. */
+  arriving(d: ShipDef, s: Sim): boolean { return this.order === 'go' && s.speed < 0.9 && berthNear(d, s) === this.bound; }
   /** Has he somewhere to take her, for which the anchor must come up? */
   get bent(): boolean { return this.order === 'sail' || this.order === 'go'; }
 

@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { ACT, FRAME, HOARD_AT, HP, LAIR, ORDER, SHARK, STATION, berthOf, rng } from '@dreadmates/shared';
+import { TestRoom, idle } from './room.ts';
+
+const seeded = (seed: number, work: () => void): void => { const real = Math.random; Math.random = rng(seed); try { work(); } finally { Math.random = real; } };
+const at = (r: TestRoom, isle: Parameters<typeof berthOf>[0], more = {}): void => { const b = berthOf(isle, r.room.ship.beam); r.cheat('a', { at: [b.x, b.z, 0], anchor: 1, sail: 0, speed: 0, ...more }); };
+
+describe('mates in trouble', () => {
+  it('step out of a shark\'s way more often than not, and cut it', () => {
+    let bites = 0, rushes = 0;
+    for (let seed = 1; seed <= 8; seed++) seeded(seed, () => {
+      const r = new TestRoom({ seed, mates: 1 }), { state, sharks, brains } = r.room; r.join('a'); r.step();
+      const bo = state.players.get('bo');
+      // Far from any ship, treading water.
+      r.cheat('a', { at: [-500, 500, 0], anchor: 1, sail: 0, speed: 0 });
+      Object.assign(bo, { frame: FRAME.WATER, x: 500, y: -0.8, z: 500, station: STATION.NONE });
+      sharks.calm = true; sharks.come(bo, 30);
+      let was = -1, hp = HP.full;
+      for (let i = 0; i < 60 * 45; i++) {
+        // Nobody hauls him out meanwhile.
+        brains.minds[0].timer = 0; r.step(); const s = state.sharks[0];
+        if (s.act === SHARK.RUSH && was !== SHARK.RUSH) rushes++;
+        if (state.hp[4] < hp) bites++;
+        hp = state.hp[4]; was = s.act;
+      }
+    });
+    expect(rushes).toBeGreaterThan(6); expect(bites / rushes).toBeLessThan(0.5);
+  });
+
+  it('win the black island beside a friend who only stands there, and leave nobody behind', () => {
+    let quiet = 0;
+    for (const seed of [1, 2, 3, 4, 5]) seeded(seed, () => {
+      const r = new TestRoom({ seed, mates: 1 }), { state, brains } = r.room, a = r.join('a', { hero: 3, team: [1, 4] });
+      at(r, LAIR, { land: [HOARD_AT.x - 12, HOARD_AT.z] }); r.step(); brains.order(a, ORDER.FIGHT, -1);
+      for (let i = 0; i < 60 * 150 && !(state.guards.every((g: any) => g.act === ACT.DEAD)); i++) r.step();
+      if (r.sent.some((o) => o.type === 'news' && o.m.id === 'lair-quiet')) quiet++;
+      r.run(40);
+      for (const p of state.players.values()) if (p.bot) expect(p.frame).toBe(FRAME.SHIP);
+    });
+    expect(quiet).toBeGreaterThanOrEqual(3);
+  });
+
+  it('mind the body of a friend who has dropped off without spending or wandering', () => seeded(5, () => {
+    const r = new TestRoom({ seed: 5, mates: 1 }), { state, brains, crew } = r.room, a = r.join('a'); r.join('b'); r.step();
+    const b = r.player('b'); crew.drop('b'); brains.order(a, ORDER.LOOT, -1);
+    r.run(60, { a: idle() });
+    expect(b.bot).toBe(true); expect(b.frame).toBe(FRAME.SHIP); expect(state.hp[b.slot]).toBe(HP.full);
+    crew.back('b'); r.step();
+    expect(b.bot).toBe(false); expect(brains.minds.some((m: any) => m.p === b)).toBe(false);
+  }));
+});
+
+it('Bo goes the whole round when told to loot: digs, carries, sails, sells, and never stands stuck', () => seeded(40, () => {
+  const r = new TestRoom({ seed: 3, mates: 1 }), { state, brains } = r.room, a = r.join('a'); r.step(); brains.order(a, ORDER.LOOT, -1);
+  let i = 0; for (; i < 60 * 480 && state.gold < 200; i++) r.step();
+  expect(state.gold).toBeGreaterThan(200); expect(brains.minds[0].body.lost).toBeLessThan(4);
+}));

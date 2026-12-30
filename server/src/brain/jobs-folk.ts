@@ -6,6 +6,8 @@ import { JOB } from './kinds.ts';
 import { DONE, GOING, flat, vec, type Job, type Mind } from './mind.ts';
 import { go } from './travel.ts';
 
+/** How little health sends a mate running from a guardian. */
+const BEATEN = 34;
 const w = vec(), o = vec();
 /** Whom a mate should be with: whoever told him to follow, or somebody who has gone ashore from a ship lying still. */
 function leader(b: Brains, m: Mind): PlayerSchema | undefined {
@@ -47,7 +49,12 @@ const FOLLOW: Job = {
 /** Back to the ship, when there is nothing left to be ashore for. */
 const HOME: Job = {
   id: JOB.HOME, name: 'come aboard', shared: true, laden: true,
-  seek(b, m, offer) { if (!onShip(m.p.frame) && b.world.sim.flood < 1) offer(0, b.world.helm.bent || m.p.frame === FRAME.WATER ? 68 : 26); },
+  seek(b, m, offer) {
+    if (onShip(m.p.frame) || b.world.sim.flood >= 1) return;
+    // Beaten: away from them and back to her, whatever he was told.
+    if (m.p.frame === FRAME.LAND && b.world.st.hp[m.p.slot] < BEATEN && b.hunted(m.p)) return offer(0, 130);
+    offer(0, b.world.helm.bent || m.p.frame === FRAME.WATER ? 68 : b.foe && b.folk.some((p) => !p.bot && onShip(p.frame)) ? 60 : 26);
+  },
   act(b, m, dt) { if (onShip(m.p.frame)) return DONE; go(b, m, FRAME.SHIP, 0, 0, 0, 1, dt); return GOING; },
 };
 const HOLD: Job = {

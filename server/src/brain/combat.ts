@@ -1,6 +1,7 @@
 import { ACT, BLOWS, BTN, EYE, FRAME, GUARDS, HERO, ITEM, LAIR, ORDER, PISTOL, RAIDERS, RIFLE, SWORD, groundHeight, onShip } from '@dreadmates/shared';
 import type { Brains } from './brains.ts';
 import { DONE, FAIL, GOING, flat, vec, type Mind } from './mind.ts';
+import { JOB } from './kinds.ts';
 import { go, railBy } from './travel.ts';
 
 /** Raiders on foot are numbered after the guardians. */
@@ -27,13 +28,13 @@ export const combat = {
     best.id = -1; best.score = 0;
     const there = p.frame === FRAME.LAND && Math.hypot(p.x - LAIR.x, p.z - LAIR.z) < LAIR.r + 10;
     // From the ship he goes if he is told to, or if one of us over there has woken them.
-    if (there || (!b.foe && b.world.sim.anchor > 0.6 && Math.hypot(b.world.sim.x - LAIR.x, b.world.sim.z - LAIR.z) < LAIR.r + 60 && b.prowling())) {
+    if (there || (!b.foe && b.world.sim.anchor > 0.6 && Math.hypot(b.world.sim.x - LAIR.x, b.world.sim.z - LAIR.z) < LAIR.r + 60 && st.hp[p.slot] > 65 && b.prowling())) {
       let near = Infinity;
       for (let i = 0; i < st.guards.length; i++) {
         const g = st.guards[i], up = g.act >= ACT.WAKING && g.act !== ACT.SEARCHING && g.act !== ACT.HOMING;
         // He lets sleeping monsters lie, unless he is told to go for them.
         if (g.act === ACT.DEAD || (!up && !told)) continue;
-        const far = flat(g, b.at(p, w)) + (up ? 0 : 60 + (g.kind ? 30 : 0));
+        const far = flat(g, b.at(p, w)) - (m.at === i && m.job?.id === JOB.FIGHT ? 6 : 0) + (up ? 0 : 60 + (g.kind ? 30 : 0));
         if (there && up && !told && far > 38) continue;
         if (far < near) { near = far; best.id = i; best.score = up ? (there ? 72 : 56) : 30; }
       }

@@ -1,5 +1,5 @@
 import {
-  ACT, BO, BTN, FOOD, FRAME, HELM, ISLANDS, ITEM, LAIR, LOOT, ORDER, ROCKS, STATION, TRADER, TREASURE, clamp, groundHeight, inland, islandAt, isBucket, isClimbing, onDeck, onShip, shipToWorld, stationById, worldToShip, worldY, wrapAngle,
+  ACT, BO, BTN, FOOD, FRAME, HELM, ISLANDS, ITEM, LAIR, LOOT, ORDER, ROCKS, STATION, TRADER, TREASURE, clamp, groundHeight, inWreck, inland, islandAt, isBucket, isClimbing, onDeck, onShip, shipToWorld, stationById, worldToShip, worldY, wrapAngle,
   type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
 import { FOE, type Sim } from '../battle.ts';
@@ -127,6 +127,8 @@ export class Brains {
     return false;
   }
   private idleFor = 0;
+  /** Is a guardian awake and near enough to matter? */
+  hunted(p: PlayerSchema): boolean { return this.world.st.guards.some((g) => g.act >= ACT.WAKING && flat(g, p) < 40); }
   /** Is a person standing on the black island with anything there still to be fought? */
   prowling(): boolean {
     return this.world.st.guards.some((g) => g.act !== ACT.DEAD) && this.folk.some((p) => !p.bot && p.frame === FRAME.LAND && this.world.st.hp[p.slot] > 0 && Math.hypot(p.x - LAIR.x, p.z - LAIR.z) < LAIR.r);
@@ -140,11 +142,11 @@ export class Brains {
     this.folk.length = 0;
     for (const p of st.players.values()) if (!p.bot) this.folk.push(p);
     let n = 0;
-    for (const p of st.players.values()) if (p.bot) {
+    for (const [id, p] of st.players) if (p.bot) {
       this.folk.push(p);
       let m = this.mindOf(p.slot);
       if (!m) { m = new Mind(); this.minds.push(m); }
-      m.p = p; n++;
+      m.p = p; m.kept = p.slot !== BO && !id.startsWith('mate:'); n++;
     }
     if (this.minds.length > n) for (let i = this.minds.length - 1; i >= 0; i--) if (!this.folk.includes(this.minds[i].p) || !this.minds[i].p.bot || st.players.size === 0) this.minds.splice(i, 1);
     this.foe = st.foe === FOE.SAILING && !w.battle.haven ? w.battle.foe : undefined;
@@ -207,7 +209,7 @@ export class Brains {
       for (let i = 0; i < st.loot.length; i++) {
         const a = st.loot[i];
         if (!a.kind || a.by || a.frame !== FRAME.WATER || (this.lootGiven.get(i) ?? 0) > this.now) continue;
-        if (a.kind === LOOT.FRUIT && this.full) continue;
+        if ((a.kind === LOOT.FRUIT && this.full) || (a.deep && inWreck(a.x, a.z))) continue;
         if (a.deep ? !loot && a.kind !== LOOT.CHEST && a.kind !== LOOT.HOARD && told !== 'keep' : false) continue;
         const isle = islandAt(a.x, a.z);
         if (isle && inland(isle, a.x, a.z) > -14) continue;
@@ -250,6 +252,7 @@ export class Brains {
     const wanted = ORDERED[m.order];
     for (const job of JOBS) {
       if (!this.free && !job.old) continue;
+      if (m.kept && (!SAFE.includes(job.id) || (p.load && !job.laden && job.id !== JOB.IDLE))) continue;
       job.seek(this, m, (to, score) => {
         const mine = m.job === job && m.at === to;
         if (!job.shared && !mine && this.claimed(job, to, m)) return;
@@ -278,7 +281,7 @@ export class Brains {
       else if (reflex(this, m, dt)) { if (holds) body.press(BTN.USE); }
       // Hands off the last thing before the next.
       else if (holds && job?.station?.(m.at) !== p.station) body.press(BTN.USE);
-      else if (job && p.load && !job.laden && !isBucket(p.load) && this.putDown(m)) { /* setting it down */ }
+      else if (job && p.load && !job.laden && !m.kept && !isBucket(p.load) && this.putDown(m)) { /* setting it down */ }
       else if (job) {
         const how = job.act(this, m, dt);
         if (how === FAIL || body.hopeless) { m.sulk(job, m.at, this.now + SULK * (0.8 + this.random() * 0.5)); m.begin(undefined, -1); }
@@ -302,4 +305,6 @@ export class Brains {
   }
 }
 const NOTHING: readonly PlayerInput[] = [];
+/** What may be done with a friend's body while they are away. */
+const SAFE: readonly number[] = [JOB.MEND, JOB.BAIL, JOB.HANG, JOB.HOME, JOB.IDLE, JOB.GUN, JOB.REVIVE];
 const LOOTING: readonly number[] = ORDERED[ORDER.LOOT]!;

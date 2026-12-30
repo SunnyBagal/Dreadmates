@@ -1,4 +1,4 @@
-import { BAIL, BTN, FRAME, GUN, HELM, HERO, HP, LEAK, LOAD, ORDER, STATION, bucketFree, bucketHook, clamp, holeInReach, hullHalfWidth, isBucket, onShip, wrapAngle } from '@dreadmates/shared';
+import { BAIL, BO, BTN, FRAME, GUN, HELM, HERO, HP, LEAK, LOAD, ORDER, STATION, bucketFree, bucketHook, clamp, holeInReach, hullHalfWidth, isBucket, onShip, wrapAngle } from '@dreadmates/shared';
 import { solve, type Lay } from '../mate.ts';
 import type { Brains } from './brains.ts';
 import { JOB } from './kinds.ts';
@@ -6,7 +6,9 @@ import { DONE, FAIL, GOING, flat, type Job, type Mind } from './mind.ts';
 import { go, hang, take } from './travel.ts';
 
 /** A mate at a cannon: how far off he opens fire and goes to stand by, seconds between his shots, and how unsteady his hand is, in radians. Good, not perfect. */
-const GUNNER = { fire: 95, ready: 135, reload: 2.2, side: 0.16, up: 0.042 } as const;
+const GUNNER = { fire: 95, ready: 135, reload: 3, side: 0.19, up: 0.058 } as const;
+/** With the wheel to mind as well he is slower and wilder: a raid is a crew's work. Ember has the steadiest hand aboard. */
+const HURRIED = { reload: 1.6, aim: 1.4 } as const, EMBER = 0.7;
 const lay: Lay = { traverse: 0, lift: 0, range: 0 };
 const shake = (b: Brains): number => b.random() + b.random() + b.random() - 1.5;
 
@@ -26,6 +28,8 @@ const STEER: Job = {
     if (sim.flood >= 1 || b.spoken(STATION.HELM)) return;
     if (helm.frozen) return;
     const down = sim.anchor > 0.6, at = m.p.station === STATION.HELM;
+    // The wheel is Bo's, unless he is busy.
+    if (m.p.slot !== BO && b.minds.some((o) => o.p.slot === BO && !o.down && onShip(o.p.frame) && o.job?.id !== JOB.GUN && o.job?.id !== JOB.MEND && o.job?.id !== JOB.BAIL)) return;
     if (!onShip(m.p.frame)) { if (!down) offer(0, 30); return; }
     // Rocks do not wait.
     if (!down && sim.speed > 2 && !b.clearAhead(at ? 9 : 7)) return offer(0, 97);
@@ -54,7 +58,7 @@ const WEIGH: Job = {
     const { sim, helm } = b.world;
     if (sim.anchor < 0.02 || sim.flood >= 1 || !onShip(m.p.frame) || b.spoken(STATION.CAPSTAN)) return;
     if (!helm.bent && !helm.errand && !helm.fights(sim, b.foe)) return;
-    if (helm.landing(b.world.def, sim)) return;
+    if (helm.arriving(b.world.def, sim)) return;
     // Nobody is left behind: she waits for any mate still on his way back.
     if (helm.told === 'go' && b.minds.some((o) => o !== m && !onShip(o.p.frame) && flat(o.p, sim) < 90)) return;
     offer(0, helm.errand?.doing === HELM.FETCHING ? 76 : 62);
@@ -69,7 +73,7 @@ const WEIGH: Job = {
 };
 const MOOR: Job = {
   id: JOB.MOOR, name: 'drop anchor', old: true, station: () => STATION.CAPSTAN,
-  seek(b, m, offer) { if (onShip(m.p.frame) && b.world.helm.landing(b.world.def, b.world.sim) && !b.spoken(STATION.CAPSTAN)) offer(0, 70); },
+  seek(b, m, offer) { if (onShip(m.p.frame) && b.world.helm.landing(b.world.def, b.world.sim) && !b.spoken(STATION.CAPSTAN)) offer(0, 115); },
   act(b, m, dt) {
     if (b.world.sim.anchor >= 1) return DONE;
     if (!take(b, m, STATION.CAPSTAN, dt)) return GOING;
@@ -106,15 +110,16 @@ const CANNON: Job = {
     const g = m.at, { def, sim, battle } = b.world, c = def.cannons[g], f = b.foe;
     if (!take(b, m, STATION.CANNON + g, dt)) return b.spoken(STATION.CANNON + g) ? FAIL : GOING;
     if (!f) { m.body.face(c.side * Math.PI / 2 + Math.sin(b.now * 0.3 + g) * 0.3, GUN.rest); return m.order === ORDER.GUNS ? GOING : DONE; }
-    if (m.step === 0) { m.step = 1; m.wait = Math.max(m.wait, 0.5); m.shakeX = shake(b) * GUNNER.side; m.shakeY = shake(b) * GUNNER.up; }
+    const alone = !helmsman(b, m), wild = (alone ? HURRIED.aim : 1) * (m.p.hero === HERO.EMBER ? EMBER : 1);
+    if (m.step === 0) { m.step = 1; m.wait = Math.max(m.wait, 0.5); m.shakeX = shake(b) * GUNNER.side * wild; m.shakeY = shake(b) * GUNNER.up * wild; }
     const l = sight(b, g), bears = Math.abs(l.traverse) < GUN.traverse && l.range < GUNNER.fire;
     m.body.face(c.side * Math.PI / 2 + clamp(l.traverse + m.shakeX, -GUN.traverse, GUN.traverse), clamp(l.lift + m.shakeY, GUN.low, GUN.high));
     const settled = Math.abs(m.p.ctl - clamp(l.traverse + m.shakeX, -GUN.traverse, GUN.traverse)) < 0.05 && Math.abs(m.p.ctl2 - (l.lift + m.shakeY)) < 0.03;
     if (bears && settled && m.wait <= 0 && sim.flood < 1 && battle.ready(g)) {
       m.body.press(BTN.FIRE);
-      m.wait = GUNNER.reload * (0.85 + b.random() * 0.3);
+      m.wait = GUNNER.reload * (alone ? HURRIED.reload : 1) * (0.85 + b.random() * 0.3);
       // A new small error for each shot, taken up while he loads.
-      m.shakeX = shake(b) * GUNNER.side; m.shakeY = shake(b) * GUNNER.up;
+      m.shakeX = shake(b) * GUNNER.side * wild; m.shakeY = shake(b) * GUNNER.up * wild;
     }
     return GOING;
   },
@@ -189,7 +194,7 @@ const BAILER: Job = {
 /** Water all gone: the bucket goes home. */
 const HANG: Job = {
   id: JOB.HANG, name: 'hang the bucket', shared: true,
-  seek(_b, m, offer) { if (isBucket(m.p.load)) offer(0, 30); },
+  seek(b, m, offer) { if (isBucket(m.p.load)) offer(0, !b.foe && b.world.sim.flood < 0.06 && b.world.sim.anchor < 0.6 ? 60 : 30); },
   act(b, m, dt) { return hang(b, m, dt) ? GOING : DONE; },
 };
 

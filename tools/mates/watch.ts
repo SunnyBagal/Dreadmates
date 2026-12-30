@@ -1,10 +1,10 @@
-// What the mates do, second by second: `node tools/mates/watch.ts [scene] [seed] [seconds] [every]`. The owner does nothing.
+// What the mates do, second by second: `[TEAM=1,2] node tools/mates/watch.ts [scene] [seed] [seconds] [every]`. The owner does nothing.
 // Scenes: raid, overboard, holed, adrift (overboard in a storm), dig, lair, trip. `every` also prints where they are, every so many seconds.
 import { FRAME, HOARD_AT, ORDER, TREASURE, berthOf, digSite, rng, LAIR } from '@dreadmates/shared';
 import { TestRoom } from '../../tests/unit/room.ts';
 const scene = process.argv[2] ?? 'raid', seed = Number(process.argv[3] ?? 1), limit = Number(process.argv[4] ?? 60), every = Number(process.argv[5] ?? 0);
 Math.random = rng(seed * 13 + 1);
-const r = new TestRoom({ seed, mates: 1, storm: scene === 'adrift' ? 1 : 0 }), room = r.room, d = room.ship, a = r.join('a');
+const r = new TestRoom({ seed, mates: 1, storm: scene === 'adrift' ? 1 : 0 }), room = r.room, d = room.ship, a = r.join('a', { hero: 3, team: (process.env.TEAM ?? '').split(',').filter(Boolean).map(Number) });
 const sail = { at: [0, 0, seed], anchor: 0, sail: 1, speed: 6 }, tell = (o: number) => { r.step(); room.brains.order(a, o, -1); };
 if (scene === 'raid') r.cheat('a', { ...sail, foe: { far: 190, bearing: (seed % 5 - 2) * 0.7, heading: Math.PI } });
 if (scene === 'overboard' || scene === 'adrift') { r.cheat('a', sail); r.cheat('a', { swim: 1 }); }
