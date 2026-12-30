@@ -67,10 +67,10 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
   },
   [HERO.SAFFRON]: {
     q: { name: 'The Pot', wait: s(32), charges: 1, lasts: 12,
-      line: 'Stand round her pot to heal, and blade, pistol and cannon burn. Press again to kick it over under their feet.',
+      line: 'Stand round her pot: it sets blade, pistol and cannon alight and mends you a little. Press again to kick it over under their feet.',
       cost: 'It stays where it stands, and its smoke shows where we are.', answer: 'A hit or a kick tips it over.' },
     ult: { name: "Devil's Supper", shout: 'Eat up!', warn: 1.2, lasts: 9,
-      line: 'Everyone near her takes a bite and breathes fire for 9 seconds.',
+      line: 'Everyone near her takes a bite and breathes fire for 9 seconds. A man in the flames can neither aim nor strike.',
       cost: 'It burns 15 health going down, but never fells anyone.', answer: 'Sheer off, throw water, or jump into the sea.' },
   },
   [HERO.JUNO]: {
