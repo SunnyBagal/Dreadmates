@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import {
-  GUN, LOOT, MAX_CREW, MORTAR, RAIDER, STATION, ballAt, barrel, clamp, groundHeight, hullHalfWidth, launch, layOf, muzzle, reloadOf, sailEfficiency, shipPose, shipToWorld, smoothstep, sweepShip, traverseOf, windDirection, wrapAngle,
+  GUN, LOOT, MAX_CREW, MORTAR, RAIDER, STATION, ballAt, barrel, clamp, groundHeight, holdRange, hullHalfWidth, launch, layOf, muzzle, reloadOf, sailEfficiency, shipPose, shipToWorld, smoothstep, sweepShip, traverseOf, windDirection, wrapAngle,
   type PlayerInput, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
 import type { Controls } from './controls.ts';
 import type { Net } from './net.ts';
-import { BattleFx, Ladder } from './scene/battle.ts';
+import { BattleFx } from './scene/battle.ts';
 import { explode } from './scene/blast.ts';
 import { CrewMesh, type CrewView } from './scene/crew.ts';
 import type { Env } from './scene/env.ts';
@@ -15,8 +15,10 @@ import { RaiderCrew } from './scene/raiders.ts';
 import { ShipMesh, type ShipPose } from './scene/shipmesh.ts';
 import type { Spray } from './scene/spray.ts';
 import type { Wake } from './scene/wake.ts';
-import { islandName } from './goal.ts';
+import { glimpse, islandName } from './goal.ts';
 import { dugUp } from './goods.ts';
+import { type Course } from './gunner.ts';
+import { Sight } from './sight.ts';
 import { C, S } from './timeline.ts';
 
 interface Hit { id: number; t: number; k: 'ship' | 'rock' | 'sea' | 'flesh'; ship: number; x: number; y: number; z: number }
@@ -32,7 +34,7 @@ const POINTS = ['ahead', 'off the left bow', 'to the left', 'off the left quarte
 /** Everything you see and hear of a sea fight. The server decides it; this plays it back on the shared clock. */
 export class Fight {
   readonly fx: BattleFx;
-  readonly ladder = new Ladder();
+  readonly sight = new Sight();
   readonly ship: ShipMesh;
   readonly hold: HoldDamage;
   readonly crew: CrewMesh[];
@@ -53,7 +55,12 @@ export class Fight {
   private shown: number[];
   /** Seconds for which our own throw of the bucket has already been seen. */
   private sloshed = 0;
-  private lie = { traverse: 0, lift: 0 };
+  private lie = { traverse: 0, lift: 0 }; private laid = { lift: 0, due: 0 }; private spare: Shot = { id: 0, ship: 0, gun: 0, t: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
+  private course: Course = { x: 0, z: 0, heading: 0, speed: 0, flood: 0, turn: 0 };
+  /** The last shot of our own: when we clicked, by the shared clock. */
+  private clickedAt = 0;
+  /** Balls of ours still in the air, and one asked for while the gun loads. */
+  private mine = new Set<number>(); private wanted = false;
   private rig: ShipPose = { wheel: 0, sail: 1, trim: 0, anchor: 0, fill: 0.8, heading: 0, wind: 0 };
   private view: CrewView = { frame: 0, speed: 0, forward: 0, station: 0, grounded: true, ctl: 0, pitch: 0, time: 0, y: 0, busy: 0, load: 0 };
   private q = new THREE.Quaternion(); private e = new THREE.Euler(0, 0, 0, 'YXZ'); private one = new THREE.Vector3(1, 1, 1); private at = new THREE.Vector3();
@@ -111,8 +118,8 @@ export class Fight {
 
   /** Seconds since the raider last fired and gave herself away. */
   flashed = 99;
-  update(net: Net, controls: Controls, sea: Sea, ours: Pose, shipMesh: ShipMesh, tilt: THREE.Quaternion, camera: THREE.Vector3, playing: boolean, dt: number): void {
-    const T = net.timeline.now, t = T[S.t], me = net.self, gun = me.station - STATION.CANNON, manned = this.def.cannons[gun] !== undefined;
+  update(net: Net, controls: Controls, sea: Sea, ours: Pose, shipMesh: ShipMesh, tilt: THREE.Quaternion, lens: THREE.PerspectiveCamera, playing: boolean, dt: number): void {
+    const camera = lens.position, T = net.timeline.now, t = T[S.t], me = net.self, gun = me.station - STATION.CANNON, manned = this.def.cannons[gun] !== undefined;
     this.newsFor -= dt; if (this.newsFor <= 0) this.news = '';
     this.shake *= Math.exp(-dt * 5);
     this.sloshed = Math.max(0, this.sloshed - dt);
@@ -127,31 +134,47 @@ export class Fight {
       const c = this.def.cannons[i];
       let to = 0, up: number = GUN.rest, k = 1 - Math.exp(-dt * 3);
       // Our own barrel lies just where we look.
-      if (i === gun) { this.point(ours, c, traverseOf(c, controls.yaw), layOf(c, controls.pitch)); to = this.lie.traverse; up = this.lie.lift; k = 1; }
-      else if (T[S.bstation] === STATION.CANNON + i) { this.point(ours, c, T[S.bctl], T[S.bctl2]); to = this.lie.traverse; up = this.lie.lift; k = 1 - Math.exp(-dt * 24); }
+      if (i === gun) { this.point(ours, i, traverseOf(c, controls.yaw), layOf(c, controls.pitch), sea); to = this.lie.traverse; up = this.lie.lift; k = 1; }
+      else if (T[S.bstation] === STATION.CANNON + i) { this.point(ours, i, T[S.bctl], T[S.bctl2], sea); to = this.lie.traverse; up = this.lie.lift; k = 1 - Math.exp(-dt * 24); }
       else for (let p = 0; p < MAX_CREW; p++) {
         const o = S.crew + p * C.size;
-        if (p !== net.slot && T[o + C.on] && T[o + C.station] === STATION.CANNON + i) { this.point(ours, c, T[o + C.ctl], T[o + C.ctl2]); to = this.lie.traverse; up = this.lie.lift; k = 1 - Math.exp(-dt * 24); }
+        if (p !== net.slot && T[o + C.on] && T[o + C.station] === STATION.CANNON + i) { this.point(ours, i, T[o + C.ctl], T[o + C.ctl2], sea); to = this.lie.traverse; up = this.lie.lift; k = 1 - Math.exp(-dt * 24); }
       }
       g.traverse += (to - g.traverse) * k; g.lift += (up - g.lift) * k; g.kick = kick(this.since[0][i], reloadOf(c));
     });
 
-    // Your own gun answers at once. The ball follows when the server's shot arrives.
-    if (manned && playing && (controls.firing || controls.clicked) && this.loading[gun] <= 0 && T[S.flood] < 1) {
-      this.loading[gun] = reloadOf(this.def.cannons[gun]);
-      this.shown[gun]++;
-      this.blaze(0, this.def, ours, T[S.speed], gun, shipMesh.guns[gun], camera);
-      this.shake = Math.max(this.shake, 0.5);
+    const aiming = manned && playing && T[S.flood] < 1 ? this.def.cannons[gun] : undefined, ring = aiming?.kind === 'mortar', cannon = !!aiming && !ring;
+    if (cannon) {
+      const f = this.course, seen = T[S.foe] === 1 && glimpse(Math.hypot(T[S.fx] - camera.x, T[S.fz] - camera.z), this.see, this.flashed) > 0;
+      f.x = T[S.fx]; f.z = T[S.fz]; f.heading = T[S.fheading]; f.speed = T[S.fspeed]; f.flood = T[S.fflood]; f.turn = this.turn;
+      this.sight.solve(this.def, gun, ours, T[S.speed], traverseOf(aiming, controls.yaw), layOf(aiming, controls.pitch), sea, seen ? f : undefined);
+    } else if (ring) launch(this.def, ours, gun, traverseOf(aiming, controls.yaw), layOf(aiming, controls.pitch), 0, this.aim);
+
+    // Your own gun answers at once, ball and all. A click while it loads is kept, and it goes off the moment it can.
+    if (!aiming) { this.wanted = false; if (!manned) controls.pulled = 0; }
+    else {
+      if (controls.clicked) this.wanted = true;
+      if (this.wanted) controls.pulled = performance.now() + 300;
+      if ((controls.firing || this.wanted) && this.loading[gun] <= 0) {
+        this.wanted = false;
+        controls.pulled = performance.now() + 300;
+        this.loading[gun] = reloadOf(aiming);
+        this.shown[gun]++;
+        this.blaze(0, this.def, ours, T[S.speed], gun, shipMesh.guns[gun], camera);
+        this.shake = Math.max(this.shake, 0.5);
+        this.clickedAt = t;
+        if (cannon) {
+          const a = this.sight.aim, way = T[S.speed];
+          this.fx.shootNow({ ...a, gun, t, vx: a.vx + Math.sin(ours.heading) * way, vz: a.vz + Math.cos(ours.heading) * way }, this.sight.lag, this.sight.range / GUN.speed);
+        }
+      }
     }
 
-    while (this.queue.length && this.queue[0].m.t <= t) this.play(this.queue.shift()!, net, ours, sea, camera, shipMesh);
+    while (this.queue.length && (this.queue[0].m.t <= t || this.queue[0].type === 'fire' && this.shown[this.queue[0].m.gun] > 0 && this.queue[0].m.ship === 0)) this.play(this.queue.shift()!, net, ours, sea, camera, shipMesh);
 
-    const aiming = manned && playing && T[S.flood] < 1 ? this.def.cannons[gun] : undefined, ring = aiming?.kind === 'mortar';
-    // The marks are for the ball as seen from our own deck, so the ship's way is left out.
-    if (aiming) launch(this.def, ours, gun, traverseOf(aiming, controls.yaw), layOf(aiming, controls.pitch), 0, this.aim);
     if (ring || this.ringed) this.fx.arc(this.aim, ring ? this.landing(sea, T[S.foe] > 0) : -1, camera);
     this.ringed = ring;
-    this.ladder.update(this.aim, !!aiming && !ring, dt);
+    this.gunCamera = lens; this.gunReady = cannon ? 1 - this.loading[gun] / reloadOf(aiming!) : 1; this.gunOn = cannon;
 
     const holes = net.holes;
     let open = 0;
@@ -166,13 +189,22 @@ export class Fight {
     }
     this.hold.update(holes, T[S.flood], tilt, t, dt);
     if (T[S.flood] >= 1) this.founder(ours, this.def, sea, dt);
-    this.fx.update(t, dt);
+    this.fx.update(t, dt, camera);
   }
+  private gunCamera: THREE.PerspectiveCamera | undefined; private gunReady = 1; private gunOn = false;
+  /** Draw the gunner's marks, once the camera is where it will be for this frame. */
+  mark(dt: number): void { if (this.gunCamera) this.sight.draw(this.gunOn, this.gunReady, this.gunCamera, dt); }
+  /** How far we can see in this haze. */
+  see = 1000;
 
   private ringed = true;
   /** How a gun aimed this way lies in the ship as we draw her. A mortar has no barrel to tip toward the sea: it only shows its range. */
-  private point(ours: Pose, c: ShipDef['cannons'][number], traverse: number, lay: number): void {
-    if (c.kind === 'mortar') { this.lie.traverse = traverse * 0.55; this.lie.lift = 0.04 + 0.24 * (lay / MORTAR.far); } else barrel(ours, c, traverse, lay, this.lie);
+  private point(ours: Pose, gun: number, traverse: number, lay: number, sea: Sea): void {
+    const c = this.def.cannons[gun];
+    if (c.kind === 'mortar') { this.lie.traverse = traverse * 0.55; this.lie.lift = 0.04 + 0.24 * (lay / MORTAR.far); } else {
+      holdRange(this.def, ours, gun, traverse, lay, 0, sea.t, sea.storm, this.spare, this.laid);
+      barrel(ours, c, traverse, this.laid.lift, this.lie);
+    }
   }
 
   private enemy(T: Float64Array, t: number, sea: Sea, ours: Pose, dt: number): void {
@@ -260,15 +292,22 @@ export class Fight {
     }
     if (type === 'fire') {
       const s = m as Shot;
-      this.fx.shoot(s);
       if (s.ship) this.flashed = 0;
-      if (s.ship === 0 && this.shown[s.gun] > 0) { this.shown[s.gun] = 0; return; }
+      if (s.ship === 0 && this.shown[s.gun] > 0) {
+        this.shown[s.gun] = 0;
+        this.mine.add(s.id);
+        const late = s.t - this.clickedAt;
+        if (late > 0 && late < 0.8) this.sight.lag += (late - this.sight.lag) * 0.35;
+        if (!this.fx.confirm(s)) this.fx.shoot(s);
+        return;
+      }
+      this.fx.shoot(s);
       const d = s.ship ? RAIDER : this.def, p = s.ship ? this.pose : ours, g = (s.ship ? this.ship : mesh).guns[s.gun];
       if (s.ship === 0) this.loading[s.gun] = reloadOf(this.def.cannons[s.gun]);
       this.blaze(s.ship, d, p, T[s.ship ? S.fspeed : S.speed], s.gun, g, camera);
       return;
     }
-    const h = m as Hit;
+    const h = m as Hit, own = this.mine.delete(h.id);
     this.fx.stop(h.id, 0);
     const p = this.a;
     // It struck a keg, or someone: that has its own news to tell.
@@ -276,12 +315,18 @@ export class Fight {
     if (h.k === 'ship') {
       const pose = h.ship ? this.pose : ours, s = h.x < 0 ? -1 : 1;
       shipToWorld(pose, h.x + s * 0.1, h.y, h.z, p);
-      this.fx.splinters(p, Math.cos(pose.heading) * s, -Math.sin(pose.heading) * s, 16);
+      this.fx.splinters(p, Math.cos(pose.heading) * s, -Math.sin(pose.heading) * s, h.ship ? 26 : 16);
+      if (h.ship) {
+        // Fire in her side, so a hit is plain from as far as a gun carries.
+        const k = 1 + Math.hypot(p.x - camera.x, p.z - camera.z) * 0.012;
+        for (let i = 0; i < 4; i++) this.fx.puffAt(p.x + Math.random() - 0.5, p.y + Math.random() * 0.8, p.z + Math.random() - 0.5, Math.cos(pose.heading) * s * 3, 1.5 + i, -Math.sin(pose.heading) * s * 3, 0.5 * k, 0.4 + i * 0.14, 1, 1);
+      }
+      if (own) { this.sight.struck(); this.audio.struck(); this.shake = Math.max(this.shake, 0.22); }
     } else { p.x = h.x; p.y = h.y; p.z = h.z; }
     const far = Math.hypot(p.x - camera.x, p.y - camera.y, p.z - camera.z);
     if (h.k === 'sea') {
       p.y = sea.height(p.x, p.z);
-      this.spray.splash(p.x, p.y, p.z, 8.5, 60);
+      this.plume(p, far);
       this.wake.puck(p.x, p.z, 0, 0, 1.6, 1, 2.4);
       this.audio.splash(far);
     } else {
@@ -289,6 +334,13 @@ export class Fight {
       this.audio.crash(far);
       if (h.ship === 0) this.shake = Math.max(this.shake, clamp(1.3 - far / 14, 0.35, 1));
     }
+  }
+
+  /** The water a ball throws up: a white column, taller the further off it is, because it is what you correct your aim by. */
+  private plume(p: Vec3, far: number): void {
+    this.spray.splash(p.x, p.y, p.z, 8.5, 60);
+    const k = clamp(0.8 + far * 0.011, 1, 2.4);
+    for (let i = 0; i < 6; i++) this.fx.puffAt(p.x + (Math.random() - 0.5) * 0.6, p.y + i * 0.35 * k, p.z + (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.8, (4 + i * 2.3) * k, (Math.random() - 0.5) * 0.8, 0.42 * k, 0.9 + i * 0.1, 0, 0.95);
   }
 
   /** Seconds until a ball fired now would land. */

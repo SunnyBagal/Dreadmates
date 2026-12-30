@@ -13,6 +13,8 @@ export class Controls {
   firing = false;
   /** Pressed since it was last looked at. */
   clicked = false;
+  /** The trigger counts as held until then, in page time: a cannon asked for while it loads goes off the moment it can, whatever the network does. */
+  pulled = 0;
   /** What we want in hand, one of ITEM. */
   item: number = ITEM.HANDS;
   /** R has a hole to mend here, so it does not also reload. */
@@ -74,7 +76,7 @@ export class Controls {
   tapped(code: string): boolean { return this.active && this.fresh.has(code); }
   /** The frame has seen every press. */
   seen(): void { this.clicked = false; this.fresh.clear(); }
-  release(): void { this.down.clear(); this.taps = 0; this.firing = false; }
+  release(): void { this.down.clear(); this.taps = 0; this.firing = false; this.pulled = 0; }
   private axis(neg: string, pos: string, neg2: string, pos2: string): number {
     const d = this.down;
     return (d.has(pos) || d.has(pos2) ? 1 : 0) - (d.has(neg) || d.has(neg2) ? 1 : 0);
@@ -86,7 +88,7 @@ export class Controls {
     const full = Math.PI * 2;
     i.yaw = ((this.yaw % full) + full) % full;
     i.pitch = this.pitch;
-    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND | (this.mending ? 0 : BTN.LOAD) : 0) | (this.down.has('KeyE') ? BTN.EAT : 0) | (this.firing ? BTN.FIRE : 0) | this.taps : 0;
+    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND | (this.mending ? 0 : BTN.LOAD) : 0) | (this.down.has('KeyE') ? BTN.EAT : 0) | (this.firing || performance.now() < this.pulled ? BTN.FIRE : 0) | this.taps : 0;
     this.taps = 0;
     i.item = this.item; i.aimYaw = this.aimYaw; i.aimPitch = this.aimPitch; i.seen = this.saw;
   };

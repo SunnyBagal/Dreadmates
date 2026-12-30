@@ -88,7 +88,7 @@ function launch(d: ShipDef, slot: number): void {
   ourLamps = lanternsOf(d); foeLamps = lanternsOf(RAIDER);
   ship.group.add(fight.hold.group, bo.group);
   bucket = new BucketView(d);
-  scene.add(bucket.group, ocean.mesh, ship.group, fight.ship.group, fight.fx.group, fight.ladder.mesh);
+  scene.add(bucket.group, ocean.mesh, ship.group, fight.ship.group, fight.fx.group, fight.sight.view.mesh);
   weapons = new Weapons(camera, slot, d, pose, crew, fight, spray, wake, audio);
   scene.add(weapons.view.streaks);
 }
@@ -166,7 +166,8 @@ function frame(now: number): void {
   ship.group.visible = T[S.flood] < 1.97;
 
   drawCrew(t, dt);
-  fight.update(net, controls, sea, pose, ship, qShip, camera.position, mode === 'playing', dt);
+  fight.see = env.sight;
+  fight.update(net, controls, sea, pose, ship, qShip, camera, mode === 'playing', dt);
   drawBo(t, dt);
   guards.update(t, camera.position, env.sight, fight, audio, dt);
   drawVoyage(t, dt);
@@ -174,6 +175,7 @@ function frame(now: number): void {
   drawRig(t, storm, dt);
   if (orderAt && now - orderAt > 450) order(true);
   placeCamera(dt);
+  fight.mark(dt);
   weapons.busy = busyFor > 0;
   weapons.update(net, controls, sea, camera, memory[net.slot].feet, first && !fixedCamera && mode !== 'title', dt);
   weapons.aim(controls, net, camera, memory[net.slot].feet);
@@ -398,7 +400,7 @@ function indoors(e: Vec3, back: Vec3, dt: number): void {
 /** The view from behind a gun, with everything that would hang in the way cleared. */
 function aimView(c: ShipDef['cannons'][number] | undefined, gun: number, dt: number): void {
   gunView.update(c, def, pose, controls, camera, fight.shake * sway * 0.03, dt);
-  $('dot').hidden = gunView.ring;
+  $('dot').hidden = gunView.settled > 0.5;
   ship.furlFor(gunView.settled > 0.25);
   // A mortar is out of the picture, below. A cannon is right in front of you, so it fades.
   ship.fade(c && c.kind !== 'mortar' ? gun : -1, dt);
