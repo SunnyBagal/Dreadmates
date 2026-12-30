@@ -7,6 +7,7 @@ import { FOR_SALE,
 import { GunView } from './aim.ts';
 import { RAIDER_SIZE } from './goal.ts';
 import { Abilities } from './able.ts';
+import { heroKeys } from './manual.ts';
 import { Audio, type Group } from './audio.ts';
 import { Chooser, lastChoice } from './choose.ts';
 import { Controls } from './controls.ts';
@@ -626,6 +627,7 @@ let pausedAt = -1e9;
 let lent = false, lentAt = 0, moved = 0;
 /** Where sponsors would stand is drawn only when asked for. */
 pause.classList.toggle('sponsors', params.get('ads') === '1');
+heroKeys($('hero-keys'));
 /** What the panel shows: settings or controls. */
 function page(name: string): void {
   for (const p of pause.querySelectorAll<HTMLElement>('[data-page]')) p.hidden = p.dataset.page !== name;
