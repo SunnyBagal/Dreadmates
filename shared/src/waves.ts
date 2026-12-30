@@ -1,5 +1,6 @@
 import { clamp } from './constants.ts';
 import { shelter, shelterGLSL } from './islands.ts';
+import { crestAt, noCrest, swellGLSL, swellShape, type Swell } from './swell.ts';
 
 /**
  * The one wave table. The ocean shader, the client and the server all read it.
@@ -32,7 +33,7 @@ export const wavePhase = (i: number, t: number): number => (WAVES[i].omega * t) 
 /**
  * GLSL for the summed displacement, unrolled to plain scalar maths. Keeping it scalar lets the
  * unit test run this exact text as JavaScript and compare it with `displace`.
- * Inputs: px, pz, uAmp[], uPhase[]. Outputs: ox, oy, oz, and lee, how much of the waves the islands let through here.
+ * Inputs: px, pz, uAmp[], uPhase[], and the great wave's (see `swellGLSL`). Outputs: ox, oy, oz, the great wave's, and lee, how much of the waves the islands let through here.
  */
 export function waveBodyGLSL(): string {
   const f = (n: number) => { const s = n.toPrecision(9); return /[.e]/.test(s) ? s : `${s}.0`; };
@@ -42,7 +43,7 @@ export function waveBodyGLSL(): string {
     s += `float c${i} = cos(a${i}) * uAmp[${i}] * lee;\n`;
     s += `ox -= ${f(w.dx)} * sin(a${i}) * uAmp[${i}] * lee; oz -= ${f(w.dz)} * sin(a${i}) * uAmp[${i}] * lee; oy += c${i};\n`;
   });
-  return s;
+  return s + swellGLSL() + 'oy += swell * lee;\n';
 }
 
 /** Weather and time folded into the numbers every wave sample needs. */
@@ -51,6 +52,10 @@ export class Sea {
   readonly phase = new Float64Array(WAVE_COUNT);
   t = 0;
   storm = 0;
+  /** The great wave, if one was ever called. Hand over the state's own, and `set` keeps up with it. */
+  swell: Swell | undefined;
+  /** Where that wave is now. */
+  readonly crest = noCrest();
 
   set(t: number, storm: number): this {
     this.t = t;
@@ -59,6 +64,7 @@ export class Sea {
       this.amp[i] = waveAmplitude(i, storm);
       this.phase[i] = wavePhase(i, t);
     }
+    crestAt(this.swell, t, this.crest);
     return this;
   }
 
@@ -73,6 +79,7 @@ export class Sea {
       z -= w.dz * s;
       y += Math.cos(a) * this.amp[i];
     }
+    if (this.crest.high > 0) y += this.crest.high * swellShape(this.crest, px, pz);
     const lee = shelter(px, pz);
     out.x = x * lee; out.y = y * lee; out.z = z * lee;
   }

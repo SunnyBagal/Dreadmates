@@ -80,6 +80,9 @@ export const ManSchema = schema({
   armed: t.boolean(), blows: t.uint8(), cut: t.uint8(), guard: t.boolean(), /** 1 hammering at her side, 2 at the pump. */ work: t.uint8(),
 }, 'Man');
 export type ManSchema = SchemaType<typeof ManSchema>;
+/** The great wave. See `Swell` in the shared rules. `from` is 0 until one has been called. */
+export const SwellSchema = schema({ from: t.float64(), x: t.float32(), z: t.float32(), dir: t.float32() }, 'Swell');
+export type SwellSchema = SchemaType<typeof SwellSchema>;
 /** One raider. Where she is and how she fares is only sent to those who could see her. */
 export const FoeSchema = schema({
   /** 0 not there, 1 sailing, 2 going down, 3 she has struck her colours to us. */
@@ -96,6 +99,7 @@ export const VoyageState = schema({
   /** Simulated seconds. Waves, ship and crew are all drawn against this one clock. */
   t: t.float64(),
   storm: t.float32(),
+  swell: SwellSchema,
   /** Which ship this crew sails. The captain can change her at a pier. */
   level: t.uint8(),
   ship: ShipSchema,
