@@ -99,7 +99,8 @@ export class Abilities {
     // What the hook would catch, by the server's own rule.
     this.seen ??= { def: d, pose, trim: 0, afloat: true, loot: v.loot, swimmers: { [Symbol.iterator]: () => v.players.values() }, level: (x, z) => sea.height(x, z) };
     const q = this.seen; q.def = d; q.loot = v.loot; q.trim = T[S.trim]; q.afloat = T[S.flood] < 1;
-    q.foe = undefined;
+    // Hers too, while she sails and once she has struck, but not when she is going down.
+    q.foe = (T[S.foe] === 1 || T[S.foe] === 3) && T[S.fflood] < 1 ? fight.pose : undefined; q.foeTrim = T[S.ftrim];
     const awake = playing && net.hp > 0, press = awake && controls.tapped('KeyQ');
     this.eye.x = feet.x; this.eye.y = feet.y + EYE; this.eye.z = feet.z;
     aimAt(controls.aimYaw, controls.aimPitch, this.dir); this.look.set(this.dir.x, this.dir.y, this.dir.z);
