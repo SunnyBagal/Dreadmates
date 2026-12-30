@@ -12,6 +12,7 @@ import { Fight } from './fight.ts';
 import { CLIMB_GLIDE, close as closeGap } from './glide.ts';
 import { GuardsView } from './guards.ts';
 import { Hud } from './hud.ts';
+import { joinFor } from './join.ts';
 import { Net } from './net.ts';
 import { Pace } from './pace.ts';
 import { Stats } from './stats.ts';
@@ -640,13 +641,10 @@ async function start(): Promise<void> {
   const roomId = params.get('room');
   let note = '';
   const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour') };
-  let joined: Net;
-  try { joined = await Net.join({ roomId, ...options }); }
-  catch (e) {
-    if (!roomId) throw e;
-    note = 'That voyage is over or full, so here is a fresh ship. ';
-    joined = await Net.join({ roomId: null, ...options });
-  }
+  const before = status.textContent;
+  const { net: joined, fresh } = await joinFor(roomId, (id) => Net.join({ roomId: id, ...options }), (what) => { status.textContent = what; });
+  status.textContent = before;
+  if (fresh) note = 'That voyage is over or full, so here is a fresh ship. ';
   mark('joined');
   params.set('room', joined.room.roomId);
   history.replaceState(null, '', `?${params}`);
@@ -693,7 +691,7 @@ async function start(): Promise<void> {
 let loadMs = 0;
 start().catch((e) => {
   console.error(e);
-  status.textContent = 'Could not reach the ship. Check that the game server is running, then reload.';
+  status.textContent = 'Something broke while making the ship ready. Reload the page to try again.';
 });
 
 if (testing) {
