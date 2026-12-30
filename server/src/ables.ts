@@ -45,11 +45,13 @@ export class Ables {
       ...world, put: this.put, clear: this.clear, work: this.work, boon: this.boon, has: (s, bit) => (st.boons[s] & bit) !== 0, who: this.who, where: this.where, sight: this.sight,
       aim: this.aim, near: this.near, pair: this.pair, charge: (s, n) => this.ults.charge(s, n), harm: (s, n) => this.ults.charge(s, n / CHARGE.harm), thump: this.thump, end: (s, kept) => this.ults.end(s, kept),
     };
-    this.tully = new Tully(this.kit);
-    this.parts = { [HERO.ROOK]: new Rook(this.kit), [HERO.EMBER]: new Ember(this.kit), [HERO.NIX]: new Nix(this.kit), [HERO.TULLY]: this.tully, [HERO.SILK]: new Silk(this.kit), [HERO.JUNO]: new Juno(this.kit), [HERO.GALE]: new Gale(this.kit), [HERO.SAFFRON]: new Saffron(this.kit) };
+    this.tully = new Tully(this.kit); this.nix = new Nix(this.kit);
+    this.parts = { [HERO.ROOK]: new Rook(this.kit), [HERO.EMBER]: new Ember(this.kit), [HERO.NIX]: this.nix, [HERO.TULLY]: this.tully, [HERO.SILK]: new Silk(this.kit), [HERO.JUNO]: new Juno(this.kit), [HERO.GALE]: new Gale(this.kit), [HERO.SAFFRON]: new Saffron(this.kit) };
   }
 
-  private tully: Tully;
+  private tully: Tully; private nix: Nix;
+  /** Has a spout thrown them, and are they still in the air? */
+  flung(slot: number): boolean { return this.nix.flung(slot); }
   /** What of a blow is left for them to bear. */
   soften(p: PlayerSchema, by: number): number { return this.tully.soften(p, by); }
 

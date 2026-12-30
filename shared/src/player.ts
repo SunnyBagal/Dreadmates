@@ -6,7 +6,7 @@ import { BODY, offWrecks, seaBed, stackWidth } from './deep.ts';
 import { layOf, traverseOf } from './combat.ts';
 import { DASH, WARD, lunging } from './blade.ts';
 import { stepArms, type Arms } from './weapons.ts';
-import { STREAM, bursting, flying, stepAble, stepRope, type Able } from './able.ts';
+import { STREAM, bursting, rising, flying, stepAble, stepRope, type Able } from './able.ts';
 
 export interface PlayerState extends Partial<Arms>, Partial<Able> {
   /** Their place in the crew. */
@@ -350,7 +350,8 @@ function stepSwimmer(p: PlayerState, i: PlayerInput, pressed: number, dt: number
   if (p.y > -0.5) {
     wish(p, i, PLAYER.walk * ease(p), 0.8, dt);
     p.vy -= GRAVITY * dt;
-  } else if (!out && bursting(p)) burst(p, i, dt);
+  } else if (!out && rising(p)) { /* The spout has them. */ }
+  else if (!out && bursting(p)) burst(p, i, dt);
   else {
     const dive = (i.buttons & BTN.DIVE) !== 0, heft = out ? LIFELESS : HEFT[p.load] ?? FREE;
     const free = dive || (i.mz > 0 && i.pitch < PLUNGE) ? 1 : smoothstep(-HOLD.from, -HOLD.to, -p.y);

@@ -52,12 +52,21 @@ export const HOOK = { NONE: 0, SWING: 1, HAUL: 2, FLUNG: 3 } as const;
 export const GRAPPLE = { reach: 30, cone: 0.24, speed: 62, least: 14, haul: 15, gather: 70, reel: 6, pump: 15, brake: 3, top: 12, fling: 1.2, hands: 1.9, short: 2.3 } as const;
 /** A burst: steps, metres a second. Its current: how wide, how fast, seconds it runs, and metres between its links. */
 export const STREAM = { steps: 200, speed: 9.8, wide: 2.6, flow: 8.6, lasts: MOVES[HERO.NIX].q.lasts, link: 1.6, links: 48, leap: 7, up: 8 } as const;
+/**
+ * The second press of a burst: the sea throws them up out of it. How fast up, how fast on the way they look, and for how many steps at least that carries
+ * them. It goes on standing there for `lasts` seconds, and whoever swims within `wide` of the middle of it goes the same way.
+ */
+export const SPOUT = { up: 13, on: 7, air: 130, lasts: 6, wide: 1.7, deep: -4 } as const;
+/** What a link of the flows is: not in use, a current, or a spout. */
+export const FLOW = { OFF: 0, RUNS: 1, SPOUT: 2 } as const;
 /** A ball that skips: what each hop keeps of its way, and how high it leaves the water. */
 export const SKIP = { keep: 0.9, bounce: 0.5, low: 3, high: 5.5 } as const;
 
 /** Still going the way they were thrown. Only steering, gently, changes that. */
 export const flying = (p: PlayerState): boolean => p.hook === HOOK.FLUNG || !!STEPS[p.hero ?? 0]?.flies?.(p);
 export const bursting = (p: PlayerState): boolean => p.hero === HERO.NIX && p.knack! > 0;
+/** Nix is on the way up in a spout. The water does the steering until they come down. */
+export const rising = (p: PlayerState): boolean => bursting(p) && p.hook === 1 && p.vy > 0;
 
 /** The ability's part of a player's step, before they move. */
 export function stepAble(p: PlayerState, i: PlayerInput, pressed: number): void {
@@ -201,13 +210,23 @@ export function sees(from: Vec3, x: number, y: number, z: number): boolean {
 /** Steps a hook takes to get there. */
 export const hookFlight = (far: number): number => Math.max(GRAPPLE.least, Math.ceil((far / GRAPPLE.speed) * 60));
 
-/** One link of a current: where it runs, and which way. `on` is 0 for a link not in use. */
+/** One link of a current: where it runs, and which way. `on` is one of FLOW. */
 export interface Flow extends Vec3 { on: number; dx: number; dy: number; dz: number }
 /** Carry a swimmer along a current they are in. Swim against it and it lets you be. True if it has them. */
 export function ride(flows: ArrayLike<Flow>, p: PlayerState, dt: number): boolean {
   if (p.frame !== FRAME.WATER || bursting(p) || p.station === STATION.DOWN) return false;
   let best: Flow | undefined, near = STREAM.wide * STREAM.wide;
-  for (let i = 0; i < flows.length; i++) { const f = flows[i]; if (!f.on) continue; const far = (f.x - p.x) ** 2 + (f.y - p.y) ** 2 + (f.z - p.z) ** 2; if (far < near) { near = far; best = f; } }
+  for (let i = 0; i < flows.length; i++) {
+    const f = flows[i];
+    if (!f.on) continue;
+    if (f.on === FLOW.SPOUT) {
+      // Up, and on the way Nix went. Once clear of the sea they are on their own.
+      if (p.y > -0.5 || p.y < SPOUT.deep || (f.x - p.x) ** 2 + (f.z - p.z) ** 2 > SPOUT.wide * SPOUT.wide || p.vx * f.dx + p.vz * f.dz < -1.2) continue;
+      p.vx = f.dx * SPOUT.on; p.vy = SPOUT.up; p.vz = f.dz * SPOUT.on;
+      return true;
+    }
+    const far = (f.x - p.x) ** 2 + (f.y - p.y) ** 2 + (f.z - p.z) ** 2; if (far < near) { near = far; best = f; }
+  }
   if (!best) return false;
   const along = p.vx * best.dx + p.vy * best.dy + p.vz * best.dz;
   if (along < -1.2) return false;

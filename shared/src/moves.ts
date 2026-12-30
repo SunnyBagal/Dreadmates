@@ -34,9 +34,9 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
       cost: 'One side only, and it stops if Ember is felled or leaves the ship.', answer: 'Get out of the broadside, or put her down.' },
   },
   [HERO.NIX]: {
-    q: { name: 'Slipstream', wait: s(26), charges: 1, lasts: 14,
-      line: 'A burst of swimming that leaves a current for friends, loot and the ship. Leap out of it on to a deck and bowl men over.',
-      cost: 'Only starts in the water, or with a dive into it.', answer: 'The current carries anybody. Swim or sail out of it.' },
+    q: { name: 'Slipstream', wait: s(20), charges: 1, lasts: 14,
+      line: 'A burst of swimming that leaves a current. Press again and a spout throws you on to a deck, flattening men. Friends can follow.',
+      cost: 'Only starts in the water, or with a dive into it. One spout to a burst.', answer: 'Stand clear of where Nix comes down, and sail out of the current.' },
     ult: { name: 'Chain the Devil', shout: 'Down, you devil!', warn: 1.6, lasts: 12,
       line: 'A great chain comes up from the deep, takes a raider by the keel and stops her dead, one side pulled under where nobody can mend it.',
       cost: 'She must be within 90 metres, and her high side can still shoot.', answer: 'Her men hack at the chain. It takes one of them 9 seconds.' },

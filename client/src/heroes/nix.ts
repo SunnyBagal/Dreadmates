@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BODIES, DEVIL, FRAME, HERO, RAIDER, WORK, clamp, foeOf, hullHalfWidth, isUnder, onFoe, shipToWorld, worldY, type Vec3, type Work } from '@dreadmates/shared';
+import { BODIES, DEVIL, FLOW, FRAME, HERO, RAIDER, WORK, clamp, foeOf, hullHalfWidth, isUnder, onFoe, shipToWorld, worldY, type Vec3, type Work } from '@dreadmates/shared';
 import { Builder } from '../scene/build.ts';
 import { submerge } from '../scene/water.ts';
 import type { HeroView, View } from './part.ts';
@@ -8,6 +8,8 @@ import type { HeroView, View } from './part.ts';
 export class NixView implements HeroView {
   readonly group = new THREE.Group();
   private held = false;
+  /** Our own spout was thrown up on the press: until when the server's word of it is no news. */
+  private own = 0; private spent = false;
   /** The chain, drawn link by link along its way: up out of the deep, over her rail, across her deck and down the far side. */
   private links: THREE.InstancedMesh | undefined;
   private age = 0; private on = false; private slack = 9; private ship = -1; private low = 1; private beast = new THREE.Vector3();
@@ -25,10 +27,12 @@ export class NixView implements HeroView {
     const { audio, fight, spray, wake } = v, c = v.camera.position, r = Math.random, y = v.sea.height(m.x ?? 0, m.z ?? 0), far = m.x === undefined ? 12 : Math.hypot(m.x - c.x, m.z - c.z);
     if (k === 'splash') {
       // The sea comes aboard with Nix.
-      for (let i = 0; i < 70; i++) { const g = i * 0.0898, s = 4 + r() * 4; spray.drop(m.x, m.y + 0.2 + r() * 0.4, m.z, Math.sin(g) * s, 1.5 + r() * 3.5, Math.cos(g) * s, 0.7 + r() * 0.4); }
+      const many = m.spout ? 130 : 70, out = m.spout ? 6 : 4;
+      for (let i = 0; i < many; i++) { const g = i * 6.283 / many, s = out + r() * 4; spray.drop(m.x, m.y + 0.2 + r() * 0.4, m.z, Math.sin(g) * s, 1.5 + r() * 3.5, Math.cos(g) * s, 0.7 + r() * 0.4); }
       audio.play(far, 26, (n, a) => { a.hiss(0.9 * n, 2600, 260, 0.5); a.tone(0.8 * n, 130, 44, 0.24); if (m.n) a.tone(0.5 * n, 250, 90, 0.13, 0.03, 'triangle'); });
       fight.shake = Math.max(fight.shake, Math.max(0, 0.6 - far / 30));
-    } else if (k === 'ram') {
+    } else if (k === 'spout') { if (m.slot !== v.net.slot || v.clock > this.own) this.burst(v, m.x, m.z); }
+    else if (k === 'ram') {
       this.a.x = m.x; this.a.y = 1.4; this.a.z = m.z;
       for (const x of [1, -1]) fight.fx.splinters(this.a, x, 0, 18);
       spray.splash(m.x, y, m.z, 13, 120); wake.puck(m.x, m.z, 0, 0, 4, 1, 3);
@@ -44,11 +48,17 @@ export class NixView implements HeroView {
     const diving = net.self.hero === HERO.NIX && (net.self.knack ?? 0) > 0;
     if (diving && !this.held) audio.surge();
     this.held = diving;
+    // Ours goes up the moment we press.
+    const up = diving && net.self.hook === 1;
+    if (up && !this.spent) { this.own = v.clock + 1.5; this.burst(v, v.feet.x, v.feet.z); }
+    this.spent = up;
+    if (diving && !up && net.self.frame === FRAME.WATER) v.hint = 'Spout!';
     const f = net.voyage.flows;
     for (let i = 0; i < f.length; i++) {
       const o = f[i];
       if (!o.on || Math.abs(o.x - camera.position.x) > 70 || Math.abs(o.z - camera.position.z) > 70) continue;
       const r = Math.random;
+      if (o.on === FLOW.SPOUT) { this.column(v, o.x, o.z, o.dx, o.dz); continue; }
       if (o.y > -2.6 && r() < dt * 9) {
         const s = (r() - 0.5) * 2.6;
         wake.puck(o.x - o.dz * s, o.z + o.dx * s, o.dx * 5, o.dz * 5, 0.35 + r() * 0.3, 0.75, 0.9);
@@ -63,6 +73,22 @@ export class NixView implements HeroView {
       if (!isUnder(p)) { wake.puck(at.x, at.z, p.vx * 0.2, p.vz * 0.2, 0.8, 0.9, 1.1); for (let n = 0; n < 2; n++) spray.drop(at.x, at.y + 1.3, at.z, (Math.random() - 0.5) * 3 - p.vx * 0.2, 2 + Math.random() * 2, (Math.random() - 0.5) * 3 - p.vz * 0.2, 0.5); }
       else for (let n = 0; n < 2; n++) depths.bubble(at.x + (Math.random() - 0.5) * 0.6, at.y + Math.random() * 1.4, at.z + (Math.random() - 0.5) * 0.6, 0.02 + Math.random() * 0.06);
     }
+  }
+  /** The sea goes up, with somebody on top of it. */
+  private burst(v: View, x: number, z: number): void {
+    const y = v.sea.height(x, z), c = v.camera.position, far = Math.hypot(x - c.x, z - c.z), r = Math.random;
+    for (let i = 0; i < 110; i++) { const g = r() * 6.283, s = r() * 2.4; v.spray.drop(x + Math.cos(g) * 0.5, y, z + Math.sin(g) * 0.5, Math.cos(g) * s, 5 + r() * 8, Math.sin(g) * s, 0.7 + r() * 0.7); }
+    for (let i = 0; i < 9; i++) v.fight.fx.puffAt(x + (r() - 0.5) * 1.6, y + 0.3 + r() * 1.2, z + (r() - 0.5) * 1.6, (r() - 0.5) * 2, 3 + r() * 4, (r() - 0.5) * 2, 0.5 + r() * 0.4, 0.7 + r() * 0.4, 0.05, 0.7);
+    v.wake.puck(x, z, 0, 0, 3.4, 1, 2.6);
+    v.audio.play(far, 60, (n, a) => { a.hiss(0.9 * n, 500, 3200, 0.45); a.hiss(0.5 * n, 2400, 300, 0.9, 0.35); a.tone(0.7 * n, 60, 150, 0.35); });
+  }
+  /** It goes on standing there for friends: a column of white water, leaning the way it throws. */
+  private column(v: View, x: number, z: number, dx: number, dz: number): void {
+    const y = v.sea.height(x, z), r = Math.random;
+    for (let n = Math.min(6, v.dt * 130 + r()); n >= 1; n--) { const g = r() * 6.283, s = r() * 0.7; v.spray.drop(x + Math.cos(g) * 0.55, y, z + Math.sin(g) * 0.55, dx * 1.6 + Math.cos(g) * s, 5.5 + r() * 3, dz * 1.6 + Math.sin(g) * s, 0.7 + r() * 0.4); }
+    if (r() < v.dt * 9) v.fight.fx.puffAt(x, y + 0.3 + r(), z, dx, 3 + r() * 1.5, dz, 0.45, 0.7, 0.05, 0.5);
+    if (r() < v.dt * 9) v.wake.puck(x + (r() - 0.5), z + (r() - 0.5), 0, 0, 1.4 + r(), 0.9, 1.3);
+    if (v.camera.position.y < 0.5 && r() < v.dt * 60) v.depths.bubble(x + (r() - 0.5) * 1.6, y - r() * 4, z + (r() - 0.5) * 1.6, 0.03 + r() * 0.06);
   }
   // The chain.
 
