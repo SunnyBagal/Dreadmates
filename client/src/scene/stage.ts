@@ -74,7 +74,7 @@ export class Stage {
     if (this.still.matches) dt = 0;
     this.time += dt;
     this.studio.visible = heroes; this.fleet.visible = !heroes;
-    const units = heroes ? Math.max(2.44 / box.height, 1.6 / box.width) : Math.max(36 / box.height, 132 / box.width);
+    const units = heroes ? Math.max(2.44 / box.height, 1.6 / box.width) : Math.max(36 / box.height, 144 / box.width);
     const far = units * h / (2 * Math.tan(cam.fov * Math.PI / 360));
     if (this.lastBox !== box) {
       this.lastBox = box;
@@ -95,7 +95,8 @@ export class Stage {
       this.lamps[0].position.set(-1.3, HIGH + 2, -1.2); this.lamps[1].position.set(1.2, HIGH + 2.4, -1);
     } else {
       this.berth();
-      const gap = units * box.width / LINEUP.length;
+      // Leave room for the bowsprit at the outer edge of the widest turn.
+      const gap = units * box.width * .96 / LINEUP.length;
       this.rig.wind = Math.sin(this.time * 0.4) * 0.3 + 0.6;
       this.ships.forEach((s, i) => {
         s.turn.position.set((i - (LINEUP.length - 1) / 2) * gap, 1.6 + Math.sin(this.time * 0.8 + i * 2) * 0.12, 0);
