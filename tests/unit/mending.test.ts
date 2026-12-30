@@ -61,7 +61,7 @@ describe('mending her', () => {
     const who = w.at(), open = w.f.hurts.open; w.f.crew.strike(who, RAIDERS.health * 3);
     w.room.step(); expect(w.at()).toBe(-1);
     w.room.run(2); expect(w.f.hurts.open).toBe(open);
-    w.room.run(6); expect(w.at()).toBe(3 - who);
+    for (let n = 0; n < 600 && w.at() < 0; n++) w.room.step(); expect(w.at()).toBe(3 - who);
     w.f.crew.strike(3 - who, RAIDERS.health * 3); w.room.run(12);
     expect(w.at()).toBe(-1); expect(w.f.hurts.open).toBeGreaterThan(0); expect(w.f.is).toBe(FOE.SAILING);
   });

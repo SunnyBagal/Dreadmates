@@ -1,4 +1,5 @@
 import { FOES, foeFrame, type Pose, type ShipState } from '@dreadmates/shared';
+import { Captain } from './captain.ts';
 import { Hurts } from './hurts.ts';
 import type { Raiders } from './raiders.ts';
 import { FoeSchema, ManSchema, ShipSchema, type VoyageState } from './schema.ts';
@@ -14,15 +15,16 @@ export class Foe implements Sim {
   /** Which of them she is, and the space her deck is. */
   readonly id: number; readonly frame: number;
   readonly pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
+  readonly captain: Captain;
   /** Her men. The room gives her them; in a fight between bare ships there are none. */
   crew: Raiders | undefined;
   /** Her side, and what is wrong with it. */
   readonly hurts = new Hurts();
   guns = [0, 0, 0, 0];
   /** Which side of us she lies, how many shots she has fired, seconds since she struck, and seconds since she gave us up. */
-  side = 1; volleys = 0; held = 0; away = 0;
+  side = 1; /** Seconds left in which the rest of a broadside may follow its first gun, and until the next of them. */ salvo = 0; gap = 0; volleys = 0; held = 0; away = 0;
   private st: VoyageState;
-  constructor(st: VoyageState, id: number) { this.st = st; this.id = id; this.frame = foeFrame(id); }
+  constructor(st: VoyageState, id: number) { this.st = st; this.id = id; this.frame = foeFrame(id); this.captain = new Captain(st); }
 
   get is(): number { return this.st.foes[this.id].is; }
   set is(v: number) { this.st.foes[this.id].is = v; }
@@ -36,7 +38,7 @@ export class Foe implements Sim {
   /** A new ship, out of the yard. */
   fit(at: Partial<Sim>): void {
     Object.assign(this, freshShip(), at);
-    this.hurts.renew(); this.volleys = this.held = this.away = 0; this.boarded = false;
+    this.hurts.renew(); this.captain.reset(); this.volleys = this.held = this.away = 0; this.boarded = false;
     this.guns = [3, 5, 4, 6];
   }
 }

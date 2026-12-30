@@ -4,15 +4,15 @@ import {
 } from '@dreadmates/shared';
 import { FOE, Foe, berthFoes, freshShip, type Sim } from './foe.ts';
 import { solve, type Lay } from './mate.ts';
-import { alongside, safeHeading, steer } from './pilot.ts';
+import { safeHeading, steer } from './pilot.ts';
 import type { VoyageState } from './schema.ts';
 import type { Targets } from './targets.ts';
 import { Timbers } from './timbers.ts';
 
 export { FOE, Foe, freshShip, type Sim };
 
-/** How the enemy fights: seconds between shots from one gun, how unsteady her gunners are sideways and up and down, in radians, once they have the range (the first shots go wide), and how far off she likes to lie. */
-const RAID = { reload: 9, hands: [0.3, 0.6, 1], side: 0.15, up: 0.06, range: 38, reach: 85, traverse: 0.5, damage: 0.024, leak: 0.0018, wait: 75, again: 75, /** chests sold before they come in pairs, and how often they then do */ pair: 3, two: 0.45, lost: 230, /** and seconds she may take over it */ linger: 90 };
+/** How the enemy fights: seconds between shots from one gun, how unsteady her gunners are sideways and up and down, in radians, once they have the range (the first shots go wide), and how long a loaded gun waits for its neighbour. */
+const RAID = { reload: 10, hands: [0.3, 0.6, 1], side: 0.15, up: 0.06, patience: 4, reach: 85, traverse: 0.5, damage: 0.024, leak: 0.0018, wait: 75, again: 75, /** chests sold before they come in pairs, and how often they then do */ pair: 3, two: 0.45, lost: 230, /** and seconds she may take over it */ linger: 90 };
 
 /** A click this many seconds before a gun is loaded still counts, and the wait is added to the next. The crew's own clocks run a little apart from ours. */
 const EARLY = 0.12;
@@ -161,8 +161,8 @@ export class Battle {
   /** She is out of it. The next raid is counted from when the last of them is. */
   gone(f: Foe, wait: number): void { f.is = FOE.NONE; if (!this.any) this.next = wait; }
 
-  /** Whether they hunt in a pair: only after a crew that has sold a few chests, or sails something bigger. */
-  get pairs(): boolean { return (this.st.voyage ?? 0) >= RAID.pair || this.def.level > 1; }
+  /** Whether they hunt in a pair: only after a crew that has sold a few chests, or one chest and sails a Galleon. Never in anybody's first fight. */
+  get pairs(): boolean { return (this.st.voyage ?? 0) >= (this.def.level > 2 ? 1 : RAID.pair); }
   /** A raid begins: one of them, or two from either side. */
   private raid(ours: Sim): void {
     const two = this.pairs && this.random() < RAID.two, bearing = ours.heading + (this.random() - 0.5) * 2.4;
@@ -190,33 +190,39 @@ export class Battle {
   private command(f: Foe, ours: Sim, pose: Pose, dt: number): void {
     const dx = ours.x - f.x, dz = ours.z - f.z, far = Math.hypot(dx, dz), to = Math.atan2(dx, dz);
     if (!f.sailing || f.boarded) { f.pace = 0; f.sail = Math.max(f.sailing ? 0.15 : 0, f.sail - dt * 0.3); f.wheel -= f.wheel * Math.min(1, dt * 2); return; }
-    let want = to + Math.PI; // Her work is done.
-    f.pace = 1;
-    if (ours.flood < 1 && !this.spared) {
-      ({ want, side: f.side } = alongside(f, ours, RAID.range, f.side));
-      // Match our speed, so she stays with us instead of shooting past.
-      if (far < 72) f.pace = clamp(ours.speed / 9 + (far - RAID.range) * 0.02, 0, 1);
-    }
-    steer(f, safeHeading(RAIDER, f, want, HAVEN), dt);
+    if (ours.flood < 1 && !this.spared) this.captain(f, ours, dt);
+    else { f.pace = 1; steer(f, safeHeading(RAIDER, f, to + Math.PI, HAVEN), dt); } // Her work is done.
 
     // Her guns are served by the men at the rail. One short, or two, and they are slow.
-    const hands = f.crew ? RAID.hands[f.crew.hands] : 1;
+    const hands = f.crew ? RAID.hands[f.crew.hands] : 1, { cannons } = RAIDER;
+    f.salvo = Math.max(0, f.salvo - dt); f.gap = Math.max(0, f.gap - dt);
+    for (let g = 0; g < f.guns.length; g++) f.guns[g] -= dt * hands;
+    if (far >= RAID.reach || ours.flood >= 1 || this.holdFire || this.spared || f.gap > 0) return;
     for (let g = 0; g < f.guns.length; g++) {
-      f.guns[g] -= dt * hands;
-      if (f.guns[g] <= 0 && far < RAID.reach && ours.flood < 1 && !this.holdFire && !this.spared && this.lay(f, g, ours, pose)) f.guns[g] = RAID.reload * (0.8 + this.random() * 0.5);
+      if (f.guns[g] > 0 || !this.bears(f, g, ours, pose)) continue;
+      // They wait for one another and go off together, one just behind the next. Nobody waits for ever.
+      if (!f.salvo && f.guns[g] > -RAID.patience && cannons.some((c, i) => i !== g && c.side === cannons[g].side && (f.guns[i] > 0 || !this.bears(f, i, ours, pose)))) continue;
+      this.lay(f, g, ours, pose);
+      f.guns[g] = RAID.reload * (0.9 + this.random() * 0.25); f.salvo = 1; f.gap = 0.16;
+      return;
     }
   }
+  private captain(f: Foe, ours: Sim, dt: number): void { f.captain.step(f, ours, this.def, this.foes[1 - f.id], dt); }
 
-  /** Aim where we will be when the ball gets there, with a gunner's unsteady hand. */
-  private lay(f: Foe, gun: number, ours: Sim, pose: Pose): boolean {
+  /** Can this gun be brought on to us from where she lies? Leaves how in `aim`. */
+  private bears(f: Foe, gun: number, ours: Sim, pose: Pose): boolean {
     const a = solve(RAIDER, f.pose, gun, f.speed, pose.x, pose.z, pose.y + 1.1, Math.sin(ours.heading) * ours.speed, Math.cos(ours.heading) * ours.speed, this.aim);
-    if (Math.abs(a.traverse) > RAID.traverse || a.range > RAID.reach) return false;
+    return Math.abs(a.traverse) <= RAID.traverse && a.range <= RAID.reach;
+  }
+  /** Aim where we will be when the ball gets there, with a gunner's unsteady hand. */
+  private lay(f: Foe, gun: number, ours: Sim, pose: Pose): void {
+    if (!this.bears(f, gun, ours, pose)) return;
+    const a = this.aim;
     const wild = 1 + 1.4 * Math.exp(-f.volleys++ / 5);
     const shake = () => (this.random() + this.random() + this.random() - 1.5) * wild;
     const s = this.shot(f.id + 1, gun);
     launch(RAIDER, f.pose, gun, a.traverse + shake() * RAID.side, clamp(a.lift + shake() * RAID.up, GUN.low, GUN.high), f.speed, s);
     this.loose(s);
-    return true;
   }
 
   /** Off the water and on. From here it is a new shot with the old one's number. */
