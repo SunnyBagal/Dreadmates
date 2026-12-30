@@ -60,6 +60,11 @@ describe('an ultimate', () => {
     a.ults.charge(p.slot, 50); expect(st.ults[p.slot]).toBeGreaterThanOrEqual(53);
     a.ults.charge(p.slot, 500); expect(st.ults[p.slot]).toBe(100);
   });
+  test('is paid once for treasure set down aboard, and not for picking it up and dropping it again', () => {
+    const { r, p, st } = sea(HERO.ROOK, 200), { haul } = r.room, set = () => { r.cheat('a', { hands: 1 }); haul.drop(p); };
+    set(); expect(st.ults[p.slot]).toBe(CHARGE.treasure);
+    set(); set(); expect(st.ults[p.slot]).toBe(CHARGE.treasure);
+  });
   test('is shouted first, then takes hold, then is over, and needs filling again', () => {
     const { r, p, log, st, ults } = sea(), u = MOVES[HERO.ROOK].ult;
     r.step({ a: idle(X) });

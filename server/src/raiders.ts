@@ -224,8 +224,9 @@ export class Raiders implements Targets {
     return false;
   }
 
-  each(fn: (id: number, at: Vec3, radius: number) => void): void {
-    if (this.sea && this.foe.boardable) for (let i = 0; i < POSTS.length; i++) if (this.hp[i] > 0) fn(i, this.where(i, this.d, 0.9), 0.6);
+  each(fn: (id: number, at: Vec3, radius: number) => void, ago = 0): void {
+    const m = ago > 0 ? this.past.at(ago) : undefined;
+    if (this.sea && this.foe.boardable) for (let i = 0; i < POSTS.length; i++) if (this.hp[i] > 0) fn(i, m?.on ? shipToWorld(m.pose, m.at[i].x, m.at[i].y + 0.9, m.at[i].z, this.d) : this.where(i, this.d, 0.9), 0.6);
   }
   feel(id: number, verb: number, force: number, seconds: number, _slot: number, from: Vec3): number {
     if (!(this.hp[id] > 0)) return 0;

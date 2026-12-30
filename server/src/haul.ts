@@ -28,6 +28,9 @@ export class Haul {
   private def: ShipDef;
   private send: (type: string, m: unknown) => void;
   private random: () => number;
+  /** Somebody has set treasure down on our own deck that was never there before. */
+  onTreasure: (slot: number) => void = () => {};
+  private counted = new Uint8Array(LOOT_SLOTS);
   /** Per slot: seconds until fruit is back, or until flotsam sinks. */
   private timer = new Float32Array(LOOT_SLOTS);
   private bite = new Float32Array(BODIES);
@@ -255,6 +258,8 @@ export class Haul {
         && !lying.some((o) => o !== a && o.kind && !o.by && o.frame === FRAME.SHIP && Math.abs(o.y - p.y) < 0.8 && Math.hypot(o.x - x, o.z - z) < clear));
       const x = Math.max(-hullHalfWidth(d, at.z) + 0.6, Math.min(hullHalfWidth(d, at.z) - 0.6, at.x));
       this.rest(a, FRAME.SHIP, x, Math.max(d.hold.floor, floorAt(d, x, at.z, p.y)), at.z, yaw);
+      const n = lying.indexOf(a);
+      if ((a.kind === LOOT.CHEST || a.kind === LOOT.COFFER || a.kind === LOOT.HOARD) && !this.counted[n]) { this.counted[n] = 1; this.onTreasure(p.slot); }
       return;
     }
     const hers = this.hers[foeOf(p.frame)];
@@ -358,6 +363,7 @@ export class Haul {
     for (const p of st.players.values()) if (p.load && !canHold(p)) this.drop(p);
     for (let i = 0; i < LOOT_SLOTS; i++) {
       const a = st.loot[i];
+      if (!a.kind || a.deep) this.counted[i] = 0;
       // Half-dug sand slides back while nobody is at it.
       if (a.deep && a.work < 0) a.work = Math.min(0, a.work + dt / TOIL.rest);
       if (a.deep && a.work > 0 && !(this.worked >> i & 1)) a.work = Math.max(0, a.work - dt * 0.03);

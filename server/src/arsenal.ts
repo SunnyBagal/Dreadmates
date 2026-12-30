@@ -27,6 +27,7 @@ export interface ShotNews { t: number; slot: number; item: number; a: [number, n
 /** What everyone is told of a stroke that found something. `cut` is which one, of CUT. */
 export interface CutNews { t: number; slot: number; cut: number; at: [number, number, number][] }
 
+export interface Glimpse { ago: number; eye: Vec3; ours: Pose; theirs: Pose[] }
 /** A raider, as far as a ball cares: whether she is there, and how she lies. */
 export interface Raided { is: number; pose: Pose }
 /** Turns a blow struck in the shared step into what it hit. The room calls in once for each. */
@@ -110,6 +111,14 @@ export class Arsenal {
     }
     if (at.length) this.send('cut', { t, slot: p.slot, cut: p.cut ?? 0, at } satisfies CutNews);
   }
+  /** The world as somebody saw it when they pressed: their eyes, how the ships lay, and how many steps ago that was. Used again for the next. */
+  glimpse(p: PlayerState, i: PlayerInput, t: number, sea: Sea): Glimpse {
+    const g = this.glimpsed;
+    g.ago = this.eyes(p, i, t, sea); g.eye = this.from; g.ours = this.ours.at(g.ago);
+    this.foes.forEach((_, k) => { g.theirs[k] = this.theirs[k].at(g.ago); });
+    return g;
+  }
+  private glimpsed: Glimpse = { ago: 0, eye: vec(), ours: pose0(), theirs: [] };
   /** Puts the striker's eyes in `from`, as they stood when they saw what they struck at. Gives how many steps ago that was. */
   private eyes(p: PlayerState, i: PlayerInput, t: number, sea: Sea): number {
     const ago = i.seen === undefined ? 0 : Math.min(PAST, wrap(Math.round(t * 60) - i.seen)), { from } = this;

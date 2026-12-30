@@ -7,7 +7,7 @@ const { ROOK, NIX } = HERO, Q = BTN.ABILITY;
 function at(r: TestRoom, id: string, x: number, y: number, z: number, over: Partial<PlayerInput> = {}): PlayerInput {
   const p = r.player(id), w = p.frame === FRAME.SHIP ? shipToWorld(r.room.pose, p.x, p.y, p.z, { x: 0, y: 0, z: 0 }) : p;
   const dx = x - w.x, dy = y - w.y - 1.54, dz = z - w.z, yaw = Math.atan2(dx, dz);
-  return idle({ aimYaw: yaw, aimPitch: Math.atan2(dy, Math.hypot(dx, dz)), yaw: yaw - (p.frame === FRAME.SHIP ? r.room.pose.heading : 0), ...over });
+  return idle({ seen: Math.round(r.room.state.t * 60) & 0xffff, aimYaw: yaw, aimPitch: Math.atan2(dy, Math.hypot(dx, dz)), yaw: yaw - (p.frame === FRAME.SHIP ? r.room.pose.heading : 0), ...over });
 }
 const onShip = (r: TestRoom, x: number, y: number, z: number) => shipToWorld(r.room.pose, x, y, z, { x: 0, y: 0, z: 0 });
 const start = (hero: number, options: object = {}) => { const r = new TestRoom(options); return { r, p: r.join('a', { hero }) }; };
