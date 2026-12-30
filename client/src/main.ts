@@ -42,7 +42,7 @@ import { HoldDamage } from './scene/hold.ts';
 import { Islands } from './scene/islands.ts';
 import { loadKit } from './scene/kit.ts';
 import { Lamps } from './scene/lamps.ts';
-import { HAT, Names } from './scene/names.ts';
+import { Names } from './scene/names.ts';
 import { LootView, type Holder } from './scene/loot.ts';
 import { Ocean } from './scene/ocean.ts';
 import { Tools } from './scene/tools.ts';
@@ -187,10 +187,10 @@ const memory = Array.from({ length: BODIES }, () => ({ seen: false, frame: 0, fe
 let net: Net | undefined;
 /** The crew have changed ships since the last frame. */
 let stale = false;
-/** `title` drifts round the ship; `choosing` shows the heroes and ships instead of the sea; `paused` keeps your own view behind the panel. */
+/** The flag covers the game at the title. The chooser has its own stage. Pause keeps the view on deck. */
 let mode: 'title' | 'choosing' | 'playing' | 'paused' = 'title';
-const chooser = new Chooser(env, HAT);
-/** Not on deck yet: the picture is of the ship, or of the heroes. */
+const chooser = new Chooser(env);
+/** Before boarding, keep the in-game camera off the player. */
 const notYet = (): boolean => mode === 'title' || mode === 'choosing';
 let first = !testing || params.get('view') !== '3', peeping = false;
 /** Lying felled ashore: whether we looked out of our own eyes before, which way round the view stands, and that it has only just begun. */
@@ -544,11 +544,10 @@ function placeCamera(dt: number): void {
     return;
   }
   if (notYet()) {
-    // Slow drift round the ship behind the menu, from the seaward side so the harbour is behind her.
+    // Warm the harbour view while the title covers the game.
     const g = pose.heading - 2.2 + Math.sin(performance.now() * 0.00006) * 0.35, long = def.bow - def.stern, r = long * 0.78 + 8;
     camera.position.set(pose.x + Math.sin(g) * r, 0, pose.z + Math.cos(g) * r);
     camera.position.y = Math.max(2 + long * 0.14, sea.height(camera.position.x, camera.position.z) + 2.5);
-    // Aim left of the ship, leaving room for the menu.
     camera.lookAt(pose.x + Math.cos(g) * -r / 2.3, pose.y + def.mast.top * 0.36, pose.z + Math.sin(g) * r / 2.3);
     return;
   }
@@ -665,7 +664,7 @@ for (const b of pause.querySelectorAll<HTMLElement>('[data-go]')) b.onclick = ()
 const flagMaker = new FlagMaker({ flying: () => net?.flag ?? '', commands: () => net?.captain ?? false, hoist: (text) => net?.hoist(text), closed: (flown) => { if (flown) hint.textContent = 'Your flag is going up'; if (flown && chooser.opened) chooser.show('ships'); } });
 $('make-flag').onclick = () => flagMaker.show();
 // It is one of the choices before a voyage too, and once it is made, the ships there are seen flying it.
-chooser.tabs.append(Object.assign(document.createElement('button'), { className: 'slab', textContent: 'Flag', onclick: () => flagMaker.show() }));
+chooser.tabs.append(Object.assign(document.createElement('button'), { textContent: 'Flag', onclick: () => flagMaker.show() }));
 
 /** Without a captured mouse you could not look around, so play starts once we have it. */
 async function grabMouse(say: HTMLElement): Promise<void> {
@@ -832,7 +831,7 @@ async function start(): Promise<void> {
   fight.onBought = (m) => { stall.bought(m.ware); if (m.ware === WARE.SHIP) save('fleet', String((lastChoice().fleet ?? 0) | 1 << FOR_SALE)); };
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
   mark('ship');
-  // The ship and the sea are what the title shows, so theirs are the first shaders asked for.
+  // Start warming the ship and sea first.
   warm.ask(ocean.mesh); warm.ask(ship.group); warm.ask(sky);
   await kitReady;
   mark('islands');
@@ -841,7 +840,7 @@ async function start(): Promise<void> {
   guards.join(joined); orders.join(joined); sharks.join(joined);
 
   env.follow(shipAt);
-  // The title is drawn as soon as its own shaders are ready, and the rest are made ready behind it, so nothing hitches mid-voyage.
+  // Warm the rest of the game behind the flag before enabling play.
   warm.ask();
   mark('built');
   joined.timeline.resync();
