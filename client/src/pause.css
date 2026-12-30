@@ -1,7 +1,7 @@
 /* The Esc panel: a dark panel cut from the flag. A compact column, with room beside and above it for sponsors. */
 #pause { --line: #d8a65a55; --soft: #cf8a3714; --dim: #d4c7b5; --gap: 16px;
   position: fixed; inset: 0; display: grid; grid: "main" minmax(0, 1fr) / minmax(0, 520px); place-content: center; justify-items: center; align-items: center; gap: var(--gap); padding: var(--gap);
-  outline: 0; background: linear-gradient(90deg, #080402a8, #10090484, #080402a8); color: var(--cream); font: 400 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-shadow: none; letter-spacing: 0; }
+  outline: 0; background: linear-gradient(90deg, #080402a8, #10090484, #080402a8); color: var(--cream); font: 500 16px/1.35 var(--plain); text-shadow: none; letter-spacing: 0; }
 #pause[hidden], #pause [hidden] { display: none !important; }
 #pause .sheet { grid-area: main; width: 100%; height: min(100%, 680px); min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px 22px 8px; background: linear-gradient(#1009064d, #100906cf), var(--sailcloth); border: 1px solid var(--thread);
   box-shadow: inset 0 0 0 4px #100804, inset 0 0 0 5px #c48a343d, 0 12px 48px #000b; overflow: hidden; }

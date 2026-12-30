@@ -21,7 +21,7 @@
   position: relative; width: min(94%, 12.5em); aspect-ratio: 5; padding: 0 0 .08em;
   border: 0; color: #fff1c6; background: url("/ui/pennant.svg") center / 100% 100% no-repeat;
   text-shadow: 0 2px #350200, 0 0 8px #3b0100; cursor: pointer;
-  font: 700 clamp(26px, 4.2vh, 58px)/1.1 var(--carved); letter-spacing: .015em;
+  font: 700 clamp(26px, 4.2vh, 58px)/1.1 var(--carved); letter-spacing: .025em;
   filter: drop-shadow(0 3px 8px #000); transition: filter .16s;
 }
 #menu #board:disabled { cursor: wait; filter: saturate(.35) brightness(.75); }
@@ -30,7 +30,7 @@
 #menu :focus-visible { outline: 2px solid #ffe0a5; outline-offset: 4px; }
 #extras { margin-top: 1.2vh; }
 #extras[hidden] { display: block; visibility: hidden; }
-#extras button { display: flex; align-items: center; gap: .55em; border: 0; background: none; padding: .5em; cursor: pointer; color: #efd09a; font: 700 clamp(18px, 2.6vh, 36px)/1.2 var(--plain); text-shadow: var(--edged); }
+#extras button { display: flex; align-items: center; gap: .55em; border: 0; background: none; padding: .5em; cursor: pointer; color: #efd09a; font: 600 clamp(18px, 2.6vh, 36px)/1.2 var(--plain); text-shadow: var(--edged); }
 #extras button::before { content: ""; background: currentColor; width: 1em; height: 1em; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M9 14a5 5 0 0 1 0-7l4-4a5 5 0 0 1 7 7l-2 2M15 10a5 5 0 0 1 0 7l-4 4a5 5 0 0 1-7-7l2-2'/%3E%3C/svg%3E") center/contain; }
 #extras button:hover { color: #fff5dd; text-decoration: underline; text-underline-offset: .22em; }
 @media (prefers-reduced-motion: no-preference) {

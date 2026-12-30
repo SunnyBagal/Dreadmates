@@ -3,7 +3,9 @@
 | Asset | Author | Licence | Source | Used for |
 |---|---|---|---|---|
 | Pirate Kit 2.1 | Kenney | CC0 1.0 | https://kenney.nl/assets/pirate-kit, downloaded 30 December 2026 | Island props, the shovel and the hole. 21 of its models and its colour sheet are in `assets/kit`, with its licence, and `node tools/kit.mjs` bakes them into `client/public/kit.bin` |
-| Grenze Bold and Grenze Gotisch Bold, Latin letters | The Grenze Project Authors and The Grenze Gotisch Project Authors (Omnibus-Type) | SIL Open Font License 1.1 | https://fonts.google.com/specimen/Grenze and https://fonts.google.com/specimen/Grenze+Gotisch, downloaded 30 December 2026 | The in-game lettering: Gotisch for headings and numbers, Grenze for the rest. `client/public/fonts`, with the licence |
+| Grenze Bold and Grenze Gotisch Bold, Latin letters | The Grenze Project Authors and The Grenze Gotisch Project Authors (Omnibus-Type) | SIL Open Font License 1.1 | https://fonts.google.com/specimen/Grenze and https://fonts.google.com/specimen/Grenze+Gotisch, downloaded 30 December 2026 | Original lettering on the flag, compass, sights and health bars. `client/public/fonts`, with the licence |
+| Alegreya Bold, Latin | The Alegreya Project Authors | SIL Open Font License 1.1 | https://fontsource.org/fonts/alegreya | Title screen actions and menu headings. Licence in `client/public/fonts/alegreya-OFL.txt` |
+| Barlow Condensed Bold and Barlow Semi Condensed Medium and SemiBold, Latin | The Barlow Project Authors | SIL Open Font License 1.1 | https://fontsource.org/fonts/barlow-condensed and https://fontsource.org/fonts/barlow-semi-condensed | Pirate names, menu labels and body text. Both families share the licence in `client/public/fonts/barlow-condensed-OFL.txt` |
 
 The files kept here are unchanged. Colours are adjusted as they load (`client/src/scene/islands.ts`).
 
