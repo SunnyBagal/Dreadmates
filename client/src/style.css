@@ -12,7 +12,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #prompt.on { opacity: 1; } #prompt.low { top: auto; bottom: 158px; }
 #prompt i { display: inline-block; width: 1.6em; }
 #prompt kbd { min-width: 32px; height: 32px; margin: -4px 10px 0 0; font-size: 20px; line-height: 30px; }
-#gauges { position: absolute; left: 50%; bottom: 66px; transform: translateX(-50%); display: grid; gap: 13px; text-shadow: var(--edged); }
+/* In the middle, but never over what the bars say. */
+#gauges { position: absolute; left: max(50%, 780px); bottom: 66px; transform: translateX(-50%); display: grid; gap: 13px; text-shadow: var(--edged); }
 .gauge { display: grid; grid-template-columns: 5em 258px 11em; gap: 8px; align-items: center; white-space: nowrap; font-size: 19px; }
 .gauge > span:first-child { text-align: right; }
 .gauge[hidden] { display: none; }

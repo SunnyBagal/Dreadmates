@@ -1,4 +1,4 @@
-import { BAIL, FOOD, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, TRADER_AT, atTrader, carry, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, offer, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
+import { BAIL, FOOD, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, TRADER_AT, atTrader, carry, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, offer, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import { goods } from './goods.ts';
 import { glimpse, islandLabel, nextGoal, type Goal } from './goal.ts';
@@ -144,7 +144,7 @@ export class Hud {
     bar.hidden = full === 0 || full === 40;
     (bar.firstElementChild as HTMLElement).style.transform = `scaleX(${full / 40})`;
   }
-  private stowed = 0; private planks = 0;
+  private stowed = 0;
   /** Barrels aboard the ship. */
   barrels(n: number): void {
     if (n === this.stowed) return;
@@ -161,7 +161,7 @@ export class Hud {
   private quiet(): void { this.one.hide(); this.two.hide(); }
 
   private goal: Goal = { title: '', text: '', x: 0, z: 0, place: '' };
-  private purse = [-1, -1];
+  private purse = [-1, -1, -1];
   private task = ''; private telling = 0;
   /** The next thing to do, the gold mark on the compass, and what is in the purse and the larder. */
   private voyage(net: Net, view: number, me: Vec3, ours: Pose, dt: number): void {
@@ -180,9 +180,9 @@ export class Hud {
     }
     const dx = g.x - me.x, dz = g.z - me.z, far = Math.hypot(dx, dz);
     this.dial.mark('goal', view, g.title ? Math.atan2(dx, dz) : undefined, g.title ? `${g.place[0].toUpperCase()}${g.place.slice(1)} ${far < 20 ? Math.round(far) : Math.round(far / 10) * 10} m` : '');
-    [v.gold, v.food].forEach((n, i) => {
+    [v.gold, v.food, v.planks].forEach((n, i) => {
       if (this.purse[i] === n) return;
-      const e = $(i ? 'food' : 'gold');
+      const e = $(['gold', 'food', 'planks'][i]);
       e.textContent = `${n}`;
       if (this.purse[i] >= 0 && n > this.purse[i]) this.leap(e);
       this.purse[i] = n;
@@ -207,6 +207,7 @@ export class Hud {
       case 'climb': this.say('F', load ? `Carry ${thing} aboard` : 'Climb aboard'); return true;
       case 'rescue': this.say('F', 'Get hauled back to the ship'); return true;
       case 'ashore': this.say('F', load ? `Carry ${thing} ashore` : 'Step ashore'); return true;
+      case 'stow': this.say('F', `Stow the planks below      ${v.planks} of ${PLANKS.most} in the store`); return true;
       case 'drop': this.say('F', net.self.frame === FRAME.WATER ? `Let go of ${thing}${sinks ? '. It will sink' : ''}` : `Put ${thing} down`); return true;
       case 'sell': {
         const gold = offer(load, v.voyage, false), food = offer(load, v.voyage, true);
@@ -253,9 +254,8 @@ export class Hud {
     let open = 0;
     for (let i = 0; i < net.holes.length; i++) if (net.holes[i].open) open++;
     const wet = now[S.flood], hp = net.hp;
-    const store = net.voyage as unknown as { hull?: number; planks?: number }, water = Math.round(clamp(wet, 0, 1) * 100);
-    this.hull.set(store.hull ?? 1); this.hull.water(wet); this.health.set(hp / 100);
-    if ((store.planks ?? 0) !== this.planks) { const n = store.planks ?? 0, e = $('planks'); e.textContent = `${n}`; if (n > this.planks) this.leap(e); this.planks = n; }
+    const water = Math.round(clamp(wet, 0, 1) * 100);
+    this.hull.set(net.voyage.hull); this.hull.water(wet); this.health.set(hp / 100);
     const why = wet >= 1 ? 'going down' : open ? `${open} ${open === 1 ? 'hole' : 'holes'} below` : wet >= BAIL.tide ? 'bail her out' : wet > 0.01 ? 'pumping out' : '', leak = why && `${water}% water, ${why}`;
     if (leak !== this.leak) { this.leak = leak; const e = $('water'); e.hidden = !leak; e.textContent = leak; }
     let crew = 0;
