@@ -323,19 +323,20 @@ export class Hud {
     const hole = holeInReach(net.holes, { x: net.value('x'), y: net.value('y'), z: net.value('z') });
     if (hole) { this.two.hide(); this.one.show('Patch', 0, hole.mend, hole.mend > 0 ? 'hammering' : 'leaking'); return handy.act === 'fill' ? this.say('R', 'Hold to patch the hole', 'F', 'Fill the bucket') : this.say('R', 'Hold to patch the hole'); }
     this.quiet();
+    // Looking at an island: Bo can take her there.
+    const isle = islandInSight(me.x, me.z, view), moored = now[S.anchor] > 0.6 && isle !== undefined && Math.hypot(now[S.x] - isle.x, now[S.z] - isle.z) < isle.r + 32;
+    const there = isle && !moored && net.voyage.bound !== isle.id + 1 && now[S.foe] !== 1 ? `Sail to ${islandLabel(isle.id, net.voyage.lair)}` : '';
     const near = handy.act === 'station' ? handy.station : undefined;
     if (near) {
       if (near.id < STATION.CLIMB_PORT) for (let i = 0; i < MAX_CREW; i++) {
         const at = S.crew + i * C.size;
         if (i !== net.slot && now[at + C.on] && now[at + C.station] === near.id) return this.say('', 'A mate has this');
       }
-      return this.say('F', near.name);
+      return this.say('F', near.name, there && 'T', there);
     }
     if (this.offer(net, handy, ours)) return;
-    // Looking at an island: Bo can take her there.
-    const isle = islandInSight(me.x, me.z, view), moored = now[S.anchor] > 0.6 && isle !== undefined && Math.hypot(now[S.x] - isle.x, now[S.z] - isle.z) < isle.r + 32;
     if (open && p.y > d.deck - 0.6) this.say('', 'Water is coming in. Go down the hatch and patch the holes.');
-    else if (isle && !moored && net.voyage.bound !== isle.id + 1 && now[S.foe] !== 1) this.say('T', `Sail to ${islandLabel(isle.id, net.voyage.lair)}`);
+    else if (there) this.say('T', there);
     else if (now[S.anchor] > 0.6 && this.started > 2) this.say('', 'Find the gold mark on the compass, look that way and press T. Bo will take her there.');
     else if (now[S.anchor] < 0.6 && now[S.sail] < 0.05 && now[S.speed] < 0.5) this.say('', 'Anchor is up. Take the wheel and hold W.');
     else this.say('', '');

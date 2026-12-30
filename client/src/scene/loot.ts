@@ -76,7 +76,7 @@ function basket(b: Builder): void {
 
 /** Everything drawn with the same shapes, and how many there are this frame. */
 interface Stack { meshes: THREE.InstancedMesh[]; n: number }
-export interface Holder { group: THREE.Object3D; mine: boolean }
+export interface Holder { group: THREE.Object3D; mine: boolean; /** The camera is inside them, so neither they nor their load are drawn. */ within: boolean }
 
 /** Draws everything that can be carried, and the marks that show where to look for it. All pooled: nothing is made while playing. */
 export class LootView {
@@ -195,6 +195,7 @@ export class LootView {
       const big = a.kind === LOOT.COFFER ? SMALL : 1;
       if (a.by) {
         const h = holders[a.by - 1];
+        if (h.within) continue;
         // Held low and well forward in your own hands, so you see where you are going.
         const near = h.mine && close;
         lift.set(0, near ? 0.36 : 0.62, near ? 1.02 : a.kind === LOOT.CHEST || a.kind === LOOT.HOARD ? 0.56 : 0.5).applyQuaternion(h.group.quaternion);

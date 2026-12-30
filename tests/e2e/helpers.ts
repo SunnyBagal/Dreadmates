@@ -1,3 +1,4 @@
+import { loadavg } from 'node:os';
 import type { Browser, Page } from '@playwright/test';
 
 const BASE = 'http://localhost:4173';
@@ -10,8 +11,17 @@ export async function open(browser: Browser, query: string, faults: string[]): P
   p.on('console', (m) => { if (m.type() === 'error') faults.push(m.text()); });
   p.on('pageerror', (e) => faults.push(e.message));
   p.on('requestfailed', (r) => faults.push(`failed: ${r.url()}`));
+  const began = Date.now();
   await p.goto(`${BASE}/?test=1&dpr=0.5&${query}`);
-  await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 });
+  const opened = Date.now() - began;
+  const slow = await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 }).then(() => undefined, (e: Error) => e);
+  // A slow start says which step it was on, so nobody has to guess.
+  if (slow || Date.now() - began > 5000) {
+    const steps = await Promise.race([p.evaluate(() => performance.getEntriesByType('mark').filter((m) => m.name.startsWith('dm:')).map((m) => `${m.name.slice(3)} ${Math.round(m.startTime)}`).join(', ') + `, it says "${document.getElementById('status')?.textContent}"`), new Promise<string>((r) => setTimeout(r, 3000, 'page not answering'))]);
+    const said = `start took ${Date.now() - began} ms, page opened ${opened}, load ${loadavg()[0].toFixed(0)}, steps: ${steps}, faults: ${faults.join(' | ')}`;
+    if (slow) throw new Error(`Not ready. ${said}`);
+    console.log(said);
+  }
   await p.evaluate(() => window.__dm.board());
   return p;
 }

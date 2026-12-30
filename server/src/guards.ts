@@ -7,8 +7,8 @@ import type { Targets } from './targets.ts';
 
 /** Steps of their movements kept, for `sweep` to look back on. */
 const PAST = 32;
-/** The gap they leave between themselves and somebody's middle, in metres. */
-const ROOM = 0.9;
+/** The gap they leave between themselves and somebody's middle, in metres. The skull reaches a hand's breadth past its own width, so less than this and it is all you see. */
+const ROOM = 1.4;
 /** Knocked back by a blow: never more than 10 cm a step, like everything that moves a player. */
 const THROWN = { out: 5.2, up: 3 } as const;
 /** Seconds it hunts without getting one blow in before it gives up, and looks about before going home. */
@@ -147,7 +147,7 @@ export class Guards implements Targets {
         if (far < b.from || far > b.to || (b.from > 0 && !this.clear(g.x, g.z, p.x, p.z))) continue;
         return this.begin(i, act);
       }
-      this.walk(i, to, far > 1.9 ? k.speed : 0, dt);
+      this.walk(i, to, far > k.body + ROOM + 0.1 ? k.speed : 0, dt);
       return;
     }
     // Lost them. Look about, then go home, healing.
@@ -169,7 +169,7 @@ export class Guards implements Targets {
     if (t < -b.aim && this.prey(p)) this.face(i, Math.atan2(p.x - g.x, p.z - g.z), dt);
     if (t >= 0 && t < b.strike + dt) {
       const s = Math.min(1, t / b.strike);
-      if (g.act === ACT.POUNCE) { const was = leap(Math.max(0, t - dt) / b.strike), by = (leap(s) - was) * SWEEP.pounce * (m.hit ? 0.25 : 1); this.shift(i, Math.sin(g.yaw) * by, Math.cos(g.yaw) * by); }
+      if (g.act === ACT.POUNCE) { const was = leap(Math.max(0, t - dt) / b.strike), by = (leap(s) - was) * SWEEP.pounce * (m.hit ? 0 : 1); this.shift(i, Math.sin(g.yaw) * by, Math.cos(g.yaw) * by); }
       for (const q of this.crew) {
         if (!q || m.hit >> q.slot & 1 || q.frame !== FRAME.LAND || this.st.hp[q.slot] <= 0 || !this.lands(g, s, q)) continue;
         m.hit |= 1 << q.slot;
@@ -253,7 +253,7 @@ export class Guards implements Targets {
         if (!this.prey(p)) continue;
         const dx = g.x - p.x, dz = g.z - p.z, far = Math.hypot(dx, dz);
         if (far >= lim || far < 1e-6) continue;
-        const by = Math.min(0.06, lim - far), x = g.x + dx / far * by, z = g.z + dz / far * by;
+        const by = Math.min(0.09, lim - far), x = g.x + dx / far * by, z = g.z + dz / far * by;
         // Not into a rock, though: with one at its back it stands its ground.
         if (!LAIR.posts.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + GUARDS[g.kind].body)) this.shift(a, x - g.x, z - g.z);
       }

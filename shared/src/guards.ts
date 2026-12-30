@@ -20,13 +20,13 @@ export interface Blow {
   from: number; to: number;
 }
 export const BLOWS: Record<number, Blow> = {
-  [ACT.SNAP]: { wind: 0.5, strike: 0.14, rest: 0.6, aim: 0.16, hurt: 25, from: 0, to: 2.5 },
+  [ACT.SNAP]: { wind: 0.5, strike: 0.14, rest: 0.6, aim: 0.16, hurt: 25, from: 0, to: 2.7 },
   [ACT.POUNCE]: { wind: 0.7, strike: 0.34, rest: 0.9, aim: 0.2, hurt: 32, from: 3.2, to: 8 },
   [ACT.SMASH]: { wind: 1.05, strike: 0.14, rest: 1.25, aim: 0.36, hurt: 60, from: 0, to: 3.6 },
   [ACT.THROW]: { wind: 1, strike: 0.34, rest: 1.2, aim: 0.26, hurt: 45, from: 4.5, to: 13 },
 };
 /** How far each blow reaches and how wide it is, in metres. */
-export const SWEEP = { snap: 2.7, snapArc: 1, pounce: 7.6, pounceWide: 1.25, smashOut: 2.5, smashWide: 2.35, throwFar: 13.5, throwWide: 0.95 } as const;
+export const SWEEP = { snap: 2.9, snapArc: 1, pounce: 7.6, pounceWide: 1.25, smashOut: 2.5, smashWide: 2.35, throwFar: 13.5, throwWide: 0.95 } as const;
 
 export interface GuardKind {
   health: number; speed: number; /** Radians a second. */ turn: number;
@@ -37,7 +37,7 @@ export interface GuardKind {
   blows: number[];
 }
 export const GUARDS: GuardKind[] = [
-  { health: 295, speed: 6.1, turn: 5.5, body: 0.85, r: 1.05, low: 0, high: 1.75, notice: 7.5, patience: 2.4, wake: 1.2, blows: [ACT.SNAP, ACT.POUNCE] },
+  { health: 330, speed: 6.1, turn: 5.5, body: 0.85, r: 1.05, low: 0, high: 1.75, notice: 7.5, patience: 2.4, wake: 1.2, blows: [ACT.SNAP, ACT.POUNCE] },
   { health: 1550, speed: 4.1, turn: 2.4, body: 1.05, r: 1, low: 0, high: 3.5, notice: 9, patience: 3, wake: 2.2, blows: [ACT.SMASH, ACT.THROW] },
 ];
 

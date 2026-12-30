@@ -9,6 +9,7 @@ import { RAIDER_SIZE } from './goal.ts';
 import { Audio } from './audio.ts';
 import { Controls } from './controls.ts';
 import { Fight } from './fight.ts';
+import { CLIMB_GLIDE, close as closeGap } from './glide.ts';
 import { GuardsView } from './guards.ts';
 import { Hud } from './hud.ts';
 import { Net } from './net.ts';
@@ -37,6 +38,10 @@ const testing = params.get('test') === '1';
 /** Tests play without catching the mouse, unless they ask for it. */
 const loose = testing && params.get('mouse') !== '1';
 
+/** Notes how far the start has got, for tools/cold.mjs. */
+const mark = (step: string): void => { performance.mark(`dm:${step}`); };
+mark('code');
+
 const canvas = $<HTMLCanvasElement>('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -55,6 +60,7 @@ scene.add(camera, sky, rocks.group, lamps.group, spray.group, ...crew.map((c) =>
 /** The islands and everything on them. Their models arrive while we are connecting. */
 let islands: Islands, loot: LootView, tools: Tools;
 const kitReady = loadKit().then((kit) => {
+  mark('files');
   islands = new Islands(env, kit); loot = new LootView(env, kit); tools = new Tools(kit, camera, crew);
   scene.add(islands.group, loot.group);
   // A lit fuse spits.
@@ -114,10 +120,10 @@ const reachable: Handy = { act: '', item: -1 };
 /** How long we have been eating, so it looks at once as it will be. */
 let eating = 0, loadWas = 0, busyFor = 0, digging = false;
 const up = { x: 0, z: 0 };
-const holders: Holder[] = crew.map((c) => ({ group: c.group, mine: false }));
+const holders: Holder[] = crew.map((c) => ({ group: c.group, mine: false, within: false }));
 
 /** What each crew member needs remembered between frames: last drawn place, and the glide after changing frame. */
-const memory = Array.from({ length: MAX_CREW }, () => ({ seen: false, frame: 0, feet: new THREE.Vector3(), glide: new THREE.Vector3(), /** How fast that glide closes, per second. */ ease: 9 }));
+const memory = Array.from({ length: MAX_CREW }, () => ({ seen: false, frame: 0, feet: new THREE.Vector3(), glide: new THREE.Vector3(), /** How fast that glide closes: a share per second, and metres a second at most. */ ease: 9, most: Infinity }));
 
 let net: Net | undefined;
 /** `title` drifts round the ship; `paused` keeps your own view behind the panel. */
@@ -203,7 +209,13 @@ function frame(now: number): void {
   if (hidden(fight.pose.x, fight.pose.z, RAIDER_SIZE)) foe.visible = false;
   if (hidden(pose.x, pose.z, 15)) ship.group.visible = false;
   bucket.group.visible = ship.group.visible;
-  for (let i = 0; i < MAX_CREW; i++) if (i !== net.slot && hidden(memory[i].feet.x, memory[i].feet.z, 1)) crew[i].mesh.visible = false;
+  for (let i = 0; i < MAX_CREW; i++) {
+    const f = memory[i].feet, within = i !== net.slot && encloses(f.x, f.y, f.z);
+    holders[i].within = within;
+    if (i !== net.slot && (within || hidden(f.x, f.z, 1))) crew[i].mesh.visible = false;
+  }
+  const b = bo.group.matrixWorld.elements;
+  bo.mesh.visible = !encloses(b[12], b[13], b[14]);
   ship.peek(camera.position);
 
   renderer.info.reset();
@@ -219,6 +231,8 @@ function frame(now: number): void {
 
 /** Too far off to be seen through the haze or the dark. */
 const hidden = (x: number, z: number, size: number): boolean => Math.hypot(x - camera.position.x, z - camera.position.z) > env.sight + size;
+/** Is the camera inside someone whose feet are here? Nobody is solid to a mate, and the inside of a head is no sight for anyone. */
+const encloses = (x: number, y: number, z: number): boolean => { const c = camera.position; return Math.hypot(x - c.x, z - c.z) < 0.6 && c.y > y - 0.2 && c.y < y + 2.2; };
 
 function drawCrew(t: number, dt: number): void {
   const n = net!, T = n.timeline.now;
@@ -239,12 +253,13 @@ function drawCrew(t: number, dt: number): void {
       if (m.glide.length() > 12) m.glide.set(0, 0, 0);
       if (mine && (m.frame === FRAME.SHIP || f === FRAME.SHIP)) controls.yaw = wrapAngle(controls.yaw + (f === FRAME.SHIP ? -pose.heading : pose.heading));
       // Taking hold of a moving ship, let the climb itself carry you across the gap.
-      m.ease = f === FRAME.SHIP && (mine ? me.station : T[at + C.station]) === STATION.CLIMB_HULL ? 3.5 : 9;
+      const climbs = f === FRAME.SHIP && (mine ? me.station : T[at + C.station]) === STATION.CLIMB_HULL;
+      m.ease = climbs ? CLIMB_GLIDE.ease : 9; m.most = climbs ? CLIMB_GLIDE.most : Infinity;
       const wasLand = m.frame === FRAME.LAND;
       m.frame = f;
       if (f === FRAME.WATER && !wasLand) spray.splash(feet.x, sea.height(feet.x, feet.z), feet.z, 4.5, 60);
     }
-    m.glide.multiplyScalar(Math.exp(-dt * m.ease));
+    closeGap(m.glide, dt, m.ease, m.most);
     feet.add(m.glide);
     m.feet.copy(feet);
     g.position.copy(feet);
@@ -632,6 +647,7 @@ async function start(): Promise<void> {
     note = 'That voyage is over or full, so here is a fresh ship. ';
     joined = await Net.join({ roomId: null, ...options });
   }
+  mark('joined');
   params.set('room', joined.room.roomId);
   history.replaceState(null, '', `?${params}`);
   joined.onLost = () => {
@@ -644,7 +660,9 @@ async function start(): Promise<void> {
   launch(joined.ship, joined.slot);
   joined.onBattle = (type, m) => (type === 'shot' || type === 'cut' ? weapons : fight).receive(type, m);
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
+  mark('ship');
   await kitReady;
+  mark('islands');
   net = joined;
   guards.join(joined);
 
@@ -656,11 +674,14 @@ async function start(): Promise<void> {
   const cull = (on: boolean) => [fight.ship.group, islands.group, rocks.group, guards.group, trader.group, ...crew.map((c) => c.group)].forEach((g) => g.traverse((o) => { if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) o.frustumCulled = on; }));
   cull(false);
   env.follow(shipAt);
+  mark('built');
   await renderer.compileAsync(scene, camera);
+  mark('compiled');
   wake.render(renderer, 0, 0, 0.016);
   renderer.render(scene, camera);
   cull(true);
   ship.fade(-1, 0);
+  mark('drawn');
   joined.timeline.resync();
   last = performance.now();
   requestAnimationFrame(frame);
