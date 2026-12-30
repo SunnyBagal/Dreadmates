@@ -27,6 +27,8 @@ export class BucketView {
     hung.makeTranslation(h.x, h.y, h.z);
   }
 
+  /** Take it out of our own hands for good. */
+  stow(): void { this.mine.removeFromParent(); }
   /** What to show ourselves carrying, given what the server last said. */
   load(real: number): number { return this.poured > 0 && real === LOAD.BUCKET_FULL ? LOAD.BUCKET : real; }
   /** What a crew member has in hand. */
