@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { SERVER } from './ports.ts';
-import { DEFAULT_FLAG, RAIDER_FLAGS, readFlag } from '@dreadmates/shared';
+import { DEFAULT_FLAG, FLAG_BADGES, FLAG_SKULLS, RAIDER_FLAGS, readFlag } from '@dreadmates/shared';
 import { open, send } from './helpers.ts';
 
 declare const window: any;
@@ -50,6 +50,32 @@ test('the captain makes a flag, everyone sees it, and it is still theirs after a
   expect(await flying(a)).toBe(text);
   // The browser itself notes that the old room turned us away. Nothing else may be wrong.
   expect(faults.filter((f) => !f.includes('status of 522'))).toEqual([]);
+});
+
+test('the skulls are fetched when first needed, reached by keyboard, and seen by the crew', async ({ browser }) => {
+  const faults: string[] = [], a = await open(browser, 'seed=5&port=2568', faults);
+  const fetched = (p: Page) => p.evaluate(() => performance.getEntriesByType('resource').filter((r) => /\/skulls-[^/]*\.js$/.test(r.name)).length);
+  expect(await fetched(a)).toBe(0);
+  await a.evaluate(() => window.__dm.pause());
+  await a.getByRole('button', { name: 'Your flag' }).click();
+  const page = a.getByRole('dialog', { name: 'Your flag' });
+  await expect.poll(() => fetched(a)).toBe(1);
+  // From the last of the older badges the arrow key walks on through every skull, and each comes into view.
+  await page.getByRole('radio', { name: 'Badge: Bottle' }).check({ force: true });
+  for (const name of FLAG_BADGES.slice(FLAG_SKULLS)) {
+    await a.keyboard.press('ArrowRight');
+    const one = page.getByRole('radio', { name: `Badge: ${name}`, exact: true });
+    await expect(one).toBeFocused();
+    await expect(one).toBeChecked();
+    await expect(one).toBeInViewport({ ratio: 0.9 });
+  }
+  await page.getByRole('button', { name: 'Fly it' }).click();
+  await expect.poll(async () => readFlag(await flying(a))?.badge).toBe(FLAG_BADGES.length - 1);
+  // Whoever joins now has never opened the flag maker, and gets the drawing all the same.
+  const b = await open(browser, `room=${new URL(a.url()).searchParams.get('room')}&port=2568`, faults);
+  await expect.poll(async () => readFlag(await flying(b))?.badge).toBe(FLAG_BADGES.length - 1);
+  await expect.poll(() => fetched(b)).toBe(1);
+  expect(faults).toEqual([]);
 });
 
 test('Esc closes the flag maker and nothing behind it', async ({ browser }) => {
