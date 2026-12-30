@@ -36,6 +36,8 @@ export class Fencers {
   }));
   /** Somebody of ours is on her deck. */
   boarded = false;
+  /** And has feet there: not still on Rook's rope, or on the way over. */
+  landed = false;
   private o: Outside;
   private ways = new Ways();
   private aboard: PlayerSchema[] = [];
@@ -48,7 +50,7 @@ export class Fencers {
     this.muster();
   }
   muster(): void {
-    this.boarded = false;
+    this.boarded = this.landed = false;
     this.men.forEach((m, i) => {
       const post = POSTS[i];
       Object.assign(m.p, { x: post.x, y: post.y, z: post.z, vx: 0, vy: 0, vz: 0, grounded: true, yaw: 0 });
@@ -69,7 +71,7 @@ export class Fencers {
       const l = this.in(p, foe);
       near ||= Math.abs(l.x) < RAIDER.beam + FENCE.near && l.z > RAIDER.stern - FENCE.near && l.z < RAIDER.bow + FENCE.near && l.y > -2.5 && l.y < 6;
     }
-    this.boarded = this.aboard.length > 0;
+    this.boarded = this.aboard.length > 0; this.landed = this.aboard.some((p) => p.station !== STATION.ROPE);
     this.turns(up);
     this.men.forEach((m, i) => {
       if (!up(i)) { if (m.armed || m.act || m.guard) { m.armed = m.act = m.guard = 0; this.show(m, i); } return; }

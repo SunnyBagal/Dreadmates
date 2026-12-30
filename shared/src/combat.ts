@@ -1,6 +1,7 @@
 import { clamp, wrapAngle } from './constants.ts';
 import { groundHeight } from './islands.ts';
 import { ROCKS, shipToWorld, worldToShip, type Pose, type Vec3 } from './sailing.ts';
+import { Sea } from './waves.ts';
 import { hullHalfWidth, hullProfile, holdHalfWidth, keelLine, railTop, type CannonSpot, type ShipDef } from './ship.ts';
 
 /**
@@ -66,15 +67,44 @@ export function launch(d: ShipDef, pose: Pose, gun: number, traverse: number, la
   out.vx = Math.sin(yaw) * flat + Math.sin(pose.heading) * speed; out.vy = GUN.speed * Math.sin(lay); out.vz = Math.cos(yaw) * flat + Math.cos(pose.heading) * speed;
 }
 /** How far to tip a cannon to hit something `range` metres off and `rise` metres above the muzzle. Beyond its reach it tips as far as helps. */
-export function liftFor(range: number, rise: number): number {
+export const liftFor = (range: number, rise: number): number => tip(range, rise, GUN.low, GUN.high);
+function tip(range: number, rise: number, low: number, high: number): number {
   const v2 = GUN.speed * GUN.speed, g = GUN.gravity, r = Math.max(range, 0.1), under = v2 * v2 - g * (g * r * r + 2 * rise * v2);
-  return under < 0 ? GUN.high : clamp(Math.atan((v2 - Math.sqrt(under)) / (g * r)), GUN.low, GUN.high);
+  return under < 0 ? high : clamp(Math.atan((v2 - Math.sqrt(under)) / (g * r)), low, high);
 }
 /** How far a cannon tipped this much carries before it meets the sea, from `y` metres up. */
 export function carry(lift: number, y = 2): number {
   const up = GUN.speed * Math.sin(lift);
   return GUN.speed * Math.cos(lift) * (up + Math.sqrt(up * up + 2 * GUN.gravity * Math.max(0, y))) / GUN.gravity;
 }
+
+/** How high a gun's muzzle lies over a flat sea, with her on an even keel. */
+const portHeight = (d: ShipDef): number => d.deck + 0.68 * d.fit;
+/** How far out a gunner who tips his cannon this much puts the ball on the sea, and how much to tip it for a distance. */
+export const reachOf = (d: ShipDef, lay: number): number => carry(lay, portHeight(d));
+export const layFor = (d: ShipDef, range: number): number => liftFor(range, -portHeight(d));
+/**
+ * Lay a cannon as a gunner does: he holds a distance, not an angle. The barrel gives a little as she lifts and falls, and for the wave the ball will meet,
+ * so it comes down `reachOf(lay)` metres out in a calm and in a storm. `t` and `storm` say which sea. Fills in the shot, and `laid` with how far the
+ * barrel is tipped and how long the ball will fly.
+ */
+export function holdRange(d: ShipDef, pose: Pose, gun: number, traverse: number, lay: number, speed: number, t: number, storm: number, out: Shot, laid: Laid): void {
+  if (d.cannons[gun].kind === 'mortar') { launch(d, pose, gun, traverse, lay, speed, out); laid.lift = MORTAR.lob; laid.due = 0; return; }
+  const range = reachOf(d, clamp(lay, GUN.low, GUN.high));
+  let lift: number = GUN.rest;
+  for (let i = 0; i < 6; i++) {
+    launch(d, pose, gun, traverse, lift, speed, out);
+    const age = range / (GUN.speed * Math.cos(lift));
+    ballAt(out, age, a);
+    lift = tip(range, later.set(t + age, storm).height(a.x, a.z) - out.y, HOLD.low, HOLD.high);
+  }
+  launch(d, pose, gun, traverse, lift, speed, out);
+  laid.lift = lift; laid.due = range / (GUN.speed * Math.cos(lift));
+}
+export interface Laid { lift: number; due: number }
+const later = new Sea();
+/** How far the barrel may give to hold its range, a little past what the gunner can ask for. */
+const HOLD = { low: -0.5, high: 0.42 } as const;
 
 /** A mortar's ball comes down on the sea `range` metres from the muzzle. The ship's roll and speed are allowed for, so it lands where the ring was. */
 function lob(d: ShipDef, pose: Pose, c: CannonSpot, traverse: number, range: number, out: Shot): void {
@@ -96,6 +126,9 @@ export function ballAt(s: Shot, age: number, out: Vec3): Vec3 {
   out.z = s.z + s.vz * age;
   return out;
 }
+
+/** On its way to its mark a ball goes clean through the top of a wave, as deep as this. */
+export const CREST = 1.5;
 
 /** Is this point, in a ship's own space, inside her hull? */
 export function inHull(d: ShipDef, x: number, y: number, z: number): boolean {

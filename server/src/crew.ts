@@ -1,5 +1,8 @@
-import { HEROES, cleanName, freshArms, heroOf } from '@dreadmates/shared';
+import { HEROES, STATION, cleanName, freshAble, freshArms, heroOf } from '@dreadmates/shared';
 import { PlayerSchema, type VoyageState } from './schema.ts';
+
+/** A number, if that is what came. `Number` itself throws at some of what a message can hold. */
+const num = (v: unknown): number => (typeof v === 'number' ? v : NaN);
 
 /** What a friend asks for as they come aboard. All of it may be missing or nonsense. */
 export interface Wants { hero?: unknown; name?: unknown; team?: unknown }
@@ -31,7 +34,7 @@ export class Crew {
   join(id: string, o: Wants = {}): PlayerSchema {
     const first = this.friends() === 0;
     if (first) this.wanted(o.team);
-    const ask = Number(o.hero), taken = this.taken(), free = HEROES.filter((h) => !taken.has(h.id));
+    const ask = num(o.hero), taken = this.taken(), free = HEROES.filter((h) => !taken.has(h.id));
     // Someone nobody plays yet, rather than sending a mate home.
     const hero = (free.find((h) => h.id === ask) ?? free.find((h) => !this.team.has(h.id)) ?? free[0] ?? HEROES[0]).id;
     this.dismiss(hero);
@@ -71,11 +74,14 @@ export class Crew {
 
   /** Change to another hero, if no friend has them. True if it was done. */
   pick(id: string, hero: unknown): boolean {
-    const p = this.st.players.get(id), h = heroOf(Number(hero));
+    const p = this.st.players.get(id), h = heroOf(num(hero));
     if (!p || p.bot || !h || p.hero === h.id || this.taken().has(h.id)) return false;
     this.dismiss(h.id);
     const own = p.name !== heroOf(p.hero)?.name;
     p.hero = h.id;
+    // A new hero starts afresh, and lets go of whatever the last one was doing.
+    if (p.station === STATION.ROPE) p.station = STATION.NONE;
+    Object.assign(p, freshAble());
     if (!own) p.name = h.name;
     this.muster();
     return true;
@@ -110,7 +116,7 @@ export class Crew {
   private wanted(team: unknown): void {
     if (!Array.isArray(team)) return;
     this.team.clear();
-    for (const h of team.slice(0, 8)) if (heroOf(Number(h))) this.team.add(Number(h));
+    for (const h of team.slice(0, 8)) if (heroOf(num(h))) this.team.add(num(h));
   }
   /** Heroes played by a friend, or kept for one. */
   private taken(): Set<number> { const s = new Set<number>(); for (const [id, p] of this.st.players) if (!p.bot || this.away.has(id)) s.add(p.hero); return s; }
@@ -131,7 +137,7 @@ export class Crew {
     p.slot = slot; p.hero = hero; p.bot = bot; p.name = heroOf(hero)?.name ?? '';
     // Unset fields would reach other players as undefined.
     p.yaw = p.pitch = p.ctl = p.ctl2 = p.held = p.load = 0;
-    Object.assign(p, freshArms());
+    Object.assign(p, freshArms(), freshAble());
     this.hooks.board(p);
     this.st.players.set(id, p);
     return p;

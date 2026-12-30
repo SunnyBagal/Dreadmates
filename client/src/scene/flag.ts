@@ -125,11 +125,11 @@ export class FlagCloth {
     this.map = new THREE.CanvasTexture(c);
     this.map.colorSpace = THREE.SRGBColorSpace;
     this.map.anisotropy = 8;
-    const m = new THREE.MeshStandardMaterial({ map: this.map, roughness: 0.92, side: THREE.DoubleSide }), f = (n: number) => n.toFixed(3), tall = long * H / W;
+    const m = new THREE.MeshStandardMaterial({ map: this.map, roughness: 0.92, side: THREE.DoubleSide }), uSize = { value: new THREE.Vector2(long, long * H / W) };
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, this.u, { uDark: env.u.uDark, uSunDir: env.u.uSunDir, uSun: env.u.uSun });
+      Object.assign(s.uniforms, this.u, { uSize, uDark: env.u.uDark, uSunDir: env.u.uSunDir, uSun: env.u.uSun });
       s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */ `#include <common>
-        uniform float uBeat, uGale;
+        uniform float uBeat, uGale; uniform vec2 uSize;
         // Waves run from the staff to the loose end, growing as they go, with folds hanging from the upper corner.
         vec3 cloth(vec2 p) {
           float x = p.x, y = p.y, loose = smoothstep(0.0, 0.3, x) * (0.4 + 0.6 * x);
@@ -139,7 +139,7 @@ export class FlagCloth {
           side += 0.016 * sin((x * 1.1 + (1.0 - y) * 0.8) * 13.0) * smoothstep(0.0, 0.08, x) * (1.0 - x) * (1.0 - uGale * 0.6);
           float sag = x * x * mix(0.17, 0.045, uGale) * (1.0 + 0.3 * sin(uBeat * 0.23)) + sin(a * 0.6 + 1.0) * 0.012 * x;
           float reach = x * (0.965 - 0.02 * sin(a * 2.0)) - 0.02 * (1.0 - y) * x;
-          return vec3(side * ${f(long)}, y * ${f(tall)} - sag * ${f(long)}, reach * ${f(long)});
+          return vec3(side * uSize.x, y * uSize.y - sag * uSize.x, reach * uSize.x);
         }`)
         .replace('#include <beginnormal_vertex>', /* glsl */ `
           vec3 c0 = cloth(position.xy);
@@ -155,7 +155,7 @@ export class FlagCloth {
           vec3 sunV = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
           totalEmissiveRadiance += diffuseColor.rgb * uSun * max(0.0, -dot(normalize(normal), sunV)) * 0.5 + diffuseColor.rgb * vec3(0.34, 0.25, 0.17) * uDark;`);
     };
-    m.customProgramCacheKey = () => `flag-${f(long)}`;
+    m.customProgramCacheKey = () => 'flag';
     const mesh = new THREE.Mesh(this.shape, m);
     mesh.frustumCulled = false;
     mesh.receiveShadow = false;

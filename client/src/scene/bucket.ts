@@ -10,8 +10,6 @@ export class BucketView {
   readonly group = new THREE.Group();
   /** Outlines that show where to go. They belong in the ship's own space. */
   readonly marks: BailMarks;
-  /** How many are on their hook. */
-  hung = BUCKETS;
   /** Seconds left of the throw we have made but not yet heard back about. */
   poured = 0;
   private pails: THREE.InstancedMesh; private water: THREE.InstancedMesh;
@@ -31,7 +29,7 @@ export class BucketView {
     const h = bucketHook(d);
     // The second hangs a little behind and to the side of the first, and swung round, so it can be seen that there are two.
     hung[0].makeTranslation(h.x, h.y, h.z); hung[1].makeRotationY(0.7).setPosition(h.x + 0.2, h.y - 0.07, h.z - 0.13);
-    this.marks = new BailMarks(d, hung);
+    this.marks = new BailMarks(d);
   }
 
   /** Take it out of our own hands for good. */
@@ -54,7 +52,6 @@ export class BucketView {
       this.pails.setMatrixAt(n++, m);
       if (this.loads[i] === LOAD.BUCKET_FULL) this.water.setMatrixAt(full++, m);
     }
-    this.hung = left;
     for (let i = 0; i < left; i++) this.pails.setMatrixAt(n++, m.multiplyMatrices(ship.matrix, hung[i]));
     this.pails.count = n; this.water.count = full;
     this.pails.visible = n > 0 && ship.visible; this.water.visible = full > 0;

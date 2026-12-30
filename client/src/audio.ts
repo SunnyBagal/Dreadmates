@@ -19,8 +19,18 @@ export class Audio {
   private levels: Record<Group, number> = { all: 0.64, music: 0.25, effects: 1, voices: 1 };
 
   /** Browsers only allow sound after a click or key, so this is called from one. */
-  wake(): void {
-    if (this.ctx) { if (this.ctx.state === 'suspended') void this.ctx.resume(); return; }
+  wake(): void { this.open(); if (this.ctx!.state === 'suspended') void this.ctx!.resume(); }
+  /**
+   * Gets the sound card ready before play, silent until `wake`. Opening it stops the page for a quarter of a second while the browser starts its sound service,
+   * which used to land on the first click. Asking what devices there are starts the same service without stopping anything, and asks the player nothing.
+   */
+  async ready(): Promise<void> {
+    // A page that came over plain http from another machine is not told about devices.
+    try { await navigator.mediaDevices?.enumerateDevices(); } catch { /* Then it is opened the slow way. */ }
+    this.open();
+  }
+  private open(): void {
+    if (this.ctx) return;
     const c = (this.ctx = new AudioContext());
     const group = (g: Group) => { const n = (this.groups[g] = c.createGain()); n.gain.value = this.levels[g]; return n; };
     const all = group('all'), music = group('music'), effects = group('effects'), voices = group('voices');
@@ -84,6 +94,15 @@ export class Audio {
     this.tone((big ? 0.75 : 0.5) * v, big ? 170 : 230, big ? 44 : 70, big ? 0.24 : 0.14, late + 0.012);
     this.hiss((big ? 0.4 : 0.22) * v, 1100 * dull + 200, 90, big ? 0.9 : 0.5, late + 0.03);
   }
+  /** The spyglass drawn out, or pushed shut: brass sliding on brass, and a stop. */
+  glass(out: boolean): void {
+    if (!this.near(0, 1)) return;
+    this.hiss(0.07, out ? 1800 : 3400, out ? 3800 : 1900, 0.14, 0, 'bandpass'); this.hiss(0.09, out ? 2200 : 3600, out ? 4400 : 2000, 0.1, 0.13, 'bandpass');
+    this.tone(0.05, 1500, 1150, 0.05, 0.23, 'triangle');
+  }
+  click(): void { if (!this.near(0, 1)) return; this.tone(0.06, 1700, 1300, 0.03, 0, 'triangle'); this.hiss(0.06, 4200, 2600, 0.04, 0, 'bandpass'); }
+  /** Something has been pointed out: two small bells. */
+  spied(): void { if (!this.near(0, 1)) return; this.tone(0.09, 988, 984, 0.35); this.tone(0.09, 1318, 1312, 0.6, 0.11); }
   private blades = new Map<BladeSound, Float32Array<ArrayBuffer>[]>();
   private cast = new Map<BladeSound, AudioBuffer[]>();
   private turn = 0;
@@ -113,6 +132,13 @@ export class Audio {
       this.tone(0.2 * v, f * 1.5, f * 0.9, 0.24, 0.1, 'sawtooth'); this.hiss(0.12 * v, 1300, 500, 0.2, 0.1, 'bandpass');
     });
   }
+  /** A hook goes out on its line; it bites into wood; a ball is made ready to skip; it skips; a patch is slapped on; and Nix is off. */
+  fling(far: number): void { const v = this.near(far, 12); if (v < 0.03) return; this.hiss(0.3 * v, 500, 2600, 0.24, 0, 'bandpass'); this.tone(0.1 * v, 320, 620, 0.16, 0, 'triangle'); }
+  bite(far: number): void { const v = this.near(far, 16); if (v < 0.03) return; this.tone(0.4 * v, 880, 520, 0.08, 0, 'triangle'); this.tone(0.45 * v, 200, 90, 0.12, 0.01, 'triangle'); this.hiss(0.3 * v, 3000, 900, 0.07); }
+  prime(): void { if (!this.near(0, 1)) return; for (let i = 0; i < 3; i++) this.tone(0.14, 420 + i * 170, 440 + i * 180, 0.09, i * 0.06, 'triangle'); this.hiss(0.14, 2200, 4200, 0.3, 0.05); }
+  skip(far: number): void { const v = this.near(far, 45); if (v < 0.02) return; this.tone(0.5 * v, 260, 620, 0.1, 0, 'triangle'); this.hiss(0.55 * v, 3200, 700, 0.22); }
+  slap(far: number): void { const v = this.near(far, 16); if (v < 0.03) return; this.tone(0.6 * v, 170, 80, 0.12, 0, 'triangle'); this.hiss(0.4 * v, 2100, 500, 0.06); for (let i = 1; i < 4; i++) this.tone(0.28 * v, 520, 300, 0.05, i * 0.09, 'triangle'); }
+  surge(): void { if (!this.near(0, 1)) return; this.hiss(0.5, 300, 1800, 0.7, 0, 'bandpass'); this.tone(0.3, 90, 210, 0.5, 0, 'triangle'); }
   /** A blade or a ball striking home. */
   smack(far: number): void { const v = this.near(far, 14); if (v < 0.03) return; this.hiss(0.45 * v, 2100, 300, 0.09); this.tone(0.4 * v, 190, 70, 0.12, 0, 'triangle'); }
   /** Loading: a pour, a push of the rod, and the lock drawn back. `part` is 0, 1 or 2. */
@@ -134,6 +160,8 @@ export class Audio {
     this.tone(0.7 * v, 150, 45, 0.3); this.hiss(0.8 * v, 3400, 260, 0.38);
     for (let i = 0; i < 5; i++) this.hiss(0.35 * v, 2600 + Math.random() * 1500, 900, 0.05, 0.05 + Math.random() * 0.35, 'bandpass');
   }
+  /** Our own ball has gone home: a deep knock right in the ear, over the crash from across the water. */
+  struck(): void { if (!this.near(0, 1)) return; this.tone(0.6, 210, 62, 0.2, 0, 'triangle'); this.tone(0.22, 660, 520, 0.26, 0.03); this.hiss(0.32, 3000, 500, 0.12); }
   knock(): void { if (!this.near(0, 1)) return; this.tone(0.35, 230, 120, 0.09, 0, 'triangle'); this.hiss(0.25, 1900, 600, 0.05); }
   /** A blade going into sand. */
   dig(): void { if (!this.near(0, 1)) return; this.hiss(0.3, 2400, 500, 0.16, 0, 'bandpass'); this.tone(0.16, 150, 80, 0.08); this.hiss(0.14, 3800, 1500, 0.3, 0.3, 'bandpass'); }

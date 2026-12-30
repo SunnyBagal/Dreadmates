@@ -12,8 +12,8 @@ const NO: Record<Refusal, string> = {
 /** What he buys, dearest first. */
 const WANTS: [string, number][] = [['Treasure chest', LOOT.CHEST], ['Keg of gunpowder', LOOT.POWDER], ['Small chest', LOOT.COFFER], ['Barrel', LOOT.BARREL], ['Planks', LOOT.PLANKS]];
 
-/** Their pictures. The Brig has none, only her name. */
-const PICTURE: (Icon | undefined)[] = ['fruit', 'planks', 'powder', undefined];
+/** Their pictures. */
+const PICTURE: Icon[] = ['fruit', 'planks', 'powder', 'ship'];
 
 /** One line of what he sells. The page is only touched when something changes. */
 class Row {
@@ -21,7 +21,7 @@ class Row {
   constructor(i: number) {
     const w = WARES[i], name = make('span', 'what', i === WARE.PLANKS ? `${w.name}, a pair` : w.name);
     const pic = PICTURE[i];
-    this.box.append(make('kbd', '', `${i + 1}`), pic ? icon(pic) : make('i'), name, this.note, make('b', '', `${w.gold}`));
+    this.box.append(make('kbd', '', `${i + 1}`), icon(pic), name, this.note, make('b', '', `${w.gold}`));
   }
   /** `can` is whether pressing the key would buy it. */
   show(can: boolean, text: string): void {

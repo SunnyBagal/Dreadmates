@@ -159,13 +159,18 @@ class Bed {
   }
 }
 
+/** A boulder that reaches down to the ground on its low side too, however steep it is there. */
+function boulder(b: Bed, x: number, z: number, rx: number, ry: number, sunk: number, seg: number, tint: number, top: number, rough: number, seed: number): void {
+  const y = seaBed(x, z), low = Math.min(seaBed(x + rx, z), seaBed(x - rx, z), seaBed(x, z + rx), seaBed(x, z - rx)), drop = Math.min(rx * 1.5, Math.max(0, y - low)) * 0.8;
+  b.lump([x, y - sunk - drop, z], rx, ry + drop, seg, tint, top, rough, seed);
+}
 /** A coral head: a mound of stone with something of every sort on it, brightest where the light still reaches. */
 function reef(b: Bed, x: number, z: number, size: number, r: () => number, bleak: boolean): void {
   const pick = (from: number[]): number => (bleak ? ASH : from)[Math.floor(r() * (bleak ? ASH : from).length)];
   const y = seaBed(x, z), h = size * 0.5;
-  b.lump([x, y - h * 0.25, z], size * 0.85, h, 14, 0x6a5f52, bleak ? 0x7c787a : 0xa98f86, 0.5, r() * 20);
+  boulder(b, x, z, size * 0.85, h, h * 0.25, 18, 0x6a5f52, bleak ? 0x7c787a : 0xa98f86, 0.5, r() * 20);
   for (let i = 0, n = Math.round(8 + size * 7); i < n; i++) {
-    const g = r() * 6.28, out = Math.sqrt(r()) * size * 1.35, px = x + Math.cos(g) * out, pz = z + Math.sin(g) * out, on = Math.max(0, 1 - (out / (size * 0.85)) ** 2), py = Math.max(seaBed(px, pz), y - h * 0.25 + Math.sqrt(on) * h * 0.86), s = 0.4 + r() ** 1.7 * 0.85, k = r();
+    const g = r() * 6.28, out = Math.sqrt(r()) * size * 1.35, px = x + Math.cos(g) * out, pz = z + Math.sin(g) * out, on = Math.max(0, 1 - (out / (size * 0.85)) ** 2), py = Math.max(seaBed(px, pz) - 0.12, on ? y - h * 0.25 + Math.sqrt(on) * h * 0.86 : -99), s = 0.4 + r() ** 1.7 * 0.85, k = r();
     if (py + s > TOP) continue;
     const o: V = [px, py, pz];
     if (k < 0.24) b.antlers(o, s * 1.2, pick(CORAL), r);
@@ -189,7 +194,7 @@ function strew(b: Bed, x: number, z: number, r: () => number, bleak: boolean): v
   const y = seaBed(x, z), k = r();
   if (y > TOP - 0.6 || y < DEEP + 0.4 || inWreck(x, z)) return;
   if (k < 0.62) for (let i = 0; i < 4; i++) { const px = x + (r() - 0.5) * 1.6, pz = z + (r() - 0.5) * 1.6; b.grass([px, seaBed(px, pz), pz], 0.4 + r() * 0.5, r); }
-  else if (k < 0.9) { const s = 0.2 + r() ** 3 * 1.5; if (WRECKS.some((w) => Math.hypot(w.x - x, w.z - z) < 11)) return; b.lump([x, y - s * 0.2, z], s, s * 0.7, s > 0.6 ? 12 : 8, bleak ? 0x2f2b30 : 0x6b6353, bleak ? 0x4a464c : 0x6f8054, 0.55, r() * 20); }
+  else if (k < 0.9) { const s = 0.2 + r() ** 3 * 1.5; if (WRECKS.some((w) => Math.hypot(w.x - x, w.z - z) < 11)) return; boulder(b, x, z, s, s * 0.7, s * 0.2, s > 0.6 ? 12 : 8, bleak ? 0x2f2b30 : 0x6b6353, bleak ? 0x4a464c : 0x6f8054, 0.55, r() * 20); }
   else b.star([x, y, z], 0.16 + r() * 0.12, [0xe0602f, 0xc83a4a, 0xe8b04a][Math.floor(r() * 3)], r);
 }
 
@@ -206,6 +211,11 @@ export function gardens(): Patch[] {
       for (let i = 0; i < 40 * few; i++) { const [x, z] = spot(any(), 8 + r() ** 1.4 * 48); strew(b, x, z, r, !!isle.bleak); }
       keep(b);
     }
+    // Something to see straight away on the usual way down, from where the ship lies.
+    const at = Math.atan2(isle.quay.x - isle.x, isle.quay.z - isle.z), own = rng(77 + isle.id), [bx, bz] = spot(at, 16), b = new Bed(bx, bz, 16);
+    for (const [turn, s, size] of [[-0.2, 11, 1.1], [-0.09, 15, 1.5], [0.07, 10.5, 1], [0.12, 17, 1.6], [0.24, 12, 1.2]].slice(0, isle.bleak ? 2 : 5)) reef(b, ...spot(at + turn, s), size, own, !!isle.bleak);
+    grove(b, ...spot(at + 0.2, 23), 3, isle.bleak ? 2 : 5, own);
+    keep(b);
   }
   for (const k of ROCKS) {
     const b = new Bed(k.x, k.z, k.r * 3);

@@ -91,3 +91,15 @@ export function port(n = 64, seed = 41) {
 }
 /** A turned bronze knob, for sliders and switches. */
 export const knob = (n = 24, seed = 51) => forge(n, n, [{ at: (x, y) => ball(x, y, n / 2, n / 2 - 1, n / 2 - 3), high: 3, edge: 3, dome: true, of: BRONZE }, { at: (x, y) => Math.max(ball(x, y, n / 2, n / 2 - 1, n / 2 - 5.5), -ball(x, y, n / 2, n / 2 - 1, n / 2 - 7.2)), high: -0.8, edge: 0.8, base: 3, of: BRONZE }, ...rivets([[n / 2, n / 2 - 1]], 2.6, BRONZE, 1.4, 3)], { seed, rust: 0.25, chip: 0.4 });
+/** Wear for the compass: grain, scratches and old green laid thinly over its bronze ring, which is drawn in index.html. */
+export function wear(n = 368, seed = 61) {
+  const out = sheet(n, n), high = new Float32Array(n * n), k1 = 176 / n; // The compass is drawn 176 across.
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = i * k1, y = j * k1; let c = 0; for (let q = 0; q < 3; q++) c = Math.max(c, step(0.025, 0, Math.abs(noise(x * 0.09 + q * 31, y * 0.16 + q * 7, seed + q) - 0.5)) * step(0.55, 0.7, noise(x * 0.12, y * 0.12, seed + 9 + q))); high[j * n + i] = fbm(x * 0.35, y * 0.35, seed + 3) * 1.2 + noise(x * 1.7, y * 1.7, seed + 4) * 0.22 - c * 0.5; }
+  for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+    const x = (i + 0.5) * k1 - 88, y = (j + 0.5) * k1 - 88, r = Math.hypot(x, y), ring = step(61, 62.5, r) * step(73, 71, r); if (ring <= 0) continue;
+    const k = j * n + i, slope = (high[k + 1] - high[k - 1]) * 0.4 + (high[k + n] - high[k - n]) * 0.7, old = step(0.5, 0.75, fbm(x * 0.06, y * 0.06, seed + 5)), o = k * 4;
+    over(out.d, o, 0.2, 0.2, 0.12, old * 0.4 * ring);
+    if (slope > 0) over(out.d, o, 1, 0.82, 0.52, clamp(slope * 1.5) * 0.55 * ring); else over(out.d, o, 0.1, 0.045, 0.02, clamp(-slope * 1.9) * 0.7 * ring);
+  }
+  return out;
+}

@@ -4,7 +4,8 @@ import { open, self, send } from './helpers.ts';
 
 declare const window: any;
 const hoard = (p: Page) => p.evaluate((kind) => { const a = [...window.__dm.net().voyage.loot].find((x: any) => x.kind === kind); return a && { by: a.by, frame: a.frame, x: a.x, z: a.z }; }, LOOT.HOARD);
-const acts = (p: Page) => p.evaluate(() => [...window.__dm.net().room.state.guards].map((g: any) => g.act) as number[]);
+/** They are only sent to those near enough to see them, so wait until they are. */
+const acts = async (p: Page) => (await p.waitForFunction(() => window.__dm.net().room.state.guards?.length > 0)) && p.evaluate(() => [...window.__dm.net().room.state.guards].map((g: any) => g.act) as number[]);
 
 test('whoever lifts the hoard wakes its guardians, falls, and wakes aboard with the hoard left ashore', async ({ browser }) => {
   test.setTimeout(100_000);
@@ -38,6 +39,8 @@ test('a rifle ball bites a sleeping guardian, and wakes it', async ({ browser })
   await p.keyboard.press('4');
   const rise = groundHeight(g.x, g.z) + 0.9 - groundHeight(x, z) - EYE;
   await p.evaluate(([yaw, pitch]) => { const d = window.__dm; setInterval(() => { d.controls.yaw = yaw; d.controls.pitch = pitch; }, 10); }, [g.yaw + Math.PI, Math.atan2(rise, 9)]);
+  // A shot while the rifle still comes up does not count, so wait until it is in hand and the aim has settled.
+  await expect.poll(async () => { const s: any = await self(p); return s.item === 3 && s.wait === 0; }).toBe(true);
   await p.waitForTimeout(600);
   expect((await acts(p))[1]).toBeLessThan(ACT.WAKING);
   await p.evaluate(() => { window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); window.dispatchEvent(new MouseEvent('mouseup', { button: 0 })); });
