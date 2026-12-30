@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
-import { HEROES, LINEUP, SLOOP } from '@dreadmates/shared';
-import { open, test } from './helpers.ts';
+import { CUTTER, HOME, HEROES, LINEUP, SLOOP, berthOf } from '@dreadmates/shared';
+import { open, send, test } from './helpers.ts';
 
 declare const window: any;
 
@@ -55,6 +55,24 @@ test('previewing a pirate keeps every target still and leaving keeps the preview
       await expect(p.locator('.about h2')).toHaveText(HEROES[0].name);
     }
   }
+  expect(faults).toEqual([]);
+});
+
+test('the Sloop can be asked for at sea, and is there at the next pier', async ({ browser }) => {
+  const faults: string[] = [], p = await open(browser, 'seed=5&port=2568&ship=1', faults);
+  await send(p, { at: [0, 0, 0], anchor: 1 });
+  await p.waitForFunction(() => Math.hypot(window.__dm.pose.x, window.__dm.pose.z) < 5);
+  await p.evaluate(() => window.__dm.choose());
+  await p.getByRole('button', { name: 'Your ship Cutter' }).click();
+  const sloop = p.locator('.hulls .card').first();
+  await expect(sloop).toContainText('she waits for you at the next pier');
+  await sloop.locator('.take').click();
+  await expect(sloop).toContainText('Waits for you at the next pier');
+  await expect(p.locator('.vessel')).toHaveText('Your ship Cutter, then the Sloop');
+  const home = berthOf(HOME, CUTTER.beam);
+  await send(p, { at: [home.x, home.z, 0], anchor: 1 });
+  await expect(sloop.locator('.who')).toHaveText('Your ship');
+  expect(await p.evaluate(() => window.__dm.def().name)).toBe('Sloop');
   expect(faults).toEqual([]);
 });
 

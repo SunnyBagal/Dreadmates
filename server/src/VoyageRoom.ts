@@ -108,7 +108,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.t = finite(options.t, 0, 1e6, options.seed === undefined ? Math.floor(Math.random() * 5) * DAY + Math.random() * 40 : (finite(options.seed, 0, 1e6, 0) * 7.3) % 3600);
     if (options.hour !== undefined) this.state.t = whenHour(finite(options.hour, 0, 24, 8), this.state.t);
     Object.assign(this.ship, shipOfLevel(finite(options.level, 1, 9, 1)));
-    this.state.level = this.ship.level;
+    this.state.level = this.ship.level; this.state.next = 0;
     this.state.ship = new ShipSchema();
     this.stormTarget = finite(options.storm, 0, 1, 0);
     this.state.storm = this.stormTarget;
@@ -219,15 +219,22 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   onUncaughtException(e: Error, where: string): void { if (this.faults++ < 5 || this.faults % 3600 === 0) console.error(`Fault ${this.faults} in ${where}, room ${this.roomId}:`, e); }
   onBeforePatch(): void { this.veil.look(this.clients, this.stormTarget); }
 
-  /** The captain asks for another ship: one they may sail, at a pier, afloat. */
-  private pickShip(id: string, level: unknown): void { if (this.crew.commands(id) && maySail(this.state.fleet, level) && this.sim.anchor > 0.6 && this.sim.flood < 1 && berthNear(this.ship, this.sim)) this.refit(level as number); }
+  /** The captain asks for another ship, one they may sail. At a pier she is theirs at once. Anywhere else she waits for them at the next, and asking for the one they have calls it off. */
+  private pickShip(id: string, level: unknown): void { if (this.crew.commands(id) && maySail(this.state.fleet, level)) { this.state.next = level === this.ship.level ? 0 : level as number; this.exchange(false); } }
+  /** The ship that waits for them, once ours lies at a pier. Those who did not just ask for her are told. */
+  private exchange(tell: boolean): void {
+    const { next } = this.state, s = this.sim;
+    if (!next || s.anchor < 0.6 || s.flood >= 1 || !berthNear(this.ship, s)) return;
+    this.refit(next);
+    if (tell) this.tell('news', 'exchanged');
+  }
   /** Give the crew another ship where this one lies. Those aboard, what is in the hold, and the damage go with them, unless she is `fresh` from the builder. */
   refit(level: number, fresh = false): void {
     const to = shipOfLevel(level), s = this.sim, was = this.ship.hold;
     if (to.level === this.ship.level) return;
     const isle = berthNear(this.ship, s);
     Object.assign(this.ship, to);
-    this.state.level = to.level;
+    this.state.level = to.level; this.state.next = 0;
     if (isle) { const { x, z } = berthOf(isle, to.beam); Object.assign(s, { x, z, speed: 0 }); }
     if (fresh) { this.battle.patchAll(); s.flood = 0; } else this.battle.carry(was);
     this.bo.rest(s); this.brains.moved(); this.toWheel(this.state.players.get('bo')!);
@@ -376,7 +383,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     }
     this.arsenal.record(this.pose);
     this.haul.step(this.sim, this.pose, dt);
-    this.till.step(dt);
+    this.till.step(dt); this.exchange(true);
     this.diving.step(dt);
     this.sharks.step(dt);
     this.powder.step(dt);
@@ -511,6 +518,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.haulTo = undefined;
     this.battle.patchAll();
     this.haul.fitOut();
+    if (this.state.next) this.refit(this.state.next);
     this.bo.rest(s);
     shipPose(this.ship, s, 0, this.sea, this.pose);
     for (const p of wake) this.wake(p);

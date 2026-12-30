@@ -23,6 +23,9 @@
 .choose .called { display: flex; align-items: center; gap: .8em; color: var(--quiet); }
 .choose .called input { width: 11.6em; padding: .46em .8em; color: white; background: #dce5ff09; border: 1px solid var(--rule); border-radius: .25em; }
 .choose .called input::placeholder { color: #c3ced8; }
+.choose .vessel { margin-left: auto; color: var(--quiet); white-space: nowrap; }
+.choose .vessel b { color: white; font-weight: 600; }
+.choose .vessel:hover { color: white; text-decoration: underline; text-underline-offset: .22em; }
 
 .pirates { min-height: 0; display: grid; grid-template-columns: 32% 38% minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .roster, .about { margin-block: 3vh; }
@@ -110,6 +113,11 @@
 .hulls .value { text-align: right; font-variant-numeric: tabular-nums; }
 .hulls .who { margin-top: auto; font-weight: 600; }
 .hulls .locked .who { color: #ffd392; }
+/* What can be pressed looks like it. */
+.hulls .take:enabled ~ .who { align-self: flex-start; padding: .42em .8em; border: 1px solid #ffcb7580; border-radius: .25em; color: var(--accent); pointer-events: none; }
+.hulls .card:hover .take:enabled ~ .who { background: var(--accent); color: #1b130e; }
+.hulls .waits { border-color: var(--accent); border-style: dashed; }
+.hulls .waits .who { color: var(--accent); }
 @media (max-height: 680px), (max-width: 1100px) {
   .choose { --pad: 2.5vw; font-size: 13px; }
   .roster, .about { margin-block: 2vh; }
@@ -131,7 +139,7 @@
   .pirates { grid-template-columns: 50% 50%; grid-template-rows: 60% 40%; }
   .about { grid-column: 1/-1; grid-row: 2; margin-top: .75em; }
   .about h2 { display: inline; margin-inline: .45em; font-size: 2em; }
-  .roster-hint, .crew-size { display: none; }
+  .roster-hint, .crew-size, .choose .vessel { display: none; }
   .row h3 { font-size: 1em; }
   .row .along { font-size: .82em; }
   .choose-bar { flex-wrap: wrap; gap: .6em; padding: .8em 0; justify-content: space-between; }
