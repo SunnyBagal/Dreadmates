@@ -24,10 +24,10 @@ export const HULL = {
   low: 0.35,
 } as const;
 
-/** All the holes she has open, by size, and how loose the timbers round them are. In holes of size 1 in a sound ship, for `stepFlood`. */
-export function leakage(holes: Iterable<{ open: boolean; size: number }>, hull: number): number {
+/** All the holes she has open, by size, and how loose the timbers round them are. None comes in on the side that is `shut`, 1 or -1. In holes of size 1 in a sound ship, for `stepFlood`. */
+export function leakage(holes: Iterable<{ open: boolean; size: number; x?: number }>, hull: number, shut = 0): number {
   let n = 0;
-  for (const h of holes) if (h.open) n += h.size;
+  for (const h of holes) if (h.open && !((h.x ?? 0) * shut > 0)) n += h.size;
   return n * (1 + HULL.worn * (1 - hull));
 }
 /** Seconds of work to close a hole. */

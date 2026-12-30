@@ -72,6 +72,8 @@ export class Mind {
   bumped = -1; bumpedAt = -9;
   /** Until when his own hook is bringing something in. */
   towing = -9;
+  /** Not before then does she look again for somewhere to throw a keg. */
+  lobbing = -9;
   /** The shark he has his eye on, and whether he saw this rush coming. */
   shark = -1; brave = 0;
   private sulks = new Map<number, number>();

@@ -210,4 +210,33 @@ export const ICONS = {
     { d: (x, y, z) => { const X = x - 0.12 - (y - 0.6) * 0.2; return Math.max(len(X, z) - 0.36 + 0.22 * (y - 0.6), Math.abs(y - 0.78) - 0.25) * 0.85; }, col: RED, lines: (x, y) => (x - y * 0.2) * 13 },
     { d: (x, y, z) => Math.min(cap(x, y, z, [0.2, 1.02, 0.1], [0.58, 0.96, 0.2], 0.03), cap(x, y, z, [0.58, 0.96, 0.2], [0.62, 0.66, 0.2], 0.04, 0.085)), col: GOLD, lines: (x) => x * 16 },
   ],
+  wave: () => [ // A great wave curling over, and a small ship riding down its face.
+    { d: (x, y, z) => { const face = len(x - 0.42, y - 0.12) - 0.62, back = len(x + 0.12, y + 0.42) - 1.02; return Math.max(Math.min(Math.max(back, -face, Math.abs(z) - 0.34), box(x, y + 0.82, z, 1.02, 0.18, 0.34, 0.1)), -y - 1, Math.abs(x) - 1.04) * 0.75; }, col: SEA, lines: (x, y) => len(x - 0.42, y - 0.12) * 14, dark: 0.04 },
+    ...[[-0.3, 0.72, 0.19], [-0.02, 0.78, 0.18], [0.24, 0.7, 0.15], [0.42, 0.55, 0.12], [-0.56, 0.52, 0.14]].map(([a, b, r]) => ({ d: (x, y, z) => len(x - a, y - b, z - 0.12) - r, col: [0.95, 0.96, 0.9], lines: (x, y) => (x + y) * 9, dark: -0.18 })),
+    { d: put((x, y, z) => Math.max(ell(x, y - 0.1, z, 0.36, 0.3, 0.16), y - 0.06), 0.42, -0.42, 0.3, -0.3), col: WOOD, lines: up(18) },
+    { d: put((x, y, z) => cap(x, y, z, [0, 0, 0], [0, 0.62, 0], 0.035), 0.42, -0.42, 0.3, -0.3), col: DARK },
+    { d: put((x, y, z) => box(x - 0.02, y - 0.36, z - 0.05 + x * x * 0.5, 0.24, 0.18, 0.03), 0.42, -0.42, 0.3, -0.3), col: BONE, lines: up(14), dark: -0.1 },
+  ],
+  fleet: () => [ // One ship, and two that are not there.
+    ...[[-0.52, 0.2, -0.35, 0.62], [0.54, 0.24, -0.35, 0.62], [0, -0.24, 0.25, 1]].flatMap(([a, b, c, k], i) => {
+      const at = (f) => { const g = put(f, 0, 0, 0, 0.04); return (x, y, z) => g((x - a) / k, (y - b) / k, (z - c) / k) * k; }, pale = i < 2;
+      return [
+        { d: at((x, y, z) => Math.max(ell(x, y + 0.16, z, 0.72, 0.46, 0.3), y + 0.26 - x * x * 0.3)), col: pale ? [0.4, 0.55, 0.58] : WOOD, lines: (x, y) => y * 16, dark: pale ? 0.05 : 0 },
+        { d: at((x, y, z) => Math.min(cap(x, y, z, [-0.2, -0.3, 0], [-0.2, 0.86, 0], 0.045), cap(x, y, z, [0.3, -0.3, 0], [0.3, 0.7, 0], 0.045))), col: pale ? [0.4, 0.55, 0.58] : DARK },
+        { d: at((x, y, z) => Math.min(box(x + 0.2, y - 0.3, z - 0.08 + (x + 0.2) ** 2 * 0.6, 0.29, 0.34, 0.03), box(x - 0.34, y - 0.24, z - 0.08 + (x - 0.34) ** 2 * 0.6, 0.2, 0.27, 0.03))), col: pale ? [0.72, 0.84, 0.82] : [0.3, 0.2, 0.34], lines: (x, y) => y * 13, dark: pale ? -0.12 : 0.05 },
+      ];
+    }),
+    { d: (x, y, z) => box(x, y + 0.82 - 0.05 * sin(x * 7), z - 0.4, 1.02, 0.12, 0.2, 0.06) * 0.8, col: SEA, lines: (x, y) => (y - 0.05 * sin(x * 7)) * 13 },
+  ],
+  supper: () => pose([ // A red-hot chilli with a flame for a stalk.
+    { d: (x, y, z) => { const t = clamp((x + 0.78) / 1.4), cy = -0.5 + 0.55 * t * t; return len(clamp(x, -0.78, 0.62) - x, y - cy, z) - 0.045 - 0.29 * Math.sin(Math.min(1, t * 1.15) * 1.9) ** 1.3; }, col: RED, lines: (x, y) => (y - x * 0.5) * 12, },
+    { d: (x, y, z) => Math.min(ell(x - 0.74, y - 0.08, z, 0.2, 0.25, 0.27), cap(x, y, z, [0.8, 0.12, 0], [1.02, 0.36, 0], 0.07, 0.05)), col: LEAF, lines: (x) => x * 14 },
+    ...[[0.1, 0.34, 0.95, 0.3], [-0.32, 0.12, 0.62, 0.22], [0.56, 0.42, 0.55, 0.2]].flatMap(([a, b, h, w]) => [
+      { d: (x, y, z) => { const t = clamp((y - b + 0.1) / h), r = w * Math.sqrt(t) * (1 - t) * 2.1 + 0.005; return Math.max(len(x - a - 0.1 * sin(y * 6 + a * 9) * t, (z + 0.05) * 1.6) - r, -y + b - 0.1, y - b - h) * 0.6; }, col: [1, 0.55, 0.12], tint: (x, y) => (Math.abs(x - a - 0.05 * sin(y * 6)) < w * 0.4 * (1 - clamp((y - b) / h)) ? [1, 0.88, 0.4] : [1, 0.52, 0.1]), lines: (x) => x * 10, dark: -0.22 },
+    ]),
+  ], -0.1, -0.12),
+  family: () => [[-0.5, 0.3, -0.3, 0.56], [0.52, 0.34, -0.3, 0.56], [0, -0.34, 0.3, 0.68]].flatMap(([a, b, c, k]) => ICONS.figs().map((p) => { // Figs, and more of the same.
+    const at = (f) => f && ((x, y, z) => f((x - a) / k, (y - b) / k, ((z ?? 0) - c) / k));
+    return { ...p, d: (x, y, z) => at(p.d)(x, y, z) * k, lines: at(p.lines) && ((x, y, z) => at(p.lines)(x, y, z) * k * 1.4), mark: at(p.mark), tint: at(p.tint) };
+  })),
 };

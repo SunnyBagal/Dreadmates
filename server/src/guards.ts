@@ -96,6 +96,12 @@ export class Guards implements Targets {
     this.remember();
   }
   private held = true;
+  /** A row of posts somebody has put up to keep them out, and what is called when a heavy blow falls on it. */
+  readonly wall: { x: number; z: number; r: number }[] = [];
+  onWall: () => void = () => {};
+  /** Everything that stands in their way. */
+  private *posts(): Iterable<{ x: number; z: number; r: number }> { yield* LAIR.posts; yield* this.wall; }
+  private behind(g: GuardSchema, q: Vec3): boolean { return this.wall.length > 0 && !this.clear(g.x, g.z, q.x, q.z, this.wall); }
 
   private begin(i: number, act: number): void {
     const g = this.st.guards[i], m = this.minds[i];
@@ -214,6 +220,8 @@ export class Guards implements Targets {
       for (const q of this.crew) {
         if (!q || m.hit >> q.slot & 1 || q.frame !== FRAME.LAND || this.st.hp[q.slot] <= 0 || !this.lands(g, s, q)) continue;
         m.hit |= 1 << q.slot;
+        // The wall takes it, and a heavy one is felt in the wood.
+        if (this.behind(g, q)) { if (HEAVY.has(g.act)) this.onWall(); continue; }
         m.idle = 0;
         const dx = q.x - g.x, dz = q.z - g.z, far = Math.hypot(dx, dz) || 1;
         this.land(q, { by: b.hurt, dx: -dx / far, dz: -dz / far, ...THROWN, heavy: HEAVY.has(g.act), met: (how) => { if (how === MET.CLEAN) m.reel = REEL; } });
@@ -244,7 +252,7 @@ export class Guards implements Targets {
   private walk(i: number, to: number, speed: number, dt: number): void {
     const g = this.st.guards[i], k = GUARDS[g.kind];
     let near = 3.2, bend = 0;
-    if (speed > 0) for (const o of LAIR.posts) {
+    if (speed > 0) for (const o of this.posts()) {
       const dx = o.x - g.x, dz = o.z - g.z, wide = o.r + k.body + 0.25, far = Math.hypot(dx, dz), gap = far - wide;
       if (gap > near) continue;
       const off = wrapAngle(to - Math.atan2(dx, dz)), clear = Math.asin(Math.min(1, wide / Math.max(far, 0.01)));
@@ -261,7 +269,7 @@ export class Guards implements Targets {
     const g = this.st.guards[i], k = GUARDS[g.kind], dry = (x: number, z: number) => groundHeight(x, z) > GUARD_SHORE + 0.2;
     let x = g.x + dx, z = g.z + dz;
     if (!dry(x, z)) { if (dry(x, g.z)) z = g.z; else if (dry(g.x, z)) x = g.x; else return; }
-    for (const o of LAIR.posts) {
+    for (const o of this.posts()) {
       const px = x - o.x, pz = z - o.z, lim = o.r + k.body, far = Math.hypot(px, pz);
       if (far < lim && far > 1e-6) { x += (px / far) * (lim - far); z += (pz / far) * (lim - far); }
     }
@@ -306,9 +314,9 @@ export class Guards implements Targets {
     }
   }
   /** Nothing solid between two points: they do not throw at rocks. */
-  private clear(ax: number, az: number, bx: number, bz: number): boolean {
+  private clear(ax: number, az: number, bx: number, bz: number, posts: Iterable<{ x: number; z: number; r: number }> = this.posts()): boolean {
     const dx = bx - ax, dz = bz - az, dd = dx * dx + dz * dz || 1;
-    for (const o of LAIR.posts) {
+    for (const o of posts) {
       const t = clamp(((o.x - ax) * dx + (o.z - az) * dz) / dd, 0, 1);
       if (Math.hypot(ax + dx * t - o.x, az + dz * t - o.z) < o.r - 0.05) return false;
     }
