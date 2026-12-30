@@ -132,7 +132,7 @@ export class Brains {
     if (m.order === ORDER.BAIL) return sim.flood < 0.03;
     if (m.order === ORDER.MEND) return !needs(this);
     if (m.order === ORDER.FIGHT && (this.prowling() || this.crossing)) return false;
-    if (m.order === ORDER.GUNS || m.order === ORDER.FIGHT) return !this.world.battle.foes.some((f) => f.sailing) && this.now - m.told > 25 && !(m.order === ORDER.FIGHT && st.guards.some((g) => g.act >= 2 && g.act < 6));
+    if (m.order === ORDER.GUNS || m.order === ORDER.FIGHT) return !this.world.battle.foes.some((f) => f.sailing) && this.now - m.told > 25 && !(m.order === ORDER.FIGHT && st.guards.some((g) => g.act >= ACT.WAKING && g.act !== ACT.DEAD));
     if (m.order === ORDER.FETCH) { const p = this.person(m.by); return !p || onShip(p.frame); }
     if (m.order === ORDER.LOOT) return this.now - m.told > 20 && this.idleFor > 25;
     return false;
@@ -141,7 +141,7 @@ export class Brains {
   private get beaten(): boolean { const { guards } = this.world.st, { foes } = this.world.battle; if (foes.some((f) => f.sailing)) return false; return foes.some((f) => f.is !== FOE.NONE) || (guards.length > 0 && guards.every((g) => g.act === ACT.DEAD)); }
   private idleFor = 0;
   /** Is a guardian awake and near enough to matter? */
-  hunted(p: PlayerSchema): boolean { return this.world.st.guards.some((g) => g.act >= ACT.WAKING && flat(g, p) < 40); }
+  hunted(p: PlayerSchema): boolean { return this.world.st.guards.some((g) => g.act >= ACT.WAKING && g.act !== ACT.DEAD && flat(g, p) < 40); }
   /** Is a person standing on the black island with anything there still to be fought? */
   prowling(): boolean {
     return this.world.st.guards.some((g) => g.act !== ACT.DEAD) && this.folk.some((p) => !p.bot && p.frame === FRAME.LAND && this.world.st.hp[p.slot] > 0 && Math.hypot(p.x - LAIR.x, p.z - LAIR.z) < LAIR.r);
@@ -178,7 +178,7 @@ export class Brains {
     war.guns = guns > 0;
     for (const p of this.folk) this.asea.set(p.slot, p.frame === FRAME.WATER && st.hp[p.slot] > 0 ? (this.asea.get(p.slot) ?? 0) + dt : 0);
     for (const p of this.folk) this.still.set(p.slot, p.held || Math.hypot(p.vx, p.vz) > 1.2 ? 0 : (this.still.get(p.slot) ?? 0) + dt);
-    for (let i = 0; i < st.guards.length; i++) if (st.guards[i].act !== this.acts[i]) { this.acts[i] = st.guards[i].act; this.began[i] = st.t; }
+    for (let i = 0; i < st.guards.length; i++) { const g = st.guards[i], id = g.nth * 32 + g.act; if (id !== this.acts[i]) { this.acts[i] = id; this.began[i] = st.t; } }
     if ((this.planned -= dt) <= 0) { this.planned = 0.4; this.plan(); }
     for (let i = this.answers.length - 1; i >= 0; i--) if (this.answers[i].at <= this.now) { const { m, what } = this.answers.splice(i, 1)[0]; m.said = -9; this.say(m, what, 0); }
     // One mate thinks in any one step.
