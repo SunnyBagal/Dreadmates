@@ -30,6 +30,9 @@ export class Timeline {
   private lastArrival = 0;
   private relock = false;
 
+  /** The server's own time at this moment of ours, in seconds: not held back, as `time` is. */
+  clock(localNow: number): number { return localNow + this.offset; }
+
   /** The slot to fill with the next snapshot. Call `commit` when done. */
   get next(): Float64Array { return this.ring[this.count % RING]; }
 

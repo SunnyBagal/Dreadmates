@@ -141,7 +141,7 @@ function lair(b: Band, part: number, take: number): void {
   if ([2, 3, 5, 6].includes(k)) for (const at of [0, 0.36, 4, 4.36]) b.lay(drum(52, 0.8, r), at, at % 4 ? 0.22 : 0.36, 0, 0.5, 0, 0.004);
   // Someone breathing who is not there, and the crew, far down.
   if (k === 1 || k === 7) b.lay(voice(CREW[4], 50.3, 3.4, 'ou', 0, r), 4, 0.24, k === 1 ? -0.8 : 0.8, 0.9, 0, 0);
-  if (k === 5) for (const [i, m] of [50, 51, 57].entries()) b.lay(voice(CREW[i + 1], m, whole * 0.7, 'u', 0, r), 1 + i, 0.16, PLACE[i + 1], 0.9, 0, 0.05);
+  if (k === 5) for (const [i, m] of [50, 51, 57].entries()) b.lay(voice(CREW[i + 1], m, whole * 0.7, 'u', 0, r), 1 + i, 0.09, PLACE[i + 1], 0.9, 0, 0.05);
 }
 
 // --- Stand to the Guns: our own. Four layers, each let in by the danger ---
