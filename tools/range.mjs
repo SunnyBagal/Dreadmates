@@ -56,11 +56,14 @@ async function swim([name, hour, storm]) {
 /** How wide he is drawn between his knees and his neck, as far to the side of his middle as nineteen in twenty of his corners go, and how high his hat stands. Stouter far off, as the shader has it: see `surface()`. */
 const drawn = (p) => p.evaluate(() => {
   const d = window.__dm, c = d.fight().foes[0].crew[window.mark.i], m = c.mesh, g = m.geometry, pos = g.attributes.position, nor = g.attributes.normal, o = c.group.matrixWorld.elements, eye = d.memory[d.net().slot].feet;
-  const dx = o[12] - eye.x, dz = o[14] - eye.z, far = Math.hypot(dx, dz), t = Math.min(1, Math.max(0, (far - 20) / 90)), stout = 0.12 * t * t * (3 - 2 * t), wide = [], v = c.group.position.clone();
+  const dx = o[12] - eye.x, dz = o[14] - eye.z, far = Math.hypot(dx, dz), t = Math.min(1, Math.max(0, (far - 20) / 90)), stout = 0.12 * t * t * (3 - 2 * t), wide = [], v = c.group.position.clone(), w = v.clone(), n = v.clone();
   let top = 0;
   m.updateMatrixWorld(true);
   for (let i = 0; i < pos.count; i++) {
-    v.set(pos.getX(i) + nor.getX(i) * stout, pos.getY(i) + nor.getY(i) * stout, pos.getZ(i) + nor.getZ(i) * stout); m.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld);
+    v.fromBufferAttribute(pos, i); m.applyBoneTransform(i, v);
+    w.fromBufferAttribute(pos, i).addScaledVector(n.fromBufferAttribute(nor, i), 0.01); m.applyBoneTransform(i, w); w.sub(v).multiplyScalar(100);
+    const r = Math.min(1, Math.max(0, (Math.hypot(v.x, v.z) - 0.28) / 0.18)), swell = stout * (1 - r * r * (3 - 2 * r));
+    v.x += w.x * swell; v.z += w.z * swell; v.applyMatrix4(m.matrixWorld);
     const up = v.y - o[13]; top = Math.max(top, up);
     if (up > 0.45 && up < 1.2) wide.push(Math.abs((v.x - o[12]) * dz - (v.z - o[14]) * dx) / far);
   }
