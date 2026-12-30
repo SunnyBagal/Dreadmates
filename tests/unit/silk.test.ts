@@ -100,8 +100,11 @@ describe("dead men's fleet", () => {
     r.run(FLEET.shown + 0.1); expect(fire()).toBe(true);
     r.run(FLEET.lasts); expect(fire()).toBeFalsy();
     // And what that comes to in her side.
-    const water = (sly: boolean) => { const o = sea(20), b = o.r.room.battle, s = b.shot(0, 0); Object.assign(s, { sly, x: o.foe.x - 8, y: 1.6, z: o.foe.z, vx: 60, vy: 0, vz: 0 }); b.loose(s); o.r.run(0.3); return o.foe.flood; };
-    expect(water(false)).toBeGreaterThan(0); expect(water(true)).toBeGreaterThan(water(false) * 1.7);
+    const water = (sly: boolean) => { const o = sea(20), b = o.r.room.battle, s = b.shot(0, 0); Object.assign(s, { sly, x: o.foe.x - 8, y: 1.6, z: o.foe.z, vx: 60, vy: 0, vz: 0 }); b.loose(s); o.r.run(0.3); return { flood: o.foe.flood, told: o.r.sent.some((m) => m.type === 'news' && m.m.id === 'surprise') }; };
+    const plain = water(false), sly = water(true);
+    expect(plain.flood).toBeGreaterThan(0); expect(sly.flood).toBeGreaterThan(plain.flood * 1.7);
+    // And the crew are told of it.
+    expect(plain.told).toBe(false); expect(sly.told).toBe(true);
   });
   test('all her men stay at the guns while a false ship floats, and nobody mends her', () => {
     const { r, foe, works } = fleet(), men = foe.crew.fencers.men; for (const z of [-3, 0, 3]) foe.hurts.strike(-RAIDER.beam, z, 1);
