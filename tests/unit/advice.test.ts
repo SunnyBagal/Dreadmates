@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { HERO, HEROES, MOVES } from '../../shared/src/index.ts';
-import { Once, keyWords, type Piece } from '../../client/src/advice.ts';
+import { HERO, HEROES, MOVES, PAIRS } from '../../shared/src/index.ts';
+import { Once, keyWords, pairWords, type Piece } from '../../client/src/advice.ts';
 
 const DT = 1 / 60;
 /** A place for news like the game's, and somebody who reads it. */
@@ -34,5 +34,13 @@ describe('what is said of a key', () => {
     expect(all).toHaveLength(16); expect(new Set(all.map((p) => p.id)).size).toBe(16);
     for (const p of all) expect(p.text.length).toBeLessThan(140);
     expect(keyWords(HERO.GALE, 'X')!.text).toMatch(new RegExp(`^X  ${MOVES[HERO.GALE].ult.name}`)); expect(keyWords(0, 'Q')).toBeUndefined();
+  });
+});
+describe('what is said of a pair', () => {
+  it('is said to both of them, whichever is which, and to nobody else', () => {
+    const ours = pairWords(HERO.GALE, [HERO.EMBER]); expect(ours.map((p) => p.id)).toEqual(['+fanned']); expect(pairWords(HERO.EMBER, [HERO.GALE])).toEqual(ours);
+    expect(ours[0].text).toContain('Gale and Ember'); expect(ours[0].text).toContain(PAIRS.find((p) => p.id === 'fanned')!.line);
+    expect(pairWords(HERO.JUNO, [HERO.GALE, HERO.EMBER])).toEqual([]); expect(pairWords(HERO.GALE, [])).toEqual([]);
+    for (const p of PAIRS) expect(pairWords(p.heroes[0], [p.heroes[1]])[0].text.length).toBeLessThan(150);
   });
 });

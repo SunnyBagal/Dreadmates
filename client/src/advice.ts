@@ -1,4 +1,4 @@
-import { CHARGE, MOVES, SAYS, STATION, mayAble } from '@dreadmates/shared';
+import { BODIES, CHARGE, MOVES, PAIRS, SAYS, STATION, heroOf, mayAble } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import type { GuardsView } from './guards.ts';
 import type { Net } from './net.ts';
@@ -17,6 +17,12 @@ export function keyWords(hero: number, key: 'Q' | 'X'): Piece | undefined {
   if (!m || !tips) return undefined;
   const move = key === 'Q' ? m.q : m.ult;
   return { id: `${key}${hero}`, text: `${key}  ${move.name}${/[!?]$/.test(move.name) ? '' : '.'} ${key === 'Q' ? tips.q : tips.ult}` };
+}
+
+/** What we could do together with each friend aboard, by their heroes, in the words of the list of keys. */
+export function pairWords(mine: number, friends: readonly number[]): Piece[] {
+  return PAIRS.filter(({ heroes: [a, b] }) => (a === mine && friends.includes(b)) || (b === mine && friends.includes(a)))
+    .map((p) => ({ id: `+${p.id}`, text: `${p.heroes.map((h) => heroOf(h)!.name).join(' and ')}: ${p.word} ${p.line}` }));
 }
 
 /** Says things once, one after another, and only in a calm moment. What is swept away by other news before it could be read is said again. */
@@ -49,15 +55,26 @@ function kept(where: () => Storage, key: string): { has(id: string): boolean; ad
   return { has: (id) => all.includes(id), add: (id) => { all.push(id); try { where().setItem(key, all.join(' ')); } catch { /* As above. */ } } };
 }
 
-/** What a new player's Q and X do, each the first time it can be used in peace. */
+/** The heroes of the people aboard with us. Mates do not count. */
+function friends(net: Net): number[] {
+  const all: number[] = [];
+  for (let i = 0; i < BODIES; i++) { const o = i === net.slot ? undefined : net.mateAt(i); if (o && !o.bot && o.hero) all.push(o.hero); }
+  return all;
+}
+
+/** What a new player's Q and X do, each the first time it can be used in peace, and once a voyage what we can do together with a friend. */
 export class Advice {
   private taught = kept(() => localStorage, KEYS);
-  private once = new Once((id) => this.taught.has(id), (id) => this.taught.add(id));
+  /** Pairs told of on this voyage: a page loaded again is still the same one. */
+  private told: ReturnType<typeof kept> | undefined;
+  private once = new Once((id) => this.list(id).has(id), (id) => this.list(id).add(id));
+  private list(id: string): ReturnType<typeof kept> { return id[0] === '+' ? this.told! : this.taught; }
   /** `free` is false behind a panel, or while a shout or the like is up. */
   update(net: Net, fight: Fight, guards: GuardsView, feet: { x: number; z: number }, free: boolean, dt: number): void {
+    this.told ??= kept(() => sessionStorage, `dm-pairs-${net.room.roomId}`);
     const T = net.timeline.now, me = net.self;
     const quiet = free && !net.hushed && net.hp > 0 && me.station !== STATION.DOWN && T[S.flood] < 0.05 && !fight.foes.some((f) => f.is(T) !== 0) && !guards.master.up && !guards.hulks.some((h) => Math.hypot(h.x - feet.x, h.z - feet.z) < NEAR);
-    const p = this.once.step(quiet, fight.news, () => [mayAble(me) ? keyWords(me.hero, 'Q') : undefined, (net.voyage.ults[net.slot] ?? 0) >= CHARGE.full ? keyWords(me.hero, 'X') : undefined], dt);
+    const p = this.once.step(quiet, fight.news, () => [mayAble(me) ? keyWords(me.hero, 'Q') : undefined, (net.voyage.ults[net.slot] ?? 0) >= CHARGE.full ? keyWords(me.hero, 'X') : undefined, ...pairWords(me.hero ?? 0, friends(net))], dt);
     if (p) fight.advise(p.text);
   }
 }
