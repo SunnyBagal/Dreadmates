@@ -14,7 +14,9 @@ import { CLIMB_GLIDE, close as closeGap } from './glide.ts';
 import { GuardsView } from './guards.ts';
 import { Hud } from './hud.ts';
 import { Net } from './net.ts';
+import { Diver } from './diver.ts';
 import { Pace } from './pace.ts';
+import { SharksView } from './sharks.ts';
 import { Stats } from './stats.ts';
 import { C, S } from './timeline.ts';
 import { Weapons } from './weapons.ts';
@@ -77,6 +79,9 @@ const guards = new GuardsView(env);
 scene.add(guards.group);
 const depths = new Underworld(env);
 scene.add(depths.group);
+const sharks = new SharksView(env), diver = new Diver(), feetOf = (i: number): THREE.Vector3 => memory[i].feet;
+scene.add(sharks.group);
+sharks.onFin = (x, z) => { wake.puck(x, z, 0, 0, 0.35, 0.55, 1.1); };
 const audio = new Audio(), controls = new Controls();
 const bo = new CrewMesh(6, env), gunView = new GunView();
 /** Built once we know which ship this crew sails. */
@@ -215,6 +220,8 @@ function frame(now: number): void {
   // What the haze or the dark hides is not drawn. It has faded out by then, so nothing is seen to go.
   const sight = under ? env.murkSight : env.sight;
   sky.visible = !under;
+  sharks.update(t, sea, camera.position, sight, depths, audio, dt);
+  diver.update(net, feetOf, under, depths, audio, dt);
   depths.update(camera.position, under, level, sight, t, dt);
   islands.update(camera.position, sight, under);
   rocks.update(camera.position, sight);
@@ -331,7 +338,7 @@ function drawVoyage(t: number, dt: number): void {
   ISLANDS.forEach((i, k) => { const far = Math.hypot(at.x - i.x, at.z - i.z); if (far < best) { best = far; near = k; } });
   loot.sight = env.sight; loot.dark = env.dark;
   loot.roost(ISLANDS[near].x, ISLANDS[near].z);
-  loot.update(v.loot, v.site, holders, ship.group.matrix, sea, camera.position, (first || close) && !fixedCamera && mode !== 'title', (x, z) => { spray.splash(x, sea.height(x, z), z, 1.3, 3); wake.puck(x, z, 0, 0, 0.7, 0.8, 1.4); }, dt);
+  loot.update(v.loot, v.site, holders, ship.group.matrix, sea, camera.position, (first || close) && !fixedCamera && mode !== 'title', (x, y, z) => { if (under) return depths.bubble(x, y, z, 0.015 + Math.random() * 0.05); spray.splash(x, sea.height(x, z), z, 1.3, 3); wake.puck(x, z, 0, 0, 0.7, 0.8, 1.4); }, dt);
   const shop = Math.hypot(camera.position.x - TRADER.x, camera.position.z - TRADER.z) < Math.min(260, env.sight + TRADER.r);
   trader.group.visible = shop;
   if (!shop) return;
@@ -693,14 +700,15 @@ async function start(): Promise<void> {
   mark('islands');
   net = joined;
   joined.adrift = adrift;
-  guards.join(joined);
+  guards.join(joined); sharks.join(joined);
 
   // Draw every material and effect once before play, so nothing compiles mid-voyage.
   for (const c of crew) { c.group.visible = c.mesh.visible = true; c.soak(c === crew[0]); }
   spray.group.children.forEach((c) => { c.visible = true; });
-  depths.all(); islands.all(); rocks.all(); loot.all(); tools.all(); weapons.view.all(); guards.all();
+  depths.all(); sharks.all(); islands.all(); rocks.all(); loot.all(); tools.all(); weapons.view.all(); guards.all();
   // The enemy and the islands too, wherever the camera points, so they never hitch the game when they come into view.
-  const cull = (on: boolean) => [depths.group, fight.ship.group, islands.group, rocks.group, guards.group, trader.group, ...crew.map((c) => c.group)].forEach((g) => g.traverse((o) => { if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) o.frustumCulled = on; }));
+  const culled = new Set<THREE.Object3D>();
+  const cull = (on: boolean) => [depths.group, sharks.group, fight.ship.group, islands.group, rocks.group, guards.group, trader.group, ...crew.map((c) => c.group)].forEach((g) => g.traverse((o) => { if (o instanceof THREE.Mesh && (on ? culled.has(o) : o.frustumCulled && !(o instanceof THREE.InstancedMesh))) { culled.add(o); o.frustumCulled = on; } }));
   cull(false);
   env.follow(shipAt);
   mark('built');
@@ -730,7 +738,7 @@ if (testing) {
     __dm: {
       ready: () => !!net && !board.disabled,
       net: () => net, draw: () => renderer.render(scene, camera), parts: () => ({ sky, ocean: ocean.mesh, ship: ship.group, enemy: fight.ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group, below: depths.group, guards: guards.group }), env, pace: () => ({ sharp: pace.sharp, shadows: pace.shadows }), def: () => def, stats, controls, renderer, fight: () => fight, weapons: () => weapons, hud, sea, pose, memory, handy: () => reachable,
-      invite: inviteLink, crew, guards,
+      invite: inviteLink, crew, guards, sharks, depths,
       loadMs: () => loadMs,
       board: () => setMode('playing'), pause: () => setMode('paused'),
       thirdPerson: (on: boolean) => { first = !on; },
