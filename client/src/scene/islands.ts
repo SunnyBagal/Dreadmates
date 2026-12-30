@@ -11,6 +11,8 @@ import { Shop } from './shop.ts';
 import { lattice, woodTextures } from './textures.ts';
 import { submerge } from './water.ts';
 
+/** Ready to mix. Turning a paint's number into light for every corner took longer than the mixing. */
+const mix = (hex: number): THREE.Color => new THREE.Color(hex);
 const DRY = 0xf4d79a, DAMP = 0xb98f5c, PALE = 0xffe9b8, GRASS = [0x74a83e, 0x4f8a36, 0x97b04c], EARTH = 0xa9774c, WEED = 0x4f7a5a;
 /** The same places on a bleak island: black sand, ash and scorched earth. */
 const BLACK = { dry: 0x5a4f55, pale: 0x857a7c, damp: 0x2b252b, grass: [0x4b4440, 0x3a3335, 0x5b5348], earth: 0x2f282e, weed: 0x2c3a3c };
@@ -75,27 +77,27 @@ export class Islands {
 
   private ground(isle: Island): [THREE.BufferGeometry, THREE.BufferGeometry] {
     const B = isle.bleak, rows = LAND + SEA, pos: number[] = [], col: number[] = [], c = new THREE.Color(), d = new THREE.Color(), n1 = lattice(16, 60 + isle.id), n2 = lattice(32, 70 + isle.id);
+    const dry = mix(B ? BLACK.dry : DRY), pale = mix(B ? BLACK.pale : PALE), grass = (B ? BLACK.grass : GRASS).map(mix), earth = mix(B ? BLACK.earth : EARTH), damp = mix(B ? BLACK.damp : DAMP), weed = mix(B ? BLACK.weed : WEED), palms = isle.props.filter((o) => o.kind.startsWith('palm'));
     for (let j = 0; j <= rows; j++) for (let i = 0; i < SEG; i++) {
       const g = (i / SEG) * Math.PI * 2, dx = Math.sin(g), dz = Math.cos(g), edge = inland(isle, isle.x + dx, isle.z + dz) + 1;
       const out = j <= LAND ? edge * Math.pow(j / LAND, 0.85) : edge + 1.4 * (j - LAND) + 0.16 * (j - LAND) ** 2;
       const x = isle.x + dx * out, z = isle.z + dz * out, y = groundHeight(x, z), s = edge - out;
       pos.push(x, y, z);
       const a = n1(x * 0.16 + 40, z * 0.16 + 40), b = n2(x * 0.5 + 90, z * 0.5 + 90), slope = Math.hypot(groundHeight(x + 0.6, z) - groundHeight(x - 0.6, z), groundHeight(x, z + 0.6) - groundHeight(x, z - 0.6)) / 1.2;
-      c.setHex(B ? BLACK.dry : DRY).lerp(d.setHex(B ? BLACK.pale : PALE), a * 0.6);
+      c.copy(dry).lerp(pale, a * 0.6);
       // Green inland, thinning to sand at the edges and on levelled ground.
       let green = smoothstep(9, 14, s + (a - 0.5) * 9);
       for (const f of isle.flats) green *= smoothstep(f.r * 0.7, f.r + 3, Math.hypot(x - isle.x - f.x, z - isle.z - f.z) + (b - 0.5) * 2);
       // A trodden path up from the landing.
       if ((x - isle.x) * isle.side > 0) green *= smoothstep(1.2, 3, Math.abs(z - isle.z + Math.sin(x * 0.3) * 0.8) + (b - 0.5));
-      const grass = B ? BLACK.grass : GRASS;
-      d.setHex(grass[a > 0.55 ? 0 : 1]).lerp(new THREE.Color(grass[2]), b * 0.5);
+      d.copy(grass[a > 0.55 ? 0 : 1]).lerp(grass[2], b * 0.5);
       c.lerp(d, green);
-      c.lerp(d.setHex(B ? BLACK.earth : EARTH), smoothstep(0.55, 0.85, slope) * 0.8);
-      c.lerp(d.setHex(B ? BLACK.damp : DAMP), 1 - smoothstep(-0.2, 1.6, s + (b - 0.5) * 0.8));
-      c.lerp(d.setHex(B ? BLACK.weed : WEED), smoothstep(-7, -14, s) * 0.7);
+      c.lerp(earth, smoothstep(0.55, 0.85, slope) * 0.8);
+      c.lerp(damp, 1 - smoothstep(-0.2, 1.6, s + (b - 0.5) * 0.8));
+      c.lerp(weed, smoothstep(-7, -14, s) * 0.7);
       // Lie in the shade of the palms.
       let shade = 1;
-      for (const o of isle.props) if (o.kind.startsWith('palm')) shade = Math.min(shade, 0.72 + 0.28 * smoothstep(0, 2.6 * o.size, Math.hypot(x - isle.x - o.x, z - isle.z - o.z)));
+      for (const o of palms) shade = Math.min(shade, 0.72 + 0.28 * smoothstep(0, 2.6 * o.size, Math.hypot(x - isle.x - o.x, z - isle.z - o.z)));
       c.multiplyScalar(shade);
       col.push(c.r, c.g, c.b);
     }
@@ -125,17 +127,20 @@ export class Islands {
     const LEAF = new THREE.Color(0x4f8f2f), TIMBER = new THREE.Color(0x8c6a48), TRUNK = new THREE.Color(0x967a5a), STONE = new THREE.Color(0xa07a62), FOAM = new THREE.Color(0xfff2d6), RED = new THREE.Color(0xb5362a), STRAW = new THREE.Color(0xdcae5a);
     if (isle.bleak) { STONE.setHex(0x3f3841); TIMBER.setHex(0x54443c); FOAM.setHex(0x8d8480); }
     /** The kit is brighter and cooler than our world, so its paint is warmed towards ours. */
-    const warm = (kind: string, lift: number) => (cr: number, cg: number, cb: number, y: number, out: number[]) => {
-      const shade = lift * (0.78 + 0.22 * clamp(y / 1.5, 0, 1));
-      if (lairPiece(kind)) { out[0] = cr; out[1] = cg; out[2] = cb; }
-      else if (kind.startsWith('rocks')) paint(STONE, cr, cg, cb, isle.bleak ? 0.9 : 0.75, out);
-      else if (cg > cr * 1.4) paint(LEAF, cr, cg, cb, 0.7, out);
-      else if (kind.startsWith('flag-high') && cb > cr * 0.85) paint(RED, cr, cg, cb, 0.9, out);
-      else if (kind === 'structure-roof' && y > 2.1) paint(STRAW, cr, cg, cb, 0.6, out);
-      else if (cb > 0.55 && cr > 0.55) paint(FOAM, cr, cg, cb, 0.6, out);
-      else if (cr > cb * 1.5) paint(kind.startsWith('palm') ? TRUNK : TIMBER, cr, cg, cb, 0.84, out);
-      else { out[0] = cr; out[1] = cg; out[2] = cb; }
-      for (let k = 0; k < 3; k++) out[k] *= shade;
+    const warm = (kind: string, lift: number) => {
+      const is = (name: string) => kind.startsWith(name), own = lairPiece(kind) !== undefined, rocks = is('rocks'), flag = is('flag-high'), roof = kind === 'structure-roof', bark = is('palm') ? TRUNK : TIMBER;
+      return (cr: number, cg: number, cb: number, y: number, out: number[]) => {
+        const shade = lift * (0.78 + 0.22 * clamp(y / 1.5, 0, 1));
+        if (own) { out[0] = cr; out[1] = cg; out[2] = cb; }
+        else if (rocks) paint(STONE, cr, cg, cb, isle.bleak ? 0.9 : 0.75, out);
+        else if (cg > cr * 1.4) paint(LEAF, cr, cg, cb, 0.7, out);
+        else if (flag && cb > cr * 0.85) paint(RED, cr, cg, cb, 0.9, out);
+        else if (roof && y > 2.1) paint(STRAW, cr, cg, cb, 0.6, out);
+        else if (cb > 0.55 && cr > 0.55) paint(FOAM, cr, cg, cb, 0.6, out);
+        else if (cr > cb * 1.5) paint(bark, cr, cg, cb, 0.84, out);
+        else { out[0] = cr; out[1] = cg; out[2] = cb; }
+        for (let k = 0; k < 3; k++) out[k] *= shade;
+      };
     };
     const put = (h: Heap, kind: string, x: number, y: number, z: number, yaw: number, s: number, tilt = 0): void => {
       const piece = lairPiece(kind) ?? kit.get(kind);
