@@ -65,7 +65,7 @@ export class Net {
   /** Given the line up, or been told that it is gone: from there on the SDK sees to coming back. */
   private givenUp = false;
   /** Has the line gone quiet? */
-  get hushed(): boolean { return this.silent > HUSH; }
+  get hushed(): boolean { return this.silent > HUSH && !this.givenUp; }
 
   private constructor(room: Room) {
     this.room = room;

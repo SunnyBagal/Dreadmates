@@ -78,9 +78,10 @@ jobs.push(['twelve seconds in the background', async () => {
 jobs.push(['cut off without a goodbye', async () => {
   const p = await pair({ rtt: 60 }), t = performance.now();
   const slot = p.you.net.slot, body = () => p.mate.net.room.state.players.get(p.you.net.room.sessionId), at = () => performance.now() - t, s1 = (v) => (v / 1000).toFixed(1);
-  let hushed = 0, gone = 0, dropped = 0; p.bad.hold(); p.you.net.onHold = (w) => { if (w) dropped ||= at(); };
-  while ((!gone || !dropped) && at() < 16000) { await wait(50); if (p.you.net.hushed) hushed ||= at(); if (body()?.bot) gone ||= at(); }
+  let hushed = 0, gone = 0, dropped = 0, both = 0; p.bad.hold(); p.you.net.onHold = (w) => { if (w) dropped ||= at(); };
+  while ((!gone || !dropped) && at() < 16000) { await wait(50); if (p.you.net.hushed) { hushed ||= at(); if (dropped) both++; } if (body()?.bot) gone ||= at(); }
   // And the line comes back.
+  if (both) throw new Error('two notices at once about the one line');
   p.bad.cut(); p.bad.release(); const u = performance.now(); while (body()?.bot && performance.now() - u < 12000) await wait(50);
   console.log(`${'a dead line'.padEnd(34)} you are told after ${s1(hushed)} s, the page starts coming back after ${s1(dropped)}, a mate minds your body after ${s1(gone)}; line mended: ${body() && !body().bot && !p.you.lost && p.you.net.slot === slot ? `in your own body again after ${s1(performance.now() - u)} s` : 'DID NOT COME BACK'}`);
   await p.mate.stop(); clearInterval(p.you.timer); p.bad.close(); p.good.close();
