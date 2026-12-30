@@ -181,7 +181,11 @@ export function aimHook(q: Catch, p: PlayerState & { slot: number }, eye: Vec3, 
   }
   for (let i = 0; i < q.loot.length; i++) { const a = q.loot[i]; if (a.kind && !a.by && !a.deep && a.frame === FRAME.WATER) offer(0, FRAME.WATER, a.x, 0, a.z, a.x, q.level(a.x, a.z) + 0.2, a.z, i, -1, GRAPPLE.cone * 1.3); }
   if (onShip(p.frame) && q.afloat) for (const o of q.swimmers) if (o.slot !== p.slot && o.frame === FRAME.WATER && o.y > -4) offer(0, FRAME.WATER, o.x, o.y, o.z, o.x, q.level(o.x, o.z) + o.y + 1.2, o.z, -1, o.slot, GRAPPLE.cone);
+  // Whoever points at somebody means them, and not the rail they stand behind.
+  const rail = best;
+  if (out.hook) best = Math.min(1, best * 3);
   q.men?.((id, x, y, z) => { if (Math.hypot(x - eye.x, y - eye.y, z - eye.z) > GAFF.reach) return; const was = best; offer(0, FRAME.LAND, x, y, z, x, y, z, -1, -1, GAFF.cone); if (best < was) out.man = id; });
+  if (out.man < 0) best = rail;
   return best < 1;
 }
 /** No island in the way. */

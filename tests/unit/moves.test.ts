@@ -132,6 +132,13 @@ describe('Grapple', () => {
     expect(w.crew.up(1)).toBe(false);
     expect(w.told('overboard').length).toBe(1);
   });
+  test('pointed at a man by the rail, it takes the man and not the rail', () => {
+    const w = sea([HERO.ROOK], 12); w.r.cheat('a', { place: [2.2, 3, 0] }); w.r.run(0.3);
+    let at: any; w.crew.each((i: number, o: any) => { if (i === 1) at = { ...o }; });
+    // Half a metre wide of the middle of him, as a hand on a rolling deck is.
+    w.r.step({ a: idle({ buttons: Q, ...look(w, w.p, at.x, at.y, at.z + 0.5) }) });
+    expect(w.r.sent.filter((m) => m.type === 'hook').at(-1)!.m.man).toBe(1);
+  });
   test('boots first, and it hurts', () => {
     const w = sea([HERO.ROOK], 12), m = w.crew.fencers.men[1].p;
     board(w, w.p, m.x * 0.5, m.z); w.p.y += 0.05; Object.assign(w.p, { hook: HOOK.FLUNG, grounded: false });
