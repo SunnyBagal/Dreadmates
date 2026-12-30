@@ -2,7 +2,7 @@
 
 # Dreadmates
 
-A browser pirate game where 1 to 4 friends crew one ship. Pick one of four pirates, hire the others as mates or bring friends. Sail to the treasure island, dig up what is buried there, get it past a raider or board her and take hers, sell it at the trader's stall, and save for the Brig. And somewhere off every route lies Widowmaw, a black island with a hoard worth four chests and four guardians asleep around it. Bring a friend.
+A browser pirate game where 1 to 4 friends crew one ship. Pick one of eight pirates, hire others as mates or bring friends. Sail to the treasure island, dig up what is buried there, get it past a raider or board her and take hers, sell it at the trader's stall, and save for the Galleon. And somewhere off every route lies Widowmaw, a black island with a hoard worth eight chests and three guardians asleep around it. Bring a friend.
 
 ## Play
 
@@ -18,14 +18,15 @@ Open http://localhost:5173 and use **Copy invite link**. A friend on the same ne
 | WASD, mouse, Space | Move, look, jump or push up in the water. Swim at the ship and hold W or Space to climb aboard, S to let go |
 | C, in the water | Dive. You swim the way you look, and Space rises. A breath lasts forty seconds. Down there are reefs, wrecks and sharks |
 | F | Use whatever the prompt says: the wheel, a cannon, a ladder, the pier, the chest, the bucket. Hold it on the X to dig up all three finds |
-| Q | Your pirate's ability. Rook throws a grapple and swings, on the raider too. Ember makes the next cannonball skip. Nix races through the water. Tully throws a patch at a hole |
+| Q | Your pirate's ability. Rook's grapple, Ember's sticky keg, Nix's slipstream, Tully's bulwark, Gale's wind, Silk's straw man, Saffron's pot, Juno's monkey. Esc, **Controls** tells what each does |
+| X | Your pirate's ultimate, once it has filled. It fills by helping the crew. Fourteen pairs of pirates do more together: the choosing screen names them and **Controls** says how |
 | 1 to 5, or the mouse wheel | Empty hands, cutlass, pistol, rifle, spyglass. Click to swing or shoot, R to reload. Three cuts follow one another |
 | Right mouse button | With the cutlass: hold to guard, and click from there to lunge. With empty hands: the spyglass. The wheel zooms, and resting it on something for a second marks it for the crew |
 | E | Eat fruit to heal. At the trader, open or close his price list, and buy with 1 to 4 |
 | W A S D at the wheel | Hold to speed up, steer, brake and reverse |
 | Mouse and click at a cannon | Point the gun and fire. The marks show the distance, and the line ends where the ball meets the sea. Hold to keep firing as it loads |
-| T | Tell Bo, your helmsman, to sail the way you are looking. Look at an island and he docks there. Ashore, T calls the ship to you. Hold T to stop the ship |
-| Hold G | Orders for Bo and the mates: bail, mend, guns, loot, follow, fight, fetch, hold. Lean the mouse and let go, or press a number. **Fight** lays you alongside a raider so you can leap across, **Guns** keeps her at cannon range |
+| T | Tell Bo, your helmsman, to sail the way you are looking. Look at an island and he docks there. Ashore, T calls the ship to you. Hold T to stop the ship. On a raider, T marks her for every gun |
+| Hold G | Orders for Bo and the mates: bail, mend, guns, loot, follow, fight, fetch, hold. Lean the mouse and let go, or press a number. Tab goes to the next mate, Q calls a mate's ability and X the ultimate. **Fight** lays you alongside a raider so you can leap across, **Guns** keeps her at cannon range |
 | Hold R below deck | Patch holes, then nail planks over the damage. Planks bring the hull back, patches only stop the leak |
 | F with the bucket | Take it from the front of the mast, fill it below, throw it over the side (or click). The prompt counts how many are left |
 | Space or C in a sinking ship | Swim out. Or stay, and wake on the next one |
@@ -36,7 +37,7 @@ Open http://localhost:5173 and use **Copy invite link**. A friend on the same ne
 | B | Calm or storm (prototype only, takes about 25 seconds to build) |
 | ` or F3 | Frame times, draw calls, ping and correction size |
 
-Cut down a raider's crew and her cargo is yours, but get off before she sinks. The captain's flag flies from the mast: make it under **Your flag**, on the choosing screen or in the Esc panel. On a clear night, look up and hold your gaze on the stars.
+There are three ships: the Cutter and the Brig are free, and the trader sells the Galleon. While you steer with a raider about, a mate keeps the guns; F at his gun gives it to you. Later raiders may come in pairs, hide in smoke, heat their shot or throw a hook over your rail: shoot the man at it, or cut the line with your sword. Cut down a raider's crew and her cargo is yours, but get off before she sinks. On the black island your mates fight as long as you do. The captain's flag flies from the mast: make it under **Your flag**, on the choosing screen or in the Esc panel. On a clear night, look up and hold your gaze on the stars.
 
 Try a bad connection with `COLYSEUS_LATENCY=150 pnpm dev`.
 
@@ -54,10 +55,10 @@ pnpm test:e2e      # real browsers, including 150 ms of delay
 
 `node tools/budget.mjs` says in about a minute whether the game is within its budget. `tools/hitches.mjs` names every long frame, `tools/soak.mjs` shows whether anything grows, and `tools/looks.mjs` compares pictures before and after a change.
 
-`tools/server/` holds the server's own tools: `step` times each part of a step, `weigh` weighs what is sent, `line` plays over bad connections, `rough` sends nonsense to your own local server, `rooms` opens and closes rooms, and `soak` plays with four browsers.
+`tools/server/` holds the server's own tools: `step` times each part of a step, `weigh` weighs what is sent, `line` plays over bad connections, `rough` sends nonsense to your own local server, `rooms` opens and closes rooms, and `soak` plays with four browsers. `tools/crewplay.mjs` plays a crew of up to four with real keys, each over a line of its own. `node tests/unit/crews.ts` fights whole raids with any heroes, and `node tests/unit/lair.ts` the black island with mates.
 
 `node tools/load.mjs --players 100` fills a server with players and times both ends. See [a hundred players](docs/HUNDRED_PLAYERS.md).
 
-Page options: `?test=1` exposes a test hook, `?seed=5` fixes the starting wind and waves, `?storm=1` starts in a storm, `?ship=2` sails the Brig instead of the Cutter, `?foe=0` sails without raiders, `?hour=23` sets the hour, `?pace=0` holds full quality on a slow machine. A raider turns up about 9 seconds after you leave an island's waters with a chest aboard, and about 75 seconds after without one.
+Page options: `?test=1` exposes a test hook, `?seed=5` fixes the starting wind and waves, `?storm=1` starts in a storm, `?ship=2` sails the Brig and `?ship=3` the Galleon instead of the Cutter, `?ads=1` outlines the sponsor slots, `?foe=0` sails without raiders, `?hour=23` sets the hour, `?pace=0` holds full quality on a slow machine. A raider turns up about 9 seconds after you leave an island's waters with a chest aboard, and about 75 seconds after without one.
 
 Read next: [game plan](docs/GAME_PLAN.md), [decisions](docs/DECISIONS.md), [assets](docs/ASSETS.md), [later](docs/LATER.md).
