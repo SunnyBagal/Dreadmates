@@ -3,6 +3,7 @@ import { bucketAct, type Bailing } from './bail.ts';
 import { ISLANDS, LAIR, TRADER, TREASURE, islandAt, landFloor } from './islands.ts';
 import { LOAD, isClimbing, ladderInReach, stationInReach, type PlayerState } from './player.ts';
 import { shipToWorld, worldToShip, type Pose, type Vec3 } from './sailing.ts';
+import { inWreck, worldY } from './deep.ts';
 import { SHOP } from './shop.ts';
 import { worth } from './trade.ts';
 import { hullHalfWidth, type Ladder, type ShipDef, type Station } from './ship.ts';
@@ -71,6 +72,8 @@ function boughtBy(p: PlayerState, loot: ArrayLike<Loot>): boolean { for (let i =
 export type Act = '' | 'climb' | 'rescue' | 'drop' | 'sell' | 'sellall' | 'lift' | 'ashore' | 'station' | 'hook' | 'dig' | 'haul' | 'bucket' | 'fill' | 'throw' | 'hang' | 'stow' | 'trade';
 export interface Handy { act: Act; item: number; station?: Station; ladder?: Ladder }
 
+/** Feet deeper than this and a swimmer is down among things, not floating above them. */
+const DIVING = -3;
 /** Metres from the ship at which someone left behind may be hauled back aboard. */
 const RESCUE = 26;
 const w: Vec3 = { x: 0, y: 0, z: 0 }, l: Vec3 = { x: 0, y: 0, z: 0 }, o: Vec3 = { x: 0, y: 0, z: 0 };
@@ -111,7 +114,7 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
   if (bail && aboard && bucketAct(d, p, yaw, bail, out)) return out;
   // Where they are, in the world and beside the ship.
   if (aboard) { shipToWorld(pose, p.x, p.y, p.z, w); l.x = p.x; l.y = p.y; l.z = p.z; }
-  else { w.x = p.x; w.z = p.z; w.y = p.y + (p.frame === FRAME.WATER ? level : 0); worldToShip(pose, w.x, w.y, w.z, l); }
+  else { w.x = p.x; w.z = p.z; w.y = p.frame === FRAME.WATER ? worldY(p.y, level) : p.y; worldToShip(pose, w.x, w.y, w.z, l); }
   const wx = w.x, wy = w.y, wz = w.z, fromShip = Math.hypot(wx - pose.x, wz - pose.z);
 
   if (full) {
@@ -125,7 +128,7 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
 
   // Loot within arm's reach, then loot that needs a hook or a rope.
   let near = 99, dig = -1, hole = 0, straight = 0, hook = -1, hookOff = 99, atHook = 0, haul = -1;
-  const reach = p.frame === FRAME.WATER ? REACH.swim : REACH.lift;
+  const reach = p.frame === FRAME.WATER ? REACH.swim : REACH.lift, swims = p.frame === FRAME.WATER, dives = swims && p.y < DIVING;
   for (let i = 0; i < loot.length; i++) {
     const a = loot[i];
     if (!a.kind || a.by) continue;
@@ -134,7 +137,9 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
     if (a.deep) {
       // One at a time, from the top.
       if (dig < 0 && a.frame === FRAME.LAND && p.frame === FRAME.LAND && far < REACH.dig) { dig = i; hole = far < 0.6 ? 0.8 : (Math.sin(yaw) * (o.x - wx) + Math.cos(yaw) * (o.z - wz)) / far; }
-      if (a.frame === FRAME.WATER && p.frame !== FRAME.LAND && far < (aboard ? REACH.haul : REACH.haul / 2)) haul = i;
+      // Down beside it you simply pick it up, looking or not. From above it takes a rope, and nothing comes out of a wreck that way.
+      if (a.frame === FRAME.WATER && dives) { if (Math.hypot(far, a.y - wy - 0.6) < REACH.swim && far < near) { near = far; out.item = i; } }
+      else if (a.frame === FRAME.WATER && p.frame !== FRAME.LAND && !inWreck(a.x, a.z) && far < (aboard ? REACH.haul : REACH.haul / 2)) haul = i;
       continue;
     }
     if (a.frame === FRAME.WATER && aboard) {
@@ -144,7 +149,7 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
       if (far < REACH.hook && off < hookOff) { hookOff = off; hook = i; atHook = square; }
       continue;
     }
-    if (far >= reach || (a.frame !== FRAME.WATER && Math.abs(o.y - wy) > 1.6)) continue;
+    if (far >= reach || (a.frame === FRAME.WATER && p.y < -REACH.swim) || (a.frame !== FRAME.WATER && Math.abs(o.y - wy) > 1.6)) continue;
     // What you are standing on is yours, unless you look at something else.
     const facing = far < 0.6 ? 0.7 : (Math.sin(yaw) * (aboard ? a.x - p.x : o.x - wx) + Math.cos(yaw) * (aboard ? a.z - p.z : o.z - wz)) / far;
     // On deck a lever or a gun may be what you are looking at. Ashore nothing else is, so whatever you just dug up is yours.
@@ -170,7 +175,7 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
   }
   if (haul >= 0) { out.act = 'haul'; out.item = haul; return out; }
   if ((out.ladder = ladderInReach(d, l.x, l.y, l.z))) { out.act = 'climb'; return out; }
-  if (fromShip > (p.frame === FRAME.LAND ? RESCUE * 5 : RESCUE)) out.act = 'rescue';
+  if (!dives && fromShip > (p.frame === FRAME.LAND ? RESCUE * 5 : RESCUE)) out.act = 'rescue';
   return out;
 }
 

@@ -43,6 +43,7 @@ export class Controls {
       if (e.code === 'Space') this.taps |= BTN.JUMP;
       if (e.code === 'KeyF') this.taps |= BTN.USE;
       if (e.code === 'KeyE') this.taps |= BTN.EAT;
+      if (e.code === 'KeyC') this.taps |= BTN.DIVE;
       if (e.code === 'KeyR' && !this.mending) this.taps |= BTN.LOAD;
       const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
       if (n >= 0 && !this.trading) this.item = n;
@@ -88,7 +89,7 @@ export class Controls {
     const full = Math.PI * 2;
     i.yaw = ((this.yaw % full) + full) % full;
     i.pitch = this.pitch;
-    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND | (this.mending ? 0 : BTN.LOAD) : 0) | (this.down.has('KeyE') ? BTN.EAT : 0) | (this.firing ? BTN.FIRE : 0) | this.taps : 0;
+    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND | (this.mending ? 0 : BTN.LOAD) : 0) | (this.down.has('KeyE') ? BTN.EAT : 0) | (this.down.has('KeyC') ? BTN.DIVE : 0) | (this.firing ? BTN.FIRE : 0) | this.taps : 0;
     this.taps = 0;
     i.item = this.item; i.hands = 0; i.aimYaw = this.aimYaw; i.aimPitch = this.aimPitch; i.seen = this.saw;
   };

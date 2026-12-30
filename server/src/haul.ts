@@ -1,7 +1,7 @@
 import {
   PIT, fetchable, haulage, toilOf,
   CARGO, deckHeight, holdHalfWidth, DRIFT, PLANKS, TIMBER, roomForPlanks,
-  BASKETS, BTN, FOOD, FRAME, HP, LOOT, LOOT_SLOTS, MAX_CREW, STATION, TOIL, WADE, atTrader, bucketFree, canHold, digSite, floorAt, groundHeight, handy, hullHalfWidth, inHaven, inRock, landFloor, setDown, solidTop, worth, shipToWorld, siteCount,
+  BASKETS, BTN, FOOD, FRAME, HP, LOOT, seaBed, LOOT_SLOTS, MAX_CREW, STATION, TOIL, WADE, atTrader, bucketFree, canHold, digSite, floorAt, groundHeight, handy, hullHalfWidth, inHaven, inRock, landFloor, setDown, solidTop, worth, shipToWorld, siteCount,
   type Handy, type Pose, type Sea, type ShipDef, type ShipState, type Vec3,
 } from '@dreadmates/shared';
 import { LootSchema, type PlayerSchema, type VoyageState } from './schema.ts';
@@ -101,6 +101,15 @@ export class Haul {
     this.timer[slot] = AFLOAT;
   }
 
+  /** Lay something heavy on the sea bed, for a diver to find. It waits for ever. Gives the slot, or -1 if there is none. */
+  sink(kind: number, x: number, z: number, yaw: number): number {
+    const slot = this.free();
+    if (slot < 0) return -1;
+    this.lay(this.st.loot[slot], kind, FRAME.WATER, x, seaBed(x, z), z, yaw);
+    this.st.loot[slot].deep = true;
+    this.timer[slot] = Infinity;
+    return slot;
+  }
   /** Set something down ashore, in any free slot. Gives the slot, or -1 if there is none. It stays until someone takes it. */
   lodge(kind: number, x: number, z: number, yaw: number): number {
     for (let i = FLOTSAM; i < LOOT_SLOTS; i++) if (!this.st.loot[i].kind) { this.lay(this.st.loot[i], kind, FRAME.LAND, x, landFloor(x, z, 9, 9), z, yaw); return i; }
@@ -219,7 +228,7 @@ export class Haul {
   private into(a: LootSchema, x: number, z: number, y: number, yaw: number): void {
     const f = landFloor(x, z, y);
     if (f > WADE.float) return this.rest(a, FRAME.LAND, x, f, z, yaw);
-    this.rest(a, FRAME.WATER, x, 0, z, yaw);
+    this.rest(a, FRAME.WATER, x, sinks(a.kind) ? seaBed(x, z) : 0, z, yaw);
     if (sinks(a.kind)) { a.deep = true; this.send('news', a.kind === LOOT.CHEST ? 'chest-sunk' : a.kind === LOOT.HOARD ? 'hoard-sunk' : 'coffer-sunk'); }
     this.timer[this.st.loot.indexOf(a)] = a.deep ? SUNK : AFLOAT;
   }

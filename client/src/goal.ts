@@ -38,7 +38,7 @@ export function nextGoal(loot: ArrayLike<Loot>, site: number, bound: number, slo
     if (there) { out.title = 'Sell the chest'; out.text = frame === FRAME.SHIP ? (held ? 'Face the pier at the rail and press F to step ashore.' : 'Pick the chest up and carry it ashore.') : held ? 'Carry it up the pier to the trader at his stall.' : 'It is still aboard the ship.'; }
     else if (held && frame !== FRAME.SHIP) { out.title = 'Bring the chest aboard'; out.text = frame === FRAME.LAND ? 'Carry it to the ship. In deep water, do not let go: it sinks.' : 'Swim to a ladder, and do not let go: it sinks.'; point(ship.x, ship.z, 'the ship'); }
     else { out.title = 'Sell the chest'; out.text = `${held ? 'Press F to put it down. ' : ''}${sail(TRADER.name, TRADER.id)}`; }
-  } else if (c.frame === FRAME.WATER) { out.title = 'The chest went down'; out.text = 'Look for the gulls and the bubbles. Hold F above them to haul it up.'; point(c.x, c.z, 'the chest'); }
+  } else if (c.frame === FRAME.WATER) { out.title = 'The chest went down'; out.text = 'Look for the gulls and the bubbles. Hold F above them to haul it up, or press C and dive for it.'; point(c.x, c.z, 'the chest'); }
   else { out.title = 'Bring the chest aboard'; out.text = 'It is waiting where it was left.'; point(c.x, c.z, 'the chest'); }
   return out;
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   walledAt,
-  FOOD, FRAME, ISLANDS, MAX_CREW, PLAYER, RAIDER, STATION, Sea, clamp, lerp, deckHeight, groundHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
+  seaBed, shove, worldY, FOOD, FRAME, ISLANDS, MAX_CREW, PLAYER, RAIDER, STATION, Sea, clamp, lerp, deckHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
   TRADER, TRADER_AT, WARE, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { GunView } from './aim.ts';
@@ -9,12 +9,15 @@ import { RAIDER_SIZE } from './goal.ts';
 import { Audio, type Group } from './audio.ts';
 import { Controls } from './controls.ts';
 import { Fight } from './fight.ts';
+import { Underworld } from './scene/deep.ts';
 import { CLIMB_GLIDE, close as closeGap } from './glide.ts';
 import { GuardsView } from './guards.ts';
 import { Hud } from './hud.ts';
 import { Net } from './net.ts';
+import { Diver } from './diver.ts';
 import { Pace } from './pace.ts';
 import { Stall } from './stall.ts';
+import { SharksView } from './sharks.ts';
 import { Stats } from './stats.ts';
 import { C, S } from './timeline.ts';
 import { Weapons } from './weapons.ts';
@@ -75,6 +78,11 @@ trader.group.rotation.y = TRADER_AT.yaw;
 scene.add(trader.group);
 const guards = new GuardsView(env);
 scene.add(guards.group);
+const depths = new Underworld(env);
+scene.add(depths.group);
+const sharks = new SharksView(env), diver = new Diver(), feetOf = (i: number): THREE.Vector3 => memory[i].feet;
+scene.add(sharks.group);
+sharks.onFin = (x, z) => { wake.puck(x, z, 0, 0, 0.35, 0.55, 1.1); };
 const audio = new Audio(), controls = new Controls();
 const bo = new CrewMesh(6, env), gunView = new GunView();
 /** Built once we know which ship this crew sails. */
@@ -124,7 +132,7 @@ const up = { x: 0, z: 0 };
 const holders: Holder[] = crew.map((c) => ({ group: c.group, mine: false, within: false }));
 
 /** What each crew member needs remembered between frames: last drawn place, and the glide after changing frame. */
-const memory = Array.from({ length: MAX_CREW }, () => ({ seen: false, frame: 0, feet: new THREE.Vector3(), glide: new THREE.Vector3(), /** How fast that glide closes: a share per second, and metres a second at most. */ ease: 9, most: Infinity }));
+const memory = Array.from({ length: MAX_CREW }, () => ({ seen: false, frame: 0, feet: new THREE.Vector3(), glide: new THREE.Vector3(), /** Height last frame, and how fast it changes. */ tall: 0, rise: 0, /** How fast that glide closes: a share per second, and metres a second at most. */ ease: 9, most: Infinity }));
 
 let net: Net | undefined;
 /** `title` drifts round the ship; `paused` keeps your own view behind the panel. */
@@ -139,6 +147,18 @@ const eye = new THREE.Vector3(), dir = new THREE.Vector3(), feet = new THREE.Vec
 const qFrame = new THREE.Quaternion(), qLook = new THREE.Quaternion(), qShip = new THREE.Quaternion(), euler = new THREE.Euler(0, 0, 0, 'YXZ');
 const one = new THREE.Vector3(1, 1, 1), shipAt = new THREE.Vector3();
 
+/** Ships push our own swimmer aside here as they do on the server, or we would swim into her side and be fetched back. They are reckoned forward to the moment the server will be at. */
+function adrift(p: { x: number; y: number; z: number; vx: number; vy: number; vz: number }): void {
+  const n = net!, T = n.timeline.now, ahead = n.timeline.delay + Math.min(0.4, n.ping / 1000), lift = (): number => sea.height(p.x, p.z);
+  const by = (d: ShipDef, at: Pose, speed: number): void => {
+    if (Math.abs(at.x - p.x) > 45 || Math.abs(at.z - p.z) > 45) return;
+    Object.assign(soon, at); soon.x += Math.sin(at.heading) * speed * ahead; soon.z += Math.cos(at.heading) * speed * ahead;
+    shove(d, soon, speed, p, lift());
+  };
+  if (T[S.flood] < 1) by(def, pose, T[S.speed]);
+  if (T[S.foe] === 1) by(RAIDER, fight.pose, T[S.fspeed]);
+}
+const soon: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
 const fill = (i: PlayerInput): void => { controls.fill(i); fight.lead(net!, i, turn); };
 const bail: Bailing = { flood: 0, free: true };
 
@@ -191,18 +211,22 @@ function frame(now: number): void {
   if (nowUnder !== under) { under = nowUnder; $('under').style.opacity = under ? '1' : '0'; }
   env.u.uUnder.value = under ? 1 : 0;
   const mine = memory[net.slot].feet, away = Math.hypot(mine.x - pose.x, mine.z - pose.z);
-  env.u.uSeaY.value = away > 30 ? sea.height(mine.x, mine.z) : sea.height(pose.x, pose.z);
+  env.u.uSeaY.value = under ? level : away > 30 ? sea.height(mine.x, mine.z) : sea.height(pose.x, pose.z);
   ocean.update(sea, camera.position, ship.group.matrix, env, lost);
-  if (under) { env.fog.color.setHex(0x0b4a56).multiply(env.u.uAir.value); env.fog.density = 0.05; }
+  if (under) env.dive(level - camera.position.y);
   // Distant lightning, timed by the shared clock so everyone sees the same flash.
   const beat = t % 11.3;
   env.u.uFlash.value = storm > 0.7 && beat < 0.5 ? Math.exp(-beat * 9) + (beat > 0.18 ? Math.exp(-(beat - 0.18) * 14) * 0.7 : 0) : 0;
   spray.update(dt, storm);
   const ashore = net.self.frame === FRAME.LAND && away > 14;
-  env.follow(ashore ? mine : shipAt, ashore ? undefined : ship.group.matrix, easing ? pace.shadows : 1);
+  env.follow(ashore ? mine : shipAt, ashore ? undefined : ship.group.matrix, under ? 4 : easing ? pace.shadows : 1);
   // What the haze or the dark hides is not drawn. It has faded out by then, so nothing is seen to go.
-  const sight = env.sight;
-  islands.update(camera.position, sight);
+  const sight = under ? env.murkSight : env.sight;
+  sky.visible = !under;
+  sharks.update(t, sea, camera.position, sight, depths, audio, dt);
+  diver.update(net, feetOf, under, depths, audio, dt);
+  depths.update(camera.position, under, level, sight, t, dt);
+  islands.update(camera.position, sight, under);
   rocks.update(camera.position, sight);
   const seaEnds = ocean.look(camera, sight);
   env.u.uDip.value = Math.max(0.004, seaEnds < 1500 ? (camera.position.y + 2) / (seaEnds - 25) : 0);
@@ -248,7 +272,9 @@ function drawCrew(t: number, dt: number): void {
     const x = mine ? n.value('x') : T[at + C.x], y = mine ? n.value('y') : T[at + C.y], z = mine ? n.value('z') : T[at + C.z];
     const yaw = mine ? controls.yaw : T[at + C.yaw];
     if (f === FRAME.SHIP) { shipToWorld(pose, x, y, z, a); feet.set(a.x, a.y, a.z); }
-    else feet.set(x, f === FRAME.WATER ? y + sea.height(x, z) : y, z);
+    // In a storm a trough can carry a swimmer lower than the reef beneath them. They are never drawn inside it.
+    else feet.set(x, f === FRAME.WATER ? Math.max(worldY(y, sea.height(x, z)), seaBed(x, z) - 0.1) : y, z);
+    m.rise += (clamp((feet.y - m.tall) / dt, -8, 8) - m.rise) * (1 - Math.exp(-dt * 8)); m.tall = feet.y;
     if (!m.seen) { m.seen = true; m.frame = f; m.glide.set(0, 0, 0); }
     else if (m.frame !== f) {
       // Keep them where they were drawn, then ease to the new place. Long hauls just cut.
@@ -277,6 +303,7 @@ function drawCrew(t: number, dt: number): void {
     view.pitch = mine ? controls.pitch : T[at + C.pitch];
     view.time = t + i * 1.7;
     view.y = y;
+    view.rise = m.rise; view.under = f === FRAME.WATER ? clamp((-1.5 - y) / 0.8, 0, 1) : 0;
     view.busy = mine ? busyFor : n.voyage.busy[i] ?? 0;
     view.load = mine ? bucket.load(me.load) : T[at + C.load];
     weapons.dress(i, mine, n, view, dt);
@@ -314,7 +341,7 @@ function drawVoyage(t: number, dt: number): void {
   ISLANDS.forEach((i, k) => { const far = Math.hypot(at.x - i.x, at.z - i.z); if (far < best) { best = far; near = k; } });
   loot.sight = env.sight; loot.dark = env.dark;
   loot.roost(ISLANDS[near].x, ISLANDS[near].z);
-  loot.update(v.loot, v.site, holders, ship.group.matrix, sea, camera.position, (first || close) && !fixedCamera && mode !== 'title', (x, z) => { spray.splash(x, sea.height(x, z), z, 1.3, 3); wake.puck(x, z, 0, 0, 0.7, 0.8, 1.4); }, dt);
+  loot.update(v.loot, v.site, holders, ship.group.matrix, sea, camera.position, (first || close) && !fixedCamera && mode !== 'title', (x, y, z) => { if (under) return depths.bubble(x, y, z, 0.015 + Math.random() * 0.05); spray.splash(x, sea.height(x, z), z, 1.3, 3); wake.puck(x, z, 0, 0, 0.7, 0.8, 1.4); }, dt);
   const shop = Math.hypot(camera.position.x - TRADER.x, camera.position.z - TRADER.z) < Math.min(260, env.sight + TRADER.r);
   trader.group.visible = shop;
   if (!shop) return;
@@ -374,7 +401,7 @@ function drawRig(t: number, storm: number, dt: number): void {
 /** The room the camera is kept in below deck. Its walls glide when you walk into the next room, so the view never jumps. */
 const room = { z0: 0, z1: 0, top: 0, live: false };
 const cam: Vec3 = { x: 0, y: 0, z: 0 }, behind = new THREE.Vector3();
-let reach = 4.4, sunk = 0, chase = 0, close = false;
+let reach = 4.4, dipped = 0, sunk = 0, chase = 0, close = false;
 /** Third-person camera inside the hold or cabin: as far back as fits, slid along the walls instead of squashed into your head. */
 function indoors(e: Vec3, back: Vec3, dt: number): void {
   const h = def.hold, c = def.cabin, aft = e.z < c.z, k = room.live ? 1 - Math.exp(-dt * 7) : 1;
@@ -467,8 +494,14 @@ function placeCamera(dt: number): void {
     // In at once, out gently.
     reach = Math.min(far, reach + (far - reach) * (1 - Math.exp(-dt * 6)));
     camera.position.copy(eye).addScaledVector(dir, lerp(reach, long, chase));
-    if (n.self.frame === FRAME.LAND) camera.position.y = Math.max(camera.position.y, groundHeight(camera.position.x, camera.position.z) + 0.35);
-    if (onShip || camera.position.y > 0) camera.position.y = Math.max(camera.position.y, sea.height(camera.position.x, camera.position.z) + 0.35);
+    if (!onShip) camera.position.y = Math.max(camera.position.y, seaBed(camera.position.x, camera.position.z) + 0.35);
+    // A diver's camera goes under with them, and one on the surface stays out of it, with no hovering in between.
+    if (n.self.frame === FRAME.WATER) {
+      const top = sea.height(camera.position.x, camera.position.z), head = eye.y - sea.height(eye.x, eye.z), y = camera.position.y;
+      dipped = clamp(dipped + (head < -0.15 ? dt : -dt) * 5, 0, 1);
+      camera.position.y = lerp(Math.max(y, top + 0.3), Math.min(y, top - 0.3), dipped);
+    } else dipped = 0;
+    if (onShip || (n.self.frame !== FRAME.WATER && camera.position.y > 0)) camera.position.y = Math.max(camera.position.y, sea.height(camera.position.x, camera.position.z) + 0.35);
     sunk = clamp(sunk + (below ? dt : -dt) * 5, 0, 1);
     if (sunk > 0) {
       indoors({ x: ex, y: ey, z: ez }, a, dt);
@@ -671,14 +704,16 @@ async function start(): Promise<void> {
   await kitReady;
   mark('islands');
   net = joined;
-  guards.join(joined);
+  joined.adrift = adrift;
+  guards.join(joined); sharks.join(joined);
 
   // Draw every material and effect once before play, so nothing compiles mid-voyage.
   for (const c of crew) { c.group.visible = c.mesh.visible = true; c.soak(c === crew[0]); }
   spray.group.children.forEach((c) => { c.visible = true; });
-  islands.all(); rocks.all(); loot.all(); tools.all(); weapons.view.all(); guards.all();
+  depths.all(); sharks.all(); islands.all(); rocks.all(); loot.all(); tools.all(); weapons.view.all(); guards.all();
   // The enemy and the islands too, wherever the camera points, so they never hitch the game when they come into view.
-  const cull = (on: boolean) => [fight.ship.group, islands.group, rocks.group, guards.group, trader.group, ...crew.map((c) => c.group)].forEach((g) => g.traverse((o) => { if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) o.frustumCulled = on; }));
+  const culled = new Set<THREE.Object3D>();
+  const cull = (on: boolean) => [depths.group, sharks.group, fight.ship.group, islands.group, rocks.group, guards.group, trader.group, ...crew.map((c) => c.group)].forEach((g) => g.traverse((o) => { if (o instanceof THREE.Mesh && (on ? culled.has(o) : o.frustumCulled && !(o instanceof THREE.InstancedMesh))) { culled.add(o); o.frustumCulled = on; } }));
   cull(false);
   env.follow(shipAt);
   mark('built');
@@ -707,8 +742,8 @@ if (testing) {
   Object.assign(window, {
     __dm: {
       ready: () => !!net && !board.disabled,
-      net: () => net, draw: () => renderer.render(scene, camera), parts: () => ({ sky, ocean: ocean.mesh, ship: ship.group, enemy: fight.ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group, guards: guards.group }), env, pace: () => ({ sharp: pace.sharp, shadows: pace.shadows }), def: () => def, stats, controls, renderer, fight: () => fight, weapons: () => weapons, hud, sea, pose, memory, handy: () => reachable,
-      invite: inviteLink, crew, guards,
+      net: () => net, draw: () => renderer.render(scene, camera), parts: () => ({ sky, ocean: ocean.mesh, ship: ship.group, enemy: fight.ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group, below: depths.group, guards: guards.group }), env, pace: () => ({ sharp: pace.sharp, shadows: pace.shadows }), def: () => def, stats, controls, renderer, fight: () => fight, weapons: () => weapons, hud, sea, pose, memory, handy: () => reachable,
+      invite: inviteLink, crew, guards, sharks, depths,
       loadMs: () => loadMs,
       board: () => setMode('playing'), pause: () => setMode('paused'),
       thirdPerson: (on: boolean) => { first = !on; },
