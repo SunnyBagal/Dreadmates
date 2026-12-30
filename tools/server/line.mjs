@@ -109,6 +109,13 @@ jobs.push(['reload in the middle of a fight', async () => {
   else { const v = again.voyage; await wait(300); console.log(`${'reload in a fight'.padEnd(34)} back aboard after ${((performance.now() - t) / 1000 - 0.3).toFixed(2)} s, ${again.returned ? 'in your old body' : 'AS A STRANGER'}, crew of ${[...v.players.keys()].filter((k) => k !== 'bo').length}, raider ${v.enemy?.x !== undefined ? 'seen' : 'MISSING'}, ${[...v.holes].filter((h) => h.open).length} holes, flood ${v.ship.flood.toFixed(2)}`); await again.leave(); }
   clearInterval(p.you.timer); await p.mate.stop(); p.bad.close(); p.good.close();
 }]);
+jobs.push(['cut in the first moments', async () => {
+  const good = await badLine(server.port), bad = await badLine(server.port, { rtt: 60 }), mateNet = await Net.join({ roomId: null, port: good.port, seed: 5, foe: 0 }), mate = play(mateNet, 1); kept.clear();
+  const net = await Net.join({ roomId: mateNet.room.roomId, port: bad.port }), slot = net.slot, you = play(net, 0); let back = 0;
+  net.room.onReconnect(() => { back = performance.now(); }); await wait(200); bad.cut(); const t = performance.now(); while (!back && performance.now() - t < 10000) await wait(20);
+  console.log(`${'cut 0.2 s after coming aboard'.padEnd(34)} ${back && !you.lost && net.slot === slot ? `back in your own body after ${((back - t) / 1000).toFixed(2)} s` : 'NEVER CAME BACK'}, crew of ${[...mateNet.voyage.players.keys()].filter((k) => k !== 'bo').length}`);
+  await you.stop(); await mate.stop(); bad.close(); good.close();
+}]);
 const done = await Promise.allSettled(jobs.filter(([n]) => n.includes(a.only)).map(([, f]) => f()));
 const wrong = done.filter((d) => d.status === 'rejected'); for (const w of wrong) console.log('FAILED', w.reason);
 const s = await server.ask(); if (s.faults || s.bad.length) { console.log('Trouble in the room:', s.faults, s.bad); wrong.push(1); }

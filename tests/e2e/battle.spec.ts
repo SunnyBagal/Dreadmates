@@ -180,7 +180,7 @@ test('swim out of a sinking ship, then hold F and wake aboard the next one', asy
   await expect.poll(async () => (await self(p)).frame).toBe(1000);
   await p.waitForTimeout(1500);
   await p.keyboard.up('Space');
-  await expect(p.locator('#prompt')).toContainText('hold to wake on the next one');
+  await expect(p.locator('#prompt')).toContainText('Hold to wake on the next ship');
   await p.keyboard.down('f');
   await expect(p.locator('#gauge')).toContainText('Give up');
   await expect.poll(async () => (await self(p)).frame, { timeout: 14000 }).toBe(0);
