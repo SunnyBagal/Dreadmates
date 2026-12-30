@@ -1,6 +1,6 @@
 import { clamp, wrapAngle } from '../constants.ts';
 import type { ShipState } from '../sailing.ts';
-import type { ShipDef } from '../ship.ts';
+import { hullHalfWidth, type ShipDef } from '../ship.ts';
 import { SWELL, aheadOf, swellShape, type Crest } from '../swell.ts';
 
 /** Gale's wind blows the way she looks, and what it does there depends on what there is to blow on. */
@@ -16,14 +16,25 @@ export const WIND = {
   best: 1.55, gather: 1.3,
   /** The gust: how far, how wide a cone, metres a second at the mouth of it, and seconds of it. */
   reach: 11, cone: 0.62, push: 10, blows: 0.55,
+  /** On our own deck it is a gust only if one of them is this near the middle of her view, in radians, and no deck above or below her. And how near the rail a man is thrown right over it. */
+  looks: 0.4, level: 2.2, over: 1.5,
   /** How much further Rook goes, letting go of a swing while it blows. */
   flings: 1.5,
 } as const;
 /** What pressing the key would do. The server acts on it and the display names it beforehand, so they cannot disagree. */
 export const BLOWS_ON = { NOTHING: 0, SAIL: 1, WALL: 2, GUST: 3 } as const;
-/** `aboard` is true on our own deck, `foot` where there are people to blow over. `off` is where she looks, from the bow. */
+/** `aboard` is true on our own deck, `foot` where there are people to blow over: on our own deck, only when one of them is before her (`inWind`). `off` is where she looks, from the bow. */
 export const windOn = (aboard: boolean, foot: boolean, off: number): number =>
-  (aboard ? (Math.abs(wrapAngle(off)) < WIND.bow ? BLOWS_ON.SAIL : BLOWS_ON.WALL) : foot ? BLOWS_ON.GUST : BLOWS_ON.NOTHING);
+  (foot ? BLOWS_ON.GUST : !aboard ? BLOWS_ON.NOTHING : Math.abs(wrapAngle(off)) < WIND.bow ? BLOWS_ON.SAIL : BLOWS_ON.WALL);
+/** Is someone so far from her, in metres, within so many radians of the way she looks and within reach of the gust? The same in the world and in a ship's own space, as long as `yaw` is as well. */
+export function inWind(dx: number, dy: number, dz: number, yaw: number, cone: number): boolean {
+  return Math.abs(dy) < WIND.level && Math.hypot(dx, dz) < WIND.reach && Math.abs(wrapAngle(Math.atan2(dx, dz) - yaw)) < cone;
+}
+/** A man at this place aboard, blown this way: is the rail so near behind him that he goes over it? The way need not be of any length in particular. */
+export function overRail(d: ShipDef, x: number, z: number, dx: number, dz: number): boolean {
+  const k = WIND.over / (Math.hypot(dx, dz) || 1), to = z + dz * k;
+  return to < d.stern || to > d.bow || Math.abs(x + dx * k) > hullHalfWidth(d, to);
+}
 /** Which side a wall would stand on: 1 or -1, as the ship's own x has it. */
 export const windSide = (off: number): 1 | -1 => (Math.sin(off) < 0 ? -1 : 1);
 

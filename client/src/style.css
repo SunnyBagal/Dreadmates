@@ -57,7 +57,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #alarm[hidden] { display: none; } #alarm b { display: block; font: 700 27px/1.1 var(--carved); color: #ffd9a0; }
 #alarm.grave { filter: brightness(1.35); } #alarm.grave b { color: #fff; }
 /* Between the note on the left and the compass on the right, over two lines if it must. */
-#news { position: absolute; left: 0; right: 0; padding: 0 370px; text-wrap: balance; top: 13%; text-align: center; font: 700 32px/1.15 var(--carved); text-shadow: var(--edged); opacity: 0; transition: opacity .2s; } #news.on { opacity: 1; }
+#news { position: absolute; left: 0; right: 0; padding: 0 370px; text-wrap: balance; top: 13%; text-align: center; font: 700 32px/1.15 var(--carved); text-shadow: var(--edged); opacity: 0; transition: opacity .2s; } #news.on { opacity: 1; } #news.long { font-size: 24px; }
 #compass { position: absolute; top: 14px; right: 20px; width: 230px; display: flex; flex-direction: column; align-items: center; }
 .dial { position: relative; width: 184px; height: 184px; filter: drop-shadow(0 4px 7px #0009); }
 .dial svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -75,14 +75,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #goal-line { color: #ffd072; } #foe-line, #foe2-line { color: #ff9c86; } #beast-line { color: #c3e683; } #cargo-line { color: #f4e6c4; }
 #keys { position: absolute; bottom: 22px; width: 100%; text-align: center; font-size: 16px; text-shadow: var(--edged); opacity: .9; }
 /* Big screens get bigger instruments, small ones smaller. */
-@media (min-height: 1150px) and (min-width: 1900px) { #compass, #hold-all, #notes, #gauges, #able, #glass-bar { zoom: 1.35; } #prompt { font-size: 32px; } #prompt.low { bottom: 225px; } #keys { font-size: 20px; } #news { padding: 0 500px; font-size: 42px; } }
+@media (min-height: 1150px) and (min-width: 1900px) { #compass, #hold-all, #notes, #gauges, #able, #glass-bar { zoom: 1.35; } #prompt { font-size: 32px; } #prompt.low { bottom: 225px; } #keys { font-size: 20px; } #news { padding: 0 500px; font-size: 42px; } #news.long { font-size: 32px; } }
 @media (min-height: 1300px) and (min-width: 2400px) { #compass, #hold-all, #notes, #gauges, #able, #glass-bar { zoom: 1.5; } #prompt { font-size: 36px; } #prompt kbd { min-width: 46px; height: 46px; border-image-width: 13px; font-size: 28px; line-height: 43px; } #prompt.low { bottom: 250px; } #keys { font-size: 25px; } #news { font-size: 48px; } }
 @media (max-height: 620px) { #compass, #hold-all, #notes, #gauges, #able { zoom: .8; } #keys { font-size: 14px; bottom: 16px; } #prompt { font-size: 22px; } }
 #cut-off { position: fixed; left: 50%; top: 30%; z-index: 5; width: 330px; transform: translateX(-50%); text-align: center; } #cut-off[hidden] { display: none; } #cut-off b { display: block; font-size: 22px; }
 #grab { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font-size: 24px; text-shadow: var(--edged); } #grab[hidden] { display: none; }
 #keys[hidden] { display: none; }
 /* On a narrow window the purse needs the room. */
-@media (max-width: 1100px) { #news { font-size: 25px; } }
+@media (max-width: 1100px) { #news { font-size: 25px; } #news.long { font-size: 19px; } }
 /* Low windows: the shout stays clear of two lines of news, and a pair's word of the crosshair. */
 @media (max-height: 950px) { #shout { top: 27%; } } @media (max-height: 620px) { #pair { font-size: 28px; } }
 @media (max-width: 1750px) { #keys { width: auto; left: 350px; right: 24px; text-align: right; } }

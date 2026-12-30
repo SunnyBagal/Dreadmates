@@ -7,6 +7,7 @@ import { FOR_SALE,
 import { GunView } from './aim.ts';
 import { RAIDER_SIZE } from './goal.ts';
 import { Abilities } from './able.ts';
+import { Advice } from './advice.ts';
 import { heroKeys, pairKeys } from './manual.ts';
 import { Audio, type Group } from './audio.ts';
 import { Chooser, lastChoice } from './choose.ts';
@@ -168,7 +169,7 @@ addEventListener('resize', resize);
 resize();
 
 controls.free = loose;
-const hud = new Hud(), orders = new Orders(controls, $('hud')), marked = new Mark($('hud')), stall = new Stall($('hud'));
+const hud = new Hud(), advice = new Advice(), orders = new Orders(controls, $('hud')), marked = new Mark($('hud')), stall = new Stall($('hud'));
 const stats = new Stats();
 const sea = new Sea();
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
@@ -273,6 +274,7 @@ function frame(now: number): void {
   marked.update(net, fight, camera, env.sight, dt);
   orders.update(net, mode === 'playing', camera, feetOf, audio, dt);
   weapons.view.dress(lookOf(net.self.hero));
+  advice.update(net, fight, guards, memory[net.slot].feet, mode === 'playing' && !stall.open && !abilities.calls.loud, dt);
   hud.update(net, reachable, memory[net.slot].feet, controls.yaw + (deckPose(net.self.frame)?.heading ?? 0), fight, pose, camera.position, env.sight, dt);
 
   const level = sea.height(camera.position.x, camera.position.z);

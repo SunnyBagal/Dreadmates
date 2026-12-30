@@ -121,6 +121,8 @@ export class Fight {
     this.audio.slosh();
   }
   private tell(text: string): void { this.news = text; this.newsFor = 4.5; }
+  /** Something to be read in peace. Real news takes its place at once. */
+  advise(text: string): void { this.news = text; this.newsFor = 3 + text.length / 18; }
 
   update(net: Net, controls: Controls, sea: Sea, ours: Pose, shipMesh: ShipMesh, tilt: THREE.Quaternion, lens: THREE.PerspectiveCamera, playing: boolean, dt: number): void {
     this.ear.copy(lens.position);

@@ -196,7 +196,8 @@ export class Ember implements HeroPart, Targets {
       if (f.list.kind === KIND.POWDER) { f.list.feel?.(f.id, VERB.BURN, 1, 1, k.slot, at); return; }
       f.list.feel?.(f.id, VERB.PUSH, 9 * near, 0.35, k.slot, at);
       const harm = STICKY.harm * near;
-      if (hot) f.list.feel?.(f.id, VERB.BURN, 10, 4, k.slot, at);
+      // Whoever it leaves standing smoulders, and Gale can fan that.
+      f.list.feel?.(f.id, VERB.BURN, hot ? 10 : 5, hot ? 4 : 3, k.slot, at);
       f.list.strike(f.id, harm, (f.at.x - at.x) / d * 3, (f.at.z - at.z) / d * 3, k.slot, true);
       this.kit.harm(k.slot, harm);
     }, KIND.foes & ~KIND.SHIPS | KIND.POWDER);
