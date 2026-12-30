@@ -36,12 +36,12 @@ test('man a cannon and sink a raider with 150 ms of delay, while a mate watches'
     setInterval(() => {
       // Point where she will be when the ball gets there, and tip the barrel up for the drop. The ball keeps our own way, so only the difference between the ships counts.
       const T = d.net().timeline.now, vx = Math.sin(T[15]) * T[16] - Math.sin(T[4]) * T[5], vz = Math.cos(T[15]) * T[16] - Math.cos(T[4]) * T[5];
-      let dx = f.pose.x - d.pose.x, dz = f.pose.z - d.pose.z;
+      let dx = f.foes[0].pose.x - d.pose.x, dz = f.foes[0].pose.z - d.pose.z;
       const time = Math.hypot(dx, dz) / 75;
       dx += vx * time; dz += vz * time;
       const far = Math.hypot(dx, dz) - 2.4, drop = 10 * (far / 75) ** 2;
       d.controls.yaw = turn(Math.atan2(dx, dz) - d.pose.heading);
-      d.controls.pitch = Math.atan((f.pose.y + 1.2 - (d.pose.y + 2.1) + drop) / far);
+      d.controls.pitch = Math.atan((f.foes[0].pose.y + 1.2 - (d.pose.y + 2.1) + drop) / far);
     }, 50);
   });
   await expect(b.locator('#foe-line')).toContainText('sinking', { timeout: 32000 });
