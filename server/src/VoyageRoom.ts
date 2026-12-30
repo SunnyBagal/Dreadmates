@@ -489,9 +489,10 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     const d = this.ship;
     if (p.frame === FRAME.SHIP) {
       if (isClimbing(p.station)) return;
-      const out = Math.abs(p.x) > hullHalfWidth(d, p.z) + 0.15 || p.z < d.stern || p.z > d.bow;
+      // Below the floor of the hold there is only sea: someone let go of her side, deep down where she is narrow.
+      const out = Math.abs(p.x) > hullHalfWidth(d, p.z) + 0.15 || p.z < d.stern || p.z > d.bow || p.y < d.hold.floor - 0.4;
       if (!out) return;
-      const w = shipToWorld(this.pose, p.x, p.y, p.z, this.w), y = w.y - this.sea.height(w.x, w.z);
+      const w = shipToWorld(this.pose, p.x, p.y, p.z, this.w), y = waterY(w.y, this.sea.height(w.x, w.z));
       // Over a pier or the shallows they come down on land. Otherwise they are swimming once they are wet.
       const land = landFloor(w.x, w.z, w.y) > WADE.float;
       if (!land && (p.y > railTop(d, p.z) || y > 0.1)) return;
