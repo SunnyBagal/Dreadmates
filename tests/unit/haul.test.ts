@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  BTN, COUNTER_AT, CUTTER, DT, FOOD, FRAME, HOARD_AT, HOME, HP, LOAD, LOOT, LOOT_SLOTS, PIT, PLANKS, STATION, TIMBER, Sea, TOIL, TRADER, TRADER_AT, berthOf, chestValue, digSite, groundHeight, landFloor, rng, shipPose, siteCount, stepPlayer, worth, type Pose,
+  BTN, CARGO, COUNTER_AT, CUTTER, DT, FOOD, FRAME, HOARD_AT, HOME, HP, LOAD, LOOT, LOOT_SLOTS, PIT, PLANKS, PRIZES, STATION, TIMBER, Sea, TOIL, TRADER, TRADER_AT, berthOf, chestValue, digSite, groundHeight, landFloor, rng, shipPose, siteCount, stepPlayer, worth, type Pose,
 } from '@dreadmates/shared';
 import { freshShip } from '../../server/src/battle.ts';
 import { BUSY, Haul } from '../../server/src/haul.ts';
@@ -219,17 +219,26 @@ describe('floating loot and food', () => {
     p.load = 0; st.loot.forEach((a) => { if (a.kind === LOOT.BARREL) { a.by = 0; a.frame = FRAME.WATER; a.x = 14; } });
     expect(press(p)).not.toBe('hook');
   });
-  it('bobs up round a sunk raider: always barrels, sometimes a chest or powder, and never too much for the sea', () => {
+  it('bobs up round a sunk raider: always a barrel, now and then a chest, and never too much for the sea', () => {
     const seen = new Map<number, number>();
     for (let i = 0; i < 60; i++) {
       for (const a of st.loot) if (a.frame === FRAME.WATER) a.kind = LOOT.NONE;
       haul.spill(0, 0);
       const cargo = st.loot.filter((a) => a.kind && a.frame === FRAME.WATER);
-      expect(cargo.filter((a) => a.kind === LOOT.BARREL).length).toBeGreaterThanOrEqual(3);
+      expect(cargo.filter((a) => a.kind === LOOT.BARREL).length).toBeGreaterThanOrEqual(1); expect(cargo.length).toBeLessThanOrEqual(CARGO.length);
       for (const a of cargo) { expect(a.deep).toBe(false); expect(Math.hypot(a.x, a.z)).toBeLessThan(10); }
       for (const k of new Set(cargo.map((a) => a.kind))) seen.set(k, (seen.get(k) ?? 0) + 1);
     }
-    expect(seen.get(LOOT.COFFER)!).toBeGreaterThan(10); expect(seen.get(LOOT.POWDER)!).toBeGreaterThan(5); expect(seen.get(LOOT.POWDER)!).toBeLessThan(35);
+    expect(seen.get(LOOT.COFFER)!).toBeGreaterThan(2); expect(seen.get(LOOT.COFFER)!).toBeLessThan(25);
+  });
+  it('a sunk raider is worth about two barrels, and one taken about twice that', () => {
+    const gold = (table: typeof CARGO) => table.reduce((n, [kind, chance]) => n + worth(kind, 0) * chance, 0);
+    expect(gold(CARGO)).toBeGreaterThan(100); expect(gold(CARGO)).toBeLessThan(150);
+    expect(gold(PRIZES) / gold(CARGO)).toBeGreaterThan(1.8); expect(gold(PRIZES) / gold(CARGO)).toBeLessThan(2.3);
+    // And that is what is handed over.
+    let got = 0; const n = 200;
+    for (let i = 0; i < n; i++) { for (const a of st.loot) if (a !== haul.chest) a.kind = LOOT.NONE; haul.prize(true, 50, 50); for (const a of st.loot) if (a !== haul.chest && a.kind) got += worth(a.kind, 0) / n; }
+    expect(got / gold(PRIZES)).toBeGreaterThan(0.85); expect(got / gold(PRIZES)).toBeLessThan(1.15);
   });
   it('stows a whole voyage of finds on deck without piling them on one spot', () => {
     const p = crew(0, { frame: FRAME.SHIP, x: 0, y: CUTTER.deck, z: -2.2 });

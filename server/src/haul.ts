@@ -1,6 +1,6 @@
 import {
   PIT, fetchable, haulage, toilOf,
-  CARGO, deckHeight, holdHalfWidth, DRIFT, PLANKS, TIMBER, roomForPlanks,
+  CARGO, PRIZES, deckHeight, holdHalfWidth, DRIFT, PLANKS, TIMBER, roomForPlanks,
   BASKETS, BTN, FOOD, FRAME, HP, LOOT, seaBed, LOOT_SLOTS, BODIES, STATION, TOIL, WADE, atTrader, bucketFree, canHold, digSite, floorAt, groundHeight, handy, hullHalfWidth, inHaven, foeOf, inRock, landFloor, setDown, solidTop, worth, shipToWorld, siteCount,
   type Handy, type Pose, type Sea, type ShipDef, type ShipState, type Vec3,
 } from '@dreadmates/shared';
@@ -160,13 +160,14 @@ export class Haul {
   }
 
   /**
-   * She has struck, and all that was in her is handed across: the whole of the `CARGO` table, not just what would have floated up. It is stacked
+   * She has struck, and what was in her is handed across, from the `PRIZES` table: about twice what would have floated up. It is stacked
    * on our deck where there is room, clear of everything else, and what there is no room for goes into the water by her.
    */
   prize(aboard: boolean, x: number, z: number): void {
     const d = this.def, st = this.st, taken = (px: number, pz: number): boolean => st.loot.some((o) => o.kind && !o.by && o.frame === FRAME.SHIP && Math.abs(o.y - d.deck) < 0.8 && Math.hypot(o.x - px, o.z - pz) < 0.6);
     let spot = 0;
-    for (const [kind] of CARGO) {
+    for (const [kind, chance] of PRIZES) {
+      if (this.random() >= chance) continue;
       let px = 0, pz = 0, room = false;
       for (; aboard && !room && spot < 24; spot++) {
         px = (spot % 3 - 1) * 0.8; pz = d.mast.z - 1.9 - Math.floor(spot / 3) * 0.8;
