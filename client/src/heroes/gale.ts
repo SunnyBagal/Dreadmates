@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { BLOWS_ON, FRAME, HERO, MEETS, SWELL, WIND, WORK, aheadOf, crestAt, meetsWave, noCrest, onDeck, onFoe, onShip, windOn, windSide, type Crest } from '@dreadmates/shared';
 import type { Env } from '../scene/env.ts';
-import { surface } from '../scene/water.ts';
 import type { HeroView, View } from './part.ts';
 import { inWorld, workOf } from './place.ts';
 
@@ -26,7 +25,7 @@ function ribbon(): THREE.BufferGeometry {
 /** Gale: her wind, whichever of the three it is, and the great wave coming. The wave itself is the sea's. */
 export class GaleView implements HeroView {
   readonly group = new THREE.Group();
-  private streaks: THREE.InstancedMesh;
+  private streaks: THREE.InstancedMesh; private air = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, fog: false, toneMapped: false }); private dark: THREE.IUniform;
   /** What we sent off ourselves a moment ago, by the page's own clock. */
   private sent = { at: -9, n: 0, yaw: 0, x: 0, y: 0, z: 0, frame: 0 };
   private blew = 0; private sighs = 0; private roars = 0; private crest: Crest = noCrest();
@@ -34,8 +33,9 @@ export class GaleView implements HeroView {
   private ahead = new THREE.Vector3(0, 0, 1);
 
   constructor(env: Env) {
-    const air = surface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }), env);
-    this.streaks = new THREE.InstancedMesh(ribbon(), air, MANY);
+    // The same shader as the glow round a leak. It knows nothing of the light, so it is told when it is dark.
+    this.dark = env.u.uDark;
+    this.streaks = new THREE.InstancedMesh(ribbon(), this.air, MANY);
     this.streaks.frustumCulled = false; this.streaks.visible = false; this.streaks.renderOrder = 4;
     for (let i = 0; i < MANY; i++) this.streaks.setMatrixAt(i, GONE);
     this.group.add(this.streaks);
@@ -74,6 +74,7 @@ export class GaleView implements HeroView {
     if (w && w.from !== this.blew) { this.blew = w.from; if (w.slot !== v.net.slot) this.gasp(v, inWorld(v, w.frame, w.x, w.y, w.z, this.at).distanceTo(v.camera.position)); }
     this.streaks.visible = !!on;
     if (!on) return;
+    this.air.color.setScalar(1 - 0.72 * this.dark.value);
     const age = w && !(trust && w.slot === v.net.slot) ? v.t - w.from : v.clock - sent.at, left = w ? w.until - v.t : 9;
     if (on.n !== BLOWS_ON.GUST && (this.sighs -= v.dt) < 0) { this.sighs = 0.9; v.audio.play(on.n === BLOWS_ON.WALL ? 8 : 4, 14, (g, a) => a.hiss(0.22 * g, 350 + r() * 250, 900 + r() * 500, 1.5, 0, 'bandpass')); }
     const full = Math.min(1, age * 3, Math.max(0, left * 2)), { def } = v, n = on.n;
