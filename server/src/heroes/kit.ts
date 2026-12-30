@@ -1,4 +1,4 @@
-import type { PlayerInput, Pose, Sea, ShipDef, Vec3 } from '@dreadmates/shared';
+import type { PlayerInput, Pose, Sea, ShipDef, Swell, Vec3 } from '@dreadmates/shared';
 import type { Glimpse } from '../arsenal.ts';
 import type { Battle, Sim } from '../battle.ts';
 import type { Hull } from '../decks.ts';
@@ -26,6 +26,8 @@ export interface AbleWorld {
   afloat(h: Hull): boolean;
   /** Who wants to know that somebody's own blade or ball has found something: `id` in that list. */
   hot: ((slot: number, list: Targets, id: number) => void)[];
+  /** The great wave somebody is shouting for: `from` is the moment it will rise, or 0. Whoever has our wheel hears the shout, and acts on it. */
+  due: Swell;
   /** Hurt one of the crew. */
   hurt(p: PlayerSchema, by: number): void;
   /** Help up one who is down. */
