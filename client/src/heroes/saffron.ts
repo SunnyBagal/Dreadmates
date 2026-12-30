@@ -45,7 +45,7 @@ export class SaffronView implements HeroView {
     }
     this.flat = new THREE.BufferAttribute(new Float32Array(ROWS * COLS * 3), 3); this.up = new THREE.BufferAttribute(new Float32Array(ROWS * COLS * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3);
     g.setAttribute('position', this.flat); g.setAttribute('normal', this.up); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-    this.stew = new THREE.Mesh(g, surface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), env));
+    this.stew = new THREE.Mesh(g, surface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), env));
     this.stew.receiveShadow = true; this.stew.frustumCulled = false;
     for (const o of [this.pot, this.stew]) { o.visible = false; this.group.add(o); }
   }
