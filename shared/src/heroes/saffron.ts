@@ -4,7 +4,7 @@ import { hullHalfWidth, type ShipDef } from '../ship.ts';
 
 /** The pot, what comes out of it, and the supper. Seconds, metres and health. */
 export const POT = {
-  lasts: 12, reach: 3.5, heals: 6, /** How long a blade, a pistol or a gun stays hot. */ hot: 10, /** What a hot hit burns, health a second, and for how long. */ burn: 7, burns: 3,
+  lasts: 12, reach: 3.5, heals: 6, /** How long a blade, a pistol or a gun stays hot. */ hot: 8, /** What a hot hit burns, health a second, and for how long. */ burn: 7, burns: 3,
   /** The nearest gun within this takes the heat as well. */ gun: 3.2, girth: 0.55, tall: 0.95, /** She sets it down this far in front of her, and can kick it from this near. */ out: 1.1, kick: 3.2,
 } as const;
 /** Where she would set it down: on the deck in front of her, or at her feet where there is no room for it. `d` is the ship she stands on, if any. */
