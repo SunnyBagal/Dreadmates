@@ -61,7 +61,7 @@ test('the gauges of a gun and of the wheel keep clear of the bars, what they say
     for (const [width, height] of [[960, 540], [1024, 640], [1280, 720], [1512, 860], [1920, 1200], [2560, 1440]]) {
       await p.setViewportSize({ width, height });
       for (const id of ['water', 'able']) {
-        const gap = await p.evaluate((id) => { const a = document.getElementById(id)!.getBoundingClientRect(), g = document.getElementById('gauges')!.getBoundingClientRect(); return Math.max(g.left - a.right, g.top - a.bottom, a.top - g.bottom); }, id);
+        const gap = await p.evaluate((id) => { const a = document.getElementById(id)!.getBoundingClientRect(), g = document.getElementById('gauges')!.getBoundingClientRect(); return Math.max(g.left - a.right, a.left - g.right, g.top - a.bottom, a.top - g.bottom); }, id);
         expect(gap, `${id} at ${width} by ${height}, station ${station}`).toBeGreaterThan(4);
       }
     }
