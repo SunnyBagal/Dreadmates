@@ -98,7 +98,7 @@ export class Chooser {
     this.show('heroes');
   }
   private tab(page: string, text: string): void { const b = el('button', 'slab', text); b.dataset.page = page; b.onclick = () => this.show(page); this.tabs.append(b); }
-  private show(page: string): void {
+  show(page: string): void {
     for (const [k, e] of Object.entries(this.pages)) e.hidden = k !== page;
     for (const b of this.tabs.querySelectorAll('button')) b.setAttribute('aria-current', String(b.dataset.page === page));
     if (this.stage) this.stage.showing = page === 'ships' ? 'ships' : 'heroes';
@@ -129,6 +129,7 @@ export class Chooser {
   /** In place of the sea, once a frame. */
   frame(renderer: THREE.WebGLRenderer, dt: number): void {
     const n = this.net!, v = n.voyage;
+    this.stage!.flag = v.flag;
     let id = `${v.level} ${v.captain} ${v.brig} ${n.timeline.now[10] > 0.6}`;
     v.players.forEach((p) => { id += `|${p.slot} ${p.hero} ${p.name} ${p.bot}`; });
     if (id !== this.last) { this.last = id; this.write(n); }

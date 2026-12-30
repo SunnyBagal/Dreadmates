@@ -24,6 +24,6 @@
 .along { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: auto .6em .5em; padding: .3em .4em; border-radius: 8px; cursor: pointer; } .along:hover { background: #fff3dc10; } .along .switch { flex: none; } .along { white-space: nowrap; }
 .crown { position: relative; z-index: 1; margin: 0 .5em .3em; font-size: 1em; align-self: flex-start; }
 .choose-bar { display: flex; align-items: center; gap: 1em; } .choose-say { flex: 1; margin: 0; text-shadow: var(--edged); }
-.called { display: flex; align-items: center; gap: .7em; text-shadow: var(--edged); } .called input { width: 12em; padding: .45em .9em .5em; border: 0 solid transparent; border-image: url("/ui/key.webp") 27 fill / 9px; background: none; color: #2b170c; font: 700 1.05em/1.2 var(--plain); }
-.called input::placeholder { color: #2b170caa; }
+.choose .called { display: flex; align-items: center; gap: .7em; text-shadow: var(--edged); } .choose .called input { width: 12em; padding: .45em .9em .5em; border: 0 solid transparent; border-image: url("/ui/key.webp") 27 fill / 9px; background: none; color: #2b170c; font: 700 1.05em/1.2 var(--plain); }
+.choose .called input::placeholder { color: #2b170caa; }
 .choose-bar .main { padding: 0 14px 2px; font-size: 1.7em; } .choose-bar .invite { font-size: 1.15em; }
