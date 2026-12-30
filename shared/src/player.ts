@@ -27,6 +27,8 @@ export interface PlayerInput {
   mx: number; mz: number; yaw: number; pitch: number; buttons: number;
   /** What they want in hand, one of ITEM. */
   item?: number;
+  /** Buttons that did not fit in `buttons`. See HANDS. */
+  hands?: number;
   /** The way their crosshair points in the world, whatever their view does about the ship's tilt. */
   aimYaw?: number; aimPitch?: number;
   /** The moment they were looking at, in sixtieths of a second, wrapped at 65536. A shot is judged against that moment. */

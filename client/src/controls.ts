@@ -89,6 +89,6 @@ export class Controls {
     i.pitch = this.pitch;
     i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND | (this.mending ? 0 : BTN.LOAD) : 0) | (this.down.has('KeyE') ? BTN.EAT : 0) | (this.down.has('KeyC') ? BTN.DIVE : 0) | (this.firing ? BTN.FIRE : 0) | this.taps : 0;
     this.taps = 0;
-    i.item = this.item; i.aimYaw = this.aimYaw; i.aimPitch = this.aimPitch; i.seen = this.saw;
+    i.item = this.item; i.hands = 0; i.aimYaw = this.aimYaw; i.aimPitch = this.aimPitch; i.seen = this.saw;
   };
 }
