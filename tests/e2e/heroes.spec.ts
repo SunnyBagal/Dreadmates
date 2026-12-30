@@ -122,6 +122,7 @@ test('the Brig is locked until the crew have bought her, and then she is yours',
   await expect(p.locator('#stall')).toBeVisible();
   await p.keyboard.press(String(WARE.BRIG + 1));
   await expect.poll(() => p.evaluate(() => window.__dm.net().voyage.level)).toBe(2);
+  await expect.poll(() => p.evaluate(() => localStorage.getItem('dm-brig'))).toBe('1');
   await ships();
   await expect(card(p, 'Brig').locator('.who')).toHaveText('Your ship');
   await expect(card(p, 'Cutter').locator('.who')).toHaveText('Yours too. Press to sail her');

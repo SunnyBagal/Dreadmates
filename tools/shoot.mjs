@@ -200,6 +200,7 @@ const SHOTS = {
   chooseships: { storm: 0, wait: 2500, choose: 'Ships' },
   choosesmall: { storm: 0, wait: 1800, choose: 'Pirates', crew: 1, size: [960, 540] },
   names: { storm: 0, wait: 1500, crew: 2, cam: ship([-1.4, 3.6, -4.6], [0.2, 2.6, 0.6]) },
+  heroesfar: { at: 'home', storm: 0, wait: 1800, crew: 3, row: [ISLANDS[0].x - 31, ISLANDS[0].z + 9, 2.4], cam: { from: { x: ISLANDS[0].x - 71, y: 3, z: ISLANDS[0].z + 12.6 }, to: { x: ISLANDS[0].x - 31, y: 2, z: ISLANDS[0].z + 12.6 } } },
   namesfar: { storm: 0, wait: 1500, crew: 3, cam: ship([-26, 7, 34], [0, 2.4, 0]) },
   // The world under water.
   seareef: sea(v(-485, seaBed(-485, -127) + 1.6, -127), v(-492, seaBed(-492, -138) + 0.6, -138)), seaslope: sea(off(1, 2.2, 12, 2), off(1, 2.0, 40, 3)), seashore: sea(off(0, 1.6, 30, 3), off(0, 1.4, 6, 2)), seakelp: sea(off(2, 0.4, 24, 3), off(2, 0.9, 22, 5)), seablack: sea(off(3, 1.8, 16, 2), off(3, 2.3, 16, 1.5)),
@@ -258,6 +259,8 @@ async function one(name) {
     const to = s.ashore === 'shop' ? COUNTER_AT : digSite(0), a = s.ashore === 'shop' ? TRADER_AT.yaw : Math.atan2(to.x - isle.x, to.z - isle.z);
     await p.evaluate(([land, yaw, pitch, held]) => { const d = window.__dm; d.net().room.send('test', held ? { land } : { land, site: 0 }); setTimeout(() => { d.controls.yaw = yaw; d.controls.pitch = pitch; }, 900); }, [[to.x + Math.sin(a) * s.back, to.z + Math.cos(a) * s.back], a + Math.PI, s.pitch ?? 0, !!s.test?.hands]);
   }
+  // The whole crew ashore, side by side.
+  if (s.row) for (const [i, q] of pages.entries()) await q.evaluate(([land, yaw]) => { window.__dm.net().room.send('test', { land }); window.__dm.controls.yaw = yaw; }, [[s.row[0], s.row[1] + i * s.row[2]], -Math.PI / 2 + i * 0.5 - 0.7]);
   if (s.pose) await p.evaluate((h) => { window.__dm.guards.hold = h; }, s.pose);
   if (s.land) await p.evaluate(([land, yaw, pitch]) => { const d = window.__dm; d.net().room.send('test', { land }); setTimeout(() => { d.controls.yaw = yaw; d.controls.pitch = pitch; }, 700); }, [s.land, s.yaw, s.pitch]);
   if (s.hud) await p.evaluate((h) => { const d = window.__dm; d.controls.item = h[0]; d.hud.monster('Something stirs, 60 m', 60, 20); }, s.hud);
