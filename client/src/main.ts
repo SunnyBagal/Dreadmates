@@ -15,6 +15,7 @@ import { Underworld } from './scene/deep.ts';
 import { CLIMB_GLIDE, close as closeGap } from './glide.ts';
 import { GuardsView } from './guards.ts';
 import { Hud } from './hud.ts';
+import { Orders } from './orders.ts';
 import { Net } from './net.ts';
 import { Diver } from './diver.ts';
 import { Pace } from './pace.ts';
@@ -145,7 +146,7 @@ addEventListener('resize', resize);
 resize();
 
 controls.free = loose;
-const hud = new Hud(), stall = new Stall($('hud'));
+const hud = new Hud(), orders = new Orders(controls, $('hud')), stall = new Stall($('hud'));
 const stats = new Stats();
 const sea = new Sea();
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
@@ -233,6 +234,7 @@ function frame(now: number): void {
   weapons.update(net, controls, sea, camera, memory[net.slot].feet, first && !fixedCamera && !notYet(), dt);
   weapons.aim(controls, net, camera, memory[net.slot].feet);
   weapons.show(hud, net.self);
+  orders.update(net, mode === 'playing', camera, feetOf, audio, dt);
   weapons.view.dress((net.self.hero || 1) - 1);
   hud.update(net, reachable, memory[net.slot].feet, controls.yaw + (net.self.frame === FRAME.SHIP ? pose.heading : 0), fight, pose, camera.position, env.sight, dt);
 
@@ -300,6 +302,7 @@ function drawNames(dt: number): void {
     names.put(i, p && !(i === n.slot && (first || close) && !fixedCamera) ? p.name : '', n.voyage.captain === i + 1, f.x, f.y + (down ? 0.9 : 2.12), f.z);
   }
   names.update(camera.position, def, pose, dt);
+  names.mesh.visible = !orders.shown;
 }
 
 /** Too far off to be seen through the haze or the dark. */
@@ -718,6 +721,7 @@ controls.onKey = (code) => {
   // With the mouse captured the browser takes Esc itself, and the lock change above opens the panel.
   if (code === 'Escape') return setMode('paused');
   if (code === 'KeyV') first = !first;
+  if (code === 'KeyG') orders.show(controls.yaw + (net!.self.frame === FRAME.SHIP ? pose.heading : 0), feetOf);
   if (code === 'KeyT') orderAt = performance.now();
   if (code === 'KeyB') { stormy = !stormy; net?.weather(stormy ? 1 : 0); }
 };
@@ -730,7 +734,7 @@ async function start(): Promise<void> {
   const choice = lastChoice();
   // She is only ours to start with if we have earned her.
   if (!choice.brig || num('ship') !== undefined) delete choice.level;
-  const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour'), ...(testing && params.get('choose') !== '1' ? {} : choice) };
+  const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour'), mates: num('mates'), ...(testing && params.get('choose') !== '1' ? {} : choice) };
   let joined: Net;
   try { joined = await Net.join({ roomId, ...options }); }
   catch (e) {
@@ -750,7 +754,7 @@ async function start(): Promise<void> {
   joined.timeline.update(performance.now() / 1000, 0.001);
   launch(joined.ship, joined.slot);
   joined.onRefit = () => { stale = true; };
-  joined.onBattle = (type, m) => (type === 'refused' ? stall.refused(m.ware, m.no) : (type === 'shot' || type === 'cut' ? weapons : fight).receive(type, m));
+  joined.onBattle = (type, m) => type === 'say' ? orders.hear(m) : (type === 'refused' ? stall.refused(m.ware, m.no) : (type === 'shot' || type === 'cut' ? weapons : fight).receive(type, m));
   fight.onBought = (m) => { stall.bought(m.ware); if (m.ware === WARE.BRIG) save('brig', '1'); };
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
   mark('ship');
@@ -758,7 +762,7 @@ async function start(): Promise<void> {
   mark('islands');
   net = joined;
   joined.adrift = adrift;
-  guards.join(joined); sharks.join(joined);
+  guards.join(joined); orders.join(joined); sharks.join(joined);
 
   // Draw every material and effect once before play, so nothing compiles mid-voyage.
   for (const c of crew) { c.group.visible = c.mesh.visible = true; c.soak(c === crew[0]); }
