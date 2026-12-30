@@ -9,6 +9,9 @@ type Input = { data: PlayerInput; send(): number };
 
 export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number }
 
+/** Seconds of silence before we say so, and before we give the line up for dead and ask for a new one. The server gives up on us at about the same time. */
+const HUSH = 1.5, DEAD = 9;
+
 /** The connection: sends inputs, predicts our own player, and feeds everyone else to the timeline. */
 export class Net {
   readonly timeline = new Timeline();
@@ -27,6 +30,12 @@ export class Net {
   private bySlot: (Crew | undefined)[] = Array(MAX_CREW).fill(undefined);
   /** Largest recent correction to our own position, in metres. Fades over a few seconds. */
   correction = 0;
+
+  /** Seconds since we heard anything, counted only while we are drawing: a page that was busy or hidden has not listened yet. */
+  private silent = 0;
+  private givenUp = false;
+  /** Has the line gone quiet? */
+  get hushed(): boolean { return this.silent > HUSH; }
 
   private constructor(room: Room) {
     this.room = room;
@@ -91,6 +100,7 @@ export class Net {
       o[at + C.vx] = p.vx; o[at + C.vz] = p.vz;
     });
     this.timeline.commit(performance.now() / 1000);
+    this.silent = 0; this.givenUp = false;
   }
 
   /** Once per frame: send one input per fixed step, then move the timeline on. */
@@ -106,6 +116,9 @@ export class Net {
       if (Math.abs(c.frame ?? 0) < 1) this.correction = Math.max(this.correction, Math.hypot(c.x ?? 0, c.y ?? 0, c.z ?? 0));
     }
     this.correction *= Math.exp(-dt * 0.8);
+    this.silent += dt;
+    // A dead line is never closed by itself: browsers can wait many minutes. Close it, and whoever looks after coming back takes over.
+    if (this.silent > DEAD && !this.givenUp) { this.givenUp = true; this.room.connection.close(); }
     this.timeline.update(now / 1000, dt);
   }
 
