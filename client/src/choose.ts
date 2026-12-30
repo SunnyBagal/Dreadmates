@@ -60,7 +60,7 @@ class About {
     for (const v of this.moves) { v.art.show(hero, v.which); v.name.textContent = m[v.which].name; v.line.textContent = m[v.which].line; }
     this.pals.replaceChildren(...PAIRS.filter((p) => p.heroes.includes(hero)).map((p) => {
       const li = el('li'), pal = heroOf(p.heroes[0] === hero ? p.heroes[1] : p.heroes[0])!;
-      li.title = p.line; li.append(el('b', '', pal.name), ` ${p.word}`); return li;
+      li.append(el('b', '', pal.name), ` ${p.word}`); return li;
     }));
   }
   draw(dt: number): void { for (const v of this.moves) v.art.draw(dt); }

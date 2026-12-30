@@ -142,7 +142,7 @@ export class JunoView implements HeroView {
         const far = this.s.distanceTo(this.p); this.p.lerpVectors(this.s, this.p, late); this.p.y += hop(far, late);
         this.q.setFromEuler(this.e.set(0, Math.atan2(foe.pose.x - v.pose.x, foe.pose.z - v.pose.z) + (raid.on ? 0 : Math.PI), 0));
       }
-      const big = (0.92 + (i % 5) * 0.09) * (late <= 0 ? 0 : 1);
+      const big = (1.15 + (i % 5) * 0.1) * (late <= 0 ? 0 : 1);
       kin.setMatrixAt(i, this.m.compose(this.p, this.q, this.s.setScalar(big)));
     }
     kin.instanceMatrix.needsUpdate = true;
