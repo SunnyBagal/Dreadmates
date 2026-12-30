@@ -14,14 +14,18 @@ const log = (...a) => console.log(...a.map((x) => typeof x === 'object' ? JSON.s
 /** A camera in the ship's own space, and back to our own eyes. */
 const cam = (p, from, to, ship = true) => p.evaluate((c) => window.__dm.cam(c), from && { ship, from: { x: from[0], y: from[1], z: from[2] }, to: { x: to[0], y: to[1], z: to[2] } });
 const wait = (p, ms) => p.waitForTimeout(ms);
+/** Look straight at the raider: at her middle, `up` metres over her waterline and `along` towards her bow. */
+const aim = (p, up = 2.4, along = 0) => p.evaluate(([up, along]) => { const d = window.__dm, f = d.fight().foes[0].pose, e = d.camera.position, c = d.controls, x = f.x + Math.sin(f.heading) * along - e.x, z = f.z + Math.cos(f.heading) * along - e.z; c.yaw = Math.atan2(x, z) - d.pose.heading; c.pitch = Math.atan2(up - e.y, Math.hypot(x, z)); }, [up, along]);
+/** A camera beside the raider, in the world. */
+const her = async (p, side, up, along, to = 2) => { const f = await p.evaluate(() => { const o = window.__dm.fight().foes[0].pose; return [o.x, o.z, o.heading]; }), s = Math.sin(f[2]), c = Math.cos(f[2]); await cam(p, [f[0] + c * side + s * along, up, f[1] - s * side + c * along], [f[0], to, f[1]], false); };
 /** Out at sea with a raider lying off our left side. */
 const sea = async (hero, far = 24, q = '') => { const p = await open(`seed=7&storm=0&hour=11&hero=${hero}&${q}`); await send(p, { at: [0, 0, 0], anchor: 1, holdFire: true, ...(far ? { foe: { far, bearing: 1.57, heading: 0 } } : {}) }); await wait(p, 700); return p; };
 const works = (p) => p.evaluate(() => [...window.__dm.net().voyage.works].filter((w) => w.kind).map((w) => ({ kind: w.kind, frame: w.frame, x: +w.x.toFixed(2), y: +w.y.toFixed(2), z: +w.z.toFixed(2), yaw: w.yaw, n: w.n })));
 const S = {
   async keg() {
-    const p = await sea(2, 22); await send(p, { place: [1.2, 1.5, 0.6] }); await look(p, 1.57, 0.02); await wait(p, 600);
-    await p.keyboard.press('q'); await wait(p, 260); await shot(p, 'keg-fly'); await wait(p, 900); log('keg', await works(p)); await shot(p, 'keg-stuck');
-    await cam(p, [14, 6, -7], [22, 1.8, 0]); await wait(p, 500); await shot(p, 'keg-her'); await cam(p); 
+    const p = await sea(2, 22); await send(p, { place: [1.2, 1.5, 0.6] }); await wait(p, 600); await aim(p, 3.4); await wait(p, 100);
+    await p.keyboard.press('q'); await wait(p, 200); await shot(p, 'keg-fly'); await wait(p, 900); log('keg', await works(p)); await shot(p, 'keg-stuck');
+    await her(p, -7, 6, -7); await wait(p, 500); await shot(p, 'keg-her'); await cam(p); 
     const q = await sea(2, 0); await send(q, { place: [0, 1.5, 1] }); await look(q, 0.1, -0.75); await wait(q, 500); await q.keyboard.press('q'); await wait(q, 1100); log('keg at home', await works(q)); await shot(q, 'keg-home');
     await q.evaluate(() => window.__dm.thirdPerson(true)); await cam(q, [-9, 6, 9], [0, 1.6, 1]); await wait(q, 4650); await shot(q, 'keg-bang'); await wait(q, 250); await shot(q, 'keg-after');
   },
@@ -31,13 +35,38 @@ const S = {
   },
   async oak() {
     for (const level of [1, 2, 3]) {
-      const p = await sea(4, 0, `level=${level}`), deck = [0, 1.5, 2.2, 2.5][level], big = [0, 1, 1.6, 2][level];
+      const p = await sea(4, 0, `ship=${level}`), deck = [0, 1.5, 2.2, 2.5][level], big = [0, 1, 1.6, 2][level];
       await send(p, { place: [0.9, deck, 0.6] }); await look(p, 1.57, 0); await wait(p, 600); await p.keyboard.press('q'); await wait(p, 130); if (level === 1) await shot(p, 'oak-rise');
       await wait(p, 700); log('oak', level, await works(p)); await shot(p, `oak-${level}-eyes`);
       await cam(p, [13 * big, 5 * big, 9 * big], [0, 2 * big, 0]); await wait(p, 300); await shot(p, `oak-${level}-out`);
       await cam(p, [-2.5 * big, deck + 5 * big, -9 * big], [1, deck, 1]); await wait(p, 300); await shot(p, `oak-${level}-in`); await p.context().close();
     }
     const p = await sea(4, 0); await send(p, { land: [TREASURE.x, TREASURE.z] }); await look(p, 0.4, -0.1); await wait(p, 900); await p.keyboard.press('q'); await wait(p, 700); log('ashore', await works(p)); await p.evaluate(() => window.__dm.thirdPerson(true)); await wait(p, 300); await shot(p, 'oak-ashore');
+  },
+  async lines() {
+    const p = await sea(1, 45); await send(p, { place: [1, 1.5, 0.6], ult: 100 }); await aim(p); await wait(p, 500); await p.keyboard.press('x'); await wait(p, 1500); await shot(p, 'lines-eyes'); await cam(p, [-3, 9, -13], [6, 1.5, 3]);
+    for (let i = 0; i < 3; i++) { await wait(p, 900); await shot(p, `lines-${i}`); } log('lines', await works(p)); await wait(p, 4500); await shot(p, 'lines-chop'); log('lines', await works(p));
+  },
+  async gaff() {
+    const p = await sea(1, 13); await send(p, { place: [1.2, 1.5, 0.6] }); await wait(p, 500);
+    await p.evaluate(() => { const d = window.__dm, f = d.fight().foes[0], o = d.camera.position.clone(); f.crew[2].group.getWorldPosition(o); const e = d.camera.position, x = o.x - e.x, z = o.z - e.z; d.controls.yaw = Math.atan2(x, z) - d.pose.heading; d.controls.pitch = Math.atan2(o.y + 0.9 - e.y, Math.hypot(x, z)); });
+    await wait(p, 150); await shot(p, 'gaff-mark'); await p.keyboard.press('q'); await wait(p, 450); await shot(p, 'gaff-pull');
+  },
+  async chain() {
+    const p = await sea(3, 45); await send(p, { place: [1, 1.5, 0.6], ult: 100 }); await aim(p); await wait(p, 500); await p.keyboard.press('x'); await wait(p, 1900); await shot(p, 'chain-rise'); await wait(p, 900); await shot(p, 'chain-eyes');
+    await her(p, -13, 5, 6); await wait(p, 700); await shot(p, 'chain-low'); await her(p, 11, 8, -8); await wait(p, 300); await shot(p, 'chain-high'); log('chain', await works(p));
+  },
+  async leap() {
+    const p = await sea(3, 40); await send(p, { water: [30, -9, 0] }); await wait(p, 300); await look(p, 1.57, 1.05); await p.keyboard.down('w'); await p.keyboard.press('q'); await wait(p, 700); await shot(p, 'leap-deep'); await her(p, -9, 6, -10);
+    for (let i = 0; i < 4; i++) { await wait(p, 260); await shot(p, `leap-${i}`); } log('leap', await me(p));
+  },
+  async spared() {
+    const p = await sea(4, 0); await send(p, { place: [0, 1.5, 1.6], ult: 100, breach: 4, flood: 0.92 }); await wait(p, 700); await cam(p, [-13, 6, 11], [0, 2, 0]); await wait(p, 200); await shot(p, 'spared-low'); await p.keyboard.press('x'); await wait(p, 900); await shot(p, 'spared-0'); await wait(p, 1500); await shot(p, 'spared-1');
+    await cam(p); await wait(p, 300); await shot(p, 'spared-eyes'); await wait(p, 6200); log('spared', await works(p)); await shot(p, 'spared-due');
+  },
+  async gangway() {
+    const p = await sea(1, 30), q = await open(`room=${new URL(p.url()).searchParams.get('room')}&hero=4`); await send(p, { place: [1, 1.5, 0.6], ult: 100 }); await send(q, { place: [0.5, 1.5, 2] }); await aim(p); await look(q, 1.57, 0); await cam(q, [-4, 8, -12], [3, 1.5, 2]); await wait(p, 500);
+    await p.keyboard.press('x'); await wait(p, 3200); await q.keyboard.press('q'); for (let i = 0; i < 5; i++) { await wait(q, 260); await shot(q, `gangway-${i}`); }
   },
 };
 await Promise.all((process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(S)).map((n) => S[n]().catch((e) => log(n, 'FAILED', e.message.slice(0, 300)))));
