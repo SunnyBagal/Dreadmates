@@ -43,7 +43,7 @@ export class Ables {
     this.ults = new Ultimates({ st, part: (h) => this.parts[h], tell: world.tell, who: this.who, where: this.where, refuse });
     this.kit = {
       ...world, put: this.put, clear: this.clear, work: this.work, boon: this.boon, has: (s, bit) => (st.boons[s] & bit) !== 0, who: this.who, where: this.where, sight: this.sight,
-      aim: this.aim, near: this.near, pair: this.pair, charge: (s, n) => this.ults.charge(s, n), harm: (s, n) => this.ults.charge(s, n / CHARGE.harm), thump: this.thump, end: (s) => this.ults.end(s),
+      aim: this.aim, near: this.near, pair: this.pair, charge: (s, n) => this.ults.charge(s, n), harm: (s, n) => this.ults.charge(s, n / CHARGE.harm), thump: this.thump, end: (s, kept) => this.ults.end(s, kept),
     };
     this.tully = new Tully(this.kit);
     this.parts = { [HERO.ROOK]: new Rook(this.kit), [HERO.EMBER]: new Ember(this.kit), [HERO.NIX]: new Nix(this.kit), [HERO.TULLY]: this.tully, [HERO.SILK]: new Silk(this.kit), [HERO.JUNO]: new Juno(this.kit), [HERO.GALE]: new Gale(this.kit), [HERO.SAFFRON]: new Saffron(this.kit) };

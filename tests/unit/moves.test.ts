@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { CHOIR, DEVIL, FRAME, HERO, HOOK, LINES, OAK, RAIDER, STATION, WORK, shipToWorld } from '@dreadmates/shared';
+import { CHOIR, DEVIL, FRAME, HERO, HOOK, LINES, OAK, RAIDER, STATION, VERB, WORK, hullHalfWidth, railTop, shipToWorld, worldToShip } from '@dreadmates/shared';
 import { LEFT, Q, board, look, sea } from './play.ts';
 import { idle } from './room.ts';
+import { KIND } from '../../server/src/targets.ts';
 
 describe('Sticky Keg', () => {
   /** On to the middle of her deck. */
@@ -139,6 +140,15 @@ describe('Grapple', () => {
     w.r.step({ a: idle({ buttons: Q, ...look(w, w.p, at.x, at.y, at.z + 0.5) }) });
     expect(w.r.sent.filter((m) => m.type === 'hook').at(-1)!.m.man).toBe(1);
   });
+  test('pointed at the rail beside a man, it takes the rail', () => {
+    const w = sea([HERO.ROOK], 12); w.r.cheat('a', { place: [2.2, 3, 0] }); w.r.run(0.3);
+    let at: any; w.crew.each((i: number, o: any) => { if (i === 1) at = { ...o }; });
+    // On her rail, wherever that is nearest to us, and a metre and a half along from him.
+    const inHer = worldToShip(w.f.pose, at.x, at.y, at.z, { x: 0, y: 0, z: 0 }), z = inHer.z + 1.5, side = worldToShip(w.f.pose, w.r.room.sim.x, 0, w.r.room.sim.z, { x: 0, y: 0, z: 0 }).x < 0 ? -1 : 1, rail = shipToWorld(w.f.pose, side * hullHalfWidth(RAIDER, z), railTop(RAIDER, z) + 0.2, z, { x: 0, y: 0, z: 0 });
+    w.r.step({ a: idle({ buttons: Q, ...look(w, w.p, rail.x, rail.y, rail.z) }) });
+    const hook = w.r.sent.filter((m) => m.type === 'hook').at(-1)!.m;
+    expect([hook.man, hook.hook]).toEqual([-1, HOOK.HAUL]);
+  });
   test('takes the man who was under the crosshair, though she has sailed on since', () => {
     const w = sea([HERO.ROOK], 12); w.r.cheat('a', { place: [2.2, 3, 0] }); Object.assign(w.f, { anchor: 0, sail: 1, speed: 6 }); w.r.run(0.5);
     const where = () => { let at: any; w.crew.each((i: number, o: any) => { if (i === 1) at = { ...o }; }); return at; };
@@ -219,6 +229,19 @@ describe('Chain the Devil', () => {
     expect(w.st.calling.hero).toBe(0);
     expect(w.told('hacked').length).toBe(1);
     expect(Math.abs(w.f.list)).toBeLessThan(0.05);
+  });
+  test('a monster is held for as much of it as it feels, tears loose, and is hurt by it', () => {
+    for (const share of [0.125, 0]) {
+      const w = sea([HERO.NIX], 0), held: number[] = [], hurt: number[] = [];
+      w.r.room.targets.push({ kind: KIND.BEASTS, sweep: () => undefined, strike: (_: number, by: number) => { hurt.push(by); }, each: (fn: any) => fn(0, { x: 20, y: 0, z: 0 }, 1), feel: (_: number, verb: number, __: number, seconds: number) => { if (verb === VERB.HOLD) held.push(seconds); return share; } });
+      w.ult('a');
+      expect(held.length).toBe(1);
+      if (share) { expect(w.work(WORK.CHAIN)).toBeDefined(); expect(hurt).toEqual([]); }
+      w.r.run(held[0] * share + 0.2);
+      expect(w.work(WORK.CHAIN)).toBeUndefined();
+      expect(hurt).toEqual(share ? [DEVIL.tear] : []);
+      expect(w.st.ults[w.p.slot] >= 45).toBe(!share);
+    }
   });
   test('boots on a chained ship send men overboard, and a keg goes down the hatch', () => {
     const w = sea([HERO.NIX, HERO.ROOK, HERO.EMBER], 30); w.ult('a');
