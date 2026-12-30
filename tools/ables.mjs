@@ -48,8 +48,9 @@ const S = {
     for (let i = 0; i < 3; i++) { await wait(p, 900); await shot(p, `lines-${i}`); } log('lines', await works(p)); await wait(p, 4500); await shot(p, 'lines-chop'); log('lines', await works(p));
   },
   async gaff() {
-    const p = await sea(1, 13); await send(p, { place: [1.2, 1.5, 0.6] }); await wait(p, 500);
-    await p.evaluate(() => { const d = window.__dm, f = d.fight().foes[0], o = d.camera.position.clone(); f.crew[2].group.getWorldPosition(o); const e = d.camera.position, x = o.x - e.x, z = o.z - e.z; d.controls.yaw = Math.atan2(x, z) - d.pose.heading; d.controls.pitch = Math.atan2(o.y + 0.9 - e.y, Math.hypot(x, z)); });
+    const p = await sea(1, 11); await send(p, { place: [1.2, 1.5, 0.6] }); await wait(p, 500);
+    // Kept on the nearest of her men, as a hand would, while she sails by.
+    await p.evaluate(() => { const d = window.__dm, f = d.fight().foes[0], o = d.camera.position.clone(), e = d.camera.position; const on = () => { let best = 99, at; for (const c of f.crew) { c.group.getWorldPosition(o); const far = o.distanceTo(e); if (c.group.visible && far < best) { best = far; at = o.clone(); } } if (at) { const x = at.x - e.x, z = at.z - e.z; d.controls.yaw = Math.atan2(x, z) - d.pose.heading; d.controls.pitch = Math.atan2(at.y + 0.9 - e.y, Math.hypot(x, z)); } requestAnimationFrame(on); }; on(); });
     await wait(p, 150); await shot(p, 'gaff-mark'); await p.keyboard.press('q'); await wait(p, 450); await shot(p, 'gaff-pull');
   },
   async chain() {
