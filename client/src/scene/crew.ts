@@ -82,7 +82,8 @@ function model(who: number): THREE.BufferGeometry {
 
 export interface CrewView { frame: number; speed: number; forward: number; station: number; grounded: boolean; ctl: number; pitch: number; time: number; y: number; /** What the hands are busy with, and carrying. */ busy: number; load: number;
   /** The weapon in hand, seconds since its last blow, how far along loading is, and whether a gun is levelled or at rest. */
-  item?: number; blow?: number; charge?: number; aim?: boolean; odd?: boolean }
+  item?: number; blow?: number; charge?: number; aim?: boolean; odd?: boolean;
+  /** Metres a second upwards, for a swimmer, and how far under they are: 0 with the head out, 1 swimming free. */ rise?: number; under?: number }
 
 /** Lit from above by a painted lantern. */
 function underLamps(lamp: THREE.IUniform): THREE.MeshStandardMaterial {
@@ -105,6 +106,8 @@ export class CrewMesh {
   private rot = new Float32Array(33);
   private want = new Float32Array(33);
   private stride = 0;
+  /** How far forward a swimmer lies. */
+  private lean = 0;
   /** Where the arms are in a swimming stroke. Added up frame by frame: worked out from the clock, any change of speed threw them forward by whole strokes. */
   private stroke = 0;
   /** Dry on deck and in the hold; wet fades into the sea. */
@@ -165,12 +168,23 @@ export class CrewMesh {
     const s = Math.sin(this.stride), c = Math.cos(this.stride);
     let bob = 0, tip = 0;
     if (v.frame === FRAME.WATER) {
-      this.stroke += dt * (1.9 + walk * 2.3);
+      const rise = v.rise ?? 0, deep = v.station === STATION.DOWN ? 0 : v.under ?? 0, go = Math.min(1, Math.hypot(v.speed, rise) / 3.4);
+      this.stroke += dt * (1.9 + (walk + (go - walk) * deep) * 2.3);
       const k = Math.sin(this.stroke), q = Math.cos(this.stroke);
-      tip = walk * 1.05;
-      set(B.head, -walk * 0.85);
+      // On top they lean into it. Below they lie along whichever way they go, head first, down as well as up.
+      const lie = go * (1.5 - Math.atan2(rise, Math.max(0.3, v.speed * (v.forward < -0.2 ? 0.2 : 1))));
+      this.lean += ((walk * 1.05) * (1 - deep) + Math.max(0.12, lie) * deep - this.lean) * (1 - Math.exp(-dt * 7));
+      tip = this.lean;
+      set(B.head, -walk * 0.85 * (1 - deep) - Math.min(0.9, tip * 0.55) * deep);
       set(B.armL, -0.5 - walk * 1.9 + k * 0.7, 0, 0.95 + q * 0.4); set(B.armR, -0.5 - walk * 1.9 - k * 0.7, 0, -0.95 - q * 0.4);
       set(B.legL, k * 0.55); set(B.legR, -k * 0.55); set(B.footL, 0.35 + q * 0.2); set(B.footR, 0.35 - q * 0.2);
+      if (deep > 0.5) {
+        // Both arms reach, sweep wide and tuck in, while the feet flutter.
+        const reach = 0.5 + 0.5 * k, f = Math.sin(this.stroke * 2.7) * (0.25 + 0.3 * go);
+        for (const s of [1, -1]) { set(s > 0 ? B.armL : B.armR, -0.7 - reach * 2.1 * go - 0.2 * k, 0, s * (0.35 + (1 - reach) * 1.05 * go + (1 - go) * (0.5 + 0.2 * q))); set(s > 0 ? B.handL : B.handR, -0.15 - (1 - reach) * 0.8 * go); }
+        set(B.legL, 0.05 + f); set(B.legR, 0.05 - f); set(B.footL, 0.25 + Math.max(0, -f) * 0.7); set(B.footR, 0.25 + Math.max(0, f) * 0.7);
+      }
+      if (v.station === STATION.DOWN) { set(B.armL, -0.4 + k * 0.1, 0, 1.2); set(B.armR, -0.4 - k * 0.1, 0, -1.2); set(B.legL, 0.25); set(B.legR, -0.1); set(B.head, 0.4); }
     } else if (isClimbing(v.station)) {
       // On the mast, hands and feet move only as you do.
       const k = Math.sin(v.station === STATION.CLIMB_MAST ? v.y * 4.8 : t * 9);
