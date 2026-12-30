@@ -35,3 +35,5 @@
 /* The skulls: a grid of larger pictures. As with every choice, the arrow keys walk through them. */
 .loft .skulls > div { display: grid; grid-template-columns: repeat(auto-fill, 72px); gap: 9px; } .loft .skulls canvas { width: 72px; height: 72px; }
 .loft .skulls span { display: block; box-shadow: 0 0 0 1px #0009, 0 2px 4px #0008; } .loft .skulls input:checked + span { box-shadow: 0 0 0 2px #1d0f09, 0 0 0 5px var(--sun); }
+/* A window of middling height: smaller skulls, so that everything below them is seen without scrolling. */
+@media (max-height: 920px) { .loft form { gap: 6px; padding-top: 14px; padding-bottom: 12px; } .loft .skulls > div { grid-template-columns: repeat(auto-fill, 50px); gap: 7px; } .loft .skulls canvas { width: 50px; height: 50px; } }
