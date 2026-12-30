@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {
   walledAt,
   seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, STATION, Sea, clamp, lerp, deckHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
-  TRADER, TRADER_AT, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
+  TRADER, TRADER_AT, BUCKETS, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { GunView } from './aim.ts';
 import { RAIDER_SIZE } from './goal.ts';
@@ -113,6 +113,7 @@ function fitOut(hold: HoldDamage): void {
   fight.hold = hold;
   ship.group.add(hold.group);
   bucket = new BucketView(def);
+  ship.group.add(bucket.marks.group);
   scene.add(bucket.group, ocean.mesh, ship.group);
 }
 /** Another ship under us. `def` already describes her. */
@@ -365,8 +366,9 @@ function drawCrew(t: number, dt: number): void {
 /** Loot, tools, the trader, and what our own hands are doing. */
 function drawVoyage(t: number, dt: number): void {
   const n = net!, v = n.voyage, me = n.self, at = memory[n.slot].feet, playing = mode === 'playing';
-  bail.flood = n.timeline.now[S.flood]; bail.thrown = bucket.poured > 0; bail.free = !isBucket(me.load);
-  for (let i = 0; i < BODIES; i++) if (i !== n.slot && isBucket(n.timeline.now[S.crew + i * C.size + C.load])) bail.free = false;
+  bail.flood = n.timeline.now[S.flood]; bail.thrown = bucket.poured > 0; let out = isBucket(me.load) ? 1 : 0;
+  for (let i = 0; i < BODIES; i++) if (i !== n.slot && isBucket(n.timeline.now[S.crew + i * C.size + C.load])) out++;
+  bail.free = out < BUCKETS;
   handy(def, pose, me.frame === FRAME.WATER ? sea.height(me.x, me.z) : 0, me, controls.yaw, v.loot, reachable, bail, digging && controls.holding('KeyF'), roomForPlanks(v.planks));
   // Our own hands start at once; the server decides when the work is done.
   eating = Math.max(0, eating - dt);
@@ -401,6 +403,7 @@ function bucketWork(n: Net, dt: number): void {
   if (mode === 'playing' && reachable.act === 'throw' && !bucket.poured && (controls.clicked || controls.tapped('KeyF'))) { bucket.poured = 0.7; fight.slosh(pose, me.x, me.y, me.z, controls.yaw); }
   for (let i = 0; i < BODIES; i++) bucket.hold(i, i === n.slot ? bucket.load(me.load) : T[S.crew + i * C.size + C.on] ? T[S.crew + i * C.size + C.load] : 0, crew[i].group);
   bucket.update(ship.group, camera, n.slot, (first || close) && !fixedCamera && !notYet(), dt);
+  bucket.marks.update(bucket.load(me.load), bucket.hung, T[S.flood], me.frame === FRAME.SHIP && n.hp > 0 && !notYet(), me.y < def.deck - 1, T[S.t]);
 }
 
 function drawRig(t: number, storm: number, dt: number): void {
@@ -748,7 +751,7 @@ async function start(): Promise<void> {
   // Draw every material and effect once before play, so nothing compiles mid-voyage.
   for (const c of crew) { c.group.visible = c.mesh.visible = true; c.soak(c === crew[0]); }
   spray.group.children.forEach((c) => { c.visible = true; });
-  depths.all(); sharks.all(); islands.all(); rocks.all(); loot.all(); tools.all(); weapons.view.all(); guards.all();
+  depths.all(); sharks.all(); islands.all(); rocks.all(); loot.all(); tools.all(); weapons.view.all(); guards.all(); bucket.marks.all();
   // The enemy and the islands too, wherever the camera points, so they never hitch the game when they come into view.
   const culled = new Set<THREE.Object3D>();
   const cull = (on: boolean) => [depths.group, sharks.group, fight.ship.group, islands.group, rocks.group, guards.group, trader.group, ...crew.map((c) => c.group)].forEach((g) => g.traverse((o) => { if (o instanceof THREE.Mesh && (on ? culled.has(o) : o.frustumCulled && !(o instanceof THREE.InstancedMesh))) { culled.add(o); o.frustumCulled = on; } }));

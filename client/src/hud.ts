@@ -1,4 +1,4 @@
-import { BREATH, isUnder, WRECKS, BAIL, FOOD, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, TRADER_AT, atTrader, carry, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, offer, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
+import { BREATH, isUnder, WRECKS, BAIL, throwsLeft, canPlank, leakage, FOOD, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, TRADER_AT, atTrader, carry, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, offer, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import { goods } from './goods.ts';
 import { glimpse, islandLabel, nextGoal, type Goal } from './goal.ts';
@@ -66,6 +66,9 @@ class Dial {
   }
 }
 
+/** Bucketfuls left in her, in words. */
+const throws = (wet: number): string => { const n = throwsLeft(Math.min(1, wet)); return `${n} ${n === 1 ? 'bucketful' : 'bucketfuls'}`; };
+
 const ARMS = ['', 'Cutlass', 'Pistol', 'Rifle'];
 /** Seconds the next thing to do stays up. */
 const TOLD = 4;
@@ -96,13 +99,13 @@ export class Hud {
     this.prompt.replaceChildren(...cap(key), text, ...(key2 ? [document.createElement('i'), ...cap(key2), text2] : []));
   }
   /** Top left while she is leaking: what to do about it, and how long there is to do it. */
-  private warn(open: number, wet: number): void {
+  private warn(open: number, wet: number, leak: number): void {
     let text = '', left = 0;
     if (open && wet < 1) {
-      left = Math.ceil((1 - wet) / (open * LEAK.rate) / 5) * 5;
+      left = Math.ceil((1 - wet) / (leak * LEAK.rate) / 5) * 5;
       text = `${open} ${open === 1 ? 'hole' : 'holes'} below. Patch ${open === 1 ? 'it' : 'them'} or she sinks in ${left >= 60 ? `${Math.floor(left / 60)} min ${left % 60 ? `${left % 60} s` : ''}`.trim() : `${left} s`}.`;
     }
-    if (!open && wet >= BAIL.tide && wet < 1) text = `Too much water for the pumps, and she is slow. ${this.bailing ? 'Fill the bucket below, throw it over the side.' : 'The bucket hangs on the mast.'}`;
+    if (!open && wet >= BAIL.tide && wet < 1) text = `Too much water for the pumps, and she is slow. ${this.bailing ? 'Fill the bucket below, throw it over the side.' : 'The buckets hang on the mast.'} ${throws(wet)} would empty her.`;
     if (text === this.alarm) return;
     this.alarm = text;
     const box = $('alarm');
@@ -197,13 +200,13 @@ export class Hud {
   /** What F, or E, would do here. True if there was something to say. */
   private offer(net: Net, h: Handy, ours: Pose): boolean {
     const now = net.timeline.now;
-    if (!h.act && net.self.load === LOAD.BUCKET && now[S.flood] > 0.02) { this.say('', 'Fill the bucket below, in the hold'); return true; }
+    if (!h.act && net.self.load === LOAD.BUCKET && now[S.flood] > 0.02) { this.say('', `Fill the bucket below, in the hold      ${throws(now[S.flood])} to go`); return true; }
     if (net.self.load === LOAD.BUCKET_FULL && h.act !== 'throw') { this.say('', net.self.y > net.ship.deck - 0.6 ? 'Face the side of the ship to throw it over' : 'Take it up on deck and throw it over the side'); return true; }
     const v = net.voyage, a = v.loot[h.item], load = net.self.load, thing = goods(load).the, sinks = load === LOOT.CHEST || load === LOOT.COFFER || load === LOOT.HOARD;
     switch (h.act) {
-      case 'bucket': this.say('F', 'Take the bucket'); return true;
-      case 'fill': this.say('F', 'Fill the bucket'); return true;
-      case 'throw': this.say('F', 'or click      Throw the water over the side'); return true;
+      case 'bucket': this.say('F', now[S.flood] > 0.02 && now[S.flood] < 1 ? `Take a bucket      ${throws(now[S.flood])} to empty her` : 'Take a bucket'); return true;
+      case 'fill': this.say('F', `Fill the bucket      ${throws(now[S.flood])} to go`); return true;
+      case 'throw': this.say('F', `or click      Throw the water over the side      ${throws(now[S.flood])} to go`); return true;
       case 'hang': this.say('F', 'Hang the bucket back up'); return true;
       case 'climb': this.say('F', load ? `Carry ${thing} aboard` : 'Climb aboard'); return true;
       case 'rescue': this.say('F', 'Get hauled back to the ship'); return true;
@@ -273,7 +276,7 @@ export class Hud {
     }
     for (let i = 0; i < this.mates.length; i++) if (i >= crew) this.mates[i].show(false);
     this.bailing = isBucket(p.load);
-    this.warn(open, wet);
+    this.warn(open, wet, leakage(net.holes, net.voyage.hull));
     this.mate(net, now, p.station);
     if (p.station === STATION.DOWN) { this.quiet(); return this.say('', 'Knocked out. You will be back on your feet in a moment.'); }
     if (p.frame !== FRAME.SHIP) this.manning(false);
@@ -317,7 +320,12 @@ export class Hud {
     }
     this.gunned = 0;
     const hole = holeInReach(net.holes, { x: net.value('x'), y: net.value('y'), z: net.value('z') });
-    if (hole) { this.two.hide(); this.one.show('Patch', 0, hole.mend, hole.mend > 0 ? 'hammering' : 'leaking'); return handy.act === 'fill' ? this.say('R', 'Hold to patch the hole', 'F', 'Fill the bucket') : this.say('R', 'Hold to patch the hole'); }
+    if (hole) { this.two.hide(); this.one.show('Patch', 0, hole.mend, hole.mend > 0 ? 'hammering' : 'leaking'); const how = `Hold to patch the hole${net.voyage.planks ? '' : ' with scrap. Slow work'}`; return handy.act === 'fill' ? this.say('R', how, 'F', 'Fill the bucket') : this.say('R', how); }
+    if (canPlank(d, p, net.voyage.hull, net.voyage.planks) && !handy.act) {
+      const n = net.voyage.planks, done = net.voyage.repair;
+      this.two.hide(); this.one.show('Hull', 0, net.voyage.hull, `${Math.round(net.voyage.hull * 100)}% sound`);
+      return this.say('R', done > 0 ? `Nailing a new plank      ${Math.round(done * 100)}%` : `Hold to nail on a new plank      ${n} left`);
+    }
     this.quiet();
     // Looking at an island: Bo can take her there.
     const isle = islandInSight(me.x, me.z, view), moored = now[S.anchor] > 0.6 && isle !== undefined && Math.hypot(now[S.x] - isle.x, now[S.z] - isle.z) < isle.r + 32;

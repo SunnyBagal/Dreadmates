@@ -88,6 +88,8 @@ export function powderKeg(): THREE.BufferGeometry {
 
 const LIP = -0.26, BASE = -0.58, WATER = -0.32;
 const pail = (y: number): number => 0.128 + ((y - BASE) / (LIP - BASE)) * 0.036;
+/** Its bare measurements: heights of base and lip below the handle, and how wide it is at each. */
+export const PAIL = { base: BASE, lip: LIP, low: pail(BASE), high: pail(LIP) } as const;
 
 /** Wooden bucket with a rope handle, 0.34 across. The origin is the top of the handle, the bucket hangs below. */
 export function bucket(): THREE.BufferGeometry {
