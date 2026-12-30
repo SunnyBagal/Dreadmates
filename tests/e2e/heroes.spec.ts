@@ -25,8 +25,10 @@ test('two friends join by link, pick different heroes, use an ability and sail, 
   await expect(card(b, 'Rook').locator('.who')).toHaveText('Anne');
   await expect(card(b, 'Rook').locator('.take')).toBeDisabled();
   // Only the captain fills the empty places, and picks the ship.
-  await expect(b.getByLabel('Nix comes along')).toBeHidden();
-  await card(a, 'Nix').locator('.along').click();
+  await expect(b.getByRole('button', { name: 'Add Nix to crew' })).toBeHidden();
+  await expect(b.locator('.along:visible')).toHaveCount(0);
+  await card(a, 'Nix').getByRole('button', { name: 'Add Nix to crew' }).click();
+  await expect(a.getByRole('button', { name: 'Remove Nix from crew' })).toBeVisible();
   await expect(card(b, 'Nix').locator('.who')).toHaveText('Sails with you');
   await b.getByRole('button', { name: 'Ships', exact: true }).click();
   await expect(card(b, 'Cutter').locator('.who')).toHaveText('Your ship');
@@ -133,7 +135,8 @@ test('the Brig is free to all, and the Galleon is locked until the crew have bou
   await p.reload();
   await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 });
   await ships();
-  await expect(card(p, 'Cutter').locator('.who')).toHaveText('Your ship');
+  // Every new crew starts on the Sloop, the smallest.
+  await expect(card(p, 'Sloop').locator('.who')).toHaveText('Your ship');
   await expect(card(p, 'Galleon').locator('.who')).toHaveText('Press to sail her');
   await expect(card(p, 'Brig').locator('.take')).toBeEnabled();
   expect(faults).toEqual([]);
