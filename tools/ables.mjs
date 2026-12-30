@@ -77,6 +77,33 @@ const S = {
     }
     const p = await sea(5, 0); await send(p, { place: [0, 1.5, -1] }); await look(p, 0, 0.2); await wait(p, 500); await p.keyboard.press('q'); await cam(p, [-12, 7, -10], [0, 4, 1]); await wait(p, 900); await shot(p, 'wind-sail');
   },
+  /** A double beside whoever it is of: as a friend sees it, and as Silk does. */
+  async doubles() {
+    await Promise.all([1, 4, 8].map(async (hero) => {
+      const p = await sea(6, 0), q = await open(`room=${new URL(p.url()).searchParams.get('room')}&hero=${hero}`);
+      await send(p, { place: [-0.9, 1.5, 0.2] }); await send(q, { place: [0.9, 1.5, 0.2] }); await look(q, 1.2, 0); await look(p, 1.571, -0.2); await wait(p, 700); await shot(p, `double-${hero}-point`);
+      await p.keyboard.press('q'); await wait(p, 120); await shot(p, `double-${hero}-press`); await wait(p, 700); await send(p, { place: [0.2, 1.5, -3.4] }); await wait(p, 900); log('double', hero, await works(p), await me(p));
+      for (const [o, n] of [[p, 'silk'], [q, 'friend']]) { await o.evaluate(() => window.__dm.thirdPerson(true)); await cam(o, [0, 3.1, 4.6], [0, 2.4, 0]); await wait(o, 500); await shot(o, `double-${hero}-${n}`); }
+    }));
+  },
+  /** One of her men, copied on to our deck, and one of Silk; then a cut at the first. */
+  async raider() {
+    const p = await sea(6, 13); await send(p, { place: [1.4, 1.5, 0.6] }); await wait(p, 500);
+    // Kept on her nearest man, as a hand would, while she sails by.
+    await p.evaluate(() => { const d = window.__dm, f = d.fight().foes[0], o = d.camera.position.clone(), e = d.camera.position, c = d.controls; window.follow = true; const on = () => { let best = 99, at; for (const m of f.crew) { m.group.getWorldPosition(o); const far = o.distanceTo(e); if (far < best) { best = far; at = o.clone(); } } if (at) { const x = at.x - e.x, y = at.y + 0.95 - e.y, z = at.z - e.z; c.yaw = Math.atan2(x, z) - d.pose.heading; c.pitch = Math.atan2(y, Math.hypot(x, z)); } if (window.follow) requestAnimationFrame(on); }; on(); });
+    await wait(p, 300); await shot(p, 'raider-point'); await p.keyboard.press('q'); await wait(p, 600); await p.evaluate(() => { window.follow = false; }); await send(p, { place: [1.2, 1.5, -1.6] }); await look(p, 1.2, 1.2); await wait(p, 600); await p.keyboard.press('q'); await wait(p, 600); await send(p, { place: [-1.3, 1.5, -0.4] }); await wait(p, 500); log('raider', await works(p), await me(p));
+    await p.evaluate(() => window.__dm.thirdPerson(true)); await cam(p, [-2.2, 3.4, 4.8], [0.8, 2.2, -0.6]); await wait(p, 400); await shot(p, 'raider-both');
+    await send(p, { place: [1.35, 1.5, 1.9] }); await p.evaluate(() => { window.__dm.controls.item = 1; }); await look(p, Math.PI, -0.1); await wait(p, 700); await p.mouse.move(640, 360); await p.mouse.down(); await wait(p, 60); await p.mouse.up();
+    for (let i = 0; i < 4; i++) { await wait(p, 130); await shot(p, `raider-cut-${i}`); } log('after the cut', await works(p));
+  },
+  /** Nix comes home over our side on a spout, and Rook swims into it and comes up after. */
+  async spout() {
+    const p = await sea(3, 0), q = await open(`room=${new URL(p.url()).searchParams.get('room')}&hero=1`); await send(p, { water: [14, -1.3, 1] }); await send(q, { water: [17, -1.3, 1] }); await p.evaluate(() => window.__dm.thirdPerson(true));
+    for (const o of [p, q]) { await look(o, -1.571, 0); await cam(o, [9, 4, 11], [5, 2.4, 0.6]); } await wait(p, 500);
+    await p.keyboard.down('w'); await p.keyboard.press('q'); await wait(p, 640); await p.keyboard.press('q'); await q.keyboard.down('w');
+    for (let i = 0; i < 5; i++) { await wait(p, 110); await shot(p, `spout-${i}`); } await p.keyboard.up('w'); log('nix', await me(p));
+    for (let i = 0; i < 12; i++) { await wait(p, 260); await shot(p, `spout-friend-${i}`); } await q.keyboard.up('w'); await wait(p, 700); log('rook', await me(q));
+  },
   async stew() {
     const p = await sea(7, 0); await send(p, { place: [0, 1.5, -1.5] }); await look(p, 0, -0.4); await wait(p, 500); await p.keyboard.press('q'); await wait(p, 900); await shot(p, 'stew-pot'); await p.keyboard.press('q'); await wait(p, 1200); await shot(p, 'stew-spilt');
     await cam(p, [-5, 6, -4], [0, 1.5, 1]); await wait(p, 200); await shot(p, 'stew-above'); log('stew', await works(p));

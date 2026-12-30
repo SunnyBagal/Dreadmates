@@ -113,7 +113,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.stormTarget = finite(options.storm, 0, 1, 0);
     this.state.storm = this.stormTarget;
     this.state.mark = 0;
-    this.state.swell = this.sea.swell = Object.assign(new SwellSchema(), { from: 0, x: 0, z: 0, dir: 0 });
+    this.state.swell = this.sea.swell = this.bo.swell = Object.assign(new SwellSchema(), { from: 0, x: 0, z: 0, dir: 0 });
     this.state.mate = MATE.WAITING;
     for (let i = 0; i < BODIES; i++) this.state.hp.push(HP.full);
     const colours = new Colours(this.state, this.crew, options.flag);
@@ -152,7 +152,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       st: this.state, def: this.ship, sim: this.sim, pose: this.pose, sea: this.sea, battle: this.battle, haul: this.haul, helm: this.bo, targets: this.targets,
       tell: (type, m) => this.tell(type, m), line: (p) => { this.lines[p.slot] = 0.4; }, raise: (p) => this.raise(p), why: (p, i) => this.ables.ults.why(p, i),
     });
-    this.ables = new Ables({
+    this.ables = new Ables({ due: this.bo.due,
       st: this.state, def: this.ship, sim: this.sim, pose: this.pose, sea: this.sea, battle: this.battle, haul: this.haul, guards: this.guards, targets: this.targets,
       hurt: (p, by) => this.hurt(p, by), raise: (p) => this.raise(p), tell: (type, m) => this.tell(type, m), seal: (h) => { this.battle.timbers.seal(h); this.dry(); }, line: (p, s) => { this.lines[p.slot] = s; }, glimpse: (p, i) => this.arsenal.glimpse(p, i, this.state.t - DT, this.sea), hull: (f) => this.hullOf(f), hot: this.arsenal.found, afloat: (h) => this.afloat(h),
     }, (p, why) => { for (const [id, o] of this.state.players) if (o === p) this.clients.find((c) => c.sessionId === id)?.send('not-yet', { why }); });
@@ -289,6 +289,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (m.guards === 'sleep') this.guards.revive();
     if (m.hull !== undefined) this.state.hull = finite(m.hull, 0, 1, 1);
     if (m.food !== undefined) this.state.food = finite(m.food, 0, FOOD.most, FOOD.start);
+    // So many chests sold already: raiders are as hard as they would then be.
+    if (m.voyage !== undefined) this.state.voyage = finite(m.voyage, 0, 20, 0);
     if (m.gold !== undefined) this.state.gold = finite(m.gold, 0, 1e6, 0);
     if (Array.isArray(m.stock)) m.stock.forEach((n, i) => { if (i < this.state.stock.length) this.state.stock[i] = finite(n, 0, 9, 0); });
     if (m.planks !== undefined) this.state.planks = finite(m.planks, 0, PLANKS.most, PLANKS.start);
@@ -448,6 +450,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   /** A ball has come aboard. Anyone close to it is hurt and thrown. */
   private blast(at: Vec3): void {
     this.powder.jolt(shipToWorld(this.pose, at.x, at.y, at.z, this.w), 1.9);
+    this.battle.ruses.jolt(FRAME.SHIP, at, HP.radius);
     for (const p of this.state.players.values()) {
       if (p.frame !== FRAME.SHIP) continue;
       const dx = p.x - at.x, dz = p.z - at.z, far = Math.hypot(dx, p.y + 0.9 - at.y, dz);
@@ -692,7 +695,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       return;
     }
     this.loose[p.slot] -= dt;
-    if (this.breach(p) || (!(p.vy > 1 && bursting(p) && p.y > -0.6) && this.grab(p))) return;
+    if (this.breach(p) || (!(p.vy > 1 && (this.ables.flung(p.slot) || (bursting(p) && p.y > -0.6))) && this.grab(p))) return;
     if (p.frame === FRAME.LAND) {
       if (p.y < -0.9 && landFloor(p.x, p.z, p.y) < WADE.float) { p.frame = FRAME.WATER; p.y = waterY(p.y, this.sea.height(p.x, p.z)); p.grounded = false; return; }
       if (this.sim.flood >= 1 || p.vy > 0 || p.grounded) return;
@@ -706,11 +709,11 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (groundHeight(p.x, p.z) > WADE.stand) { p.frame = FRAME.LAND; p.y = worldY(p.y, this.sea.height(p.x, p.z)); return; }
     // Nobody is swum through by a hull, ours or hers. A foundering one lets them be.
     const level = this.sea.height(p.x, p.z);
-    for (const h of this.decks) if (this.afloat(h) && !(bursting(p) && p.y > h.def.deck - 0.5)) shove(h.def, h.pose, h.sim.speed, p, level);
+    for (const h of this.decks) if (this.afloat(h) && !((bursting(p) || this.ables.flung(p.slot)) && p.y > h.def.deck - 0.5)) shove(h.def, h.pose, h.sim.speed, p, level);
   }
-  /** Nix comes out of the sea so fast that the rail is no matter, and lands on whichever deck is there. */
+  /** Nix, or whoever Nix's spout has thrown, comes out of the sea so fast that the rail is no matter, and lands on whichever deck is there. */
   private breach(p: PlayerSchema): boolean {
-    if (p.frame !== FRAME.WATER || !bursting(p) || p.y < -0.2 || this.state.hp[p.slot] <= 0) return false;
+    if (p.frame !== FRAME.WATER || !(bursting(p) || this.ables.flung(p.slot)) || p.y < -0.2 || this.state.hp[p.slot] <= 0) return false;
     for (const h of this.decks) if (this.afloat(h) && alight(p, h, this.toShip(p, h.pose))) return true;
     return false;
   }

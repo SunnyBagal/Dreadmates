@@ -61,6 +61,16 @@ describe("Hell's Choir", () => {
     expect(w.f.flood - was).toBeGreaterThan(0.12);
     expect(w.f.flood).toBeLessThan(0.9);
   });
+  test('goes where she looks now, not where she looked when she called it', () => {
+    const w = sea([HERO.EMBER], 40), { battle } = w.r.room, laid: number[] = [], sing = battle.sing.bind(battle);
+    battle.sing = (...a: any[]) => { laid.push(a[1]); return sing(...a); };
+    Object.defineProperty(w.f, 'boardable', { value: false }); // Nobody to lay on: the balls go straight along her look.
+    w.ult('a'); w.r.run(2, { a: idle({ aimYaw: LEFT }) }); const before = laid.length;
+    w.r.run(3, { a: idle({ aimYaw: LEFT + 0.5 }) });
+    const mean = (l: number[]) => l.reduce((s, v) => s + v, 0) / l.length;
+    expect(before).toBeGreaterThan(0);
+    expect(Math.abs(mean(laid.slice(before)) - mean(laid.slice(0, before)))).toBeGreaterThan(0.3);
+  });
   test('stops when she is felled', () => {
     const w = sea([HERO.EMBER], 40); w.ult('a'); w.r.run(1);
     w.r.cheat('a', { hurt: 100 }); w.r.run(0.2); const n = w.told('hot').length; w.r.run(3);
@@ -258,6 +268,20 @@ describe('Chain the Devil', () => {
       expect(w.work(WORK.CHAIN)).toBeUndefined();
       expect(hurt).toEqual(share ? [DEVIL.tear] : []);
       expect(w.st.ults[w.p.slot] >= 45).toBe(!share);
+    }
+  });
+  test('her men cannot cut the rope while the chain holds her: X and then Q bring off the pair, on every hull', () => {
+    for (const level of [1, 2, 3]) for (const chained of [true, false]) {
+      const w = sea([HERO.ROOK, HERO.NIX], 13, level), d = w.r.room.ship; w.r.cheat('a', { place: [d.beam - 0.9, d.deck, 0.4] }); w.r.run(0.3);
+      if (chained) w.ult('b'); else w.r.run(1.75);
+      expect(!!w.work(WORK.CHAIN)).toBe(chained);
+      // At the rail beside one of her gunners, on the side she shows us.
+      const z = w.crew.fencers.men[1].p.z - 1.8, to = shipToWorld(w.f.pose, -hullHalfWidth(RAIDER, z), railTop(RAIDER, z), z, { x: 0, y: 0, z: 0 });
+      w.r.step({ a: idle({ buttons: Q, ...look(w, w.p, to.x, to.y, to.z) }) });
+      expect([w.p.frame, w.p.hook]).toEqual([FRAME.FOE, HOOK.HAUL]);
+      w.r.run(3);
+      expect(w.told('cut')).toHaveLength(chained ? 0 : 1);
+      expect(w.pairs().includes('sinker')).toBe(chained); expect(w.told('overboard').length > 0).toBe(chained);
     }
   });
   test('boots on a chained ship send men overboard, and a keg goes down the hatch', () => {

@@ -186,15 +186,14 @@ export const ICONS = {
       d: (x, Y, z) => { const cx = to - r * 0.9, cy = y + up * r, a = Math.atan2((Y - cy) * -up, x - cx), run = cap(x, Y, z, [-1.05 + i * 0.16, y, 0], [cx, y, 0], 0.03, 0.115), bow = a > -2.2 && x > cx - r * 0.75 - (a > 0 ? 0 : 0.1) ? len(len(x - cx, Y - cy) - r, z) - 0.115 * clamp((a + 2.6) / 2.6, 0.3, 1) : 9; return Math.min(run, bow) * 0.75; },
       col: [[0.5, 0.78, 0.82], [0.86, 0.9, 0.84], [0.36, 0.64, 0.72]][i], lines: (x, Y) => (Y - x * 0.1) * 15, dark: -0.12 })),
   ],
-  straw: () => [ // A straw man in a hat, on his stick.
-    { d: (x, y, z) => cap(x, y, z, [0, -1.05, 0], [0, 0.3, 0], 0.065), col: DARK, lines: (x) => x * 16 },
-    { d: (x, y, z) => cap(x, y, z, [-0.86, 0.02, 0], [0.86, 0.1, 0], 0.06), col: DARK, lines: (x, y) => y * 16 },
-    { d: (x, y, z) => Math.max(ell(x, y + 0.25, z, 0.4 + 0.12 * step(0.2, -0.6, y), 0.52, 0.3), -y - 0.68) * 0.8, col: [0.44, 0.24, 0.48], lines: (x, y) => (x + y * 0.2) * 12, mark: (x, y) => step(0.05, 0.03, Math.abs(y + 0.2 + x * 0.3)) },
-    ...[-1, 1].map((q) => ({ d: (x, y, z) => cap(x, y, z, [q * 0.3, 0.02, 0.02], [q * 0.7, 0.07, 0.02], 0.17, 0.12), col: [0.44, 0.24, 0.48], lines: (x) => x * 12 })),
-    ...[[-0.98, 0.2], [-1.0, 0.03], [-0.95, -0.12], [0.98, 0.28], [1.0, 0.1], [0.95, -0.06], [-0.34, -0.96], [-0.16, -1.0], [0.18, -1.0], [0.36, -0.95]].map(([a, b]) => ({ d: (x, y, z) => cap(x, y, z, Math.abs(a) > 0.5 ? [a * 0.72, 0.06, 0.05] : [a * 0.8, -0.62, 0.05], [a, b, 0.05], 0.05, 0.02), col: [0.94, 0.76, 0.3], lines: (x, y) => (x + y) * 12 })),
-    { d: (x, y, z) => ell(x, y - 0.42, z - 0.02, 0.27, 0.27, 0.25), col: [0.93, 0.78, 0.42], lines: (x, y) => (x * 0.4 + y) * 13, dark: -0.1, mark: (x, y) => Math.max(step(0.055, 0.035, len(Math.abs(x) - 0.1, y - 0.46)), Math.abs(x) < 0.14 ? step(0.035, 0.015, Math.abs(y - 0.31 - x * x * 2)) : 0) },
-    { d: (x, y, z) => Math.min(drum(x, y - 0.62 - 0.1 * x * x, z, 0.5, 0.045), Math.max(ell(x, y - 0.64, z, 0.27, 0.34, 0.27), -y + 0.62)) * 0.85, col: [0.3, 0.2, 0.16], lines: along(13), dark: 0.1 },
-  ],
+  straw: () => [[-0.4, 0.12, -0.35], [0.36, -0.14, 0.35]].flatMap(([a, b, c]) => { // One hero, twice over, in the same hat, coat and mask.
+    const on = (fn) => (x, y, z) => fn(x - a, y - b, z - c), coat = [0.44, 0.24, 0.48];
+    return [
+      { d: on((x, y, z) => Math.max(ell(x, y + 0.72, z, 0.48, 0.62, 0.3), -y - 0.8) * 0.8), col: coat, lines: (x, y) => (x + y * 0.2) * 12, mark: on((x, y) => step(0.05, 0.03, Math.abs(y + 0.55 + x * 0.3))) },
+      { d: on((x, y, z) => ell(x, y - 0.05, z - 0.02, 0.27, 0.31, 0.25)), col: [0.86, 0.62, 0.44], lines: (x, y) => (x * 0.4 + y) * 13, dark: -0.1, mark: on((x, y) => Math.max(step(0.06, 0.04, len(Math.abs(x) - 0.1, y - 0.1)), Math.abs(x) < 0.12 ? step(0.03, 0.012, Math.abs(y + 0.1 - x * x * 2)) : 0)) },
+      { d: on((x, y, z) => Math.min(drum(x, y - 0.27 - 0.12 * x * x, z, 0.5, 0.05), Math.max(ell(x, y - 0.29, z, 0.27, 0.36, 0.27), -y + 0.27)) * 0.85), col: [0.3, 0.2, 0.16], lines: along(13), dark: 0.1 },
+    ];
+  }),
   pot: () => pose([ // A cauldron on its feet, boiling over.
     { d: (x, y, z) => Math.max(ell(x, y + 0.22, z, 0.74, 0.62, 0.74), y - 0.2, -Math.max(len(x, z) - 0.5, -y + 0.05)), col: IRON, lines: (x, y) => (y + 0.1 * x * x) * 12, dark: 0.16 },
     { d: (x, y, z) => len(len(x, z) - 0.64, y - 0.2) - 0.09, col: [0.5, 0.52, 0.53], lines: (x, y, z) => Math.atan2(x, z) * 8, dark: 0.05 },

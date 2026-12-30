@@ -7,7 +7,9 @@ import type { Fight } from './fight.ts';
 import type { GuardsView } from './guards.ts';
 import { HERO_VIEWS } from './heroes/views.ts';
 import type { View } from './heroes/part.ts';
+import type { SilkView } from './heroes/silk.ts';
 import type { Net } from './net.ts';
+import type { ArmsView } from './scene/arms.ts';
 import type { CrewMesh } from './scene/crew.ts';
 import type { Underworld } from './scene/deep.ts';
 import type { Env } from './scene/env.ts';
@@ -21,6 +23,11 @@ export class Abilities {
   readonly calls: Calls;
   /** For whoever must know where the guardians are. */
   set guards(g: GuardsView) { this.v.guards = g; }
+  /** Everybody's hands, for whatever stands about with something in them. */
+  set arms(a: ArmsView) { this.silk.arms = a; }
+  /** The names over Silk's doubles. */
+  tags(slot: number): ReturnType<SilkView['tags']> { return this.silk.tags(slot); }
+  private get silk(): SilkView { return this.views[HERO.SILK] as SilkView; }
   private views: ReturnType<typeof HERO_VIEWS>;
   private v: View;
   private could = false;

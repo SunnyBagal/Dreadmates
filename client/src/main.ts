@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FOR_SALE,
   DRAWN, GLASS, walledAt,
-  foeOf, onDeck, onFoe, onShip, seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, SLOOP, STATION, Sea, clamp, lerp, deckHeight, handy, holdCeiling, inHouse, captainsRoom, roomHalfWidth, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
+  STRAW, foeOf, onDeck, onFoe, onShip, seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, SLOOP, STATION, Sea, clamp, lerp, deckHeight, handy, holdCeiling, inHouse, captainsRoom, roomHalfWidth, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
   TRADER, TRADER_AT, WARE, BUCKETS, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { GunView } from './aim.ts';
@@ -96,8 +96,8 @@ scene.add(trader.group);
 const guards = new GuardsView(env), masterBar = new MasterBar();
 scene.add(guards.group);
 guards.onStruck = (heavy) => { fight.shake = Math.max(fight.shake, heavy ? 1 : 0.65); audio.smack(0); if (heavy) audio.stomp(0, 0.7); masterBar.sting(); };
-/** Everybody's name, Bo's too. */
-const names = new Names(BODIES);
+/** Everybody's name, Bo's too, and those of Silk's doubles. */
+const names = new Names(BODIES + STRAW.most);
 scene.add(names.mesh);
 const depths = new Underworld(env);
 scene.add(depths.group);
@@ -120,7 +120,7 @@ function launch(d: ShipDef, slot: number): void {
   fight.onAble = (type, m) => abilities.told(type, m);
   weapons = new Weapons(camera, slot, d, pose, crew, fight, spray, wake, audio);
   scene.add(weapons.view.streaks, weapons.view.trails.mesh);
-  weapons.steel.guards = guards; abilities.guards = guards; weapons.steel.sharks = sharks; audio.forge();
+  weapons.steel.guards = guards; abilities.guards = guards; abilities.arms = weapons.view; weapons.steel.sharks = sharks; audio.forge();
   glass = new Spyglass(memory, sharks.meshes, audio);
 }
 
@@ -345,6 +345,7 @@ function drawNames(dt: number): void {
     if (p) { crew[i].crest(look).sub(f); if (h.y === 0) h.copy(look); else h.lerp(look, 1 - Math.exp(-dt * 9)); }
     names.put(i, p && !(i === n.slot && (first || close) && !fixedCamera) ? p.name : '', n.voyage.captain === i + 1, f.x + h.x, f.y + h.y + 0.03, f.z + h.z, under !== (memory[i].frame === FRAME.WATER && f.y + 1.56 < sea.height(f.x, f.z)));
   }
+  for (const o of abilities.tags(n.slot)) names.put(BODIES + o.i, title ? '' : o.text, o.captain, o.x, o.y, o.z, under);
   names.update(camera, def, pose, dt);
   names.mesh.visible = !orders.shown;
 }

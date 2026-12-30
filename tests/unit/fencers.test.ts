@@ -53,7 +53,8 @@ describe("the raider's crew with steel in hand", () => {
     w.room.run(1.5, { a: idle() });
     expect(w.men.every((m) => m.loose)).toBe(true); expect(w.r.battle.foes[0].boarded).toBe(true);
     w.room.cheat('a', { place: [0, w.r.ship.deck, 0.6] });
-    w.room.run(18, { a: idle() });
+    // Soon, and before Bo has fired twice: two holes send one of them off again to mend her.
+    w.room.run(10, { a: idle() });
     expect(w.men.map((m) => m.loose)).toEqual([false, false, false]); expect(w.r.battle.foes[0].boarded).toBe(false);
     w.men.forEach((m, i) => { expect(Math.abs(m.p.x)).toBeCloseTo(Math.abs(POSTS[i].x), 1); expect(m.p.z).toBeCloseTo(POSTS[i].z, 1); });
   });
