@@ -71,12 +71,14 @@ export class Rook implements HeroPart {
 
   // On the way over.
 
+  /** Nix's chain, if it holds this ship. Her men have all they can do to keep their feet. */
+  private chained(frame: number): WorkSchema | undefined { const w = this.kit.work(WORK.CHAIN); return w?.frame === frame ? w : undefined; }
   /** Someone hauling up to an edge: a man who stands there may cut the line, and whoever is in the way when the boots come down is sorry. */
   private boots(p: PlayerSchema, dt: number): void {
     const was = this.hauled.get(p.slot);
     if (p.station === STATION.ROPE) {
       if (p.hook !== HOOK.HAUL || p.knack > 0 || onShip(p.frame)) return;
-      const f = this.kit.battle.foes[foeOf(p.frame)], man = f?.crew?.fencers.beside(p.ax, p.az, BOOTS.cutter, (i) => f.crew!.up(i)) ?? -1, at = man < 0 ? 0 : (was ?? 0) + dt;
+      const f = this.kit.battle.foes[foeOf(p.frame)], man = this.chained(p.frame) ? -1 : f?.crew?.fencers.beside(p.ax, p.az, BOOTS.cutter, (i) => f.crew!.up(i)) ?? -1, at = man < 0 ? 0 : (was ?? 0) + dt;
       this.hauled.set(p.slot, at);
       if (at < BOOTS.cut) return;
       f!.crew!.fencers.hew(man);
@@ -92,7 +94,7 @@ export class Rook implements HeroPart {
     this.land(p);
   }
   private land(p: PlayerSchema): void {
-    const at = this.kit.where(p, { x: 0, y: 0, z: 0 }), chain = this.kit.work(WORK.CHAIN), sunk = chain && chain.frame === p.frame ? chain : undefined;
+    const at = this.kit.where(p, { x: 0, y: 0, z: 0 }), sunk = this.chained(p.frame);
     let n = 0;
     at.y += 0.9;
     this.kit.near(at, BOOTS.reach, (f) => {
