@@ -99,3 +99,27 @@ test('raiders on deck take aim, fire, and wound you, until they are shot down', 
   await expect.poll(() => p.evaluate(() => window.shots), { timeout: 20000 }).toBeGreaterThan(1);
   expect(faults).toEqual([]);
 });
+
+test('board her on a slow line: her deck holds you, the raised blade and the cut answer at once, and both screens see her strike', async ({ browser }) => {
+  const faults: string[] = [];
+  const a = await open(browser, 'seed=5&port=2569', faults);
+  await outToSea(a);
+  const b = await open(browser, `room=${new URL(a.url()).searchParams.get('room')}&port=2569`, faults);
+  const foe = (p: Page) => p.evaluate(() => window.__dm.net().voyage.foe), frame = async (p: Page) => (await self(p)).frame;
+  await send(a, { anchor: 1, sail: 0, speed: 0, holdFire: true, foe: { far: 26, bearing: 1.5, heading: 0 } });
+  await expect.poll(() => foe(a)).toBe(1);
+  await send(a, { aboard: [0.3, -1.2] });
+  await expect.poll(() => frame(a)).toBe(3000);
+  // The mate sees where they stand: on her, not in the sea beside her.
+  await expect.poll(() => b.evaluate(() => { const d = window.__dm, c = d.crew[0].group.matrixWorld.elements, f = d.fight().crew[0].group.matrixWorld.elements; return Math.hypot(c[12] - f[12], c[14] - f[14]); })).toBeLessThan(10);
+  await a.keyboard.press('2');
+  await a.waitForTimeout(900);
+  expect(await click(a)).toBeLessThan(100);
+  // Her last hand goes down, and she is ours on both screens.
+  await send(a, { fell: true });
+  for (const p of [a, b]) { await expect.poll(() => foe(p)).toBe(3); expect(await men(p)).toBe(0); }
+  // Over her side, and nobody is left standing on air.
+  await send(a, { place: [0, 1.5, 0] });
+  await expect.poll(() => frame(a)).not.toBe(3000);
+  expect(faults).toEqual([]);
+});
