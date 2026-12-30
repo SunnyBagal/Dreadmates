@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLOWS_ON, FRAME, HERO, LOOT, ORDER, PLAYER, RAIDER, WORK, rng } from '@dreadmates/shared';
+import { BLOWS_ON, BOON, BTN, FRAME, HERO, LOOT, ORDER, PLAYER, RAIDER, WORK, rng } from '@dreadmates/shared';
 import { TestRoom } from './room.ts';
 
 const seeded = (work: () => void): void => { const real = Math.random; Math.random = rng(7); try { work(); } finally { Math.random = real; } };
@@ -57,6 +57,16 @@ describe('a mate has a Q of their own', () => {
     battle.breach(1, -2); r.run(0.2); expect(oak()).toBeUndefined();
     battle.breach(-1, -1); battle.breach(-1, 1.5); sim.flood = 0.7; r.run(0.5); expect(oak()?.yaw).toBe(-1);
   }));
+  it('Silk leaves a straw man when hurt below half, not before, and does not strike while unseen', () => seeded(() => {
+    const { r, m } = crew(HERO.SILK), { state, brains, ship } = r.room, straw = () => state.works.some((w: any) => w.kind === WORK.STRAW);
+    r.cheat('a', { holdFire: true, foe: { far: 30, bearing: Math.PI / 2, heading: 0 } }); brains.order(r.player('a'), ORDER.FIGHT, m.slot);
+    Object.assign(m, { x: 1, z: 0, y: ship.deck, station: 0, frame: FRAME.SHIP });
+    state.hp[m.slot] = 70; r.run(1); expect(straw()).toBe(false);
+    let shots = 0, hidden = 0; const hands = brains.hands.bind(brains);
+    brains.hands = (p: any, dt: number) => { const out = hands(p, dt); if (p === m && state.boons[m.slot] & BOON.UNSEEN) { hidden++; if (out[0].buttons & BTN.FIRE) shots++; } return out; };
+    for (let i = 0; i < 8 * 60; i++) { if (i === 5) state.hp[m.slot] = 40; r.step(); if (i === 60) expect(straw()).toBe(true); }
+    expect(hidden).toBeGreaterThan(200); expect(shots).toBe(0);
+  }));
   describe('Ember lobs a keg on to a raider', () => {
     const fight = (more: (v: ReturnType<typeof crew>) => void = () => {}) => {
       const v = crew(HERO.EMBER), { r } = v, { state, battle } = r.room, f = battle.foes[0], stuck: number[] = [];
@@ -78,7 +88,7 @@ describe('a mate has a Q of their own', () => {
       const w = fight(); w.play(4, () => Object.assign(w.a, { frame: FRAME.WATER, x: 25, z: 1, y: PLAYER.float, station: 0 })); expect(threw(w.r)).toBe(0);
     }));
   });
-  it.each([HERO.ROOK, HERO.TULLY, HERO.EMBER, HERO.GALE])('hero %i does not press it in a quiet hour with nothing to use it on', (hero) => seeded(() => {
+  it.each([HERO.ROOK, HERO.TULLY, HERO.EMBER, HERO.GALE, HERO.SILK])('hero %i does not press it in a quiet hour with nothing to use it on', (hero) => seeded(() => {
     const { r, m } = crew(hero); r.run(20); expect(m.cool).toBe(0); expect(r.sent.some((s) => s.type === 'hook')).toBe(false);
   }));
 });
