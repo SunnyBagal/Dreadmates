@@ -38,6 +38,20 @@ describe('grapple', () => {
     r.run(0.3);
     expect(p.vx).toBeGreaterThan(4);
   });
+  test('holding one key swings higher and higher, but never wildly', () => {
+    const { r, p } = atSea(ROOK), d = r.room.ship;
+    r.cheat('a', { place: [0, d.deck, -1.6] });
+    r.run(0.2);
+    const y = onShip(r, d.sail.half * 0.94, d.sail.yard, d.mast.z);
+    r.step({ a: at(r, 'a', y.x, y.y, y.z, { buttons: Q }) });
+    r.run(1);
+    const best = (): number => { let v = 0; for (let i = 0; i < 180; i++) { r.step({ a: idle({ mz: 1 }) }); v = Math.max(v, Math.hypot(p.vx, p.vy, p.vz)); } return v; };
+    const first = best(), then = Math.max(best(), best());
+    console.log(first, then, p.y);
+    expect(p.station).toBe(STATION.ROPE);
+    expect(then).toBeGreaterThan(7);
+    expect(then).toBeLessThan(14);
+  });
   test('brings a swimmer up over the rail', () => {
     const { r, p } = atSea(ROOK), d = r.room.ship;
     r.cheat('a', { swim: true, over: 0 });

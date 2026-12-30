@@ -29,9 +29,10 @@ export const coolOf = (hero: number): number => (hero === HERO.ROOK ? COOL.grapp
 export const HOOK = { NONE: 0, SWING: 1, HAUL: 2, FLUNG: 3 } as const;
 /**
  * How far it reaches and how wide of the crosshair it still catches; how fast it flies, with a flight never so short that the server's word
- * would come after it; how fast it hauls; and how hard you can pump a swing.
+ * would come after it; how fast it hauls; and how hard you can pump a swing, along with it and
+ * against it, up to what speed. Letting go gives a little more.
  */
-export const GRAPPLE = { reach: 30, cone: 0.24, speed: 62, least: 14, haul: 15, gather: 70, reel: 6, pump: 8, hands: 1.9, short: 2.3 } as const;
+export const GRAPPLE = { reach: 30, cone: 0.24, speed: 62, least: 14, haul: 15, gather: 70, reel: 6, pump: 15, brake: 3, top: 12, fling: 1.2, hands: 1.9, short: 2.3 } as const;
 /** A burst: steps, metres a second. Its current: how wide, how fast, seconds it runs, and metres between its links. */
 export const STREAM = { steps: 170, speed: 9.2, wide: 2.3, flow: 8.6, lasts: 10, link: 1.6, links: 40, leap: 7, up: 8 } as const;
 /** Steps a ball stays made ready. Then how often it hops, what each hop keeps of its way, and how high it leaves the water. */
@@ -78,7 +79,7 @@ export function stepRope(d: ShipDef, p: PlayerState, i: PlayerInput, pressed: nu
   if (p.knack! > 0) { p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; return; }
   if (!p.hook || p.hook === HOOK.FLUNG) { p.station = STATION.NONE; return; }
   if (pressed & (BTN.JUMP | BTN.USE)) {
-    if (pressed & BTN.JUMP && p.hook === HOOK.SWING) p.vy += 3.4;
+    if (pressed & BTN.JUMP && p.hook === HOOK.SWING) { p.vx *= GRAPPLE.fling; p.vz *= GRAPPLE.fling; p.vy += 3.4; }
     return letGo(p);
   }
   if (p.hook === HOOK.HAUL) {
@@ -107,8 +108,10 @@ function swing(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number): void {
   const clear = Math.max(GRAPPLE.short, p.ay! - (land ? 0 : d.deck + d.rail) - h - 0.3);
   p.rope = p.rope! > clear ? Math.max(clear, p.rope! - GRAPPLE.reel * 1.6 * dt) : i.buttons & BTN.ABILITY ? Math.max(GRAPPLE.short, p.rope! - GRAPPLE.reel * dt) : p.rope!;
   const n = Math.max(1, Math.hypot(i.mx, i.mz)), f = i.mz / n, r = i.mx / n, s = Math.sin(i.yaw), c = Math.cos(i.yaw), drag = Math.exp(-0.1 * dt);
-  p.vx = p.vx * drag + (s * f - c * r) * GRAPPLE.pump * dt;
-  p.vz = p.vz * drag + (c * f + s * r) * GRAPPLE.pump * dt;
+  // Pushing with the swing builds it, and against it barely slows it: so just holding one key swings higher and higher.
+  const px = s * f - c * r, pz = c * f + s * r, along = px * p.vx + pz * p.vz, v = Math.hypot(p.vx, p.vy, p.vz), push = (along < 0 && v > 1 ? GRAPPLE.brake : v < GRAPPLE.top ? GRAPPLE.pump : 0) * dt;
+  p.vx = p.vx * drag + px * push;
+  p.vz = p.vz * drag + pz * push;
   p.vy -= GRAVITY * dt;
   p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
   const dx = p.x - p.ax!, dy = p.y + h - p.ay!, dz = p.z - p.az!, far = Math.hypot(dx, dy, dz);
