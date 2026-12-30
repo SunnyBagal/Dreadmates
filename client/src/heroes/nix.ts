@@ -87,17 +87,17 @@ export class NixView implements HeroView {
   private rise(v: View, w: Work): void {
     this.age = 0; this.ship = onFoe(w.frame) ? foeOf(w.frame) : -1; this.low = w.yaw < 0 ? -1 : 1; this.beast.set(w.x, 0, w.z);
     const o = this.ship >= 0 ? v.fight.foes[this.ship].pose : this.beast, c = v.camera.position, far = Math.hypot(o.x - c.x, o.z - c.z);
-    if (this.ship >= 0) for (const [z] of BINDS) { shipToWorld(v.fight.foes[this.ship].pose, this.low * (RAIDER.beam + 2.2), 0, z, this.a); v.spray.splash(this.a.x, v.sea.height(this.a.x, this.a.z), this.a.z, 15, 90); v.wake.puck(this.a.x, this.a.z, 0, 0, 3.4, 1, 3); }
+    if (this.ship >= 0) for (const [z] of BINDS) { shipToWorld(v.fight.foes[this.ship].pose, this.low * (RAIDER.beam + 2.2), 0, z, this.a); v.spray.splash(this.a.x, v.sea.height(this.a.x, this.a.z), this.a.z, 21, 130); v.wake.puck(this.a.x, this.a.z, 0, 0, 5, 1, 3.5); }
     v.audio.chain(far * 0.4);
     v.audio.play(far, 90, (n, a) => { a.tone(0.5 * n, 44, 92, 1.3, 0, 'sawtooth'); a.tone(1 * n, 88, 30, 0.8, 0.55); a.hiss(0.8 * n, 300, 1600, 0.7); a.hiss(0.6 * n, 1800, 150, 0.9, 0.55); for (let i = 0; i < 12; i++) a.tone(0.12 * n, 900 + Math.random() * 900, 700, 0.09, 0.1 + i * 0.05, 'square'); });
     v.fight.shake = Math.max(v.fight.shake, clamp(1 - far / 90, 0.15, 0.8));
   }
   /** Once round her, `z` metres along. */
   private bind(v: View, z: number, k: number): void {
-    const { way, low, a } = this, { pose } = v.fight.foes[this.ship], w = hullHalfWidth(RAIDER, z), rail = RAIDER.deck + RAIDER.rail + 0.1;
+    const { way, low, a } = this, { pose } = v.fight.foes[this.ship], w = hullHalfWidth(RAIDER, z), rail = RAIDER.deck + RAIDER.rail + 0.2;
     const put = (i: number, x: number, y: number, dz = 0): void => { shipToWorld(pose, x, y, z + dz, a); way[i].set(a.x, a.y, a.z); };
     put(1, low * (w + 1.5), 0.1, 0.4); way[0].set(way[1].x, -20, way[1].z);
-    put(2, low * (w + 0.18), rail); put(3, low * (w - 0.35), RAIDER.deck + 0.72); put(4, 0, RAIDER.deck + 0.62, -0.3); put(5, -low * (w - 0.35), RAIDER.deck + 0.72); put(6, -low * (w + 0.18), rail); put(7, -low * (w + 0.3), -0.8);
+    put(2, low * (w + 0.18), rail); put(3, low * (w - 0.45), RAIDER.deck + 0.8); put(4, 0, RAIDER.deck + 0.68, -0.3); put(5, -low * (w - 0.45), RAIDER.deck + 0.8); put(6, -low * (w + 0.18), rail); put(7, -low * (w + 0.3), -0.8);
     this.lay(v, 8, k);
   }
   /** Links along the way, as far as the head of the chain has come. When it is let go it drops back where it came from. */
@@ -119,13 +119,13 @@ export class NixView implements HeroView {
   }
 }
 /** Links in one bind, metres each covers, and where the binds go round her with how much later the second comes. */
-const LINKS = 80, LONG = 0.47, BINDS = [[0.4, 0], [-3.1, 0.18]] as const;
+const LINKS = 52, LONG = 0.82, BINDS = [[0.4, 0], [-3.1, 0.18]] as const;
 const AHEAD = new THREE.Vector3(0, 0, 1), GONE = new THREE.Matrix4().makeScale(0, 0, 0);
 /** One great iron link, lying along +z, with weed on it. */
 function link(): THREE.BufferGeometry {
-  const b = new Builder(), r = 0.062, w = 0.15, l = 0.21, pts: [number, number][] = [];
+  const b = new Builder(), r = 0.105, w = 0.26, l = 0.37, pts: [number, number][] = [];
   for (let i = 0; i <= 8; i++) { const g = i / 8 * Math.PI; pts.push([Math.cos(g) * w, l + Math.sin(g) * w * 0.8]); }
   const ring = [...pts, ...pts.map(([x, z]): [number, number] => [-x, -z])];
-  for (let i = 0; i < ring.length; i++) { const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length]; b.color(i % 5 === 2 ? 0x3d5a46 : 0x4a4c52); b.bar([x0, 0, z0], [x1, 0, z1], r, r, 5, false); }
+  for (let i = 0; i < ring.length; i++) { const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length]; b.color(i % 5 === 2 ? 0x4c7257 : 0x6a6c72); b.bar([x0, 0, z0], [x1, 0, z1], r, r, 5, false); }
   return b.build(false);
 }
