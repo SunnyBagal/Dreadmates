@@ -16,7 +16,9 @@ export const CAPTAIN = {
   /** Metres behind which a chaser has kept up: no use running from him. */
   chased: 48,
   /** Chests sold before they board anybody, seconds we lie still before they think of it, how often they try, for how long, and how fast they haul the two ships together. */
-  bold: 1, still: 7, tries: 2, board: 40, haul: 0.9,
+  bold: 1, still: 7, tries: 2, board: 48, haul: 0.9,
+  /** Hull to hull there is no slipping away: how near that is, how long she lies there and fights it out, and how far off she must get before it can happen again. */
+  locked: 15, holds: 30, free: 32,
 } as const;
 
 /** How far out from our keel she is: more than nothing on the side of our own +x. */
@@ -25,11 +27,11 @@ const abreast = (f: Sim, ours: Sim): number => (f.x - ours.x) * Math.cos(ours.he
 /** One raider's captain. He says where she goes and how fast; the battle fires her guns. */
 export class Captain {
   mood: number = MOOD.BEAM;
-  private since = 0; private runs = 0; private tries = 0; private still = 0; private across = 1; private way = 1;
+  private since = 0; private runs = 0; private tries = 0; private still = 0; private across = 1; private way = 1; private lock = 0;
   private crest = noCrest(); private p: Vec3 = { x: 0, y: 0, z: 0 };
   private st: VoyageState;
   constructor(st: VoyageState) { this.st = st; }
-  reset(): void { this.mood = MOOD.BEAM; this.since = this.runs = this.tries = this.still = 0; }
+  reset(): void { this.mood = MOOD.BEAM; this.since = this.runs = this.tries = this.still = this.lock = 0; }
   private turn(mood: number): void { this.mood = mood; this.since = 0; }
 
   /** How many of us stand on our own deck. */
@@ -45,6 +47,9 @@ export class Captain {
     this.still = ours.speed < 1.5 ? this.still + dt : 0;
     const crew = f.crew, fit = crew !== undefined && crew.hands > 1 && f.flood < 0.5 && this.tries < CAPTAIN.tries && (st.voyage ?? 0) >= CAPTAIN.bold;
     const hurt = f.crew !== undefined && f.crew.hands > 0 && this.runs < CAPTAIN.runs && f.hurts.open > 1 && (f.hurts.hull < CAPTAIN.worn - this.runs * 0.25 || f.flood > CAPTAIN.awash + this.runs * 0.2);
+    if (far < CAPTAIN.locked) this.lock += dt; else if (far > CAPTAIN.free) this.lock = 0;
+    const held = far < CAPTAIN.locked && this.lock < CAPTAIN.holds && this.mood !== MOOD.BOARD;
+    if (held && this.mood !== MOOD.BEAM && this.mood !== MOOD.CLOSE) this.turn(MOOD.BEAM);
     switch (this.mood) {
       case MOOD.AWAY:
         // Tight again, or out of time, or there is no shaking us off.
@@ -60,6 +65,7 @@ export class Captain {
         break;
       default: {
         if (fit && far < 60 && (weak && ours.speed < 7 || this.still > CAPTAIN.still) && !(pair && pair.captain.mood === MOOD.BOARD)) { this.tries++; this.turn(MOOD.BOARD); break; }
+        if (held) break;
         if (hurt && far < 100) { this.runs++; this.turn(MOOD.AWAY); break; }
         // Two of them never lie on the same side for long: whoever is further off goes round.
         const crowded = pair !== undefined && pair.captain.mood !== MOOD.RAKE && far > Math.hypot(pair.x - ours.x, pair.z - ours.z) && Math.sign(abreast(pair, ours)) === side;
@@ -72,7 +78,10 @@ export class Captain {
     if (this.mood !== MOOD.BOARD) f.sail = Math.min(1, f.sail + dt * 0.3);
     let want: number;
     f.pace = 1;
-    if (this.mood === MOOD.AWAY && far < CAPTAIN.off - 24) want = to + Math.PI;
+    if (held) {
+      const way = Math.cos(f.heading - ours.heading) < 0 ? Math.PI : 0;
+      want = ours.heading + way; f.pace = way ? -0.5 : clamp(ours.speed / 10.5 - ahead * 0.03, -0.5, 0.6);
+    } else if (this.mood === MOOD.AWAY && far < CAPTAIN.off - 24) want = to + Math.PI;
     else if (this.mood === MOOD.RAKE) {
       // To a spot behind our rudder, and on past it to the other side.
       const back = def.stern - CAPTAIN.astern, on = abreast(f, ours) * this.across > -16 ? 45 : 6;
@@ -112,7 +121,7 @@ export class Captain {
     // How far she still has to come along that line, and how far she is outside it. Not lined up yet, she keeps out where she can turn.
     const left = -ahead * this.way, line = level ? near : near + clamp(Math.abs(left) * 0.3 - 1, 1, 12), wide = off - line;
     const want = ours.heading + (this.way > 0 ? 0 : Math.PI) - side * this.way * Math.atan(wide / 9) * (level ? 0.35 : 1);
-    const pace = Math.max(0, ours.speed * this.way + (level ? clamp(left * 0.25, 0, 2) : clamp(Math.abs(left) * 0.2, 2.6, 8)));
+    const pace = Math.max(0, ours.speed * this.way + (level ? clamp(left * 0.25, 0, 2) : clamp(Math.abs(left) * 0.32, 2.6, 8)));
     f.sail = clamp(f.sail + clamp(clamp(pace / 6, 0, 1) - f.sail, -0.5 * dt, 0.4 * dt), 0, 1);
     f.pace = f.speed > pace + 0.4 ? -1 : clamp(pace / 10, 0, 1);
     if (level) {

@@ -44,7 +44,7 @@ describe("a raider's captain", () => {
     expect(w.f.captain.mood).not.toBe(MOOD.AWAY);
     w.sail(35); expect(w.off()).toBeLessThan(75);
     // Twice is all.
-    w.f.hurts.hull = 0.1; for (const h of w.f.hurts.holes) h.open = false; maul(); w.sail(1); w.f.captain.mood = MOOD.BEAM; maul(); w.sail(1);
+    w.f.hurts.hull = 0.1; for (const h of w.f.hurts.holes) h.open = false; w.f.captain.mood = MOOD.BEAM; maul(); w.sail(1); expect(w.f.captain.mood).toBe(MOOD.AWAY); w.f.captain.mood = MOOD.BEAM; maul(); w.sail(1);
     expect(w.f.captain.mood).not.toBe(MOOD.AWAY);
   });
   it('closes in on a ship in trouble', () => {
