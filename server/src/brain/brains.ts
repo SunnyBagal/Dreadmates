@@ -84,11 +84,17 @@ export class Brains {
   carried(p: PlayerSchema): LootSchema | undefined { return p.load && !isBucket(p.load) ? this.world.haul.carried(p) : undefined; }
   slotOf(a: LootSchema): number { return this.world.st.loot.indexOf(a); }
 
+  private lately: { at: number; text: string[] } = { at: -9, text: [] };
   /** Say something over his head, unless he has only just spoken. */
   say(m: Mind, what: Line, gap = 7): void {
     if (this.now - m.said < gap) return;
     m.said = this.now;
-    this.world.tell('say', { t: this.now, slot: m.p.slot, text: line(what, m.p.hero, this.random) });
+    // Two mates do not answer in the same words. The third may only nod.
+    let text = line(what, m.p.hero, this.random);
+    for (let i = 0; i < 4 && this.now - this.lately.at < 4 && this.lately.text.includes(text); i++) text = line(what, m.p.hero, this.random);
+    if (this.now - this.lately.at >= 4) this.lately.text = []; else if (this.lately.text.includes(text)) return;
+    this.lately.at = this.now; this.lately.text.push(text);
+    this.world.tell('say', { t: this.now, slot: m.p.slot, text });
   }
 
   /** An order from somebody to one mate, or to all of them (-1). */
