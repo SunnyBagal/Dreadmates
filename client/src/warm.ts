@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import type { Env } from './scene/env.ts';
 import { settle } from './scene/settle.ts';
 
-type Drawn = THREE.Mesh | THREE.Points | THREE.LineSegments;
-const isDrawn = (o: THREE.Object3D): o is Drawn => o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line;
+type Drawn = THREE.Mesh | THREE.Points | THREE.LineSegments | THREE.Sprite;
+const isDrawn = (o: THREE.Object3D): o is Drawn => o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line || o instanceof THREE.Sprite;
 
 /**
  * Gets every shader ready before play without leaving the player in front of nothing. A graphics chip meets a shader twice:
