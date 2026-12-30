@@ -1,0 +1,57 @@
+/* The look every screen shares: frames, bars, papers, plates, keys and small pictures, all baked by tools/ui/bake.mjs.
+   See them all together at /look.html. look.ts makes the ones with moving parts.
+   .bar ship|me|mate-hp|tube  a reading in a forged frame      .ico ico-fruit ...  a small picture, sized by --s
+   .board   planks in an iron edge, for a whole screen         .paper  a scrap of map     .signal  a red flag, for danger
+   .plate   the button that matters    .slab  any other        kbd     a key              .port    a round of brass that fills up again */
+@import "./sheet.css";
+:root { --edged: 0 0 2px #000, 0 1px 2px #000d, 0 0 5px #000a, 0 0 12px #0008; }
+
+/* Bars. --long and --tall are the window; the frame hangs 21 dots out to the left, 17 right, 11 above and 12 below it. */
+.bar { --long: 250px; --tall: 16px; --deep: var(--tall); position: relative; display: flex; align-items: center; height: var(--deep); margin-left: 18px; white-space: nowrap; }
+.bar[hidden] { display: none; }
+.bar > i { position: relative; flex: none; width: var(--long); height: var(--tall); background: #0b0806; contain: layout style; }
+.bar > i::after, .bar > i > b, .bar > i > b::after { background-image: var(--bars); background-repeat: no-repeat; background-size: var(--bars-wide) auto; }
+.bar > i::after { content: ""; position: absolute; z-index: 1; left: -21px; top: -11px; width: calc(var(--long) + 38px); height: calc(var(--deep) + 23px); }
+.bar > i > b { position: absolute; left: 0; top: 0; height: 100%; transition: width .25s; }
+.bar > i > b::after { content: ""; position: absolute; left: calc(100% - 3px); top: 0; width: 8px; height: 100%; }
+.bar > i > b { width: 0; } .bar > i > b[style*="width: 0%"]::after, .bar > i > b:not([style])::after { display: none; }
+.bar.ship { --long: 300px; --tall: 17px; --deep: 29px; } .bar.mate-hp { --long: 190px; --tall: 12px; } .bar.tube { --long: 220px; --tall: 9px; }
+/* The ship has two windows: her timber, and under it the water in her. */
+.bar.ship > i { align-self: flex-start; }
+.bar.ship > .wet { position: absolute; left: 0; top: 22px; height: 7px; } .bar.ship > .wet::after { display: none; }
+.bar .name { position: absolute; z-index: 2; left: 9px; top: 0; font: 700 15px/var(--tall) var(--carved); text-shadow: 0 0 2px #000, 0 1px 1px #000, 0 0 5px #000c; }
+.bar.mate-hp .name { font-size: 13px; }
+.pct { margin-left: 21px; min-width: 2.5em; font: 700 21px/1 var(--carved); font-variant-numeric: lining-nums tabular-nums; }
+.mate-hp .pct { font-size: 17px; }
+.bar.low .pct { color: #ff8d78; } .bar .note { font-size: 15px; } .note[hidden] { display: none; }
+
+/* A small picture. Set --s for its size. */
+.ico { --s: 34px; display: inline-block; flex: none; width: var(--s); height: var(--s); }
+
+.paper { padding: 17px 26px 21px 24px; color: #37200f; text-shadow: none; background: url("/ui/paper.webp") center / 100% 100% no-repeat; }
+.signal { padding: 17px 26px 22px 24px; color: #ffe9d2; text-shadow: 0 1px 2px #2a0503; background: url("/ui/signal.webp") center / 100% 100% no-repeat; }
+.board { border: 14px solid transparent; border-image: url("/ui/edge.webp") 90 / 30px round; background: url("/ui/planks.webp") padding-box 0 0 / 128px; color: var(--cream); text-shadow: 0 1px 2px #000c; }
+
+.plate, .slab { border: 16px solid transparent; border-width: 12px 16px 14px; background: none; font: 700 1.1em/1.1 var(--carved); cursor: pointer; }
+.plate { border-image: url("/ui/plate.webp") 48 fill / 16px; color: #2a1408; text-shadow: 0 1px 0 #ffdca866; }
+.slab { border-image: url("/ui/slab.webp") 48 fill / 16px; color: var(--cream); text-shadow: 0 1px 2px #000; }
+.plate:hover, .slab:hover, .slab[aria-current="true"] { filter: brightness(1.28); } .plate:active, .slab:active { transform: translateY(1px); }
+.plate:disabled, .slab:disabled { opacity: .5; cursor: default; }
+
+/* Sliders and switches: a bronze knob in an iron groove. */
+input[type="range"] { appearance: none; height: 24px; background: none; cursor: pointer; }
+input[type="range"]::-webkit-slider-runnable-track { height: 14px; border: 0 solid transparent; border-image: url("/ui/key.webp") 27 / 7px; background: #0b0806 content-box; }
+input[type="range"]::-moz-range-track { height: 14px; border: 0 solid transparent; border-image: url("/ui/key.webp") 27 / 7px; background: #0b0806; }
+input[type="range"]::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -4px; border: 0; background-image: var(--bars); background-size: var(--bars-wide) auto; }
+input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 0; background-color: #0000; background-image: var(--bars); background-size: var(--bars-wide) auto; }
+.switch { appearance: none; position: relative; isolation: isolate; width: 58px; height: 30px; margin: 0; border: 0 solid transparent; border-image: url("/ui/key.webp") 27 / 9px; cursor: pointer; }
+.switch::before { content: ""; position: absolute; z-index: -1; inset: 4px 4px 5px; border-radius: 5px; background: #0b0806; transition: background .12s; } .switch:checked::before { background: #b07a28; }
+.switch::after { content: ""; position: absolute; left: 4px; top: 3px; width: 24px; height: 24px; background-image: var(--bars); background-size: var(--bars-wide) auto; transition: transform .12s; } .switch:checked::after { transform: translateX(26px); }
+
+kbd { display: inline-block; min-width: 27px; height: 27px; padding: 0 8px; border: 0 solid transparent; border-image: url("/ui/key.webp") 27 fill / 9px; color: #2b170c; font: 700 16px/25px var(--plain); text-align: center; text-shadow: none; vertical-align: middle; }
+
+/* A round of brass with a picture in it. --wait runs from 1 to 0 while it fills up again. */
+.port { position: relative; width: 64px; height: 64px; display: inline-grid; place-items: center; background-image: var(--bars); background-repeat: no-repeat; background-size: var(--bars-wide) auto; }
+.port .ico { --s: 38px; margin-top: -2px; } .port kbd { position: absolute; right: -9px; bottom: -5px; }
+.port.wait .ico { opacity: .5; } .port.wait::after { content: ""; position: absolute; inset: 11.500px 11.500px 12.500px; border-radius: 50%; background: conic-gradient(#0000 calc(360deg - 360deg * var(--wait)), #050201b8 0); }
+@media (prefers-reduced-motion: reduce) { .bar > i > b { transition: none; } }
