@@ -1,0 +1,109 @@
+// Ten voyages, many times over, with a good crew and with a poor one: node tools/voyages.mjs [runs]
+// Loot, food, planks, prices and stocks are the server's own code and clock. How well a crew sails, fights and saves is what is supposed here, in SKILL.
+import { COUNTER_AT, CUTTER, FOOD, FRAME, HOARD_WORTH, HP, LOOT, PIT, PLANKS, TRADER, WARE, WARES, berthOf, chestValue, landFloor, rng, worth } from '../shared/src/index.ts';
+import { freshShip } from '../server/src/battle.ts';
+import { Haul } from '../server/src/haul.ts';
+import { PlayerSchema, ShipSchema, VoyageState } from '../server/src/schema.ts';
+import { Till } from '../server/src/till.ts';
+
+/** What a hole costs the hull, and what a plank gives back. `Ship` owns the real ones. */
+export const HULL = { hole: 0.1, plank: 0.15, low: 0.7 };
+export const SKILL = {
+  // raids: how many a voyage. win: raiders sunk. holes and wounds: in one fight, for the whole crew. hook: share of what floats that is brought aboard. finds: share of the pit under the chest that is carried home. lost: chance of losing the ship in a fight she comes out of whole; up to four times that as the hull goes. raise: sunk chests got back.
+  good: { raids: 1.4, win: 0.8, holes: [1, 3], wounds: [0, 60], hook: 0.75, finds: 0.95, lost: 0.03, raise: 0.9 },
+  poor: { raids: 1.4, win: 0.35, holes: [2, 6], wounds: [30, 130], hook: 0.35, finds: 0.6, lost: 0.16, raise: 0.6 },
+};
+
+/** One crew's ten voyages. Gives a line for each. */
+export function crew(kind, seed, voyages = 10) {
+  const k = SKILL[kind], r = rng(seed), st = new VoyageState(), sent = [];
+  st.t = 0; st.level = 1; st.ship = new ShipSchema(); st.ship.flood = 0; st.hp.push(HP.full);
+  const haul = new Haul(st, CUTTER, (type, m) => sent.push({ type, m }), r), till = new Till(st, haul, { send() {}, refit() {} });
+  const p = new PlayerSchema(); Object.assign(p, { slot: 0, frame: FRAME.LAND, x: COUNTER_AT.x, z: COUNTER_AT.z, y: landFloor(COUNTER_AT.x, COUNTER_AT.z, 9, 9), vx: 0, vy: 0, vz: 0, station: 0, load: 0, yaw: 0, grounded: true, held: 0 });
+  st.players.set('a', p);
+  const ship = freshShip(), sea = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 }, pier = { ...sea, ...berthOf(TRADER, CUTTER.beam) }, lines = [];
+  let hull = 1, hurt = 0, spent = 0, brig = 0, day;
+  const between = ([a, b]) => a + r() * (b - a);
+  /** Bring what floats aboard, or as much of it as this crew manages. */
+  const gather = () => {
+    for (const a of st.loot) {
+      if (a === haul.chest || a.frame !== FRAME.WATER || a.by || a.deep || !a.kind) continue;
+      if (r() > k.hook) { a.kind = LOOT.NONE; continue; }
+      if (a.kind === LOOT.FRUIT) { if (st.food < FOOD.most) st.food++; a.kind = LOOT.NONE; day.fruit++; }
+      else if (a.kind === LOOT.PLANKS) { day.found += PLANKS.bundle; if (st.planks + PLANKS.bundle <= PLANKS.most) { st.planks += PLANKS.bundle; a.kind = LOOT.NONE; } else a.frame = FRAME.SHIP; }
+      else a.frame = FRAME.SHIP;
+    }
+  };
+  /** Nail on what there is, and eat while badly hurt. A spare bundle on deck goes into the store when there is room. */
+  const tend = () => {
+    while (hull < 0.86 && st.planks > 0) { hull = Math.min(1, hull + HULL.plank); st.planks--; day.used++; const spare = st.loot.find((a) => a.kind === LOOT.PLANKS && a.frame === FRAME.SHIP); if (spare && st.planks + PLANKS.bundle <= PLANKS.most) { spare.kind = LOOT.NONE; st.planks += PLANKS.bundle; } }
+    while (hurt >= 40 && st.food > 0) { hurt -= FOOD.heal; st.food--; day.eaten++; }
+    if (hurt >= 40) day.hungry = true;
+    if (hull < HULL.low) day.worn = true;
+  };
+  const pass = (seconds, speed) => { ship.speed = speed; for (let t = 0; t < seconds; t += 0.25) { haul.step(ship, sea, 0.25); till.step(0.25); st.t += 0.25; if (speed) gather(); } };
+  const fight = (chest) => {
+    day.raids++;
+    pass(45, 0);
+    hull -= Math.round(between(k.holes)) * HULL.hole; hurt += between(k.wounds);
+    if (hurt > HP.full * 1.5) hurt = 40; // Somebody was knocked out, and woke up whole.
+    if (r() < k.lost * (1 + (1 - Math.max(0, hull)) * 3) || hull <= 0.05) {
+      for (const a of st.loot) if (a.frame === FRAME.SHIP) { a.frame = FRAME.WATER; haul.founder(sea); }
+      st.planks = 0; haul.fitOut(); hull = 1; hurt = 0; day.sunk++;
+      pass(60, 0);
+      for (const a of st.loot) if (a.frame === FRAME.WATER && a !== haul.chest) a.kind = LOOT.NONE;
+      return !chest || r() < k.raise;
+    }
+    if (r() < k.win) { haul.spill(0, 0); gather(); }
+    return true;
+  };
+  for (let v = 1; v <= voyages; v++) {
+    day = { v, raids: 0, sunk: 0, found: 0, used: 0, fruit: 0, eaten: 0, hungry: false, worn: false, bought: [0, 0, 0] };
+    const before = st.gold; spent = 0;
+    // Out, with a raid now and then. Dig, and pick the island over for fruit and planks.
+    pass(70, 9); if (r() < k.raids - 1) fight(false); tend();
+    pass(90, 0);
+    let home = true;
+    for (let i = 0; i < PIT; i++) { const a = st.loot[i]; if (i && r() > k.finds) { a.kind = LOOT.NONE; continue; } a.deep = false; a.frame = FRAME.SHIP; a.work = 0; }
+    for (let i = PIT; i < PIT + 5; i++) if (st.loot[i].kind === LOOT.FRUIT && r() < k.finds && st.food < FOOD.most) { haul.use(p, { act: 'lift', item: i }, sea); day.fruit++; }
+    if (r() < 0.4 * k.finds && st.planks + PLANKS.bundle <= PLANKS.most) { const i = st.loot.findIndex((a, n) => n >= PIT && a.kind === LOOT.PLANKS && a.frame === FRAME.LAND); if (i >= 0) { haul.use(p, { act: 'lift', item: i }, sea); const a = haul.carried(p); a.kind = LOOT.NONE; a.by = 0; p.load = 0; st.planks += PLANKS.bundle; day.found += PLANKS.bundle; } }
+    // Word of the chest is out.
+    pass(20, 9); if (r() < 0.95) home = fight(true); tend(); pass(60, 9); tend();
+    // At the counter: the chest, then everything else.
+    const count = st.voyage;
+    if (home) { haul.chest.frame = FRAME.LAND; haul.chest.by = 1; p.load = LOOT.CHEST; haul.use(p, haul.handyFor(p, pier, { height: () => 0 }), pier); }
+    else { haul.bury(st.site + 1); day.chestLost = true; }
+    if (st.voyage !== count + (home ? 1 : 0)) throw new Error(`${kind} ${seed}, voyage ${v}: the chest was ${home ? 'brought home and not sold' : 'lost and sold'}`);
+    const h = haul.handyFor(p, pier, { height: () => 0 }); if (h.act === 'sellall') haul.use(p, h, pier);
+    day.income = st.gold - before;
+    // Mend first, then eat, then save. A crew puts off the Brig while either store is empty.
+    const buy = (ware) => { const got = till.buy(p, ware, pier); if (got && 'to' in got) { spent += WARES[ware].gold; if (day.bought[ware] !== undefined) day.bought[ware]++; tend(); return true; } return false; };
+    tend();
+    while (st.planks < 4 && buy(WARE.PLANKS)); while (st.food < 3 && buy(WARE.FRUIT));
+    if (hull < HULL.low) day.worn = true;
+    if (!brig && buy(WARE.BRIG)) brig = v;
+    pass(40, 0);
+    lines.push({ ...day, spent, gold: st.gold, food: st.food, planks: st.planks, hull: Math.max(0, hull), hurt: Math.min(99, hurt), brig });
+  }
+  return { lines, brig };
+}
+
+const mid = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+const mean = (a) => a.reduce((n, x) => n + x, 0) / a.length;
+/** Many crews of one kind, voyage by voyage. */
+export function runs(kind, n = 200) {
+  const all = Array.from({ length: n }, (_, i) => crew(kind, i + 1));
+  return { brig: all.map((c) => c.brig), voyages: all[0].lines.map((_, v) => all.map((c) => c.lines[v])) };
+}
+
+if (process.argv[1]?.endsWith('voyages.mjs')) {
+  const n = Number(process.argv[2] ?? 200);
+  console.log(`Chest ${chestValue(0)} rising by ${chestValue(1) - chestValue(0)}, hoard ${HOARD_WORTH} chests, barrel ${worth(LOOT.BARREL, 0)}, small chest ${worth(LOOT.COFFER, 0)}, keg ${worth(LOOT.POWDER, 0)}, planks ${worth(LOOT.PLANKS, 0)}`);
+  for (const w of WARES) console.log(`Sells ${w.name} for ${w.gold}, keeps ${w.stock}${w.again ? `, one more every ${w.again} s` : ''}`);
+  for (const kind of ['good', 'poor']) {
+    const { brig, voyages } = runs(kind, n);
+    console.log(`\n${kind} crew, ${n} runs. Middle values; planks and fruit bought are averages.\nvoyage  earned  spent  purse  planks  used  bought  fruit  eaten  bought  hull  worn  hurt, no food  ships lost`);
+    for (const d of voyages) console.log([String(d[0].v).padStart(6), mid(d.map((x) => x.income)), mid(d.map((x) => x.spent)), mid(d.map((x) => x.gold)), mid(d.map((x) => x.planks)), mean(d.map((x) => x.used)).toFixed(1), (mean(d.map((x) => x.bought[1])) * PLANKS.bundle).toFixed(1), mid(d.map((x) => x.food)), mean(d.map((x) => x.eaten)).toFixed(1), mean(d.map((x) => x.bought[0])).toFixed(1), `${Math.round(mid(d.map((x) => x.hull)) * 100)}%`, `${Math.round(mean(d.map((x) => +x.worn)) * 100)}%`, `${Math.round(mean(d.map((x) => +x.hungry)) * 100)}%`, mean(d.map((x) => x.sunk)).toFixed(2)].map((s, i) => String(s).padStart([6, 7, 6, 6, 7, 5, 7, 6, 6, 7, 5, 5, 14, 11][i])).join(' '));
+    const had = brig.filter(Boolean); console.log(`The Brig: ${Math.round(had.length / n * 100)}% of crews within ten voyages${had.length ? `, the middle one on voyage ${mid(had)}` : ''}`);
+  }
+}
