@@ -299,7 +299,7 @@ function drawNames(dt: number): void {
     const f = memory[i].feet, p = memory[i].seen && !title ? n.mateAt(i) : undefined, down = p?.station === STATION.DOWN;
     names.put(i, p && !(i === n.slot && (first || close) && !fixedCamera) ? p.name : '', n.voyage.captain === i + 1, f.x, f.y + (down ? 0.9 : 2.12), f.z);
   }
-  names.update(camera.position, def, pose, dt);
+  names.update(camera, def, pose, dt);
 }
 
 /** Too far off to be seen through the haze or the dark. */
