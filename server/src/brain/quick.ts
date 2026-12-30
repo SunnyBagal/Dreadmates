@@ -1,4 +1,4 @@
-import { BTN, EYE, FRAME, GRAPPLE, HERO, HOOK, aimHook, mayAble, noCatch, onShip, shipToWorld, type Catch, type Vec3 } from '@dreadmates/shared';
+import { BTN, EYE, FRAME, GRAPPLE, HERO, HOOK, RAIDER, STATION, WORK, aimHook, leakage, mayAble, noCatch, onShip, shipToWorld, wrapAngle, type Catch, type Vec3 } from '@dreadmates/shared';
 import type { Brains } from './brains.ts';
 import { flat, vec, type Mind } from './mind.ts';
 
@@ -8,6 +8,40 @@ import { flat, vec, type Mind } from './mind.ts';
  */
 const eye = vec(), to = vec(), dir: Vec3 = vec(), caught = noCatch();
 const seen: Catch = { def: undefined!, pose: undefined!, foes: [], trim: 0, afloat: true, loot: [], swimmers: [], level: () => 0 };
+
+/** What a mate does with Q whatever else they are at. True if it took over their hands this step. A friend's body is only looked after, so it keeps its own. */
+export function quick(b: Brains, m: Mind): boolean {
+  if (m.kept || !mayAble(m.p)) return false;
+  return m.p.hero === HERO.TULLY && shut(b, m);
+}
+
+/** Tully's oak: how far off a raider's broadside is worth it, how wide of straight out her guns still bear, and seconds before she fires. And with no gun on us, how many seconds from sinking we must be. */
+const OAKEN = { far: 80, wide: 0.55, soon: 2, sinking: 60 } as const;
+/** The side to shut, 1 or -1: the one whose raider fires soonest, or else the one that leaks most while she is going down. 0 for neither. */
+function side(b: Brains): number {
+  const { sim, battle, st } = b.world;
+  let to = 0, soon: number = OAKEN.soon;
+  for (const f of battle.about()) {
+    if (f.boarded || flat(f, sim) > OAKEN.far) continue;
+    const at = Math.atan2(sim.x - f.x, sim.z - f.z) - f.heading;
+    for (let g = 0; g < RAIDER.cannons.length; g++) {
+      if (f.guns[g] >= soon || Math.abs(wrapAngle(at - RAIDER.cannons[g].side * Math.PI / 2)) > OAKEN.wide) continue;
+      soon = f.guns[g]; to = Math.sin(Math.atan2(f.x - sim.x, f.z - sim.z) - sim.heading) < 0 ? -1 : 1;
+    }
+  }
+  if (to || b.doom > OAKEN.sinking) return to;
+  const port = leakage(st.holes, st.hull, -1), starboard = leakage(st.holes, st.hull, 1);
+  return port > starboard ? 1 : -1;
+}
+/** One side of the ship behind oak, from wherever aboard he is. */
+function shut(b: Brains, m: Mind): boolean {
+  const { p, body } = m, { sim, st, pose } = b.world;
+  if (!onShip(p.frame) || p.station === STATION.CLIMB_HULL || sim.flood >= 1 || st.works.some((w) => w.kind === WORK.BULWARK)) return false;
+  const to = side(b);
+  if (!to) return false;
+  body.aim(pose.heading + to * Math.PI / 2, 0, pose.heading);
+  return body.press(BTN.ABILITY);
+}
 
 /** Could Rook's hook fetch something this far off, by the look of it? Not with a raider near: it might take hold of her instead. */
 export const throws = (b: Brains, m: Mind, a: { x: number; z: number }): boolean =>
