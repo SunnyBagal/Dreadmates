@@ -135,6 +135,15 @@ describe('holding F to be fetched', () => {
     r.run(0.5, { a: idle({ buttons: BTN.USE }) });
     expect(p.frame).toBe(FRAME.SHIP);
   });
+  it('is forgotten by anyone who gets aboard by themselves with F still held: they stay where they climbed over', () => {
+    const { r } = wreck(1), p = r.player('a');
+    swims(r, 'a');
+    const f = { a: idle({ buttons: BTN.USE }) };
+    r.run(0.2); r.run(LOST.give - 0.3, f);
+    p.frame = FRAME.SHIP; p.station = STATION.NONE; p.x = 0.6; p.y = r.room.ship.deck; p.z = 3; p.vx = p.vy = p.vz = 0; p.grounded = true;
+    r.run(1, f);
+    expect(Math.hypot(p.x - 0.6, p.z - 3)).toBeLessThan(0.3);
+  });
   it('never puts anyone aboard a ship that is under water: they wake on the next', () => {
     const { r, ship } = wreck(1), p = r.player('a');
     swims(r, 'a');

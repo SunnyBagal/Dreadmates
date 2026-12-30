@@ -350,7 +350,11 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   /** Knocked out for a few seconds, then back on deck and fit to fight. So does anyone left behind who has given up. While there is no ship to wake on, everyone waits. */
   private recover(dt: number): void {
     for (const p of this.state.players.values()) {
-      if (this.state.hp[p.slot] > 0) { if (this.castaways.gaveUp(p.slot)) this.wake(p); continue; }
+      if (this.state.hp[p.slot] > 0) {
+        // Whoever has got aboard by themselves in the meantime is not moved.
+        if (this.castaways.gaveUp(p.slot)) { if (onShip(p.frame)) this.castaways.fresh(p.slot); else this.wake(p); }
+        continue;
+      }
       p.station = STATION.DOWN;
       if ((this.downed[p.slot] -= dt) > 0) continue;
       this.wake(p);
