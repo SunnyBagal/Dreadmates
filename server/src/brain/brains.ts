@@ -142,7 +142,7 @@ export class Brains {
       m.p = p; n++;
     }
     if (this.minds.length > n) for (let i = this.minds.length - 1; i >= 0; i--) if (!this.folk.includes(this.minds[i].p) || st.players.size === 0) this.minds.splice(i, 1);
-    this.foe = st.foe === FOE.SAILING && !w.battle.haven ? w.battle.foe : undefined;
+    this.foe = st.foe === FOE.SAILING && !w.battle.spared ? w.battle.foe : undefined;
     this.holes = w.battle.openHoles;
     const war = w.helm.war;
     war.holes = this.holes; war.hull = st.hull; war.side = 0;

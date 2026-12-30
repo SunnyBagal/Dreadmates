@@ -21,7 +21,7 @@ export const LEAK = { rate: 0.0054, pump: 0.022, mend: 1.5, reach: 1.9 } as cons
 /** Past `tide` the pumps cannot cope and someone must bail. Each bucket over the side takes out `bucket`, whatever the level: a little water is one throw, a full hold eight. */
 export const BAIL = { tide: 0.25, bucket: 0.125 } as const;
 /** `flood` runs 0 to 1 as the hold fills, then on to 2 as she goes down. */
-export const SINK_SECONDS = 9;
+export const SINK_SECONDS = 8;
 export const HP = { full: 100, blast: 35, radius: 2.4, down: 4 } as const;
 
 /** Which way a gun points when you look this way, measured from straight out over its side. */
