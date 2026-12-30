@@ -83,7 +83,7 @@ export class Names {
     c.save(); c.beginPath(); c.rect(0, y, WIDE, TALL); c.clip();
     c.font = FONT; c.textBaseline = 'middle'; c.textAlign = 'left'; c.lineJoin = 'round';
     const hat = captain ? 62 : 0, w = Math.min(WIDE - 24 - hat, c.measureText(text).width), x = (WIDE - w - hat) / 2, mid = y + TALL / 2;
-    this.wide[i] = (w + hat) / TALL;
+    this.wide[i] = (w + hat) / TALL + 0.3;
     c.strokeStyle = '#120a06e0'; c.lineWidth = 9; c.shadowColor = '#000b'; c.shadowBlur = 5;
     c.strokeText(text, x + hat, mid, w);
     c.shadowBlur = 0; c.fillStyle = captain ? '#ffd98a' : '#fff3dc';
