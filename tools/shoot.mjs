@@ -93,6 +93,20 @@ const SHOTS = {
   flooded: { storm: 0, wait: 1500, test: { breach: 2, flood: 0.45 }, cam: ship([-0.1, 1.15, 1.6], [0.2, 0.2, -3]) },
   patch: { storm: 0, wait: 1500, test: { breach: 2, flood: 0.1 }, place: [0.7, -0.45, -2.4], yaw: 1.6, pitch: -0.4 },
   sinking: { storm: 0, wait: 5200, test: { flood: 1 }, cam: { ship: false, from: { x: -17, y: 6, z: 10 }, to: { x: 0, y: 0, z: 0 } } },
+  // What a fight leaves on her: half gone, nearly gone, the brig, and a raider the worse for wear.
+  scars: { storm: 0, sail: 1, wait: 4000, test: { hull: 0.5 }, cam: ship([-11, 3, 5], [0, 2.4, 0]) },
+  scarsclose: { storm: 0, wait: 2000, test: { hull: 0.4 }, cam: ship([-5, 1.6, 0.5], [0, 1.1, -1.2]) },
+  scarsbad: { storm: 0, sail: 1, wait: 4000, test: { hull: 0.08 }, cam: ship([13, 4, 9], [0, 4, 0]) },
+  scarsbrig: { level: 2, storm: 0, sail: 1, wait: 4000, test: { hull: 0.2 }, cam: ship([-22, 5, 12], [0, 5, 0]) },
+  scarsfoe: { storm: 0, wait: 3500, foe: { far: 24, bearing: 1.5, heading: 0, flood: 0.7 }, test: { holdFire: true }, cam: ship([6, 3.5, 10], [24, 3, 9]) },
+  mended: { storm: 0, wait: 1500, test: { hull: 0.2 }, then: { hull: 0.75 }, cam: ship([-5, 1.6, 0.5], [0, 1.1, -1.2]) },
+  // Going down with her, through your own eyes and from behind; swimming clear; and the next ship a long way off.
+  ride1: { storm: 0, wait: 2600, test: { flood: 1.01 }, place: [0, 2.2, 1], yaw: 0, pitch: 0 },
+  ride2: { storm: 0, wait: 2600, test: { flood: 1.3 }, place: [0, 2.2, 1], yaw: 0, pitch: 0.25 },
+  ride3: { storm: 0, wait: 1000, test: { flood: 1.65 }, place: [0.9, 1.5, 3], yaw: 3.14, pitch: 0.3 },
+  ridethird: { storm: 0, wait: 2600, test: { flood: 1.3 }, place: [0, 2.2, 1], yaw: 0, pitch: 0, third: true },
+  rideblack: { storm: 0, wait: 1500, test: { flood: 1.8 }, place: [0, 2.2, 1], yaw: 0, pitch: 0 },
+  castaway: { storm: 0, wait: 1500, test: { flood: 1.4 }, swim: true },
   down: { storm: 0, wait: 700, test: { hurt: 100 }, third: true },
   swim: { storm: 0, wait: 2500, swim: true },
   pause: { storm: 0, wait: 1500, pause: true },
@@ -273,6 +287,7 @@ async function one(name) {
   if (s.third && s.yaw === undefined) await p.evaluate(() => { window.__dm.controls.yaw = 0.35; window.__dm.controls.pitch = -0.12; });
   else if (s.yaw !== undefined) await p.evaluate(([y, q]) => { window.__dm.controls.yaw = y; window.__dm.controls.pitch = q; }, [s.yaw, s.pitch]);
   if (s.foe || s.test) await p.evaluate((m) => window.__dm.net().room.send('test', m), { ...s.test, ...(s.foe ? { foe: s.foe } : {}) });
+  if (s.then) { await p.waitForTimeout(1500); await p.evaluate((m) => window.__dm.net().room.send('test', m), s.then); }
   if (s.hands) { await p.waitForTimeout(400); await p.evaluate(() => window.__dm.net().room.send('test', { hands: 1 })); }
   for (const f of s.afloat ?? []) await p.evaluate((f) => window.__dm.net().room.send('test', { afloat: f }), f);
   if (s.ashore) {

@@ -267,6 +267,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
 
   private placeOnDeck(p: PlayerSchema): void {
     if (p.load) this.haul.drop(p);
+    this.ables.moved(p);
     const s = this.ship.spawns[p.slot % this.ship.spawns.length];
     p.frame = FRAME.SHIP;
     p.x = s.x; p.y = this.ship.deck; p.z = s.z;

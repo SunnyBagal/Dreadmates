@@ -11,6 +11,7 @@ import { Audio, type Group } from './audio.ts';
 import { Chooser, lastChoice } from './choose.ts';
 import { Controls } from './controls.ts';
 import { Fight } from './fight.ts';
+import { Foundering } from './foundering.ts';
 import { FlagMaker, savedFlag } from './flagmaker.ts';
 import { Underworld } from './scene/deep.ts';
 import { CLIMB_GLIDE, close as closeGap } from './glide.ts';
@@ -96,7 +97,7 @@ sharks.onFin = (x, z) => { wake.puck(x, z, 0, 0, 0.35, 0.55, 1.1); };
 const audio = new Audio(), controls = new Controls();
 const abilities = new Abilities(audio, spray, depths);
 scene.add(abilities.group);
-const gunView = new GunView();
+const gunView = new GunView(), foundering = new Foundering();
 /** Built once we know which ship this crew sails. */
 let def: ShipDef, wake: Wake, ocean: Ocean, ship: ShipMesh, fight: Fight, weapons: Weapons, bucket: BucketView, ourLamps: ReturnType<typeof lanternsOf>, foeLamps: typeof ourLamps;
 function launch(d: ShipDef, slot: number): void {
@@ -269,9 +270,10 @@ function frame(now: number): void {
   env.follow(ashore || boarded ? mine : shipAt, boarded ? fight.ship.group.matrix : ashore ? undefined : ship.group.matrix, under ? 4 : easing ? pace.shadows : 1);
   // What the haze or the dark hides is not drawn. It has faded out by then, so nothing is seen to go.
   const sight = under ? env.murkSight : env.sight;
-  sky.visible = !under;
+  sky.visible = spray.group.visible = !under;
   sharks.update(t, sea, camera.position, sight, depths, audio, dt);
   diver.update(net, feetOf, under, depths, audio, dt);
+  foundering.update(net, def, pose, sea, feetOf, under, depths, audio, dt);
   depths.update(camera.position, under, level, sight, t, dt);
   islands.update(camera.position, sight, under);
   rocks.update(camera.position, sight);
@@ -438,6 +440,7 @@ function drawRig(t: number, storm: number, dt: number): void {
   rig.fill += (fill - rig.fill) * (1 - Math.exp(-dt * 2.5));
   ship.fly(n.flag);
   ship.update(rig, storm);
+  ship.hurt(n.voyage.hull, n.holes);
   wake.ship(pose.x, pose.z, pose.heading, T[S.speed], dt);
 
   // Spray when the bow drops into a wave.
@@ -512,7 +515,9 @@ function placeCamera(dt: number): void {
   }
   // Your feet always ride the ship. The setting decides how much of its tilt your view follows.
   qFrame.identity();
-  if (deck) qFrame.setFromEuler(euler.set(deck.pitch * sway, deck.heading, deck.roll * sway));
+  // Riding our own ship down, it follows less and less: the deck tilts under you, and the horizon does not go with it.
+  const lean = sway * (foundering.aboard ? 1 - foundering.sink * 0.45 : 1);
+  if (deck) qFrame.setFromEuler(euler.set(deck.pitch * lean, deck.heading, deck.roll * lean));
   qLook.setFromEuler(euler.set(controls.pitch, controls.yaw + Math.PI, 0));
   camera.quaternion.copy(qFrame).multiply(qLook);
   eye.copy(m.feet);
@@ -553,12 +558,12 @@ function placeCamera(dt: number): void {
     camera.position.copy(eye).addScaledVector(dir, lerp(reach, long, chase));
     if (!aboard) camera.position.y = Math.max(camera.position.y, seaBed(camera.position.x, camera.position.z) + 0.35);
     // A diver's camera goes under with them, and one on the surface stays out of it, with no hovering in between.
-    if (n.self.frame === FRAME.WATER) {
+    if (n.self.frame === FRAME.WATER || foundering.aboard) {
       const top = sea.height(camera.position.x, camera.position.z), head = eye.y - sea.height(eye.x, eye.z), y = camera.position.y;
       dipped = clamp(dipped + (head < -0.15 ? dt : -dt) * 5, 0, 1);
       camera.position.y = lerp(Math.max(y, top + 0.3), Math.min(y, top - 0.3), dipped);
     } else dipped = 0;
-    if (aboard || (n.self.frame !== FRAME.WATER && camera.position.y > 0)) camera.position.y = Math.max(camera.position.y, sea.height(camera.position.x, camera.position.z) + 0.35);
+    if ((aboard && !foundering.aboard) || (n.self.frame !== FRAME.WATER && camera.position.y > 0)) camera.position.y = Math.max(camera.position.y, sea.height(camera.position.x, camera.position.z) + 0.35);
     sunk = clamp(sunk + (below ? dt : -dt) * 5, 0, 1);
     if (sunk > 0) {
       indoors(on, { x: ex, y: ey, z: ez }, a, dt);
