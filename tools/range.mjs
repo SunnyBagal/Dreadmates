@@ -18,7 +18,7 @@ const aboard = async (query, item) => {
     window.say = (m) => d.net().room.send('test', m);
     // Eyes on one of them as he is drawn, `up` metres above his feet.
     window.mark = { i: 0, up: 1.1 };
-    setInterval(() => { const g = d.fight().crew[window.mark.i].group.matrixWorld.elements, f = d.memory[d.net().slot].feet, dx = g[12] - f.x, dy = g[13] + window.mark.up - f.y - 1.54, dz = g[14] - f.z; d.controls.yaw = Math.atan2(dx, dz) - d.pose.heading; d.controls.pitch = Math.atan2(dy, Math.hypot(dx, dz)); }, 4);
+    setInterval(() => { const g = d.fight().foes[0].crew[window.mark.i].group.matrixWorld.elements, f = d.memory[d.net().slot].feet, dx = g[12] - f.x, dy = g[13] + window.mark.up - f.y - 1.54, dz = g[14] - f.z; d.controls.yaw = Math.atan2(dx, dz) - d.pose.heading; d.controls.pitch = Math.atan2(dy, Math.hypot(dx, dz)); }, 4);
     window.say({ at: [0, 0, 0], anchor: 1, sail: 0, speed: 0, holdFire: true });
   }, item);
   await p.waitForTimeout(500);
