@@ -10,7 +10,8 @@ test('Cmd lends the mouse back for a screenshot, and a click returns it', async 
   await p.getByRole('button', { name: 'Come aboard' }).click();
   const held = () => p.evaluate(() => !!document.pointerLockElement);
   const buttons = () => p.evaluate(() => { const i = { mx: 0, mz: 0, yaw: 0, pitch: 0, buttons: 0 }; window.__dm.controls.fill(i); return [i.mx, i.mz, i.buttons]; });
-  await expect.poll(held).toBe(true);
+  // The browser says it holds the mouse a moment before the page hears of it, and until then keys do nothing.
+  await expect.poll(async () => await held() && await p.evaluate(() => window.__dm.controls.active)).toBe(true);
 
   // Walking, looking and holding F when Cmd goes down. The Mac never reports those keys coming up.
   // F goes down in mid jump, where it reaches nothing: a cannon stands within reach of this spot, and a gunner does not walk.
