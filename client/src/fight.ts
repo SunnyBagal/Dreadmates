@@ -22,6 +22,9 @@ import { Sight } from './sight.ts';
 import { boughtNews } from './stall.ts';
 import { C, S } from './timeline.ts';
 
+/** Milliseconds a shot is asked for at the most: a little less than it takes to load the next. */
+const ASK = (GUN.reload - 0.2) * 1000;
+
 interface Hit { id: number; t: number; k: 'ship' | 'rock' | 'sea' | 'flesh'; ship: number; x: number; y: number; z: number }
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const NEWS: Record<string, string> = {
@@ -63,6 +66,8 @@ export class Fight {
   private course: Course = { x: 0, z: 0, heading: 0, speed: 0, flood: 0, turn: 0 };
   /** The last shot of our own: when we clicked, by the shared clock. */
   private clickedAt = 0;
+  /** A shot we have shown, and the server has not confirmed. */
+  private asking = false;
   /** Balls of ours still in the air, and one asked for while the gun loads. */
   private mine = new Set<number>(); private wanted = false;
   private rig: ShipPose = { wheel: 0, sail: 1, trim: 0, anchor: 0, fill: 0.8, heading: 0, wind: 0 };
@@ -157,10 +162,14 @@ export class Fight {
     if (!aiming) { this.wanted = false; if (!manned) controls.pulled = 0; }
     else {
       if (controls.clicked) this.wanted = true;
+      // The server has let this one go, so stop asking for it.
+      if (this.asking && !this.shown[gun]) { this.asking = false; controls.pulled = 0; }
       if (this.wanted) controls.pulled = performance.now() + 300;
       if ((controls.firing || this.wanted) && this.loading[gun] <= 0) {
         this.wanted = false;
-        controls.pulled = performance.now() + 300;
+        // Ask until we hear that it went off: a server that hiccups counts the reload slower than we do. Never so long that one click fires twice.
+        this.asking = true;
+        controls.pulled = performance.now() + ASK;
         this.loading[gun] = reloadOf(aiming);
         this.shown[gun]++;
         this.blaze(0, this.def, ours, T[S.speed], gun, shipMesh.guns[gun], camera);
