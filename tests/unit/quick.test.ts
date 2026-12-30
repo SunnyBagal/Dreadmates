@@ -67,6 +67,12 @@ describe('a mate has a Q of their own', () => {
     for (let i = 0; i < 8 * 60; i++) { if (i === 5) state.hp[m.slot] = 40; r.step(); if (i === 60) expect(straw()).toBe(true); }
     expect(hidden).toBeGreaterThan(200); expect(shots).toBe(0);
   }));
+  it('Saffron sets her pot down by a friend who is hurt, who heals, and leaves it be for a scratch', () => seeded(() => {
+    const { r, a, m } = crew(HERO.SAFFRON), { state, ship } = r.room, put = () => { Object.assign(a, { x: 0.4, z: 3, y: ship.deck, station: 0, frame: FRAME.SHIP }); }, pot = () => state.works.find((w: any) => w.kind === WORK.POT);
+    Object.assign(m, { x: -0.6, z: 1, y: ship.deck, station: 0, frame: FRAME.SHIP }); put(); state.hp[a.slot] = 80; r.run(0.5); expect(pot()).toBeUndefined();
+    Object.assign(m, { x: -0.6, z: 1, y: ship.deck, station: 0, frame: FRAME.SHIP }); state.hp[a.slot] = 40; r.run(1); expect(pot()?.slot).toBe(m.slot);
+    put(); r.run(6); expect(state.hp[a.slot]).toBeGreaterThan(65);
+  }));
   describe('Ember lobs a keg on to a raider', () => {
     const fight = (more: (v: ReturnType<typeof crew>) => void = () => {}) => {
       const v = crew(HERO.EMBER), { r } = v, { state, battle } = r.room, f = battle.foes[0], stuck: number[] = [];
@@ -88,7 +94,7 @@ describe('a mate has a Q of their own', () => {
       const w = fight(); w.play(4, () => Object.assign(w.a, { frame: FRAME.WATER, x: 25, z: 1, y: PLAYER.float, station: 0 })); expect(threw(w.r)).toBe(0);
     }));
   });
-  it.each([HERO.ROOK, HERO.TULLY, HERO.EMBER, HERO.GALE, HERO.SILK])('hero %i does not press it in a quiet hour with nothing to use it on', (hero) => seeded(() => {
+  it.each([HERO.ROOK, HERO.TULLY, HERO.EMBER, HERO.GALE, HERO.SILK, HERO.SAFFRON])('hero %i does not press it in a quiet hour with nothing to use it on', (hero) => seeded(() => {
     const { r, m } = crew(hero); r.run(20); expect(m.cool).toBe(0); expect(r.sent.some((s) => s.type === 'hook')).toBe(false);
   }));
 });
