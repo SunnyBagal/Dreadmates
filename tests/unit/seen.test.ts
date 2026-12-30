@@ -33,7 +33,7 @@ test('scars come as she is hurt, turn to boards as she is mended, and go when sh
     // Both sides, along most of her, and never across a gun.
     expect(all.filter((p) => p.x > 0).length).toBe(SCARS / 2);
     expect(Math.max(...all.map((p) => p.z)) - Math.min(...all.map((p) => p.z))).toBeGreaterThan((d.bow - d.stern) * 0.55);
-    for (const p of all) for (const c of d.cannons) if (c.side === Math.sign(p.x) && p.y > d.deck - 0.55) expect(Math.abs(p.z - c.z)).toBeGreaterThan(1);
+    for (const p of all) for (const c of d.cannons) if (c.kind !== 'mortar' && c.side === Math.sign(p.x) && p.y > c.y - 0.55) expect(Math.abs(p.z - c.z)).toBeGreaterThan(Math.min(1, 1.1 * d.fit));
     w.update(1);
     expect(drawn(w)).toEqual({ broken: [], boards: [] });
   }

@@ -92,7 +92,7 @@ export const PAIRS: readonly Pair[] = [
   { id: 'hatch', heroes: [HERO.EMBER, HERO.NIX], word: 'Down the hatch!', line: 'A keg on a chained ship is dragged under and blows below the waterline.' },
   { id: 'oak', heroes: [HERO.EMBER, HERO.TULLY], word: 'Oak and iron!', line: 'From behind the bulwark the choir sings twice as fast.' },
   { id: 'surf', heroes: [HERO.NIX, HERO.TULLY], word: "Surf's up!", line: "Bulwark up on Nix's current: the ship rides it faster still, and rams whatever is in the way." },
-  { id: 'fanned', heroes: [HERO.GALE, HERO.EMBER], word: 'Fanned!', line: 'Wind on burning men or a burning deck spreads the fire.' },
+  { id: 'fanned', heroes: [HERO.GALE, HERO.EMBER], word: 'Fanned!', line: "Wind on men set alight by Ember's keg spreads the fire." },
   { id: 'flung', heroes: [HERO.GALE, HERO.ROOK], word: 'Flung!', line: 'Swinging with the wind behind him, Rook flies half as far again.' },
   { id: 'ram', heroes: [HERO.GALE, HERO.TULLY], word: 'Battering ram!', line: 'Bulwark up when the wind or the wave drives us into her: the harm is all hers.' },
   { id: 'smoked', heroes: [HERO.GALE, HERO.SILK], word: 'Smoked out!', line: "Wind carries the soot of a double over her whole deck." },

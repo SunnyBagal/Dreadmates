@@ -11,9 +11,23 @@ const p0 = (o = {}): any => ({ frame: FRAME.SHIP, x: 1, y: 1.5, z: 2, vx: 0, vy:
 
 describe('Gale', () => {
   it('fills the sail towards the bow, stands a wall over the side, and blows people about anywhere else', () => {
-    expect(G.windOn(true, true, 0.3)).toBe(G.BLOWS_ON.SAIL); expect(G.windOn(true, true, Math.PI * 2 - 0.3)).toBe(G.BLOWS_ON.SAIL);
-    expect(G.windOn(true, true, 1.5)).toBe(G.BLOWS_ON.WALL); expect(G.windOn(false, true, 0)).toBe(G.BLOWS_ON.GUST); expect(G.windOn(false, false, 0)).toBe(G.BLOWS_ON.NOTHING);
+    expect(G.windOn(true, false, 0.3)).toBe(G.BLOWS_ON.SAIL); expect(G.windOn(true, false, Math.PI * 2 - 0.3)).toBe(G.BLOWS_ON.SAIL);
+    expect(G.windOn(true, false, 1.5)).toBe(G.BLOWS_ON.WALL); expect(G.windOn(false, true, 0)).toBe(G.BLOWS_ON.GUST); expect(G.windOn(false, false, 0)).toBe(G.BLOWS_ON.NOTHING);
     expect(G.windSide(1.5)).toBe(1); expect(G.windSide(-1.5)).toBe(-1);
+  });
+  it('blows on men on our own deck as well, whichever way they stand from her', () => {
+    for (const off of [0, 1.5, 3]) expect(G.windOn(true, true, off)).toBe(G.BLOWS_ON.GUST);
+  });
+  it('finds those before her, within reach and on her own level', () => {
+    const { reach, looks, level } = G.WIND;
+    expect(G.inWind(0, 0, 5, 0, looks)).toBe(true); expect(G.inWind(5, 0, 0, Math.PI / 2, looks)).toBe(true); expect(G.inWind(0, 0, -5, Math.PI * 3, looks)).toBe(true);
+    expect(G.inWind(0, 0, reach + 0.1, 0, looks)).toBe(false); expect(G.inWind(0, level + 0.1, 5, 0, looks)).toBe(false);
+    expect(G.inWind(Math.sin(looks + 0.05) * 5, 0, Math.cos(looks + 0.05) * 5, 0, looks)).toBe(false);
+  });
+  it('throws a man over the rail only when it is close behind him', () => {
+    const { beam, bow, stern } = CUTTER, z = CUTTER.widest;
+    expect(G.overRail(CUTTER, beam - 1, z, 5, 0)).toBe(true); expect(G.overRail(CUTTER, 1 - beam, z, -0.1, 0)).toBe(true); expect(G.overRail(CUTTER, 0, stern + 1, 0, -1)).toBe(true); expect(G.overRail(CUTTER, 0, bow - 1, 0, 1)).toBe(true);
+    expect(G.overRail(CUTTER, beam - 1, z, -1, 0)).toBe(false); expect(G.overRail(CUTTER, beam - 1, z, 0, 1)).toBe(false); expect(G.overRail(CUTTER, 0, z, 1, 0)).toBe(false);
   });
   it('turns balls that come in, not those that go out, nor on the other side, nor over the top', () => {
     const at = CUTTER.beam + G.WIND.off, v = (x: number, y = 2, z = 0) => ({ x, y, z });

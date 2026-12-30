@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { COUNTER_AT, CUTTER, FRAME, PLANKS, TRADER, TRADER_AT, WARE, WARES, berthOf } from '../../shared/src/index.ts';
-import { open, self, send } from './helpers.ts';
+import { open, self, send, test } from './helpers.ts';
 
 declare const window: any;
 const books = (p: Page) => p.evaluate(() => { const v = window.__dm.net().voyage; return { gold: v.gold, food: v.food, planks: v.planks, stock: [...v.stock] }; });

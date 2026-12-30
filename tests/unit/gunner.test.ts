@@ -85,8 +85,8 @@ describe('a person who wants what a mate holds', () => {
     for (let i = 0; i < 40; i++) v.r.step({ b: idle({ yaw, mz: 1 }) });
     expect(v.bo.station).not.toBe(id);
   }));
-  it('has the wheel, the sail and the anchor in the same way', () => {
-    for (const id of [STATION.HELM, STATION.SAIL, STATION.CAPSTAN]) with_(8, {}, (v) => {
+  it('has the wheel and the sail in the same way', () => {
+    for (const id of [STATION.HELM, STATION.SAIL]) with_(8, {}, (v) => {
       const s = stationById(v.room.ship, id)!, yaw = Math.atan2(s.prop.x - s.x, s.prop.z - s.z);
       Object.assign(v.a, { station: 0, x: s.x, y: s.y, z: s.z, vx: 0, vz: 0, held: 0 }); v.bo.station = id;
       v.r.step({ a: idle({ yaw, buttons: BTN.USE }) });

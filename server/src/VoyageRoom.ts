@@ -132,7 +132,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     });
     this.targets.push(this.powder);
     for (const f of this.battle.foes) this.targets.push((f.crew = new Raiders(this.state, this.ship, f, this.battle.foes, (type, m) => this.tell(type, m), (p, by) => this.hurt(p, by), this.dice, (p, b) => this.blows.add(p, b, this.state.t))));
-    this.targets.push(new Grapnels(this.battle.foes, this.pose, (type, m) => this.tell(type, m)));
+    this.targets.push(new Grapnels(this.battle.foes, (ago) => (ago ? this.arsenal.lay(ago) : this.pose), (type, m) => this.tell(type, m)));
     this.battle.singe = (at) => { for (const p of this.state.players.values()) if (p.frame === FRAME.SHIP && Math.hypot(p.x - at.x, p.y + 0.9 - at.y, p.z - at.z) < HOTSHOT.reach) this.hurt(p, HOTSHOT.singe); };
     this.battle.targets = this.targets;
     this.guards = new Guards(this.state, (p, by) => this.hurt(p as PlayerSchema, by), (type, m) => this.tell(type, m), this.dice, (p, b, ago) => this.blows.add(p, b, this.state.t - ago / 60));

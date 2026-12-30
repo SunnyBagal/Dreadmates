@@ -18,7 +18,7 @@ function duel(d: ShipDef, seed: number, storm: number, shaky: number): number {
     bo.step(d, ours, b.foes[0], { sail: true, anchor: true }, st.t, DT);
     if (ours.pace > 0.1) ours.sail = Math.min(1, ours.sail + HELM_SAIL.out * DT); else if (ours.pace < -0.1) ours.sail = Math.max(0, ours.sail - HELM_SAIL.in * DT);
     stepShip(d, ours, st.t, storm, DT); shipPose(d, ours, ours.turn, sea, pose);
-    if ((wait -= DT) <= 0) for (const g of [2, 3]) {
+    if ((wait -= DT) <= 0) for (const g of d.cannons.length > 2 ? [2, 3] : [0, 1]) {
       const f = b.foes[0], a = solve(d, pose, g, ours.speed, b.foes[0].pose.x, b.foes[0].pose.z, b.foes[0].pose.y + 1.1, Math.sin(f.heading) * f.speed, Math.cos(f.heading) * f.speed, lay);
       if (a.range > 90 || Math.abs(a.traverse) > GUN.traverse || !b.fire(g, a.traverse + shake() * 0.16 * shaky, a.lift + shake() * 0.06 * shaky, pose, ours)) continue;
       wait = 1.5; begun ||= i / 60;

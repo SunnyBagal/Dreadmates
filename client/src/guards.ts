@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ACT, DRAWN, FRAME, GUARD, GUARD_POSTS, LAIR, SWEEP, TUG, blowOf, clamp, footing, groundHeight, swingAt, touches, wrapAngle, type Vec3 } from '@dreadmates/shared';
+import { ACT, DRAWN, FRAME, GUARD, GUARD_POSTS, LAIR, SWEEP, TUG, WORK, blowOf, clamp, footing, groundHeight, hidden, oakPosts, swingAt, touches, wrapAngle, type Vec3, type Work } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
 import type { Fight } from './fight.ts';
 import type { Net } from './net.ts';
@@ -76,8 +76,15 @@ export class GuardsView {
     const wet = net.self.frame === FRAME.WATER, dx = feet.x - x, dz = feet.z - z, sin = Math.sin(yaw), cos = Math.cos(yaw), low = v.act === ACT.RING || v.act === ACT.REAP || v.act === ACT.FLING;
     if ((wet && net.self.y < -2.2) || !touches(v.act, b, t, dx * sin + dz * cos, dx * cos - dz * sin, wet ? 0 : feet.y - (low ? groundHeight(feet.x, feet.z) : y))) return;
     this.felt[i] = id;
+    // Tully's oak takes it for us, as it does on the server.
+    if (!b.crush && this.walled(x, z, feet)) return;
     // On a raised blade it rings instead, and that is told by the server.
     if (b.crush || !net.self.guard) this.onStruck(!!b.heavy || !!b.crush);
+  }
+
+  private walled(x: number, z: number, feet: Vec3): boolean {
+    for (const w of this.net!.voyage.works as ArrayLike<Work> & Iterable<Work>) if (w.kind === WORK.BULWARK && w.frame === FRAME.LAND) return hidden(x, z, feet.x, feet.z, 0.05, oakPosts(w.x, w.z, w.yaw));
+    return false;
   }
 
   update(t: number, eye: THREE.Vector3, feet: Vec3, sight: number, fight: Fight, audio: Audio, dt: number): void {

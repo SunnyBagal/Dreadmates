@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { ACT, EYE, GUARDS, GUARD_POSTS, HOARD_AT, LAIR, LAIR_AT, LOOT, RIFLE, SHIPS, berthOf, groundHeight } from '../../shared/src/index.ts';
-import { open, self, send } from './helpers.ts';
+import { open, self, send, test } from './helpers.ts';
 
 declare const window: any;
 const hoard = (p: Page) => p.evaluate((kind) => { const a = [...window.__dm.net().voyage.loot].find((x: any) => x.kind === kind); return a && { by: a.by, frame: a.frame, x: a.x, z: a.z }; }, LOOT.HOARD);

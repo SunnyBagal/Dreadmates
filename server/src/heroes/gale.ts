@@ -1,12 +1,12 @@
 import {
-  BLOWS_ON, FRAME, GUST, HERO, HOOK, HP, MEETS, PLIGHT, RAIDER, RIDE, STATION, SWELL, VERB, WIND, WORK, crestAt, flungAside, foeOf, meetsWall, meetsWave, noCrest, onFoe, onShip,
-  rideWave, windFill, windOn, windSide, worldToShip,
+  BLOWS_ON, FRAME, GUST, HERO, HOOK, HP, MEETS, PLIGHT, RAIDER, RIDE, STATION, SWELL, VERB, WIND, WORK, crestAt, flungAside, inWind, meetsWall, meetsWave, noCrest, onFoe, onShip, overRail,
+  rideWave, windFill, windOn, windSide, worldToShip, wrapAngle,
   type Crest, type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
 import type { Flying } from '../battle.ts';
 import type { Foe } from '../foe.ts';
 import type { PlayerSchema, WorkSchema } from '../schema.ts';
-import { KIND } from '../targets.ts';
+import { KIND, type Targets } from '../targets.ts';
 import type { HeroPart, Kit } from './kit.ts';
 
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
@@ -19,6 +19,8 @@ const RAM = 0.22;
 export class Gale implements HeroPart {
   private kit: Kit;
   private a = vec(); private b = vec(); private eye = vec(); private dir = vec();
+  /** Which way she faced as she pressed, in the world, and how many steps ago she saw what she saw. */
+  private facing = 0; private ago = 0;
   private crest: Crest = noCrest();
   /** How she looked when she called, and who has been rolled by this wave: us, then each raider. */
   private way = 0; private rolled: boolean[] = [];
@@ -27,32 +29,63 @@ export class Gale implements HeroPart {
   constructor(kit: Kit) { this.kit = kit; kit.battle.wards.push((s, from, to) => this.wall(s, from, to)); }
 
   press(p: PlayerSchema, i: PlayerInput): boolean {
-    const aboard = p.frame === FRAME.SHIP, on = windOn(aboard, onFoe(p.frame) || p.frame === FRAME.LAND, p.yaw);
+    const aboard = p.frame === FRAME.SHIP;
+    this.look(p, i);
+    const on = windOn(aboard, aboard ? this.boarder() : onFoe(p.frame) || p.frame === FRAME.LAND, p.yaw);
     if (on === BLOWS_ON.NOTHING) return false;
-    if (on === BLOWS_ON.GUST) return this.gust(p, i);
+    if (on === BLOWS_ON.GUST) return this.gust(p);
     return !!this.kit.put({ kind: WORK.WIND, slot: p.slot, frame: FRAME.SHIP, x: p.x, y: p.y, z: p.z, yaw: on === BLOWS_ON.WALL ? windSide(p.yaw) : 0, n: on, seconds: WIND.lasts });
   }
 
-  /** Everybody in front of her goes back, and over the rail if that is what is behind them. */
-  private gust(p: PlayerSchema, i: PlayerInput): boolean {
-    const { kit, eye, dir } = this;
-    kit.sight(p, i, eye, dir);
+  /** Where she stood and looked, and how many steps ago what she saw was so. On a slow line that is what she meant. */
+  private look(p: PlayerSchema, i: PlayerInput): void {
+    const saw = this.kit.glimpse(p, i);
+    Object.assign(this.eye, saw.eye); this.ago = saw.ago; this.facing = i.aimYaw ?? 0;
+  }
+  /** Is one of theirs on our own deck, and before her? */
+  private boarder(): boolean {
+    let any = false;
+    for (const f of this.kit.battle.foes) if (f.crew?.aboard) f.crew.each((id, at) => { if (f.crew!.fencers.men[id].over && this.before(at, WIND.looks)) any = true; }, this.ago);
+    return any;
+  }
+  private before(at: Vec3, cone: number): boolean { const { eye } = this; return inWind(at.x - eye.x, at.y - eye.y, at.z - eye.z, this.facing, cone); }
+
+  /** On her deck and ashore, where some are huge and the ground climbs. */
+  private anywhere(at: Vec3, round: number): boolean {
+    const { eye } = this, dx = at.x - eye.x, dz = at.z - eye.z;
+    return Math.hypot(dx, at.y - eye.y, dz) < WIND.reach + round && Math.abs(wrapAngle(Math.atan2(dx, dz) - this.facing)) < WIND.cone;
+  }
+
+  /** Every enemy in front of her goes back. Our own she never touches. */
+  private gust(p: PlayerSchema): boolean {
+    const { kit, eye } = this, caught: { list: Targets; id: number; at: Vec3 }[] = [];
     kit.put({ kind: WORK.WIND, slot: p.slot, frame: p.frame, x: p.x, y: p.y, z: p.z, yaw: p.yaw, n: BLOWS_ON.GUST, seconds: WIND.blows * 2 });
-    const flat = Math.hypot(dir.x, dir.z) || 1e-6;
+    for (const list of kit.targets) if ((list.kind ?? 0) & (KIND.MEN | KIND.GUARDS | KIND.BEASTS)) list.each?.((id, at, round) => { if (p.frame === FRAME.SHIP ? this.before(at, WIND.cone) : this.anywhere(at, round)) caught.push({ list, id, at: { ...at } }); }, this.ago);
     let lit: Vec3 | undefined;
-    kit.near(eye, WIND.reach, (f) => {
-      const dx = f.at.x - eye.x, dz = f.at.z - eye.z, far = Math.hypot(dx, dz) || 1e-6;
-      if (Math.acos(Math.max(-1, Math.min(1, (dx * dir.x + dz * dir.z) / far / flat))) > WIND.cone) return;
-      if (this.burning(p.frame, f.id, f.list.kind)) lit = { ...f.at };
-      f.list.feel?.(f.id, VERB.PUSH, WIND.push * (1 - 0.5 * far / WIND.reach), WIND.blows, p.slot, eye);
-    }, KIND.MEN | KIND.GUARDS | KIND.BEASTS);
+    for (const { list, id, at } of caught) {
+      if (this.burning(list, id)) lit = at;
+      if (p.frame === FRAME.SHIP && this.flies(p, list, id, at)) continue;
+      list.feel?.(id, VERB.PUSH, WIND.push * (1 - 0.5 * Math.hypot(at.x - eye.x, at.z - eye.z) / WIND.reach), WIND.blows, p.slot, eye);
+    }
     // Fire and wind: whoever burns sets light to whoever is near.
     if (lit) { kit.near(lit, 5, (f) => { f.list.feel?.(f.id, VERB.BURN, 10, 4, p.slot, eye); }, KIND.MEN | KIND.GUARDS); this.with('fanned', p.slot, HERO.EMBER, lit); }
     return true;
   }
-  private burning(frame: number, id: number, kind = 0): boolean {
-    const { st } = this.kit;
-    return ((kind & KIND.MEN ? st.foes[foeOf(frame)]?.fencers[id]?.plight : kind & KIND.GUARDS ? st.guards[id]?.plight : 0) ?? 0) & PLIGHT.BURNING ? true : false;
+  /** One of theirs aboard us with the rail close behind him goes over it, and he is gone. */
+  private flies(p: PlayerSchema, list: Targets, id: number, at: Vec3): boolean {
+    const { kit, eye } = this, foe = kit.battle.foes.findIndex((f) => f.crew === list), man = kit.battle.foes[foe]?.crew?.fencers.men[id];
+    if (!man?.over) return false;
+    const { heading } = kit.pose, s = Math.sin(heading), c = Math.cos(heading), far = Math.hypot(at.x - eye.x, at.z - eye.z) || 1, dx = (at.x - eye.x) / far, dz = (at.z - eye.z) / far;
+    if (!overRail(kit.def, man.p.x, man.p.z, c * dx - s * dz, s * dx + c * dz)) return false;
+    // Drawn as when Rook's boots do it.
+    kit.tell('able', { t: kit.st.t, hero: HERO.ROOK, k: 'overboard', slot: p.slot, foe, man: id, x: at.x, y: at.y, z: at.z, dx, dz });
+    list.strike(id, 1e3, 0, 0, p.slot);
+    kit.harm(p.slot, 60);
+    return true;
+  }
+  private burning(list: Targets, id: number): boolean {
+    const { st, battle, guards } = this.kit, plight = list === guards ? st.guards[id]?.plight : st.foes[battle.foes.findIndex((f) => f.crew === list)]?.fencers[id]?.plight;
+    return ((plight ?? 0) & PLIGHT.BURNING) !== 0;
   }
   /** Name a pair that has come off, if the other of them is aboard. */
   private with(id: string, slot: number, hero: number, at?: Vec3): void { for (const o of this.kit.st.players.values()) if (o.hero === hero) this.kit.pair(id, slot, o.slot, at); }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BLOWS_ON, FRAME, HERO, MEETS, SWELL, WIND, WORK, aheadOf, crestAt, meetsWave, noCrest, onDeck, onFoe, onShip, windOn, windSide, type Crest } from '@dreadmates/shared';
+import { BLOWS_ON, EYE, FRAME, HERO, MEETS, SWELL, WIND, WORK, aheadOf, crestAt, inWind, meetsWave, noCrest, onDeck, onFoe, onShip, windOn, windSide, type Crest } from '@dreadmates/shared';
 import type { Env } from '../scene/env.ts';
 import type { HeroView, View } from './part.ts';
 import { inWorld, workOf } from './place.ts';
@@ -64,9 +64,19 @@ export class GaleView implements HeroView {
 
   draw(v: View): void { this.wind(v); this.wave(v); }
 
+  /** Is one of theirs on our deck, and before us? The server asks the same of where we saw him. */
+  private boarder(v: View): boolean {
+    const me = v.net.self;
+    for (const { seen, men } of v.fight.foes) if (seen) for (let i = 0; i < men.over.length; i++) {
+      if (!men.over[i] || !(men.bits >> i & 1)) continue;
+      const at = men.place(i);
+      if (inWind(at.x - me.x, at.y + 0.9 - me.y - EYE, at.z - me.z, me.yaw, WIND.looks)) return true;
+    }
+    return false;
+  }
   private wind(v: View): void {
     const me = v.net.self, { sent } = this, own = me.hero === HERO.GALE, w = workOf(v, WORK.WIND);
-    const would = windOn(onShip(me.frame), onFoe(me.frame) || me.frame === FRAME.LAND, me.yaw);
+    const would = windOn(onShip(me.frame), onShip(me.frame) ? own && this.boarder(v) : onFoe(me.frame) || me.frame === FRAME.LAND, me.yaw);
     if (own && w && w.slot === v.net.slot && w.n !== BLOWS_ON.GUST) v.hint = `${w.n === BLOWS_ON.SAIL ? 'Fair wind' : 'Wall'} ${Math.max(1, Math.ceil(w.until - v.t))}`;
     else if (own && v.ready) v.hint = DOES[would];
     if (own && v.press && would) { Object.assign(sent, { at: v.clock, n: would, yaw: would === BLOWS_ON.WALL ? windSide(me.yaw) : me.yaw, x: me.x, y: me.y, z: me.z, frame: me.frame }); this.gasp(v, 0); }

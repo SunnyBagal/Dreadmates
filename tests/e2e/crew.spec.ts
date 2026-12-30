@@ -1,5 +1,5 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
-import { face, open, outToSea, self, send, ship } from './helpers.ts';
+import { expect, type Browser, type Page } from '@playwright/test';
+import { face, open, outToSea, self, send, ship, test } from './helpers.ts';
 
 declare const window: any;
 
@@ -21,18 +21,19 @@ test('two friends join by link and sail the ship together', async ({ browser }) 
   await expect(a.locator('#vitals .mate-hp:visible .pct')).toHaveText('60%'); await expect(b.locator('#vitals .me .pct')).toHaveText('60%');
   await expect(a.locator('#vitals .me .pct')).toHaveText('100%');
 
-  // Friend B walks to the capstan and hauls the anchor. Friend A walks to the mast and drops the sail.
-  await send(b, { place: [0, 1.5, 4.2] }); await face(b, 0);
+  // Friend B walks to the lever at the rail and brings the anchor up at one press. Friend A walks to the mast and drops the sail.
+  await send(b, { place: [-0.7, 1.5, 4.6] }); await face(b, -Math.PI / 2);
   await send(a, { place: [0, 1.5, -1.3] }); await face(a, 0);
-  await expect(b.locator('#prompt')).toContainText('Work the anchor');
+  await expect(b.locator('#prompt')).toContainText('Raise the anchor');
   await expect(a.locator('#prompt')).toContainText('Work the sail');
   await b.keyboard.press('f'); await a.keyboard.press('f');
-  await expect.poll(async () => (await self(b)).station).toBe(3);
   await expect.poll(async () => (await self(a)).station).toBe(2);
-  await b.keyboard.down('w'); await a.keyboard.down('w');
-  await expect.poll(async () => (await ship(a)).anchor, { timeout: 9000 }).toBeLessThan(0.1);
+  await expect.poll(async () => (await ship(a)).anchor, { timeout: 2000 }).toBeLessThan(0.1);
+  // Nobody has to stay at it, and the same key would let it go again.
+  expect((await self(b)).station).toBe(0); await expect(b.locator('#prompt')).toContainText('Drop the anchor');
+  await a.keyboard.down('w');
   await expect.poll(async () => (await ship(b)).sail, { timeout: 9000 }).toBeGreaterThan(0.9);
-  await b.keyboard.up('w'); await a.keyboard.up('w');
+  await a.keyboard.up('w');
   await expect.poll(async () => (await ship(b)).speed, { timeout: 15000 }).toBeGreaterThan(3);
 
   // Only one pair of hands at a time.
