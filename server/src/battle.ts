@@ -27,7 +27,7 @@ const BALL = { harm: 100, radius: 0.3 } as const;
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 
 /** A ball in the air, how long it has been there, how many more times it can skip off the sea, whether it has, and the crew slot who fired it, or -1. */
-type Flying = Shot & { age: number; skips: number; hopped: boolean; by: number };
+export type Flying = Shot & { age: number; skips: number; hopped: boolean; by: number };
 const shotOf = ({ id, ship, gun, t, x, y, z, vx, vy, vz }: Flying): Shot => ({ id, ship, gun, t, x, y, z, vx, vy, vz });
 
 /** Shots, holes, flooding and the raiders. The room owns the crew and their ship, and calls in here once a step. */
@@ -47,8 +47,8 @@ export class Battle {
   /** Who wants to know of that, and who wants to know that one of our own guns has gone off, whoever touched it off (-1 for nobody). */
   readonly homes: ((slot: number, f: Foe) => void)[] = [];
   readonly fired: ((slot: number) => void)[] = [];
-  /** Asked about every ball in the air, each step, before anything it might strike. `spent` ends it there. */
-  readonly wards: ((s: Flying, from: Vec3, to: Vec3) => 'spent' | undefined)[] = [];
+  /** Asked about every ball in the air, each step, before anything it might strike. `spent` ends it there. One that is `bent` goes on from there as `turned` has left it. */
+  readonly wards: ((s: Flying, from: Vec3, to: Vec3) => 'spent' | 'bent' | undefined)[] = [];
   /** What the raiders are being fooled by. */
   readonly ruses: Ruses;
   private shots: Flying[] = [];
@@ -247,6 +247,11 @@ export class Battle {
     return true;
   }
 
+  /** Begin a ball's flight again from here, at the speed it has now, so that whatever turns it aside has only to change that. */
+  turned(s: Flying, at: Vec3): void { s.vy -= GUN.gravity * s.age; s.t += s.age; s.age = 0; s.x = at.x; s.y = at.y; s.z = at.z; }
+  /** Wet powder: none of our guns can go off for so long. */
+  drown(seconds: number): void { for (let i = 0; i < this.loaded.length; i++) this.loaded[i] = Math.max(this.loaded[i], seconds); }
+
   /** Off the water and on. From here it is a new shot with the old one's number. */
   private skip(s: Flying, p: Vec3, sea: Sea): void {
     const vy = s.vy - GUN.gravity * s.age;
@@ -267,7 +272,7 @@ export class Battle {
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const s = this.shots[i], from = s.age, to = (s.age += dt), p = ballAt(s, to, this.p);
       let k = '', t = to, at = p, ship = -1;
-      if (this.wards.length) { ballAt(s, from, this.o); for (const ward of this.wards) if (!k && ward(s, this.o, p)) k = 'smoke'; }
+      if (this.wards.length) { ballAt(s, from, this.o); let bent = false; for (const ward of this.wards) if (!k && !bent) { const how = ward(s, this.o, p); if (how === 'spent') k = 'smoke'; bent = how === 'bent'; } if (bent) { this.send('skip', { ...shotOf(s), bent }); continue; } }
       if (!k && s.ship && ours.flood < 1.3) { const h = sweepShip(this.def, pose, s, from, to, this.q); if (h >= 0) { k = 'ship'; ship = 0; t = h; at = this.q; } }
       // A raider in the way of another's guns is hit like anybody.
       if (!k) for (const f of this.foes) if (f.is !== FOE.NONE && s.ship !== f.id + 1) { const h = sweepShip(RAIDER, f.pose, s, from, to, this.q); if (h >= 0) { k = 'ship'; ship = f.id + 1; t = h; at = this.q; break; } }

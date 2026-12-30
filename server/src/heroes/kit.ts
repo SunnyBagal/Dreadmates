@@ -18,6 +18,8 @@ export interface AbleWorld {
   hull(frame: number): Hull | undefined;
   /** Is she there, and not going down? */
   afloat(h: Hull): boolean;
+  /** Who wants to know that somebody's own blade or ball has found something: `id` in that list. */
+  hot: ((slot: number, list: Targets, id: number) => void)[];
   /** Hurt one of the crew. */
   hurt(p: PlayerSchema, by: number): void;
   /** Help up one who is down. */
