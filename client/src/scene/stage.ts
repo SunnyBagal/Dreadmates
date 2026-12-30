@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { HEROES, SHIPS } from '@dreadmates/shared';
+import { HERO, HEROES, SHIPS } from '@dreadmates/shared';
 import { Builder } from './build.ts';
 import { CrewMesh, type CrewView } from './crew.ts';
 import type { Env } from './env.ts';
+import { FIGS, FigsMesh, PERCH } from './figs.ts';
 import { lookOf } from './newcomers.ts';
 import { settle } from './settle.ts';
 import { ShipMesh, type ShipPose } from './shipmesh.ts';
@@ -10,10 +11,10 @@ import { ShipMesh, type ShipPose } from './shipmesh.ts';
 /** The stage stands high above the real sea, whose colour fades whatever lies below it. */
 const HIGH = 60;
 /** Where the heroes stand, from left to right as you see them, as shares of the screen's width. The cards below use the same. */
-export const PLACES = 4;
+export const PLACES = HEROES.length;
 
 /**
- * Where a voyage is chosen: an end of a pier at dusk with the four heroes on it, or the ships laid side by side to one scale.
+ * Where a voyage is chosen: an end of a pier at dusk with all the heroes on it, or the ships laid side by side to one scale.
  * It has the same lights as the sea, in number and kind, so nothing new has to be compiled for it.
  */
 export class Stage {
@@ -28,6 +29,7 @@ export class Stage {
   flag = '';
   private env: Env;
   private crew: CrewMesh[];
+  private figs: FigsMesh;
   private quay = new THREE.Group();
   private fleet = new THREE.Group();
   private ships: { mesh: ShipMesh; turn: THREE.Group }[] = [];
@@ -45,7 +47,10 @@ export class Stage {
     s.castShadow = true; s.shadow.mapSize.set(1024, 1024); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.05; s.shadow.radius = 3;
     const c = s.shadow.camera; c.left = c.bottom = -9; c.right = c.top = 9; c.near = 1; c.far = 40;
     this.scene.add(s, s.target, new THREE.HemisphereLight(0x9fc0e8, 0x4a3426, 1.7), ...this.lamps, this.quay, this.fleet);
-    this.crew = HEROES.map((h, i) => { const m = new CrewMesh(lookOf(h.id), env); m.group.rotation.y = (1.5 - i) * 0.3; this.quay.add(m.group); return m; });
+    this.crew = HEROES.map((h, i) => { const m = new CrewMesh(lookOf(h.id), env); m.group.rotation.y = ((PLACES - 1) / 2 - i) * 0.16; this.quay.add(m.group); return m; });
+    this.figs = new FigsMesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }));
+    this.figs.group.position.copy(PERCH); this.figs.mesh.castShadow = true;
+    this.crew[HEROES.findIndex((h) => h.id === HERO.JUNO)].group.add(this.figs.group);
     this.quay.position.y = this.fleet.position.y = HIGH;
     this.quay.add(pier(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 })));
     this.fleet.visible = false;
@@ -75,12 +80,13 @@ export class Stage {
     if (cam.aspect !== w / h) { cam.aspect = w / h; cam.updateProjectionMatrix(); }
     const tan = Math.tan((cam.fov * Math.PI) / 360), room = 1 - foot;
     if (heroes) {
-      // Far enough back that a hero, hat and all, fills the room above the cards, and four of them the width of the cards.
-      const tall = 2.62 / (room * 0.86), across = 4.9 / (wide * cam.aspect), see = Math.max(tall, across), far = see / 2 / tan;
+      // Far enough back that a hero, hat and all, fills the room above the cards, and all of them the width of the cards.
+      const tall = 2.62 / (room * 0.86), across = (PLACES * 0.98) / (wide * cam.aspect), see = Math.max(tall, across), far = see / 2 / tan;
       cam.position.set(0, HIGH + see * (0.5 - foot) - 0.1, far);
       cam.lookAt(0, cam.position.y, 0);
       const gap = (see * cam.aspect * wide) / PLACES;
       this.crew.forEach((c, i) => this.stand(c, i, (i - (PLACES - 1) / 2) * gap, dt));
+      this.figs.animate(FIGS.RIDE, this.time, 0, 0, false, dt);
       this.sun.position.set(-4, HIGH + 7, 8); this.sun.target.position.set(0, HIGH + 1, 0);
       this.lamps[0].position.set(-see * cam.aspect * 0.3, HIGH + 2.1, -1.1); this.lamps[1].position.set(see * cam.aspect * 0.3, HIGH + 2.4, -1.6);
     } else {

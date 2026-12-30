@@ -2,10 +2,14 @@ import {
   BODIES, CHARGE, EYE, FRAME, HERO, PAIRS, STATION, TAP, WORKS, aimAt, sees, shipToWorld, spend, worldY,
   type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
+import { Gale } from './heroes/gale.ts';
+import { Saffron } from './heroes/saffron.ts';
 import { Ember } from './heroes/ember.ts';
 import type { AbleWorld, Found, HeroPart, Kit } from './heroes/kit.ts';
+import { Juno } from './heroes/juno.ts';
 import { Nix } from './heroes/nix.ts';
 import { Rook } from './heroes/rook.ts';
+import { Silk } from './heroes/silk.ts';
 import { Tully } from './heroes/tully.ts';
 import { WorkSchema, type PlayerSchema } from './schema.ts';
 import { KIND, type Targets } from './targets.ts';
@@ -42,7 +46,7 @@ export class Ables {
       aim: this.aim, near: this.near, pair: this.pair, charge: (s, n) => this.ults.charge(s, n), harm: (s, n) => this.ults.charge(s, n / CHARGE.harm), thump: this.thump, end: (s) => this.ults.end(s),
     };
     this.tully = new Tully(this.kit);
-    this.parts = { [HERO.ROOK]: new Rook(this.kit), [HERO.EMBER]: new Ember(this.kit), [HERO.NIX]: new Nix(this.kit), [HERO.TULLY]: this.tully };
+    this.parts = { [HERO.ROOK]: new Rook(this.kit), [HERO.EMBER]: new Ember(this.kit), [HERO.NIX]: new Nix(this.kit), [HERO.TULLY]: this.tully, [HERO.SILK]: new Silk(this.kit), [HERO.JUNO]: new Juno(this.kit), [HERO.GALE]: new Gale(this.kit), [HERO.SAFFRON]: new Saffron(this.kit) };
   }
 
   private tully: Tully;
