@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ACT, BLOWS, CUTTER, DT, FRAME, GUARD, GUARDS, GUARD_POSTS, GUARD_SHORE, HOARD_AT, HOARD_WORTH, HP, LAIR, LOOT, STATION, Sea, COUNTER_AT, berthOf, chestValue, groundHeight, landFloor, offer, rng, shipPose, stepPlayer,
+  ACT, BLOWS, CUTTER, DT, FRAME, GUARD, GUARDS, GUARD_POSTS, GUARD_SHORE, HOARD_AT, HOARD_WORTH, HP, LAIR, LOOT, STATION, Sea, COUNTER_AT, berthOf, chestValue, groundHeight, landFloor, rng, shipPose, stepPlayer, worth,
   type PlayerInput,
 } from '@dreadmates/shared';
 import { freshShip } from '../../server/src/battle.ts';
@@ -203,7 +203,7 @@ describe('the hoard', () => {
     return { ...w, haul, sea, ship, pose, news, slot, item: w.st.loot[slot] };
   }
   it('is worth several ordinary chests', () => {
-    for (const v of [0, 3]) expect(offer(LOOT.HOARD, v, false).gold).toBe(chestValue(v) * HOARD_WORTH);
+    for (const v of [0, 3]) expect(worth(LOOT.HOARD, v)).toBe(chestValue(v) * HOARD_WORTH);
     expect(HOARD_WORTH).toBeGreaterThanOrEqual(3);
   });
   it('lies within reach of the Bellwarden', () => {

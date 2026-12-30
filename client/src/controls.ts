@@ -17,6 +17,8 @@ export class Controls {
   item: number = ITEM.HANDS;
   /** R has a hole to mend here, so it does not also reload. */
   mending = false;
+  /** The trader's list is open, so the number keys buy. */
+  trading = false;
   /** Where the crosshair points in the world, and the moment on screen, for judging shots. Set each frame. */
   aimYaw = 0; aimPitch = 0; saw = 0;
   private rolled = 0;
@@ -44,7 +46,7 @@ export class Controls {
       if (e.code === 'KeyC') this.taps |= BTN.DIVE;
       if (e.code === 'KeyR' && !this.mending) this.taps |= BTN.LOAD;
       const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
-      if (n >= 0) this.item = n;
+      if (n >= 0 && !this.trading) this.item = n;
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
     addEventListener('mousedown', (e) => {
