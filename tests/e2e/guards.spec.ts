@@ -39,6 +39,8 @@ test('a rifle ball bites a sleeping guardian, and wakes it', async ({ browser })
   await p.keyboard.press('4');
   const rise = groundHeight(g.x, g.z) + 0.9 - groundHeight(x, z) - EYE;
   await p.evaluate(([yaw, pitch]) => { const d = window.__dm; setInterval(() => { d.controls.yaw = yaw; d.controls.pitch = pitch; }, 10); }, [g.yaw + Math.PI, Math.atan2(rise, 9)]);
+  // A shot while the rifle still comes up does not count, so wait until it is in hand and the aim has settled.
+  await expect.poll(async () => { const s: any = await self(p); return s.item === 3 && s.wait === 0; }).toBe(true);
   await p.waitForTimeout(600);
   expect((await acts(p))[1]).toBeLessThan(ACT.WAKING);
   await p.evaluate(() => { window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); window.dispatchEvent(new MouseEvent('mouseup', { button: 0 })); });
