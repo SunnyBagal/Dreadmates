@@ -202,6 +202,8 @@ export class CrewMesh {
     // Lying down, the hat points along the ground: then it is the height of a face that counts.
     return out.set(e[12] + e[4] * tall * 0.6, e[13] + Math.max(e[5] * tall, FACE * (1 - up)), e[14] + e[6] * tall * 0.6);
   }
+  /** Where the right hand is, in the world, as last drawn. */
+  grip(out: THREE.Vector3): THREE.Vector3 { return out.setFromMatrixPosition(this.hand.matrixWorld); }
   soak(on: boolean): void { this.mesh.material = (on ? CrewMesh.wet : CrewMesh.dry)!; }
 
   /** Arms for whatever weapon is in hand, over the top of standing or walking. An arm at -1.57 points straight ahead. */
