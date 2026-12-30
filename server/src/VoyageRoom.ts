@@ -77,6 +77,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.mate = new Mate(this.ship);
     this.state.bo = new MateSchema();
     for (let i = 0; i < MAX_CREW; i++) this.state.hp.push(HP.full);
+    this.state.hull = 1;
     this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at));
     this.haul = new Haul(this.state, this.ship, (type, m) => this.tell(type, m));
     this.powder = new Powder({

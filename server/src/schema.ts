@@ -15,6 +15,8 @@ export const PlayerSchema = schema({
   yaw: t.float32(), pitch: t.float32(),
   /** Weapons. See `Arms` in the shared rules. */
   item: t.uint8(), pistol: t.uint8(), rifle: t.uint8(), wait: t.uint8(), charge: t.uint8(), blows: t.uint8(),
+  /** Who they are: one of HERO, the name over their head, and whether the server plays them. */
+  hero: t.uint8(), name: t.string(), bot: t.boolean(),
 }, 'Player');
 export type PlayerSchema = SchemaType<typeof PlayerSchema>;
 
@@ -70,6 +72,14 @@ export const VoyageState = schema({
   /** Her crew on deck. See `MEN` in the shared rules. */
   men: t.uint8(),
   holes: t.array(HoleSchema),
+  /** How sound her timbers are, 0 to 1. Holes wear it down, a patch alone does not bring it back, planks do. */
+  hull: t.float32(),
+  /** Repair planks in the ship's store. */
+  planks: t.uint8(),
+  /** The captain's crew slot, plus one. 0 for nobody yet. */
+  captain: t.uint8(),
+  /** The crew's flag, as short text. Only the flag's own module reads it. */
+  flag: t.string(),
   /** Health by crew slot. Kept off the player so that being hurt never disturbs prediction. */
   hp: t.array('uint8'),
   /** What each crew slot's hands are busy with: 0 nothing, 1 digging, 2 hauling, 3 eating. */
