@@ -19,7 +19,7 @@ export class Wake {
   private pos = new Float32Array(PUCKS * 4);
   private vel = new Float32Array(PUCKS * 4); // vx, vz, life, growth
   private head = 0;
-  private emit = [0, 0];
+  private emit = [0, 0, 0];
   private rockTimer = 0;
   private attr: THREE.BufferAttribute;
   private origin = new THREE.Vector2(NaN, NaN);
@@ -75,7 +75,7 @@ export class Wake {
     this.vel[i] = vx; this.vel[i + 1] = vz; this.vel[i + 2] = life; this.vel[i + 3] = strength / life;
   }
 
-  /** `who` is 0 for our ship and 1 for the enemy. */
+  /** `who` is 0 for our ship, and 1 and 2 for the raiders. */
   ship(x: number, z: number, heading: number, way: number, dt: number, d = this.def, who = 0): void {
     const speed = Math.max(0, way);
     const sin = Math.sin(heading), cos = Math.cos(heading), k = Math.min(1, speed / 8), f = d.beam / 3.7, bow = d.bow - 4 * f;

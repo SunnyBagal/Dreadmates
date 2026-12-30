@@ -217,7 +217,7 @@ test('at night a raider is on the display only while she could be seen', async (
   await send(p, { holdFire: true, anchor: 1, foe: { far: 500, bearing: 1.5, heading: 0 } });
   // She is there, but this player is not even told where.
   await expect.poll(() => p.evaluate(() => window.__dm.net().room.state.foe)).toBe(1);
-  expect(await p.evaluate(() => window.__dm.net().room.state.enemy?.x)).toBeUndefined();
+  expect(await p.evaluate(() => window.__dm.net().room.state.foes[0].ship?.x)).toBeUndefined();
   await expect(p.locator('#foe-line')).toBeHidden();
   await send(p, { holdFire: true, foe: { far: 30, bearing: 1.5, heading: 0 } });
   await expect(p.locator('#foe-line')).toContainText(/^Raider \d+ m/);

@@ -1,11 +1,13 @@
-import { ACT, BLOWS, BO, BTN, EYE, FRAME, GUARDS, HERO, ITEM, LAIR, ORDER, PISTOL, RAIDERS, REACH, RIFLE, HAND, HANDS, RAIDER, STATION, groundHeight, onFoe, onShip, strokeOf } from '@dreadmates/shared';
+import { ACT, BLOWS, BO, BTN, EYE, FOE_MEN, FRAME, GUARDS, foeOf, HERO, ITEM, LAIR, ORDER, PISTOL, RAIDERS, REACH, RIFLE, HAND, HANDS, RAIDER, STATION, groundHeight, onFoe, onShip, strokeOf } from '@dreadmates/shared';
+import type { Foe } from '../foe.ts';
 import type { Brains } from './brains.ts';
 import { DONE, FAIL, GOING, flat, vec, type Mind } from './mind.ts';
 import { JOB } from './kinds.ts';
 import { go, railBy } from './travel.ts';
 
-/** Raiders on foot are numbered after the guardians. */
+/** Raiders on foot are numbered after the guardians, ship by ship. */
 const MEN = 100;
+const shipOf = (b: Brains, id: number): Foe => b.world.battle.foes[Math.floor((id - MEN) / FOE_MEN)], manOf = (id: number): number => (id - MEN) % FOE_MEN, numberOf = (f: Foe, i: number): number => MEN + f.id * FOE_MEN + i;
 /** Seconds to settle an aim, and how far off it is, in radians. */
 const SETTLE = { rifle: 0.45, pistol: 0.2 } as const, UNSTEADY = 0.03;
 const w = vec(), t = vec(), l = vec();
@@ -13,7 +15,7 @@ const best = { id: -1, score: 0 };
 
 /** Where the thing numbered `id` stands, at about the height of its middle. False if it is dead or gone. */
 function mark(b: Brains, id: number): boolean {
-  if (id >= MEN) { if (!b.foe || !b.world.raiders.stands(id - MEN, b.world.battle.foePose, t)) return false; t.y += RAIDERS.tall * 0.55; return true; }
+  if (id >= MEN) { const f = shipOf(b, id); if (!f.sailing || !f.crew!.stands(manOf(id), t)) return false; t.y += RAIDERS.tall * 0.55; return true; }
   const g = b.world.st.guards[id];
   if (!g || g.act === ACT.DEAD) return false;
   t.x = g.x; t.z = g.z; t.y = groundHeight(g.x, g.z) + 0.9;
@@ -42,7 +44,8 @@ export const combat = {
     }
     if (onFoe(p.frame)) {
       let near = Infinity;
-      b.world.raiders.fencers.men.forEach((o, i) => { if (!(st.men >> i & 1)) return; const far = flat(o.p, p); if (far < near) { near = far; best.id = MEN + i; best.score = 74; } });
+      const f = b.world.battle.foes[foeOf(p.frame)];
+      f.crew!.fencers.men.forEach((o, i) => { if (!(f.men >> i & 1)) return; const far = flat(o.p, p); if (far < near) { near = far; best.id = numberOf(f, i); best.score = 74; } });
       return best.id < 0 ? undefined : best;
     }
     // The wheel is Bo's when he is to lay us alongside: he leaves the muskets to the others.
@@ -50,7 +53,7 @@ export const combat = {
       b.at(p, w);
       let near = RIFLE.range * 0.45;
       // Told to fight, they clear her muskets and leave her captain, the first of them, to whoever goes across.
-      for (let i = told ? 1 : 0; i < 3; i++) if (mark(b, MEN + i)) { const far = Math.hypot(t.x - w.x, t.z - w.z); if (far < near) { near = far; best.id = MEN + i; best.score = 47 + (p.hero === HERO.ROOK ? 3 : 0); } }
+      for (const f of b.world.battle.about()) for (let i = told ? 1 : 0; i < FOE_MEN; i++) if (mark(b, numberOf(f, i))) { const far = Math.hypot(t.x - w.x, t.z - w.z); if (far < near) { near = far; best.id = numberOf(f, i); best.score = 47 + (p.hero === HERO.ROOK ? 3 : 0); } }
     }
     return best.id < 0 ? undefined : best;
   },
@@ -73,8 +76,8 @@ function shoot(b: Brains, m: Mind, item: number, ready: boolean, dt: number): vo
 
 /** Aboard her, steel to steel: close in, cut, and get the blade up when one comes the other way. */
 function fence(b: Brains, m: Mind, dt: number): number {
-  const { p, body } = m, i = m.at - MEN, o = b.world.raiders.fencers.men[i];
-  if (!(b.world.st.men >> i & 1)) return DONE;
+  const { p, body } = m, i = manOf(m.at), f = shipOf(b, m.at), o = f.crew!.fencers.men[i];
+  if (!(f.men >> i & 1) || foeOf(p.frame) !== f.id) return DONE;
   const dx = o.p.x - p.x, dz = o.p.z - p.z, far = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz), k = strokeOf(o.cut, HAND.RAIDER);
   body.input.item = ITEM.SWORD;
   if (far > 2.4) { body.walk(RAIDER, b.ways, o.p.x, o.p.y, o.p.z, 1.6, 1, dt); return GOING; }

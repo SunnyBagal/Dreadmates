@@ -5,9 +5,9 @@ import { idle, Wire } from './wire.ts';
 const open: Wire[] = [];
 const sail = (options: object): Wire => { const w = new Wire(options); open.push(w); w.join('a'); w.cheat('a', { at: [0, 0, 0], holdFire: true }); return w; };
 afterEach(() => { for (const w of open.splice(0)) { w.room.clock.stop(); w.room.setFixedTimestep(() => {}, 1); } });
-const foeFar = (w: Wire): number => Math.hypot(w.room.battle.foe.x - w.room.sim.x, w.room.battle.foe.z - w.room.sim.z);
+const foeFar = (w: Wire): number => Math.hypot(w.room.battle.foes[0].x - w.room.sim.x, w.room.battle.foes[0].z - w.room.sim.z);
 /** Put her somewhere and keep her there. */
-const holdFoe = (w: Wire, far: number): void => { Object.assign(w.room.battle.foe, { x: w.room.sim.x, z: w.room.sim.z + far, speed: 0, sail: 0, pace: 0 }); };
+const holdFoe = (w: Wire, far: number): void => { Object.assign(w.room.battle.foes[0], { x: w.room.sim.x, z: w.room.sim.z + far, speed: 0, sail: 0, pace: 0 }); };
 
 describe('what each player is sent', () => {
   it('says nothing of a raider the dark hides, and shows her well before she could be seen', () => {
@@ -22,7 +22,7 @@ describe('what each player is sent', () => {
       if (seen && !shown) shown = far;
     }
     w.room.broadcastPatch();
-    const seen = w.ears.get('a')!.foe, true_ = w.room.state.enemy;
+    const seen = w.ears.get('a')!.foe, true_ = w.room.state.foes[0].ship;
     for (const k of ['x', 'z', 'heading', 'speed', 'flood', 'sail', 'wheel']) expect(seen[k], k).toBeCloseTo(true_[k], 5);
   });
 
@@ -35,8 +35,8 @@ describe('what each player is sent', () => {
     at(300); expect(was).toBe(false);
     for (let far = 260; far > 130; far -= 5) at(far, 20);
     expect(was).toBe(true); expect(changes).toBe(3);
-    w.room.battle.foe.flood = 0.4; at(120);
-    expect(ear.foe.flood).toBeCloseTo(w.room.state.enemy.flood, 2);
+    w.room.battle.foes[0].flood = 0.4; at(120);
+    expect(ear.foe.flood).toBeCloseTo(w.room.state.foes[0].ship.flood, 2);
   });
 
   it('shows her to everyone for a while when her guns flash in the dark', () => {
@@ -99,7 +99,7 @@ describe('what each player is sent', () => {
   it('tells everyone where the raider is for as long as one of the crew stands on her deck', () => {
     const w = sail({ hour: 0 }); w.join('b'); w.comeBack('b');
     w.cheat('a', { foe: { far: 600 } }); holdFoe(w, 600); w.run(0.1);
-    expect(w.ears.get('b')!.foe).toBeUndefined(); expect(w.ears.get('b')!.state.fencers).toBeUndefined();
+    expect(w.ears.get('b')!.foe).toBeUndefined(); expect(w.ears.get('b')!.state.foes[0].fencers).toBeUndefined();
     const p = w.player('a'); p.frame = FRAME.FOE; p.x = p.z = 0; p.y = 1.5; w.room.veil.look(w.room.clients, 0);
     w.room.broadcastPatch();
     expect(w.ears.get('b')!.foe).toBeDefined();

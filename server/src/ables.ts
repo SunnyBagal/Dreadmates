@@ -1,5 +1,5 @@
 import {
-  COOL, EYE, FRAME, HERO, HOOK, LOAD, SLAP, STATION, STREAM, aimAt, aimHook, aimPatch, hookFlight, noCatch, onShip, ride, shipToWorld, worldToShip, worldY,
+  COOL, EYE, FRAME, HERO, HOOK, LOAD, SLAP, STATION, STREAM, aimAt, aimHook, aimPatch, hookFlight, noCatch, onFoe, onShip, ride, shipToWorld, worldToShip, worldY,
   type Catch, type PlayerInput, type Pose, type Sea, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import type { Battle, Sim } from './battle.ts';
@@ -38,7 +38,7 @@ export class Ables {
     this.world = world;
     const { st, def, pose, sea } = world;
     for (let i = 0; i < STREAM.links; i++) { const f = new FlowSchema(); f.on = f.x = f.y = f.z = f.dx = f.dy = f.dz = 0; st.flows.push(f); }
-    this.seen = { def, pose, trim: 0, afloat: true, loot: st.loot, swimmers: { [Symbol.iterator]: () => st.players.values() as IterableIterator<PlayerSchema> }, level: (x, z) => sea.height(x, z) };
+    this.seen = { def, pose, foes: [], trim: 0, afloat: true, loot: st.loot, swimmers: { [Symbol.iterator]: () => st.players.values() as IterableIterator<PlayerSchema> }, level: (x, z) => sea.height(x, z) };
   }
 
   /** Someone pressed the key, and it was ready. The shared step has already done its part. */
@@ -48,11 +48,11 @@ export class Ables {
   }
 
   private grapple(p: PlayerSchema, i: PlayerInput): void {
-    const { st, sim } = this.world, { eye, dir, seen, caught } = this, hers = this.world.hull(FRAME.FOE)!;
+    const { st, sim } = this.world, { eye, dir, seen, caught } = this;
     this.where(p, eye);
     eye.y += EYE;
     aimAt(i.aimYaw ?? 0, i.aimPitch ?? 0, dir);
-    seen.trim = sim.trim; seen.afloat = sim.flood < 1; seen.foe = this.world.afloat(hers) ? hers.pose : undefined; seen.foeTrim = hers.sim.trim;
+    seen.trim = sim.trim; seen.afloat = sim.flood < 1; this.world.battle.foes.forEach((f, i) => { const o = (seen.foes[i] ??= { trim: 0 }); o.pose = f.boardable ? f.pose : undefined; o.trim = f.trim; });
     const got = aimHook(seen, p, eye, dir, caught), flight = hookFlight(caught.far);
     this.world.tell('hook', got
       ? { t: st.t, slot: p.slot, n: flight, frame: caught.frame, x: caught.x, y: caught.y - (caught.hook === HOOK.HAUL ? 0.3 : 0), z: caught.z, item: caught.item, mate: caught.mate, hook: caught.hook }
@@ -85,7 +85,7 @@ export class Ables {
 
   private patch(p: PlayerSchema, i: PlayerInput): void {
     const { st, pose, sea } = this.world, w = this.w;
-    if (p.frame === FRAME.LAND || p.frame === FRAME.FOE) return;
+    if (p.frame === FRAME.LAND || onFoe(p.frame)) return;
     if (onShip(p.frame)) { w.x = p.x; w.y = p.y; w.z = p.z; } else worldToShip(pose, p.x, worldY(p.y, sea.height(p.x, p.z)), p.z, w);
     const hole = aimPatch(st.holes, w, onShip(p.frame) ? i.yaw : i.yaw - pose.heading, (h) => this.patches.some((a) => a.hole === h));
     if (hole < 0) return;

@@ -1,10 +1,10 @@
 import { ACT, LAIR, TUNE, TUNES, darkness, hourAt, inHaven, isShanty, lastsOf, partOf, sightAt, clamp } from '@dreadmates/shared';
-import { FOE } from './battle.ts';
+import { FOE } from './foe.ts';
 
 /** What the conductor looks at. The room's own state fits. */
 export interface Stage {
-  t: number; storm: number; foe: number;
-  ship: { x: number; z: number; speed: number; flood: number; anchor: number }; enemy: { x: number; z: number; flood: number };
+  t: number; storm: number;
+  ship: { x: number; z: number; speed: number; flood: number; anchor: number }; /** The raiders. */ foes: ArrayLike<{ is: number; ship: { x: number; z: number; flood: number } }>;
   hull: number; hp: ArrayLike<number>; guards: ArrayLike<{ act: number }>;
   tune: number; tuneAt: number; danger: number;
 }
@@ -25,7 +25,7 @@ const NOTICE = 0.5;
 export class Conductor {
   private wait = 0;
   private quiet = HUSH.first;
-  private unseen = 0; private still = 0; private sungAt = -1e9; private turn = 0; private watch = 0; private anchorWas = 1; private fighting = false; private lost = false; private foeWas = 0;
+  private unseen = 0; private still = 0; private sungAt = -1e9; private turn = 0; private watch = 0; private anchorWas = 1; private fighting = false; private lost = false; private sailed = false;
   /** Was it a raider we fought, and not the guardians? Then there is something to sing about. */
   private foeHere = false;
   /** What to play once the hush is over, if it matters. */
@@ -60,15 +60,23 @@ export class Conductor {
     // A test, or a new voyage, has moved the clock.
     if (Math.abs(t - this.seen) > 30 && this.seen) { this.set(s, TUNE.NONE, t); this.quiet = 2; this.sungAt = -1e9; }
     this.seen = t;
-    const far = Math.hypot(s.enemy.x - ship.x, s.enemy.z - ship.z), dark = darkness(hourAt(t)), sighted = s.foe === FOE.SAILING && far < Math.min(FAR + 60, sightAt(dark, s.storm)) && !inHaven(ship.x, ship.z);
+    // The nearest raider who is still fighting, if any is.
+    let far = 1e9, sailing = false, done = false;
+    this.leak = 0;
+    for (let i = 0; i < s.foes.length; i++) {
+      const f = s.foes[i], off = Math.hypot(f.ship.x - ship.x, f.ship.z - ship.z);
+      if (f.is === FOE.SINKING || f.is === FOE.TAKEN) done = true;
+      if (f.is === FOE.SAILING) { sailing = true; if (off < far) { far = off; this.leak = f.ship.flood; } }
+    }
+    const dark = darkness(hourAt(t)), sighted = sailing && far < Math.min(FAR + 60, sightAt(dark, s.storm)) && !inHaven(ship.x, ship.z);
     let woken = 0;
     for (let i = 0; i < s.guards.length; i++) { const a = s.guards[i].act; if (a === ACT.HUNTING || a >= ACT.SNAP) woken++; }
     this.unseen = sighted && far < FAR + 30 ? 0 : this.unseen + dt;
-    this.danger(s, sighted || s.foe === FOE.SAILING ? far : 1e9, woken, dt);
+    this.danger(s, far, woken, dt);
     const weighed = this.anchorWas > 0.85 && ship.anchor <= 0.85;
     if (ship.anchor > 0.95 || ship.anchor < 0.5 || weighed) this.anchorWas = ship.anchor;
-    const struck = this.foeWas === FOE.SAILING && (s.foe === FOE.SINKING || s.foe === FOE.TAKEN);
-    this.foeWas = s.foe;
+    const struck = this.sailed && !sailing && done;
+    this.sailed = sailing;
 
     // Our own ship is lost. Nobody sings.
     if (ship.flood >= 1) { if (!this.lost) { this.lost = true; this.fighting = false; this.next = TUNE.HOME; this.end(s, TUNES[s.tune].beat, HUSH.lost); } return; }
@@ -91,7 +99,7 @@ export class Conductor {
     }
     if (this.fighting) {
       if (s.tune !== TUNE.BATTLE) { if ((this.quiet -= dt) <= 0) this.begin(s, TUNE.BATTLE); return; }
-      if (woken === 0 && (s.foe !== FOE.SAILING || this.unseen > GONE)) { this.fighting = false; this.next = this.foeHere ? TUNE.BLOW : 0; this.end(s, bar, HUSH.away); }
+      if (woken === 0 && (!sailing || this.unseen > GONE)) { this.fighting = false; this.next = this.foeHere ? TUNE.BLOW : 0; this.end(s, bar, HUSH.away); }
       return;
     }
     if (playing && t >= s.tuneAt + lastsOf(s.tune) - NOTICE - 0.25) {
@@ -133,7 +141,7 @@ export class Conductor {
       if (woken) d = Math.max(d, 0.45 + 0.13 * woken);
       let worst = 100;
       for (let i = 0; i < s.hp.length; i++) if (s.hp[i] > 0) worst = Math.min(worst, s.hp[i]);
-      if (d > 0.3) d += Math.min(0.5, s.ship.flood * 0.6) + clamp(1 - s.hull, 0, 1) * 0.2 + (1 - worst / 100) * 0.15 + clamp(s.enemy.flood - 0.5, 0, 0.5) * 0.3 * (s.foe ? 1 : 0);
+      if (d > 0.3) d += Math.min(0.5, s.ship.flood * 0.6) + clamp(1 - s.hull, 0, 1) * 0.2 + (1 - worst / 100) * 0.15 + clamp(this.leak - 0.5, 0, 0.5) * 0.3;
     }
     this.fierce += clamp(clamp(d, 0, 1) - this.fierce, -0.06 * dt, 0.22 * dt);
     if (!this.fighting) this.fierce = 0;
@@ -141,4 +149,6 @@ export class Conductor {
     if (Math.abs(to - s.danger) >= 10 && (this.fierce === 0 || Math.abs(this.fierce * 200 - s.danger) > 7)) s.danger = to;
   }
   private fierce = 0;
+  /** The water in the nearest raider. */
+  private leak = 0;
 }

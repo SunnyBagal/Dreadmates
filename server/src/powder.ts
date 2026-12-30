@@ -1,5 +1,5 @@
 import {
-  FIRES, FRAME, KEG, LOOT, LOOT_SLOTS, STATION, hullHalfWidth, shipToWorld, worldToShip, worldY,
+  FIRES, FOES, FRAME, foeOf, onFoe, KEG, LOOT, LOOT_SLOTS, STATION, hullHalfWidth, shipToWorld, worldToShip, worldY,
   type Loot, type Pose, type Sea, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import type { PlayerSchema, VoyageState } from './schema.ts';
@@ -8,10 +8,10 @@ import type { Targets } from './targets.ts';
 /** What a blast can reach, which is the room's to know. */
 export interface Surroundings {
   st: VoyageState; def: ShipDef; pose: Pose; sea: Sea;
-  /** The raider, if she is still worth holing. */
-  foe(): { def: ShipDef; pose: Pose } | undefined;
+  /** The raider of this number, if she is still worth holing. */
+  foe(id: number): { def: ShipDef; pose: Pose } | undefined;
   holeOurs(x: number, z: number): void;
-  holeFoe(): void;
+  holeFoe(id: number): void;
   hurt(p: PlayerSchema, by: number): void;
   /** Everything else that can be hurt. The kegs themselves may be in it. */
   targets: readonly Targets[];
@@ -41,10 +41,10 @@ export class Powder implements Targets {
     return out;
   }
   /** The way the deck under them points, or 0. */
-  private heading(p: PlayerSchema): number { return p.frame === FRAME.SHIP ? this.room.pose.heading : p.frame === FRAME.FOE ? this.room.foe()?.pose.heading ?? 0 : 0; }
+  private heading(p: PlayerSchema): number { return p.frame === FRAME.SHIP ? this.room.pose.heading : onFoe(p.frame) ? this.room.foe(foeOf(p.frame))?.pose.heading ?? 0 : 0; }
   /** Someone's feet, in the world. */
   private stand(p: PlayerSchema, out: Vec3): Vec3 {
-    const deck = p.frame === FRAME.SHIP ? this.room.pose : p.frame === FRAME.FOE ? this.room.foe()?.pose : undefined;
+    const deck = p.frame === FRAME.SHIP ? this.room.pose : onFoe(p.frame) ? this.room.foe(foeOf(p.frame))?.pose : undefined;
     if (deck) return shipToWorld(deck, p.x, p.y, p.z, out);
     out.x = p.x; out.z = p.z; out.y = p.frame === FRAME.WATER ? worldY(p.y, this.room.sea.height(p.x, p.z)) : p.y;
     return out;
@@ -116,8 +116,7 @@ export class Powder implements Targets {
       return Math.hypot(Math.max(0, Math.abs(l.x) - hullHalfWidth(d, z)), l.z - z) < KEG.breach;
     };
     if (beside(def, pose)) { const { x, z } = l, side = x < 0 ? -1 : 1; for (let i = 0; i < KEG.holes; i++) this.room.holeOurs(side, z + (i - 1) * 1.3); }
-    const foe = this.room.foe();
-    if (foe && beside(foe.def, foe.pose)) this.room.holeFoe();
+    for (let i = 0; i < FOES; i++) { const foe = this.room.foe(i); if (foe && beside(foe.def, foe.pose)) this.room.holeFoe(i); }
     for (const t of this.room.targets) {
       if (t === this) continue;
       Object.assign(this.low, at); Object.assign(this.high, at); this.low.y -= 0.5; this.high.y += 0.5;

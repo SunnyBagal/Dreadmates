@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ISLANDS, PIER, groundHeight, smoothstep, type Island } from '@dreadmates/shared';
+import { FOES, ISLANDS, PIER, groundHeight, smoothstep, type Island } from '@dreadmates/shared';
 import { SEA_LAMPS, type Env } from './env.ts';
 import { shopLamps } from './shop.ts';
 
@@ -35,10 +35,10 @@ const v = new THREE.Vector3();
  */
 export class Lamps {
   readonly group = new THREE.Group();
-  /** Colour of the raiders' own painted lamplight. They sail dark until they are close. */
-  readonly foeLight = { value: new THREE.Color(0) };
-  /** 0 to 1: how far the raiders have opened their lanterns. */
-  foeLit = 0;
+  /** Colour of each raider's own painted lamplight. They sail dark until they are close. */
+  readonly foeLights = Array.from({ length: FOES }, () => ({ value: new THREE.Color(0) }));
+  /** 0 to 1: how far each has opened her lanterns. */
+  readonly foeLit = this.foeLights.map(() => 0);
   private real = [new THREE.PointLight(0xffa04a, 0, 13, 1.7), new THREE.PointLight(0xffa04a, 0, 13, 1.7)];
   private shore: Lamp[] = ISLANDS.flatMap(shoreLamps);
   private at = new Float32Array(MOST * 4);
@@ -91,19 +91,20 @@ export class Lamps {
     this.at.set([x, y, z, size], this.n++ * 4);
   }
 
-  /** `ours` and `foe` are the ships' lanterns and where each ship is. `feet` is where you stand; `away` how far that is from your ship. */
-  update(ours: readonly V3[], ship: THREE.Matrix4, afloat: boolean, theirs: readonly V3[], foe: THREE.Matrix4 | undefined, feet: THREE.Vector3, away: number, eye: THREE.Vector3, dt: number): void {
+  /** `ours` and `theirs` are the ships' lanterns, `ship` and `foes` where each ship is: a raider we do not see is left out. `feet` is where you stand; `away` how far that is from your ship. */
+  update(ours: readonly V3[], ship: THREE.Matrix4, afloat: boolean, theirs: readonly V3[], foes: readonly (THREE.Matrix4 | undefined)[], feet: THREE.Vector3, away: number, eye: THREE.Vector3, dt: number): void {
     const u = this.env.u, dark = this.env.dark, on = smoothstep(0.2, 0.75, dark);
     this.n = 0;
     this.glow.visible = on > 0;
-    let lit = 0;
-    if (foe) { const e = foe.elements; lit = 1 - smoothstep(80, 122, Math.hypot(e[12] - eye.x, e[14] - eye.z)); }
-    this.foeLit += (lit - this.foeLit) * (1 - Math.exp(-dt * 2));
-    this.foeLight.value.copy(u.uLamplight.value).multiplyScalar(this.foeLit);
+    for (let i = 0; i < FOES; i++) {
+      const e = foes[i]?.elements, lit = e ? 1 - smoothstep(80, 122, Math.hypot(e[12] - eye.x, e[14] - eye.z)) : 0;
+      this.foeLit[i] += (lit - this.foeLit[i]) * (1 - Math.exp(-dt * 2));
+      this.foeLights[i].value.copy(u.uLamplight.value).multiplyScalar(this.foeLit[i]);
+    }
     if (!on) { this.real[0].intensity = this.real[1].intensity = 0; this.lentBright = 0; return; }
 
     if (afloat) for (const l of ours) { v.set(l[0], l[1], l[2]).applyMatrix4(ship); this.add(v.x, v.y, v.z, 1); }
-    if (foe && this.foeLit > 0.02) for (const l of theirs) { v.set(l[0], l[1], l[2]).applyMatrix4(foe); this.add(v.x, v.y, v.z, this.foeLit); }
+    for (let i = 0; i < FOES; i++) { const foe = foes[i]; if (foe && this.foeLit[i] > 0.02) for (const l of theirs) { v.set(l[0], l[1], l[2]).applyMatrix4(foe); this.add(v.x, v.y, v.z, this.foeLit[i]); } }
     for (const l of this.shore) if (Math.hypot(l.x - eye.x, l.z - eye.z) < 760) this.add(l.x, l.y, l.z, l.hung ? l.size * 1.5 : l.size);
     this.geometry.instanceCount = this.n;
     this.attr.needsUpdate = true;

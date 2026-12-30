@@ -8,22 +8,22 @@ type Spot = { x: number; z: number };
 /** How near the surface somebody floats rather than dives. */
 const FLOATING = -2.6;
 /** Metres to spare at a point, counting every rock, shore and raider. Below zero is too close to one. */
-export function room(x: number, z: number, foe?: Spot): number {
+export function room(x: number, z: number, foes: readonly Spot[] = []): number {
   let n = WORLD_RADIUS - CLEAR.edge - Math.hypot(x, z);
   for (const r of ROCKS) n = Math.min(n, Math.hypot(r.x - x, r.z - z) - r.r - CLEAR.rock);
   for (const i of ISLANDS) n = Math.min(n, Math.hypot(i.x - x, i.z - z) - i.r * 1.2 - HAVEN - (i.id === LAIR.id ? CLEAR.lair : CLEAR.isle));
-  if (foe) n = Math.min(n, Math.hypot(foe.x - x, foe.z - z) - CLEAR.foe);
+  for (const foe of foes) n = Math.min(n, Math.hypot(foe.x - x, foe.z - z) - CLEAR.foe);
   return n;
 }
 /** Where the next ship lies: open water some way off from where the last one went down, and no further than need be from anyone waiting. */
-export function nextBerth(from: Spot, waiting: readonly Spot[], foe: Spot | undefined, random: () => number): { x: number; z: number; heading: number } {
+export function nextBerth(from: Spot, waiting: readonly Spot[], foes: readonly Spot[], random: () => number): { x: number; z: number; heading: number } {
   const far = waiting.length ? LOST.waiting : LOST.far, turn = random() * 6.283;
   let best = -Infinity, x = from.x, z = from.z;
   // Round the compass at a few distances. The first with room for her will do; failing that, whichever has the most.
   for (let i = 0; i < 48; i++) {
     const out = i < 32 ? LOST.near + 8 + random() * (far - LOST.near - 16) : LOST.near + 8 + random() * (LOST.far - LOST.near - 16);
     const g = turn + i * 2.4, tx = from.x + Math.sin(g) * out, tz = from.z + Math.cos(g) * out;
-    let n = room(tx, tz, foe);
+    let n = room(tx, tz, foes);
     for (const p of waiting) n = Math.min(n, Math.hypot(p.x - tx, p.z - tz) - CLEAR.swimmer);
     if (n > best) { best = n; x = tx; z = tz; }
     if (n >= 0) break;

@@ -3,7 +3,6 @@ import type { Battle, Sim } from '../battle.ts';
 import type { Haul } from '../haul.ts';
 import type { Helmsman } from '../pilot.ts';
 import type { PlayerSchema, VoyageState } from '../schema.ts';
-import type { Raiders } from '../raiders.ts';
 import type { Targets } from '../targets.ts';
 import { Body } from './body.ts';
 import type { Brains } from './brains.ts';
@@ -13,9 +12,6 @@ import type { Net } from './way.ts';
 export interface World {
   st: VoyageState; def: ShipDef; sim: Sim; pose: Pose; sea: Sea;
   battle: Battle; haul: Haul; helm: Helmsman; targets: readonly Targets[];
-  /** The foe's deck and hull. */
-  foeDef: ShipDef;
-  raiders: Raiders;
   tell(type: string, m: unknown): void;
   /** Hold a line to a swimmer this step: they are drawn to the ship, and up her side. */
   line(p: PlayerSchema): void;
