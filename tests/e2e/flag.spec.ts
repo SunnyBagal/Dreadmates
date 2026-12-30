@@ -67,7 +67,7 @@ test('Esc closes the flag maker and nothing behind it', async ({ browser }) => {
 });
 
 test('a flag can be made before going aboard, and moves to the masthead of another ship', async ({ browser }) => {
-  const faults: string[] = [], a = await open(browser, 'seed=5&port=2568', faults);
+  const faults: string[] = [], a = await open(browser, 'seed=5&port=2568&ship=2', faults);
   await a.evaluate(() => window.__dm.choose());
   await a.getByRole('button', { name: 'Flag', exact: true }).click();
   await a.getByRole('radio', { name: 'Badge: Crab' }).check({ force: true });
@@ -76,9 +76,9 @@ test('a flag can be made before going aboard, and moves to the masthead of anoth
   await expect(a.getByRole('button', { name: 'Ships', exact: true })).toHaveAttribute('aria-current', 'true');
   await expect.poll(async () => readFlag(await flying(a))?.badge).toBe(10);
   const text = await flying(a), old = await a.evaluate(() => { const d = window.__dm; d.oldShip = d.ship(); return d.def().level; });
-  expect(old).toBe(1);
-  await a.evaluate(() => window.__dm.net().pickShip(2));
-  await expect.poll(() => a.evaluate(() => window.__dm.def().level)).toBe(2);
+  expect(old).toBe(2);
+  await a.evaluate(() => window.__dm.net().pickShip(1));
+  await expect.poll(() => a.evaluate(() => window.__dm.def().level)).toBe(1);
   await expect.poll(() => a.evaluate(() => window.__dm.ship() !== window.__dm.oldShip)).toBe(true);
   await expect.poll(() => flying(a)).toBe(text);
   expect(faults).toEqual([]);

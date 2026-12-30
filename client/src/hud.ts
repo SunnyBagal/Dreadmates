@@ -1,7 +1,7 @@
-import { BREATH, isUnder, WRECKS, BAIL, throwsLeft, canPlank, leakage, FOOD, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, TRADER_AT, atTrader, carry, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, offer, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
+import { BREATH, isUnder, WRECKS, BAIL, throwsLeft, canPlank, leakage, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, TRADER_AT, atTrader, carry, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, worth, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import { goods } from './goods.ts';
-import { glimpse, islandLabel, nextGoal, type Goal } from './goal.ts';
+import { glimpse, islandLabel, nearestAfloat, nextGoal, type Goal } from './goal.ts';
 import { Bar, bar } from './look.ts';
 import type { Net } from './net.ts';
 import { C, S } from './timeline.ts';
@@ -35,14 +35,22 @@ export const pointName = (angle: number): string => POINTS[((Math.round((-angle 
 /** The card turns under a fixed pointer, so the letter in its ring is the way you are looking. The pale arrow on the rim is where the wind blows. */
 class Dial {
   private seen = new Map<string, string>();
-  /** Something to steer by: a diamond on the rim, red for the enemy, gold for where we are bound, green for a monster. `at` is its direction. Pass undefined to hide it. */
-  mark(id: 'foe' | 'goal' | 'beast', view: number, at: number | undefined, text: string): void {
-    if (at !== undefined) this.set(id, (((view - at) * 180) / Math.PI).toFixed(0), true);
+  /** Something to steer by: a diamond on the rim, red for the enemy, gold for where we are bound, green for a monster, cream for cargo afloat. `at` is its direction. Pass undefined to hide it. */
+  mark(id: 'foe' | 'goal' | 'beast' | 'cargo', view: number, at: number | undefined, text: string): void {
+    this.point(id, view, text ? at : undefined);
     const line = `${id}-line`;
     if (this.seen.get(line) === text) return;
     this.seen.set(line, text);
     $(line).textContent = text;
-    $(id).style.display = $(line).style.display = text ? '' : 'none';
+    $(line).style.display = text ? '' : 'none';
+  }
+  /** Only the diamond, with no line of its own. */
+  point(id: string, view: number, at: number | undefined): void {
+    if (at !== undefined) this.set(id, (((view - at) * 180) / Math.PI).toFixed(0), true);
+    const key = `${id}-on`, on = at === undefined ? '' : 'on';
+    if (this.seen.get(key) === on) return;
+    this.seen.set(key, on);
+    $(id).style.display = on ? '' : 'none';
   }
   /** Let a mark and its line show only as plainly as this, from 0 to 1. */
   fade(id: string, to: number): void {
@@ -124,7 +132,7 @@ export class Hud {
     let held = mine === STATION.HELM ? 'you have the wheel' : '';
     for (let i = 0; i < BODIES; i++) { const at = S.crew + i * C.size; if (i !== net.slot && now[at + C.on] && now[at + C.station] === STATION.HELM && !net.isBot(i)) held = 'a mate has the wheel'; }
     if (net.mate === HELM.GUNNING) held = 'at the guns';
-    const text = held || (net.mate !== HELM.SAILING ? HELM_SAYS[net.mate] : net.voyage.bound ? `bound for ${islandLabel(net.voyage.bound - 1, net.voyage.lair)}` : `sailing ${pointName(now[S.heading])}`);
+    const text = held || (net.mate !== HELM.SAILING && !(net.voyage.bound && (net.mate === HELM.WAITING || net.mate === HELM.CASTING)) ? HELM_SAYS[net.mate] : net.voyage.bound ? `bound for ${islandLabel(net.voyage.bound - 1, net.voyage.lair)}` : `sailing ${pointName(now[S.heading])}`);
     if (text !== this.bo) { this.bo = text; $('bo').textContent = text; }
   }
   private bo = '';
@@ -148,6 +156,8 @@ export class Hud {
     bar.hidden = full === 0 || full === 40;
     (bar.firstElementChild as HTMLElement).style.transform = `scaleX(${full / 40})`;
   }
+  /** The trader's list is open. */
+  trading = false;
   private stowed = 0;
   /** Barrels aboard the ship. */
   barrels(n: number): void {
@@ -164,6 +174,7 @@ export class Hud {
   private leap(e: HTMLElement): void { e.classList.remove('up'); void e.offsetWidth; e.classList.add('up'); }
   private quiet(): void { this.one.hide(); this.two.hide(); }
 
+  private afloat = new Int8Array(3);
   private goal: Goal = { title: '', text: '', x: 0, z: 0, place: '' };
   private purse = [-1, -1, -1];
   private task = ''; private telling = 0;
@@ -203,6 +214,7 @@ export class Hud {
     if (!h.act && net.self.load === LOAD.BUCKET && now[S.flood] > 0.02) { this.say('', `Fill the bucket below, in the hold      ${throws(now[S.flood])} to go`); return true; }
     if (net.self.load === LOAD.BUCKET_FULL && h.act !== 'throw') { this.say('', net.self.y > net.ship.deck - 0.6 ? 'Face the side of the ship to throw it over' : 'Take it up on deck and throw it over the side'); return true; }
     const v = net.voyage, a = v.loot[h.item], load = net.self.load, thing = goods(load).the, sinks = load === LOOT.CHEST || load === LOOT.COFFER || load === LOOT.HOARD;
+    const list = this.trading ? 'Close his list' : 'See what he sells';
     switch (h.act) {
       case 'bucket': this.say('F', now[S.flood] > 0.02 && now[S.flood] < 1 ? `Take a bucket      ${throws(now[S.flood])} to empty her` : 'Take a bucket'); return true;
       case 'fill': this.say('F', `Fill the bucket      ${throws(now[S.flood])} to go`); return true;
@@ -213,14 +225,11 @@ export class Hud {
       case 'ashore': this.say('F', load ? `Carry ${thing} ashore` : 'Step ashore'); return true;
       case 'stow': this.say('F', `Stow the planks below      ${v.planks} of ${PLANKS.most} in the store`); return true;
       case 'drop': this.say('F', net.self.frame === FRAME.WATER ? `Let go of ${thing}${sinks ? '. It will sink' : ''}` : `Put ${thing} down`); return true;
-      case 'sell': {
-        const gold = offer(load, v.voyage, false), food = offer(load, v.voyage, true);
-        this.say('F', `Sell for ${gold.gold} gold`, 'E', v.food >= FOOD.most ? 'The larder is full' : `Swap for ${food.gold ? `${food.gold} gold and ` : ''}${food.food} fruit`);
-        return true;
-      }
+      case 'trade': if (this.trading) this.say('1', `to ${v.brig ? 3 : 4}  Buy`, 'E', 'Close'); else this.say('F', 'See what he sells'); return true;
+      case 'sell': this.say('F', `Sell for ${worth(load, v.voyage)} gold`, 'E', list); return true;
       case 'sellall': {
         const b = haulage(v.loot, ours, v.voyage, this.bill);
-        this.say('F', `Sell ${b.n === 1 ? 'one more thing' : `the other ${b.n} things`} from the ship for ${b.gold} gold`);
+        this.say('F', `Sell ${b.n === 1 ? 'one more thing' : `the other ${b.n} things`} from the ship for ${b.gold} gold`, 'E', list);
         return true;
       }
       case 'lift': this.say('F', goods(a.kind).lift); return true;
@@ -251,6 +260,13 @@ export class Hud {
       const hurt = now[S.fflood];
       this.dial.fade('foe', plain);
       this.dial.mark('foe', view, Math.atan2(dx, dz), hurt >= 1 ? 'Raider sinking' : `Raider ${Math.round(Math.hypot(dx, dz) / 5) * 5} m${hurt > 0.02 ? `, ${Math.round(hurt * 100)}% flooded` : ''}`);
+    }
+    // What is afloat to be hooked: the nearest in words, and the two after it as smaller diamonds.
+    const near3 = nearestAfloat(v.loot, me, this.afloat);
+    for (let k = 0; k < 3; k++) {
+      const a = p.frame === FRAME.LAND ? undefined : v.loot[near3[k]], at = a && Math.atan2(a.x - me.x, a.z - me.z);
+      if (k === 0) this.dial.mark('cargo', view, at, a ? `Floating ${goods(a.kind).afloat} ${Math.round(Math.hypot(a.x - me.x, a.z - me.z))} m` : '');
+      else this.dial.point(k === 1 ? 'cargo-2' : 'cargo-3', view, at);
     }
     const beast = this.beast;
     this.dial.mark('beast', view, beast.text ? Math.atan2(beast.x - eye.x, beast.z - eye.z) : undefined, beast.text);
@@ -290,7 +306,7 @@ export class Hud {
     if (p.frame === FRAME.LAND) {
       this.quiet();
       if (this.offer(net, handy, ours)) return;
-      if (atTrader(me.x, me.z) || Math.hypot(me.x - TRADER_AT.x, me.z - TRADER_AT.z) < 5) return this.say('', '“Bring me a chest, or anything you fish out of the sea. Moor at my pier and my lads will fetch the rest.”');
+      if (atTrader(me.x, me.z) || Math.hypot(me.x - TRADER_AT.x, me.z - TRADER_AT.z) < 5) return this.say('', '“Bring me a chest, or anything you fish out of the sea. I sell fruit, planks and powder.”');
       const isle = islandAt(me.x, me.z);
       if (isle && Math.hypot(now[S.x] - me.x, now[S.z] - me.z) > 110 && net.voyage.bound !== isle.id + 1) return this.say('T', 'Call Bo to bring the ship here');
       return this.say('', '');

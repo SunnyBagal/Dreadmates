@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  GUN, LOOT, BODIES, MORTAR, RAIDER, RAIDER_FLAGS, STATION, ballAt, barrel, clamp, groundHeight, hullHalfWidth, launch, layOf, muzzle, reloadOf, sailEfficiency, shipPose, shipToWorld, smoothstep, sweepShip, traverseOf, windDirection, wrapAngle,
+  GUN, LOOT, BODIES, MORTAR, RAIDER, RAIDER_FLAGS, STATION, ballAt, barrel, clamp, groundHeight, hullHalfWidth, launch, layOf, muzzle, reloadOf, sailEfficiency, shipPose, shipToWorld, smoothstep, sweepShip, traverseOf, WARE, windDirection, wrapAngle,
   type PlayerInput, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
@@ -17,12 +17,13 @@ import type { Spray } from './scene/spray.ts';
 import type { Wake } from './scene/wake.ts';
 import { islandName } from './goal.ts';
 import { dugUp } from './goods.ts';
+import { boughtNews } from './stall.ts';
 import { C, S } from './timeline.ts';
 
 interface Hit { id: number; t: number; k: 'ship' | 'rock' | 'sea' | 'flesh'; ship: number; x: number; y: number; z: number }
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const NEWS: Record<string, string> = {
-  'foe-sunk': 'She is going down!', sunk: 'The ship is lost. Swim clear!', 'new-ship': 'A new ship, and a fresh start.', tight: 'All patched. The pumps will clear the water.', 'tight-full': 'All patched, but there is too much water for the pumps. Fetch a bucket from the mast!',
+  'foe-sunk': 'She is going down!', cargo: 'She is going down! Her cargo is afloat: sail close, look at it and press F.', sunk: 'The ship is lost. Swim clear!', 'new-ship': 'A new ship, and a fresh start.', tight: 'All patched. The pumps will clear the water.', 'tight-full': 'All patched, but there is too much water for the pumps. Fetch a bucket from the mast!',
   planked: 'A new plank. She is sounder for it.', sound: 'Sound as the day she was launched.',
   'foe-leaves': 'The raiders turn away. They keep clear of the islands.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
   'lair-found': 'Widowmaw. The charts say nothing of it, and sailors will not speak of it.', 'lair-quiet': 'The island is quiet. For now.', 'hoard-sunk': 'The hoard has gone to the bottom!',
@@ -46,7 +47,9 @@ export class Fight {
   news = '';
   private newsFor = 0;
   /** Something was sold. The trader's counter is not ours to draw. */
-  onSold: (m: { kind: number; gold: number; food: number }) => void = () => {};
+  onSold: (m: { kind: number; gold: number }) => void = () => {};
+  /** Somebody in the crew has bought something. */
+  onBought: (m: { ware: number }) => void = () => {};
   private queue: { type: string; m: any }[] = [];
   /** Seconds since each gun fired, ours then theirs. */
   private since: number[][];
@@ -234,12 +237,13 @@ export class Fight {
     const T = net.timeline.now;
     if (type === 'sold') {
       const next = m.kind === LOOT.CHEST;
-      this.tell(`${m.n ? `His lads fetch ${m.n === 1 ? 'it' : `all ${m.n}`} from the ship. ` : ''}Sold for ${[m.gold ? `${m.gold} gold` : '', m.food ? `${m.food} fruit` : ''].filter(Boolean).join(' and ')}!${next ? ` Here is another map to ${islandName(1)}.` : ''}`);
+      this.tell(`${m.n ? `His lads fetch ${m.n === 1 ? 'it' : `all ${m.n}`} from the ship. ` : ''}Sold for ${m.gold} gold!${next ? ` Here is another map to ${islandName(1)}.` : ''}`);
       if (next) this.newsFor = 7;
       this.audio.coins(next);
       this.onSold(m);
       return;
     }
+    if (type === 'bought') { this.tell(boughtNews(m.ware, m.to, m.slot === net.slot)); this.audio.coins(m.ware === WARE.BRIG); this.onBought(m); return; }
     if (type === 'news') {
       if (m.id === 'foe-sighted') {
         const to = wrapAngle(Math.atan2(T[S.fx] - T[S.x], T[S.fz] - T[S.z]) - T[S.heading]);
