@@ -55,6 +55,31 @@ export class Stage {
     this.turn = this.still.matches ? 0 : 0.28;
   }
 
+  /** Photograph each face once during warm-up. The cards and crew strip reuse the result. */
+  portraits(renderer: THREE.WebGLRenderer, faces: HTMLCanvasElement[]): void {
+    const viewport = renderer.getViewport(new THREE.Vector4()), scissor = renderer.getScissor(new THREE.Vector4());
+    const ratio = renderer.getPixelRatio(), source = renderer.domElement;
+    const w = Math.min(256, source.width), h = Math.min(192, source.height);
+    const camera = new THREE.OrthographicCamera(-.66, .66, .495, -.495, .1, 10);
+    const colours = [0xa24b36, 0xba6320, 0x267f82, 0x627c48, 0x3d70a7, 0x745497, 0xbe8527, 0xb74f70];
+    renderer.setViewport(0, 0, w / ratio, h / ratio);
+    renderer.setScissor(0, 0, w / ratio, h / ratio); renderer.setScissorTest(true);
+    this.crew.forEach((model, i) => {
+      for (const c of this.crew) c.group.visible = c === model;
+      const tall = model.mesh.scale.y;
+      camera.position.set(.02, HIGH + 1.34 * tall, 4);
+      camera.zoom = 1 / tall; camera.updateProjectionMatrix();
+      model.group.rotation.y = i % 2 ? -.32 : .32;
+      this.scene.background = new THREE.Color(colours[i]);
+      renderer.render(this.scene, camera);
+      const face = faces[i];
+      face.width = w; face.height = h;
+      face.getContext('2d')!.drawImage(source, 0, source.height - h, w, h, 0, 0, w, h);
+    });
+    this.scene.background = this.backdrop;
+    renderer.setScissorTest(false); renderer.setScissor(scissor); renderer.setViewport(viewport);
+  }
+
   private berth(): void {
     if (this.ships.length) return;
     for (const d of LINEUP) {
@@ -74,7 +99,7 @@ export class Stage {
     if (this.still.matches) dt = 0;
     this.time += dt;
     this.studio.visible = heroes; this.fleet.visible = !heroes;
-    const units = heroes ? Math.max(2.44 / box.height, 1.6 / box.width) : Math.max(36 / box.height, 144 / box.width);
+    const units = heroes ? Math.max(2.36 / box.height, 1.46 / box.width) : Math.max(36 / box.height, 144 / box.width);
     const far = units * h / (2 * Math.tan(cam.fov * Math.PI / 360));
     if (this.lastBox !== box) {
       this.lastBox = box;
@@ -111,7 +136,8 @@ export class Stage {
   /** Broad studio light and a contact shadow, repainted only when the layout changes. */
   private lightBackdrop(x: number, y: number, units: number): void {
     const canvas = this.backdrop.image as HTMLCanvasElement;
-    canvas.width = 960; canvas.height = 540;
+    const scale = Math.min(1, 1920 / innerWidth, 1080 / innerHeight);
+    canvas.width = Math.round(innerWidth * scale); canvas.height = Math.round(innerHeight * scale);
     const g = canvas.getContext('2d')!;
     g.scale(canvas.width / innerWidth, canvas.height / innerHeight);
     g.fillStyle = '#090e15'; g.fillRect(0, 0, innerWidth, innerHeight);
@@ -123,9 +149,19 @@ export class Stage {
     };
     if (this.showing === 'heroes') {
       const foot = y + 1.08 / units;
-      glow(x, y, 1.9 / units, 2.5 / units, '#355062');
-      glow(x, foot, 1.5 / units, .25 / units, '#6f90a649');
-      glow(x, foot, .59 / units, .084 / units, '#03080ef5');
+      glow(x, y, 2.1 / units, 2.9 / units, '#35303a');
+      glow(x, foot, 1.6 / units, .42 / units, '#8465538c');
+      // A broken disc of late sun behind the figure. The backdrop is static between resizes.
+      g.save(); g.translate(x, y); g.scale(1 / units, 1 / units);
+      const sun = g.createLinearGradient(0, -.99, 0, .78);
+      sun.addColorStop(0, '#ffcc78'); sun.addColorStop(.55, '#db632f'); sun.addColorStop(1, '#90282700');
+      g.fillStyle = sun;
+      g.beginPath(); g.arc(0, -.16, .79, 0, Math.PI * 2); g.clip();
+      g.rotate(-.16);
+      g.fillRect(-1, -1, 2, 1.06);
+      for (let j = 0; j < 7; j++) g.fillRect(-1, .08 + j * .1, 2, .082 - .009 * j);
+      g.restore();
+      glow(x, foot, .67 / units, .09 / units, '#03080ef5');
     } else glow(x, y, innerWidth * .8, innerHeight * .65, '#385468');
     this.backdrop.needsUpdate = true;
   }

@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import { BO, HERO, HEROES, KNOTS, MAX_CREW, MOVES, NAME_LONG, PAIRS, SAYS, LINEUP, maySail, WARE, WARES, cleanName, heroOf } from '@dreadmates/shared';
-import type { Net } from './net.ts';
+import type { Mate, Net } from './net.ts';
 import type { Env } from './scene/env.ts';
 import { type Icon } from './look.ts';
 import { Moving } from './moving.ts';
@@ -34,7 +34,7 @@ const SHIP_LINES: Record<number, string> = {
   3: 'Heavy guns behind thick oak. She turns slowly and wants all hands.',
 };
 
-interface Card { box: HTMLElement; take: HTMLButtonElement; who: HTMLElement; mate: HTMLLabelElement; along: HTMLInputElement; crown: HTMLButtonElement }
+interface Card { box: HTMLElement; take: HTMLButtonElement; who: HTMLElement; face: HTMLCanvasElement; add: HTMLButtonElement }
 
 /** Whoever is looked at, in full: both moves with a small moving picture of each, and who they sail well with. */
 class About {
@@ -49,7 +49,7 @@ class About {
   private hero = 0;
   constructor() {
     const head = el('header'), friends = el('section', 'pals');
-    head.append(this.name, this.trade, this.says); friends.append(el('h4', '', 'Sails well with'), this.pals);
+    head.append(this.trade, this.name, this.says); friends.append(el('h4', '', 'Sails well with'), this.pals);
     this.box.append(head, ...this.moves.map((m) => m.box), friends);
     this.box.setAttribute('aria-live', 'polite');
   }
@@ -57,11 +57,12 @@ class About {
     if (hero === this.hero) return;
     this.hero = hero;
     const h = heroOf(hero)!, m = MOVES[hero];
-    this.name.textContent = h.name; this.trade.textContent = h.trade; this.says.textContent = SAYS[hero].says;
+    this.name.textContent = h.name; this.trade.textContent = hero === HERO.JUNO ? 'With Figs' : h.trade; this.says.textContent = SAYS[hero].says;
     for (const v of this.moves) { v.art.show(hero, v.which); v.name.textContent = m[v.which].name; v.line.textContent = m[v.which].line; }
     this.pals.replaceChildren(...PAIRS.filter((p) => p.heroes.includes(hero)).map((p) => {
       const li = el('li'), pal = heroOf(p.heroes[0] === hero ? p.heroes[1] : p.heroes[0])!;
-      li.append(el('b', '', pal.name), ` ${p.word}`); return li;
+      li.title = p.line;
+      li.append(el('b', '', pal.name), el('span', '', p.word)); return li;
     }));
   }
   draw(dt: number): void { for (const v of this.moves) v.art.draw(dt); }
@@ -86,6 +87,9 @@ export class Chooser {
   private name = el('input');
   private go = el('button', 'main', 'Go aboard');
   private say = el('p', 'choose-say');
+  private crew = el('ol', 'lineup');
+  private count = el('b');
+  private help = el('p', 'roster-hint');
   private portrait = el('div', 'portrait');
   private fleet = el('div', 'fleet');
   private about = new About();
@@ -99,21 +103,25 @@ export class Chooser {
     this.root.hidden = true;
     this.root.setAttribute('aria-label', 'Choose your pirate and your ship');
     const heroes = (this.pages.heroes = el('div', 'pirates')), row = el('div', 'cards row');
+    const roster = el('section', 'roster'), header = el('header');
+    header.append(el('h2', '', 'Pick your pirate'), this.help);
+    roster.append(header, row);
     for (const h of HEROES) {
-      const box = el('article', 'card'), take = el('button', 'take'), who = el('p', 'who'), mate = el('label', 'along'), along = el('input', 'hire'), crown = el('button', 'crown', 'Make captain');
-      along.type = 'checkbox'; along.setAttribute('aria-label', `${h.name} comes along`);
-      mate.append(el('span', '', 'Hire'), along);
-      take.append(el('h3', '', h.name), el('span', 'role', h.trade));
-      box.append(take, who, mate, crown);
+      const box = el('article', 'card'), take = el('button', 'take'), face = el('canvas'), who = el('p', 'who'), add = el('button', 'along', '+');
+      face.setAttribute('aria-hidden', 'true');
+      take.setAttribute('aria-label', `Play as ${h.name}`);
+      take.append(face, el('h3', '', h.name));
+      add.title = `Add ${h.name} to crew`;
+      add.setAttribute('aria-label', add.title);
+      box.append(take, who, add);
       take.onclick = () => { this.net?.pickHero(h.id); write('hero', String(h.id)); };
       const preview = () => { this.eyed = h.id; };
       box.onpointerenter = preview; box.addEventListener('focusin', preview);
-      along.onchange = () => this.hire(h.id, along.checked);
-      crown.onclick = () => { const p = this.who(h.id); if (p) this.net?.handOver(p.slot); };
+      add.onclick = () => this.hire(h.id, true);
       row.append(box);
-      this.cards.push({ box, take, who, mate, along, crown });
+      this.cards.push({ box, take, face, who, add });
     }
-    heroes.append(row, this.portrait, this.about.box);
+    heroes.append(this.about.box, this.portrait, roster);
     const ships = (this.pages.ships = el('div', 'ships')), choices = el('div', 'cards hulls');
     ships.append(this.fleet, choices);
     const stats = [
@@ -146,8 +154,13 @@ export class Chooser {
     const invite = document.querySelector('#extras .invite')!.cloneNode(true) as HTMLButtonElement;
     this.go.onclick = () => this.onReady();
     const bar = el('div', 'choose-bar');
-    bar.append(label, this.say, invite, this.go);
-    this.root.append(this.tabs, heroes, ships, bar);
+    const top = el('header', 'choose-head'), caption = el('div', 'crew-size', 'Your crew');
+    top.append(this.tabs, label);
+    this.say.setAttribute('role', 'status');
+    this.crew.setAttribute('aria-label', 'Your crew');
+    caption.append(this.count);
+    bar.append(caption, this.crew, this.say, invite, this.go);
+    this.root.append(top, heroes, ships, bar);
     this.tab('heroes', 'Pirates'); this.tab('ships', 'Ships');
     document.body.append(this.root);
     this.show('heroes');
@@ -167,6 +180,7 @@ export class Chooser {
     renderer.setScissor(0, 0, 1, 1); renderer.setScissorTest(true);
     for (const page of ['ships', 'heroes'] as const) { this.stage.showing = page; this.stage.draw(renderer, new DOMRect(0, 0, innerWidth, innerHeight), 0); }
     renderer.setScissorTest(false);
+    this.stage.portraits(renderer, this.cards.map((c) => c.face));
   }
   open(net: Net): void {
     this.net = net; this.last = ''; this.eyed = 0;
@@ -180,14 +194,21 @@ export class Chooser {
   get opened(): boolean { return !this.root.hidden; }
 
   private who(hero: number) { for (const p of this.net?.voyage.players.values() ?? []) if (p.hero === hero && p.slot !== BO) return p; return undefined; }
+  // A disconnected friend can have both the default name and a computer at the controls.
+  // Only the dedicated mate entries from Crew.muster can be removed.
+  private isMate(hero: number): boolean { return this.net!.voyage.players.has(`mate:${hero}`); }
+  private team?: number[];
   private hire(hero: number, on: boolean): void {
+    if (!this.net?.captain) return;
     // What was chosen before stands for heroes a friend plays just now: they come back when the friend leaves.
-    const team = new Set(lastChoice().team);
+    // Keep requests in memory while the server catches up, even if storage is blocked.
+    const team = new Set(this.team);
     // Whoever is asked for last is asked for most: they go before any who are only waiting for a place.
-    const old = [...team].filter((h) => h !== hero), here = old.filter((h) => this.who(h)?.bot), rest = old.filter((h) => !here.includes(h));
+    const old = [...team].filter((h) => h !== hero), here = old.filter((h) => this.isMate(h)), rest = old.filter((h) => !here.includes(h));
     team.clear(); for (const h of on ? [...here, hero, ...rest] : [...here, ...rest]) team.add(h);
-    write('team', [...team].join(','));
-    this.net?.hire([...team]);
+    this.team = [...team];
+    write('team', this.team.join(','));
+    this.net.hire(this.team);
   }
 
   /** In place of the sea, once a frame. */
@@ -218,19 +239,28 @@ export class Chooser {
   private preview = 0;
   private write(n: Net): void {
     const v = n.voyage, me = n.self.hero, lead = n.captain;
-    let full = 0; for (const p of v.players.values()) if (p.slot !== BO) full++;
+    const people = [...v.players.values()].filter((p) => p.slot !== BO);
+    const mates = people.filter((p) => this.isMate(p.hero));
+    // A new captain inherits the mates already aboard, even on a different device.
+    if (!lead) this.team = undefined;
+    else if (!this.team) {
+      const saved = lastChoice().team ?? [];
+      this.team = [...new Set([...mates.map((p) => p.hero), ...saved.filter((h) => this.who(h))])];
+    }
+    const full = people.length >= MAX_CREW;
+    this.count.textContent = `${people.length} / ${MAX_CREW}`;
+    this.help.textContent = !lead ? 'Captain adds mates' : full ? 'Crew full' : '+ Add to crew';
     HEROES.forEach((h, i) => {
-      const c = this.cards[i], p = this.who(h.id), mine = h.id === me, hired = !!p?.bot && p.name === h.name, friend = p && !mine && !hired;
+      const c = this.cards[i], p = this.who(h.id), mine = h.id === me, hired = this.isMate(h.id), friend = p && !mine && !hired;
       c.box.classList.toggle('mine', mine); c.box.classList.toggle('taken', !!friend);
-      c.box.classList.toggle('captain', !!p && !p.bot && v.captain === p.slot + 1);
       c.take.disabled = !!friend;
       c.take.setAttribute('aria-pressed', String(mine));
-      c.who.textContent = mine ? 'You' : friend ? (p.bot ? `${p.name}, back soon` : p.name) : hired && !lead ? 'Sails with you' : '';
-      c.mate.hidden = !lead || mine || !!friend;
-      c.along.checked = hired; c.along.disabled = !hired && full >= MAX_CREW;
-      c.mate.title = c.along.disabled ? `${MAX_CREW} to a crew. Send somebody home first.` : '';
-      c.crown.hidden = !lead || !friend || p.bot;
+      c.who.textContent = mine ? 'You' : friend ? (p.bot ? `${p.name}, back soon` : p.name) : hired ? (lead ? 'Crew' : 'Sails with you') : '';
+      c.add.hidden = !lead || !!p;
+      c.add.disabled = full;
+      c.add.title = full ? 'Remove a mate to free a place' : `Add ${h.name} to crew`;
     });
+    this.showCrew(n, people);
     const moored = n.timeline.now[10] > 0.6;
     LINEUP.forEach((d, i) => {
       const c = this.hulls[i], here = v.level === d.level, locked = !maySail(v.fleet, d.level);
@@ -239,8 +269,44 @@ export class Chooser {
       c.take.disabled = here || locked || !lead || !moored;
       c.note.textContent = here ? 'Your ship' : locked ? `Buy her from the trader on Penny Cay for ${WARES[WARE.SHIP].gold} gold` : !lead ? 'The captain picks the ship' : !moored ? 'Change ships when tied up at a pier' : 'Press to sail her';
     });
-    const mates = [...v.players.values()].filter((p) => p.bot && p.name === heroOf(p.hero)?.name).length, friends = [...v.players.values()].filter((p) => p.slot !== BO).length - mates;
-    this.say.textContent = `${friends === 1 ? 'You sail alone' : `${friends} friends aboard`}${mates ? `, with ${mates} hired ${mates === 1 ? 'mate' : 'mates'}` : ''}. ${lead ? 'You are the captain.' : ''}`;
+    const friends = people.length - mates.length;
+    this.say.textContent = `${friends === 1 ? 'You sail alone' : `${friends} friends aboard`}${mates.length ? `, with ${mates.length} hired ${mates.length === 1 ? 'mate' : 'mates'}` : ''}. ${lead ? 'You are the captain.' : ''}`;
     this.name.placeholder = heroOf(me)?.name ?? '';
+  }
+  private showCrew(n: Net, people: Mate[]): void {
+    const v = n.voyage, lead = n.captain;
+    // Use real seat numbers. Removing one mate never moves the next remove button under the pointer.
+    for (let slot = 0; slot < MAX_CREW; slot++) {
+      const seat = this.crew.children[slot] ?? this.crew.appendChild(el('li'));
+      const p = people.find((m) => m.slot === slot);
+      const key = p ? JSON.stringify([p.hero, p.name, p.bot, this.isMate(p.hero), lead, v.captain]) : 'empty';
+      if (seat.getAttribute('data-member') === key) continue;
+      seat.setAttribute('data-member', key);
+      if (!p) { seat.replaceChildren(el('span', 'open-seat', 'Open')); continue; }
+      const h = heroOf(p.hero)!;
+      const mine = slot === n.slot, hired = this.isMate(p.hero);
+      const face = el('canvas'), source = this.cards[HEROES.indexOf(h)].face;
+      face.width = source.width; face.height = source.height;
+      face.getContext('2d')!.drawImage(source, 0, 0);
+      const label = el('div'), name = el('b', '', p.name);
+      name.title = p.name;
+      label.append(name);
+      seat.replaceChildren(face, label);
+      if (lead && !p.bot && !mine) {
+        const crown = el('button', 'crown', 'Make captain');
+        crown.onclick = () => n.handOver(slot);
+        label.append(crown);
+      } else {
+        const title = v.captain === slot + 1 ? 'Captain' : hired ? 'Mate' : p.bot ? 'Back soon' : 'Player';
+        label.append(el('span', '', mine ? `You · ${title}` : title));
+      }
+      if (lead && hired) {
+        const remove = el('button', 'remove', '×');
+        remove.title = `Remove ${h.name} from crew`;
+        remove.setAttribute('aria-label', remove.title);
+        remove.onclick = () => this.hire(h.id, false);
+        seat.append(remove);
+      }
+    }
   }
 }

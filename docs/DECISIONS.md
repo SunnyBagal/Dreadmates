@@ -118,7 +118,7 @@
 
 **The title is a black flag.** Its illustration and gold wordmark are separate local images so the layout can stack on narrow screens. The action pennant is an SVG. See [assets](ASSETS.md) for their source.
 
-**The chooser keeps each target still.** The roster, 3D portrait and details each have their own space. Keyboard focus and pointer entry preview a hero until the next preview, while the server confirms who is picked.
+**The chooser keeps each target still.** The roster, 3D portrait and details each have their own space. Keyboard focus and pointer entry preview a hero until the next preview, while the server confirms who is picked. A portrait selects the pirate you play. The plus sign adds a mate and the cross in their crew seat removes them. Each seat follows its server slot so the other crosses stay in place. We capture the portraits from the game models once during warm-up.
 
 **Crews stay in separate rooms for now.** A shared sea of 100 costs 105 KB/s a player if everyone hears everything. Sending only what is near brings that to about 8 while ships are spread out, but saves nothing when they all meet. Cheap distant ships must come first. See [HUNDRED_PLAYERS.md](HUNDRED_PLAYERS.md).
 
