@@ -2,7 +2,7 @@ import { Room, type Client } from '@colyseus/core';
 import {
   hopAshore,  AWAY, ORDER, BAIL, BO, BODIES, BTN, HULL, canPlank, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LOAD, LOOT, MEN, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
-  COOL, HANDS, RAIDER, SKIP, freshAble, freshArms, leftBehind, onDeck, onFoe, onShip, primed, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
+  COOL, HANDS, PISTOL, RIFLE, RAIDER, SKIP, freshAble, freshArms, leftBehind, onDeck, onFoe, onShip, primed, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { Ables } from './ables.ts';
 import { Arsenal } from './arsenal.ts';
@@ -257,6 +257,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (m.site !== undefined) this.haul.bury(finite(m.site, 0, 20, 0));
     if (m.hands) { const c = this.haul.chest; if (m.hands === 1) { this.haul.drop(p); c.by = p.slot + 1; c.deep = false; p.load = LOOT.CHEST; } else this.haul.give(p, Number(m.hands)); }
     if (Array.isArray(m.stow)) this.haul.stow(m.stow.map(Number), ...(Array.isArray(m.under) ? m.under.map(Number) : []));
+    if (m.raised) this.haul.raise();
     // A keg against the raider's side, and lit.
     if (m.mine) { const f = this.battle.foe, off = RAIDER.beam + 1.6; this.haul.float(LOOT.POWDER, f.x + Math.cos(f.heading) * off, f.z - Math.sin(f.heading) * off); this.powder.jolt(this.battle.foePose, 12); }
     if (m.spark) this.clock.setTimeout(() => this.powder.jolt(this.pose, 1e4), finite(m.spark, 0, 20, 0) * 1000);
@@ -274,6 +275,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (m.next !== undefined) { this.raids = true; this.battle.next = finite(m.next, 0, 1e6, 0); }
     if (m.breach) for (let i = 0; i < finite(m.breach, 0, 8, 1); i++) this.battle.breach(i % 2 ? -1 : 1, -3 + i * 1.4);
     if (m.mates !== undefined) this.brains.free = !!m.mates;
+    if (m.loaded) { p.pistol = PISTOL.holds; p.rifle = RIFLE.holds; p.charge = p.wait = 0; }
     if (m.hurt) this.hurt(p, finite(m.hurt, 0, 100, 0));
     const station = finite(m.station, 0, 13, 0);
     if (station) { p.station = station; p.ctl = station === STATION.HELM ? s.wheel : station === STATION.SAIL ? s.sail : station === STATION.CAPSTAN ? s.anchor : 0; p.ctl2 = station === STATION.HELM ? s.pace : s.trim; }

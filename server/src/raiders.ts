@@ -1,12 +1,12 @@
 import {
-  FRAME, ITEM, MEN, RAIDER, RAIDERS, RAIDER_POSTS, approach, flyBall, gunOf, passes, shipToWorld, wields, worldToShip, worldY,
+  FRAME, ITEM, MEN, RAIDER, RAIDERS, RAIDER_POSTS, MAN_HEAD, approach, flyBall, gunOf, hitsHead, passes, shipToWorld, wields, worldToShip, worldY,
   type Pose, type Sea, type ShipDef, type Timber, type Vec3,
 } from '@dreadmates/shared';
 import { Past, type ShotNews } from './arsenal.ts';
 import type { Blow } from './blows.ts';
 import { Fencers } from './fencers.ts';
 import type { PlayerSchema, VoyageState } from './schema.ts';
-import type { Targets } from './targets.ts';
+import type { Hit, Targets } from './targets.ts';
 
 const POSTS = RAIDER_POSTS(RAIDER);
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
@@ -113,16 +113,16 @@ export class Raiders implements Targets {
   /** Where one of them stands in the world, if he still does. */
   stands(i: number, foe: Pose, out: Vec3): boolean { if (!(this.hp[i] > 0)) return false; this.where(i, foe, out); return true; }
   private where(i: number, foe: Pose, out: Vec3, up = 0): Vec3 { const { p } = this.fencers.men[i]; return shipToWorld(foe, p.x, p.y + up, p.z, out); }
-  sweep(from: Vec3, to: Vec3, radius: number, ago = 0): { id: number; along: number } | undefined {
+  sweep(from: Vec3, to: Vec3, radius: number, ago = 0): Hit | undefined {
     const m = this.past.at(ago);
     if (!m.on) return undefined;
-    let id = -1, along = 2;
+    let id = -1, along = 2, head = false;
     for (let i = 0; i < POSTS.length; i++) {
       if (this.hp[i] <= 0) continue;
-      const at = shipToWorld(m.pose, m.at[i].x, m.at[i].y, m.at[i].z, this.c), s = passes(from, to, at.x, at.z, at.y + 0.1, at.y + RAIDERS.tall, RAIDERS.girth + radius);
-      if (s >= 0 && s < along) { along = s; id = i; }
+      const at = shipToWorld(m.pose, m.at[i].x, m.at[i].y, m.at[i].z, this.c), s = passes(from, to, at.x, at.z, at.y + 0.1, at.y + RAIDERS.tall, RAIDERS.girth + radius), h = hitsHead(from, to, at.x, at.y, at.z, 0, MAN_HEAD, radius * 0.25), first = s < 0 ? h : s;
+      if (first >= 0 && first < along) { along = first; id = i; head = h >= 0; }
     }
-    return id < 0 ? undefined : { id, along };
+    return id < 0 ? undefined : { id, along, head };
   }
   strike(id: number, damage: number, x = 0, z = 0, _slot = -1, shot = true): void {
     if (this.hp[id] <= 0) return;

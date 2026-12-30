@@ -18,32 +18,20 @@ interface Figure {
   lines: readonly (readonly number[])[];
 }
 
-/** The sailors' sky. The hub of the wheel is the one star that never moves: true north. */
+/** The sailors' sky: a few small figures with plenty of plain stars between them. The hub of the wheel is the one star that never moves: true north. */
 export const FIGURES: readonly Figure[] = [
-  { name: 'The Great Wheel', badge: 'Wheel', round: 0, up: POLE, half: 12,
+  { name: 'The Great Wheel', badge: 'Wheel', round: 0, up: POLE, half: 6,
     stars: [[0, 0, 1], [1, -28, 0.55], [20, -19, 0.35], [28, 1, 0.6], [19, 20, 0.4], [-1, 27, 0.5], [-20, 19, 0.35], [-27, -1, 0.6], [-19, -20, 0.4], [0, -47, 0.4], [34, -33, 0.3], [47, 1, 0.45], [33, 34, 0.25], [0, 47, 0.4], [-34, 33, 0.3], [-47, 0, 0.4], [-33, -34, 0.3]],
     lines: [[1, 2, 3, 4, 5, 6, 7, 8, 1], [0, 1, 9], [0, 3, 11], [0, 5, 13], [0, 7, 15], [2, 10], [4, 12], [6, 14], [8, 16]] },
-  { name: 'The Old Kraken', badge: 'Kraken', round: 78, up: 40, half: 15,
+  { name: 'The Old Kraken', badge: 'Kraken', round: 78, up: 40, half: 7.5,
     stars: [[0, -48, 0.7], [21, -14, 0.5], [13, 11, 0.4], [-13, 11, 0.35], [-21, -15, 0.55], [9, -3, 0.75], [-9, -3, 0.7], [36, 5, 0.4], [44, -13, 0.35], [29, -23, 0.55], [34, 27, 0.35], [46, 11, 0.6], [22, 41, 0.3], [43, 35, 0.5], [-35, 5, 0.35], [-44, -12, 0.6], [-30, -23, 0.3], [-33, 27, 0.5], [-46, 11, 0.3], [-10, 47, 0.45], [6, 46, 0.4], [-28, 42, 0.35]],
     lines: [[3, 4, 0, 1, 2, 3], [2, 7, 8, 9], [2, 10, 11], [2, 12, 13], [3, 14, 15, 16], [3, 17, 18], [3, 21], [3, 19], [2, 20]] },
-  { name: 'The Lost Anchor', badge: 'Anchor', round: -72, up: 37, half: 14,
-    stars: [[0, -46, 0.55], [0, -26, 0.7], [-23, -25, 0.5], [23, -24, 0.45], [2, 5, 0.35], [0, 47, 0.95], [-25, 35, 0.4], [25, 34, 0.5], [-38, 8, 0.65], [38, 7, 0.6]],
-    lines: [[0, 1, 4, 5], [2, 1, 3], [8, 6, 5, 7, 9]] },
-  { name: 'The Last Ship', badge: 'Ship', round: 178, up: 42, half: 16,
+  { name: 'The Last Ship', badge: 'Ship', round: 178, up: 42, half: 8,
     stars: [[-45, 8, 0.6], [-32, 35, 0.45], [22, 36, 0.4], [35, 16, 0.5], [50, 1, 0.75], [-9, 14, 0.35], [18, 14, 0.3], [-9, -48, 0.95], [18, -32, 0.6], [-30, -20, 0.45], [8, -8, 0.35], [34, -5, 0.4], [-30, 7, 0.3]],
     lines: [[0, 1, 2, 3, 4], [0, 12, 5, 6, 3], [5, 7, 10, 5], [6, 8, 11, 6], [12, 9], [4, 8]] },
-  { name: 'The Grinning Skull', badge: 'Skull', round: -126, up: 36, half: 13,
+  { name: 'The Grinning Skull', badge: 'Skull', round: -126, up: 36, half: 6.5,
     stars: [[0, -47, 0.45], [30, -36, 0.55], [42, -8, 0.4], [34, 16, 0.5], [20, 27, 0.3], [15, 46, 0.5], [-15, 46, 0.4], [-20, 27, 0.35], [-35, 15, 0.45], [-42, -9, 0.6], [-30, -36, 0.4], [-20, 1, 0.95], [20, 1, 0.9]],
     lines: [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0]] },
-  { name: 'The Iron Hook', badge: 'Hook', round: 128, up: 36, half: 13,
-    stars: [[-25, 47, 0.45], [25, 47, 0.4], [15, 14, 0.35], [-15, 14, 0.4], [2, 1, 0.5], [22, -20, 0.6], [17, -40, 0.4], [-1, -47, 0.7], [-18, -37, 0.4], [-14, -14, 0.95]],
-    lines: [[4, 3, 0, 1, 2, 4, 5, 6, 7, 8, 9]] },
-  { name: 'The Pale Whale', badge: 'Whale', round: -102, up: 72, half: 13,
-    stars: [[-47, 11, 0.6], [-37, -14, 0.4], [-14, -20, 0.5], [13, -11, 0.35], [31, -4, 0.45], [35, -20, 0.3], [17, -38, 0.6], [50, -41, 0.7], [42, -4, 0.4], [28, 19, 0.35], [4, 31, 0.5], [-28, 31, 0.4], [-13, 10, 0.9], [-26, -43, 0.35]],
-    lines: [[0, 1, 2, 3, 4, 5, 6], [5, 7], [4, 8, 9, 10, 11, 0]] },
-  { name: 'The Broken Crown', badge: 'Crown', round: 114, up: 72, half: 11,
-    stars: [[-37, 21, 0.4], [-45, -25, 0.6], [-24, 0, 0.35], [-12, -13, 0.3], [-1, -3, 0.35], [18, -40, 0.95], [25, 0, 0.35], [45, -26, 0.65], [37, 21, 0.4], [38, 41, 0.45], [-38, 41, 0.5]],
-    lines: [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0], [0, 8]] },
 ];
 
 const DEG = Math.PI / 180, COUNT = FIGURES.length;
@@ -86,10 +74,10 @@ export class Constellations {
           if (data.x < 0.5) {
             // A star keeps its size on the screen, whatever the picture's sharpness.
             vec3 side = normalize(cross(a, vec3(0.0, 1.0, 0.001))), over = cross(side, a);
-            d = a + (side * corner.x + over * corner.y) * uPixel * mix(6.5, 30.0, data.z * data.z);
+            d = a + (side * corner.x + over * corner.y) * uPixel * mix(5.0, 19.0, data.z * data.z);
           } else if (data.x < 1.5) {
             vec3 b = uTurn * other;
-            d = mix(a, b, corner.x) + normalize(cross(a, b)) * corner.y * max(uPixel * 2.2, 0.0016);
+            d = mix(a, b, corner.x) + normalize(cross(a, b)) * corner.y * max(uPixel * 1.7, 0.0011);
           } else if (data.x > 2.5) {
             // Names lie level above, however the figure has turned. Below is where the game writes its prompts.
             vec3 side = normalize(cross(a, vec3(0.0, 1.0, 0.001))), over = cross(side, a);
@@ -157,12 +145,12 @@ export class Constellations {
       const at = f.stars.map(([x, y]) => place(x, y));
       for (const run of f.lines) for (let s = 0; s + 1 < run.length; s++) {
         // Leave a little dark round each star, so the line never touches it.
-        const a = at[run[s]], b = at[run[s + 1]], far = a.angleTo(b), gap = (n: number) => clamp((0.35 + f.stars[n][2] * 0.75) * DEG / far, 0, 0.3);
+        const a = at[run[s]], b = at[run[s + 1]], far = a.angleTo(b), gap = (n: number) => clamp((0.2 + f.stars[n][2] * 0.45) * DEG / far, 0, 0.3);
         quad([new THREE.Vector3().lerpVectors(a, b, gap(run[s])).normalize()], new THREE.Vector3().lerpVectors(b, a, gap(run[s + 1])).normalize(), line, [LINE, i, r(), far * 3]);
       }
       f.stars.forEach((s, n) => quad([at[n]], mid, square, [STAR, i, s[2], r()]));
       const nx = (i % 2) * SHEET.name[0], ny = 2 * SHEET.pic + Math.floor(i / 2) * SHEET.name[1];
-      quad([mid], mid, square, [NAME, i, Math.tan(f.half * DEG) * 1.26, 0.027], [nx / SHEET.w, 1 - (ny + SHEET.name[1]) / SHEET.h, (nx + SHEET.name[0]) / SHEET.w, 1 - ny / SHEET.h]);
+      quad([mid], mid, square, [NAME, i, Math.tan(f.half * DEG) * 1.1 + 0.028, 0.022], [nx / SHEET.w, 1 - (ny + SHEET.name[1]) / SHEET.h, (nx + SHEET.name[0]) / SHEET.w, 1 - ny / SHEET.h]);
     });
     const g = new THREE.BufferGeometry(), set = (k: string, v: number[], n: number) => g.setAttribute(k, new THREE.Float32BufferAttribute(v, n));
     set('position', pos, 3); set('other', other, 3); set('corner', corner, 2); set('data', data, 4); set('sheet', sheet, 2);
@@ -196,7 +184,7 @@ export class Constellations {
     if (!this.mesh.visible) { this.gaze.fill(0); this.gazed = -1; return; }
     this.u.uPixel.value = 2 * Math.tan(camera.fov * DEG / 2) / height * Math.max(1, height / 1000);
     camera.getWorldDirection(this.look);
-    let best = Math.cos(10.5 * DEG), seen = -1;
+    let best = Math.cos(7.5 * DEG), seen = -1;
     for (let i = 0; i < COUNT; i++) {
       // One after another as the dark comes on.
       this.shown[i] = clamp((dark - 0.78) / 0.22 * 1.7 - i * 0.1, 0, 1);

@@ -27,8 +27,10 @@ test('every night has the same sky, and it never jumps while it can be seen', ()
   for (let h = 19.6; h < 30; h += 0.1) { const now = skyward(180, 40).applyMatrix3(turned(h % 24)); expect(now.angleTo(was) / DEG).toBeLessThan(1); was = now; }
 });
 
-test('the figures are well formed and do not lie over each other, and there are always several well up', () => {
-  expect(FIGURES.length).toBeGreaterThanOrEqual(6); expect(FIGURES.length).toBeLessThanOrEqual(8);
+test('the figures are well formed and do not lie over each other, and there are always a couple well up', () => {
+  // Few and small, so that the sky is mostly plain stars.
+  expect(FIGURES.length).toBeGreaterThanOrEqual(3); expect(FIGURES.length).toBeLessThanOrEqual(5);
+  for (const f of FIGURES) expect(f.half, f.name).toBeLessThanOrEqual(8);
   FIGURES.forEach((f, i) => {
     expect(FLAG_BADGES).toContain(f.badge);
     const joined = new Set(f.lines.flat());
@@ -38,6 +40,6 @@ test('the figures are well formed and do not lie over each other, and there are 
   });
   for (const h of [22, 23, 0, 1, 2, 3, 4]) {
     const m = turned(h), up = FIGURES.filter((f) => height(skyward(f.round, f.up).applyMatrix3(m)) > 25);
-    expect(up.length, `at ${h}`).toBeGreaterThanOrEqual(5);
+    expect(up.length, `at ${h}`).toBeGreaterThanOrEqual(2);
   }
 });

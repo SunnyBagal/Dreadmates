@@ -176,7 +176,7 @@ const up = { x: 0, z: 0 };
 const holders: Holder[] = crew.map((c) => ({ group: c.group, mine: false, within: false }));
 
 /** What each crew member needs remembered between frames: last drawn place, and the glide after changing frame. */
-const memory = Array.from({ length: BODIES }, () => ({ seen: false, frame: 0, feet: new THREE.Vector3(), glide: new THREE.Vector3(), /** Height last frame, and how fast it changes. */ tall: 0, rise: 0, /** How fast that glide closes: a share per second, and metres a second at most. */ ease: 9, most: Infinity }));
+const memory = Array.from({ length: BODIES }, () => ({ seen: false, frame: 0, feet: new THREE.Vector3(), glide: new THREE.Vector3(), /** From their feet to the top of the hat, for the name. */ crest: new THREE.Vector3(), /** Height last frame, and how fast it changes. */ tall: 0, rise: 0, /** How fast that glide closes: a share per second, and metres a second at most. */ ease: 9, most: Infinity }));
 
 let net: Net | undefined;
 /** The crew have changed ships since the last frame. */
@@ -324,8 +324,10 @@ function frame(now: number): void {
 function drawNames(dt: number): void {
   const n = net!, title = notYet();
   for (let i = 0; i < BODIES; i++) {
-    const f = memory[i].feet, p = memory[i].seen && !title ? n.mateAt(i) : undefined, down = p?.station === STATION.DOWN;
-    names.put(i, p && !(i === n.slot && (first || close) && !fixedCamera) ? p.name : '', n.voyage.captain === i + 1, f.x, f.y + (down ? 0.9 : 2.12), f.z, under !== (memory[i].frame === FRAME.WATER && f.y + 1.56 < sea.height(f.x, f.z)));
+    const f = memory[i].feet, p = memory[i].seen && !title ? n.mateAt(i) : undefined, h = memory[i].crest;
+    // Just over the hat, wherever the pose has put it. Eased against the body, so a name does not nod with every step.
+    if (p) { crew[i].crest(look).sub(f); if (h.y === 0) h.copy(look); else h.lerp(look, 1 - Math.exp(-dt * 9)); }
+    names.put(i, p && !(i === n.slot && (first || close) && !fixedCamera) ? p.name : '', n.voyage.captain === i + 1, f.x + h.x, f.y + h.y + 0.03, f.z + h.z, under !== (memory[i].frame === FRAME.WATER && f.y + 1.56 < sea.height(f.x, f.z)));
   }
   names.update(camera, def, pose, dt);
   names.mesh.visible = !orders.shown;

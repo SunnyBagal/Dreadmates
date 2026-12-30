@@ -8,6 +8,8 @@ const WIDE = 512, TALL = 72, FONT = '800 44px "Alegreya SC", Georgia, serif';
 const SMALL = 25, LARGE = 40, METRES = 0.44;
 /** How plainly a name shows through a wall. */
 const BEHIND = 0.34;
+/** The clear edge under the letters, as a share of a line. The line is set this much lower, so the letters themselves sit just over the hat. Lines may overlap by as much at top and bottom. */
+const EDGE = 0.17;
 
 /** Names over heads. All of them share one picture and one draw call, and always lie over everything else. */
 export class Names {
@@ -50,7 +52,7 @@ export class Names {
           vec4 p = projectionMatrix * viewMatrix * vec4(head, 1.0);
           // As tall as it would be in the world, but never too small to read nor big enough to be in the way.
           float tall = clamp(${METRES.toFixed(2)} * projectionMatrix[1][1] / max(p.w, 0.01) * uPage.y * 0.5, ${SMALL.toFixed(1)}, ${LARGE.toFixed(1)});
-          p.xy += position.xy * vec2(${(WIDE / TALL).toFixed(4)}, 1.0) * tall * 2.0 / uPage * p.w;
+          p.xy += (position.xy - vec2(0.0, ${EDGE.toFixed(2)})) * vec2(${(WIDE / TALL).toFixed(4)}, 1.0) * tall * 2.0 / uPage * p.w;
           p.y += show.z * 2.0 / uPage.y * p.w;
           vAt = vec2(position.x + 0.5, (show.x + 1.0 - position.y) / ${n.toFixed(1)});
           vShow = show.y;
@@ -100,7 +102,7 @@ export class Names {
     const eye = camera.position;
     this.spread(camera, dt);
     const i = (this.turn = (this.turn + 1) % this.n), o = this.at.array, k = i * 3;
-    if (this.show.array[i * 3 + 1] > 0) this.hid[i] = this.blocked(eye, o[k], o[k + 1] - 0.35, o[k + 2], d, pose) ? 1 : 0;
+    if (this.show.array[i * 3 + 1] > 0) this.hid[i] = this.blocked(eye, o[k], o[k + 1] - 0.3, o[k + 2], d, pose) ? 1 : 0;
     for (let j = 0; j < this.n; j++) this.plain[j] += ((this.cut[j] ? 0 : this.hid[j] ? BEHIND : 1) - this.plain[j]) * (1 - Math.exp(-dt * (this.cut[j] ? 16 : 8)));
     this.at.needsUpdate = this.show.needsUpdate = true;
   }
@@ -115,7 +117,7 @@ export class Names {
       l.on = p.w > 0.1; l.far = p.w;
       l.x = p.x / p.w * page.x / 2; l.y = p.y / p.w * page.y / 2;
       l.tall = Math.min(LARGE, Math.max(SMALL, METRES * camera.projectionMatrix.elements[5] / Math.max(p.w, 0.01) * page.y * 0.5));
-      l.wide = this.wide[i] * l.tall;
+      l.wide = this.wide[i] * l.tall; l.tall *= 1 - 2 * EDGE;
     }
     stack(this.lines, dt);
     for (let i = 0; i < this.n; i++) this.show.setZ(i, this.lines[i].lift);

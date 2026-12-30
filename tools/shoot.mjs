@@ -250,7 +250,7 @@ const SHOTS = {
   flagchoose: { storm: 0, wait: 1500, choose: 'Pirates', flown: true }, flagmaker: { storm: 0, wait: 1500, pause: true, maker: true }, flagmakersmall: { storm: 0, wait: 1500, pause: true, maker: true, size: [960, 540] }, flagmakerbig: { storm: 0, wait: 1500, pause: true, maker: true, size: [2560, 1440] },
   // Night skies: looking up from the wheel, through the masts, and out at sea.
   sky22: { hour: 22, storm: 0, wait: 3500, place: [1.2, 2.2, -4.2], yaw: 0, pitch: 0.62 }, sky02: { hour: 2, storm: 0, wait: 3500, place: [1.2, 2.2, -4.2], yaw: 0, pitch: 0.62 }, skyeast22: { hour: 22, storm: 0, wait: 3500, place: [1.2, 2.2, -4.2], yaw: 1.7, pitch: 0.5 }, skyeast02: { hour: 2, storm: 0, wait: 3500, place: [1.2, 2.2, -4.2], yaw: 1.7, pitch: 0.5 },
-  skygaze0: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 0 }, skygaze1: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 1 }, skygaze2: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 2 }, skygaze3: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 3 }, skygaze4: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 4 }, skygaze5: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 5 }, skygaze6: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 6 }, skygaze7: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 7 },
+  skygaze0: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 0 }, skygaze1: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 1 }, skygaze2: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 2 }, skygaze3: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 3 },
   skysouth22: { hour: 22, storm: 0, wait: 3500, place: [1.2, 2.2, 1.6], yaw: 3.14, pitch: 0.5 }, skywest02: { hour: 2, storm: 0, wait: 3500, place: [-1.2, 2.2, 3], yaw: -1.6, pitch: 0.5 }, skymasts: { hour: 23.5, storm: 0, sail: 1, wait: 3500, place: [0.7, 1.5, 4.5], yaw: 3.5, pitch: 0.8 }, skystorm: { hour: 23, storm: 0.5, wait: 3500, place: [1.2, 2.2, -4.2], yaw: 0, pitch: 0.62 }, skyside: { hour: 1, storm: 0, wait: 3500, cam: ship([-10, 2.5, -13], [2, 14, 12]) },
   choose: { storm: 0, wait: 1800, choose: 'Pirates' },
   chooseships: { storm: 0, wait: 2500, choose: 'Ships' },
@@ -258,6 +258,10 @@ const SHOTS = {
   names: { storm: 0, wait: 1500, crew: 2, cam: ship([-1.4, 3.6, -4.6], [0.2, 2.6, 0.6]) },
   heroesfar: { at: 'home', storm: 0, wait: 1800, crew: 3, row: [ISLANDS[0].x - 31, ISLANDS[0].z + 9, 2.4], cam: { from: { x: ISLANDS[0].x - 71, y: 3, z: ISLANDS[0].z + 12.6 }, to: { x: ISLANDS[0].x - 31, y: 2, z: ISLANDS[0].z + 12.6 } } },
   namesfar: { storm: 0, wait: 1500, crew: 3, cam: ship([-26, 7, 34], [0, 2.4, 0]) },
+  // Names over people who are swimming, climbing and lying down, and one close by.
+  namesswim: { storm: 0, wait: 2500, crew: 1, matey: { swim: true }, third: true, place: [2, 1.5, -0.4], yaw: 1.57, pitch: -0.35 },
+  namesdown: { storm: 0, wait: 1500, crew: 1, matey: { place: [0.6, 1.5, 0.6], hurt: 100 }, cam: ship([-1.6, 3.4, -2.6], [0.5, 1.8, 0.6]) },
+  namesclose: { storm: 0, wait: 1500, crew: 1, matey: { place: [0.4, 1.5, 0.2] }, cam: ship([-0.6, 3.1, -2.4], [0.3, 2.9, 0.2]) },
   // The world under water.
   seareef: sea(off(1, 1.72, 15, 2), off(1, 1.5, 13, 0.4)), seaberth: sea(off(1, 1.57, 25, 5), off(1, 1.6, 9, 0)), seaslope: sea(off(1, 2.2, 12, 2), off(1, 2.0, 40, 3)), seashore: sea(off(0, 1.6, 30, 3), off(0, 1.4, 6, 2)), seakelp: sea(off(2, 0.4, 24, 3), off(2, 0.9, 22, 5)), seablack: sea(off(3, 1.8, 16, 2), off(3, 2.3, 16, 1.5)),
   seahull: { storm: 0, wait: 2500, cam: ship([9, -5.5, -9], [0, -0.6, 0]) }, seakeel: { storm: 0, wait: 2500, sail: 1, cam: ship([2.5, -8, 6], [0, 0, -1]) }, seabrig: { level: 2, storm: 0, wait: 2500, cam: ship([7, -7, 4], [0, 0, -1]) },
@@ -319,6 +323,7 @@ async function one(name) {
   if (s.dive) await p.evaluate((q) => window.__dm.net().room.send('test', { water: [q.x, q.y, q.z] }), s.dive);
   if (s.shark) await p.evaluate((h) => { window.__dm.sharks.hold = h; }, s.shark);
   if (s.swim) await p.evaluate(() => window.__dm.net().room.send('test', { swim: true }));
+  if (s.matey) await pages[1].evaluate((m) => window.__dm.net().room.send('test', m), s.matey);
   if (s.third) await p.evaluate(() => { window.__dm.thirdPerson(true); });
   if (s.third && s.yaw === undefined) await p.evaluate(() => { window.__dm.controls.yaw = 0.35; window.__dm.controls.pitch = -0.12; });
   else if (s.yaw !== undefined) await p.evaluate(([y, q]) => { window.__dm.controls.yaw = y; window.__dm.controls.pitch = q; }, [s.yaw, s.pitch]);

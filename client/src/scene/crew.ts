@@ -128,6 +128,21 @@ export interface CrewView { frame: number; speed: number; forward: number; stati
   /** Which hero this is, one of HERO, for the way they carry themselves. */
   hero?: number }
 
+/** Where the head turns, how high a face is above that when it lies on its back, and how far out from the middle a hat still counts: a feather does not. */
+const NECK = JOINTS[B.head][1], FACE = 0.24, HATTED = 0.27;
+const crowns = new Map<THREE.BufferGeometry, number>();
+/** How high a model's hat or hair stands above its feet. */
+export function crownOf(g: THREE.BufferGeometry): number {
+  let top = crowns.get(g);
+  if (top === undefined) {
+    const p = g.getAttribute('position'), b = g.getAttribute('skinIndex');
+    top = 0;
+    for (let i = 0; i < p.count; i++) if (b.getX(i) === B.head && Math.hypot(p.getX(i), p.getZ(i)) < HATTED) top = Math.max(top, p.getY(i));
+    crowns.set(g, top);
+  }
+  return top;
+}
+
 const clamp1 = (v: number): number => Math.max(-1, Math.min(1, v));
 /** Each look is built once, however many wear it. */
 const models = new Map<number, THREE.BufferGeometry>();
@@ -179,6 +194,14 @@ export class CrewMesh {
   /** Look like someone else. */
   wear(who: number): void { const g = modelOf(who); if (this.mesh.geometry !== g) { this.mesh.geometry = g; this.stand(who); } }
   private stand(who: number): void { const [wide, tall] = BUILD[who] ?? BUILDS[who - NEWCOMERS] ?? [1, 1]; this.mesh.scale.set(wide, tall, wide); }
+  /** The top of the head as it is posed now, hat and all, in the world: standing, lying in the water, or flat on the deck. Call after `animate`. */
+  crest(out: THREE.Vector3): THREE.Vector3 {
+    const h = this.bones[B.head], tall = crownOf(this.mesh.geometry) - NECK;
+    h.updateWorldMatrix(true, false);
+    const e = h.matrixWorld.elements, up = Math.max(0, e[5] / Math.hypot(e[4], e[5], e[6]));
+    // Lying down, the hat points along the ground: then it is the height of a face that counts.
+    return out.set(e[12] + e[4] * tall * 0.6, e[13] + Math.max(e[5] * tall, FACE * (1 - up)), e[14] + e[6] * tall * 0.6);
+  }
   soak(on: boolean): void { this.mesh.material = (on ? CrewMesh.wet : CrewMesh.dry)!; }
 
   /** Arms for whatever weapon is in hand, over the top of standing or walking. An arm at -1.57 points straight ahead. */
