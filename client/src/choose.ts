@@ -1,7 +1,8 @@
 import type * as THREE from 'three';
-import { HEROES, KNOTS, NAME_LONG, SHIPS, cleanName, heroOf } from '@dreadmates/shared';
+import { HERO, HEROES, KNOTS, NAME_LONG, SHIPS, cleanName, heroOf } from '@dreadmates/shared';
 import type { Net } from './net.ts';
 import type { Env } from './scene/env.ts';
+import { icon, type Icon } from './look.ts';
 import { Stage } from './scene/stage.ts';
 
 const read = (k: string): string => { try { return localStorage.getItem(`dm-${k}`) ?? ''; } catch { return ''; } };
@@ -19,6 +20,8 @@ export function lastChoice(): { hero?: number; name?: string; team?: number[]; b
 /** Something of a kind with a class and words of its own. */
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
 
+/** The picture for each hero's ability. */
+const ABLE: Record<number, Icon> = { [HERO.ROOK]: 'grapple', [HERO.EMBER]: 'skip', [HERO.NIX]: 'stream', [HERO.TULLY]: 'patch' };
 const SHIP_LINES: Record<number, string> = {
   1: 'Small, quick and handy. One pirate can sail her.',
   2: 'Taller and longer, with room to fight. She is slower to answer, so bring a crew.',
@@ -43,7 +46,7 @@ export class Chooser {
   private hulls: { box: HTMLElement; take: HTMLButtonElement; note: HTMLElement }[] = [];
   private pages: Record<string, HTMLElement> = {};
   private name = el('input');
-  private go = el('button', 'main', 'Go aboard');
+  private go = el('button', 'plate main', 'Go aboard');
   private say = el('p', 'choose-say');
   private foot = el('div', 'choose-foot');
   private last = '';
@@ -55,13 +58,13 @@ export class Chooser {
     this.root.setAttribute('aria-label', 'Choose your pirate and your ship');
     const heroes = (this.pages.heroes = el('div', 'cards'));
     for (const h of HEROES) {
-      const box = el('article', 'card'), take = el('button', 'take'), who = el('p', 'who'), mate = el('label', 'along'), along = el('input', 'switch'), crown = el('button', 'crown', 'Make captain');
+      const box = el('article', 'card board'), take = el('button', 'take'), who = el('p', 'who'), mate = el('label', 'along'), along = el('input', 'switch'), crown = el('button', 'crown slab', 'Make captain');
       along.type = 'checkbox';
       mate.append(el('span', '', `${h.name} comes along`), along);
       const key = el('kbd', '', 'Q'), able = el('b', '', h.ability), line = el('p', 'line');
       line.append(key, able, ` ${h.line}`);
       take.append(el('h3', '', h.name), el('span', 'trade', h.trade));
-      box.append(take, line, who, mate, crown);
+      box.append(icon(ABLE[h.id]), take, line, who, mate, crown);
       take.onclick = () => { this.net?.pickHero(h.id); write('hero', String(h.id)); };
       along.onchange = () => this.hire(h.id, along.checked);
       crown.onclick = () => { const p = this.who(h.id); if (p) this.net?.handOver(p.slot); };
@@ -70,7 +73,7 @@ export class Chooser {
     }
     const ships = (this.pages.ships = el('div', 'cards two'));
     for (const d of SHIPS) {
-      const box = el('article', 'card'), take = el('button', 'take'), note = el('p', 'who');
+      const box = el('article', 'card board'), take = el('button', 'take'), note = el('p', 'who');
       take.append(el('h3', '', d.name), el('span', 'trade', `${Math.round(d.bow - d.stern)} metres, ${d.cannons.length} guns, ${Math.round(d.handling.top * KNOTS)} knots`));
       box.append(take, el('p', 'line', SHIP_LINES[d.level] ?? ''), note);
       take.onclick = () => { this.net?.pickShip(d.level); if (this.net?.captain) write('ship', String(d.level)); };
@@ -94,7 +97,7 @@ export class Chooser {
     document.body.append(this.root);
     this.show('heroes');
   }
-  private tab(page: string, text: string): void { const b = el('button', '', text); b.dataset.page = page; b.onclick = () => this.show(page); this.tabs.append(b); }
+  private tab(page: string, text: string): void { const b = el('button', 'slab', text); b.dataset.page = page; b.onclick = () => this.show(page); this.tabs.append(b); }
   private show(page: string): void {
     for (const [k, e] of Object.entries(this.pages)) e.hidden = k !== page;
     for (const b of this.tabs.querySelectorAll('button')) b.setAttribute('aria-current', String(b.dataset.page === page));
