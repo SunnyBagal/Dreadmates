@@ -6,6 +6,7 @@ import {
 } from '@dreadmates/shared';
 import { Arsenal } from './arsenal.ts';
 import { Battle, FOE, freshShip, type Sim } from './battle.ts';
+import { Conductor } from './conductor.ts';
 import { Guards } from './guards.ts';
 import { Haul } from './haul.ts';
 import { Mate } from './mate.ts';
@@ -55,6 +56,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private wish = new Float32Array(MAX_CREW * 3);
   /** Seconds before someone who has just left the ship can take hold of her again. Until their client hears of it, their inputs still point the way the ship does. */
   private loose = new Float32Array(MAX_CREW);
+  private band = new Conductor();
   private stormTarget = 0;
   /** Set by tests to sail on with nobody at the wheel, keeping the wheel where it is. */
   private testPace = 0;
@@ -78,6 +80,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.bo = new MateSchema();
     for (let i = 0; i < MAX_CREW; i++) this.state.hp.push(HP.full);
     this.state.hull = 1;
+    this.state.tune = this.state.tuneAt = this.state.danger = 0;
     this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at));
     this.haul = new Haul(this.state, this.ship, (type, m) => this.tell(type, m));
     this.powder = new Powder({
@@ -237,6 +240,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.recover(dt);
     if (this.sim.flood >= 1) this.goDown();
     this.syncShip();
+    this.band.step(st, dt);
     for (const p of st.players.values()) { this.changeFrame(p, dt); if (p.frame !== FRAME.SHIP && isBucket(p.load)) p.load = LOAD.NONE; }
   }
 
