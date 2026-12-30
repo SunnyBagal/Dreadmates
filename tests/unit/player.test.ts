@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TUNE, TUNES, partOf, type TuneDef } from '@dreadmates/shared';
 import { LEAD } from '../../client/src/music/band.ts';
@@ -32,6 +33,11 @@ beforeEach(() => {
 afterEach(() => { song.sung = was; vi.unstubAllGlobals(); });
 
 describe('sung songs', () => {
+  it('has a file for every part of every singing, and no others', () => {
+    song.sung = was;
+    const want = TUNES.flatMap((d) => (d.sung ?? []).flatMap((s) => Array.from({ length: d.parts }, (_, k) => `${s}-${k}.mp3`)));
+    expect(readdirSync(new URL('../../client/public/songs', import.meta.url)).sort()).toEqual(want.sort());
+  });
   it('plays the files on the beat, and the band is not heard', async () => {
     await play(long + 2, 50, 51);
     expect(laid.map((x) => x.sung)).toEqual([true, true]); // Told only a second ahead, the band gets the first part ready in case. For the rest it is not asked.

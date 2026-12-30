@@ -18,7 +18,8 @@ await wait(12);
 await send({ foe: { far: 45, bearing: 1.5, heading: 0 }, holdFire: true, flood: 0.4 });
 await wait(10);
 await send({ foe: { far: 45, bearing: 1.5, heading: 0, flood: 1.5 }, flood: 0 });
-await wait(12);
+// Long enough to hear the shanty that follows a win.
+await wait(26);
 const tapes = [];
 for (const p of [a, b]) {
   tapes.push(await tapeOf(p));

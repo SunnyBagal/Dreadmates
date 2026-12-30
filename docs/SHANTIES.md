@@ -1,6 +1,6 @@
 # How the shanties are sung
 
-The band in the game is code. Sung words are not something that code can do well, so the shanties are sung by a model on our own computer and kept as small files. **State: Drunken Sailor is in the game, two singings the owner chose, turn about. The other two are played by the band alone.**
+The band in the game is code. Sung words are not something that code can do well, so the shanties are sung by a model on our own computer and kept as small files. **State: all three are sung in the game, by the takes the owner chose. Drunken Sailor has two, turn about.**
 
 ## The model
 | What | Where from | Licence |
@@ -27,8 +27,10 @@ The model's own way of running holds the singer twice, once at 32 bits, and stal
 |---|---|---|---|---|
 | `drunken-sailor-1-*.mp3` | words in `tools/shanties/drunken-sailor.json` | 11 | 0: its own way, without the guide | 30 December 2026 |
 | `drunken-sailor-2-*.mp3` | the same | 22 | 0.5: half the work keeps to the guide | 30 December 2026 |
+| `blow-the-man-down-1-*.mp3` | words in `tools/shanties/blow-the-man-down.json` | 33 | 0 | 30 December 2026 |
+| `long-haul-home-1-*.mp3` | words in `tools/shanties/long-haul-home.json` | 33 | 0 | 30 December 2026 |
 
-Whisper hears most of the words in the first and fewer in the second. Whether the tune is the old one note for note has not been checked. Each is 1.24 MB: 9 parts at 112 kbit/s, brought to -19 LUFS.
+Whisper hears most of the words in the first and fewer in the second. Blow the Man Down leaves out the merchantman verse. The Long Haul Home has all its lines, with some sung again at the end. At strength 0 the model does not hear the guide, so the tune is its own reading of the words and the style. Nobody has checked any of them note for note against the old tunes, or ours. 112 kbit/s, brought to -19 LUFS: 1.24 MB for each Drunken Sailor, 1.14 for Blow the Man Down and 1.71 for The Long Haul Home, 5.3 MB in all.
 
 ## In the game
 The parts are fetched one at a time after play starts and unpacked as they are needed. If a part is not there three seconds before it is due, the band makes it too, and whichever is ready is played. Everything stays on the server's clock. The server also counts how often a tune has begun (`take`), and that picks the singing, so the whole crew hears the same one.
