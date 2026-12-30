@@ -63,6 +63,12 @@ export const GuardSchema = schema({
   yaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }),
   /** How much of it is left, 0 to 1. */
   hp: t.quantized({ min: 0, max: 1, bits: 8 }),
+  /** Counts the acts it has begun, so that the same blow twice running is two. Then which part of the fight he is in, 0 to 2. */
+  nth: t.uint8(), part: t.uint8(),
+  /** Hundredths of a second this warning is drawn out, and tenths of a metre: how far this leap goes, or how much chain is out. */
+  hold: t.uint8(), out: t.uint8(),
+  /** What draws people to it. See `WIND` in the shared rules. */
+  wind: t.uint8(),
 }, 'Guard');
 export type GuardSchema = SchemaType<typeof GuardSchema>;
 /** A shark. See `SHARK` in the shared rules. `y` is measured as a swimmer's is. While none is about, nothing is sent. */
