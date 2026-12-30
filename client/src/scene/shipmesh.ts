@@ -311,6 +311,12 @@ export class ShipMesh {
     this.clear = Math.min(1, this.clear + dt * 4);
     this.ghosts.forEach((g, i) => { g.visible = gun >= 0; g.matrixWorldNeedsUpdate = true; (g.material as THREE.Material).opacity = lerp(1, i ? 0.3 : 0.14, this.clear); });
   }
+  /** How far down her colours are, 0 at the masthead to 1 gone. Struck, they come down by themselves. */
+  private struck = 0;
+  strike(on: boolean, dt: number): void {
+    this.struck = on ? Math.min(1, this.struck + dt / 2.6) : 0;
+    this.flag.hoisted = 1 - this.struck;
+  }
   /** Take the sails out of the picture for someone aiming a cannon. */
   furlFor(gunner: boolean): void { this.rig.visible = !gunner; if (this.jib) this.jib.visible = !gunner; }
 

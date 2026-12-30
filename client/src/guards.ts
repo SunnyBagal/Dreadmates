@@ -22,6 +22,10 @@ export class GuardsView {
   private began = GUARD_POSTS.map(() => ({ act: -1, t: 0, struck: false, step: 0, x: 0, z: 0, speed: 0 }));
   private view: GuardView = { act: 0, age: 0, speed: 0, hp: 1, time: 0 };
   private net: Net | undefined;
+  /** How far each is still knocked back by a cut. */
+  private shock = GUARD_POSTS.map(() => 0);
+  jolt(i: number, by: number): void { this.shock[i] = Math.max(this.shock[i], by); }
+  dead(i: number): boolean { return this.began[i].act === ACT.DEAD || this.began[i].act < 0; }
   /** Set by tools to hold one of them in the middle of an act, to be looked at. */
   hold: { i: number; act: number; age: number }[] = [];
 
@@ -60,8 +64,10 @@ export class GuardsView {
       w.x = x; w.z = z;
       w.speed += ((moved > 14 || BLOWS[act] ? 0 : moved) - w.speed) * (1 - Math.exp(-dt * 10));
       const y = groundHeight(x, z);
-      m.group.position.set(x, y, z);
-      m.group.rotation.y = yaw;
+      // Struck, it rocks away from us and comes back.
+      const hit = (this.shock[i] *= Math.exp(-dt * 9)), away = Math.hypot(x - eye.x, z - eye.z) || 1;
+      m.group.position.set(x + (x - eye.x) / away * hit * 0.13, y, z + (z - eye.z) / away * hit * 0.13);
+      m.group.rotation.set(-hit * 0.09, yaw, hit * 0.05);
       v.act = act; v.age = t - w.t; v.speed = w.speed; v.hp = a[at + 4]; v.time = t + i * 2.3;
       const held = this.hold.find((h) => h.i === i);
       if (held) { v.act = held.act; v.age = held.age; v.time = 3; v.speed = 0; }

@@ -24,7 +24,7 @@ export function fuzz(seed: number, minutes: number, level = 1): { faults: Fault[
     const isle = pick([HOME, TREASURE, TRADER, LAIR]), b = berthOf(isle, room.room.ship.beam), site = digSite(st.site), spots = [[site.x + 1, site.z], [TRADER.x + 17.5, TRADER.z], [LAIR.x + 10, LAIR.z], [isle.x + isle.side * 25, isle.z]];
     room.cheat(id, pick<object>([
       { at: [b.x, b.z, 0], anchor: 1, speed: 0 }, { at: [0, 0, 0], anchor: 0, sail: 1 }, { land: pick(spots) }, { land: pick(spots) }, { land: pick(spots) }, { foe: { far: 45, bearing: 1.5, heading: 0 } }, { flood: r() * 1.2 }, { breach: 3 },
-      { hands: pick([st.loot[0].by ? LOOT.BARREL : LOOT.CHEST, LOOT.BARREL, LOOT.POWDER, LOOT.COFFER, LOOT.HOARD, LOOT.PLANKS]) }, { hurt: 60 }, { hurt: 100 }, { swim: true, over: r() * 10 - 5 }, { spark: 0.1 }, { guards: 'wake' }, { bucket: st.players.get(id).load ? undefined : 1 }, { stow: [4, 5, 8, 4, 10] }, { planks: pick([0, 3, 6]) }, { place: [1.4, room.room.ship.deck, 1.5] }, { mine: true }, { hour: 23 }, { flood: 1.3 },
+      { hands: pick([st.loot[0].by ? LOOT.BARREL : LOOT.CHEST, LOOT.BARREL, LOOT.POWDER, LOOT.COFFER, LOOT.HOARD, LOOT.PLANKS]) }, { hurt: 60 }, { hurt: 100 }, { swim: true, over: r() * 10 - 5 }, { spark: 0.1 }, { guards: 'wake' }, { bucket: st.players.get(id).load ? undefined : 1 }, { stow: [4, 5, 8, 4, 10] }, { planks: pick([0, 3, 6]) }, { place: [1.4, room.room.ship.deck, 1.5] }, { mine: true }, { hour: 23 }, { flood: 1.3 }, { aboard: [0.3, -1.2] }, { aboard: [0.3, 0.8] }, { aboard: [-0.5, 3], fell: true },
     ]));
   };
   for (; n < minutes * 3600 && faults.length < 40; n++) {

@@ -1,4 +1,4 @@
-import { BREATH, isUnder, WRECKS, BAIL, throwsLeft, canPlank, leakage, leftBehind, LOST, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, TRADER_AT, atTrader, carry, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, worth, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
+import { BREATH, isUnder, WRECKS, BAIL, throwsLeft, canPlank, leakage, leftBehind, LOST, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, MEN, TRADER_AT, atTrader, carry, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, worth, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import { goods } from './goods.ts';
 import { glimpse, islandLabel, astray, nearestAfloat, nextGoal, type Goal } from './goal.ts';
@@ -315,6 +315,11 @@ export class Hud {
       else if (net.self.y < -2.4) this.say('C', 'down', 'Space', WRECKS.some((w) => Math.hypot(me.x - w.x, me.z - w.z) < 24) ? 'up      There is a wreck here. Look inside it' : 'up      You swim the way you look');
       else this.say('', islandAt(me.x, me.z, 12) ? 'Swim for the beach, or at the ship. Hold W and you climb her side' : 'Swim at the ship and hold W to climb her side. C dives');
       return;
+    }
+    if (p.frame === FRAME.FOE) {
+      this.quiet();
+      if (this.offer(net, handy, ours, me)) return;
+      return this.say('', now[S.foe] === 3 ? 'She is ours, and going down by the head. Jump for your own deck' : net.voyage.men & MEN.all ? 'Cut down her crew and she strikes her colours' : '');
     }
     if (p.frame === FRAME.LAND) {
       this.quiet();

@@ -25,6 +25,7 @@ const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const NEWS: Record<string, string> = {
   'foe-sunk': 'She is going down!', cargo: 'She is going down! Her cargo is afloat: sail close, look at it and press F.', sunk: 'She is lost! Go down with her, or swim for it.', 'new-ship': 'A new ship, and a fresh start.', tight: 'All patched. The pumps will clear the water.', 'tight-full': 'All patched, but there is too much water for the pumps. Fetch a bucket from the mast!',
   planked: 'A new plank. She is sounder for it.', sound: 'Sound as the day she was launched.',
+  'foe-taken': 'She strikes her colours! Her cargo is ours.',
   'foe-leaves': 'The raiders turn away. They keep clear of the islands.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
   'lair-found': 'Widowmaw. The charts say nothing of it, and sailors will not speak of it.', 'lair-quiet': 'The island is quiet. For now.', 'hoard-sunk': 'The hoard has gone to the bottom!',
   'coffer-sunk': 'A small chest has gone to the bottom.', fruit: 'Fruit for the larder.', 'larder-full': 'The larder is full.', stowed: 'Planks for the store.',
@@ -57,10 +58,10 @@ export class Fight {
   private shown: number[];
   /** Seconds for which our own throw of the bucket has already been seen. */
   private sloshed = 0;
-  private lie = { traverse: 0, lift: 0 };
+  private barrel = { traverse: 0, lift: 0 };
   private rig: ShipPose = { wheel: 0, sail: 1, trim: 0, anchor: 0, fill: 0.8, heading: 0, wind: 0 };
   private view: CrewView = { frame: 0, speed: 0, forward: 0, station: 0, grounded: true, ctl: 0, pitch: 0, time: 0, y: 0, busy: 0, load: 0 };
-  private q = new THREE.Quaternion(); private e = new THREE.Euler(0, 0, 0, 'YXZ'); private one = new THREE.Vector3(1, 1, 1); private at = new THREE.Vector3();
+  private e = new THREE.Euler(0, 0, 0, 'YXZ'); private one = new THREE.Vector3(1, 1, 1); private at = new THREE.Vector3();
   private a = vec(); private b = vec(); private c = vec(); private d = vec();
   private aim: Shot = { id: 0, ship: 0, gun: 0, t: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
   private turn = 0; private lastHeading = 0; private wasOpen = 0;
@@ -133,10 +134,10 @@ export class Fight {
       const c = this.def.cannons[i];
       let to = 0, up: number = GUN.rest, k = 1 - Math.exp(-dt * 3);
       // Our own barrel lies just where we look.
-      if (i === gun) { this.point(ours, c, traverseOf(c, controls.yaw), layOf(c, controls.pitch)); to = this.lie.traverse; up = this.lie.lift; k = 1; }
+      if (i === gun) { this.point(ours, c, traverseOf(c, controls.yaw), layOf(c, controls.pitch)); to = this.barrel.traverse; up = this.barrel.lift; k = 1; }
       else for (let p = 0; p < BODIES; p++) {
         const o = S.crew + p * C.size;
-        if (p !== net.slot && T[o + C.on] && T[o + C.station] === STATION.CANNON + i) { this.point(ours, c, T[o + C.ctl], T[o + C.ctl2]); to = this.lie.traverse; up = this.lie.lift; k = 1 - Math.exp(-dt * 24); }
+        if (p !== net.slot && T[o + C.on] && T[o + C.station] === STATION.CANNON + i) { this.point(ours, c, T[o + C.ctl], T[o + C.ctl2]); to = this.barrel.traverse; up = this.barrel.lift; k = 1 - Math.exp(-dt * 24); }
       }
       g.traverse += (to - g.traverse) * k; g.lift += (up - g.lift) * k; g.kick = kick(this.since[0][i], reloadOf(c));
     });
@@ -177,20 +178,27 @@ export class Fight {
   private ringed = true;
   /** How a gun aimed this way lies in the ship as we draw her. A mortar has no barrel to tip toward the sea: it only shows its range. */
   private point(ours: Pose, c: ShipDef['cannons'][number], traverse: number, lay: number): void {
-    if (c.kind === 'mortar') { this.lie.traverse = traverse * 0.55; this.lie.lift = 0.04 + 0.24 * (lay / MORTAR.far); } else barrel(ours, c, traverse, lay, this.lie);
+    if (c.kind === 'mortar') { this.barrel.traverse = traverse * 0.55; this.barrel.lift = 0.04 + 0.24 * (lay / MORTAR.far); } else barrel(ours, c, traverse, lay, this.barrel);
   }
 
   private battered = 0;
+  /** Where she lies this frame. Before anyone is drawn: some may be standing on her. */
+  lie(T: Float64Array, sea: Sea, dt: number): void {
+    if (!(T[S.foe] > 0)) return;
+    const swing = clamp(wrapAngle(T[S.fheading] - this.lastHeading) / dt, -0.5, 0.5);
+    this.lastHeading = T[S.fheading];
+    this.turn += (swing - this.turn) * (1 - Math.exp(-dt * 5));
+    shipPose(RAIDER, { x: T[S.fx], z: T[S.fz], heading: T[S.fheading], speed: T[S.fspeed], flood: T[S.fflood] }, this.turn, sea, this.pose);
+    this.tilt.setFromEuler(this.e.set(this.pose.pitch, this.pose.heading, this.pose.roll));
+    this.ship.group.matrix.compose(this.at.set(this.pose.x, this.pose.y, this.pose.z), this.tilt, this.one);
+    this.ship.group.matrixWorldNeedsUpdate = true;
+  }
+  /** How she is turned and tipped. */
+  readonly tilt = new THREE.Quaternion();
   private enemy(T: Float64Array, t: number, sea: Sea, ours: Pose, dt: number): void {
     const on = T[S.foe] > 0 && T[S.fflood] < 1.97, d = RAIDER;
     this.ship.group.visible = on;
     if (!on) { this.battered = 0; return; }
-    const swing = clamp(wrapAngle(T[S.fheading] - this.lastHeading) / dt, -0.5, 0.5);
-    this.lastHeading = T[S.fheading];
-    this.turn += (swing - this.turn) * (1 - Math.exp(-dt * 5));
-    shipPose(d, { x: T[S.fx], z: T[S.fz], heading: T[S.fheading], speed: T[S.fspeed], flood: T[S.fflood] }, this.turn, sea, this.pose);
-    this.ship.group.matrix.compose(this.at.set(this.pose.x, this.pose.y, this.pose.z), this.q.setFromEuler(this.e.set(this.pose.pitch, this.pose.heading, this.pose.roll)), this.one);
-    this.ship.group.matrixWorldNeedsUpdate = true;
     const r = this.rig;
     r.wheel = T[S.fwheel]; r.sail = T[S.fsail]; r.trim = T[S.ftrim]; r.heading = T[S.fheading]; r.wind = windDirection(t);
     r.fill += (0.25 + sailEfficiency(r.heading, r.trim, t) * 0.75 - r.fill) * (1 - Math.exp(-dt * 2.5));
@@ -206,7 +214,8 @@ export class Fight {
     this.ship.hurt(1 - this.battered);
     this.wake.ship(this.pose.x, this.pose.z, this.pose.heading, T[S.fspeed], dt, d, 1);
     const v = this.view;
-    this.men.update(this.crew, v, r.wheel, to, t, dt);
+    this.men.update(this.crew, v, r.wheel, to, t, T, dt);
+    this.ship.strike(T[S.foe] === 3, dt);
     // Smoke tells you how badly she is hurt.
     const hurt = T[S.fflood];
     if (hurt > 0.3 && Math.random() < dt * (3 + hurt * 9)) {

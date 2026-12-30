@@ -1,7 +1,8 @@
 import {
-  ACT, BLOWS, FRAME, GUARDS, GUARD_POSTS, GUARD_SHORE, LAIR, BODIES, SWEEP, clamp, groundHeight, leap, wrapAngle,
+  ACT, BLOWS, FRAME, GUARDS, GUARD_POSTS, GUARD_SHORE, LAIR, BODIES, MET, SWEEP, clamp, groundHeight, leap, wrapAngle,
   type Vec3,
 } from '@dreadmates/shared';
+import { land, type Blow } from './blows.ts';
 import { GuardSchema, type PlayerSchema, type VoyageState } from './schema.ts';
 import type { Targets } from './targets.ts';
 
@@ -11,6 +12,10 @@ const PAST = 32;
 const ROOM = 1.4;
 /** Knocked back by a blow: never more than 10 cm a step, like everything that moves a player. */
 const THROWN = { out: 5.2, up: 3 } as const;
+/** Blows too heavy for one blade to turn. */
+const HEAVY: ReadonlySet<number> = new Set([ACT.SMASH, ACT.POUNCE]);
+/** Seconds longer it stands open when a blow of its own is met just in time. */
+const REEL = 0.6;
 /** Seconds it hunts without getting one blow in before it gives up, and looks about before going home. */
 const GIVE_UP = 7, LOOK = 2.2;
 /** One that cannot reach you folds up. Its shell and timbers then turn most of a shot, and it heals. */
@@ -22,12 +27,12 @@ const AGAIN = 600;
 /** Leave the island alone this long with the hoard still on it, and whatever you killed there is up again. */
 const RISE = 60;
 
-interface Mind { age: number; wary: number; heard: number; idle: number; gap: number; hp: number; /** Crew already hit by this blow, as bits. */ hit: number; prey: number; grudge: Float32Array }
+interface Mind { age: number; wary: number; heard: number; idle: number; gap: number; hp: number; /** Seconds more it stands open, its blow turned. */ reel: number; /** Crew already hit by this blow, as bits. */ hit: number; prey: number; grudge: Float32Array }
 
 /** The guardians of the black island. The server alone moves them and decides what they hit. */
 export class Guards implements Targets {
   private st: VoyageState;
-  private hurt: (p: PlayerSchema, by: number) => void;
+  private land: (p: PlayerSchema, b: Blow) => void;
   private send: (type: string, m: unknown) => void;
   private random: () => number;
   private minds: Mind[];
@@ -36,9 +41,10 @@ export class Guards implements Targets {
   private alone = 0;
   private quiet = false;
 
-  constructor(st: VoyageState, hurt: (p: PlayerSchema, by: number) => void, send: (type: string, m: unknown) => void = () => {}, random: () => number = Math.random) {
-    this.st = st; this.hurt = hurt; this.send = send; this.random = random;
-    this.minds = GUARD_POSTS.map(() => ({ age: 0, wary: 0, heard: 0, idle: 0, gap: 0, hp: 0, hit: 0, prey: -1, grudge: new Float32Array(BODIES) }));
+  /** `strike` takes a blow that has reached somebody. Without one it lands at once. */
+  constructor(st: VoyageState, hurt: (p: PlayerSchema, by: number) => void, send: (type: string, m: unknown) => void = () => {}, random: () => number = Math.random, strike?: (p: PlayerSchema, b: Blow) => void) {
+    this.st = st; this.land = strike ?? ((p, b) => { land(p, b, 0, hurt); }); this.send = send; this.random = random;
+    this.minds = GUARD_POSTS.map(() => ({ age: 0, wary: 0, heard: 0, idle: 0, gap: 0, hp: 0, reel: 0, hit: 0, prey: -1, grudge: new Float32Array(BODIES) }));
     for (const g of GUARD_POSTS) { const s = new GuardSchema(); s.kind = g.kind; s.x = g.x; s.z = g.z; s.yaw = g.yaw; s.act = ACT.ASLEEP; s.hp = 1; st.guards.push(s); }
     this.revive();
   }
@@ -85,7 +91,7 @@ export class Guards implements Targets {
 
   private begin(i: number, act: number): void {
     const g = this.st.guards[i], m = this.minds[i];
-    g.act = act; m.age = 0; m.hit = 0;
+    g.act = act; m.age = 0; m.hit = 0; m.reel = 0;
     if (act === ACT.HUNTING) m.idle = 0;
     if (act === ACT.WAKING) {
       m.wary = 0;
@@ -175,13 +181,10 @@ export class Guards implements Targets {
         m.hit |= 1 << q.slot;
         m.idle = 0;
         const dx = q.x - g.x, dz = q.z - g.z, far = Math.hypot(dx, dz) || 1;
-        q.vx += (dx / far) * THROWN.out; q.vz += (dz / far) * THROWN.out;
-        const v = Math.hypot(q.vx, q.vz); if (v > THROWN.out) { q.vx *= THROWN.out / v; q.vz *= THROWN.out / v; }
-        q.vy = THROWN.up; q.grounded = false;
-        this.hurt(q, b.hurt);
+        this.land(q, { by: b.hurt, dx: -dx / far, dz: -dz / far, ...THROWN, heavy: HEAVY.has(g.act), met: (how) => { if (how === MET.CLEAN) m.reel = REEL; } });
       }
     }
-    if (m.age < b.wind + b.strike + b.rest) return;
+    if (m.age < b.wind + b.strike + b.rest + m.reel) return;
     m.gap = 0.15 + this.random() * 0.4;
     const idle = m.idle;
     this.begin(i, ACT.HUNTING);

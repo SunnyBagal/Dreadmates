@@ -19,4 +19,5 @@ export * from './guards.ts';
 export * from './weapons.ts';
 export * from './flag.ts';
 export * from './sharks.ts';
+export * from './blade.ts';
 export * from './castaway.ts';
