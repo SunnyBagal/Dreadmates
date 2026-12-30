@@ -9,7 +9,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 3px #0009; }
 #dot { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: var(--cream); box-shadow: 0 0 3px #000a; }
 #prompt { position: absolute; left: 0; right: 0; top: 61%; text-align: center; font-size: 24px; text-shadow: var(--edged); opacity: 0; transition: opacity .12s; white-space: pre; }
-#prompt.on { opacity: 1; }
+#prompt.on { opacity: 1; } #prompt.low { top: auto; bottom: 158px; }
 #prompt i { display: inline-block; width: 1.6em; }
 #prompt kbd { min-width: 32px; height: 32px; margin: -4px 10px 0 0; font-size: 20px; line-height: 30px; }
 #gauges { position: absolute; left: 50%; bottom: 66px; transform: translateX(-50%); display: grid; gap: 13px; text-shadow: var(--edged); }
@@ -92,10 +92,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 .seg span { display: block; border: 12px solid transparent; border-image: url("/ui/slab.webp") 48 fill / 14px; font: 700 1.1em/1 var(--carved); text-align: center; cursor: pointer; } .seg span:hover { filter: brightness(1.28); }
 .seg input:checked + span { border-image-source: url("/ui/plate.webp"); color: #2a1408; text-shadow: 0 1px 0 #ffdca866; } .seg input:focus-visible + span { outline: 3px solid var(--cream); }
 .row { display: grid; grid-template-columns: 11em 1fr 3em; gap: 14px; align-items: center; min-height: 4.4cqh; }
-.row input[type="range"] { width: 100%; accent-color: var(--sun); } .row output { text-align: right; font-variant-numeric: tabular-nums; }
-.switch { appearance: none; justify-self: end; grid-column: 2 / -1; width: 46px; height: 26px; margin: 0; border-radius: 13px; background: #0f0704b0; border: 1px solid #fff3dc66; cursor: pointer; position: relative; }
-.switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--cream); transition: transform .12s; }
-.switch:checked { background: var(--sun); } .switch:checked::after { transform: translateX(20px); background: var(--ink); }
+.row input[type="range"] { width: 100%; margin: 0; } .row output { text-align: right; font-variant-numeric: tabular-nums; }
+.switch { justify-self: end; grid-column: 2 / -1; }
 #pause [type="reset"] { margin-top: auto; align-self: flex-start; }
 .panel h3 { margin: 0 0 -1cqh; font: 700 1.35em/1.1 var(--carved); color: var(--sun); }
 .panel dl { display: grid; grid-template-columns: 6.5em 1fr; gap: 1.1cqh 14px; margin: 0; } .panel dd { margin: 0; font-weight: 500; }

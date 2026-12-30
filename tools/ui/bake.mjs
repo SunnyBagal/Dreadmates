@@ -8,7 +8,7 @@ import { CELL, engrave } from './engrave.mjs';
 import { paste, png, sheet } from './grain.mjs';
 import { ICONS } from './icons.mjs';
 import { S } from './metal.mjs';
-import { edging, key, planking, plate, port, scrap } from './panels.mjs';
+import { edging, key, knob, planking, plate, port, scrap } from './panels.mjs';
 
 const root = new URL('../../', import.meta.url).pathname, to = `${root}client/public/ui/`, tmp = mkdtempSync(`${tmpdir()}/ui-`), css = [];
 mkdirSync(to, { recursive: true });
@@ -34,14 +34,14 @@ const pieces = [
   ['tube-frame', frame(220, [[0, 9]], { seed: 17, rust: 0.6, lip: 3.6, collar: 6 })],
   ['oak', fill(300, 17, 'oak', 4)], ['sea', fill(300, 7, 'sea', 5, true)], ['blood', fill(250, 16, 'blood', 6, true)], ['weed', fill(190, 12, 'weed', 7)], ['brass', fill(220, 9, 'brass', 9)], ['breath', fill(220, 9, 'sea', 15, true)],
   ['oak-lip', lip(17, 'oak', 5)], ['sea-lip', lip(7, 'sea', 5)], ['blood-lip', lip(16, 'blood', 3)], ['weed-lip', lip(12, 'weed', 8)], ['brass-lip', lip(9, 'brass', 6)], ['breath-lip', lip(9, 'sea', 16)],
-  ['port', port()],
+  ['port', port()], ['knob', knob()],
 ];
-const WHERE = { 'ship-frame': '.bar.ship > i::after', 'me-frame': '.bar.me > i::after', 'mate-frame': '.bar.mate-hp > i::after', 'tube-frame': '.bar.tube > i::after', port: '.port' };
+const WHERE = { 'ship-frame': '.bar.ship > i::after', 'me-frame': '.bar.me > i::after', 'mate-frame': '.bar.mate-hp > i::after', 'tube-frame': '.bar.tube > i::after', port: '.port', knob: '.switch::after, input[type="range"]::-moz-range-thumb, input[type="range"]::-webkit-slider-thumb' };
 for (const [paint, on] of Object.entries({ oak: '.bar.ship > i', sea: '.bar.ship > .wet', blood: '.bar.me > i', weed: '.bar.mate-hp > i', brass: '.bar.tube > i', breath: '.bar.tube.air > i' })) { WHERE[paint] = `${on} > b`; WHERE[`${paint}-lip`] = `${on} > b::after`; }
 const wide = 1040, gap = 6, put = []; let x = 0, y = 0, row = 0;
 for (const [name, s] of pieces) { if (x + s.w > wide) { x = 0; y += row + gap; row = 0; } put.push([name, s, x, y]); x += s.w + gap; row = Math.max(row, s.h); }
 const bars = sheet(wide, y + row);
-for (const [name, s, a, b] of put) { paste(bars, s, a, b); css.push(`${WHERE[name]} { background-position: ${-a / S}px ${-b / S}px; }`); }
+for (const [name, s, a, b] of put) { paste(bars, s, a, b); for (const on of WHERE[name].split(', ')) css.push(`${on} { background-position: ${-a / S}px ${-b / S}px; }`); }
 save('bars', bars);
 
 save('edge', edging(), 50); save('planks', planking(128, 5), 70);

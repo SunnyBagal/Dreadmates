@@ -89,3 +89,5 @@ export function port(n = 64, seed = 41) {
   }
   return out;
 }
+/** A turned bronze knob, for sliders and switches. */
+export const knob = (n = 24, seed = 51) => forge(n, n, [{ at: (x, y) => ball(x, y, n / 2, n / 2 - 1, n / 2 - 3), high: 3, edge: 3, dome: true, of: BRONZE }, { at: (x, y) => Math.max(ball(x, y, n / 2, n / 2 - 1, n / 2 - 5.5), -ball(x, y, n / 2, n / 2 - 1, n / 2 - 7.2)), high: -0.8, edge: 0.8, base: 3, of: BRONZE }, ...rivets([[n / 2, n / 2 - 1]], 2.6, BRONZE, 1.4, 3)], { seed, rust: 0.25, chip: 0.4 });

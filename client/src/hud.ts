@@ -112,7 +112,9 @@ export class Hud {
     box.lastElementChild!.textContent = text;
   }
   private bailing = false;
-  private gunned = 0;
+  private gunned = 0; private low = false;
+  /** Words lie lower while someone works a station, clear of what they are looking at. */
+  private manning(on: boolean): void { if (on !== this.low) { this.low = on; this.prompt.classList.toggle('low', on); } }
   /** What Bo is up to. */
   private mate(net: Net, now: Float64Array, mine: number): void {
     let held = mine === STATION.HELM ? 'you have the wheel' : '';
@@ -263,6 +265,7 @@ export class Hud {
     this.warn(open, wet);
     this.mate(net, now, p.station);
     if (p.station === STATION.DOWN) { this.quiet(); return this.say('', 'Knocked out. You will be back on your feet in a moment.'); }
+    if (p.frame !== FRAME.SHIP) this.manning(false);
     if (p.frame === FRAME.WATER) {
       this.quiet();
       if (this.offer(net, handy, ours)) return;
@@ -279,6 +282,7 @@ export class Hud {
       return this.say('', '');
     }
     const s = stationById(d, p.station);
+    if (!s) this.manning(false);
     if (s?.id === STATION.CLIMB_MAST) { this.quiet(); return this.say('F', `Let go      ${s.hint}`); }
     if (s) {
       const c = net.value('ctl'), c2 = net.value('ctl2');
@@ -294,8 +298,9 @@ export class Hud {
         this.one.show('Sail', 0, c, c < 0.05 ? 'furled' : Math.abs(off) < 0.3 ? 'catching the wind' : off > 0 ? 'swing it left (A)' : 'swing it right (D)');
       } else { this.two.hide(); this.one.show('Anchor', 0, 1 - c, c < 0.03 ? 'up' : c > 0.97 ? 'on the bottom' : c > 0.6 ? 'holding' : 'coming up'); }
       // At a gun the words would lie right across the target, so they soon go.
-      this.gunned = s.id >= STATION.CANNON ? this.gunned + dt : 0;
-      if (this.gunned > 2.5) this.say('', ''); else this.say('F', `Let go      ${s.hint}`);
+      // At the wheel they come to rest under the ship's own compass, and go once they have been read.
+      this.gunned += dt; this.manning(true);
+      if (this.gunned > (s.id >= STATION.CANNON ? 2.5 : s.id === STATION.HELM ? 8 : 1e9)) this.say('', ''); else this.say('F', `Let go      ${s.hint}`);
       return;
     }
     this.gunned = 0;
