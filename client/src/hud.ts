@@ -1,7 +1,8 @@
-import { BAIL, throwsLeft, FOOD, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, canPlank, leakage, TRADER_AT, atTrader, carry, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, offer, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
+import { BAIL, throwsLeft, FOOD, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, canPlank, leakage, TRADER_AT, atTrader, carry, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, offer, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import { goods } from './goods.ts';
 import { glimpse, islandLabel, nextGoal, type Goal } from './goal.ts';
+import { Bar, bar } from './look.ts';
 import type { Net } from './net.ts';
 import { C, S } from './timeline.ts';
 import { MAX_CREW } from '@dreadmates/shared';
@@ -24,30 +25,6 @@ class Meter {
     this.box.lastElementChild!.textContent = text;
     this.bar.style.left = `${Math.min(from, to) * 100}%`;
     this.bar.style.width = `${Math.max(0.015, Math.abs(to - from)) * 100}%`;
-  }
-}
-
-/** A health bar with its percentage. The page is only touched when the number changes. */
-class Bar {
-  private box: HTMLElement; private fill: HTMLElement; private pct: HTMLElement; private last = -1; private on = true;
-  constructor(box: HTMLElement) { this.box = box; this.fill = box.querySelector('i b')!; this.pct = box.querySelector('.pct')!; }
-  /** One more for a crewmate, under the others. */
-  static mate(): Bar {
-    const box = document.createElement('div');
-    box.className = 'bar mate-hp'; box.innerHTML = '<span class="name"></span><i><b></b></i><span class="pct"></span>';
-    $('vitals').append(box);
-    return new Bar(box);
-  }
-  name(text: string): void { const e = this.box.querySelector('.name')!; if (e.textContent !== text) e.textContent = text; }
-  show(on: boolean): void { if (on !== this.on) { this.on = on; this.box.hidden = !on; } }
-  /** `part` runs from 0 to 1. Anything left at all reads as at least 1%. */
-  set(part: number): void {
-    const n = part > 0 ? Math.max(1, Math.round(Math.min(1, part) * 100)) : 0;
-    if (n === this.last) return;
-    this.last = n;
-    this.fill.style.width = `${n}%`;
-    this.pct.textContent = `${n}%`;
-    this.box.classList.toggle('low', n <= 30);
   }
 }
 
@@ -103,7 +80,7 @@ export class Hud {
   private two = new Meter('gauge2');
   private hull = new Bar($('ship'));
   private health = new Bar($('health'));
-  private mates = Array.from({ length: MAX_CREW - 1 }, () => Bar.mate());
+  private mates = Array.from({ length: MAX_CREW - 1 }, () => { const b = bar('mate-hp', 'Mate'); b.show(false); $('vitals').append(b.box); return b; });
   private leak = '';
   private dial = new Dial();
   private told = '';
@@ -137,16 +114,10 @@ export class Hud {
     box.firstElementChild!.textContent = !open ? 'Bail her out' : left <= 45 ? 'She is sinking!' : 'Repairs needed';
     box.lastElementChild!.textContent = text;
   }
-  /** Water in her, as a second reading along the foot of the ship's bar. */
-  private sea(wet: number): void {
-    const n = Math.round(Math.min(1, wet) * 100);
-    if (n === this.wet) return;
-    this.wet = n;
-    $('flood').style.width = `${n}%`;
-  }
-  private wet = 0;
   private bailing = false;
-  private gunned = 0;
+  private gunned = 0; private low = false;
+  /** Words lie lower while someone works a station, clear of what they are looking at. */
+  private manning(on: boolean): void { if (on !== this.low) { this.low = on; this.prompt.classList.toggle('low', on); } }
   /** What Bo is up to. */
   private mate(net: Net, now: Float64Array, mine: number): void {
     let held = mine === STATION.HELM ? 'you have the wheel' : '';
@@ -193,7 +164,7 @@ export class Hud {
   private quiet(): void { this.one.hide(); this.two.hide(); }
 
   private goal: Goal = { title: '', text: '', x: 0, z: 0, place: '' };
-  private purse = [-1, -1];
+  private purse = [-1, -1, -1];
   private task = ''; private telling = 0;
   /** The next thing to do, the gold mark on the compass, and what is in the purse and the larder. */
   private voyage(net: Net, view: number, me: Vec3, ours: Pose, dt: number): void {
@@ -212,9 +183,9 @@ export class Hud {
     }
     const dx = g.x - me.x, dz = g.z - me.z, far = Math.hypot(dx, dz);
     this.dial.mark('goal', view, g.title ? Math.atan2(dx, dz) : undefined, g.title ? `${g.place[0].toUpperCase()}${g.place.slice(1)} ${far < 20 ? Math.round(far) : Math.round(far / 10) * 10} m` : '');
-    [v.gold, v.food].forEach((n, i) => {
+    [v.gold, v.food, v.planks].forEach((n, i) => {
       if (this.purse[i] === n) return;
-      const e = $(i ? 'food' : 'gold');
+      const e = $(['gold', 'food', 'planks'][i]);
       e.textContent = `${n}`;
       if (this.purse[i] >= 0 && n > this.purse[i]) this.leap(e);
       this.purse[i] = n;
@@ -239,6 +210,7 @@ export class Hud {
       case 'climb': this.say('F', load ? `Carry ${thing} aboard` : 'Climb aboard'); return true;
       case 'rescue': this.say('F', 'Get hauled back to the ship'); return true;
       case 'ashore': this.say('F', load ? `Carry ${thing} ashore` : 'Step ashore'); return true;
+      case 'stow': this.say('F', `Stow the planks below      ${v.planks} of ${PLANKS.most} in the store`); return true;
       case 'drop': this.say('F', net.self.frame === FRAME.WATER ? `Let go of ${thing}${sinks ? '. It will sink' : ''}` : `Put ${thing} down`); return true;
       case 'sell': {
         const gold = offer(load, v.voyage, false), food = offer(load, v.voyage, true);
@@ -285,8 +257,9 @@ export class Hud {
     let open = 0;
     for (let i = 0; i < net.holes.length; i++) if (net.holes[i].open) open++;
     const wet = now[S.flood], hp = net.hp;
-    this.hull.set(net.voyage.hull); this.sea(wet); this.health.set(hp / 100);
-    const leak = wet >= 1 ? 'going down' : open ? `${open} ${open === 1 ? 'hole' : 'holes'} below` : wet >= BAIL.tide ? 'bail her out' : wet > 0.01 ? 'pumping out' : '';
+    const water = Math.round(clamp(wet, 0, 1) * 100);
+    this.hull.set(net.voyage.hull); this.hull.water(wet); this.health.set(hp / 100);
+    const why = wet >= 1 ? 'going down' : open ? `${open} ${open === 1 ? 'hole' : 'holes'} below` : wet >= BAIL.tide ? 'bail her out' : wet > 0.01 ? 'pumping out' : '', leak = why && `${water}% water, ${why}`;
     if (leak !== this.leak) { this.leak = leak; const e = $('water'); e.hidden = !leak; e.textContent = leak; }
     let crew = 0;
     for (let i = 0; i < MAX_CREW; i++) if (i !== net.slot && now[S.crew + i * C.size + C.on]) { const b = this.mates[crew++]; b.show(true); b.set((net.voyage.hp[i] ?? 100) / 100); }
@@ -295,6 +268,7 @@ export class Hud {
     this.warn(open, wet, leakage(net.holes, net.voyage.hull));
     this.mate(net, now, p.station);
     if (p.station === STATION.DOWN) { this.quiet(); return this.say('', 'Knocked out. You will be back on your feet in a moment.'); }
+    if (p.frame !== FRAME.SHIP) this.manning(false);
     if (p.frame === FRAME.WATER) {
       this.quiet();
       if (this.offer(net, handy, ours)) return;
@@ -311,6 +285,7 @@ export class Hud {
       return this.say('', '');
     }
     const s = stationById(d, p.station);
+    if (!s) this.manning(false);
     if (s?.id === STATION.CLIMB_MAST) { this.quiet(); return this.say('F', `Let go      ${s.hint}`); }
     if (s) {
       const c = net.value('ctl'), c2 = net.value('ctl2');
@@ -326,8 +301,9 @@ export class Hud {
         this.one.show('Sail', 0, c, c < 0.05 ? 'furled' : Math.abs(off) < 0.3 ? 'catching the wind' : off > 0 ? 'swing it left (A)' : 'swing it right (D)');
       } else { this.two.hide(); this.one.show('Anchor', 0, 1 - c, c < 0.03 ? 'up' : c > 0.97 ? 'on the bottom' : c > 0.6 ? 'holding' : 'coming up'); }
       // At a gun the words would lie right across the target, so they soon go.
-      this.gunned = s.id >= STATION.CANNON ? this.gunned + dt : 0;
-      if (this.gunned > 2.5) this.say('', ''); else this.say('F', `Let go      ${s.hint}`);
+      // At the wheel they come to rest under the ship's own compass, and go once they have been read.
+      this.gunned += dt; this.manning(true);
+      if (this.gunned > (s.id >= STATION.CANNON ? 2.5 : s.id === STATION.HELM ? 8 : 1e9)) this.say('', ''); else this.say('F', `Let go      ${s.hint}`);
       return;
     }
     this.gunned = 0;

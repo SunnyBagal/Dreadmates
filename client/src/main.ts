@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import {
   walledAt,
   FOOD, FRAME, ISLANDS, MAX_CREW, PLAYER, RAIDER, STATION, Sea, clamp, lerp, deckHeight, groundHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
-  TRADER, TRADER_AT, BUCKETS, isBucket, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
+  TRADER, TRADER_AT, BUCKETS, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { GunView } from './aim.ts';
 import { RAIDER_SIZE } from './goal.ts';
-import { Audio } from './audio.ts';
+import { Audio, type Group } from './audio.ts';
 import { Controls } from './controls.ts';
 import { Fight } from './fight.ts';
 import { CLIMB_GLIDE, close as closeGap } from './glide.ts';
@@ -295,7 +295,7 @@ function drawVoyage(t: number, dt: number): void {
   bail.flood = n.timeline.now[S.flood]; bail.thrown = bucket.poured > 0; let out = isBucket(me.load) ? 1 : 0;
   for (let i = 0; i < MAX_CREW; i++) if (i !== n.slot && isBucket(n.timeline.now[S.crew + i * C.size + C.load])) out++;
   bail.free = out < BUCKETS;
-  handy(def, pose, me.frame === FRAME.WATER ? sea.height(me.x, me.z) : 0, me, controls.yaw, v.loot, reachable, bail, digging && controls.holding('KeyF'));
+  handy(def, pose, me.frame === FRAME.WATER ? sea.height(me.x, me.z) : 0, me, controls.yaw, v.loot, reachable, bail, digging && controls.holding('KeyF'), roomForPlanks(v.planks));
   // Our own hands start at once; the server decides when the work is done.
   eating = Math.max(0, eating - dt);
   if (playing && controls.holding('KeyE') && eating === 0 && n.hp < 100 && n.hp > 0 && v.food > 0 && !me.load && me.station === STATION.NONE) { eating = FOOD.bite; audio.munch(); }
@@ -583,7 +583,9 @@ for (const b of document.querySelectorAll<HTMLElement>('.invite')) b.onclick = a
 };
 const saved = (k: string, or: string) => { try { return localStorage.getItem(`dm-${k}`) ?? or; } catch { return or; } };
 const save = (k: string, v: string) => { try { localStorage.setItem(`dm-${k}`, v); } catch { /* Private windows may refuse. */ } };
-const DEFAULTS: Record<string, string> = { motion: '0.5', picture: '1', sens: '1', fov: '74', volume: '0.8', invert: '0', hints: '1' };
+const DEFAULTS: Record<string, string> = { motion: '0.5', picture: '1', sens: '1', fov: '74', volume: '0.8', music: '0.5', effects: '1', voices: '1', invert: '0', hints: '1' };
+/** Which sounds each slider moves. */
+const LOUD: Record<string, Group> = { volume: 'all', music: 'music', effects: 'effects', voices: 'voices' };
 const form = pause.querySelector<HTMLFormElement>('form')!;
 const field = (k: string) => form.elements.namedItem(k) as HTMLInputElement | RadioNodeList;
 function apply(k: string, v: string): void {
@@ -591,11 +593,11 @@ function apply(k: string, v: string): void {
   else if (k === 'picture') { if (picture !== Number(v)) { picture = Number(v); resize(); } }
   else if (k === 'sens') controls.sensitivity = Number(v);
   else if (k === 'fov') { baseFov = Number(v); if (mode !== 'title') { camera.fov = baseFov; camera.updateProjectionMatrix(); } }
-  else if (k === 'volume') audio.volume(Number(v) ** 2);
+  else if (k in LOUD) audio.volume(LOUD[k], Number(v) ** 2);
   else if (k === 'invert') controls.invert = v === '1';
   else if (k === 'hints') $('keys').hidden = v !== '1';
   const f = field(k);
-  if (f instanceof HTMLInputElement && f.type === 'range') f.nextElementSibling!.textContent = k === 'fov' ? `${v}°` : k === 'volume' ? `${Math.round(Number(v) * 100)}%` : Number(v).toFixed(1);
+  if (f instanceof HTMLInputElement && f.type === 'range') f.nextElementSibling!.textContent = k === 'fov' ? `${v}°` : k in LOUD ? `${Math.round(Number(v) * 100)}%` : Number(v).toFixed(1);
 }
 function show(k: string, v: string): void {
   const f = field(k);
