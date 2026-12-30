@@ -86,8 +86,8 @@ function launch(d: ShipDef, slot: number): void {
   ship.group.matrixAutoUpdate = false;
   fight = new Fight(env, d, spray, wake, audio, lamps.foeLight);
   ourLamps = lanternsOf(d); foeLamps = lanternsOf(RAIDER);
-  ship.group.add(fight.hold.group, bo.group);
   bucket = new BucketView(d);
+  ship.group.add(fight.hold.group, bo.group, bucket.marks.group);
   scene.add(bucket.group, ocean.mesh, ship.group, fight.ship.group, fight.fx.group, fight.ladder.mesh);
   weapons = new Weapons(camera, slot, d, pose, crew, fight, spray, wake, audio);
   scene.add(weapons.view.streaks);
@@ -329,6 +329,7 @@ function bucketWork(n: Net, dt: number): void {
   if (mode === 'playing' && reachable.act === 'throw' && !bucket.poured && (controls.clicked || controls.tapped('KeyF'))) { bucket.poured = 0.7; fight.slosh(pose, me.x, me.y, me.z, controls.yaw); }
   for (let i = 0; i < MAX_CREW; i++) bucket.hold(i, i === n.slot ? bucket.load(me.load) : T[S.crew + i * C.size + C.on] ? T[S.crew + i * C.size + C.load] : 0, crew[i].group);
   bucket.update(ship.group, camera, n.slot, (first || close) && !fixedCamera && mode !== 'title', dt);
+  bucket.marks.update(bucket.load(me.load), bucket.hung, T[S.flood], me.frame === FRAME.SHIP && n.hp > 0 && mode !== 'title', me.y < def.deck - 1, T[S.t]);
 }
 
 /** Bo, where the server has him: at the wheel, at a gun, or on his way. */
@@ -670,7 +671,7 @@ async function start(): Promise<void> {
   // Draw every material and effect once before play, so nothing compiles mid-voyage.
   for (const c of crew) { c.group.visible = c.mesh.visible = true; c.soak(c === crew[0]); }
   spray.group.children.forEach((c) => { c.visible = true; });
-  islands.all(); rocks.all(); loot.all(); tools.all(); weapons.view.all(); guards.all();
+  islands.all(); rocks.all(); loot.all(); tools.all(); weapons.view.all(); guards.all(); bucket.marks.all();
   // The enemy and the islands too, wherever the camera points, so they never hitch the game when they come into view.
   const cull = (on: boolean) => [fight.ship.group, islands.group, rocks.group, guards.group, trader.group, ...crew.map((c) => c.group)].forEach((g) => g.traverse((o) => { if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) o.frustumCulled = on; }));
   cull(false);
