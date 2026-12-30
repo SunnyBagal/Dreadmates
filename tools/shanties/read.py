@@ -26,7 +26,7 @@ loader.AutoModel = Lean
 def none(self, compile_model=False): self.mlx_decoder, self.use_mlx_dit, self.mlx_dit_compiled = object(), True, False; return True
 MlxDitInitMixin._init_mlx_dit = none
 def keep(**k):
-    np.savez(out, **{n: v for n, v in k.items() if isinstance(v, np.ndarray)}, shape=np.array(k["src_latents_shape"]), rest=json.dumps({n: v for n, v in k.items() if isinstance(v, (int, float, str, bool)) or v is None}))
+    np.savez(out, **{n: v for n, v in k.items() if isinstance(v, np.ndarray)}, shape=np.array(k["src_latents_shape"]), rest=json.dumps({n: v for n, v in k.items() if isinstance(v, (int, float, str, bool, list)) or v is None}))
     print(f"{out} in {time.time() - start:.0f} s", flush=True); os._exit(0)
 diffusion.mlx_generate_diffusion = keep
 dit = AceStepHandler()
