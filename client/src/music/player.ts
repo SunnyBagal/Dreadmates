@@ -24,6 +24,8 @@ const ASK = 9, SET = 0.5;
 const DOUBT = 3;
 /** Our place and the crew's may drift this far apart before we stop easing and simply cut in where they are. */
 const LOST = 0.18;
+/** A page just opened does not yet know the time well. Let it listen this long before coming in on a tune under way. */
+const SETTLE = 1.5;
 /** Loudness of the music at a full slider. */
 const FULL = 2;
 
@@ -57,7 +59,7 @@ export class Player {
   private told = -1; private toldAt = 0;
   /** The sound card's clock less the shared one. */
   private offset = NaN;
-  private wait = 0; private danger = -1; private stocked = false;
+  private wait = 0; private danger = -1; private stocked = false; private fresh = 0;
   /** For tests and tools: parts made by the band, sung from a file, started and joined late, and the furthest one began from its place. */
   readonly tally = { made: 0, sung: 0, started: 0, joined: 0, astray: 0 };
 
@@ -100,6 +102,7 @@ export class Player {
   /** Word from the server: whatever plays now ends at `at`, and `tune` begins there. */
   private hear(tune: number, at: number, take: number, t: number): void {
     if (!this.stocked) { this.stocked = true; void this.stock(); }
+    if (this.told === -1) this.fresh = this.c.currentTime;
     this.told = tune; this.toldAt = at;
     this.until = Math.min(this.until, at);
     for (let i = this.parts.length - 1; i >= 0; i--) {
@@ -132,7 +135,7 @@ export class Player {
       if (!p.ordered && p.song !== 'here' && (p.song === 'none' || due - t < DOUBT)) { p.ordered = true; this.ask({ id: p.id, tune: p.tune, take: Math.abs(Math.floor(p.at)) % 997, part: k }); }
       // Give the singers until the last moment, or a second when we come in part way.
       const late = due - t < 0.3, hope = p.song === 'coming' && (!late || (due < t && now - p.asked < 1));
-      if (p.ready && !hope && due - t < SET) this.start(p, t, now);
+      if (p.ready && !hope && due - t < SET && (due > t || now - this.fresh > SETTLE)) this.start(p, t, now);
     }
   }
   /** Fetch and unpack the sung part. The browser unpacks it off the page's own thread. */
@@ -166,7 +169,7 @@ export class Player {
     const long = partOf(p.tune), ideal = p.due + this.offset;
     let at = ideal, rate = 1;
     // Follow straight on from the part before, a hair fast or slow, to be back with the others by its end.
-    for (const x of this.parts) if (x.tune === p.tune && x.at === p.at && x.part === p.part - 1 && x.sources.length && Math.abs(x.next - ideal) < LOST) { at = x.next; rate = clamp(long / (ideal + long - at), 0.996, 1.004); }
+    for (const x of this.parts) if (x.tune === p.tune && x.at === p.at && x.part === p.part - 1 && x.sources.length && Math.abs(x.next - ideal) < LOST) { at = x.next; rate = clamp(long / (ideal + long - at), 0.994, 1.006); }
     const begin = at - LEAD, soon = now + 0.03, missed = Math.max(0, soon - begin);
     p.from = at; p.next = at + long / rate; p.over = p.next + TAIL + 0.2;
     p.layers.forEach((b, i) => {

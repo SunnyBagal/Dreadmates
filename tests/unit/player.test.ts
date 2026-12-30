@@ -52,7 +52,7 @@ describe('sung songs', () => {
     await play(1, 50, 51, 3); expect(asked.slice(0, 2)).toContain(`/songs/another-${n}-0.mp3`); expect(laid.length).toBe(1);
   });
   it('comes in at the right place in the file when joining halfway', async () => {
-    await play(1, 50, 50 - long - 5);
+    await play(3, 50, 50 - long - 5);
     expect(laid[0].sung).toBe(true); expect(laid[0].from - (laid[0].at - 100)).toBeCloseTo(5 + LEAD, 3);
   });
 });
