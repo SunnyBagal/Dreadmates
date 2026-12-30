@@ -2,6 +2,7 @@ import { ACT, BTN, COUNTER_AT, FRAME, HERO, LOOT, ORDER, PIT, TRADER, TREASURE, 
 import type { Brains } from './brains.ts';
 import { JOB } from './kinds.ts';
 import { DONE, FAIL, GOING, flat, vec, type Job, type Mind } from './mind.ts';
+import { haulIn, throws } from './quick.ts';
 import { go, railBy } from './travel.ts';
 
 const w = vec(), l = vec();
@@ -29,8 +30,8 @@ const HOOK: Job = {
       if (!a.kind || a.by || a.deep || a.frame !== FRAME.WATER || (a.kind === LOOT.FRUIT && b.full)) continue;
       const far = flat(a, sim);
       // At anchor she comes no nearer to it.
-      if (sim.anchor > 0.6 && !hooks(b, a)) continue;
-      if (far < 24) offer(i, far < 11 ? 47 - far * 0.2 : 37 - far * 0.2);
+      if (sim.anchor > 0.6 && !hooks(b, a) && !throws(b, m, a)) continue;
+      if (far < 24 || throws(b, m, a)) offer(i, far < 11 ? 47 - far * 0.2 : 37 - far * 0.2);
     }
   },
   act(b, m, dt) {
@@ -38,6 +39,7 @@ const HOOK: Job = {
     if (p.load) return DONE;
     if (!a.kind || a.by || a.frame !== FRAME.WATER) return DONE;
     if (flat(a, sim) > 32) return FAIL;
+    if (haulIn(b, m, a, m.at, -1)) return GOING;
     b.toShip(a.x, 0, a.z, l);
     const r = railBy(def, l.x, l.z), there = go(b, m, FRAME.SHIP, r.x, r.y, r.z, 0.5, dt), yaw = body.toward(l.x, l.z);
     if (there) body.face(yaw, -0.35);
@@ -58,7 +60,7 @@ const SWIM: Job = {
       const a = st.loot[i];
       if (!a.kind || a.by || a.deep || a.frame !== FRAME.WATER || (a.kind === LOOT.FRUIT && b.full) || theirs(b, a.x, a.z, FRAME.WATER)) continue;
       const far = flat(a, sim);
-      if (far < 32 && !hooks(b, a)) offer(i, 38 - far * 0.2);
+      if (far < 32 && !hooks(b, a) && !throws(b, m, a)) offer(i, 38 - far * 0.2);
     }
   },
   act(b, m, dt) {
