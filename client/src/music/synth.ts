@@ -227,20 +227,26 @@ function sing(who: Throat, midi: number, seconds: number, say: string, push: num
   const slope = 1.32 - push * 0.42, wide = 0.013, at = (vowel: string, k: number) => wave(`v${who.id}${vowel}${Math.round(push * 9)}`, f * (1 + k * wide), slope, mouth(vowel, who.size));
   const last = v[1] ?? v[0], flat = at(v[0], -1), sharp = at(v[0], 1), flat2 = last === v[0] ? flat : at(last, -1), sharp2 = last === v[0] ? sharp : at(last, 1), shut = at('u', 0);
   const pitch = new Drift(r, 0.16), shake = new Drift(r, 0.03), force = new Drift(r, 0.2), start = r() * 6.28, scoop = (0.35 + r() * 0.9) * (h ? 1.5 : 1);
-  let p = r() * TABLE, wander = 0, jit = 0, press = 0;
-  for (let i = 0; i < out.length; i++) {
-    const s = i / RATE;
-    if (!(i & 15)) { wander = pitch.next(); jit = shake.next(); press = force.next(); }
-    const vib = Math.sin(start + s * who.rate * 6.283) * who.depth * ease((s - 0.25) / 0.5), lean = vib * 0.5 + 0.5;
-    const fall = s > hold ? (s - hold) * 0.5 : 0;
-    p += f * (1 + vib * wide + wander * 0.0045 + jit * 0.0035 - scoop * 0.0578 * Math.exp(-s * 26) - fall * 0.2) * (TABLE / RATE);
-    const glide = flat2 === flat ? 0 : ease((s - hold * 0.45) / (hold * 0.4)), open = ease(s / 0.07), a = read(flat, p) * (1 - lean) + read(sharp, p) * lean;
-    let x = glide > 0 ? a * (1 - glide) + (read(flat2, p) * (1 - lean) + read(sharp2, p) * lean) * glide : a;
-    // Lips and tongue: every syllable opens from a closed mouth.
-    if (open < 1 && !h) x = x * open + read(shut, p) * 0.7 * (1 - open);
-    // A hoarse voice beats at half its own pitch.
-    x *= 1 + who.rough * push * 0.3 * Math.sin((p / TABLE) * Math.PI) + jit * 0.12 * push;
-    out[i] = x * ease(s / (h ? 0.035 : 0.05)) * (s > hold ? Math.exp(-(s - hold) / 0.032) : 1) * (1 - (0.1 + 0.2 * push) * Math.min(1, s / hold) + press * 0.12);
+  // Lips, breath and pitch move slowly, so they are worked out every 16 samples and the loudness glides between.
+  let p = r() * TABLE, env = 0;
+  for (let i = 0; i < out.length; i += 16) {
+    const s = i / RATE, e = s + 16 / RATE, end = Math.min(out.length, i + 16), wander = pitch.next(), jit = shake.next(), press = force.next();
+    const vib = Math.sin(start + s * who.rate * 6.283) * who.depth * ease((s - 0.25) / 0.5), lean = vib * 0.5 + 0.5, fall = s > hold ? (s - hold) * 0.5 : 0;
+    const step = f * (1 + vib * wide + wander * 0.0045 + jit * 0.0035 - scoop * 0.0578 * Math.exp(-s * 26) - fall * 0.2) * (TABLE / RATE);
+    const glide = flat2 === flat ? 0 : ease((s - hold * 0.45) / (hold * 0.4)), open = h ? 1 : ease(s / 0.07);
+    // The four wave shapes in play and how much of each. Every syllable opens from a closed mouth.
+    const g1 = (1 - lean) * (1 - glide) * open, g2 = lean * (1 - glide) * open, g3 = (1 - lean) * glide * open, g4 = lean * glide * open, g5 = 0.7 * (1 - open);
+    const to = ease(e / (h ? 0.035 : 0.05)) * (e > hold ? Math.exp(-(e - hold) / 0.032) : 1) * (1 - (0.1 + 0.2 * push) * Math.min(1, e / hold) + press * 0.12) * (1 + jit * 0.12 * push), rise = (to - env) / 16, rough = who.rough * push * 0.3;
+    for (let j = i; j < end; j++) {
+      p += step; env += rise;
+      const n = p | 0, k = p - n, q = n & MASK, w = (n + 1) & MASK;
+      let x = (flat[q] * g1 + sharp[q] * g2) * (1 - k) + (flat[w] * g1 + sharp[w] * g2) * k;
+      if (glide > 0) x += (flat2[q] * g3 + sharp2[q] * g4) * (1 - k) + (flat2[w] * g3 + sharp2[w] * g4) * k;
+      if (open < 1) x += (shut[q] * (1 - k) + shut[w] * k) * g5;
+      // A hoarse voice beats at half its own pitch.
+      out[j] = x * env * (1 + rough * SINE[(n >> 1) & MASK]);
+    }
+    env = to;
   }
   if (h) breath(out, r, 0, 0.11, 1500, 0.7, 0.3 * (0.4 + push), 0.02);
   breath(out, r, 0, hold, 2300 * who.size, 0.7, 0.03 + 0.02 * push, 0.05);
