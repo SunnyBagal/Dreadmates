@@ -1,5 +1,7 @@
+import { FLAG_SKULLS } from '@dreadmates/shared';
+
 /**
- * The badges a crew can fly, all our own drawings, cut like a sailmaker's patch: one colour, with the cloth showing
+ * The badges a crew can fly. The first ones are our own drawings, cut like a sailmaker's patch: one colour, with the cloth showing
  * through where it is cut away. Drawn in a box from -50 to 50. The same drawings lie faintly behind the constellations.
  */
 interface Mark {
@@ -184,13 +186,33 @@ const path = (d: string): Path2D => { let p = paths.get(d); if (!p) paths.set(d,
 /** Scratch space where a badge is cut out before it is laid on. */
 let scratch: CanvasRenderingContext2D | undefined;
 
+type Skull = typeof import('./skulls.ts').SKULL_PATHS[number];
+let skulls: readonly Skull[] | undefined, coming: Promise<void> | undefined;
+/** The owner's skulls are big, so they are only fetched once somebody flies one or opens the flag maker. */
+export const badgeReady = (id: number): boolean => id < FLAG_SKULLS || skulls !== undefined;
+export function fetchSkulls(): Promise<void> {
+  return coming ??= import('./skulls.ts').then((m) => { skulls = m.SKULL_PATHS; }, (e) => { coming = undefined; throw e; });
+}
+
+/** Lays a skull on the scratch space. `body` is all of it filled in, grown by so much all round; otherwise only what is drawn. */
+function laySkull(k: CanvasRenderingContext2D, s: Skull, real: number, body: boolean, grow: number): void {
+  k.scale(0.1, 0.1);
+  const all = path(`${s.rim ?? ''}${s.ink}`), whole = body && s.rim ? path(s.rim) : all;
+  if (body && s.bone) k.fill(path(s.bone));
+  k.fill(whole, 'evenodd');
+  // As with the other badges, a very small one is drawn a little bolder.
+  const line = grow > 0 ? grow : real < 30 ? 1.5 : 0;
+  if (line) { k.lineWidth = line * 10; k.stroke(whole); }
+}
+
 /**
  * Draws a badge `size` pixels across, its middle at x, y. `edge` is a thin line round it, for cloth it would be lost on,
  * and `width` that line's width as a share of the badge.
+ * `pale` says the ink is lighter than what it lies on. A skull drawn in line is then turned about, so its bone is still the light part.
  */
-export function drawBadge(g: CanvasRenderingContext2D, id: number, x: number, y: number, size: number, ink: string, edge?: string, width = 0.05): void {
-  const marks = DRAWINGS[id];
-  if (!marks?.length) return;
+export function drawBadge(g: CanvasRenderingContext2D, id: number, x: number, y: number, size: number, ink: string, edge?: string, width = 0.05, pale = false): void {
+  const marks = DRAWINGS[id] ?? [], skull = id < FLAG_SKULLS ? undefined : skulls?.[id - FLAG_SKULLS];
+  if (!marks.length && !skull) return;
   // Badges are only ever drawn upright, so the drawing's own scale is all that matters for how sharp to be.
   const m = g.getTransform(), scale = Math.hypot(m.a, m.b), real = size * scale, s = Math.ceil(real * 1.25) + 2;
   scratch ??= document.createElement('canvas').getContext('2d', { willReadFrequently: false })!;
@@ -215,6 +237,20 @@ export function drawBadge(g: CanvasRenderingContext2D, id: number, x: number, y:
     }
     g.drawImage(c, 0, 0, s, s, x - s / 2 / scale, y - s / 2 / scale, s / scale, s / scale);
   };
+  if (skull) {
+    const line = skull.rim !== undefined, rim = Math.max(2.2, 100 / real), k = scratch;
+    const put = (color: string, body: boolean, grow: number, cut: boolean): void => {
+      k.setTransform(1, 0, 0, 1, 0, 0); k.globalCompositeOperation = 'source-over'; k.clearRect(0, 0, c.width, c.height);
+      k.lineJoin = k.lineCap = 'round'; k.fillStyle = k.strokeStyle = color;
+      const at = () => k.setTransform(real / 100, 0, 0, real / 100, s / 2, s / 2);
+      at(); laySkull(k, skull, real, body, grow);
+      if (cut) { k.globalCompositeOperation = 'destination-out'; at(); laySkull(k, skull, 100, false, 0); }
+      g.drawImage(c, 0, 0, s, s, x - s / 2 / scale, y - s / 2 / scale, s / scale, s / scale);
+    };
+    if (edge) put(edge, true, width * 200 + (line && pale ? rim * 2 : 0), false);
+    put(ink, line && pale, line && pale ? rim * 2 : 0, line && pale);
+    return;
+  }
   if (edge) lay(edge, width * 200);
   lay(ink, 0);
 }
