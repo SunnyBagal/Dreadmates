@@ -278,6 +278,12 @@ export class Fight {
     if (type === 'skip') {
       // Off the water and on: the old ball ends here, and goes on as a new one.
       this.fx.stop(m.id, 0); this.fx.shoot(m);
+      if (m.bent) {
+        // Gale's wind has it: no splash, only air.
+        for (let i = 0; i < 6; i++) this.fx.puffAt(m.x, m.y, m.z, m.vx * 0.2 + Math.random() - 0.5, 5 + i * 3, m.vz * 0.2 + Math.random() - 0.5, 0.5, 0.5 + i * 0.07, -0.2, 0.5);
+        this.audio.play(Math.hypot(m.x - camera.x, m.y - camera.y, m.z - camera.z), 40, (v, a) => { a.hiss(0.7 * v, 900, 3400, 0.4, 0, 'bandpass'); a.tone(0.2 * v, 300, 900, 0.35, 0, 'triangle'); });
+        return;
+      }
       this.spray.splash(m.x, m.y, m.z, 7, 40); this.wake.puck(m.x, m.z, m.vx * 0.05, m.vz * 0.05, 1.1, 1, 1.6);
       this.audio.skip(Math.hypot(m.x - camera.x, m.y - camera.y, m.z - camera.z));
       return;
