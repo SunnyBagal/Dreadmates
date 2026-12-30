@@ -50,11 +50,11 @@ const STEER: Job = {
     if (!down && helm.wave(def, sim, b.world.st.t, b.prey) !== undefined) return offer(0, 96);
     // Lying beside what she came for, the wheel has nothing more to do.
     if (helm.errand) return offer(0, flat(helm.errand, sim) < def.beam + 9 && sim.speed < 1.2 ? 20 : helm.errand.doing === HELM.FETCHING ? 74 : 40);
+    // After her: nothing else will bring her within reach. Only a hole that would soon sink us comes first, and not even that when he was told twice.
+    if (b.chasing && !down) return offer(0, helm.reck ? 98 : 78);
     // A person has a gun and she leaks: he lashes the wheel while there is sea room, and goes below.
     if (b.foe && b.manned && b.holes && !boarding(b) && m.order === ORDER.NONE && b.count(JOB.MEND, m) === 0 && b.clearAhead(9)) return offer(0, 38);
     // Told to board her, he keeps the wheel for anything less than a ship going down.
-    // After her: nothing else will bring her within reach. But her holes first, if there is nobody else to see to them.
-    if (b.chasing) return offer(0, b.holes && b.count(JOB.MEND, m) === 0 || sim.flood > DEEP && b.count(JOB.BAIL, m) === 0 ? 44 : 78);
     if (helm.fights(sim, b.prey)) return offer(0, boarding(b) ? 84 : 58);
     // Asked for with T, it comes before the work others can do.
     if (helm.bent) return offer(0, down ? 34 : b.asked ? 78 : 56);
@@ -93,7 +93,7 @@ const WEIGH: Job = {
     if (helm.arriving(b.world.def, sim)) return;
     // Nobody is left behind: she waits for any mate still on his way back.
     if (helm.told === 'go' && b.minds.some((o) => o !== m && !onShip(o.p.frame) && flat(o.p, sim) < 90 && !b.staying(o))) return;
-    offer(0, helm.errand?.doing === HELM.FETCHING ? 76 : b.asked ? 78 : 62);
+    offer(0, helm.reck ? 98 : helm.errand?.doing === HELM.FETCHING ? 76 : b.asked || helm.hunt ? 78 : 62);
   },
   act(b, m, dt) {
     if (b.world.sim.anchor < 0.02) return DONE;

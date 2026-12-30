@@ -190,7 +190,7 @@ export class Battle {
     if (this.haven && !this.leaving) this.send('news', 'foe-leaves');
     this.leaving = this.haven;
     if (ours.flood >= 1) this.done = true;
-    else if (!this.done && this.st.voyage === 0 && this.st.hull < RAID.mercy) { this.done = true; this.send('news', 'foe-spares'); }
+    else if (!this.done && !this.begged && this.st.voyage === 0 && this.st.hull < RAID.mercy) { this.done = true; this.send('news', 'foe-spares'); }
   }
   /** One that has given us up sails off, and is forgotten once she is well away. */
   private withdraw(f: Foe, ours: Sim, dt: number): void {
@@ -201,7 +201,9 @@ export class Battle {
   }
   private leaving = false;
   /** Our ship is lost, and their work is done. */
-  private done = false;
+  private done = false; private begged = false;
+  /** They had let us go, and we come after them: then it is a fight again, and they are not merciful twice. */
+  provoke(): void { if (this.done) { this.done = false; this.begged = true; } }
   /** They leave us alone, and we them: near an island, or once they have sunk a ship. */
   get spared(): boolean { return this.haven || this.done; }
 
@@ -233,7 +235,7 @@ export class Battle {
       if (Math.hypot(x, z) < WORLD_RADIUS - 40 && !ROCKS.some((r) => Math.hypot(r.x - x, r.z - z) < r.r + 25) && !ISLANDS.some((i) => Math.hypot(i.x - x, i.z - z) < i.r + HAVEN + 25)) break;
     }
     const f = this.foes[id];
-    if (!this.any) this.leaving = this.done = false;
+    if (!this.any) this.leaving = this.done = this.begged = false;
     f.fit({ x, z, heading: Math.atan2(ours.x - x, ours.z - z), anchor: 0, sail: 1, speed: 6, pace: 1 });
     f.is = FOE.SAILING; f.men = MEN.all;
     f.crew?.muster();
