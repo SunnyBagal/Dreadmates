@@ -50,6 +50,8 @@ describe("the raider's crew with steel in hand", () => {
   });
   it('goes back to wheel and muskets once she is rid of us', () => {
     const w = aboard();
+    // Bo keeps off the guns: a ball that strikes home sends one of them to mend the hole.
+    w.room.cheat('a', { mates: false });
     w.room.run(1.5, { a: idle() });
     expect(w.men.every((m) => m.loose)).toBe(true); expect(w.r.battle.foes[0].boarded).toBe(true);
     w.room.cheat('a', { place: [0, w.r.ship.deck, 0.6] });
