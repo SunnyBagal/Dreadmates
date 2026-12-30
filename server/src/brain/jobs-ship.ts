@@ -166,12 +166,19 @@ const CANNON: Job = {
 
 /** Seconds from sinking, and water in the hold, at which a second pair of hands is spared in a fight. */
 const DIRE = 30, DEEP = 0.45;
+/** All were told, two went, and then a raider came: one stays at it, and this one can be spared for the guns. */
+const spare = (b: Brains, m: Mind, job: number): boolean => {
+  if (!b.foe || m.named) return false;
+  for (const o of b.minds) { if (o === m) { if (m.job?.id === job) return false; } else if (o.order === m.order && !o.down && o.job?.id === job) return true; }
+  return false;
+};
 const MEND: Job = {
   id: JOB.MEND, name: 'patch', laden: true,
   seek(b, m, offer) {
     const { st, sim } = b.world;
     if (!b.holes || sim.flood >= 1 || !onShip(m.p.frame)) return;
     // Two at it are enough, and one in a fight, unless she is about to go down.
+    if (m.order === ORDER.MEND && b.doom > DIRE && spare(b, m, JOB.MEND)) return;
     if (m.order !== ORDER.MEND && b.working(JOB.MEND, ORDER.MEND, m) >= (b.foe && b.doom > DIRE ? 1 : 2)) return;
     const worst = (b.foe ? 53 : 61) + clamp((150 - b.doom) / 120, 0, 1) * 38 + (m.p.hero === HERO.TULLY ? 5 : 0);
     for (let i = 0; i < st.holes.length; i++) {
@@ -227,6 +234,7 @@ const BAILER: Job = {
     // The pumps see to a little water in a tight ship, but not while she leaks.
     const floor = mine ? 0.06 : told ? 0.02 : b.holes ? 0.2 : BAIL.tide;
     if (sim.flood < floor) return;
+    if (told && !mine && sim.flood < DEEP && spare(b, m, JOB.BAIL)) return;
     if (!mine && !told && b.foe && sim.flood < DEEP && b.working(JOB.BAIL, ORDER.BAIL, m) > 0) return;
     // There are two buckets, so two may be at it.
     const score = 44 + sim.flood * 46 + (mine ? 4 : 0) + (m.p.hero === HERO.NIX ? 2 : 0);
