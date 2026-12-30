@@ -52,6 +52,12 @@ export const GuardSchema = schema({
   hp: t.quantized({ min: 0, max: 1, bits: 8 }),
 }, 'Guard');
 export type GuardSchema = SchemaType<typeof GuardSchema>;
+/** A shark. See `SHARK` in the shared rules. `y` is measured as a swimmer's is. While none is about, nothing is sent. */
+export const SharkSchema = schema({
+  act: t.uint8(), x: t.float32(), y: t.float32(), z: t.float32(),
+  yaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }), pitch: t.quantized({ min: -1.2, max: 1.2, bits: 8 }), hp: t.quantized({ min: 0, max: 1, bits: 8 }),
+}, 'Shark');
+export type SharkSchema = SchemaType<typeof SharkSchema>;
 /** Bo, wherever he is on deck. `station` and the two controls are as for a player. */
 export const MateSchema = schema({
   x: t.float32(), y: t.float32(), z: t.float32(), yaw: t.float32(),
@@ -95,6 +101,7 @@ export const VoyageState = schema({
   /** The island he is bound for, plus one. 0 for none. */
   bound: t.uint8(),
   guards: t.array(GuardSchema),
+  sharks: t.array(SharkSchema),
   /** Has this crew been close enough to the black island to know it again? */
   lair: t.boolean(),
   /** What the band plays: `tune` (one of TUNE) begins at `tuneAt` on the shared clock and whatever came before it stops there. `danger` is how fierce the battle music is, 0 to 200. */

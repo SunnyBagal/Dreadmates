@@ -15,6 +15,7 @@ import { Helmsman, MATE, berthNear, warp } from './pilot.ts';
 import { Powder } from './powder.ts';
 import { Raiders } from './raiders.ts';
 import { InputSchema, MateSchema, PlayerSchema, ShipSchema, VoyageState } from './schema.ts';
+import { Sharks } from './sharks.ts';
 import type { Targets } from './targets.ts';
 
 const finite = (v: unknown, lo: number, hi: number, or: number): number =>
@@ -40,6 +41,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private battle!: Battle;
   private haul!: Haul;
   private diving!: Diving;
+  private sharks!: Sharks;
   private guards!: Guards;
   /** Everything a blade, a ball or a blast can hurt. */
   readonly targets: Targets[] = [];
@@ -100,6 +102,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.lair = false;
     this.layHoard();
     this.diving = new Diving(this.state, this.haul, (p, by) => this.hurt(p, by));
+    this.sharks = new Sharks(this.state, (p, by) => this.hurt(p, by), (x, z) => this.sea.height(x, z), (p) => (p.frame === FRAME.SHIP ? shipToWorld(this.pose, p.x, p.y, p.z, this.w) : p));
+    this.targets.push(this.sharks);
     this.arsenal = new Arsenal(this.ship, RAIDER, this.targets, (type, m) => this.tell(type, m));
     this.state.bound = 0;
     // The voyage begins alongside the pier at home.
@@ -176,6 +180,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (Array.isArray(m.afloat)) this.haul.float(Number(m.afloat[0]), Number(m.afloat[1]), Number(m.afloat[2]));
     if (Array.isArray(m.land)) { p.station = STATION.NONE; p.frame = FRAME.LAND; p.x = Number(m.land[0]); p.z = Number(m.land[1]); p.y = landFloor(p.x, p.z, 9, 9); p.vx = p.vy = p.vz = 0; p.grounded = true; }
     if (m.guards === 'wake') this.guards.rouse();
+    if (m.shark !== undefined) { this.sharks.calm = m.shark === false; if (m.shark) this.sharks.come(p, Number(m.shark)); }
     if (m.guards === 'sleep') this.guards.revive();
     if (m.food !== undefined) this.state.food = finite(m.food, 0, FOOD.most, FOOD.start);
     if (m.planks !== undefined) this.state.planks = finite(m.planks, 0, PLANKS.most, PLANKS.start);
@@ -240,6 +245,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.arsenal.record(this.pose, this.battle.foePose, st.foe !== FOE.NONE);
     this.haul.step(this.sim, this.pose, dt);
     this.diving.step(dt);
+    this.sharks.step(dt);
     this.powder.step(dt);
     // Half-finished repairs work loose once nobody is at them.
     for (const h of st.holes) if (h.open && h.mend > 0) h.mend = Math.max(0, h.mend - dt * 0.25);

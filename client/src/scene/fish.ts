@@ -7,8 +7,8 @@ import { submerge } from './water.ts';
 const SHOALS = 4, FISH = 58;
 /** What a shoal is made of: colour, length in metres, how tightly it swims, and its pace in metres a second. */
 const KINDS = [
-  { tint: 0xc9d6da, size: 0.3, loose: 1, pace: 1.5 }, { tint: 0xf2bd32, size: 0.36, loose: 0.8, pace: 0.9 },
-  { tint: 0x3f8fe0, size: 0.24, loose: 0.7, pace: 1.2 }, { tint: 0xe8683a, size: 0.42, loose: 1.3, pace: 0.7 },
+  { tint: 0xc9d6da, size: 0.42, loose: 1, pace: 1.5 }, { tint: 0xf2bd32, size: 0.52, loose: 0.8, pace: 0.9 },
+  { tint: 0x3f8fe0, size: 0.36, loose: 0.7, pace: 1.2 }, { tint: 0xe8683a, size: 0.62, loose: 1.5, pace: 0.7 },
 ];
 interface Home { x: number; y: number; z: number; r: number; kind: number }
 
@@ -96,8 +96,8 @@ const away = (h: Home, eye: THREE.Vector3): number => Math.hypot(h.x - eye.x, h.
 function homes(): Home[] {
   const out: Home[] = [], r = rng(88);
   const put = (x: number, z: number, up: number, round: number): void => { const y = seaBed(x, z); if (y > -5 || y <= DEEP) return; out.push({ x, y: Math.min(-2.6, y + up), z, r: round, kind: Math.floor(r() * KINDS.length) }); };
-  for (const i of ISLANDS) for (let k = 0; k < (i.bleak ? 2 : 7); k++) {
-    const g = (k + r() * 0.6) * (i.bleak ? 3.1 : 0.9), e = inland(i, i.x + Math.sin(g), i.z + Math.cos(g)) + 1 + 14 + r() * 14;
+  for (const i of ISLANDS) for (let k = 0; k < (i.bleak ? 2 : 9); k++) {
+    const g = (k + r() * 0.6) * (i.bleak ? 3.1 : 0.7), e = inland(i, i.x + Math.sin(g), i.z + Math.cos(g)) + 1 + 13 + r() * 12;
     put(i.x + Math.sin(g) * e, i.z + Math.cos(g) * e, 2 + r() * 2.5, 3.5 + r() * 3);
   }
   for (const b of BANKS) { put(b.x + 6, b.z - 5, 3, 7); put(b.x - 8, b.z + 7, 4.5, 4); put(b.x + 2, b.z + 12, 2, 4); }

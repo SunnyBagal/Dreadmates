@@ -15,3 +15,4 @@ export * from './day.ts';
 export * from './music.ts';
 export * from './guards.ts';
 export * from './weapons.ts';
+export * from './sharks.ts';
