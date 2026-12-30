@@ -30,6 +30,11 @@ export class Timeline {
   private lastArrival = 0;
   private relock = false;
 
+  /** As `offset`, but by the promptest news alone. A packet can be late and never early, so this is steady where `offset` leans with the traffic. */
+  private prompt = -Infinity;
+  /** The server's own time at this moment of ours, in seconds: not held back, as `time` is. */
+  clock(localNow: number): number { return localNow + this.prompt; }
+
   /** The slot to fill with the next snapshot. Call `commit` when done. */
   get next(): Float64Array { return this.ring[this.count % RING]; }
 
@@ -37,6 +42,8 @@ export class Timeline {
     const t = this.next[S.t];
     if (this.count > 0 && t <= this.ring[(this.count - 1) % RING][S.t]) return;
     const sample = t - localNow;
+    // It gives way by a hundredth of a second each second, in case the server itself has fallen behind.
+    this.prompt = Math.abs(sample - this.prompt) > 1 ? sample : Math.max(sample, this.prompt - 0.0003);
     if (this.count === 0 || this.relock || Math.abs(sample - this.offset) > 1) {
       this.relock = false;
       this.delay = 0.1;
