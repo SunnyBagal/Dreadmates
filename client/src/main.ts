@@ -785,6 +785,7 @@ async function start(): Promise<void> {
   last = performance.now();
   requestAnimationFrame(frame);
   await warm.all;
+  chooser.prepare(renderer);
   mark('drawn');
   joined.timeline.resync();
   status.textContent = `${note}Send the invite link to a mate, then meet them on deck.`;
