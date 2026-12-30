@@ -1,5 +1,5 @@
 import { BTN, FRAME, GRAVITY, approach, clamp, onFoe, smoothstep } from './constants.ts';
-import { RAIDER, STATION, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth, mastLadder, overOpening, railTop, solidTop, stationById, type Ladder, type ShipDef, type Station } from './ship.ts';
+import { RAIDER, STATION, deckHeight, holdCeiling, houseCeiling, inHouse, holdHalfWidth, hullHalfWidth, mastLadder, overOpening, railTop, solidTop, stationById, type Ladder, type ShipDef, type Station } from './ship.ts';
 import { PIER, islandAt, landFloor, type Island } from './islands.ts';
 import { ROCKS } from './sailing.ts';
 import { BODY, offWrecks, seaBed, stackWidth } from './deep.ts';
@@ -291,6 +291,8 @@ export function collide(d: ShipDef, p: PlayerState, x: number, z: number): void 
     if (p.y > top) { p.y = Math.max(h.floor, top, p.y - EASE); p.vy = Math.min(0, p.vy); }
     return;
   }
+  // In the house, the quarterdeck is overhead.
+  if (!out && inHouse(d, p.y, p.z)) { const top = houseCeiling(d) - PLAYER.height; if (p.y > top) { p.y = Math.max(d.deck, top, p.y - EASE); p.vy = Math.min(0, p.vy); } }
   if (p.y >= railTop(d, p.z) - RAIL) return;
   // Below the top of the rail, you belong to whichever side of it you are on.
   if (!out) {

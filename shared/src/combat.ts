@@ -10,12 +10,13 @@ import { hullHalfWidth, hullProfile, holdHalfWidth, keelLine, railTop, type Cann
 export const GUN = { gravity: 20, speed: 75, reload: 1.3, traverse: 0.8, low: -0.24, high: 0.32, far: 170, rest: 0.05 } as const;
 /**
  * A mortar: you choose where the ball comes down and the powder is measured to suit. Every ball climbs at the same `lob`.
- * No ship carries one yet. It is kept for bigger ones: give a gun `kind: 'mortar'`.
+ * The Galleon carries one behind her wheel. It turns all the way round.
  */
-export const MORTAR = { lob: 0.56, reload: 2.8, traverse: 0.95, near: 14, far: 170 } as const;
+export const MORTAR = { lob: 0.56, reload: 4.5, traverse: Math.PI, near: 14, far: 170 } as const;
 /** Looking down this far aims at the near limit, and up this far at the far one. */
 const LOOK = { down: -0.5, up: 0.6 } as const;
-export const HOLES = 8;
+/** The most holes any ship can have open at once. Each ship has a number of her own, no greater. */
+export const HOLES = 12;
 /** Water in the hold: per second per hole, pumped out per second once she is tight, and seconds of work to patch one. */
 export const LEAK = { rate: 0.0054, pump: 0.022, mend: 1.5, reach: 1.9 } as const;
 /** Past `tide` the pumps cannot cope and someone must bail. Each bucket over the side takes out `bucket`, whatever the level: a little water is one throw, a full hold eight. */
@@ -36,9 +37,10 @@ export const pitchFor = (range: number): number => LOOK.down + (LOOK.up - LOOK.d
 
 /** Where the ball leaves the barrel, in the ship's own space. `traverse` and `lift` are as the barrel lies against the ship. */
 export function muzzle(d: ShipDef, c: CannonSpot, traverse: number, at: Vec3, lift: number = GUN.rest): void {
+  if (c.kind === 'mortar') { at.x = c.x + Math.sin(c.side * Math.PI / 2 + traverse) * 0.5; at.y = c.y + 1.3; at.z = c.z + Math.cos(c.side * Math.PI / 2 + traverse) * 0.5; return; }
   // The gun swings about its port, so the barrel never cuts through the ship's side.
-  const yaw = c.side * Math.PI / 2 + traverse, back = hullHalfWidth(d, c.z) - Math.abs(c.x), long = back + 0.5 * d.fit, out = long * Math.cos(lift) - back;
-  at.x = c.side * hullHalfWidth(d, c.z) + Math.sin(yaw) * out; at.y = d.deck + 0.68 * d.fit + Math.sin(lift) * long; at.z = c.z + Math.cos(yaw) * out;
+  const yaw = c.side * Math.PI / 2 + traverse, back = c.wall - Math.abs(c.x), long = back + 0.5 * d.fit, out = long * Math.cos(lift) - back;
+  at.x = c.side * c.wall + Math.sin(yaw) * out; at.y = c.y + 0.68 * d.fit + Math.sin(lift) * long; at.z = c.z + Math.cos(yaw) * out;
 }
 /**
  * How a barrel lies against the ship to point `traverse` round from her side and `lift` above the horizon.
@@ -77,7 +79,7 @@ export function carry(lift: number, y = 2): number {
 }
 
 /** How far a cannon of hers tipped this much carries over a flat sea, with her on an even keel. */
-export const reachOf = (d: ShipDef, lay: number): number => carry(lay, d.deck + 0.68 * d.fit);
+export const reachOf = (d: ShipDef, lay: number, y = d.deck): number => carry(lay, y + 0.68 * d.fit);
 
 /** A mortar's ball comes down on the sea `range` metres from the muzzle. The ship's roll and speed are allowed for, so it lands where the ring was. */
 function lob(d: ShipDef, pose: Pose, c: CannonSpot, traverse: number, range: number, out: Shot): void {
@@ -141,10 +143,10 @@ export function holeInReach<H extends Vec3 & { open: boolean }>(holes: ArrayLike
   return best;
 }
 
-/** One step of water in the hold. Returns the new level. A tight ship pumps out a little water by herself, but not a lot. */
-export function stepFlood(flood: number, holes: number, dt: number): number {
+/** One step of water in the hold. Returns the new level. A tight ship pumps out a little water by herself, but not a lot. A `roomy` one takes longer to fill. */
+export function stepFlood(flood: number, holes: number, dt: number, roomy = 1): number {
   if (flood >= 1) return Math.min(2, flood + dt / SINK_SECONDS);
-  return clamp(flood + (holes > 0 ? holes * LEAK.rate : flood < BAIL.tide ? -LEAK.pump : 0) * dt, 0, 1);
+  return clamp(flood + (holes > 0 ? holes * LEAK.rate : flood < BAIL.tide ? -LEAK.pump : 0) * dt / roomy, 0, 1);
 }
 
 /** A ship held over on one side by something from below, as her `list` in radians: it comes on and goes off slowly. She is dragged down by it too. Gives the new list. */

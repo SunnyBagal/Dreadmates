@@ -17,7 +17,7 @@ export function bucketsHung(crew: Iterable<{ load: number }>): number { let n = 
 /** Is there one to be had? */
 export const bucketFree = (crew: Iterable<{ load: number }>): boolean => bucketsHung(crew) > 0;
 /** How many bucketfuls would empty her. */
-export const throwsLeft = (flood: number): number => (flood <= 0 ? 0 : Math.ceil(flood / BAIL.bucket - 1e-6));
+export const throwsLeft = (flood: number, roomy = 1): number => (flood <= 0 ? 0 : Math.ceil(flood * roomy / BAIL.bucket - 1e-6));
 
 /** Would a bucketful thrown this way from here go over the side? */
 export function overSide(d: ShipDef, p: { x: number; y: number; z: number }, yaw: number): boolean {
