@@ -38,8 +38,8 @@ const SCENES = {
   // Two doubles on deck, and Silk a few steps off: from inside one it is not drawn.
   doubles: { hour: 18, storm: 1, ...fight, holdFire: true, acts: [[1, 'q', 6]], again: [1, 'q'] },
   dive: { hour: 12, storm: 0, ...fight, foe: undefined, sail: 0, speed: 0, anchor: 1, flood: 0, water: [14, -5, 4] },
-  // Last, for the guardians knock you out, and after the sinking there is no ship.
-  lair: { hour: 18, storm: 0, at: berth(3), anchor: 1, land: land(3), guards: 'wake' },
+  // The guardians would knock you out in the middle of it, so you are kept `whole`. Last the sinking, for there is no ship after it.
+  lair: { hour: 18, storm: 0, at: berth(3), anchor: 1, land: land(3), guards: 'wake', whole: true },
   sinking: { hour: 18, storm: 1, ...fight, foe: undefined, place: DECK, flood: 0.985 },
 };
 const HIDDEN = !!process.env.HEADLESS, names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(SCENES);
@@ -82,6 +82,7 @@ for (const name of names) {
     for (const [who, key] of s.acts) await crew[who - 1].keyboard.press(key);
     if (s.again) { await page.waitForTimeout(700); await crew[s.again[0] - 1].keyboard.press(s.again[1]); await page.waitForTimeout(300); await page.evaluate((m) => window.__dm.net().room.send('test', m), { place: [0.6, DECK[1], -3] }); }
   }
+  if (s.whole) await page.evaluate(() => { window.keep = setInterval(() => window.__dm.net().room.send('test', { whole: true }), 200); });
   await page.waitForTimeout(2200);
   const r = await page.evaluate(async () => {
     const d = window.__dm, out = { calls: 0, triangles_k: 0 }; window.watch(); window.lookups = 0; d.stats.reset();
@@ -97,6 +98,7 @@ for (const name of names) {
     const t = d.stats.summary(), a = (n) => +n.toFixed(1);
     return { ...out, works: [...seen].sort().join(' '), garbage_KB: a(made / frames / 1024), lookups: a(window.lookups / frames), script_ms: a(d.stats.cpu), p95_ms: a(t.p95), p99_ms: a(t.p99), worst_ms: a(t.max) };
   });
+  await page.evaluate(() => clearInterval(window.keep));
   if (!s.mauled && await page.evaluate(() => window.__dm.net().hp <= 0)) bad.push(`${name}: knocked out before the end, so this was not a fair look`);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
   const quiet = !HIDDEN && Math.max(load, loadavg()[0]) < QUIET;
