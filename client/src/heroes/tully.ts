@@ -35,15 +35,16 @@ export class TullyView implements HeroView {
     this.wood.frustumCulled = false; this.wood.visible = false; this.wood.castShadow = this.wood.receiveShadow = true;
     this.wood.matrixAutoUpdate = false;
     this.group.add(this.wood);
-    const g = new THREE.BufferGeometry(), index: number[] = [], many = (ROUND + 1) * GLOW.length, shade = new Float32Array(many * 3);
+    const g = new THREE.BufferGeometry(), index: number[] = [], many = (ROUND + 1) * GLOW.length, shade = new Float32Array(many * 4);
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(many * 3), 3).setUsage(THREE.DynamicDrawUsage));
     // Gold where she meets the water, dying away over the sea and up her side, so that it has no edge anywhere.
     for (let i = 0; i <= ROUND; i++) for (let k = 0; k < GLOW.length; k++) {
       const o = i * GLOW.length + k, on = o + GLOW.length, l = GLOW[k][2];
-      shade.set([l, l * 0.38, l * 0.03], o * 3);
+      shade.set([l, l * 0.38, l * 0.03, 1], o * 4);
       if (i < ROUND && k < GLOW.length - 1) index.push(o, o + 1, on, on, o + 1, on + 1);
     }
-    g.setAttribute('color', new THREE.BufferAttribute(shade, 3)); g.setIndex(index);
+    g.setAttribute('color', new THREE.BufferAttribute(shade, 4)); g.setIndex(index);
+    // The same shader as the sweep of a blade, which has four parts to its colour.
     this.light = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     this.light.frustumCulled = false; this.light.visible = false; this.light.matrixAutoUpdate = false; this.light.renderOrder = 6;
     this.group.add(this.light);
