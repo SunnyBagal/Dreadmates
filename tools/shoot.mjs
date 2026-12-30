@@ -279,6 +279,13 @@ const SHOTS = {
   swordcrab: { ...byCrab, item: 1, swing: [0, 11] }, swordcrabheavy: { ...byCrab, item: 1, swing: [2, 19] }, swordswim: { storm: 0, wait: 1500, swim: true, yaw: 0.6, pitch: -0.1, item: 1, swing: [0, 11] }, tswordswim: { storm: 0, wait: 1500, swim: true, yaw: 0.6, pitch: -0.1, third: true, item: 1, swing: [0, 11] },
   brigcannon: { level: 2, storm: 0, wait: 1500, cam: ship([0.2, 4.4, -0.6], [2.9, 2.8, 2.6]) },
 };
+// The great wave: coming up astern, seen from the wheel and from the side; and taking her side-on.
+Object.assign(SHOTS, {
+  wavehelm: { storm: 0, hour: 15, wait: 4300, station: 1, third: true, yaw: 3.14, pitch: 0.02, test: { swell: 0 } },
+  waveride: { storm: 0, hour: 15, wait: 5000, test: { swell: 0 }, cam: ship([34, 7, 16], [0, 4, 0]) },
+  wavefar: { storm: 0, hour: 18, wait: 4600, test: { swell: 0 }, cam: { from: { x: 120, y: 26, z: 60 }, to: { x: 0, y: 2, z: -10 } } },
+  waveside: { storm: 0, hour: 11, wait: 4600, test: { swell: 1.57 }, cam: ship([3, 7, 38], [0, 4, 0]) },
+});
 const want = process.argv.slice(2);
 // No defaults: 5173 and 2567 are the game people play on.
 const base = process.env.URL, port = process.env.PORT;
