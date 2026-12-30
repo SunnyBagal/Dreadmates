@@ -91,6 +91,8 @@ export const VoyageState = schema({
   foe: t.uint8(),
   /** Only sent to those who could see her. */
   enemy: t.ref(ShipSchema).view(SEEN.FOE),
+  /** The enemy the crew's guns are to go for, plus one. 0 for none marked. */
+  mark: t.uint8(),
   /** Her crew on deck. See `MEN` in the shared rules. */
   men: t.uint8(),
   fencers: t.array(ManSchema).view(SEEN.FOE),
