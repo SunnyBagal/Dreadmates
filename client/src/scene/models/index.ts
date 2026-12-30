@@ -6,6 +6,6 @@
 export { cutlass, pistol, rifle } from './arms.ts';
 export { planks } from './timber.ts';
 export { forearm } from './hand.ts';
-export { PAIL, barrel, bucket, bucketWater, powderKeg } from './cooper.ts';
+export { barrel, bucket, bucketWater, powderKeg } from './cooper.ts';
 export { CARD, cardTexture, compassCard, helmCompass } from './compass.ts';
 export { itemMaterial } from './shape.ts';
