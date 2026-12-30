@@ -4,12 +4,14 @@ import { TestRoom, idle } from './room.ts';
 
 const KEYS = [BTN.USE, BTN.USE, BTN.USE, BTN.JUMP, BTN.FIRE, BTN.FIRE, BTN.MEND, BTN.LOAD, BTN.EAT];
 const [HOME, TREASURE, TRADER, LAIR] = ISLANDS;
+/** What a message may carry when somebody writes their own. */
+const ODD: unknown[] = [undefined, null, NaN, Infinity, -Infinity, -1, 0.5, 3, 1e308, 2 ** 53, '', 'stop', 'x'.repeat(3000), '\u0000\ud800', [], [NaN, NaN, NaN], [1, 1, 1, 1, 1, 1, 1, 1, 1], {}, { a: { b: [{}] } }, { length: 1e9 }, true, new Uint8Array(100), new Date(NaN)];
 export interface Fault { t: number; what: string; more: string }
 
 /** Plays `minutes` with up to four crew and gives everything that went wrong. */
 export function fuzz(seed: number, minutes: number, level = 1): { faults: Fault[]; seen: Record<string, number> } {
   const r = rng(seed), room = new TestRoom({ seed, level, foe: undefined }), st = room.room.state, faults: Fault[] = [], seen: Record<string, number> = {};
-  const real = Math.random; Math.random = r;
+  const wild = rng(seed + 7919), real = Math.random; Math.random = r;
   const hands = new Map<string, { i: PlayerInput; left: number }>(), was = new Map<string, { x: number; y: number; z: number; v: number; frame: number; station: number; hp: number; load: number }>(), down = new Map<string, number>(), still = new Map<string, number>();
   let n = 0, chest = '', cheated = false;
   const fault = (what: string, more: unknown = ''): void => { if (faults.length < 40) faults.push({ t: +(n / 60).toFixed(2), what, more: JSON.stringify(more) }); };
@@ -29,6 +31,12 @@ export function fuzz(seed: number, minutes: number, level = 1): { faults: Fault[
     cheated = r() < 1 / 400; if (cheated) scene();
     if (r() < 1 / 2400 && st.players.size < 4) join();
     if (r() < 1 / 3600 && st.players.size > 1) { const id = pick([...st.players.keys()] as string[]), load = st.players.get(id).load; room.leave(id); if (load && !isBucket(load) && !st.loot.some((a: any) => a.kind === load && !a.by)) fault('loot lost when someone left', load); was.delete(id); hands.delete(id); down.delete(id); }
+    // Every kind of message the room listens to, whatever threads add later, with something odd in it. They have a random stream of their own, so old seeds replay.
+    if (wild() < 1 / 30) {
+      const kinds = Object.keys(room.room.onMessageEvents.events).filter((k) => k !== 'test'), type = kinds[Math.floor(wild() * kinds.length)], ids = [...st.players.keys(), 'nobody'], sessionId = ids[Math.floor(wild() * ids.length)], v = ODD[Math.floor(wild() * ODD.length)];
+      try { room.room.onMessageEvents.emit(type, { sessionId, send() {}, leave() {}, error() {} }, v); } catch (e) { fault(`message ${type} threw`, [String(v).slice(0, 30), (e as Error).message]); }
+      seen[`odd ${type}`] = (seen[`odd ${type}`] ?? 0) + 1;
+    }
     const go: Record<string, PlayerInput> = {};
     for (const id of st.players.keys() as Iterable<string>) {
       let h = hands.get(id);
