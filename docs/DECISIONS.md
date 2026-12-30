@@ -160,4 +160,8 @@
 
 **How long a key is held is counted in drawn frames.** By the clock, a page that stalled during a tap on T told Bo to stop.
 
+**A late snapshot or a busy page never stops the ship.** She sails on at her last course and speed. The clock is only set afresh on joining or reconnecting, because that may leap.
+
+**Coral is mostly dull, with one warm piece in four or five,** and small things are drawn only close by.
+
 **Pinned versions:** see each `package.json`. The dev start uses pnpm and Node's own TypeScript support, so there is no extra runner.

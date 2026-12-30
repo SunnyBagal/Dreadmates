@@ -16,7 +16,7 @@ Open http://localhost:5173 and use **Copy invite link**. A friend on the same ne
 | Key | Does |
 |---|---|
 | WASD, mouse, Space | Move, look, jump or push up in the water. Swim at the ship and hold W or Space to climb aboard, S to let go |
-| C | Dive. Down there are reefs, wrecks and sharks, and your breath is short |
+| C, in the water | Dive. You swim the way you look, and Space rises. A breath lasts forty seconds. Down there are reefs, wrecks and sharks |
 | F | Use whatever the prompt says: the wheel, a cannon, a ladder, the pier, the chest, the bucket. Hold it on the X to dig up all three finds |
 | Q | Your pirate's ability. Rook throws a grapple and swings, on the raider too. Ember makes the next cannonball skip. Nix races through the water. Tully throws a patch at a hole |
 | 1 to 5, or the mouse wheel | Empty hands, cutlass, pistol, rifle, spyglass. Click to swing or shoot, R to reload. Three cuts follow one another |
