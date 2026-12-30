@@ -204,9 +204,12 @@ export class Raiders implements Targets {
     }
     return id < 0 ? undefined : { id, along, head };
   }
-  strike(id: number, damage: number, x = 0, z = 0, _slot = -1, shot = true): void {
+  strike(id: number, damage: number, x = 0, z = 0, _slot = -1, shot = true, head?: boolean): void {
+    // Only a ball from a pistol or a rifle, which knows whether it met a head, counts for just what it is.
+    const was = damage;
+    if (head === undefined) damage *= RAIDERS.blow;
     if (this.hp[id] <= 0) return;
-    if (this.wound(id, damage >= RAIDERS.felled ? 1e4 : damage * (shot ? 1 : RAIDERS.steel) * this.fencers.struck(id, x, z, shot, damage))) {
+    if (this.wound(id, was >= RAIDERS.felled ? 1e4 : damage * this.fencers.struck(id, x, z, shot, was))) {
       // Any wound spoils his aim, and he must begin it again.
       this.wait[id] = Math.max(this.wait[id], RAIDERS.aim + RAIDERS.flinch);
       if (id > 0) this.bit(MEN.aim << (id - 1), false);

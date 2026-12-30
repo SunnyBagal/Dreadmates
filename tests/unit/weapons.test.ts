@@ -196,7 +196,7 @@ describe('what a blow strikes', () => {
   });
   it('is judged against what the shooter saw, though she has sailed on since', () => {
     const w = meet(), p = player({ item: ITEM.RIFLE });
-    w.men.strike(0, RAIDERS.captain - RIFLE.damage + 1); // One more ball will do for him.
+    w.men.strike(0, RAIDERS.captain - RIFLE.damage + 1, 0, 0, 0, true, false); // One more ball will do for him.
     // She passes at 10 m/s. With 300 ms of delay in all, what they aimed at is three metres behind her now.
     const sail = () => { w.foe.z += 10 * DT; };
     w.step(60, true, sail);
