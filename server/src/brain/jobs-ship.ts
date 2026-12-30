@@ -1,7 +1,7 @@
 import { BAIL, BO, BTN, FRAME, GUN, HELM, HERO, HP, HULL, LEAK, LOAD, ORDER, STATION, bucketFree, bucketHook, canPlank, clamp, holdHalfWidth, holeInReach, hullHalfWidth, isBucket, onShip, wrapAngle } from '@dreadmates/shared';
 import { solve, type Lay } from '../mate.ts';
 import type { Brains } from './brains.ts';
-import type { Enemy } from './foes.ts';
+import type { Foe } from '../foe.ts';
 import { GUNNER, JOB } from './kinds.ts';
 import { DONE, FAIL, GOING, flat, type Job, type Mind } from './mind.ts';
 import { go, hang, take } from './travel.ts';
@@ -13,19 +13,19 @@ const SETTLED = 150;
 const lay: Lay = { traverse: 0, lift: 0, range: 0 };
 const shake = (b: Brains): number => b.random() + b.random() + b.random() - 1.5;
 
-/** Lay gun `g` on an enemy. */
-function sight(b: Brains, g: number, e: Enemy): Lay {
-  const { def, pose, sim } = b.world, f = e.sim, at = e.pose;
+/** Lay gun `g` on a raider. */
+function sight(b: Brains, g: number, f: Foe): Lay {
+  const { def, pose, sim } = b.world, at = f.pose;
   return solve(def, pose, g, sim.speed, at.x, at.z, at.y + 1.1, Math.sin(f.heading) * f.speed, Math.cos(f.heading) * f.speed, lay);
 }
 /** How far an enemy lies from straight out of gun `g`, in radians. */
-function off(b: Brains, g: number, e: Enemy): number {
+function off(b: Brains, g: number, e: Foe): number {
   const { sim, def } = b.world;
-  return Math.abs(wrapAngle(Math.atan2(e.sim.x - sim.x, e.sim.z - sim.z) - sim.heading - def.cannons[g].side * Math.PI / 2));
+  return Math.abs(wrapAngle(Math.atan2(e.x - sim.x, e.z - sim.z) - sim.heading - def.cannons[g].side * Math.PI / 2));
 }
 /** Whom gun `g` can go for: the one we are after if it bears on her, or any other it bears on. `slack` is how far outside its arc still counts. */
-function quarry(b: Brains, g: number, told: boolean, slack: number): Enemy | undefined {
-  const can = (e: Enemy): boolean => b.fair(e, told) && flat(e.sim, b.world.sim) <= GUNNER.ready + 25 && off(b, g, e) <= GUN.traverse + slack;
+function quarry(b: Brains, g: number, told: boolean, slack: number): Foe | undefined {
+  const can = (e: Foe): boolean => b.fair(e, told) && flat(e, b.world.sim) <= GUNNER.ready + 25 && off(b, g, e) <= GUN.traverse + slack;
   if (b.target && can(b.target)) return b.target;
   for (const e of b.foes) if (can(e)) return e;
   return undefined;
@@ -36,7 +36,7 @@ const boarding = (b: Brains): boolean => b.world.helm.war.board && b.world.helm.
 const STEER: Job = {
   id: JOB.STEER, name: 'steer', old: true, station: () => STATION.HELM,
   seek(b, m, offer) {
-    const { sim, helm, st, def } = b.world;
+    const { sim, helm, def } = b.world;
     if (sim.flood >= 1 || b.theirs(m, STATION.HELM)) return;
     if (helm.frozen) return;
     const down = sim.anchor > 0.6, at = m.p.station === STATION.HELM;
@@ -53,7 +53,7 @@ const STEER: Job = {
     if (helm.fights(sim, b.prey)) return offer(0, boarding(b) ? 84 : 58);
     if (helm.bent) return offer(0, down ? 34 : 56);
     if (down) return offer(0, b.free ? 4.5 : 10);
-    offer(0, st.foe ? 44 : sim.speed > 1 || helm.told === 'stop' ? 38 : 12);
+    offer(0, b.world.battle.any ? 44 : sim.speed > 1 || helm.told === 'stop' ? 38 : 12);
   },
   act(b, m, dt) {
     const { sim, helm, def, st } = b.world;
@@ -62,9 +62,10 @@ const STEER: Job = {
     if (!take(b, m, STATION.HELM, dt)) return GOING;
     m.step++;
     const trimmed = b.folk.some((p) => p.station === STATION.SAIL);
-    if (b.world.battle.boarded && !helm.errand && !helm.war.board) {
+    const f = b.prey;
+    if (f?.boarded && !helm.errand && !helm.war.board) {
       // Some of ours are aboard her, and he was not told to lie alongside. He heaves to within a swim of them, and keeps out of her way.
-      const f = b.world.battle.foe, far = flat(f, sim), off = wrapAngle(Math.atan2(f.x - sim.x, f.z - sim.z) - sim.heading);
+      const far = flat(f, sim), off = wrapAngle(Math.atan2(f.x - sim.x, f.z - sim.z) - sim.heading);
       m.body.work(far > 32 ? clamp(-off * 1.5, -1, 1) : 0, far > 32 ? 0.45 : sim.speed > 0.4 ? -1 : 0);
       return GOING;
     }
@@ -114,7 +115,7 @@ const CANNON: Job = {
     if (!onShip(p.frame) || sim.flood >= 0.98) return;
     const free = (i: number): boolean => def.cannons[i].kind !== 'mortar' && !b.theirs(m, STATION.CANNON + i);
     const nearness = (i: number): number => { const s = def.cannons[i]; return Math.hypot(s.x - p.x, s.z - p.z) * 0.25; };
-    if (!b.foes.some((e) => b.fair(e, told) && flat(e.sim, sim) <= GUNNER.ready + (duty ? 25 : 0))) {
+    if (!b.foes.some((e) => b.fair(e, told) && flat(e, sim) <= GUNNER.ready + (duty ? 25 : 0))) {
       // Told to stand by the guns: he goes to the nearest and waits.
       if (told) def.cannons.forEach((_, i) => { if (free(i)) offer(i, 20 - nearness(i)); });
       return;

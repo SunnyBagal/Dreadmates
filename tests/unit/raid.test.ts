@@ -28,7 +28,7 @@ it('Bo shows her to the gun a player has manned', () => {
       let bears = 0;
       for (let i = 0; i < 40 * 60; i++) {
         r.step({ a: idle({ yaw: side * Math.PI / 2 }) });
-        const s = room.sim, f = room.battle.foe, off = Math.atan2(f.x - s.x, f.z - s.z) - s.heading;
+        const s = room.sim, f = room.battle.foes[0], off = Math.atan2(f.x - s.x, f.z - s.z) - s.heading;
         if (i > 15 * 60 && Math.sin(off) * side > 0.7 && Math.hypot(f.x - s.x, f.z - s.z) < 95) bears++;
       }
       expect(bears / (25 * 60)).toBeGreaterThan(0.6);

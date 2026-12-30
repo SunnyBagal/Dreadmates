@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BTN, FRAME, HERO, ORDER, STATION, meant, rng, stationById } from '@dreadmates/shared';
-import { choose, type Enemy } from '../../server/src/brain/foes.ts';
+import { choose } from '../../server/src/brain/foes.ts';
 import { TestRoom, idle } from './room.ts';
 
 const gun = (p: any): boolean => p.station >= STATION.CANNON && p.station < STATION.CANNON + 4;
@@ -13,7 +13,7 @@ function fight(seed: number, options: { team?: number[]; cheat?: object } = {}) 
     r, room, a, bo, side: 1, close: 45, hands: {} as any, sink: false,
     step() {
       const s = room.sim, g = s.heading + v.side * Math.PI / 2;
-      if (room.state.foe === 1) Object.assign(room.battle.foe, { x: s.x + Math.sin(g) * v.close, z: s.z + Math.cos(g) * v.close, heading: s.heading, speed: s.speed, flood: 0 });
+      if (room.battle.foes[0].sailing) Object.assign(room.battle.foes[0], { x: s.x + Math.sin(g) * v.close, z: s.z + Math.cos(g) * v.close, heading: s.heading, speed: s.speed, flood: 0 });
       if (!v.sink) s.flood = Math.min(s.flood, 0.4);
       r.step({ a: v.hands.mx === undefined ? idle() : v.hands });
     },
@@ -96,21 +96,23 @@ describe('a person who wants what a mate holds', () => {
 });
 
 describe('the mark', () => {
-  const ship = (id: number, x: number, z: number, flood = 0): Enemy => ({ id, sim: { x, z, flood, heading: 0, speed: 0 } as never, pose: { x, y: 0, z, heading: 0, pitch: 0, roll: 0 }, def: undefined!, boarded: false });
+  const ship = (id: number, x: number, z: number, flood = 0, boarded = false) => ({ id, x, z, flood, boarded });
   it('comes before danger, and without one the nearest that still floats well is the most dangerous', () => {
     const near = ship(0, 40, 0), far = ship(1, 90, 0), us = { x: 0, z: 0 };
-    expect(choose([near, far], -1, us, -1)).toBe(near);
-    expect(choose([near, far], 1, us, 0)).toBe(far);
-    expect(choose([ship(0, 60, 0, 0.9), far], -1, us, -1)).toBe(far);
+    expect(choose([near, far], -1, us, undefined)).toBe(near);
+    expect(choose([near, far], 1, us, near)).toBe(far);
+    expect(choose([ship(0, 60, 0, 0.9), far], -1, us, undefined)).toBe(far);
     // They do not change their minds over a few metres.
-    expect(choose([ship(0, 50, 0), ship(1, 45, 0)], -1, us, 0)!.id).toBe(0);
-    expect(choose([], 0, us, 0)).toBeUndefined();
+    const at = ship(0, 50, 0); expect(choose([at, ship(1, 45, 0)], -1, us, at)).toBe(at);
+    expect(choose([], 0, us, undefined)).toBeUndefined();
+    // The guns leave alone the one with friends aboard, marked or not.
+    expect(choose([ship(0, 40, 0, 0, true), far], 0, us, undefined, true)).toBe(far);
   });
   it('sends every shot at the one marked, of two abeam, until she is gone', () => with_(9, { team: [HERO.EMBER] }, (v) => {
-    const two = ship(1, 0, 0), brains = v.room.brains, foes = brains.foes as Enemy[];
-    // A second raider, 60 metres off and well ahead of the first, slipped into the list the mates ask.
-    const push = foes.push.bind(foes); let second = true;
-    foes.push = (...e) => { const s = v.room.sim, g = s.heading + 0.95; Object.assign(two.sim, { x: s.x + Math.sin(g) * 60, z: s.z + Math.cos(g) * 60, heading: s.heading, speed: s.speed }); Object.assign(two.pose, { x: two.sim.x, z: two.sim.z }); return push(...e, ...(second ? [two] : [])); };
+    const brains = v.room.brains, two = v.room.battle.foes[1], step = v.step;
+    // The second raider keeps 60 metres off and well ahead of the first.
+    v.r.cheat('a', { foe2: { far: 60, bearing: 0.95, heading: 0 } });
+    v.step = () => { const s = v.room.sim, g = s.heading + 0.95; if (two.sailing) Object.assign(two, { x: s.x + Math.sin(g) * 60, z: s.z + Math.cos(g) * 60, heading: s.heading, speed: s.speed, flood: 0 }); step(); };
     v.run(9); expect(brains.target.id).toBe(0);
     brains.mark(7); expect(v.room.state.mark).toBe(0);
     brains.mark(1); v.run(3); expect(v.room.state.mark).toBe(2); expect(brains.target.id).toBe(1);
@@ -122,7 +124,7 @@ describe('the mark', () => {
       const s = v.room.sim, way = Math.atan2(m.vx - Math.sin(s.heading) * s.speed, m.vz - Math.cos(s.heading) * s.speed) - s.heading;
       expect(Math.abs(Math.atan2(Math.sin(way - 0.95), Math.cos(way - 0.95)))).toBeLessThan(0.45);
     }
-    second = false; v.run(0.2); expect(v.room.state.mark).toBe(0); expect(brains.target.id).toBe(0);
+    v.room.battle.gone(two, 50); v.run(0.2); expect(v.room.state.mark).toBe(0); expect(brains.target.id).toBe(0);
   }));
   it('is answered in a word, once', () => with_(10, {}, (v) => {
     v.run(5); v.room.brains.mark(0); v.room.brains.mark(0); v.run(2);

@@ -13,11 +13,11 @@ export function helmed(seed: number, team: number[], rule = true, limit = 120): 
     r.cheat('a', { at: [0, 0, seed], anchor: 0, sail: 1, speed: 6, station: STATION.HELM, foe: { far: 120, bearing: 1.2, heading: 0 } });
     let manned = false;
     for (let i = 0; i < limit * 60; i++) {
-      const s = room.sim, f = room.battle.foe;
+      const s = room.sim, f = room.battle.foes[0];
       // They sail a gentle weave at three quarters, as somebody does who is minding rocks and not gunnery.
       r.step({ a: idle({ mz: s.speed < 7 ? 1 : 0, mx: Math.sin(i / 400 + seed) * 0.35 }) });
       if (s.flood >= 1) { o.lost = true; break; }
-      if (room.state.foe !== 1) { o.sunk = true; break; }
+      if (f.is !== 1) { o.sunk = true; break; }
       const on = [...room.state.players.values()].some((p: any) => p.bot && p.station >= STATION.CANNON && p.station < STATION.CANNON + room.ship.cannons.length);
       // From his first taking hold of one.
       if (!(manned ||= on) || Math.hypot(f.x - s.x, f.z - s.z) > 130) continue;

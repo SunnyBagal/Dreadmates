@@ -40,7 +40,7 @@ export const HoleSchema = schema({
 }, 'Hole');
 export type HoleSchema = SchemaType<typeof HoleSchema>;
 
-/** What a player is only sent when they could see it. `veil.ts` decides. Unsent, the raider and the guardians are missing, and a loot slot reads as empty. */
+/** What a player is only sent when they could see it. `veil.ts` decides. Unsent, a raider and the guardians are missing, and a loot slot reads as empty. */
 export const SEEN = { FOE: 1, GUARDS: 2, AFLOAT: 4 } as const;
 /** One thing worth having. See `Loot` in the shared rules. */
 export const LootSchema = schema({
@@ -80,22 +80,31 @@ export const ManSchema = schema({
   armed: t.boolean(), blows: t.uint8(), cut: t.uint8(), guard: t.boolean(),
 }, 'Man');
 export type ManSchema = SchemaType<typeof ManSchema>;
+/** The great wave. See `Swell` in the shared rules. `from` is 0 until one has been called. */
+export const SwellSchema = schema({ from: t.float64(), x: t.float32(), z: t.float32(), dir: t.float32() }, 'Swell');
+export type SwellSchema = SchemaType<typeof SwellSchema>;
+/** One raider. Where she is and how she fares is only sent to those who could see her. */
+export const FoeSchema = schema({
+  /** 0 not there, 1 sailing, 2 going down, 3 she has struck her colours to us. */
+  is: t.uint8(),
+  ship: t.ref(ShipSchema).view(SEEN.FOE),
+  /** Her crew on deck. See `MEN` in the shared rules. */
+  men: t.uint8(),
+  fencers: t.array(ManSchema).view(SEEN.FOE),
+}, 'Foe');
+export type FoeSchema = SchemaType<typeof FoeSchema>;
 export const VoyageState = schema({
   /** Simulated seconds. Waves, ship and crew are all drawn against this one clock. */
   t: t.float64(),
   storm: t.float32(),
+  swell: SwellSchema,
   /** Which ship this crew sails. The captain can change her at a pier. */
   level: t.uint8(),
   ship: ShipSchema,
-  /** 0 no enemy, 1 sailing, 2 going down, 3 she has struck her colours to us. */
-  foe: t.uint8(),
-  /** Only sent to those who could see her. */
-  enemy: t.ref(ShipSchema).view(SEEN.FOE),
-  /** The enemy the crew's guns are to go for, plus one. 0 for none marked. */
+  /** The raiders: always `FOES` places, most of them empty. */
+  foes: t.array(FoeSchema),
+  /** The raider the crew's guns are to go for, plus one. 0 for none marked. */
   mark: t.uint8(),
-  /** Her crew on deck. See `MEN` in the shared rules. */
-  men: t.uint8(),
-  fencers: t.array(ManSchema).view(SEEN.FOE),
   holes: t.array(HoleSchema),
   /** How sound her timbers are, 0 to 1. Holes wear it down, a patch alone does not bring it back, planks do. */
   hull: t.float32(),

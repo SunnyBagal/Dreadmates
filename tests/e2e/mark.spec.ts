@@ -11,24 +11,31 @@ test('T marks a raider for the whole crew, from the wheel, from 150 ms away, and
   await send(a, { anchor: 0, sail: 1, speed: 5, holdFire: true, station: 1, foe: { far: 70, bearing: 1.2, heading: 0 } });
   await expect(b.locator('#foe-line')).toContainText(/^Raider \d+ m/);
   // A little off her, as one is in a hurry.
-  await a.evaluate(() => { const d = window.__dm, f = d.fight().pose; d.controls.yaw = Math.atan2(f.x - d.pose.x, f.z - d.pose.z) - d.pose.heading + 0.08; d.controls.pitch = -0.05; });
+  await a.evaluate(() => { const d = window.__dm, f = d.fight().foes[0].pose; d.controls.yaw = Math.atan2(f.x - d.pose.x, f.z - d.pose.z) - d.pose.heading + 0.08; d.controls.pitch = -0.05; });
   await a.waitForTimeout(150);
   await a.keyboard.press('t');
   // Ours is there before the server has heard of it.
   expect(await a.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(document.getElementById('marked')!.classList.contains('on'))))))).toBe(true);
   await expect.poll(() => b.evaluate(() => window.__dm.net().voyage.mark)).toBe(1);
-  await b.evaluate(() => { const d = window.__dm, f = d.fight().pose; d.controls.yaw = Math.atan2(f.x - d.pose.x, f.z - d.pose.z) - d.pose.heading; });
+  await b.evaluate(() => { const d = window.__dm, f = d.fight().foes[0].pose; d.controls.yaw = Math.atan2(f.x - d.pose.x, f.z - d.pose.z) - d.pose.heading; });
   await expect(b.locator('#marked')).toHaveClass('on');
   await expect(b.locator('.speech:visible')).toContainText(/Marked|I see her/);
+  // Of two, it is the one looked at, and the last word counts.
+  await send(a, { foe2: { far: 80, bearing: -1.2, heading: 0 } });
+  await expect(b.locator('#foe2-line')).toContainText(/ m/);
+  await b.evaluate(() => { const d = window.__dm, f = d.fight().foes[1].pose; d.controls.yaw = Math.atan2(f.x - d.pose.x, f.z - d.pose.z) - d.pose.heading; });
+  await b.waitForTimeout(150);
+  await b.keyboard.press('t');
+  await expect.poll(() => a.evaluate(() => window.__dm.net().voyage.mark)).toBe(2);
   // Looking away from her, T is an order to the helm as it ever was.
   const said = await a.evaluate(() => { const n = window.__dm.net(), was = n.order.bind(n); (window as any).orders = []; n.order = (o: any) => { (window as any).orders.push(o); was(o); }; return true; });
   expect(said).toBe(true);
-  await a.evaluate(() => { const d = window.__dm; d.controls.yaw += 2.4; });
+  await a.evaluate(() => { const d = window.__dm; d.controls.yaw = Math.PI; });
   await a.waitForTimeout(150);
   await a.keyboard.press('t');
   expect(await a.evaluate(() => (window as any).orders.length)).toBe(1);
   // Gone, and the mark with her.
-  await send(a, { foe: { far: 60, bearing: 1.2, flood: 1 } });
+  await send(a, { foe2: { far: 60, bearing: -1.2, flood: 1 } });
   await expect.poll(() => b.evaluate(() => window.__dm.net().voyage.mark)).toBe(0);
   await expect(b.locator('#marked')).not.toHaveClass('on');
   expect(faults).toEqual([]);

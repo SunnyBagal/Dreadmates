@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BLADE, EDGE, EYE, GUARDS, GUARD, ITEM, RAIDERS, REACH, SHARK, SHARKS, SIGHT, aimAt, flyBall, gripAt, grip, groundHeight, outward, passes, strokeOf, CUT, HAND, MET, type Timber, type Vec3 } from '@dreadmates/shared';
+import { BLADE, EDGE, EYE, FOE_MEN, GUARDS, GUARD, ITEM, RAIDERS, REACH, SHARK, SHARKS, SIGHT, aimAt, flyBall, gripAt, grip, groundHeight, outward, passes, strokeOf, CUT, HAND, MET, type Timber, type Vec3 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
 import type { Fight } from './fight.ts';
 import type { GuardsView } from './guards.ts';
@@ -10,11 +10,13 @@ const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 /** Something a blade can meet, as it stands on our screen: an upright post, what it is made of, and how to make it flinch. */
 interface Mark { x: number; z: number; y0: number; y1: number; r: number; of: Stuff; who: number }
 type Stuff = 'flesh' | 'shell' | 'wood' | 'steel';
-const MOST = 12;
+const MOST = 16;
+/** How loud a blade is on a mast, a wall or a crate, against how loud it is on an enemy. */
+const KNOCK = 0.3;
 
 /**
- * What a blade meets, felt at once. Our own steel stops, sparks and rings on the frame it touches something on our screen, without
- * waiting for the server. Whether it hurt is the server's word, and that comes as a mark on the crosshair.
+ * What a blade meets, felt at once. Our own steel stops, sparks and rings on the frame it touches an enemy on our screen, without
+ * waiting for the server. Things do not stop it: only somebody who can be hurt does. Whether it hurt is the server's word, and that comes as a mark on the crosshair.
  */
 export class Steel {
   guards: GuardsView | undefined;
@@ -41,10 +43,10 @@ export class Steel {
       const k = GUARDS[m.kind], p = m.group.position;
       if (!g.dead(i)) this.mark(p.x, p.z, groundHeight(p.x, p.z) + k.low, groundHeight(p.x, p.z) + k.high, k.r, m.kind === GUARD.SKULLBACK ? 'shell' : 'wood', i);
     });
-    if (this.fight.ship.group.visible) this.fight.crew.forEach((c, i) => {
-      if (!(this.fight.men.bits >> i & 1)) return;
+    for (const f of this.fight.foes) if (f.seen) f.crew.forEach((c, i) => {
+      if (!(f.men.bits >> i & 1)) return;
       const p = c.group.getWorldPosition(this.v);
-      this.mark(p.x, p.z, p.y, p.y + RAIDERS.tall, RAIDERS.girth, this.fight.men.guards[i] ? 'steel' : 'flesh', 8 + i);
+      this.mark(p.x, p.z, p.y, p.y + RAIDERS.tall, RAIDERS.girth, f.men.guards[i] ? 'steel' : 'flesh', 8 + f.id * FOE_MEN + i);
     });
     this.sharks?.meshes.forEach((m, i) => { if (m.group.visible && this.sharks!.act(i) !== SHARK.DEAD) { const p = m.group.position, y = m.group.rotation.y, h = SHARKS.long / 2 - SHARKS.r; for (const k of [-1, 0, 1]) this.mark(p.x + Math.sin(y) * h * k, p.z + Math.cos(y) * h * k, p.y - SHARKS.r, p.y + SHARKS.r, SHARKS.r, 'flesh', 16 + i); } });
   }
@@ -67,11 +69,12 @@ export class Steel {
       this.touch(f, outward(eye, yaw, pitch, [h[0] + d[0] * far, h[1] + d[1] * far, h[2] + d[2] * far], end));
       if (u > SIGHT.from && u < SIGHT.to) {
         this.touch(f, outward(eye, yaw, pitch, [0, 0, REACH], end));
-        // Timber straight ahead stops a cut as well, if nothing softer did.
+        // A thing straight ahead, if nothing alive was there first: only a quiet knock. The cut goes on through its full swing, with no sparks and no shake.
         if (u > 0.55 && !this.met && !this.wood && !wet) {
           this.wood = true;
           aimAt(yaw, pitch, this.dir);
-          if (flyBall(eye, this.dir, 1.75, () => -99, wood, end) === 'wood') { f.meet(HOLD.light); this.felt = 0; this.burst(end, 'wood', false, 0); }
+          const met = flyBall(eye, this.dir, 1.75, () => -99, wood, end);
+          if (met === 'wood' || met === 'ground') this.audio.blade('wood', 0, KNOCK);
         }
       }
     }
@@ -93,7 +96,7 @@ export class Steel {
     }
   }
   private flinch(who: number, heavy: boolean): void {
-    if (who < 8) this.guards?.jolt(who, heavy ? 1 : 0.6); else if (who < 16) this.fight.men.flinch[who - 8] = heavy ? 1 : 0.75;
+    if (who < 8) this.guards?.jolt(who, heavy ? 1 : 0.6); else if (who < 16) { const n = who - 8; this.fight.foes[Math.floor(n / FOE_MEN)].men.flinch[n % FOE_MEN] = heavy ? 1 : 0.75; }
   }
 
   /** The server says a stroke of somebody's landed here. Our own has been shown already, unless our screen missed it. */

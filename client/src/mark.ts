@@ -1,11 +1,10 @@
 import * as THREE from 'three';
-import { RAIDER, meant, type Vec3 } from '@dreadmates/shared';
+import { FOES, RAIDER, meant, type Vec3 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
 import type { Fight } from './fight.ts';
 import { glimpse } from './goal.ts';
 import { icon } from './look.ts';
 import type { Net } from './net.ts';
-import { S } from './timeline.ts';
 
 /** Seconds our own mark is shown before the server has agreed to it. */
 const TRUST = 1;
@@ -15,7 +14,7 @@ const OVER = 12.4;
 /** The enemy the crew's guns are to go for: T puts a mark over her that everybody sees. */
 export class Mark {
   private box = document.createElement('div');
-  private ships: Vec3[] = [{ x: 0, y: 0, z: 0 }]; private ids = [0]; private n = 0;
+  private ships: Vec3[] = Array.from({ length: FOES }, () => ({ x: 0, y: 0, z: 0 })); private ids = this.ships.map(() => 0); private n = 0;
   private asked = -1; private left = 0;
   private on = false; private at = '';
   private v = new THREE.Vector3();
@@ -24,12 +23,14 @@ export class Mark {
     this.box.id = 'marked'; this.box.setAttribute('aria-hidden', 'true');
     this.box.append(icon('guns')); hud.append(this.box);
   }
-  /** Every enemy to be seen from here. The one place to change when there are more of them. */
+  /** Every raider under sail that can be seen from here. */
   private gather(net: Net, fight: Fight, eye: Vec3, sight: number): void {
     this.n = 0;
-    const p = fight.pose;
-    if (net.timeline.now[S.foe] !== 1 || glimpse(Math.hypot(p.x - eye.x, p.z - eye.z), sight, fight.flashed) < 0.3) return;
-    const o = this.ships[this.n]; o.x = p.x; o.y = p.y + RAIDER.deck; o.z = p.z; this.ids[this.n++] = 0;
+    for (const f of fight.foes) {
+      const p = f.pose;
+      if (f.is(net.timeline.now) !== 1 || glimpse(Math.hypot(p.x - eye.x, p.z - eye.z), sight, f.flashed) < 0.3) continue;
+      const o = this.ships[this.n]; o.x = p.x; o.y = p.y + RAIDER.deck; o.z = p.z; this.ids[this.n++] = f.id;
+    }
   }
   /** Whom the crew are to shoot, by number, or -1. */
   private marked(net: Net): number { return this.left > 0 ? this.asked : (net.voyage.mark ?? 0) - 1; }

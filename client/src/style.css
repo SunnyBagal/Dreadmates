@@ -52,13 +52,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #card .main { fill: #d5d0c4; } #card .mid { fill: #aeaaa1; } #card .band { fill: #8d8a84; opacity: .55; } #card .star { fill: #e9e6de; opacity: .75; } #card .lines { fill: none; stroke: #3a261a; stroke-width: 1.7; }
 #card text { text-anchor: middle; dominant-baseline: central; font-family: var(--plain); font-weight: 700; text-shadow: none; } #card text.main { fill: #2b1a10; font-size: 23px; } #card text.mid { fill: #57514a; font-size: 13px; }
 .shade { fill: none; stroke: #1d120a; stroke-opacity: .28; stroke-width: 4; }
-.marks > g:not(#card) { stroke: #1b100a; stroke-width: 1.8; stroke-linejoin: round; } #wind { fill: #bfe3e6; } #goal { fill: #f0b93a; } #foe { fill: #d8301f; } #beast { fill: #8fbf45; } .cargo { fill: #f4e6c4; }
+.marks > g:not(#card) { stroke: #1b100a; stroke-width: 1.8; stroke-linejoin: round; } #wind { fill: #bfe3e6; } #goal { fill: #f0b93a; } #foe, #foe2 { fill: #d8301f; } #beast { fill: #8fbf45; } .cargo { fill: #f4e6c4; }
 .log { font-variant-numeric: lining-nums; width: 100%; margin-top: 5px; text-align: center; font-size: 18px; line-height: 1.22; } .log p { margin: 0; }
 .pair { display: flex; justify-content: center; gap: 30px; margin-bottom: 5px; } .pair b { display: block; font: 700 29px/1 var(--carved); font-variant-numeric: lining-nums tabular-nums; } .pair span { font-size: 16px; }
 .mate b { margin-right: 7px; font: 700 20px/1 var(--carved); color: var(--sun); }
 /* The same diamond as on the rim of the compass, to say which mark is which. */
-#goal-line::before, #foe-line::before, #beast-line::before, #cargo-line::before { content: ""; display: inline-block; width: 8px; height: 13px; margin-right: 8px; vertical-align: -1px; background: currentColor; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
-#goal-line { color: #ffd072; } #foe-line { color: #ff9c86; } #beast-line { color: #c3e683; } #cargo-line { color: #f4e6c4; }
+#goal-line::before, #foe-line::before, #foe2-line::before, #beast-line::before, #cargo-line::before { content: ""; display: inline-block; width: 8px; height: 13px; margin-right: 8px; vertical-align: -1px; background: currentColor; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+#goal-line { color: #ffd072; } #foe-line, #foe2-line { color: #ff9c86; } #beast-line { color: #c3e683; } #cargo-line { color: #f4e6c4; }
 #keys { position: absolute; bottom: 22px; width: 100%; text-align: center; font-size: 16px; text-shadow: var(--edged); opacity: .9; }
 /* Big screens get bigger instruments, small ones smaller. */
 @media (min-height: 1150px) and (min-width: 1900px) { #compass, #hold-all, #notes, #gauges, #able, #glass-bar { zoom: 1.35; } #prompt { font-size: 32px; } #prompt.low { bottom: 225px; } #keys { font-size: 20px; } #news { padding: 0 500px; font-size: 42px; } }
@@ -109,6 +109,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #dot.hit { width: 17px; height: 17px; margin: -8.5px; border-radius: 0; box-shadow: none; background: linear-gradient(45deg, transparent 45%, #fff 45% 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, #fff 45% 55%, transparent 55%); }
 /* The spyglass: a round view with a soft edge and a line of brass, what it is on, and the marks the crew leave. */
 #glass { position: absolute; inset: 0; --r: 45vmin; background: radial-gradient(circle at center, #0000 calc(var(--r) * .82), #06040366 calc(var(--r) * .92), #060403 var(--r), #060403 calc(var(--r) + 1px), #7d5524 calc(var(--r) + 2px), #d2a04e calc(var(--r) + 5px), #5a3a17 calc(var(--r) + 10px), #0a0705 calc(var(--r) + 14px)); }
+/* A ball to the head: the dot itself, red and a little larger. */
+#dot.head { width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: #ff2a1c; box-shadow: 0 0 0 1.5px #2a0503cc, 0 0 7px #ff2a1ccc; }
 #glass[hidden] { display: none; } #glass:not([hidden]) ~ :is(#prompt, #dot) { opacity: 0; }
 #glass > div { position: absolute; left: 50%; bottom: calc(50% - 36vmin); translate: -50% 0; display: grid; justify-items: center; gap: clamp(8px, 1.2vmin, 18px); text-shadow: var(--edged); }
 #glass-tag { margin: 0; font: 700 clamp(19px, 2.6vmin, 38px)/1.2 var(--plain); min-height: 1.2em; white-space: nowrap; } #glass-power { font-size: clamp(16px, 2vmin, 29px); line-height: 1; }
