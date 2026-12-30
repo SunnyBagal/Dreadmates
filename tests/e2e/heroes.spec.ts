@@ -187,6 +187,11 @@ test('Rook hooks the raider and lands on her deck, with 150 ms of delay', async 
 const works = (p: Page, kind: number) => p.evaluate((k) => [...window.__dm.net().voyage.works].filter((w: any) => w.kind === k).map((w: any) => ({ frame: w.frame, n: w.n, yaw: w.yaw })), kind);
 /** Is anything drawn by this hero's own file? */
 const drawn = (p: Page, hero: number) => p.evaluate((h) => window.__dm.abilities.drawn(h), hero);
+/** Works of a kind the server had told us of in the first picture with something of this hero's in it. */
+const first = async (p: Page, hero: number, kind: number) => (await p.waitForFunction(([h, k]) => {
+  const dm = window.__dm;
+  return dm.abilities.drawn(h) && { known: [...dm.net().voyage.works].filter((w: any) => w.kind === k).length };
+}, [hero, kind] as const, { polling: 'raf', timeout: 5000 }).then((r) => r.jsonValue()) as { known: number }).known;
 
 test('a keg, the oak and the choir, seen by both of two friends, with 150 ms of delay', async ({ browser }) => {
   const faults: string[] = [], a = await open(browser, 'seed=5&port=2569&hero=2&mates=0', faults);
@@ -199,9 +204,7 @@ test('a keg, the oak and the choir, seen by both of two friends, with 150 ms of 
   // Our own keg is in the air before the server can have heard of it.
   await look(a, 0, -1.2); await a.waitForTimeout(100);
   await a.keyboard.press('q');
-  await a.waitForTimeout(60);
-  expect(await drawn(a, HERO.EMBER)).toBe(true);
-  expect((await works(a, WORK.KEG)).length).toBe(0);
+  expect(await first(a, HERO.EMBER, WORK.KEG)).toBe(0);
   for (const p of [a, b]) await expect.poll(() => works(p, WORK.KEG)).toHaveLength(1);
   await expect.poll(() => drawn(b, HERO.EMBER)).toBe(true);
   await expect.poll(async () => (await self(a)).cool).toBeGreaterThan(0);
@@ -209,8 +212,7 @@ test('a keg, the oak and the choir, seen by both of two friends, with 150 ms of 
   // Up comes the oak, at once for Tully, and on the same side for both.
   await look(b, Math.PI / 2, 0); await b.waitForTimeout(100);
   await b.keyboard.press('q');
-  await b.waitForTimeout(60);
-  expect(await drawn(b, HERO.TULLY)).toBe(true);
+  expect(await first(b, HERO.TULLY, WORK.BULWARK)).toBe(0);
   for (const p of [a, b]) await expect.poll(() => works(p, WORK.BULWARK)).toEqual([{ frame: 0, n: 7, yaw: 1 }]);
   await expect.poll(() => drawn(a, HERO.TULLY)).toBe(true);
 
