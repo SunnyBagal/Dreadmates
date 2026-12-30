@@ -187,7 +187,9 @@ export class ShipMesh {
 
   /** Mainsail and jib. The cloth is bent in the vertex shader: `uSet` lowers it, `uFill` is the wind in it. */
   private sails(): void {
-    const f = (n: number) => n.toFixed(3), level = D.level, S = D.sail, Y = S.yard, bow = D.bow, M = D.mast.z, foot = S.drop / 8.6;
+    // Her measurements are handed over as numbers, so that every ship's sails share one shader.
+    let cut: number[] = [];
+    const f = (n: number) => `uCut[${cut.push(n) - 1}]`, S = D.sail, Y = S.yard, bow = D.bow, M = D.mast.z, foot = S.drop / 8.6;
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, side: THREE.DoubleSide });
     const u = { ...this.sailU, uTime: this.env.u.uTime, uSunDir: this.env.u.uSunDir, uSun: this.env.u.uSun };
     const shape = (kind: string) => /* glsl */ `
@@ -210,9 +212,9 @@ export class ShipMesh {
         p.x += sin(q.x * 3.1416) * (1.0 - q.y) * (${f(1.3 * foot)} * uFill + sin(uTime * 4.7 + q.y * 7.0) * 0.12 * uFlap) * uSet;
         return p;`}
       }`;
-    const patch = (kind: string) => (s: THREE.WebGLProgramParametersWithUniforms) => {
-      Object.assign(s.uniforms, u);
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${shape(kind)}`)
+    const patch = (text: string, uCut: THREE.IUniform) => (s: THREE.WebGLProgramParametersWithUniforms) => {
+      Object.assign(s.uniforms, u, { uCut });
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${text}`)
         .replace('#include <beginnormal_vertex>', /* glsl */ `
           vec3 c0 = cloth(position.xy);
           vec3 objectNormal = normalize(cross(cloth(position.xy + vec2(0.01, 0.0)) - c0, cloth(position.xy + vec2(0.0, 0.01)) - c0) + 1e-6);`)
@@ -226,6 +228,8 @@ export class ShipMesh {
       }
     };
     for (const kind of ['main', 'jib']) {
+      cut = [];
+      const body = shape(kind), bend = patch(`uniform float uCut[${cut.length}];${body}`, { value: cut });
       const g = new THREE.PlaneGeometry(1, 1, 22, 16);
       g.translate(0.5, 0.5, 0);
       const mm = mat.clone();
@@ -233,11 +237,11 @@ export class ShipMesh {
       mm.map = map;
       if (ours) this.canvas = map;
       if (D.paint.cloth) mm.color.setHex(D.paint.cloth);
-      mm.onBeforeCompile = patch(kind);
-      mm.customProgramCacheKey = () => `sail-${kind}-${level}`;
+      mm.onBeforeCompile = bend;
+      mm.customProgramCacheKey = () => `sail-${kind}`;
       const depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
-      depth.onBeforeCompile = patch(kind);
-      depth.customProgramCacheKey = () => `sail-depth-${kind}-${level}`;
+      depth.onBeforeCompile = bend;
+      depth.customProgramCacheKey = () => `sail-depth-${kind}`;
       const mesh = new THREE.Mesh(g, mm);
       mesh.customDepthMaterial = depth;
       mesh.castShadow = mesh.receiveShadow = true;
