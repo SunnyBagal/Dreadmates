@@ -9,9 +9,9 @@ export const HOLD = { light: 0.05, heavy: 0.1 } as const;
 type P3 = readonly [number, number, number];
 interface Key { at: number; hand: P3; dir: P3 }
 /** Point up and across at the right hip, ready. */
-const REST: Key = { at: 1, hand: [0.31, -0.28, 0.5], dir: [-0.3, 0.68, 0.67] };
+const REST: Key = { at: 1, hand: [0.29, -0.215, 0.56], dir: [-0.34, 0.74, 0.58] };
 /** Across the body, edge outward, the point high on the left. */
-const WARD: Key = { at: 1, hand: [0.27, -0.24, 0.5], dir: [-0.86, 0.44, 0.24] };
+const WARD: Key = { at: 1, hand: [0.25, -0.19, 0.56], dir: [-0.86, 0.44, 0.24] };
 /** From the scabbard on the left hip: drawn along its own length, then the point thrown over. */
 const DRAWN: Key[] = [
   { at: 0, hand: [-0.3, -0.58, 0.2], dir: [-0.36, -0.68, -0.64] },

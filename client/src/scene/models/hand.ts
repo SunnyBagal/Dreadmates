@@ -57,6 +57,8 @@ function bones(hold: Hold): Limb[] {
   palm.bones.push({ a: [-0.004, 0.012, -0.09], b: h.thumb[0], r0: 0.0155, r1: 0.0142 });
   // The web between thumb and first finger, which the grip sits down into.
   if (!flat) palm.bones.push({ a: [-h.r - 0.006, 0.031, -0.02 + lean * 0.02], b: [0.012, 0.03, -h.r - 0.022 + lean * 0.02], r0: 0.0115, r1: 0.012 });
+  // Where the grip slants away forward, the web follows it up, or there is a hole behind it that a finger would go through.
+  if (lean) for (const y of [0.022, 0.033]) palm.bones.push({ a: [-h.r - 0.004, y, lean * y - 0.012], b: [0.012, y, lean * y - h.r - 0.0105], r0: 0.0115, r1: 0.012 });
   FINGERS.forEach((f, i) => {
     const k = knuckles[i], out = h.r + f.r * 0.86, turn = (g: number, far: number, drop: number): V => [Math.cos(g) * far, k[1] - drop, Math.sin(g) * far * (1 + lean * 0.3) + lean * f.y];
     const path: V[] = i === 0 && h.index ? h.index
