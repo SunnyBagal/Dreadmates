@@ -133,6 +133,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     for (const f of this.battle.foes) this.targets.push((f.crew = new Raiders(this.state, this.ship, f, this.battle.foes, (type, m) => this.tell(type, m), (p, by) => this.hurt(p, by), this.dice, (p, b) => this.blows.add(p, b, this.state.t))));
     this.battle.targets = this.targets;
     this.guards = new Guards(this.state, (p, by) => this.hurt(p as PlayerSchema, by), (type, m) => this.tell(type, m), this.dice, (p, b) => this.blows.add(p, b, this.state.t));
+    this.guards.ruses = this.battle.ruses;
     this.targets.push(this.guards);
     this.state.lair = false;
     this.layHoard();
@@ -295,6 +296,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (Array.isArray(m.place)) { const load = isBucket(p.load) ? p.load : LOAD.NONE; this.placeOnDeck(p); p.load = load; p.x = Number(m.place[0]); p.y = Number(m.place[1]); p.z = Number(m.place[2]); }
     if (Array.isArray(m.water)) { const [x, y, z] = m.water.map(Number); p.station = STATION.NONE; p.frame = FRAME.WATER; p.x = x; p.z = z; p.y = Math.max(y, seaBed(x, z)); p.vx = p.vy = p.vz = 0; p.grounded = false; this.diving.fresh(p.slot); }
     if (Array.isArray(m.aboard) && this.battle.foes[m.aboard[2] ? 1 : 0].is) { p.station = STATION.NONE; p.frame = foeFrame(m.aboard[2] ? 1 : 0); p.x = Number(m.aboard[0]); p.z = Number(m.aboard[1]); p.y = deckHeight(RAIDER, p.z); p.vx = p.vy = p.vz = 0; p.grounded = true; }
+    if (m.hero !== undefined) p.hero = finite(m.hero, 0, 8, p.hero);
     if (m.ult !== undefined) this.ables.ults.set(p.slot, finite(m.ult, 0, 100, 100));
     if (m.fell) for (const f of this.battle.foes) if (f.sailing) for (let i = 0; i < FOE_MEN; i++) f.crew!.strike(i, 1e3);
     if (m.swim) { const w = shipToWorld(this.pose, m.over === undefined ? 9 : this.ship.beam + 2.4, 0, finite(m.over, -20, 20, 0), this.w); p.frame = FRAME.WATER; p.x = w.x; p.y = PLAYER.float; p.z = w.z; p.station = STATION.NONE; }
@@ -345,7 +347,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
         const line = this.inputs.get(id), most = this.hands.most(p.slot, line.size);
         if (most) for (const input of line) { this.act(p, sound(input), dt); if (++n >= most) break; }
         const still = this.hands.used(p, n);
-        if (still) stepPlayer(this.ship, p, still, dt);
+        if (still) { this.guards.drag(p, dt); stepPlayer(this.ship, p, still, dt); }
       }
       if (!p.bot || !this.bo.frozen) this.applyStation(p);
     }
@@ -395,6 +397,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     const was = p.station, blows = p.blows, heard = pressed & BTN.ABILITY && st.hp[p.slot] > 0 && hears(p), ready = heard && mayAble(p);
     this.castaways.hear(p.slot, input, dt);
     if (pressed & (BTN.JUMP | BTN.DIVE) && this.sim.flood >= 1 && st.hp[p.slot] > 0) this.swimOut(p);
+    this.guards.drag(p, dt);
     stepPlayer(this.ship, p, input, dt);
     if (ready) this.ables.press(p, input); else if (heard) this.ables.again(p, input);
     this.ables.hear(p, input, ((input.hands ?? 0) & HANDS.ULT) !== 0);
@@ -418,6 +421,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     let there = false, any = false;
     for (const a of this.state.loot) if (a.kind === LOOT.HOARD) { any = true; if (!a.by && a.frame === FRAME.LAND && Math.hypot(a.x - HOARD_AT.x, a.z - HOARD_AT.z) < 1) there = true; }
     this.guards.step(dt, there, any, this.layHoard);
+    // Dropped on the way down to the beach, and nobody left to mind it: they carry it home again.
+    if (!there && this.guards.settled) for (const a of this.state.loot) if (a.kind === LOOT.HOARD && !a.by && a.frame === FRAME.LAND && Math.hypot(a.x - LAIR.x, a.z - LAIR.z) < LAIR.r * 1.2) { a.x = HOARD_AT.x; a.z = HOARD_AT.z; a.y = landFloor(a.x, a.z, 9, 9); a.yaw = HOARD_AT.yaw; }
   }
   private layHoard = (): boolean => this.haul.lodge(LOOT.HOARD, HOARD_AT.x, HOARD_AT.z, HOARD_AT.yaw) >= 0;
   /** News carries its moment, so it is never told before what it is about can be seen. */

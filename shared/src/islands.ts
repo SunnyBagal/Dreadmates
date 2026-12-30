@@ -160,7 +160,7 @@ export const LAIR = design({
   hills: [{ x: 32, z: 4, r: 20, h: 6 }, { x: 14, z: -29, r: 18, h: 4 }, { x: 10, z: 29, r: 18, h: 4.5 }], flats: [{ x: 10, z: 0, r: 13.5, h: 2.6 }],
   side: -1, pier: false, palms: 0, seed: 37, sites: [], fruit: [], bleak: true,
   lair: { x: 10, z: 0, r: 15, hoard: { x: 20.5, z: 0.5, yaw: -Math.PI / 2 }, guards: [
-    { kind: 1, x: 16.5, z: -1.2, yaw: -1.4 }, { kind: 0, x: 1.5, z: 6.5, yaw: -1.9 }, { kind: 0, x: 3.5, z: -7.5, yaw: -1.1 }, { kind: 0, x: 13, z: 8.5, yaw: -2.1 },
+    { kind: 1, x: 16.5, z: -1.2, yaw: -1.4 }, { kind: 0, x: 1.5, z: 6.5, yaw: -1.9 }, { kind: 0, x: 3.5, z: -7.5, yaw: -1.1 },
   ] },
   props: [
     ...crown(10, 0, 16.6, 15),

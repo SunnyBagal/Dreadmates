@@ -1,5 +1,5 @@
 import {
-  BOON, EYE, FRAME, HERO, HOOK, HP, POT, SPILL, STATION, SUPPER, VERB, WORK, aimAt, bitten, inBreath, inSpill, mayKick, onFoe, potSpot, shipToWorld, worldToShip,
+  BOON, EYE, FRAME, GUARDS, HERO, HOOK, HP, POT, SPILL, STATION, SUPPER, VERB, WORK, aimAt, bitten, inBreath, inSpill, mayKick, onFoe, potSpot, shipToWorld, worldToShip,
   type Vec3,
 } from '@dreadmates/shared';
 import { doll, type Doll } from '../ruses.ts';
@@ -95,7 +95,7 @@ export class Saffron implements HeroPart {
       kit.near(from, SPILL.far + 1, (f) => {
         const at = h ? worldToShip(h.pose, f.at.x, f.at.y, f.at.z, this.eye) : f.at;
         // Their middle is what is found: the stew is about their feet.
-        const r = f.list.kind === KIND.MEN ? 0.9 : 0;
+        const r = f.list.kind === KIND.MEN ? 0.9 : GUARDS[st.guards[f.id].kind].high / 2;
         if (!inSpill(w, age, { x: at.x, y: at.y - r, z: at.z })) return;
         f.list.feel?.(f.id, VERB.HOLD, SPILL.slip, SPILL.falls, w.slot, from); f.list.feel?.(f.id, VERB.BURN, SPILL.burn, 1.5, w.slot, from);
       }, KIND.MEN | KIND.GUARDS);

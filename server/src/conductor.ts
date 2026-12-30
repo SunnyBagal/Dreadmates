@@ -1,11 +1,11 @@
-import { ACT, LAIR, TUNE, TUNES, darkness, hourAt, inHaven, isShanty, lastsOf, partOf, sightAt, clamp } from '@dreadmates/shared';
+import { ACT, GUARD, LAIR, TUNE, TUNES, darkness, hourAt, inHaven, isShanty, lastsOf, partOf, sightAt, clamp } from '@dreadmates/shared';
 import { FOE } from './foe.ts';
 
 /** What the conductor looks at. The room's own state fits. */
 export interface Stage {
   t: number; storm: number;
   ship: { x: number; z: number; speed: number; flood: number; anchor: number }; /** The raiders. */ foes: ArrayLike<{ is: number; ship: { x: number; z: number; flood: number } }>;
-  hull: number; hp: ArrayLike<number>; guards: ArrayLike<{ act: number }>;
+  hull: number; hp: ArrayLike<number>; guards: ArrayLike<{ act: number; kind?: number; part?: number }>;
   tune: number; tuneAt: number; take: number; danger: number;
 }
 
@@ -13,6 +13,8 @@ export interface Stage {
 const HUSH = { sighted: 4, won: 5, away: 9, lost: 25, tune: 28, spare: 18, first: 7 };
 /** A raider this far off, or out of sight for so many seconds, is no longer a fight. */
 const FAR = 190, GONE = 9;
+/** How fierce it is with the Bellwarden himself awake: one more of the band comes in with each part of the fight. */
+const MASTER = [0.44, 0.67, 0.92] as const;
 /** Seconds between two shanties, so an anchor dropped and raised again does not start another. */
 const SUNG = 100;
 /** Notice of a change, so that everyone's band has time to turn the page. */
@@ -145,6 +147,7 @@ export class Conductor {
       let worst = 100;
       for (let i = 0; i < s.hp.length; i++) if (s.hp[i] > 0) worst = Math.min(worst, s.hp[i]);
       if (d > 0.3) d += Math.min(0.5, s.ship.flood * 0.6) + clamp(1 - s.hull, 0, 1) * 0.2 + (1 - worst / 100) * 0.15 + clamp(this.leak - 0.5, 0, 0.5) * 0.3;
+      for (let i = 0; i < s.guards.length; i++) { const g = s.guards[i]; if (g.kind === GUARD.BELLWARDEN && (g.act === ACT.HUNTING || g.act >= ACT.SNAP)) d = Math.max(far < 1e8 ? d : 0, MASTER[g.part ?? 0] + (1 - worst / 100) * 0.06); }
     }
     this.fierce += clamp(clamp(d, 0, 1) - this.fierce, -0.06 * dt, 0.22 * dt);
     if (!this.fighting) this.fierce = 0;

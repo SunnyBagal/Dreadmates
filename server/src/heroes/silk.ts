@@ -10,10 +10,14 @@ import type { HeroPart, Kit } from './kit.ts';
 
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 
+/** What he burst into, for as long as it hangs in the air. */
+interface Soot extends Vec3 { slot: number; frame: number; until: number }
+
 /** Silk: the straw man, and the false ships. */
 export class Silk implements HeroPart {
   private kit: Kit;
   private straw: { doll: Doll; work: WorkSchema; slot: number } | undefined;
+  private soot: Soot | undefined;
   /** Strokes and shots each slot had made, to see when Silk makes another. */
   private blows = new Map<number, number>();
   private from = { x: 0, z: 0, yaw: 0, speed: 0 };
@@ -50,14 +54,25 @@ export class Silk implements HeroPart {
   private hit(): void {
     const s = this.straw;
     if (!s || --s.work.n > 0) return;
-    const { kit } = this, at = this.world(s.work.frame, s.work.x, s.work.y + 1, s.work.z), gale = this.other(HERO.GALE), wind = kit.work(WORK.WIND);
-    // In a wind the soot goes all over her deck, and into the eyes of her gunners.
-    const blown = !!gale && !!wind && onFoe(s.work.frame) || (!!gale && wind?.n === BLOWS_ON.WALL);
-    kit.near(at, STRAW.soot * (blown ? 7 : 1), (f) => { f.list.feel?.(f.id, VERB.BLIND, 1, STRAW.blind, s.slot, at); }, KIND.MEN | KIND.GUARDS | KIND.BEASTS | (blown ? KIND.SHIPS : 0));
-    if (blown) kit.pair('smoked', gale!.slot, s.slot, at);
-    kit.tell('able', { t: kit.st.t, hero: HERO.SILK, k: 'soot', slot: s.slot, x: at.x, y: at.y, z: at.z, wide: blown ? 3 : 1 });
+    const { kit } = this, at = this.world(s.work.frame, s.work.x, s.work.y + 1, s.work.z);
+    this.soot = { slot: s.slot, frame: s.work.frame, x: at.x, y: at.y, z: at.z, until: kit.st.t + STRAW.blind };
+    if (!this.blow(this.soot)) this.burst(this.soot, false);
     kit.charge(s.slot, CHARGE.pair);
     this.away();
+  }
+  /** In a wind the soot goes all over her deck, and into the eyes of her gunners. */
+  private blow(soot: Soot): boolean {
+    const { kit } = this, gale = this.other(HERO.GALE), wind = kit.work(WORK.WIND);
+    if (!gale || !wind || (!onFoe(soot.frame) && wind.n !== BLOWS_ON.WALL)) return false;
+    this.soot = undefined;
+    this.burst(soot, true);
+    kit.pair('smoked', gale.slot, soot.slot, soot);
+    return true;
+  }
+  private burst(at: Soot, blown: boolean): void {
+    const { kit } = this;
+    kit.near(at, STRAW.soot * (blown ? 7 : 1), (f) => { f.list.feel?.(f.id, VERB.BLIND, 1, STRAW.blind, at.slot, at); }, KIND.MEN | KIND.GUARDS | KIND.BEASTS | (blown ? KIND.SHIPS : 0));
+    kit.tell('able', { t: kit.st.t, hero: HERO.SILK, k: 'soot', slot: at.slot, x: at.x, y: at.y, z: at.z, wide: blown ? 3 : 1 });
   }
   private away(): void {
     const s = this.straw;
@@ -74,6 +89,7 @@ export class Silk implements HeroPart {
     a.x = x; a.y = y; a.z = z; return a;
   }
 
+  may(p: PlayerSchema): string | undefined { return p.frame === FRAME.LAND ? 'Only at sea' : undefined; }
   ult(_p: PlayerSchema): void {
     const { kit, from } = this, { sim, st } = kit;
     from.x = sim.x; from.z = sim.z; from.yaw = sim.heading; from.speed = sim.speed;
@@ -115,6 +131,8 @@ export class Silk implements HeroPart {
       if (kit.has(p.slot, BOON.UNSEEN) && p.blows !== this.blows.get(p.slot)) kit.boon(p.slot, BOON.UNSEEN, 0);
       this.blows.set(p.slot, p.blows);
     }
+    // A wind that gets up while it still hangs there is in time.
+    if (this.soot && (kit.st.t >= this.soot.until || this.blow(this.soot))) this.soot = undefined;
     if (!s) return;
     const h = s.work.frame === FRAME.LAND ? undefined : kit.hull(s.work.frame);
     if (s.work.kind !== WORK.STRAW || kit.st.t >= s.work.until || (!onShip(s.work.frame) && foeOf(s.work.frame) >= 0 && !(h && kit.afloat(h)))) this.away();

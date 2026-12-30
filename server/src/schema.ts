@@ -17,7 +17,7 @@ export const PlayerSchema = schema({
   /** Weapons. See `Arms` in the shared rules. */
   item: t.uint8(), pistol: t.uint8(), rifle: t.uint8(), wait: t.uint8(), charge: t.uint8(), blows: t.uint8(), guard: t.uint8(), cut: t.uint8(),
   /** The hero's ability. See `Able` in the shared rules. */
-  cool: t.uint16(), beat: t.uint8(), knack: t.uint16(), hook: t.uint8(), ax: t.float32(), ay: t.float32(), az: t.float32(), rope: t.float32(),
+  cool: t.uint16(), beat: t.uint8(), knack: t.uint16(), hook: t.uint8(), ax: t.float32(), ay: t.float32(), az: t.float32(), rope: t.float32(), gust: t.uint8(),
   /** Who they are: one of HERO, the name over their head, and whether the server plays them. */
   hero: t.uint8(), name: t.string(), bot: t.boolean(),
 }, 'Player');
@@ -65,6 +65,12 @@ export const GuardSchema = schema({
   yaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }),
   /** How much of it is left, 0 to 1. */
   hp: t.quantized({ min: 0, max: 1, bits: 8 }),
+  /** Counts the acts it has begun, so that the same blow twice running is two. Then which part of the fight he is in, 0 to 2. */
+  nth: t.uint8(), part: t.uint8(),
+  /** Hundredths of a second this warning is drawn out, and tenths of a metre: how far this leap goes, or how much chain is out. */
+  hold: t.uint8(), out: t.uint8(),
+  /** What draws people to it. See `TUG` in the shared rules. */
+  wind: t.uint8(),
   /** What is being done to it: bits of PLIGHT. */
   plight: t.uint8(),
 }, 'Guard');

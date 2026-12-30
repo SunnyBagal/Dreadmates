@@ -128,7 +128,7 @@ export class Powder implements Targets {
       if (t === this) continue;
       Object.assign(this.low, at); Object.assign(this.high, at); this.low.y -= 0.5; this.high.y += 0.5;
       // The nearest few, each once.
-      for (let n = 0, last = -1; n < 4; n++) { const h = t.sweep(this.low, this.high, KEG.reach * 0.8); if (!h || h.id === last) break; last = h.id; t.strike(h.id, KEG.harm, 0, 0, -1); }
+      for (let n = 0, last = -1; n < 4; n++) { const h = t.sweep(this.low, this.high, KEG.reach * 0.8); if (!h || h.id === last) break; last = h.id; t.strike(h.id, KEG.harm, 0, 0, -1, false); }
     }
     // One after another, not all in the same instant.
     for (let i = 0; i < st.loot.length; i++) if (st.loot[i].kind === LOOT.POWDER && !st.loot[i].deep && far(this.where(st.loot[i], this.at), at) < KEG.reach) this.light(i, 0.16 + (i % 3) * 0.09);
