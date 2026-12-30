@@ -131,6 +131,15 @@ export class Guards implements Targets {
   }
   /** Everything wakes: someone has laid hands on the hoard. */
   rouse(): void { this.st.guards.forEach((g, i) => { if (g.act <= ACT.STIRRING || g.act === ACT.HOMING || g.act === ACT.COVER) this.begin(i, ACT.WAKING); }); }
+  /** For tests and pictures: the great one alone, `far` metres off and facing this one, begins this blow. */
+  demand(p: PlayerSchema, o: { act?: number; part?: number; far?: number }): void {
+    const i = this.master, g = this.st.guards[i], m = this.minds[i], post = GUARD_POSTS[i], far = Number(o.far) || 3, act = Number(o.act);
+    if (!blowOf(act)) return;
+    this.st.guards.forEach((_, k) => { if (k !== i) this.begin(k, ACT.DEAD); });
+    this.whole(i); g.part = clamp(Math.floor(Number(o.part) || 0), 0, 2); g.x = post.x; g.z = post.z; g.yaw = post.yaw;
+    p.x = g.x + Math.sin(g.yaw) * far; p.z = g.z + Math.cos(g.yaw) * far; p.y = groundHeight(p.x, p.z); p.frame = FRAME.LAND; p.vx = p.vy = p.vz = 0; p.grounded = true;
+    m.prey = p.slot; m.cool.fill(30); this.launch(i, act, p, 0); m.chain = 0;
+  }
   get awake(): number { let n = 0; for (const g of this.st.guards) if (g.act !== ACT.ASLEEP && g.act !== ACT.STIRRING && g.act !== ACT.DEAD) n++; return n; }
   get alive(): number { let n = 0; for (const g of this.st.guards) if (g.act !== ACT.DEAD) n++; return n; }
   health(i: number): number { return this.minds[i].hp; }
