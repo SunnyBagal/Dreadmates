@@ -3,7 +3,7 @@ export const GAFF = { reach: 22, cone: 0.11, harm: 25, drag: 10, seconds: 0.5, s
 /** Landing boots first: how near, what it does, how hard it shoves. And how near a man must stand to cut the line, and seconds he takes. */
 export const BOOTS = { reach: 3, harm: 30, shove: 8, cutter: 2.3, cut: 0.55 } as const;
 /** All Aboard: how far the lines carry, how fast they haul her in, the water left between the two, seconds a line takes to cut, and how fast we go with her in tow. */
-export const LINES = { reach: 75, haul: 17, gap: 0.7, cut: 1.8, tow: 3, at: [-3, 0, 3], stagger: 1.6 } as const;
+export const LINES = { reach: 75, haul: 17, gap: 0.7, cut: 1.8, tow: 3, at: [-3, 0, 3], stagger: 1 } as const;
 /** The chain: how far, how far over she lies in radians, water it lets in each second, and seconds of one man's hacking. A monster tears loose by itself, and `tear` is what that costs it. */
 export const DEVIL = { reach: 90, list: 0.3, water: 0.027, hack: 9, tear: 40 } as const;
 /** Nix out of the water on to a deck: how near, what it does, how hard. And what the current does for a ship: how near she must be to it, how much faster than her best, how quickly, and with a bulwark up. */
