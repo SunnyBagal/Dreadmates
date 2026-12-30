@@ -159,6 +159,8 @@ export class FlagCloth {
     const mesh = new THREE.Mesh(this.shape, m);
     mesh.frustumCulled = false;
     mesh.receiveShadow = false;
+    // Whoever scraps the ship lets go of her shapes. The picture goes with this one.
+    this.shape.addEventListener('dispose', () => this.map.dispose());
     this.group.add(mesh);
     this.group.position.y = foot;
     this.fly(DEFAULT_FLAG);

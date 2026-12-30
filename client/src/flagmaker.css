@@ -5,24 +5,26 @@
 /* Each side scrolls by itself when the window is too short for it. */
 .loft > * { max-height: calc(95vh - 28px); }
 .loft h2 { margin: 0; font: 700 38px/1 var(--carved); color: var(--sun); }
-.show { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px 12px; background: #0705033d; min-width: 0; overflow: auto; }
-.show > canvas { width: 100%; height: auto; max-height: 46vh; object-fit: contain; background: linear-gradient(#5d8ea3, #a9c0b9 62%, #d8c9a2); box-shadow: inset 0 0 0 2px #1d0f09, 0 2px 8px #000a; }
-.called { display: grid; gap: 4px; margin-bottom: 6px; }
-.called input { width: 100%; font: 700 23px/1.2 var(--carved); color: var(--cream); background: #0b0806; border: 0; box-shadow: inset 0 2px 5px #000, 0 0 0 1px #6b4a2a; padding: 8px 12px; } .called input::placeholder { color: #fff3dc88; }
-.acts { display: flex; gap: 6px; } .acts button { flex: 1; } .acts .plate { flex: 1.7; font-size: 1.4em; }
-.show p { margin: 0; min-height: 1.3em; font-size: 16px; }
+.loft .show { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px 12px; background: #0705033d; min-width: 0; overflow: auto; }
+.loft .show > canvas { width: 100%; height: auto; max-height: 46vh; object-fit: contain; background: linear-gradient(#5d8ea3, #a9c0b9 62%, #d8c9a2); box-shadow: inset 0 0 0 2px #1d0f09, 0 2px 8px #000a; }
+.loft .called { display: grid; gap: 4px; margin-bottom: 6px; }
+.loft .called input { width: 100%; font: 700 23px/1.2 var(--carved); color: var(--cream); background: #0b0806; border: 0; border-radius: 0; box-shadow: inset 0 2px 5px #000, 0 0 0 1px #6b4a2a; padding: 8px 12px; } .loft .called input::placeholder { color: #fff3dc88; }
+.loft .acts { display: flex; gap: 6px; } .loft .acts button { flex: 1; } .loft .acts .plate { flex: 1.7; font-size: 1.4em; }
+.loft .show p { margin: 0; min-height: 1.3em; font-size: 16px; }
 .loft form { display: flex; flex-direction: column; gap: 14px; padding: 20px 20px 18px 24px; overflow: auto; }
 .loft fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } .loft legend { padding: 0 0 6px; }
 .loft fieldset > div { display: flex; flex-wrap: wrap; gap: 7px; }
 .loft form label { position: relative; cursor: pointer; } .loft form input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .loft form canvas { display: block; }
-.cloths canvas { width: 60px; height: 40px; } .badges canvas { width: 44px; height: 44px; }
-.cloths span, .badges span, .dye span { display: block; box-shadow: 0 0 0 1px #0009, 0 2px 4px #0008; }
-:is(.cloths, .badges, .dye) input:checked + span { box-shadow: 0 0 0 2px #1d0f09, 0 0 0 5px var(--sun); }
-.dyes { display: grid; gap: 10px; } .dye, .words { display: grid; grid-template-columns: 7.4em 1fr; align-items: center; } .loft .dye legend, .loft .words legend { float: left; padding: 0; } .dye > div, .words > div { grid-column: 2; }
-.dye span { width: 28px; height: 28px; }
-.loft .seg { gap: 0; } .words .seg span { padding: 0 3px; white-space: nowrap; }
+.loft .cloths canvas { width: 60px; height: 40px; } .loft .badges canvas { width: 44px; height: 44px; }
+.loft .cloths span, .loft .badges span, .loft .dye span { display: block; box-shadow: 0 0 0 1px #0009, 0 2px 4px #0008; }
+.loft :is(.cloths, .badges, .dye) input:checked + span { box-shadow: 0 0 0 2px #1d0f09, 0 0 0 5px var(--sun); }
+.loft .dyes { display: grid; gap: 10px; } .loft .dye, .loft .words { display: grid; grid-template-columns: 7.4em 1fr; align-items: center; } .loft .dye legend, .loft .words legend { float: left; padding: 0; } .loft .dye > div, .loft .words > div { grid-column: 2; }
+.loft .dye span { width: 28px; height: 28px; }
+.loft .seg { gap: 0; } .loft .words .seg span { padding: 0 3px; white-space: nowrap; }
 #flagmaker input:focus-visible + span, #flagmaker :focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; } #flagmaker:focus-visible { outline: 0; }
 /* A short window: the flag gives way first. */
-@media (max-height: 640px) { .show { padding: 8px 12px; gap: 6px; } .show > canvas { max-height: 34vh; } .loft { font-size: 16px; } .loft h2 { font-size: 26px; } .loft form { padding: 10px 14px; gap: 9px; } .called input { font-size: 19px; padding: 4px 10px; } }
-@media (max-width: 1100px) { .dye span { width: 23px; height: 23px; } .dye > div { gap: 5px !important; } .dye, .words { grid-template-columns: 6.6em 1fr !important; } .words .seg { display: flex; } }
+@media (max-height: 640px) { .loft .show { padding: 8px 12px; gap: 6px; } .loft .show > canvas { max-height: 34vh; } .loft { font-size: 16px; } .loft h2 { font-size: 26px; } .loft form { padding: 10px 14px; gap: 9px; } .loft .called input { font-size: 19px; padding: 4px 10px; } }
+@media (max-width: 1100px) { .loft .dye span { width: 23px; height: 23px; } .loft .dye > div { gap: 5px !important; } .loft .dye, .loft .words { grid-template-columns: 6.6em 1fr !important; } .loft .words .seg { display: flex; } }
+/* A big screen: as much larger as the rest of the display (style.css). */
+@media (min-height: 1150px) and (min-width: 1900px) { .loft { zoom: 1.35; max-height: calc(95vh / 1.35); } .loft > * { max-height: calc(95vh / 1.35 - 28px); } }
