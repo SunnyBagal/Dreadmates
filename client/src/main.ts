@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {
+import { FOR_SALE,
   DRAWN, GLASS, walledAt,
   foeOf, onDeck, onFoe, onShip, seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, STATION, Sea, clamp, lerp, deckHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
   TRADER, TRADER_AT, WARE, BUCKETS, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
@@ -297,8 +297,8 @@ function frame(now: number): void {
   env.u.uDip.value = Math.max(0.004, seaEnds < 1500 ? (camera.position.y + 2) / (seaEnds - 25) : 0);
   for (const f of fight.foes) foesAt[f.id] = f.seen ? f.ship.group.matrix : undefined;
   lamps.update(ourLamps, ship.group.matrix, !lost, foeLamps, foesAt, mine, away, camera.position, dt);
-  for (const f of fight.foes) { f.ship.lit = lamps.foeLit[f.id]; if (hidden(f.pose.x, f.pose.z, RAIDER_SIZE)) f.ship.group.visible = false; }
-  if (hidden(pose.x, pose.z, 15)) ship.group.visible = false;
+  for (const f of fight.foes) { f.ship.lit = lamps.foeLit[f.id]; if (f.flashed > 6 && hidden(f.pose.x, f.pose.z, RAIDER_SIZE)) f.ship.group.visible = false; }
+  if (hidden(pose.x, pose.z, def.bow + 3)) ship.group.visible = false;
   bucket.group.visible = ship.group.visible;
   for (let i = 0; i < BODIES; i++) {
     const f = memory[i].feet, within = i !== net.slot && encloses(f.x, f.y, f.z);
@@ -621,7 +621,9 @@ function setMode(to: typeof mode): void {
 let pausedAt = -1e9;
 /** We gave the mouse back on purpose because Cmd was pressed. */
 let lent = false, lentAt = 0, moved = 0;
-/** The panel's right-hand side: settings or controls. */
+/** Where sponsors would stand is drawn only when asked for. */
+pause.classList.toggle('sponsors', params.get('ads') === '1');
+/** What the panel shows: settings or controls. */
 function page(name: string): void {
   for (const p of pause.querySelectorAll<HTMLElement>('[data-page]')) p.hidden = p.dataset.page !== name;
   for (const b of pause.querySelectorAll<HTMLElement>('[data-go]')) b.setAttribute('aria-current', String(b.dataset.go === name));
@@ -774,8 +776,7 @@ async function start(): Promise<void> {
   const roomId = params.get('room');
   let note = '';
   const choice = lastChoice();
-  // She is only ours to start with if we have earned her.
-  if (!choice.brig || num('ship') !== undefined) delete choice.level;
+  if (num('ship') !== undefined) delete choice.level;
   const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour'), mates: num('mates'), hero: num('hero'), flag: savedFlag(), ...(testing && params.get('choose') !== '1' ? {} : choice) };
   const before = status.textContent;
   const { net: joined, fresh } = await joinFor(roomId, (id) => Net.join({ roomId: id, ...options }), (what) => { status.textContent = what; });
@@ -796,7 +797,7 @@ async function start(): Promise<void> {
   launch(joined.ship, joined.slot);
   joined.onRefit = () => { stale = true; };
   joined.onBattle = (type, m) => type === 'spied' ? glass.receive(m) : type === 'say' ? orders.hear(m) : (type === 'refused' ? stall.refused(m.ware, m.no) : (type === 'shot' || type === 'cut' || type === 'met' ? weapons : fight).receive(type, m));
-  fight.onBought = (m) => { stall.bought(m.ware); if (m.ware === WARE.BRIG) save('brig', '1'); };
+  fight.onBought = (m) => { stall.bought(m.ware); if (m.ware === WARE.SHIP) save('fleet', String((lastChoice().fleet ?? 0) | 1 << FOR_SALE)); };
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
   mark('ship');
   // The ship and the sea are what the title shows, so theirs are the first shaders asked for.

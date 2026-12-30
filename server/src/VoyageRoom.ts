@@ -1,7 +1,7 @@
 import { Room, type Client } from '@colyseus/core';
 import {
   hopAshore, rng,  AWAY, ORDER, BAIL, BO, BODIES, BTN, HULL, canPlank, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LOAD, LOOT, MEN, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
-  holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
+  holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, FOR_SALE, maySail, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
   COOL, FOE_MEN, HANDS, PISTOL, RIFLE, RAIDER, foeFrame, foeOf, SKIP, freshAble, freshArms, leftBehind, onDeck, onFoe, onShip, primed, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { Ables } from './ables.ts';
@@ -98,7 +98,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private v: Vec3 = { x: 0, y: 0, z: 0 };
   private w: Vec3 = { x: 0, y: 0, z: 0 };
 
-  onCreate(options: { t?: number; storm?: number; seed?: number; level?: number; foe?: number; hour?: number; brig?: boolean; mates?: number; flag?: string } = {}): void {
+  onCreate(options: { t?: number; storm?: number; seed?: number; level?: number; foe?: number; hour?: number; fleet?: number; mates?: number; flag?: string } = {}): void {
     // A seed settles where in the wind and wave pattern a voyage starts, and every throw of the dice in its fights.
     if (options.seed !== undefined) this.dice = rng(finite(options.seed, 0, 1e6, 0) + 1);
     // Left to itself, every voyage sets out in the morning.
@@ -119,8 +119,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.haul = new Haul(this.state, this.ship, (type, m) => this.tell(type, m));
     this.ours = { frame: FRAME.SHIP, def: this.ship, pose: this.pose, sim: this.sim }; this.hers = this.battle.foes.map((f) => ({ frame: f.frame, def: RAIDER, pose: f.pose, sim: f }));
     this.haul.hers = this.hers;
-    this.till = new Till(this.state, this.haul, { send: (type, m) => this.tell(type, m), refit: () => { if (this.sim.anchor > 0.6 && berthNear(this.ship, this.sim)) this.refit(2, true); } });
-    if (options.brig === true) this.state.brig = true; // Earned on an earlier voyage, by the word of the captain's own browser.
+    this.till = new Till(this.state, this.haul, { send: (type, m) => this.tell(type, m), refit: () => { if (this.sim.anchor > 0.6 && berthNear(this.ship, this.sim)) this.refit(FOR_SALE, true); } });
+    this.state.fleet = finite(options.fleet, 0, 255, 0) | 1 << this.ship.level; // Earned on an earlier voyage, by the word of the captain's own browser.
     this.powder = new Powder({
       st: this.state, def: this.ship, pose: this.pose, sea: this.sea, targets: this.targets,
       foe: (id) => { const f = this.battle.foes[id]; return f.is === FOE.SAILING || f.is === FOE.TAKEN ? { def: RAIDER, pose: f.pose } : undefined; },
@@ -173,7 +173,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.onMessage('team', (c, v: unknown) => this.crew.hire(c.sessionId, v));
     this.onMessage('captain', (c, v: unknown) => this.crew.handOver(c.sessionId, v));
     // Another ship is had where she lies tied up, and only at the captain's word.
-    this.onMessage('ship', (c, v: unknown) => { if (this.crew.commands(c.sessionId) && this.mayRefit(v) && this.sim.anchor > 0.6 && this.sim.flood < 1 && berthNear(this.ship, this.sim)) this.refit(finite(v, 1, 9, 1)); });
+    this.onMessage('ship', (c, v: unknown) => { this.pickShip(c.sessionId, v); });
     if (process.env.DM_TEST === '1') this.onMessage('test', (c, m: unknown) => this.testCommand(c, (m ?? {}) as Record<string, unknown>));
     this.setFixedTimestep((ctx) => this.step(ctx.dt), TICK_RATE);
   }
@@ -205,8 +205,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   onUncaughtException(e: Error, where: string): void { if (this.faults++ < 5 || this.faults % 3600 === 0) console.error(`Fault ${this.faults} in ${where}, room ${this.roomId}:`, e); }
   onBeforePatch(): void { this.veil.look(this.clients, this.stormTarget); }
 
-  /** `brig` is the trader's to set: false until this crew has bought her. */
-  private mayRefit(level: unknown): boolean { return level === 1 || this.state.brig; }
+  /** The captain asks for another ship: one they may sail, at a pier, afloat. */
+  private pickShip(id: string, level: unknown): void { if (this.crew.commands(id) && maySail(this.state.fleet, level) && this.sim.anchor > 0.6 && this.sim.flood < 1 && berthNear(this.ship, this.sim)) this.refit(level as number); }
   /** Give the crew another ship where this one lies. Those aboard, what is in the hold, and the damage go with them, unless she is `fresh` from the builder. */
   refit(level: number, fresh = false): void {
     const to = shipOfLevel(level), s = this.sim, was = this.ship.hold;
@@ -278,7 +278,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (m.mates !== undefined) this.brains.free = !!m.mates;
     if (m.loaded) { p.pistol = PISTOL.holds; p.rifle = RIFLE.holds; p.charge = p.wait = 0; }
     if (m.hurt) this.hurt(p, finite(m.hurt, 0, 100, 0));
-    const station = finite(m.station, 0, 13, 0);
+    const station = finite(m.station, 0, 17, 0);
     if (station) { p.station = station; p.ctl = station === STATION.HELM ? s.wheel : station === STATION.SAIL ? s.sail : station === STATION.CAPSTAN ? s.anchor : 0; p.ctl2 = station === STATION.HELM ? s.pace : s.trim; }
     if (Array.isArray(m.place)) { const load = isBucket(p.load) ? p.load : LOAD.NONE; this.placeOnDeck(p); p.load = load; p.x = Number(m.place[0]); p.y = Number(m.place[1]); p.z = Number(m.place[2]); }
     if (Array.isArray(m.water)) { const [x, y, z] = m.water.map(Number); p.station = STATION.NONE; p.frame = FRAME.WATER; p.x = x; p.z = z; p.y = Math.max(y, seaBed(x, z)); p.vx = p.vy = p.vz = 0; p.grounded = false; this.diving.fresh(p.slot); }

@@ -25,11 +25,12 @@ export class Timbers {
   /** Hole her here, in her own space. Without a size, it is one that a cannonball might make. */
   breach(x: number, z: number, size = HULL.least + this.random() * (HULL.most - HULL.least)): void {
     const st = this.st;
+    size /= this.def.stout ?? 1;
     st.hull = Math.max(0, st.hull - HULL.hole * size);
     // Sound timber first, then old patches.
     const hole = st.holes.find((h) => !h.open && h.x === 0) ?? st.holes.find((h) => !h.open);
     // Nowhere left to hit: it just lets more sea in.
-    if (!hole) { this.gush += 0.06; return; }
+    if (!hole) { this.gush += 0.06 / (this.def.stout ?? 1); return; }
     holeFor(this.def, x, z, this.random(), this.l);
     hole.x = this.l.x; hole.y = this.l.y; hole.z = this.l.z; hole.mend = 0; hole.size = size; hole.open = true;
   }

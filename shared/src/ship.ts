@@ -31,6 +31,8 @@ interface Plan {
   /** Height of the yard, how far the sail drops, and half the yard's length. */
   sail: { yard: number; drop: number; half: number };
   nest: { y: number; r: number; rail: number };
+  /** A second mast before the first, on a ship with a raised bow. Its sail is set and swung with the great one, and nobody climbs it. */
+  fore?: { z: number; r: number; top: number; yard: number; drop: number; half: number };
   stairs: { z0: number; z1: number; x: [number, number][] };
   /** Railings along the front of the quarterdeck. */
   frontRails: [number, number][];
@@ -44,6 +46,8 @@ interface Plan {
   cannonZ: number[];
   clutter: Clutter[];
   spawns: { x: number; z: number }[];
+  /** How much more her sides stand than the brig's: a ball that would open a hole of size 1 there makes one this much smaller. */
+  stout?: number;
   /** Top speed, how fast it gathers and loses way, braking (m/s²), turning (rad/s) when stopped and under way, and how soon it answers the wheel. */
   handling: { top: number; gather: number; coast: number; brake: number; slow: number; fast: number; answer: number };
   paint: { hull: number; band: number; inside: number; trim: number; cloth?: number };
@@ -154,6 +158,7 @@ function design(p: Plan): ShipDef {
     box(mast.x, mast.z, 0.26, 0.26, 99, p.nest.y - 0.2),
     ...cannons.map((c) => box(c.x, c.z, 1.24 * fit, 0.8 * fit, deck + 0.85 * fit, deck)),
   ];
+  if (p.fore) solids.push(box(0, p.fore.z, p.fore.r * 2, p.fore.r * 2, 99, deck));
   if (p.forecastleZ < p.bow) solids.push({ x0: -9, x1: 9, z0: p.forecastleZ, z1: p.bow + 1, top0: p.forecastle, top1: p.forecastle, bot: deck });
   const lx = hullHalfWidth(p, p.ladderZ) + 0.35;
   return {
@@ -184,7 +189,7 @@ export const CUTTER = design({
   paint: { hull: 0xb87843, band: 0x24566e, inside: 0xc49a68, trim: 0xe9d3a4 },
 });
 
-/** The first ship built, kept as the crew's second one. */
+/** The first ship built, and the bigger of the two a crew may choose from the start. */
 export const BRIG = design({
   name: 'Brig', level: 2,
   stern: -12, bow: 12.5, widest: -2, beam: 3.7, sternTaper: 0.24,
@@ -204,6 +209,27 @@ export const BRIG = design({
   paint: { hull: 0xa9693a, band: 0x1f6f73, inside: 0x9a3a2c, trim: 0xe0a43a },
 });
 
+/** What gold is for: eight guns, two masts and thick oak. She answers late and turns wide, and no one pirate can work her. */
+export const GALLEON = design({
+  name: 'Galleon', level: 3,
+  stern: -15.5, bow: 16.5, widest: -2.5, beam: 4.6, sternTaper: 0.24,
+  keel: -2.5, deck: 2.5, quarterdeck: 4.3, quarterZ: -7.6, forecastle: 2.9, forecastleZ: 9.2,
+  rail: 0.92, railSlope: { z0: -7.6, z1: -5.1 },
+  mast: { x: 0, z: 1, r: 0.4, top: 24.6 }, sail: { yard: 19.8, drop: 10.4, half: 6.6 }, nest: { y: 20.7, r: 1.4, rail: 0.9 },
+  fore: { z: 10.4, r: 0.28, top: 19.4, yard: 16.2, drop: 7.6, half: 4.7 },
+  stairs: { z0: -7.6, z1: -5.1, x: [[2, 3.3], [-3.3, -2]] }, frontRails: [[-2, 2]],
+  hold: { z0: -14.6, z1: 8.6, floor: 0, open: { x: 0.7, z0: 3.4, z1: 6.1 } },
+  cabin: { z: -6, ceiling: 2.8, door: 0.52 },
+  helmZ: -9.9, capstanZ: 12.8, ladderZ: 1.2, fit: 1.08, stout: 1.6, cannonZ: [-3.6, -0.4, 2.8, 6.2],
+  clutter: [
+    { kind: 'barrel', x: 0.6, z: -6.9, size: 0.42, deck: 2.5 }, { kind: 'barrel', x: -0.45, z: -6.95, size: 0.42, deck: 2.5 }, { kind: 'barrel', x: 0.1, z: -6.2, size: 0.36, deck: 2.5 },
+    { kind: 'barrel', x: -2.2, z: 8.5, size: 0.44, deck: 2.5 },
+  ],
+  spawns: [{ x: 1, z: -2.2 }, { x: -1, z: -2.2 }, { x: 1.7, z: 0.6 }, { x: -1.6, z: 0.6 }],
+  handling: { top: 10.4, gather: 0.24, coast: 0.12, brake: 1.9, slow: 0.08, fast: 0.29, answer: 1.1 },
+  paint: { hull: 0x7c4428, band: 0x7d2230, inside: 0x8a5a34, trim: 0xe7b550 },
+});
+
 /** The enemy: the Cutter's hull in black and blood red. Nobody sails her but the server. */
 export const RAIDER = design({
   ...CUTTER, name: 'Raider', level: 9,
@@ -211,7 +237,11 @@ export const RAIDER = design({
   paint: { hull: 0x3d3230, band: 0x8f1f1c, inside: 0x4a3a34, trim: 0x2a2220, cloth: 0x6d2a2c },
 });
 
-export const SHIPS: ShipDef[] = [CUTTER, BRIG];
+export const SHIPS: ShipDef[] = [CUTTER, BRIG, GALLEON];
+/** Every crew may sail these from their first voyage. The others are bought. */
+export const FREE = 2;
+/** May a crew sail her? `bought` holds a bit for the level of each ship they have paid for. */
+export const maySail = (bought: number, level: unknown): boolean => SHIPS.some((s) => s.level === level && (s.level <= FREE || (bought >> s.level & 1) === 1));
 export const shipOfLevel = (level: number): ShipDef => SHIPS.find((s) => s.level === level) ?? CUTTER;
 export const stationById = (d: ShipDef, id: number): Station | undefined => d.stations.find((s) => s.id === id);
 export const solidTop = (s: Solid, z: number): number =>

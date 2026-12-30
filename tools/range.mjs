@@ -1,5 +1,6 @@
 // Can you see them, and can you hit them, at rifle range?  URL=http://localhost:<client> PORT=<server> node tools/range.mjs [see] [hit]
 // `see` puts one sheet of pictures in .shots/range.png: 20, 40, 60, 80 and 120 metres across; noon, dusk, night and storm down.
+// `swim` does the same for a mate in the water, at noon and by night, in .shots/swim.png.
 // `hit` aims the rifle at each of the raider's crew where he is drawn, at each distance, and counts what the server says.
 import { chromium } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -18,7 +19,7 @@ const aboard = async (query, item) => {
     window.say = (m) => d.net().room.send('test', m);
     // Eyes on one of them as he is drawn, `up` metres above his feet.
     window.mark = { i: 0, up: 1.1 };
-    setInterval(() => { const g = d.fight().foes[0].crew[window.mark.i].group.matrixWorld.elements, f = d.memory[d.net().slot].feet, dx = g[12] - f.x, dy = g[13] + window.mark.up - f.y - 1.54, dz = g[14] - f.z; d.controls.yaw = Math.atan2(dx, dz) - d.pose.heading; d.controls.pitch = Math.atan2(dy, Math.hypot(dx, dz)); }, 4);
+    setInterval(() => { const o = window.swimmer?.(), g = o ? [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, o.x, o.y, o.z] : d.fight().foes[0].crew[window.mark.i].group.matrixWorld.elements, f = d.memory[d.net().slot].feet, dx = g[12] - f.x, dy = g[13] + window.mark.up - f.y - 1.54, dz = g[14] - f.z; d.controls.yaw = Math.atan2(dx, dz) - d.pose.heading; d.controls.pitch = Math.atan2(dy, Math.hypot(dx, dz)); }, 4);
     window.say({ at: [0, 0, 0], anchor: 1, sail: 0, speed: 0, holdFire: true });
   }, item);
   await p.waitForTimeout(500);
@@ -34,6 +35,22 @@ async function see([name, hour, storm]) {
     shots.push((await p.screenshot({ clip: { x: 600, y: 325, width: 400, height: 250 } })).toString('base64'));
   }
   await p.context().close();
+  return [name, shots];
+}
+/** One of our own in the water, that far out on the raider's side. */
+async function swim([name, hour, storm]) {
+  const p = await aboard(`storm=${storm}&hour=${hour}`, 0), shots = [];
+  const q = await (await browser.newContext({ viewport: { width: 320, height: 180 } })).newPage();
+  await q.goto(`${base}/?test=1&dpr=1&port=${port}&room=${await p.evaluate(() => window.__dm.net().room.roomId)}`);
+  await q.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 });
+  await q.evaluate(() => window.__dm.board());
+  await p.evaluate(() => { window.swimmer = () => { const n = window.__dm.net(); for (const s of n.voyage.players.values()) if (!s.bot && s.slot !== n.slot) return window.__dm.memory[s.slot].feet; }; });
+  for (const far of FAR) {
+    await q.evaluate((f) => window.__dm.net().room.send('test', { water: [f, -1, 0] }), far);
+    await p.waitForTimeout(1100);
+    shots.push((await p.screenshot({ clip: { x: 600, y: 325, width: 400, height: 250 } })).toString('base64'));
+  }
+  await Promise.all([p, q].map((o) => o.context().close()));
   return [name, shots];
 }
 async function hit(up) {
@@ -54,11 +71,13 @@ async function hit(up) {
   return `aimed ${up} m up\n  ${rows.join('\n  ')}`;
 }
 const both = !want.length;
-if (both || want.includes('see')) {
-  const sheet = await Promise.all(LIGHT.map(see)), p = await browser.newPage({ viewport: { width: 2000, height: 1000 } });
-  await p.setContent(`<style>body{margin:0;display:grid;grid-template-columns:repeat(5,400px)}div{position:relative;height:250px}b{position:absolute;left:6px;top:4px;color:#fff;font:14px sans-serif;text-shadow:0 0 3px #000}</style>${sheet.map(([n, s]) => s.map((x, i) => `<div><img src="data:image/png;base64,${x}"><b>${n} ${FAR[i]} m</b></div>`).join('')).join('')}`);
-  writeFileSync(`${OUT}${tag}range.png`, await p.screenshot());
-  console.log(`${OUT}${tag}range.png`);
+async function sheet(name, rows) {
+  const p = await browser.newPage({ viewport: { width: 2000, height: rows.length * 250 } });
+  await p.setContent(`<style>body{margin:0;display:grid;grid-template-columns:repeat(5,400px)}div{position:relative;height:250px}b{position:absolute;left:6px;top:4px;color:#fff;font:14px sans-serif;text-shadow:0 0 3px #000}</style>${rows.map(([n, s]) => s.map((x, i) => `<div><img src="data:image/png;base64,${x}"><b>${n} ${FAR[i]} m</b></div>`).join('')).join('')}`);
+  writeFileSync(`${OUT}${tag}${name}.png`, await p.screenshot());
+  console.log(`${OUT}${tag}${name}.png`);
 }
+if (both || want.includes('see')) await sheet('range', await Promise.all(LIGHT.map(see)));
+if (both || want.includes('swim')) await sheet('swim', await Promise.all([LIGHT[0], LIGHT[2]].map(swim)));
 if (both || want.includes('hit')) for (const up of [1.1]) console.log(await hit(up));
 await browser.close();

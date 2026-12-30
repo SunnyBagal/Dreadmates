@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BRIG, BTN, COUNTER_AT, CUTTER, FOOD, FRAME, HP, LOOT, LOOT_SLOTS, PLANKS, STATION, TRADER, TRADER_AT, WARE, WARES, berthOf, floorAt, landFloor, worth, type Pose } from '@dreadmates/shared';
+import { BRIG, BTN, GALLEON, maySail, shipOfLevel, COUNTER_AT, CUTTER, FOOD, FRAME, HP, LOOT, LOOT_SLOTS, PLANKS, STATION, TRADER, TRADER_AT, WARE, WARES, berthOf, floorAt, landFloor, worth, type Pose } from '@dreadmates/shared';
 import { TestRoom, idle } from './room.ts';
 
 let t: TestRoom, st: any;
@@ -8,7 +8,7 @@ const F = idle({ buttons: BTN.USE, yaw: TRADER_AT.yaw + Math.PI }), E = idle({ b
 const books = () => ({ gold: st.gold, food: st.food, planks: st.planks, stock: [...st.stock], loot: st.loot.filter((a: any) => a.kind).length });
 const buy = (id: string, ware: unknown) => t.room.till.buy(t.player(id), ware, t.room.pose as Pose);
 const toCounter = (id: string, z = 0) => { const p = t.player(id); Object.assign(p, { frame: FRAME.LAND, station: 0, x: COUNTER_AT.x, z: COUNTER_AT.z + z, vx: 0, vy: 0, vz: 0, grounded: true }); p.y = landFloor(p.x, p.z, 9, 9); return p; };
-const moor = (level = 1) => { const b = berthOf(TRADER, (level === 1 ? CUTTER : BRIG).beam); t.cheat('a', { at: [b.x, b.z, 0], anchor: 1, speed: 0 }); };
+const moor = (level = 1) => { const b = berthOf(TRADER, shipOfLevel(level).beam); t.cheat('a', { at: [b.x, b.z, 0], anchor: 1, speed: 0 }); };
 const away = () => t.cheat('a', { at: [0, 0, 0], anchor: 1, speed: 0 });
 const open = (level = 1) => { t = new TestRoom({ level }); st = t.room.state; t.join('a'); t.join('b'); moor(level); st.gold = 5000; toCounter('a', -0.6); toCounter('b', 0.6); t.sent.length = 0; };
 beforeEach(() => open());
@@ -42,7 +42,7 @@ describe('buying', () => {
   });
   it('says no, and changes nothing, when there is no gold, no room, none left, or nobody at the counter', () => {
     const no = (ware: number, why: string) => { const was = books(); expect(buy('a', ware)).toEqual({ no: why }); expect(books()).toEqual(was); };
-    st.gold = WARES[0].gold - 1; no(WARE.FRUIT, 'poor'); no(WARE.BRIG, 'poor'); st.gold = 5000;
+    st.gold = WARES[0].gold - 1; no(WARE.FRUIT, 'poor'); no(WARE.SHIP, 'poor'); st.gold = 5000;
     st.food = FOOD.most; no(WARE.FRUIT, 'larder');
     st.planks = PLANKS.most - 1; no(WARE.PLANKS, 'store');
     st.stock[WARE.POWDER] = 0; no(WARE.POWDER, 'gone');
@@ -58,7 +58,7 @@ describe('buying', () => {
     for (let i = 0; i < LOOT_SLOTS; i++) if (!st.loot[i].kind) t.room.haul.lodge(LOOT.BARREL, TRADER.x + 22, TRADER.z + i * 0.1, 0);
     const was = books(); expect(buy('a', WARE.POWDER)).toEqual({ no: 'deck' }); away(); expect(buy('a', WARE.POWDER)).toEqual({ no: 'arms' }); expect(books()).toEqual(was);
   });
-  it.each([[1, CUTTER], [2, BRIG]])('sets kegs down apart and clear of the work on ship %i', (level, d) => {
+  it.each([[1, CUTTER], [2, BRIG], [3, GALLEON]])('sets kegs down apart and clear of the work on ship %i', (level, d) => {
     open(level);
     for (let i = 0; i < 6; i++) { st.stock[WARE.POWDER] = 2; expect(buy('a', WARE.POWDER)).toEqual({ to: 'deck' }); }
     const kegs = st.loot.filter((a: any) => a.kind === LOOT.POWDER && a.frame === FRAME.SHIP);
@@ -133,26 +133,39 @@ describe('his shelves', () => {
   it('are priced so that nothing bought can be sold on for more', () => { for (const w of WARES) if (w.kind) expect(w.gold).toBeGreaterThan(worth(w.kind, 0)); });
 });
 
-describe('the Brig', () => {
+describe('the Galleon', () => {
   it('is bought once, for everyone, and is not for sale to a crew that has her', () => {
-    expect(st.brig).toBe(false);
-    expect(buy('a', WARE.BRIG)).toEqual({ to: 'berth' });
-    expect(st.brig).toBe(true); expect(st.gold).toBe(5000 - WARES[WARE.BRIG].gold);
-    const was = books(); expect(buy('b', WARE.BRIG)).toEqual({ no: 'owned' }); expect(books()).toEqual(was);
-    open(2); expect(st.brig).toBe(true);
+    const ours = () => maySail(st.fleet, GALLEON.level);
+    expect(ours()).toBe(false);
+    expect(buy('a', WARE.SHIP)).toEqual({ to: 'berth' });
+    expect(ours()).toBe(true); expect(st.gold).toBe(5000 - WARES[WARE.SHIP].gold);
+    const was = books(); expect(buy('b', WARE.SHIP)).toEqual({ no: 'owned' }); expect(books()).toEqual(was);
+    open(3); expect(ours()).toBe(true);
   });
   it('comes round to the pier at once if the ship lies there, with everything aboard, and otherwise waits to be chosen', () => {
     st.planks = 3; t.room.haul.deliver(LOOT.BARREL);
-    buy('a', WARE.BRIG);
-    expect(st.level).toBe(2); expect(st.planks).toBe(3);
+    buy('a', WARE.SHIP);
+    expect(st.level).toBe(3); expect(st.planks).toBe(3);
     const aboard = st.loot.filter((a: any) => a.kind === LOOT.BARREL && a.frame === FRAME.SHIP);
     expect(aboard).toHaveLength(1); expect(aboard[0].kept).toBe(true);
-    expect(floorAt(BRIG, aboard[0].x, aboard[0].z, aboard[0].y + 0.3)).toBeCloseTo(aboard[0].y, 1);
+    expect(floorAt(GALLEON, aboard[0].x, aboard[0].z, aboard[0].y + 0.3)).toBeCloseTo(aboard[0].y, 1);
     expect(t.player('a').frame).toBe(FRAME.LAND);
-    open(); away(); buy('a', WARE.BRIG);
-    expect(st.level).toBe(1); expect(st.brig).toBe(true);
+    open(); away(); buy('a', WARE.SHIP);
+    expect(st.level).toBe(1); expect(maySail(st.fleet, 3)).toBe(true);
   });
   it('is remembered from an earlier voyage only when the room is told so plainly', () => {
-    for (const [brig, owned] of [[true, true], [false, false], ['1', false], [undefined, false]]) expect((new TestRoom({ brig }).room.state as any).brig).toBe(owned);
+    for (const [fleet, owned] of [[8, true], [0, false], ['8', false], [undefined, false], [-1, false]]) expect(maySail((new TestRoom({ fleet }).room.state as any).fleet, GALLEON.level)).toBe(owned);
+  });
+});
+
+describe('changing ships at a pier', () => {
+  const order = (level: unknown) => t.room.pickShip('a', level);
+  it('gives a crew without a coin the Cutter and the Brig, and not the Galleon', () => {
+    st.gold = 0;
+    order(2); expect(st.level).toBe(2);
+    order(3); expect(st.level).toBe(2);
+    for (const odd of ['1', 0, 9, null, 1.5]) { order(odd); expect(st.level).toBe(2); }
+    order(1); expect(st.level).toBe(1);
+    st.fleet = 8; order(3); expect(st.level).toBe(3);
   });
 });

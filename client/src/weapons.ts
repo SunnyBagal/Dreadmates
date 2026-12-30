@@ -191,7 +191,7 @@ export class Weapons {
     this.set(a, s.a); this.set(b, s.b);
     if (s.slot !== mine) {
       const man = s.slot < 0 ? this.raider(s.slot) : this.crew[s.slot];
-      if (s.slot < 0) { const { id, man } = foeMan(s.slot), f = this.fight.foes[id]; if (f) f.men.since[man] = 0; } else this.strikes(s.slot);
+      if (s.slot < 0) { const { id, man } = foeMan(s.slot), f = this.fight.foes[id]; if (f) f.men.since[man] = f.flashed = 0; } else this.strikes(s.slot);
       if (man) this.view.muzzle(man, s.item, a);
       const far = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) || 1;
       d.x = (b.x - a.x) / far; d.y = (b.y - a.y) / far; d.z = (b.z - a.z) / far;

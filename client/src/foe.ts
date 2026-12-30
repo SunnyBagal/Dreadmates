@@ -28,6 +28,8 @@ export class FoeView {
   /** Seconds since each of her guns fired, and since any did and gave her away. */
   readonly since = RAIDER.cannons.map(() => 99);
   flashed = 99;
+  /** How plainly that shows her through the haze and the dark, 0 to 1. */
+  private fired = { value: 0 };
   private rig: ShipPose = { wheel: 0, sail: 1, trim: 0, anchor: 0, fill: 0.8, heading: 0, wind: 0 };
   private view: CrewView = { frame: 0, speed: 0, forward: 0, station: 0, grounded: true, ctl: 0, pitch: 0, time: 0, y: 0, busy: 0, load: 0 };
   private turn = 0; private lastHeading = 0; private battered = 0;
@@ -35,12 +37,12 @@ export class FoeView {
   constructor(id: number, env: Env, light?: THREE.IUniform) {
     this.id = id; this.o = id * RAID;
     this.men = new RaiderCrew(id);
-    this.ship = new ShipMesh(env, RAIDER, true, light);
+    this.ship = new ShipMesh(env, RAIDER, true, light, this.fired);
     this.ship.group.matrixAutoUpdate = false;
     // Her captain at the wheel and a gunner on each side.
     const helm = RAIDER.stations[0], posts: [number, number, number, number][] = [[helm.x, RAIDER.quarterdeck, helm.z, 0], ...[2, 3].map((i): [number, number, number, number] => { const s = RAIDER.stations.find((o) => o.id === STATION.CANNON + i)!; return [s.x, RAIDER.deck, s.z, RAIDER.cannons[i].side * Math.PI / 2]; })];
     this.crew = posts.map(([x, y, z, yaw], i) => {
-      const c = new CrewMesh(i ? 5 : 4, env, light);
+      const c = new CrewMesh(i ? 5 : 4, env, light, this.fired);
       c.group.position.set(x, y, z); c.group.rotation.y = yaw;
       this.ship.group.add(c.group);
       return c;
@@ -68,6 +70,7 @@ export class FoeView {
   update(T: Float64Array, t: number, voyage: number, ours: Pose, wake: Wake, fight: Fight, dt: number): void {
     const { o } = this;
     this.flashed += dt;
+    this.fired.value = 0.6 * clamp((6 - this.flashed) / 2, 0, 1);
     for (let i = 0; i < this.since.length; i++) this.since[i] += dt;
     // The next raider comes under another flag. It changes only while she is not about.
     if (!this.is(T)) this.ship.fly(RAIDER_FLAGS[(voyage + this.id) % RAIDER_FLAGS.length]);
