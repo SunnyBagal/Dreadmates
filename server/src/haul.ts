@@ -7,7 +7,7 @@ import {
 import { LootSchema, type PlayerSchema, type VoyageState } from './schema.ts';
 
 /** What a crew member's hands are busy with. Shown to everyone. */
-export const BUSY = { NONE: 0, DIGGING: 1, HAULING: 2, EATING: 3 } as const;
+export const BUSY = { NONE: 0, DIGGING: 1, HAULING: 2, EATING: 3, /** Holding F to give up and wake aboard. */ LEAVING: 4 } as const;
 /** Seconds that flotsam stays afloat, and between finds on the open sea. */
 const AFLOAT = 240, FIND = 45;
 /** Seconds a small chest can be raised from the sea bed before the sand has it. The great chest waits for ever. */
@@ -125,6 +125,12 @@ export class Haul {
   /** For tests: put these aboard, along the deck or on a lower floor. */
   stow(kinds: number[], y: number = this.def.deck, z = -2.9): void {
     kinds.forEach((kind, i) => { const slot = this.free(); if (slot >= 0) this.lay(this.st.loot[slot], kind, FRAME.SHIP, (i % 3 - 1) * 0.8, y, z + Math.floor(i / 3) * 0.8, i); });
+  }
+
+  /** Another ship: what lay loose aboard is stacked on her deck. */
+  reload(): void {
+    let i = 0;
+    for (const a of this.st.loot) if (a.kind && !a.by && a.frame === FRAME.SHIP) { a.x = (i % 3 - 1) * 0.8; a.y = this.def.deck; a.z = this.def.mast.z - 1.9 - Math.floor(i / 3) * 0.8; i++; }
   }
 
   private bail = { flood: 0, free: true, thrown: false };
@@ -245,11 +251,11 @@ export class Haul {
   }
 
   /** Called for every input: held keys, and the E key. */
-  work(p: PlayerSchema, buttons: number, fresh: number, pose: Pose, sea: Sea, dt: number): void {
+  work(p: PlayerSchema, buttons: number, fresh: number, pose: Pose, sea: Sea, dt: number, leaving = false): void {
     const st = this.st, s = p.slot;
-    let busy: number = BUSY.NONE;
+    let busy: number = leaving ? BUSY.LEAVING : BUSY.NONE;
     if (!(buttons & BTN.USE)) this.digging[s] = false;
-    if (buttons & BTN.USE && !p.load && st.hp[s] > 0 && p.station === STATION.NONE) {
+    if (buttons & BTN.USE && !leaving && !p.load && st.hp[s] > 0 && p.station === STATION.NONE) {
       const h = this.handyFor(p, pose, sea);
       if (h.act === 'dig' || h.act === 'haul') {
         const a = st.loot[h.item], digging = h.act === 'dig';

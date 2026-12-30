@@ -85,7 +85,9 @@ export interface CrewView { frame: number; speed: number; forward: number; stati
   /** The weapon in hand, seconds since its last blow, how far along loading is, and whether a gun is levelled or at rest. */
   item?: number; blow?: number; charge?: number; aim?: boolean;
   /** Which stroke the last blow was, and whether the blade is raised. */ cut?: number; guard?: number;
-  /** Metres a second upwards, for a swimmer, and how far under they are: 0 with the head out, 1 swimming free. */ rise?: number; under?: number }
+  /** Metres a second upwards, for a swimmer, and how far under they are: 0 with the head out, 1 swimming free. */ rise?: number; under?: number;
+  /** Which hero this is, one of HERO, for the way they carry themselves. */
+  hero?: number }
 
 /** Lit from above by a painted lantern. */
 function underLamps(lamp: THREE.IUniform): THREE.MeshStandardMaterial {
@@ -98,6 +100,10 @@ function underLamps(lamp: THREE.IUniform): THREE.MeshStandardMaterial {
   m.customProgramCacheKey = () => 'under lamps';
   return m;
 }
+
+/** Each look is built once, however many wear it. */
+const models = new Map<number, THREE.BufferGeometry>();
+const modelOf = (who: number): THREE.BufferGeometry => { let g = models.get(who); if (!g) models.set(who, (g = model(who))); return g; };
 
 export class CrewMesh {
   readonly group = new THREE.Group();
@@ -128,7 +134,7 @@ export class CrewMesh {
       this.bones[i].position.set(x - p[0], y - p[1], z - p[2]);
       if (parent >= 0) this.bones[parent].add(this.bones[i]);
     });
-    this.mesh = new THREE.SkinnedMesh(model(slot), lamp ? underLamps(lamp) : CrewMesh.dry);
+    this.mesh = new THREE.SkinnedMesh(modelOf(slot), lamp ? underLamps(lamp) : CrewMesh.dry);
     this.mesh.add(this.bones[0]);
     this.mesh.bind(new THREE.Skeleton(this.bones));
     this.mesh.castShadow = this.mesh.receiveShadow = true;
@@ -141,6 +147,8 @@ export class CrewMesh {
   /** Struck: the body gives at the waist and the head goes with it. Call after `animate`. */
   recoil(by: number): void { if (by < 0.02) return; this.bones[B.torso].rotation.x -= by * 0.42; this.bones[B.torso].rotation.y += by * 0.3; this.bones[B.head].rotation.x -= by * 0.3; }
 
+  /** Look like someone else. */
+  wear(who: number): void { const g = modelOf(who); if (this.mesh.geometry !== g) this.mesh.geometry = g; }
   soak(on: boolean): void { this.mesh.material = (on ? CrewMesh.wet : CrewMesh.dry)!; }
 
   /** Arms for whatever weapon is in hand, over the top of standing or walking. An arm at -1.57 points straight ahead. */

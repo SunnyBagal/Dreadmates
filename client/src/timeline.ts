@@ -8,6 +8,10 @@ export const S = { t: 0, storm: 1, x: 2, z: 3, heading: 4, speed: 5, flood: 6, w
 export const C = { on: 0, frame: 1, x: 2, y: 3, z: 4, yaw: 5, pitch: 6, station: 7, ctl: 8, ctl2: 9, grounded: 10, vx: 11, vz: 12, load: 13, size: 14 } as const;
 export const SNAPSHOT_SIZE = S.crew + BODIES * C.size;
 const RING = 32;
+/** What says where the ship is and how she fares. */
+const SHIP = [S.flood, S.x, S.z, S.heading, S.speed] as const;
+/** Longest gap in the snapshots that a ship sails on through by herself, in seconds. */
+const BLIND = 0.5;
 /** Crew fields copied from the newer side instead of blended. */
 const STEPPED = new Set<number>([C.on, C.frame, C.station, C.grounded, C.load]);
 
@@ -30,6 +34,11 @@ export class Timeline {
   private lastArrival = 0;
   private relock = false;
 
+  /** As `offset`, but by the promptest news alone. A packet can be late and never early, so this is steady where `offset` leans with the traffic. */
+  private prompt = -Infinity;
+  /** The server's own time at this moment of ours, in seconds: not held back, as `time` is. */
+  clock(localNow: number): number { return localNow + this.prompt; }
+
   /** The slot to fill with the next snapshot. Call `commit` when done. */
   get next(): Float64Array { return this.ring[this.count % RING]; }
 
@@ -37,6 +46,8 @@ export class Timeline {
     const t = this.next[S.t];
     if (this.count > 0 && t <= this.ring[(this.count - 1) % RING][S.t]) return;
     const sample = t - localNow;
+    // It gives way by a hundredth of a second each second, in case the server itself has fallen behind.
+    this.prompt = Math.abs(sample - this.prompt) > 1 ? sample : Math.max(sample, this.prompt - 0.0003);
     if (this.count === 0 || this.relock || Math.abs(sample - this.offset) > 1) {
       this.relock = false;
       this.delay = 0.1;
@@ -70,8 +81,21 @@ export class Timeline {
     const span = b[S.t] - a[S.t];
     if (i === newest && this.time > a[S.t]) this.starved++;
     this.blend(a, b, span > 0 ? clamp((this.time - a[S.t]) / span, 0, 1) : 0);
-    // Keep the sea moving through a gap in the data.
+    // Ships keep their course and way through a gap in the data. Held still, they would leap when it ended, and leave whoever swims at their side behind.
+    if (i === newest && newest > oldest && this.time > a[S.t]) {
+      const over = Math.min(this.time - a[S.t], BLIND), before = this.ring[(newest - 1) % RING];
+      this.sailOn(a, before, over, S.x, S.z, S.heading, S.speed);
+      if (a[S.foe] === 1 && before[S.foe] === 1) this.sailOn(a, before, over, S.fx, S.fz, S.fheading, S.fspeed);
+    }
+    // The sea keeps moving too.
     this.now[S.t] = this.time;
+  }
+
+  private sailOn(a: Float64Array, before: Float64Array, over: number, x: number, z: number, heading: number, speed: number): void {
+    const o = this.now, turn = clamp(wrapAngle(a[heading] - before[heading]) / Math.max(0.01, a[S.t] - before[S.t]), -1, 1) * over;
+    o[heading] = a[heading] + turn;
+    o[x] = a[x] + Math.sin(a[heading] + turn / 2) * a[speed] * over;
+    o[z] = a[z] + Math.cos(a[heading] + turn / 2) * a[speed] * over;
   }
 
   private blend(a: Float64Array, b: Float64Array, k: number): void {
@@ -82,7 +106,7 @@ export class Timeline {
     if (a[S.foe] !== b[S.foe] || Math.hypot(b[S.fx] - a[S.fx], b[S.fz] - a[S.fz]) > 20) for (let i: number = S.foe; i < S.crew; i++) o[i] = b[i];
     else o[S.fheading] = a[S.fheading] + wrapAngle(b[S.fheading] - a[S.fheading]) * k;
     // Nor from a sunk ship to a new one.
-    if (b[S.flood] < a[S.flood] - 0.5) o[S.flood] = b[S.flood];
+    if (b[S.flood] < a[S.flood] - 0.5) for (const i of SHIP) o[i] = b[i];
     for (let p = 0; p < BODIES; p++) {
       const at = S.crew + p * C.size;
       const same = a[at + C.on] === b[at + C.on] && a[at + C.frame] === b[at + C.frame];

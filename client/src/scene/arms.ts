@@ -38,6 +38,10 @@ export class ArmsView {
   private nextLine = 0;
   private flying = false;
 
+  /** Our own sleeves, in our hero's colour. */
+  dress(who: number): void { if (who !== this.who) { this.who = who; this.right.geometry = this.left.geometry = models.forearm(COATS[who % COATS.length]); } }
+  private who = -1;
+
   constructor(camera: THREE.Camera, slot: number) {
     this.shapes = [undefined, models.cutlass(), models.pistol(), models.rifle()];
     const arm = models.forearm(COATS[slot % COATS.length]);

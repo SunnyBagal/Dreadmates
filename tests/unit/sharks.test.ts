@@ -106,4 +106,16 @@ describe('sharks', () => {
     for (let n = 0; n < 60 * 40; n++) { r.step(); const [a, b] = st.sharks, on = (o: { act: number }) => o.act === SHARK.TURN || o.act === SHARK.RUSH; expect(on(a) && on(b)).toBe(false); }
     expect(st.hp[p.slot]).toBeGreaterThanOrEqual(0); expect(p.frame === FRAME.WATER || st.hp[p.slot] === 100).toBe(true);
   });
+  it('leave castaways be until the next ship has come, and are not at them the moment she does', () => {
+    const { r, st, p, s, sharks } = meet([500, -1.22, 500], 30);
+    sharks.calm = false; (sharks as any).random = () => 0;
+    for (let t = 0; t < 12; t += 1 / 60) r.step({ a: idle({ mz: 1 }) });
+    expect(s.act).toBeGreaterThan(SHARK.GONE);
+    r.cheat('a', { flood: 1 }); st.ship.flood = 1;
+    let gone = 0, sank = 0;
+    for (; sank < 90 && st.ship.flood >= 1; sank += 1 / 60) { r.step({ a: idle({ mz: 1 }) }); if (!sharks.about) gone ||= sank; else if (sank > 5) expect([SHARK.FLEE]).toContain(s.act); }
+    expect(st.ship.flood).toBeLessThan(1); expect(p.frame).toBe(FRAME.WATER); expect(st.hp[p.slot]).toBe(HP.full);
+    // Asked to come at every chance, none does for a while yet.
+    for (let t = 0; t < 11; t += 1 / 60) { r.step({ a: idle({ mz: 1 }) }); expect(st.sharks.filter((q: any) => q.act !== SHARK.GONE && q.act !== SHARK.FLEE).length).toBe(0); }
+  });
 });

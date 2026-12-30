@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  CUT, EYE, FRAME, ITEM, BODIES, RAIDER, aimAt, flyBall, gunOf, holeInReach, loaded, wields,
+  CUT, EYE, FRAME, ITEM, BODIES, RAIDER, aimAt, canPlank, flyBall, gunOf, holeInReach, loaded, wields,
   type PlayerState, type Pose, type Sea, type ShipDef, type Timber, type Vec3,
 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
@@ -87,7 +87,7 @@ export class Weapons {
     controls.aimPitch = Math.atan2(y, Math.hypot(x, z));
     controls.saw = Math.round(T[S.t] * 60) & 0xffff;
     const p = net.self;
-    controls.mending = p.frame === FRAME.SHIP && p.station === 0 && holeInReach(net.holes, p) !== undefined;
+    controls.mending = p.frame === FRAME.SHIP && p.station === 0 && (holeInReach(net.holes, p) !== undefined || canPlank(net.ship, p, net.voyage.hull, net.voyage.planks));
   }
 
   private firstPerson = true;
