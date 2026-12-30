@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { label, stack, type Label } from './stack.ts';
 import { ISLANDS, groundHeight, hullHalfWidth, solidTop, walledAt, worldToShip, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
 
 /** One line of the sheet for each name, in its own pixels. */
@@ -18,6 +19,8 @@ export class Names {
   private plain: Float32Array;
   private n: number;
   private turn = 0;
+  /** Where each lies on the page, and how wide what is written in it is, as a share of its height. */
+  private lines: Label[]; private wide: Float32Array; private seen = new THREE.Vector4(); private view = new THREE.Matrix4();
   private u = { uSheet: { value: null as THREE.Texture | null }, uPage: { value: new THREE.Vector2(1, 1) } };
   private a: Vec3 = { x: 0, y: 0, z: 0 }; private b: Vec3 = { x: 0, y: 0, z: 0 };
 
@@ -34,19 +37,21 @@ export class Names {
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0]), 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
-    this.at = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); this.show = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2);
+    this.at = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); this.show = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+    this.lines = Array.from({ length: n }, label); this.wide = new Float32Array(n);
     for (const a of [this.at, this.show]) a.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('head', this.at); g.setAttribute('show', this.show);
     g.instanceCount = n;
     const m = new THREE.ShaderMaterial({
       uniforms: this.u, transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
       vertexShader: /* glsl */ `
-        attribute vec3 head; attribute vec2 show; uniform vec2 uPage; varying vec2 vAt; varying float vShow;
+        attribute vec3 head; attribute vec3 show; uniform vec2 uPage; varying vec2 vAt; varying float vShow;
         void main() {
           vec4 p = projectionMatrix * viewMatrix * vec4(head, 1.0);
           // As tall as it would be in the world, but never too small to read nor big enough to be in the way.
           float tall = clamp(${METRES.toFixed(2)} * projectionMatrix[1][1] / max(p.w, 0.01) * uPage.y * 0.5, ${SMALL.toFixed(1)}, ${LARGE.toFixed(1)});
           p.xy += position.xy * vec2(${(WIDE / TALL).toFixed(4)}, 1.0) * tall * 2.0 / uPage * p.w;
+          p.y += show.z * 2.0 / uPage.y * p.w;
           vAt = vec2(position.x + 0.5, (show.x + 1.0 - position.y) / ${n.toFixed(1)});
           vShow = show.y;
           gl_Position = show.y > 0.01 && p.w > 0.1 ? p : vec4(0.0, 0.0, 9.0, 1.0);
@@ -67,7 +72,7 @@ export class Names {
   /** Name `i` hangs `y` metres up at x, z. Empty text hides it. */
   put(i: number, text: string, captain: boolean, x: number, y: number, z: number): void {
     this.at.setXYZ(i, x, y, z);
-    this.show.setXY(i, i, text ? this.plain[i] : 0);
+    this.show.setXY(i, i, text ? this.plain[i] : 0); this.lines[i].on = !!text;
     const id = text && `${captain ? '*' : ''}${text}`;
     if (!id || id === this.written[i]) return;
     this.written[i] = id;
@@ -79,6 +84,7 @@ export class Names {
     c.save(); c.beginPath(); c.rect(0, y, WIDE, TALL); c.clip();
     c.font = FONT; c.textBaseline = 'middle'; c.textAlign = 'left'; c.lineJoin = 'round';
     const hat = captain ? 62 : 0, w = Math.min(WIDE - 24 - hat, c.measureText(text).width), x = (WIDE - w - hat) / 2, mid = y + TALL / 2;
+    this.wide[i] = (w + hat + 10) / TALL;
     c.strokeStyle = '#120a06e0'; c.lineWidth = 9; c.shadowColor = '#000b'; c.shadowBlur = 5;
     c.strokeText(text, x + hat, mid, w);
     c.shadowBlur = 0; c.fillStyle = captain ? '#ffd98a' : '#fff3dc';
@@ -89,11 +95,29 @@ export class Names {
   }
 
   /** Once a frame, when every name is in its place. One of them is looked at each time, to see whether something stands in the way. */
-  update(eye: Vec3, d: ShipDef, pose: Pose, dt: number): void {
+  update(camera: THREE.PerspectiveCamera, d: ShipDef, pose: Pose, dt: number): void {
+    const eye = camera.position;
+    this.spread(camera, dt);
     const i = (this.turn = (this.turn + 1) % this.n), o = this.at.array, k = i * 3;
-    if (this.show.array[i * 2 + 1] > 0) this.hid[i] = this.blocked(eye, o[k], o[k + 1] - 0.35, o[k + 2], d, pose) ? 1 : 0;
+    if (this.show.array[i * 3 + 1] > 0) this.hid[i] = this.blocked(eye, o[k], o[k + 1] - 0.35, o[k + 2], d, pose) ? 1 : 0;
     for (let j = 0; j < this.n; j++) this.plain[j] += ((this.hid[j] ? BEHIND : 1) - this.plain[j]) * (1 - Math.exp(-dt * 8));
     this.at.needsUpdate = this.show.needsUpdate = true;
+  }
+  /** Lay them out on the page as the shader will, and lift those that would lie over one nearer. */
+  private spread(camera: THREE.PerspectiveCamera, dt: number): void {
+    camera.updateMatrixWorld();
+    const page = this.u.uPage.value, o = this.at.array, p = this.seen, m = this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    for (let i = 0; i < this.n; i++) {
+      const l = this.lines[i];
+      if (!l.on) continue;
+      p.set(o[i * 3], o[i * 3 + 1], o[i * 3 + 2], 1).applyMatrix4(m);
+      l.on = p.w > 0.1; l.far = p.w;
+      l.x = p.x / p.w * page.x / 2; l.y = p.y / p.w * page.y / 2;
+      l.tall = Math.min(LARGE, Math.max(SMALL, METRES * camera.projectionMatrix.elements[5] / Math.max(p.w, 0.01) * page.y * 0.5));
+      l.wide = this.wide[i] * l.tall;
+    }
+    stack(this.lines, dt);
+    for (let i = 0; i < this.n; i++) this.show.setZ(i, this.lines[i].lift);
   }
   private hid = new Uint8Array(8);
   private blocked(eye: Vec3, x: number, y: number, z: number, d: ShipDef, pose: Pose): boolean {
