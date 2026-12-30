@@ -39,20 +39,19 @@ describe('sharks', () => {
     expect(seen.slice(0, 4)).toEqual([SHARK.CRUISE, SHARK.CIRCLE, SHARK.TURN, SHARK.RUSH]);
     expect(bit).toBeGreaterThan(10); expect(turned).toBeGreaterThan(1.2);
   });
-  it('take a mouthful at a time, seconds apart, and even someone who does nothing lives through it', () => {
-    for (let seed = 1; seed <= 12; seed++) {
-      const { r, st, p, s } = meet([500, -8, 500], 30, seed), bites: number[] = [];
-      let hp = HP.full;
-      for (let n = 0; n < 60 * 80; n++) { r.step(); if (st.hp[p.slot] < hp) { expect(hp - st.hp[p.slot]).toBe(SHARKS.bite); hp = st.hp[p.slot]; bites.push(n / 60); } }
-      expect(hp).toBeGreaterThan(25); expect(s.act).toBe(SHARK.GONE); expect(bites.length).toBeGreaterThan(0);
-      for (let k = 1; k < bites.length; k++) expect(bites[k] - bites[k - 1]).toBeGreaterThan(5);
-    }
+  it.each(Array.from({ length: 12 }, (_, i) => i + 1))('take a mouthful at a time, seconds apart, and even someone who does nothing lives through it (%i)', (seed) => {
+    const { r, st, p, s } = meet([500, -8, 500], 30, seed), bites: number[] = [];
+    let hp = HP.full;
+    // Once it has gone nothing more can happen: no other comes in these waters.
+    for (let n = 0; n < 60 * 80 && s.act !== SHARK.GONE; n++) { r.step(); if (st.hp[p.slot] < hp) { expect(hp - st.hp[p.slot]).toBe(SHARKS.bite); hp = st.hp[p.slot]; bites.push(n / 60); } }
+    expect(hp).toBeGreaterThan(25); expect(s.act).toBe(SHARK.GONE); expect(bites.length).toBeGreaterThan(0);
+    for (let k = 1; k < bites.length; k++) expect(bites[k] - bites[k - 1]).toBeGreaterThan(5);
   });
   it('miss a swimmer who goes aside when they turn', () => {
     let bites = 0;
     for (let seed = 1; seed <= 16; seed++) {
       const { r, st, p, s } = meet([500, -8, 500], 30, seed);
-      for (let n = 0; n < 60 * 60; n++) {
+      for (let n = 0; n < 60 * 60 && s.act !== SHARK.GONE; n++) {
         const away = Math.atan2(p.x - s.x, p.z - s.z) + Math.PI / 2, i: PlayerInput = s.act === SHARK.RUSH || s.act === SHARK.TURN && n % 60 > 20 ? idle({ mz: 1, yaw: away }) : idle();
         r.step({ a: i });
       }
