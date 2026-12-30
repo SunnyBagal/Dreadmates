@@ -96,7 +96,7 @@ export class Spyglass {
     }
     if (text !== this.text) { this.text = text; this.tag.textContent = text; }
     const full = markable ? Math.round(Math.min(1, this.held / GLASS.hold) * 30) : 0;
-    if (full !== this.full) { this.full = full; this.fill.style.transform = `scaleX(${full / 30})`; this.box.classList.toggle('marked', full === 30); }
+    if (full !== this.full) { this.full = full; this.fill.style.width = `${Math.round((full / 30) * 100)}%`; this.box.classList.toggle('marked', full === 30); }
     const size = `×${GLASS.zooms[this.step]}`;
     if (size !== this.size) { this.size = size; this.power.textContent = size; }
   }

@@ -2,7 +2,7 @@
 
 # Dreadmates
 
-A browser pirate game where 1 to 4 friends crew one ship. This is the first prototype: sail to the treasure island, dig up what is buried there, get it past a raider, sell it at the trader's stall, and go again for more. And somewhere off every route lies Widowmaw, a black island with a hoard worth four chests and four guardians asleep around it. Bring a friend.
+A browser pirate game where 1 to 4 friends crew one ship. Pick one of four pirates, hire the others as mates or bring friends. Sail to the treasure island, dig up what is buried there, get it past a raider or board her and take hers, sell it at the trader's stall, and save for the Brig. And somewhere off every route lies Widowmaw, a black island with a hoard worth four chests and four guardians asleep around it. Bring a friend.
 
 ## Play
 
@@ -16,19 +16,27 @@ Open http://localhost:5173 and use **Copy invite link**. A friend on the same ne
 | Key | Does |
 |---|---|
 | WASD, mouse, Space | Move, look, jump or push up in the water. Swim at the ship and hold W or Space to climb aboard, S to let go |
+| C, in the water | Dive. You swim the way you look, and Space rises. A breath lasts forty seconds. Down there are reefs, wrecks and sharks |
 | F | Use whatever the prompt says: the wheel, a cannon, a ladder, the pier, the chest, the bucket. Hold it on the X to dig up all three finds |
-| 1 to 4, or the mouse wheel | Empty hands, cutlass, pistol, rifle. Click to swing or shoot, R to reload |
-| E | Eat fruit to heal. At the trader, take part of the price in fruit |
+| Q | Your pirate's ability. Rook throws a grapple and swings, on the raider too. Ember makes the next cannonball skip. Nix races through the water. Tully throws a patch at a hole |
+| 1 to 5, or the mouse wheel | Empty hands, cutlass, pistol, rifle, spyglass. Click to swing or shoot, R to reload. Three cuts follow one another |
+| Right mouse button | With the cutlass: hold to guard, and click from there to lunge. With empty hands: the spyglass. The wheel zooms, and resting it on something for a second marks it for the crew |
+| E | Eat fruit to heal. At the trader, open or close his price list, and buy with 1 to 4 |
 | W A S D at the wheel | Hold to speed up, steer, brake and reverse |
-| Mouse and click at a cannon | Point the gun and fire. The marks show how far the ball carries. Hold to keep firing as it loads |
+| Mouse and click at a cannon | Point the gun and fire. The ring is where the ball lands, and it glows when the shot will strike. Hold to keep firing as it loads |
 | T | Tell Bo, your helmsman, to sail the way you are looking. Look at an island and he docks there. Ashore, T calls the ship to you. Hold T to stop the ship |
-| Hold R by a hole below deck | Patch it. The pumps clear a little water once she is tight; past a third, bail |
-| F with the bucket | Take it from the front of the mast, fill it below, throw it over the side (or click). Three throws empty her |
+| Hold G | Orders for Bo and the mates: bail, mend, guns, loot, follow, fight, fetch, hold. Lean the mouse and let go, or press a number. **Fight** lays you alongside a raider so you can leap across, **Guns** keeps her at cannon range |
+| Hold R below deck | Patch holes, then nail planks over the damage. Planks bring the hull back, patches only stop the leak |
+| F with the bucket | Take it from the front of the mast, fill it below, throw it over the side (or click). The prompt counts how many are left |
+| Space or C in a sinking ship | Swim out. Or stay, and wake on the next one |
+| Hold F when left behind in the water | Give up after two seconds and wake aboard |
 | Cmd | Frees the mouse for a screenshot. Click to take it back |
-| Esc | Open or close settings, controls, invite and exit |
+| Esc | Open or close settings, controls, your flag, invite and exit |
 | V | First or third person |
 | B | Calm or storm (prototype only, takes about 25 seconds to build) |
 | ` or F3 | Frame times, draw calls, ping and correction size |
+
+Cut down a raider's crew and her cargo is yours, but get off before she sinks. The captain's flag flies from the mast: make it under **Your flag**, on the choosing screen or in the Esc panel. On a clear night, look up and hold your gaze on the stars.
 
 Try a bad connection with `COLYSEUS_LATENCY=150 pnpm dev`.
 
@@ -40,7 +48,7 @@ pnpm test          # shared rules
 pnpm test:e2e      # real browsers, including 150 ms of delay
 ```
 
-`URL=http://localhost:<client port> PORT=<server port> node tools/shoot.mjs` takes screenshots, and `PORT=<server port> node tools/measure.mjs` measures frame rate in a visible Chrome window, against a preview build on port 4173 unless `URL` says otherwise. `node tools/triangles.mjs` shows where triangles go, `node tools/sweep.mjs` steps through hours and distances, and `node tools/models.mjs` pictures the held and carried models. All need a server started with `DM_TEST=1`, on ports of its own, so nobody's game is disturbed. `HOUR=23` pictures any scene at night.
+`URL=http://localhost:<client port> PORT=<server port> node tools/shoot.mjs` takes screenshots, and `PORT=<server port> node tools/measure.mjs` measures frame rate in a visible Chrome window, against a preview build on port 4173 unless `URL` says otherwise. `node tools/triangles.mjs` shows where triangles go, `node tools/sweep.mjs` steps through hours and distances, and `node tools/models.mjs` pictures the held and carried models. `node tools/ables.mjs` plays each ability, `node tools/gunnery.mjs` measures how far shots land from the ring, `node tools/duel.mjs` whether a glowing ring hits, and `node tools/ui/bake.mjs` draws the display's pictures again. `node tools/mates/watch.ts [scene] [seed]` writes out what the mates do and why. All that use a browser need a server started with `DM_TEST=1`, on ports of its own, so nobody's game is disturbed. `HOUR=23` pictures any scene at night.
 
 `node tools/music.mjs <folder> [tune]` renders the music to WAV files and prints how loud, in tune and in time it is. `node tools/listen.mjs <client port> <server port> <folder>` records it from the running game.
 
