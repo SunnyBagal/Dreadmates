@@ -40,6 +40,8 @@ const HOOK: Job = {
     if (!a.kind || a.by || a.frame !== FRAME.WATER) return DONE;
     if (flat(a, sim) > 32) return FAIL;
     if (haulIn(b, m, a, m.at, -1)) return GOING;
+    // It has drifted out of reach, and at anchor she will come no nearer: somebody must swim for it.
+    if (sim.anchor > 0.6 && !hooks(b, a) && !throws(b, m, a)) return FAIL;
     b.toShip(a.x, 0, a.z, l);
     const r = railBy(def, l.x, l.z), there = go(b, m, FRAME.SHIP, r.x, r.y, r.z, 0.5, dt), yaw = body.toward(l.x, l.z);
     if (there) body.face(yaw, -0.35);
@@ -180,7 +182,7 @@ function berth(b: Brains, kind: number): { x: number; y: number; z: number } | u
   const { def: d, st } = b.world, h = d.hold;
   const free = (x: number, y: number, z: number): boolean => !st.loot.some((a) => a.kind && !a.by && a.frame === FRAME.SHIP && Math.abs(a.y - y) < 0.8 && Math.hypot(a.x - x, a.z - z) < 0.62);
   // Chests stay on deck, where everyone can see them, and whatever is brought up in a hurry stays there too.
-  if (!BIG(kind) && !b.foe) for (let z = d.cabin.z + 0.9; z < h.open.z0 - 0.5; z += 0.75) for (const s of [1, -1]) { const x = s * (d.beam > 3 ? 2.1 : 1.35); if (free(x, h.floor, z)) return Object.assign(l, { x, y: h.floor, z }); }
+  if (!BIG(kind) && !b.foe) for (let z = d.house ? h.z0 + 1.6 : d.cabin.z + 0.9; z < h.open.z0 - 0.5; z += 0.75) if (!d.cannons.some((c) => c.y < d.deck && Math.abs(c.z - z) < 1.5)) for (const s of [1, -1]) { const x = s * (d.beam > 3 ? 2.1 : 1.35); if (free(x, h.floor, z)) return Object.assign(l, { x, y: h.floor, z }); }
   for (let z = d.stairs.z1 + 1; z < d.mast.z - 1.6; z += 0.75) for (const x of [0, 0.75, -0.75]) if (free(x, d.deck, z)) return Object.assign(l, { x, y: d.deck, z });
   // A full ship: wherever there is a clear patch, below first.
   return (b.foe ? undefined : b.world.haul.clearing(h.floor)) ?? b.world.haul.clearing(d.deck);

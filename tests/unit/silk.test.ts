@@ -88,7 +88,8 @@ describe("dead men's fleet", () => {
     const { r, foe, works } = fleet(), { battle, pose } = r.room;
     expect(works(WORK.FLEET)).toHaveLength(1);
     let fooled = 0; const all = 60;
-    for (let i = 0; i < all; i++) { r.run(0.2); if (battle.ruses.seeming(foe, pose)) fooled++; }
+    // Several gunners are asked, since each thinks again only every three seconds.
+    for (let i = 0; i < all; i++) { r.run(0.2); for (let id = 0; id < 8; id++) if (battle.ruses.seeming(Object.assign(Object.create(foe), { id }), pose)) fooled += 1 / 8; }
     expect(fooled / all).toBeGreaterThan(0.45); expect(fooled / all).toBeLessThan(0.9);
     for (const fn of battle.fired) fn(-1);
     for (let i = 0; i < 10; i++) { r.run(0.2); expect(battle.ruses.seeming?.(foe, pose)).toBeUndefined(); }

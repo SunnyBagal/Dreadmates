@@ -581,7 +581,7 @@ function placeCamera(dt: number): void {
   if (Math.abs(camera.fov - fov) > 0.02) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-dt * (camera.fov < baseFov - 3 || glass.up > 0 ? 14 : 3))); camera.updateProjectionMatrix(); }
   if (first) { camera.position.copy(eye); chase = sunk = 0; close = false; }
   else {
-    const helm = n.self.station === STATION.HELM, below = aboard && (inHouse(on, local.y, local.z) || (local.y < on.deck - 0.5 && !(local.y + 1.5 > on.deck + 0.2 && overOpening(on, local.x, local.z, 0.1))));
+    const helm = n.self.station === STATION.HELM, below = aboard && ((inHouse(on, local.y, local.z) && Math.abs(local.x) < hullHalfWidth(on, local.z)) || (local.y < on.deck - 0.5 && !(local.y + 1.5 > on.deck + 0.2 && overOpening(on, local.x, local.z, 0.1))));
     chase += ((helm ? 1 : 0) - chase) * (1 - Math.exp(-dt * 3));
     if (chase < 0.002) chase = 0;
     // At the wheel the camera draws back to show the whole ship, riding high enough to see over the sail.

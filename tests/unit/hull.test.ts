@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BTN, FRAME, HULL, LEAK, SHIPS, canPlank, holdHalfWidth, leakage, rng, stationInReach, type PlayerState } from '@dreadmates/shared';
+import { BTN, FRAME, HULL, LEAK, SHIPS, canPlank, STATION, holdHalfWidth, leakage, rng, stationInReach, type PlayerState } from '@dreadmates/shared';
 import { TestRoom, idle } from './room.ts';
 
 const SEAS = { at: [0, 0, 0], anchor: 1, speed: 0 };
@@ -84,7 +84,8 @@ describe.each(SHIPS)('nailing planks: $name', (d) => {
       expect(canPlank(d, at(x, d.deck, z), 0.5, 1)).toBe(false);
       expect(canPlank(d, at(x, f, z), 1, 1)).toBe(false); expect(canPlank(d, at(x, f, z), 0.5, 0)).toBe(false);
       expect(canPlank(d, at(x, f, z, { load: 1 }), 0.5, 1)).toBe(false);
-      expect(stationInReach(d, at(x, f, z), 0)).toBeUndefined();
+      // Another key does the nailing, so a gun down there is not in its way. Nothing else is within reach.
+      expect(stationInReach(d, at(x, f, z), 0)?.id ?? STATION.CANNON).toBeGreaterThanOrEqual(STATION.CANNON);
     }
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BTN, CUTTER, DT, FRAME, PLAYER, SHIPS, STATION, Sea, WAVES, WAVE_COUNT, floorAt, holdHalfWidth, hullHalfWidth, isClimbing, rng,
+  BTN, CUTTER, DT, FRAME, PLAYER, SHIPS, STATION, Sea, WAVES, WAVE_COUNT, floorAt, holdHalfWidth, houseCeiling, HOUSE_DOOR, hullHalfWidth, inHouse, isClimbing, rng,
   shipPose, shipToWorld, stepPlayer, stepShip, waveAmplitude, waveBodyGLSL, worldToShip, type PlayerInput, type PlayerState,
 } from '@dreadmates/shared';
 
@@ -59,7 +59,8 @@ describe.each(SHIPS)('ship: $name', (D) => {
     for (let i = 0; i < 600; i++) stepShip(D, s, i * DT, 0, DT);
     expect(Math.hypot(s.x, s.z)).toBeLessThan(0.01);
     s.anchor = 0;
-    for (let i = 0; i < 1200; i++) stepShip(D, s, i * DT, 0, DT);
+    // Not so long that the quickest of them meets a rock.
+    for (let i = 0; i < 900; i++) stepShip(D, s, i * DT, 0, DT);
     expect(s.speed).toBeGreaterThan(5);
   });
   it('drives like a car: W gathers speed, letting go runs on, S brakes and then goes astern', () => {
@@ -105,7 +106,9 @@ describe.each(SHIPS)('ship: $name', (D) => {
       expect(Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z)).toBeLessThan(0.01);
     }
     for (const c of D.cannons) expect(Math.abs(c.x)).toBeLessThan(hullHalfWidth(D, c.z));
-    expect(D.cannons).toHaveLength(D.level > 2 ? 8 : 4);
+    expect(D.cannons).toHaveLength({ Sloop: 2, Cutter: 4, Brig: 6, Galleon: 11 }[D.name]!);
+    // Evenly spaced along the deck, and those below come between those above.
+    for (const row of [D.cannonZ, [...D.cannonZ, ...(D.lowerZ ?? [])].sort((a, b) => a - b)]) for (let i = 2; i < row.length; i++) expect(row[i] - row[i - 1]).toBeCloseTo(row[1] - row[0], 5);
   });
 });
 
@@ -155,6 +158,24 @@ describe.each(SHIPS)('player step: $name', (D) => {
       expect(p.y).toBeCloseTo(D.quarterdeck, 5);
       expect(p.z).toBeLessThan(D.quarterZ);
     }
+  });
+  it('has no gap beside or behind the stairs: only the doorway leads under the quarterdeck', () => {
+    const r = rng(12);
+    let inside = 0;
+    for (let k = 0; k < 400; k++) {
+      const p = player({ x: (r() * 2 - 1) * (hullHalfWidth(D, D.quarterZ) - 0.5), y: D.deck, z: D.stairs.z1 + 0.4 });
+      if (floorAt(D, p.x, p.z, D.deck) > D.deck + 0.01) continue;
+      const yaw = Math.PI + (r() - 0.5) * 1.6, jumps = r() < 0.5;
+      for (let i = 0; i < 150; i++) {
+        const z = p.z;
+        stepPlayer(D, p, input({ mz: 1, yaw, buttons: jumps && i % 30 < 15 ? BTN.JUMP : 0 }), DT);
+        // Over the rail and into the sea is another matter.
+        if (Math.abs(p.x) > hullHalfWidth(D, p.z)) break;
+        if (z >= D.quarterZ && p.z < D.quarterZ && p.y < D.quarterdeck - PLAYER.step) { expect(D.house).toBe(true); expect(Math.abs(p.x)).toBeLessThan(HOUSE_DOOR); }
+        if (inHouse(D, p.y, p.z)) { inside++; expect(p.y + PLAYER.height).toBeLessThan(houseCeiling(D) + 0.001); }
+      }
+    }
+    if (D.house) expect(inside).toBeGreaterThan(0); else expect(inside).toBe(0);
   });
   it('goes down to the hold and back up on deck', () => {
     const o = D.hold.open, p = player({ x: 0, y: D.deck, z: o.z1 + 0.5 });

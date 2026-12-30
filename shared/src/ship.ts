@@ -135,7 +135,7 @@ export const houseCeiling = (d: Plan): number => d.quarterdeck - 0.12;
 /** Half width of the house's doorway. */
 export const HOUSE_DOOR = 0.6;
 /** Is this spot under the quarterdeck, in the house? */
-export const inHouse = (d: Plan, y: number, z: number): boolean => !!d.house && z < d.quarterZ && y > d.deck - 0.4 && y < d.quarterdeck - 0.4;
+export const inHouse = (d: Plan, y: number, z: number): boolean => !!d.house && z < d.quarterZ && y > d.deck - 0.4 && y < d.quarterdeck - 1;
 /** Half width of the captain's room at a height. */
 export const roomHalfWidth = (d: Plan, z: number, y: number): number => (d.house ? hullHalfWidth(d, z) - 0.2 : holdHalfWidth(d, z, y));
 export interface Furniture { kind: 'bunk' | 'table'; x: number; z: number; w: number; l: number; h: number }
@@ -159,7 +159,7 @@ function design(p: Plan): ShipDef {
   ];
   // Run out: the carriage sits against the ship's side, so the muzzle clears the port.
   const row = (zs: number[], y: number, wallAt: (z: number) => number): CannonSpot[] => zs.flatMap((z) => ([1, -1] as const).map((side): CannonSpot => ({ x: side * (wallAt(z) - 0.24 - 0.62 * fit), y, z, side, wall: wallAt(z) })));
-  const cannons = [...row(p.cannonZ, deck, (z) => hullHalfWidth(p, z)), ...row(p.lowerZ ?? [], hold.floor, (z) => holdHalfWidth(p, z, hold.floor + 0.68 * fit) + 0.14)];
+  const cannons = [...row(p.cannonZ, deck, (z) => hullHalfWidth(p, z)), ...row(p.lowerZ ?? [], hold.floor, (z) => holdHalfWidth(p, z, hold.floor + 0.68 * fit) + 0.26)];
   if (p.mortarZ !== undefined) cannons.push({ x: 0, y: quarterdeck, z: p.mortarZ, side: 1, wall: 0, kind: 'mortar' });
   cannons.forEach((c, i) => stations.push(c.kind === 'mortar'
     ? { id: STATION.CANNON + i, name: 'Man the mortar', x: 0, y: c.y, z: c.z + 1.15, prop: { x: 0, z: c.z + 0.4 }, hint: 'Mouse  place the ring     Click  fire' }
@@ -199,15 +199,15 @@ function design(p: Plan): ShipDef {
  */
 export const SLOOP = design({
   name: 'Sloop', level: 4,
-  stern: -5.3, bow: 5.8, widest: -0.6, beam: 2, sternTaper: 0.18,
-  keel: -1.5, deck: 1.35, quarterdeck: 1.95, quarterZ: -2.6, forecastle: 1.35, forecastleZ: 5.8,
+  stern: -5.3, bow: 5.8, widest: -0.6, beam: 2.25, sternTaper: 0.18,
+  keel: -1.5, deck: 1.5, quarterdeck: 2.1, quarterZ: -2.6, forecastle: 1.5, forecastleZ: 5.8,
   rail: 0.74, railSlope: { z0: -2.6, z1: -1.5 },
-  mast: { x: 0, z: 0.9, r: 0.2, top: 10.6 }, sail: { yard: 8, drop: 4.2, half: 2.6 }, nest: { y: 8.7, r: 1, rail: 0.85 },
-  stairs: { z0: -2.6, z1: -1.8, x: [[0.75, 1.7], [-1.7, -0.75]] }, frontRails: [[-0.75, 0.75]],
-  hold: { z0: -4.8, z1: 3.9, floor: -0.6, open: { x: 0.5, z0: 1.6, z1: 3.4 } },
-  cabin: { z: -1.4, ceiling: 1.83, door: 0.46 },
+  mast: { x: 0, z: 0.35, r: 0.2, top: 10.6 }, sail: { yard: 8, drop: 4.2, half: 2.6 }, nest: { y: 8.7, r: 1, rail: 0.85 },
+  stairs: { z0: -2.6, z1: -1.8, x: [[0.85, 1.95], [-1.95, -0.85]] }, frontRails: [[-0.85, 0.85]],
+  hold: { z0: -4.8, z1: 3.9, floor: -0.5, open: { x: 0.45, z0: 1.65, z1: 3.3 } },
+  cabin: { z: -1.4, ceiling: 1.95, door: 0.46 },
   helmZ: -3.45, anchorZ: 3.1, ladderZ: 0.35, fit: 0.66, stout: 0.8, roomy: 0.8, holes: 6, cannonZ: [-0.95],
-  spawns: [{ x: 0, z: -1.4 }, { x: -0.6, z: 0.1 }, { x: 0.6, z: 0.1 }, { x: -0.8, z: 1 }],
+  spawns: [{ x: 0, z: -1.4 }, { x: -0.7, z: 0.2 }, { x: 0.7, z: 0.2 }, { x: -0.8, z: 1.1 }],
   handling: { top: 12, gather: 0.6, coast: 0.25, brake: 3.8, slow: 0.2, fast: 0.6, answer: 2.4 },
   paint: { hull: 0xc48a52, band: 0x3f7d5a, inside: 0xcaa273, trim: 0xefe0b8 },
 });

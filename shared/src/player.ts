@@ -142,7 +142,7 @@ function stepClimb(d: ShipDef, p: PlayerState, dt: number): void {
 }
 
 /** Going up the side: metres a second up, sideways to find a handhold, and in over the rail. Together under 10 cm a step. */
-const HULL = { up: 4.8, along: 3, over: 4.8, off: 0.32, grab: 0.8 } as const;
+const HULL = { up: 5, along: 3, over: 4.8, off: 0.32, grab: 0.8 } as const;
 /** The nearest spot on deck to someone outside, a pace in from the rail. */
 export function aboardAt(d: ShipDef, x: number, z: number, out: { x: number; z: number }): { x: number; z: number } {
   out.z = clamp(z, d.stern + 0.7, d.bow - 1);
@@ -292,7 +292,12 @@ export function collide(d: ShipDef, p: PlayerState, x: number, z: number): void 
     return;
   }
   // In the house, the quarterdeck is overhead.
-  if (!out && inHouse(d, p.y, p.z)) { const top = houseCeiling(d) - PLAYER.height; if (p.y > top) { p.y = Math.max(d.deck, top, p.y - EASE); p.vy = Math.min(0, p.vy); } }
+  if (!out && inHouse(d, p.y, p.z)) {
+    const top = houseCeiling(d) - PLAYER.height;
+    // Jumping at the doorway, you meet the beam over it.
+    if (p.y > top && z >= d.quarterZ) { p.x = x; p.z = z; p.vx = p.vz = 0; return; }
+    if (p.y > top) { p.y = Math.max(d.deck, top, p.y - EASE); p.vy = Math.min(0, p.vy); }
+  }
   if (p.y >= railTop(d, p.z) - RAIL) return;
   // Below the top of the rail, you belong to whichever side of it you are on.
   if (!out) {
@@ -319,10 +324,12 @@ export function floorAt(d: ShipDef, x: number, z: number, y: number): number {
   let floor = z > h.z0 && z < h.z1 ? h.floor : d.deck;
   if (d.deck <= reach && !overOpening(d, x, z)) floor = d.deck;
   if (deckHeight(d, z) <= reach && !overOpening(d, x, z)) floor = deckHeight(d, z);
+  // Under a low ceiling there is no standing on the furniture.
+  const head = inHouse(d, y, z) ? houseCeiling(d) - PLAYER.height : Infinity;
   for (const s of d.solids) {
     if (x < s.x0 - 0.12 || x > s.x1 + 0.12 || z < s.z0 - 0.12 || z > s.z1 + 0.12) continue;
     const top = solidTop(s, z);
-    if (top > floor && top <= reach) floor = top;
+    if (top > floor && top <= reach && top <= head) floor = top;
   }
   return floor;
 }

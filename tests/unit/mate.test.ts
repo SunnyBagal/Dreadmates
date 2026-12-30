@@ -62,6 +62,10 @@ describe.each(SHIPS)('Bo on his feet: $name', (d) => {
     v.run(4, true, 0);
     expect(v.bo.station).toBe(STATION.NONE);
     expect(v.bo.z).toBeLessThan(d.quarterZ);
+    if (d.cannons.length === 2) {
+      // One gun a side: with a person at it, there is none for him.
+      v.manned.add(0); v.run(6, true, 1); expect(v.bo.station).toBeLessThan(STATION.CANNON); v.check(); return;
+    }
     v.manned.add(0);
     v.run(9, true, 1);
     const his = v.bo.station - STATION.CANNON;

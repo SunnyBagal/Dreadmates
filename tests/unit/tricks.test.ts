@@ -82,7 +82,7 @@ describe('the boarding hook', () => {
   it('is cut with two strokes of a sword at the rail', () => {
     const w = hooked(), { holds } = w.f.tricks, yaw = Math.sign(holds.x) * Math.PI / 2; let strokes = 0;
     w.a.x = holds.x - Math.sign(holds.x) * 0.9; w.a.z = holds.z; w.a.y = w.r.ship.deck;
-    for (let n = 0; n < 240 && w.f.tricks.hooked; n++) { if (w.a.x * holds.x < 0) break; w.room.step({ a: { yaw, pitch: -0.25, item: 1, buttons: n % 2 ? 4 : 0 } as any }); }
+    for (let n = 0; n < 240 && w.f.tricks.hooked; n++) { if (w.a.x * holds.x < 0) break; w.room.step({ a: { yaw, pitch: -0.25, aimYaw: yaw + w.r.sim.heading, aimPitch: -0.25, seen: Math.round(w.r.state.t * 60) & 0xffff, item: 1, buttons: n % 2 ? 4 : 0 } as any }); }
     strokes = w.room.sent.filter((m) => m.type === 'cut').length;
     expect(w.f.tricks.hooked).toBe(false); expect(w.news()).toContain('trick-cut'); expect(strokes).toBeLessThan(4);
   });
