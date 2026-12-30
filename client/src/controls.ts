@@ -22,6 +22,9 @@ export class Controls {
   /** Where the crosshair points in the world, and the moment on screen, for judging shots. Set each frame. */
   aimYaw = 0; aimPitch = 0; saw = 0;
   private rolled = 0;
+  /** While something else has the mouse and the numbers: the orders wheel. `pick` says whether it took the key. */
+  lean: ((dx: number, dy: number) => void) | undefined;
+  pick: ((code: string) => boolean) | undefined;
   onKey: (code: string) => void = () => {};
   /** Cmd went down: the system wants the mouse, for a screenshot or another app. */
   onCommand: () => void = () => {};
@@ -37,7 +40,7 @@ export class Controls {
       if (e.key === 'Meta') { this.release(); this.onCommand(); return; }
       if (e.metaKey) return;
       this.onKey(e.code);
-      if (!this.active) return;
+      if (!this.active || this.pick?.(e.code)) return;
       if (['Space', 'Tab', 'F3'].includes(e.code) || e.code.startsWith('Arrow')) e.preventDefault();
       this.down.add(e.code); this.fresh.add(e.code);
       if (e.code === 'Space') this.taps |= BTN.JUMP;
@@ -64,6 +67,7 @@ export class Controls {
     }, { passive: true });
     addEventListener('blur', () => this.release());
     addEventListener('mousemove', (e) => {
+      if (this.lean && this.active) return this.lean(e.movementX, e.movementY);
       if (!this.active || !document.pointerLockElement) return;
       // Some browsers report one huge jump when the pointer is first captured.
       if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
