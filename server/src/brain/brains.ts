@@ -1,9 +1,11 @@
 import {
-  ACT, BO, BTN, FOOD, FRAME, HELM, ISLANDS, ITEM, LAIR, LOOT, ORDER, ROCKS, STATION, TRADER, TREASURE, clamp, foeOf, groundHeight, inWreck, inland, islandAt, isBucket, isClimbing, onDeck, onFoe, onShip, shipToWorld, stationById, worldToShip, worldY, wrapAngle,
+  ACT, BO, BTN, FOOD, FRAME, HELM, HERO, ISLANDS, ITEM, LAIR, LEAK, LOOT, PLAYER, ORDER, ROCKS, STATION, TRADER, TREASURE, clamp, foeOf, groundHeight, inWreck, inland, islandAt, isBucket, isClimbing, leakage, onDeck, onFoe, onShip, shipToWorld, stationById, worldToShip, worldY, wrapAngle,
   type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
 import { FOE, type Foe } from '../foe.ts';
+import { choose } from './foes.ts';
 import type { LootSchema, PlayerSchema } from '../schema.ts';
+import { GUNNER, PRIZED } from './kinds.ts';
 import { JOB, JOBS, ORDERED, SHOWN, needs } from './jobs.ts';
 import { DONE, FAIL, Mind, flat, vec, type Job, type World } from './mind.ts';
 import { reflex } from './reflex.ts';
@@ -27,8 +29,15 @@ export class Brains {
   readonly random: () => number;
   /** Off, they only steer, haul the anchor and serve the guns. Tests of other things want them out of the way. */
   free = true;
-  /** The raider we go for, of those there are: the one a person is aboard, or else the nearest. */
+  /** All there are to fight, and the raider we go for: the one a person is aboard, or whoever is marked, or else the most dangerous. */
+  foes: readonly Foe[] = [];
   foe: Foe | undefined;
+  /** Whom the guns go for. It is the same one, unless there are friends aboard her and another to shoot at. */
+  target: Foe | undefined;
+  /** When the mark was made. */
+  markedAt = -9;
+  /** With a person at the wheel and none at a gun, the mate who stays on the guns whatever else is wrong. Only an order takes him off them. */
+  gunner: Mind | undefined;
   /** The raider as the helm sees her: also once she has struck, while some of ours are on her deck. */
   prey: Foe | undefined;
   /** Is one of the people aboard her? */
@@ -69,6 +78,27 @@ export class Brains {
     }
     return false;
   }
+  /** A person close by for whom F would be this station, and who has come for it. They have it from whoever holds it. */
+  wanted(station: number): PlayerSchema | undefined {
+    const w = this.world, s = stationById(w.def, station);
+    if (s) for (const p of this.folk) {
+      if (p.bot || p.frame !== FRAME.SHIP || p.station !== STATION.NONE || w.st.hp[p.slot] <= 0) continue;
+      const dx = s.prop.x - p.x, dz = s.prop.z - p.z, far = Math.hypot(dx, dz), speed = Math.hypot(p.vx, p.vz);
+      if (far > PLAYER.reach || (speed > 1 ? p.vx * dx + p.vz * dz < 0.88 * far * speed : (this.still.get(p.slot) ?? 0) > 1.5)) continue;
+      const h = w.haul.handyFor(p, w.pose, w.sea);
+      if (h.act === 'station' && h.station!.id === station) return p;
+    }
+    return undefined;
+  }
+  /** Is this station a person's, as far as this mate goes? He leaves it alone if somebody is on the way to it, and gives it up when they are there. */
+  theirs(m: Mind, station: number): boolean { return m.p.station === station ? !!this.wanted(station) || this.folk.some((p) => !p.bot && p.station === station) : this.spoken(station); }
+  /** A person has what he was holding: he looks for something else at once. */
+  bumped(p: PlayerSchema, by: PlayerSchema): void {
+    const m = this.mindOf(p.slot);
+    if (!m) return;
+    m.bumped = by.slot; m.bumpedAt = this.now; m.begin(undefined, -1); m.think = 0;
+    this.say(m, 'yours', 12);
+  }
   person(slot: number): PlayerSchema | undefined { for (const p of this.folk) if (p.slot === slot) return p; return undefined; }
   /** The nearest person to a mate, wherever they stand, in metres over the ground. */
   nearest(p: PlayerSchema): { who: PlayerSchema | undefined; far: number } {
@@ -91,7 +121,7 @@ export class Brains {
 
   private lately: { at: number; text: string[] } = { at: -9, text: [] };
   /** Say something over his head, unless he has only just spoken. */
-  say(m: Mind, what: Line, gap = 7): void {
+  say(m: Mind, what: Line, gap = 7, n = 0): void {
     if (this.now - m.said < gap) return;
     m.said = this.now;
     // Two mates do not answer in the same words. The third may only nod.
@@ -99,7 +129,46 @@ export class Brains {
     for (let i = 0; i < 4 && this.now - this.lately.at < 4 && this.lately.text.includes(text); i++) text = line(what, m.p.hero, this.random);
     if (this.now - this.lately.at >= 4) this.lately.text = []; else if (this.lately.text.includes(text)) return;
     this.lately.at = this.now; this.lately.text.push(text);
-    this.world.tell('say', { t: this.now, slot: m.p.slot, text });
+    this.world.tell('say', { t: this.now, slot: m.p.slot, text: text.replace('{n}', `${n}`) });
+  }
+
+  /** T on an enemy: every mate's gun that can bear goes for her, until she is gone or another is marked. */
+  mark(id: number): void {
+    const { st } = this.world;
+    if (st.mark === id + 1 || !this.foes.some((e) => e.id === id)) return;
+    st.mark = id + 1; this.markedAt = this.now;
+    for (const m of this.minds) m.think = 0;
+    const m = this.gunner ?? this.minds.find((o) => !o.down && !o.kept);
+    if (m) this.answers.push({ m, at: this.now + 0.25, what: 'mark' });
+  }
+  /** May the guns fire on her? Not with friends aboard her, and not close by when we mean to take her, unless she was marked since. */
+  fair(e: Foe, told: boolean): boolean {
+    if (e.boarded) return false;
+    if (told || !this.world.helm.war.board || flat(e, this.world.sim) >= PRIZED) return true;
+    return this.world.st.mark === e.id + 1 && this.minds.every((m) => m.order !== ORDER.FIGHT || m.told < this.markedAt);
+  }
+  /** Seconds until she goes down if nobody does anything. */
+  get doom(): number { const { sim, st } = this.world; return this.holes ? (1 - sim.flood) / (leakage(st.holes, st.hull) * LEAK.rate) : 999; }
+  private crying = 999;
+  /** Who stays on the guns. It keeps to one mate for as long as it can. */
+  private post(): void {
+    const { st, sim, def } = this.world, was = this.gunner, far = GUNNER.ready + (was ? 25 : 0);
+    this.gunner = undefined;
+    const steered = this.folk.some((p) => !p.bot && p.station === STATION.HELM);
+    if (steered && !this.manned && sim.flood < 1 && this.foes.some((e) => flat(e, sim) < far && this.fair(e, false))) {
+      let best = -1;
+      for (const m of this.minds) {
+        if (m.down || !onShip(m.p.frame) || st.hp[m.p.slot] <= 0 || (m.order !== ORDER.NONE && m.order !== ORDER.GUNS)) continue;
+        const fit = (m === was ? 16 : 0) + (m.order === ORDER.GUNS ? 8 : 0) + (def.cannons[m.p.station - STATION.CANNON] ? 4 : 0) + (m.p.hero === HERO.EMBER ? 2 : m.p.slot === BO ? 1 : 0) - (m.kept ? 32 : 0);
+        if (!this.gunner || fit > best) { best = fit; this.gunner = m; }
+      }
+    }
+    if (this.gunner !== was) { if (was) was.think = 0; if (this.gunner) this.gunner.think = 0; }
+    // With nobody else to mend her he says how long there is, and stays where he was put.
+    const left = this.doom, m = this.gunner;
+    if (!m || left > 90 || this.minds.some((o) => o !== m && !o.down && onShip(o.p.frame))) { this.crying = 999; return; }
+    const said = Math.round(left / 5) * 5;
+    if (said >= 5 && said <= 60 && said < this.crying * 0.66) { this.crying = said; this.say(m, 'doom', 0, said); }
   }
 
   /** An order from somebody to one mate, or to all of them (-1). */
@@ -162,12 +231,15 @@ export class Brains {
       m.p = p; m.kept = p.slot !== BO && !id.startsWith('mate:'); n++;
     }
     if (this.minds.length > n) for (let i = this.minds.length - 1; i >= 0; i--) if (!this.folk.includes(this.minds[i].p) || !this.minds[i].p.bot || st.players.size === 0) this.minds.splice(i, 1);
+    this.foes = w.battle.about();
+    if (st.mark && !this.foes.some((f) => f.id === st.mark - 1)) st.mark = 0;
     this.holes = w.battle.openHoles;
     const war = w.helm.war;
     war.holes = this.holes; war.hull = st.hull; war.side = 0;
     const over = this.folk.find((p) => !p.bot && onFoe(p.frame) && st.hp[p.slot] > 0), theirs = over && w.battle.foes[foeOf(over.frame)];
     this.crossing = over !== undefined;
-    this.foe = this.choose(theirs);
+    this.foe = this.foes.find((f) => f === theirs) ?? choose(this.foes, st.mark - 1, w.sim, this.foe);
+    this.target = this.foe?.boarded ? choose(this.foes, st.mark - 1, w.sim, this.target, true) ?? this.foe : this.foe;
     // She has struck, but some of ours are still on her: he lies by her until they are off.
     this.prey = theirs?.is === FOE.TAKEN ? theirs : this.foe;
     // Told to one mate, it is still Bo who must bring us there, unless he has orders of his own.
@@ -179,6 +251,7 @@ export class Brains {
     for (const p of this.folk) this.asea.set(p.slot, p.frame === FRAME.WATER && st.hp[p.slot] > 0 ? (this.asea.get(p.slot) ?? 0) + dt : 0);
     for (const p of this.folk) this.still.set(p.slot, p.held || Math.hypot(p.vx, p.vz) > 1.2 ? 0 : (this.still.get(p.slot) ?? 0) + dt);
     for (let i = 0; i < st.guards.length; i++) if (st.guards[i].act !== this.acts[i]) { this.acts[i] = st.guards[i].act; this.began[i] = st.t; }
+    this.post();
     if ((this.planned -= dt) <= 0) { this.planned = 0.4; this.plan(); }
     for (let i = this.answers.length - 1; i >= 0; i--) if (this.answers[i].at <= this.now) { const { m, what } = this.answers.splice(i, 1)[0]; m.said = -9; this.say(m, what, 0); }
     // One mate thinks in any one step.
@@ -193,15 +266,6 @@ export class Brains {
     }
   }
 
-  /** Which raider to go for. They stay with the one they are at until another is clearly nearer. */
-  private choose(boarded: Foe | undefined): Foe | undefined {
-    const about = this.world.battle.about(), { sim } = this.world;
-    let best = about.find((f) => f === boarded) ?? about.find((f) => f === this.foe);
-    if (best && best === boarded) return best;
-    for (const f of about) if (!best || flat(f, sim) < flat(best, sim) - 20) best = f;
-    return best;
-  }
-
   /** The deck under them is not the one they knew: everyone looks about afresh. */
   moved(): void { for (const m of this.minds) { m.begin(undefined, -1); m.think = 0; } }
 
@@ -211,6 +275,8 @@ export class Brains {
   limp(p: PlayerSchema): boolean { return p.station === STATION.DOWN || (this.still.get(p.slot) ?? 0) > 3; }
   /** Would the ship do well to go to someone in the water? Not in the shallows, where they are only wading ashore. */
   adrift(p: PlayerSchema): boolean {
+    // A mate who has gone over the side of a ship lying still comes back by himself.
+    if (p.bot && !this.limp(p) && this.world.sim.speed < 1 && flat(p, this.world.sim) < 45) return false;
     if (p.frame !== FRAME.WATER || this.afloat(p) < 1.5 || this.world.st.hp[p.slot] <= 0) return false;
     const i = islandAt(p.x, p.z);
     return !(i && inland(i, p.x, p.z) > -22) && groundHeight(p.x, p.z) < -5;
@@ -243,7 +309,7 @@ export class Brains {
         const isle = islandAt(a.x, a.z);
         if (isle && inland(isle, a.x, a.z) > -14) continue;
         const far = flat(a, sim), off = Math.abs(wrapAngle(Math.atan2(a.x - sim.x, a.z - sim.z) - sim.heading));
-        if (far > near || (!loot && told !== 'keep' && off > 0.7)) continue;
+        if (far > near || (!loot && (told === 'keep' ? sim.speed < 1 && far > 35 : off > 0.7))) continue;
         if (sim.anchor > 0.6 && !loot) continue;
         near = far; at = i;
       }
@@ -265,7 +331,7 @@ export class Brains {
     const here = helm.docked(def, sim);
     if (chest.kind && chest.frame === FRAME.LAND && chest.deep && here !== TREASURE) { this.idleFor = 0; return helm.go(TREASURE, false); }
     let goods = false;
-    for (const a of st.loot) if (a.kind && a.kind !== LOOT.FRUIT && !a.by && a.frame === FRAME.SHIP) goods = true;
+    for (const a of st.loot) if (a.kind && a.kind !== LOOT.FRUIT && a.kind !== LOOT.PLANKS && !a.kept && !a.by && a.frame === FRAME.SHIP) goods = true;
     if (goods && here !== TRADER) { this.idleFor = 0; return helm.go(TRADER, false); }
   }
   /** What Bo is about, for the display: one of HELM. */
@@ -288,6 +354,7 @@ export class Brains {
     const wanted = ORDERED[m.order];
     for (const job of JOBS) {
       if (!this.free && !job.old) continue;
+      if (m === this.gunner && !ON_GUNS.includes(job.id)) continue;
       if (m.kept && (!SAFE.includes(job.id) || (p.load && !job.laden && job.id !== JOB.IDLE))) continue;
       job.seek(this, m, (to, score) => {
         const mine = m.job === job && m.at === to;
@@ -312,11 +379,16 @@ export class Brains {
     body.begin(p, heading);
     if (m.job?.id !== JOB.FIGHT) body.input.item = ITEM.HANDS;
     if (hp > 0 && p.station !== STATION.DOWN) {
+      let who: PlayerSchema | undefined;
       const { job } = m, holds = p.station !== STATION.NONE && !isClimbing(p.station);
       if (isClimbing(p.station)) { if (p.station === STATION.CLIMB_MAST) body.work(0, -1); }
       else if (reflex(this, m, dt)) { if (holds) body.press(BTN.USE); }
+      // A person wants what he is holding: it is theirs, and he finds something else.
+      else if (holds && (who = this.wanted(p.station))) { body.press(BTN.USE); this.bumped(p, who); }
       // Hands off the last thing before the next.
       else if (holds && job?.station?.(m.at) !== p.station) body.press(BTN.USE);
+      // He has it. Now to carry it, before he thinks of the next.
+      else if (job?.fills && p.load && !isBucket(p.load)) { m.begin(undefined, -1); m.think = 0; }
       else if (job && p.load && !job.laden && !m.kept && !isBucket(p.load) && this.putDown(m)) { /* setting it down */ }
       else if (job) {
         const how = job.act(this, m, dt);
@@ -343,4 +415,6 @@ export class Brains {
 const NOTHING: readonly PlayerInput[] = [];
 /** What may be done with a friend's body while they are away. */
 const SAFE: readonly number[] = [JOB.MEND, JOB.BAIL, JOB.HANG, JOB.HOME, JOB.IDLE, JOB.GUN, JOB.REVIVE];
+/** What the mate on the guns may still think of: the guns, and a friend's life. */
+const ON_GUNS: readonly number[] = [JOB.GUN, JOB.RESCUE, JOB.REVIVE, JOB.HOME, JOB.IDLE];
 const LOOTING: readonly number[] = ORDERED[ORDER.LOOT]!;

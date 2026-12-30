@@ -122,6 +122,8 @@ export const VoyageState = schema({
   ship: ShipSchema,
   /** The raiders: always `FOES` places, most of them empty. */
   foes: t.array(FoeSchema),
+  /** The raider the crew's guns are to go for, plus one. 0 for none marked. */
+  mark: t.uint8(),
   holes: t.array(HoleSchema),
   /** How sound her timbers are, 0 to 1. Holes wear it down, a patch alone does not bring it back, planks do. */
   hull: t.float32(),

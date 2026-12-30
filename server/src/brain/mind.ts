@@ -30,6 +30,8 @@ export interface Job {
   old?: boolean;
   /** Several may do it at once. Otherwise one mate to each thing. */
   shared?: boolean;
+  /** Ends with something in his arms, which he keeps hold of: carrying it is the next thing. */
+  fills?: boolean;
   /** Can be done with loot in the arms. Otherwise it is set down first. */
   laden?: boolean;
   /** The station it holds on to, if any. */
@@ -56,6 +58,8 @@ export class Mind {
   wait = 0; shakeX = 0; shakeY = 0;
   /** What he is looking at while he has nothing to do. */
   readonly gaze = { x: 0, y: 0, z: 0, left: 0, pitch: 0, yaw: 0 };
+  /** Where he means to set down what he carries. */
+  readonly berth = { x: 0, y: 0, z: 0, any: false };
   /** Where he stands about. */
   readonly idle = { x: 0, y: 0, z: 0, left: 0 };
   /** The nearest dry spot to somewhere off the shore, as last worked out. */
@@ -64,6 +68,10 @@ export class Mind {
   readonly wits: ({ id: number; at: number; sees: boolean } | undefined)[] = [];
   /** Seconds left of stepping out of somebody's way, and which way. */
   yield = -2; yx = 0; yz = 0;
+  /** The person who wanted the gun he was at, and when. */
+  bumped = -1; bumpedAt = -9;
+  /** Until when his own hook is bringing something in. */
+  towing = -9;
   /** The shark he has his eye on, and whether he saw this rush coming. */
   shark = -1; brave = 0;
   private sulks = new Map<number, number>();
