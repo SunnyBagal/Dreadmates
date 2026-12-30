@@ -100,7 +100,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.tune = this.state.tuneAt = this.state.danger = 0;
     this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at));
     this.haul = new Haul(this.state, this.ship, (type, m) => this.tell(type, m));
-    this.till = new Till(this.state, this.haul, { send: (type, m) => this.tell(type, m), refit: () => { if (this.sim.anchor > 0.6 && berthNear(this.ship, this.sim)) this.refit(2); } });
+    this.till = new Till(this.state, this.haul, { send: (type, m) => this.tell(type, m), refit: () => { if (this.sim.anchor > 0.6 && berthNear(this.ship, this.sim)) this.refit(2, true); } });
     if (options.brig === true) this.state.brig = true; // Earned on an earlier voyage, by the word of the captain's own browser.
     this.powder = new Powder({
       st: this.state, def: this.ship, pose: this.pose, sea: this.sea, targets: this.targets,
@@ -174,15 +174,15 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
 
   /** `brig` is the trader's to set: false until this crew has bought her. */
   private mayRefit(level: unknown): boolean { return level === 1 || this.state.brig; }
-  /** Give the crew another ship where this one lies. Those aboard, and what is in the hold, go with them. */
-  refit(level: number): void {
-    const to = shipOfLevel(level), s = this.sim;
+  /** Give the crew another ship where this one lies. Those aboard, what is in the hold, and the damage go with them, unless she is `fresh` from the builder. */
+  refit(level: number, fresh = false): void {
+    const to = shipOfLevel(level), s = this.sim, was = this.ship.hold;
     if (to.level === this.ship.level) return;
     const isle = berthNear(this.ship, s);
     Object.assign(this.ship, to);
     this.state.level = to.level;
     if (isle) { const { x, z } = berthOf(isle, to.beam); Object.assign(s, { x, z, speed: 0 }); }
-    this.battle.patchAll();
+    if (fresh) { this.battle.patchAll(); s.flood = 0; } else this.battle.carry(was);
     this.bo.rest(s); this.brains.moved(); this.toWheel(this.state.players.get('bo')!);
     this.haul.reload();
     for (const p of this.state.players.values()) if (p.frame === FRAME.SHIP) { const load = p.load; p.load = 0; this.placeOnDeck(p); p.load = load; }
