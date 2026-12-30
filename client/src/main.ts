@@ -283,7 +283,8 @@ function frame(now: number): void {
   if (nowUnder !== under) { under = nowUnder; $('under').style.opacity = under ? '1' : '0'; }
   env.u.uUnder.value = under ? 1 : 0;
   // The band keeps the server's own time. What we see is held back a little, by more on a worse connection, and mates would hear one another late.
-  audio.band(net.timeline.clock(now / 1000), net.voyage.tune, net.voyage.tuneAt, net.voyage.take, net.voyage.danger);
+  // Its word takes half a ping to get here, so on a slow line the band would come in late by that much: reckon it in, and mates singing along keep together.
+  audio.band(net.timeline.clock(now / 1000) + Math.min(0.4, net.ping / 2000), net.voyage.tune, net.voyage.tuneAt, net.voyage.take, net.voyage.danger);
   audio.sink(under);
   const mine = memory[net.slot].feet, away = Math.hypot(mine.x - pose.x, mine.z - pose.z);
   env.u.uSeaY.value = under ? level : away > 30 ? sea.height(mine.x, mine.z) : sea.height(pose.x, pose.z);

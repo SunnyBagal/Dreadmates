@@ -1,7 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { SERVER } from './ports.ts';
 import { DEFAULT_FLAG, RAIDER_FLAGS, readFlag } from '@dreadmates/shared';
-import { open, send } from './helpers.ts';
+import { open, send, test } from './helpers.ts';
 
 declare const window: any;
 const synced = (p: Page) => p.evaluate(() => window.__dm.net().flag);

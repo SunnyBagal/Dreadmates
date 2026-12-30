@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { COUNTER_AT, CUTTER, HERO, RAIDER, TRADER, TRADER_AT, WARE, WARES, WORK, berthOf } from '../../shared/src/index.ts';
-import { face, open, outToSea, self, send, ship } from './helpers.ts';
+import { face, open, outToSea, self, send, ship, test } from './helpers.ts';
 
 declare const window: any;
 const ROPE = 104, WATER = 1000;

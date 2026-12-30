@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CLIENT, SERVER } from './ports.ts';
-import { self } from './helpers.ts';
+import { self, test } from './helpers.ts';
 declare const window: any;
 
 /** Cmd+Shift+4 on a Mac: the page must let go of the mouse, or the system's crosshair cannot move. */
