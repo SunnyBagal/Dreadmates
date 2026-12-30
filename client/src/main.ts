@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {
   walledAt,
   seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, STATION, Sea, clamp, lerp, deckHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
-  TRADER, TRADER_AT, BUCKETS, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
+  TRADER, TRADER_AT, WARE, BUCKETS, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { GunView } from './aim.ts';
 import { RAIDER_SIZE } from './goal.ts';
@@ -15,9 +15,11 @@ import { CLIMB_GLIDE, close as closeGap } from './glide.ts';
 import { GuardsView } from './guards.ts';
 import { Hud } from './hud.ts';
 import { joinFor } from './join.ts';
+import { Orders } from './orders.ts';
 import { Net } from './net.ts';
 import { Diver } from './diver.ts';
 import { Pace } from './pace.ts';
+import { Stall } from './stall.ts';
 import { SharksView } from './sharks.ts';
 import { Stats } from './stats.ts';
 import { C, S } from './timeline.ts';
@@ -144,7 +146,7 @@ addEventListener('resize', resize);
 resize();
 
 controls.free = loose;
-const hud = new Hud();
+const hud = new Hud(), orders = new Orders(controls, $('hud')), stall = new Stall($('hud'));
 const stats = new Stats();
 const sea = new Sea();
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
@@ -223,6 +225,8 @@ function frame(now: number): void {
   guards.update(t, camera.position, env.sight, fight, audio, dt);
   drawVoyage(t, dt);
   controls.seen();
+  stall.update(net, pose, mode === 'playing', dt);
+  controls.trading = hud.trading = stall.open;
   drawRig(t, storm, dt);
   if (orderAt && now - orderAt > 450) order(true);
   placeCamera(dt);
@@ -230,6 +234,7 @@ function frame(now: number): void {
   weapons.update(net, controls, sea, camera, memory[net.slot].feet, first && !fixedCamera && !notYet(), dt);
   weapons.aim(controls, net, camera, memory[net.slot].feet);
   weapons.show(hud, net.self);
+  orders.update(net, mode === 'playing', camera, feetOf, audio, dt);
   weapons.view.dress((net.self.hero || 1) - 1);
   hud.update(net, reachable, memory[net.slot].feet, controls.yaw + (net.self.frame === FRAME.SHIP ? pose.heading : 0), fight, pose, camera.position, env.sight, dt);
 
@@ -250,7 +255,7 @@ function frame(now: number): void {
   // Distant lightning, timed by the shared clock so everyone sees the same flash.
   const beat = t % 11.3;
   env.u.uFlash.value = storm > 0.7 && beat < 0.5 ? Math.exp(-beat * 9) + (beat > 0.18 ? Math.exp(-(beat - 0.18) * 14) * 0.7 : 0) : 0;
-  spray.update(dt, storm);
+  spray.update(dt, under ? 0 : storm);
   const ashore = net.self.frame === FRAME.LAND && away > 14;
   env.follow(ashore ? mine : shipAt, ashore ? undefined : ship.group.matrix, under ? 4 : easing ? pace.shadows : 1);
   // What the haze or the dark hides is not drawn. It has faded out by then, so nothing is seen to go.
@@ -296,6 +301,7 @@ function drawNames(dt: number): void {
     names.put(i, p && !(i === n.slot && (first || close) && !fixedCamera) ? p.name : '', n.voyage.captain === i + 1, f.x, f.y + (down ? 0.9 : 2.12), f.z);
   }
   names.update(camera.position, def, pose, dt);
+  names.mesh.visible = !orders.shown;
 }
 
 /** Too far off to be seen through the haze or the dark. */
@@ -372,7 +378,7 @@ function drawVoyage(t: number, dt: number): void {
   handy(def, pose, me.frame === FRAME.WATER ? sea.height(me.x, me.z) : 0, me, controls.yaw, v.loot, reachable, bail, digging && controls.holding('KeyF'), roomForPlanks(v.planks));
   // Our own hands start at once; the server decides when the work is done.
   eating = Math.max(0, eating - dt);
-  if (playing && controls.holding('KeyE') && eating === 0 && n.hp < 100 && n.hp > 0 && v.food > 0 && !me.load && me.station === STATION.NONE) { eating = FOOD.bite; audio.munch(); }
+  if (playing && controls.holding('KeyE') && eating === 0 && !stall.near && n.hp < 100 && n.hp > 0 && v.food > 0 && !me.load && me.station === STATION.NONE) { eating = FOOD.bite; audio.munch(); }
   const was = busyFor, spot = v.loot[Math.max(0, reachable.item)];
   digging = playing && controls.holding('KeyF') && reachable.act === 'dig';
   busyFor = eating > 0 ? 3 : digging && spot.work >= 0 ? 1 : playing && controls.holding('KeyF') && reachable.act === 'haul' ? 2 : 0;
@@ -707,9 +713,11 @@ controls.onKey = (code) => {
     return;
   }
   if (mode !== 'playing') return;
+  if (stall.key(code, reachable.act)) return;
   // With the mouse captured the browser takes Esc itself, and the lock change above opens the panel.
   if (code === 'Escape') return setMode('paused');
   if (code === 'KeyV') first = !first;
+  if (code === 'KeyG') orders.show(controls.yaw + (net!.self.frame === FRAME.SHIP ? pose.heading : 0), feetOf);
   if (code === 'KeyT') orderAt = performance.now();
   if (code === 'KeyB') { stormy = !stormy; net?.weather(stormy ? 1 : 0); }
 };
@@ -722,7 +730,7 @@ async function start(): Promise<void> {
   const choice = lastChoice();
   // She is only ours to start with if we have earned her.
   if (!choice.brig || num('ship') !== undefined) delete choice.level;
-  const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour'), ...(testing && params.get('choose') !== '1' ? {} : choice) };
+  const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour'), mates: num('mates'), ...(testing && params.get('choose') !== '1' ? {} : choice) };
   const before = status.textContent;
   const { net: joined, fresh } = await joinFor(roomId, (id) => Net.join({ roomId: id, ...options }), (what) => { status.textContent = what; });
   status.textContent = before;
@@ -739,14 +747,15 @@ async function start(): Promise<void> {
   joined.timeline.update(performance.now() / 1000, 0.001);
   launch(joined.ship, joined.slot);
   joined.onRefit = () => { stale = true; };
-  joined.onBattle = (type, m) => (type === 'shot' || type === 'cut' ? weapons : fight).receive(type, m);
+  joined.onBattle = (type, m) => type === 'say' ? orders.hear(m) : (type === 'refused' ? stall.refused(m.ware, m.no) : (type === 'shot' || type === 'cut' ? weapons : fight).receive(type, m));
+  fight.onBought = (m) => { stall.bought(m.ware); if (m.ware === WARE.BRIG) save('brig', '1'); };
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
   mark('ship');
   await kitReady;
   mark('islands');
   net = joined;
   joined.adrift = adrift;
-  guards.join(joined); sharks.join(joined);
+  guards.join(joined); orders.join(joined); sharks.join(joined);
 
   // Draw every material and effect once before play, so nothing compiles mid-voyage.
   for (const c of crew) { c.group.visible = c.mesh.visible = true; c.soak(c === crew[0]); }

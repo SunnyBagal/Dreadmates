@@ -40,8 +40,10 @@ vec3 drown(vec3 c, vec3 at) {
   v /= d;
   float deep = max(0.0, cameraPosition.y + uEyeDeep - at.y);
   // Red goes first. Close to your eyes some of it is left, or nothing down there would have any colour.
-  c *= exp(-deep * vec3(0.055, 0.026, 0.018)) * (1.0 - 0.72 * uNight);
-  vec3 k = exp(-d * uMurk * vec3(0.075, 0.05, 0.047));
+  c *= exp(-deep * vec3(0.062, 0.027, 0.018)) * (1.0 - 0.72 * uNight);
+  // By moonlight there is little colour in anything.
+  c = mix(c, dot(c, vec3(0.3, 0.55, 0.15)) * vec3(0.62, 0.95, 1.15), 0.62 * uNight);
+  vec3 k = exp(-d * uMurk * vec3(0.095, 0.052, 0.047));
   float s = pow(max(dot(v, uSunIn), 0.0), 2.0);
   return c * k + murk(v) * (1.0 - k) + uGlow * vec3(0.5, 0.95, 0.85) * beams(v, d) * (0.35 + 0.9 * s);
 }`;

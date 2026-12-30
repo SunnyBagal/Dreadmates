@@ -5,7 +5,7 @@ import { C, S, Timeline } from './timeline.ts';
 export type Mate = PlayerState & { slot: number; hero: number; name: string; bot: boolean };
 type Crew = Mate;
 export interface Hole { x: number; y: number; z: number; open: boolean; mend: number; size: number }
-interface Voyage { t: number; storm: number; level: number; captain: number; brig?: boolean; ship: ShipState; foe: number; /** Missing while she is too far off, or too well hidden by the dark, for us to be told of her. */ enemy?: ShipState; men: number; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; gold: number; food: number; planks: number; voyage: number; site: number; lair: boolean; players: Map<string, Crew> }
+interface Voyage { t: number; storm: number; level: number; captain: number; ship: ShipState; foe: number; /** Missing while she is too far off, or too well hidden by the dark, for us to be told of her. */ enemy?: ShipState; men: number; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; gold: number; food: number; planks: number; stock: ArrayLike<number>; brig: boolean; voyage: number; site: number; lair: boolean; players: Map<string, Crew> }
 /** What the band plays. See `server/src/conductor.ts`. */
 interface Voyage { tune: number; tuneAt: number; danger: number }
 type Input = { data: PlayerInput; send(): number };
@@ -87,7 +87,7 @@ export class Net {
       warnOnDivergence: 1e6,
     }) as unknown as Reconciler<Crew, PlayerInput>;
     room.onStateChange(() => this.record());
-    for (const type of ['fire', 'hit', 'news', 'sold', 'bail', 'blast', 'shot', 'cut', 'say']) room.onMessage(type, (m: any) => this.onBattle(type, m));
+    for (const type of ['fire', 'hit', 'news', 'sold', 'bought', 'refused', 'bail', 'blast', 'shot', 'cut', 'say']) room.onMessage(type, (m: any) => this.onBattle(type, m));
     room.reconnection.maxRetries = TRIES; room.reconnection.minUptime = 1000;
     room.onDrop(() => { this.givenUp = true; this.hold = this.keepSeat(); this.onHold(true); });
     room.onReconnect(() => { this.silent = 0; this.givenUp = false; this.keepSeat(); this.timeline.resync(); this.onHold(false); });
@@ -169,6 +169,8 @@ export class Net {
   get ping(): number { return this.room.clock.smoothedRtt(); }
   /** Tell the helmsman where to go, or to stop. */
   order(o: number | 'stop'): void { this.room.send('order', o); }
+  /** Ask the trader for one of WARES. He answers with 'bought' or 'refused'. */
+  buy(ware: number): void { this.room.send('buy', ware); }
   get mate(): number { return (this.room.state as Voyage).mate ?? 0; }
   /** Our breath, 0 to 1. */
   get breath(): number { return ((this.room.state as Voyage).breath[this.slot] ?? 100) / 100; }
@@ -193,6 +195,7 @@ export class Net {
   /** Does the server play whoever has this slot? And what are they called? */
   isBot(slot: number): boolean { return this.bySlot[slot]?.bot === true; }
   nameOf(slot: number): string { return this.bySlot[slot]?.name || ''; }
+  heroOf(slot: number): number { return this.bySlot[slot]?.hero ?? 0; }
   /** Tell the mates to do something: one of ORDER, to one slot or to all of them (-1). */
   tell(order: number, who = -1): void { this.room.send('crew', { order, who }); }
   /** Step off for good. Not the same as losing the connection. */

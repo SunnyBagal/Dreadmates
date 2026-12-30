@@ -189,7 +189,9 @@ test('at night a raider is on the display only while she could be seen', async (
   const p = await open(browser, 'seed=5&port=2568&hour=23', faults);
   await outToSea(p);
   await send(p, { holdFire: true, anchor: 1, foe: { far: 500, bearing: 1.5, heading: 0 } });
-  await expect.poll(() => p.evaluate(() => window.__dm.net().timeline.now[12])).toBe(1);
+  // She is there, but this player is not even told where.
+  await expect.poll(() => p.evaluate(() => window.__dm.net().room.state.foe)).toBe(1);
+  expect(await p.evaluate(() => window.__dm.net().room.state.enemy)).toBeUndefined();
   await expect(p.locator('#foe-line')).toBeHidden();
   await send(p, { holdFire: true, foe: { far: 30, bearing: 1.5, heading: 0 } });
   await expect(p.locator('#foe-line')).toContainText(/^Raider \d+ m/);

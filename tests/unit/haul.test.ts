@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  BTN, COUNTER_AT, CUTTER, DT, FOOD, FRAME, HOARD_AT, HOME, HP, LOAD, LOOT, LOOT_SLOTS, PIT, PLANKS, STATION, TIMBER, Sea, TOIL, TRADER, TRADER_AT, berthOf, chestValue, digSite, groundHeight, landFloor, offer, rng, shipPose, siteCount, stepPlayer, type Pose,
+  BTN, COUNTER_AT, CUTTER, DT, FOOD, FRAME, HOARD_AT, HOME, HP, LOAD, LOOT, LOOT_SLOTS, PIT, PLANKS, STATION, TIMBER, Sea, TOIL, TRADER, TRADER_AT, berthOf, chestValue, digSite, groundHeight, landFloor, rng, shipPose, siteCount, stepPlayer, worth, type Pose,
 } from '@dreadmates/shared';
 import { freshShip } from '../../server/src/battle.ts';
 import { BUSY, Haul } from '../../server/src/haul.ts';
@@ -56,25 +56,21 @@ describe('the chest', () => {
     const p = crew(0, { yaw: TRADER_AT.yaw + Math.PI }), lying = () => [...st.loot].filter((a) => a.kind).length, before = lying();
     for (const load of [LOAD.BUCKET, LOAD.BUCKET_FULL]) {
       land(p, COUNTER_AT.x, COUNTER_AT.z); p.load = load; press(p);
-      expect(offer(load, 3, false)).toEqual({ gold: 0, food: 0 });
+      expect(worth(load, 3)).toBe(0);
       expect(st.gold).toBe(0); expect(lying()).toBe(before);
     }
   });
-  it('sells for gold, or for less gold and food, and the next map marks another spot and a richer chest', () => {
+  it('sells for gold, and the next map marks another spot and a richer chest', () => {
     const p = crew(0, { yaw: TRADER_AT.yaw + Math.PI });
-    const sell = (button: number) => { land(p, COUNTER_AT.x, COUNTER_AT.z); haul.chest.by = 1; haul.chest.deep = false; p.load = LOOT.CHEST; if (button === BTN.USE) press(p); else hold([p], button, 0.02); };
+    const sell = () => { land(p, COUNTER_AT.x, COUNTER_AT.z); haul.chest.by = 1; haul.chest.deep = false; p.load = LOOT.CHEST; press(p); };
     const first = st.site;
-    sell(BTN.USE);
+    sell();
     expect(st.gold).toBe(250); expect(st.food).toBe(FOOD.start); expect(p.load).toBe(0); expect(st.voyage).toBe(1);
     expect(st.site).not.toBe(first); expect(haul.chest.deep).toBe(true); expect(haul.chest.by).toBe(0);
     expect(log.find((l) => l.type === 'sold')!.m).toMatchObject({ gold: 250, kind: LOOT.CHEST });
-    sell(BTN.EAT);
-    expect(st.gold).toBe(250 + chestValue(1) - 100); expect(st.food).toBe(Math.min(FOOD.most, FOOD.start + 6)); expect(st.voyage).toBe(2);
-    expect(offer(LOOT.CHEST, 2, false).gold).toBeGreaterThan(offer(LOOT.CHEST, 1, false).gold);
-    // A full larder is not worth trading for.
-    st.food = FOOD.most; const gold = st.gold;
-    sell(BTN.EAT);
-    expect(st.gold).toBe(gold); expect(p.load).toBe(LOOT.CHEST);
+    sell();
+    expect(st.gold).toBe(250 + chestValue(1)); expect(st.voyage).toBe(2);
+    expect(worth(LOOT.CHEST, 2)).toBeGreaterThan(worth(LOOT.CHEST, 1));
   });
 
   it('goes over the counter first, and then one more press sells everything still aboard', () => {
@@ -84,7 +80,7 @@ describe('the chest', () => {
     land(p, COUNTER_AT.x, COUNTER_AT.z);
     Object.assign(haul.chest, { deep: false, frame: FRAME.SHIP, x: 0, y: CUTTER.deck, z: 2 });
     // He does not send for the great chest: that is yours to carry in.
-    const rest = [LOOT.BARREL, LOOT.BARREL, LOOT.COFFER, LOOT.POWDER].reduce((n, k) => n + offer(k, 0, false).gold, 0);
+    const rest = [LOOT.BARREL, LOOT.BARREL, LOOT.COFFER, LOOT.POWDER].reduce((n, k) => n + worth(k, 0), 0);
     expect(press(p)).toBe('sellall');
     expect(st.gold).toBe(rest); expect(haul.chest.kind).toBe(LOOT.CHEST);
     expect(log.at(-1)!.m).toMatchObject({ n: 4, gold: rest });

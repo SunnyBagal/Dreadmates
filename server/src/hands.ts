@@ -17,6 +17,16 @@ const SILENT = TICK_RATE * 0.75;
 /** And before they leave the wheel or the gun they were at, so that Bo or a mate can take it. */
 const AWAY = TICK_RATE * 10;
 
+const FIELDS = ['mx', 'mz', 'yaw', 'pitch', 'buttons', 'item', 'hands', 'aimYaw', 'aimPitch', 'seen'] as const;
+/**
+ * An input anyone may act on. A mangled message can take a field away altogether, and the framework's own limits let that pass:
+ * one missing number at the sail would then spoil the ship for the whole crew, for good.
+ */
+export function sound(i: PlayerInput): PlayerInput {
+  for (const k of FIELDS) if (!Number.isFinite(i[k])) i[k] = 0;
+  return i;
+}
+
 /** Whose turn it is to move, and for how much: guards against bad connections and against sending too much. */
 export class Hands {
   private saved = new Float64Array(MAX_CREW);

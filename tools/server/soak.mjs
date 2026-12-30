@@ -1,12 +1,13 @@
 // Four real browsers on one ship, played by random hands, against a server and a page of our own.
-//   node tools/server/soak.mjs [--seconds 100] [--page http://localhost:5312]     hold /tmp/dreadmates.lock while it runs
+//   node tools/server/soak.mjs [--seconds 100] [--calm] [--page http://localhost:5312]     hold /tmp/dreadmates.lock while it runs
+// Now and then somebody is thrown overboard, wounded or sunk, and set down elsewhere, which counts as being put right. --calm leaves that out.
 // Reports errors in any page, whether all four stay aboard and agree with the server, how far anyone was put right, and what memory does.
 import { parseArgs } from 'node:util';
 import { loadavg } from 'node:os';
 import { chromium } from '@playwright/test';
 import { ownServer, wait } from './own.mjs';
 
-const { values: a } = parseArgs({ options: { seconds: { type: 'string', default: '100' }, page: { type: 'string', default: 'http://localhost:5312' } } });
+const { values: a } = parseArgs({ options: { seconds: { type: 'string', default: '100' }, calm: { type: 'boolean', default: false }, page: { type: 'string', default: 'http://localhost:5312' } } });
 const PORT = 2712;
 let server; const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--js-flags=--expose-gc'] });
 const faults = [], pages = [];
@@ -39,7 +40,7 @@ const until = performance.now() + Number(a.seconds) * 1000, began = performance.
 await Promise.all(pages.map(async (p, n) => {
   while (performance.now() < until) {
     const k = pick(KEYS); await p.keyboard.down(k); await p.evaluate((y) => { window.__dm.controls.yaw = y; }, Math.random() * 6.28); await wait(100 + Math.random() * 900); await p.keyboard.up(k);
-    if (Math.random() < 0.05) await p.evaluate((m) => window.__dm.net().room.send('test', m), pick(SCENES));
+    if (!a.calm && Math.random() < 0.05) await p.evaluate((m) => window.__dm.net().room.send('test', m), pick(SCENES));
     if (n === 0 && Math.random() < 0.02) await p.mouse.click(300, 180);
   }
 }));

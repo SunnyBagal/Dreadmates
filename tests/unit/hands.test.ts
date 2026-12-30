@@ -138,3 +138,11 @@ describe('holding a button on a bad line', () => {
     expect(st.planks).toBe(0);
   });
 });
+
+it('an input with its numbers missing spoils nothing for the crew', () => {
+  for (const station of [STATION.HELM, STATION.SAIL, STATION.CAPSTAN, STATION.CANNON, STATION.NONE]) for (const k of ['mx', 'mz', 'yaw', 'pitch', 'buttons', 'item', 'hands', 'aimYaw', 'aimPitch', 'seen']) {
+    const w = new TestRoom(), p = w.join('a'); w.cheat('a', { station, anchor: 0.5 }); w.run(0.1);
+    w.run(0.2, { a: { ...idle({ mz: 1, buttons: BTN.FIRE }), [k]: undefined } }); w.run(0.2);
+    for (const v of [...Object.values(w.room.sim), p.x, p.y, p.z, p.yaw, p.pitch, p.ctl, p.ctl2]) if (typeof v === 'number') expect(Number.isFinite(v), `${k} at ${station}`).toBe(true);
+  }
+});

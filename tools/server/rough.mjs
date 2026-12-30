@@ -43,7 +43,7 @@ const TRICKS = {
     for (let n = 0; n < 200; n++) { for (const k of ['mx', 'mz', 'yaw', 'pitch', 'buttons', 'item', 'aimYaw', 'aimPitch', 'seen']) { try { i.data[k] = [NaN, Infinity, -1e9, 1e9, 255, -128, 127][(n + k.length) % 7]; } catch { /* our own end will not write it */ } } try { i.send(); } catch { /* nor send it */ } if (n % 10 === 0) await wait(10); }
     await wait(200); await quiet(r.leave());
   },
-  'every message with every odd value': async () => { for (const k of ['order', 'weather', 'test', 'hero', 'name', 'flag', 'say', 'ask', 'buy', 'team', 'captain', 'ship', 'mark']) { const r = await sneak(); for (const v of ODD) { if (r.gone) break; if (k === 'test' && (typeof v === 'object' && v)) continue; try { r.send(k, v); } catch { /* ours will not write it */ } } await wait(30); await quiet(r.leave()); } },
+  'every message with every odd value': async () => { for (const k of ['order', 'weather', 'test', 'hero', 'name', 'flag', 'say', 'ask', 'buy', 'team', 'captain', 'ship', 'crew', 'mark']) { const r = await sneak(); for (const v of ODD) { if (r.gone) break; if (k === 'test' && (typeof v === 'object' && v)) continue; try { r.send(k, v); } catch { /* ours will not write it */ } } await wait(30); await quiet(r.leave()); } },
   'messages of kinds nobody has heard of': async () => { for (const k of ['nope', '', '__proto__', 'constructor', '*', 0, 99999, HUGE]) { const r = await sneak(); try { r.send(k, { a: 1 }); } catch { /* too long for our end to write */ } await wait(15); await quiet(r.leave()); } },
   'one message larger than allowed': async () => { const r = await sneak(); r.send('order', 'x'.repeat(2e6)); await wait(300); await quiet(r.leave()); },
   'odd options when joining': async () => {

@@ -1,10 +1,10 @@
 import {
-  BTN, FOOD, FRAME, HELM, ISLANDS, ITEM, LOOT, ORDER, ROCKS, STATION, TRADER, TREASURE, clamp, groundHeight, inland, islandAt, isBucket, isClimbing, onDeck, onShip, shipToWorld, stationById, worldToShip, worldY, wrapAngle,
+  ACT, BO, BTN, FOOD, FRAME, HELM, ISLANDS, ITEM, LAIR, LOOT, ORDER, ROCKS, STATION, TRADER, TREASURE, clamp, groundHeight, inWreck, inland, islandAt, isBucket, isClimbing, onDeck, onShip, shipToWorld, stationById, worldToShip, worldY, wrapAngle,
   type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
 import { FOE, type Sim } from '../battle.ts';
 import type { LootSchema, PlayerSchema } from '../schema.ts';
-import { JOB, JOBS, ORDERED, needs } from './jobs.ts';
+import { JOB, JOBS, ORDERED, SHOWN, needs } from './jobs.ts';
 import { DONE, FAIL, Mind, flat, vec, type Job, type World } from './mind.ts';
 import { reflex } from './reflex.ts';
 import { line, type Line } from './talk.ts';
@@ -51,7 +51,7 @@ export class Brains {
   claimed(job: Job, at: number, but: Mind): boolean { for (const m of this.minds) if (m !== but && m.job === job && m.at === at && !m.down) return true; return false; }
   /** How many others are at any job of this kind. */
   count(id: number, but?: Mind): number { let n = 0; for (const m of this.minds) if (m !== but && m.job?.id === id && !m.down) n++; return n; }
-  /** A person at this station, or walking up to it. They always have first call on it. */
+  /** A person at this station, or walking up to it. They always have first call on it, until they have stood there a while and not taken it. */
   spoken(station: number): boolean {
     const s = stationById(this.world.def, station);
     for (const p of this.folk) {
@@ -60,7 +60,7 @@ export class Brains {
       if (!s || p.station !== STATION.NONE || Math.abs(p.y - s.y) > 1) continue;
       const dx = s.x - p.x, dz = s.z - p.z, far = Math.hypot(dx, dz), speed = Math.hypot(p.vx, p.vz);
       if (far > 4 || p.load && !isBucket(p.load)) continue;
-      if (speed > 1 ? p.vx * dx + p.vz * dz > 0.88 * far * speed : far < 1.1 && Math.sin(p.yaw) * (s.prop.x - p.x) + Math.cos(p.yaw) * (s.prop.z - p.z) > 0) return true;
+      if (speed > 1 ? p.vx * dx + p.vz * dz > 0.88 * far * speed : far < 1.1 && (this.still.get(p.slot) ?? 0) < 1.5 && Math.sin(p.yaw) * (s.prop.x - p.x) + Math.cos(p.yaw) * (s.prop.z - p.z) > 0) return true;
     }
     return false;
   }
@@ -84,11 +84,17 @@ export class Brains {
   carried(p: PlayerSchema): LootSchema | undefined { return p.load && !isBucket(p.load) ? this.world.haul.carried(p) : undefined; }
   slotOf(a: LootSchema): number { return this.world.st.loot.indexOf(a); }
 
+  private lately: { at: number; text: string[] } = { at: -9, text: [] };
   /** Say something over his head, unless he has only just spoken. */
   say(m: Mind, what: Line, gap = 7): void {
     if (this.now - m.said < gap) return;
     m.said = this.now;
-    this.world.tell('say', { t: this.now, slot: m.p.slot, text: line(what, m.p.hero, this.random) });
+    // Two mates do not answer in the same words. The third may only nod.
+    let text = line(what, m.p.hero, this.random);
+    for (let i = 0; i < 4 && this.now - this.lately.at < 4 && this.lately.text.includes(text); i++) text = line(what, m.p.hero, this.random);
+    if (this.now - this.lately.at >= 4) this.lately.text = []; else if (this.lately.text.includes(text)) return;
+    this.lately.at = this.now; this.lately.text.push(text);
+    this.world.tell('say', { t: this.now, slot: m.p.slot, text });
   }
 
   /** An order from somebody to one mate, or to all of them (-1). */
@@ -111,7 +117,7 @@ export class Brains {
     const { st, sim } = this.world;
     if (order === ORDER.BAIL) return sim.flood > 0.03;
     if (order === ORDER.MEND) return needs(this);
-    if (order === ORDER.FIGHT) return !!this.foe || st.guards.some((g) => g.act >= 2 && g.act !== 6);
+    if (order === ORDER.FIGHT) return !!this.foe || st.guards.some((g) => g.act >= 2 && g.act !== 6) || this.prowling();
     return true;
   }
   /** Is what he was told to do done with? Told to bail, he stops when she is dry; told to follow, only when told something else. */
@@ -120,12 +126,21 @@ export class Brains {
     if (this.now - m.told < 2) return false;
     if (m.order === ORDER.BAIL) return sim.flood < 0.03;
     if (m.order === ORDER.MEND) return !needs(this);
+    if (m.order === ORDER.FIGHT && this.prowling()) return false;
     if (m.order === ORDER.GUNS || m.order === ORDER.FIGHT) return st.foe !== FOE.SAILING && this.now - m.told > 25 && !(m.order === ORDER.FIGHT && st.guards.some((g) => g.act >= 2 && g.act < 6));
     if (m.order === ORDER.FETCH) { const p = this.person(m.by); return !p || onShip(p.frame); }
     if (m.order === ORDER.LOOT) return this.now - m.told > 20 && this.idleFor > 25;
     return false;
   }
+  /** Is there truly nobody left to fight? Guardians we ran from are not done with. */
+  private get beaten(): boolean { const { foe, guards } = this.world.st; return foe === FOE.SINKING || (foe !== FOE.SAILING && guards.length > 0 && guards.every((g) => g.act === ACT.DEAD)); }
   private idleFor = 0;
+  /** Is a guardian awake and near enough to matter? */
+  hunted(p: PlayerSchema): boolean { return this.world.st.guards.some((g) => g.act >= ACT.WAKING && flat(g, p) < 40); }
+  /** Is a person standing on the black island with anything there still to be fought? */
+  prowling(): boolean {
+    return this.world.st.guards.some((g) => g.act !== ACT.DEAD) && this.folk.some((p) => !p.bot && p.frame === FRAME.LAND && this.world.st.hp[p.slot] > 0 && Math.hypot(p.x - LAIR.x, p.z - LAIR.z) < LAIR.r);
+  }
 
   /** Once a step, before anybody moves. */
   begin(dt: number): void {
@@ -135,11 +150,11 @@ export class Brains {
     this.folk.length = 0;
     for (const p of st.players.values()) if (!p.bot) this.folk.push(p);
     let n = 0;
-    for (const p of st.players.values()) if (p.bot) {
+    for (const [id, p] of st.players) if (p.bot) {
       this.folk.push(p);
       let m = this.mindOf(p.slot);
       if (!m) { m = new Mind(); this.minds.push(m); }
-      m.p = p; n++;
+      m.p = p; m.kept = p.slot !== BO && !id.startsWith('mate:'); n++;
     }
     if (this.minds.length > n) for (let i = this.minds.length - 1; i >= 0; i--) if (!this.folk.includes(this.minds[i].p) || !this.minds[i].p.bot || st.players.size === 0) this.minds.splice(i, 1);
     this.foe = st.foe === FOE.SAILING && !w.battle.spared ? w.battle.foe : undefined;
@@ -194,14 +209,15 @@ export class Brains {
     }
     if (best) { helm.errand = { x: best.x, z: best.z, doing: HELM.FETCHING }; this.errandAt = -1; return; }
     const loot = this.minds.some((m) => m.order === ORDER.LOOT), told = helm.told;
-    if (this.foe || helm.docked(def, sim)) { this.errandAt = -1; return; }
+    if (this.foe) { this.errandAt = -1; return; }
+    if (helm.docked(def, sim)) { this.errandAt = -1; if (loot && !helm.bent) this.voyage(); return; }
     // Something floating near our way, or anywhere about if we have nothing better to do.
     if (told !== 'stop') {
       let at = -1, near = loot || told === 'keep' ? 150 : 80;
       for (let i = 0; i < st.loot.length; i++) {
         const a = st.loot[i];
         if (!a.kind || a.by || a.frame !== FRAME.WATER || (this.lootGiven.get(i) ?? 0) > this.now) continue;
-        if (a.kind === LOOT.FRUIT && this.full) continue;
+        if ((a.kind === LOOT.FRUIT && this.full) || (a.deep && inWreck(a.x, a.z))) continue;
         if (a.deep ? !loot && a.kind !== LOOT.CHEST && a.kind !== LOOT.HOARD && told !== 'keep' : false) continue;
         const isle = islandAt(a.x, a.z);
         if (isle && inland(isle, a.x, a.z) > -14) continue;
@@ -223,11 +239,22 @@ export class Brains {
     this.idleFor += 0.4;
     // Everyone must be aboard, and no hands full.
     for (const p of this.folk) if (!onShip(p.frame) || this.carried(p)) { this.idleFor = 0; return; }
+    // Between one armful and the next he is aboard with his hands free, and far from done.
+    if (this.minds.some((m) => m.job && LOOTING.includes(m.job.id)) || this.idleFor < 2) { if (this.idleFor >= 2) this.idleFor = 0; return; }
     const here = helm.docked(def, sim);
     if (chest.kind && chest.frame === FRAME.LAND && chest.deep && here !== TREASURE) { this.idleFor = 0; return helm.go(TREASURE, false); }
     let goods = false;
     for (const a of st.loot) if (a.kind && a.kind !== LOOT.FRUIT && !a.by && a.frame === FRAME.SHIP) goods = true;
-    if (goods && here !== TRADER && this.idleFor > 3) { this.idleFor = 0; return helm.go(TRADER, false); }
+    if (goods && here !== TRADER) { this.idleFor = 0; return helm.go(TRADER, false); }
+  }
+  /** What Bo is about, for the display: one of HELM. */
+  shown(): number {
+    const what = SHOWN[this.mindOf(BO)?.job?.id ?? 0], { helm, sim, def } = this.world;
+    if (what !== undefined) return what;
+    if (helm.fights(sim, this.foe)) return helm.fighting;
+    // Between the wheel and the capstan he is still about the voyage he was sent on.
+    if (helm.bent) return helm.arriving(def, sim) ? HELM.MOORING : sim.anchor > 0.02 ? HELM.CASTING : HELM.SAILING;
+    return HELM.WAITING;
   }
   get full(): boolean { return this.world.st.food >= FOOD.most; }
 
@@ -235,11 +262,12 @@ export class Brains {
   private think(m: Mind): void {
     const { st } = this.world, p = m.p;
     if (st.hp[p.slot] <= 0) { m.begin(undefined, -1); return; }
-    if (m.order && this.settled(m)) { const was = m.order; m.order = ORDER.NONE; this.say(m, `did${was}` as Line, 1); }
+    if (m.order && this.settled(m)) { const was = m.order; m.order = ORDER.NONE; if (was !== ORDER.FIGHT || this.beaten) this.say(m, `did${was}` as Line, 1); }
     let best: Job | undefined, at = -1, top = -Infinity;
     const wanted = ORDERED[m.order];
     for (const job of JOBS) {
       if (!this.free && !job.old) continue;
+      if (m.kept && (!SAFE.includes(job.id) || (p.load && !job.laden && job.id !== JOB.IDLE))) continue;
       job.seek(this, m, (to, score) => {
         const mine = m.job === job && m.at === to;
         if (!job.shared && !mine && this.claimed(job, to, m)) return;
@@ -268,7 +296,7 @@ export class Brains {
       else if (reflex(this, m, dt)) { if (holds) body.press(BTN.USE); }
       // Hands off the last thing before the next.
       else if (holds && job?.station?.(m.at) !== p.station) body.press(BTN.USE);
-      else if (job && p.load && !job.laden && !isBucket(p.load) && this.putDown(m)) { /* setting it down */ }
+      else if (job && p.load && !job.laden && !m.kept && !isBucket(p.load) && this.putDown(m)) { /* setting it down */ }
       else if (job) {
         const how = job.act(this, m, dt);
         if (how === FAIL || body.hopeless) { m.sulk(job, m.at, this.now + SULK * (0.8 + this.random() * 0.5)); m.begin(undefined, -1); }
@@ -292,3 +320,6 @@ export class Brains {
   }
 }
 const NOTHING: readonly PlayerInput[] = [];
+/** What may be done with a friend's body while they are away. */
+const SAFE: readonly number[] = [JOB.MEND, JOB.BAIL, JOB.HANG, JOB.HOME, JOB.IDLE, JOB.GUN, JOB.REVIVE];
+const LOOTING: readonly number[] = ORDERED[ORDER.LOOT]!;

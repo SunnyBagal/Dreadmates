@@ -42,6 +42,21 @@ export function nextGoal(loot: ArrayLike<Loot>, site: number, bound: number, slo
   else { out.title = 'Bring the chest aboard'; out.text = 'It is waiting where it was left.'; point(c.x, c.z, 'the chest'); }
   return out;
 }
+/** How far off floating cargo is still pointed out. */
+const CARGO_SEEN = 90;
+/** The nearest few things afloat, nearest first, as places in `loot`. -1 where there are no more. */
+export function nearestAfloat(loot: ArrayLike<Loot>, me: { x: number; z: number }, out: Int8Array): Int8Array {
+  out.fill(-1);
+  for (let i = 0; i < loot.length; i++) {
+    const a = loot[i];
+    if (!a.kind || a.by || a.deep || a.frame !== FRAME.WATER) continue;
+    const far = Math.hypot(a.x - me.x, a.z - me.z);
+    if (far > CARGO_SEEN) continue;
+    let at = i;
+    for (let k = 0; k < out.length && at >= 0; k++) { const b = loot[out[k]]; if (!b || Math.hypot(loot[at].x - me.x, loot[at].z - me.z) < Math.hypot(b.x - me.x, b.z - me.z)) { const was = out[k]; out[k] = at; at = was; } }
+  }
+  return out;
+}
 export const islandName = (id: number): string => ISLANDS[id]?.name ?? '';
 /** What the crew call an island. The black one has no name until they have been close to it. */
 export const islandLabel = (id: number, found: boolean): string => (id === LAIR.id && !found ? 'the black island' : islandName(id));
