@@ -159,7 +159,7 @@ export class CrewMesh {
     }
     if (v.item === ITEM.GLASS) {
       // Up to the eye in the right hand, the left steadying the far end.
-      set(B.armR, -1.25 - v.pitch, 0.62, -0.1); set(B.handR, -1.55); set(B.armL, -1.62 - v.pitch, -0.75); set(B.handL, -0.4);
+      set(B.armR, -1.42 - v.pitch, 0.62, -0.1); set(B.handR, -1.55); set(B.armL, -1.62 - v.pitch, -0.75); set(B.handL, -0.4);
       return;
     }
     if (c > 0) {

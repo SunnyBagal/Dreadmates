@@ -73,7 +73,7 @@ export class ArmsView {
     if (!item) return;
     m.geometry = this.shapes[item]!;
     // A spyglass lies across the raised fist, and points where they look.
-    if (item === ITEM.GLASS) { m.position.set(0, -0.27, -0.03); m.rotation.x = Math.PI / 2 + 1.25; }
+    if (item === ITEM.GLASS) { m.position.set(0, -0.27, -0.03); m.rotation.x = Math.PI / 2 + 1.42; }
     else { m.position.set(-0.025, -0.25, 0.02); m.rotation.x = Math.PI / 2; }
   }
   /** Where a ball leaves the gun someone is holding. */
