@@ -211,3 +211,7 @@
 **The band's clock counts half a ping,** so a crew hears the shanties together. All three are sung; the owner chose every take.
 
 **Browser tests close their pages and run one at a time.** Left open, the ships of earlier tests sailed on in the same browser, and a start took up to 27 s.
+
+**An ultimate that is aimed follows the eyes for as long as it runs.** `Ables.hear` passes every input on to the hero.
+
+**What felled you is kept for a second,** because the word of it can arrive before the fall is seen.
