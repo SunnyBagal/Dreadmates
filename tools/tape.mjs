@@ -13,17 +13,16 @@ export async function aboard(browser, web, port, query, { mute = false, before }
     await c.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
     const tap = new AudioWorkletNode(c, 'tap', { numberOfInputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' });
     d.audio.groups.music.connect(tap); tap.connect(c.destination);
-    // The very first sample's moment, by the computer's own clock, so that two pages can be laid side by side.
-    window.tape = { l: [], r: [], at: 0, zero: 0, rate: c.sampleRate, frames: [], long: [], note: [] };
-    window.tape.zero = performance.timeOrigin + performance.now() - c.currentTime * 1000;
+    // When the sound card's clock and the shared one stood at nothing, by the computer's own clock, so that two pages can be laid side by side. One reading can be 40 ms out, so it is read every frame.
+    window.tape = { l: [], r: [], at: 0, zero: 0, rate: c.sampleRate, frames: [], long: [], note: [], zeros: [], shared: [] };
     tap.port.onmessage = (e) => { const T = window.tape; if (!T.l.length) T.at = e.data.at; for (let i = 0; i < e.data.b.length; i += 2) { T.l.push(e.data.b[i]); T.r.push(e.data.b[i + 1]); } };
-    let was = performance.now(), tune = -1; const tick = (n) => { window.tape.frames.push(n - was); if (n - was > 20) window.tape.long.push([+c.currentTime.toFixed(2), Math.round(n - was)]); was = n; const v = d.net().voyage; if (v.tune !== tune) { tune = v.tune; window.tape.note.push([+c.currentTime.toFixed(2), tune]); } requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+    let was = performance.now(), tune = -1; const tick = (n) => { const T = window.tape, m = d.audio.music; T.zeros.push(performance.timeOrigin + performance.now() - c.currentTime * 1000); if (m.playing && !Number.isNaN(m.offset)) T.shared.push(T.zeros.at(-1) + m.offset * 1000); T.frames.push(n - was); if (n - was > 20) window.tape.long.push([+c.currentTime.toFixed(2), Math.round(n - was)]); was = n; const v = d.net().voyage; if (v.tune !== tune) { tune = v.tune; window.tape.note.push([+c.currentTime.toFixed(2), tune]); } requestAnimationFrame(tick); }; requestAnimationFrame(tick);
   }, mute);
   return p;
 }
 /** Take the tape off a page: sound at our own rate, and everything it noted. */
 export async function tapeOf(p) {
-  const T = await p.evaluate(() => { const T = window.tape, flat = (x) => { const n = x.length * 128, o = new Int16Array(n); x.forEach((v, i) => { for (let j = 0; j < 128; j++) o[i * 128 + j] = Math.max(-1, Math.min(1, v[j])) * 32767; }); let s = ''; const u = new Uint8Array(o.buffer); for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); }; return { l: flat(T.l), r: flat(T.r), at: T.at, zero: T.zero, rate: T.rate, frames: T.frames.slice(60), note: T.note, long: T.long, tally: window.__dm.audio.music.tally }; });
+  const T = await p.evaluate(() => { const T = window.tape, mean = (x) => x.reduce((q, v) => q + v, 0) / x.length, flat = (x) => { const n = x.length * 128, o = new Int16Array(n); x.forEach((v, i) => { for (let j = 0; j < 128; j++) o[i * 128 + j] = Math.max(-1, Math.min(1, v[j])) * 32767; }); let s = ''; const u = new Uint8Array(o.buffer); for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); }; return { l: flat(T.l), r: flat(T.r), at: T.at, zero: mean(T.zeros.slice(60)), shared: mean(T.shared.slice(-300)), rate: T.rate, frames: T.frames.slice(60), note: T.note, long: T.long, tally: window.__dm.audio.music.tally }; });
   const pcm = (s) => { const u = Buffer.from(s, 'base64'), i = new Int16Array(u.buffer.slice(u.byteOffset, u.byteOffset + u.length)); return Float32Array.from({ length: Math.floor(i.length * RATE / T.rate) }, (_, k) => { const x = k * T.rate / RATE, j = x | 0, f = x - j; return ((i[j] ?? 0) * (1 - f) + (i[j + 1] ?? 0) * f) / 32768; }); };
   return { ...T, l: pcm(T.l), r: pcm(T.r) };
 }
