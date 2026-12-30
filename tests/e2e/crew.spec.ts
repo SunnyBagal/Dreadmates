@@ -111,7 +111,7 @@ const unsettle = (p: Page, stall = 0) => p.evaluate((stall) => {
   };
 }, stall);
 
-for (const [ship, name, stall] of [[1, 'cutter', 0], [2, 'brig', 0], [1, 'cutter on a line and a page that stall', 250]] as const) test(`swim at the side of a moving ${name} and be back on deck, chest in arms, with 150 ms of delay and no snap`, async ({ browser }) => {
+for (const [ship, name, stall] of [[1, 'cutter', 0], [2, 'brig', 0], [3, 'galleon', 0], [1, 'cutter on a line and a page that stall', 250]] as const) test(`swim at the side of a moving ${name} and be back on deck, chest in arms, with 150 ms of delay and no snap`, async ({ browser }) => {
   const faults: string[] = [];
   const p = await open(browser, `seed=5&port=2569&ship=${ship}`, faults);
   await outToSea(p);
