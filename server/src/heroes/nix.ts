@@ -17,7 +17,7 @@ export class Nix implements HeroPart {
   private trail = new Map<number, Vec3>();
   /** Who is in the air over a deck, on the way down. */
   private leaping = new Set<number>();
-  private chain: { f?: Foe; beast?: { list: Targets; id: number }; job?: Chore; slot: number } | undefined;
+  private chain: { f?: Foe; beast?: { list: Targets; id: number; at: Vec3; left: number; felt: boolean }; job?: Chore; slot: number } | undefined;
   private rammed = 0;
   private w: Vec3 = { x: 0, y: 0, z: 0 };
   constructor(kit: Kit) {
@@ -115,7 +115,13 @@ export class Nix implements HeroPart {
   may(p: PlayerSchema): string | undefined { return this.quarry(p) || this.beast(p) ? undefined : 'Nothing within 90 metres to chain'; }
   ult(p: PlayerSchema): void {
     const { st, sim } = this.kit, seconds = st.calling.until - st.t, b = this.beast(p), f = b ? undefined : this.quarry(p);
-    if (b) { this.chain = { beast: b, slot: p.slot }; this.kit.put({ kind: WORK.CHAIN, slot: p.slot, frame: FRAME.WATER, x: b.at.x, y: 0, z: b.at.z, seconds }); return; }
+    if (b) {
+      // Taken hold of once. It is for the monster to say how much of that it feels, and then it tears loose.
+      const felt = b.list.feel?.(b.id, VERB.HOLD, 1, seconds, p.slot, b.at) ?? 0;
+      this.chain = { beast: { ...b, left: seconds * felt, felt: felt > 0 }, slot: p.slot };
+      this.kit.put({ kind: WORK.CHAIN, slot: p.slot, frame: FRAME.WATER, x: b.at.x, y: 0, z: b.at.z, seconds });
+      return;
+    }
     if (!f) return this.kit.end(p.slot);
     // The side she shows us goes under.
     const low = worldToShip(f.pose, sim.x, 0, sim.z, this.w).x < 0 ? -1 : 1;
@@ -126,11 +132,17 @@ export class Nix implements HeroPart {
     this.chain = { f, job, slot: p.slot };
   }
   private drag(c: NonNullable<Nix['chain']>, dt: number): void {
-    if (c.beast) { c.beast.list.feel?.(c.beast.id, VERB.HOLD, 1, 0.3, c.slot, this.w); return; }
+    if (c.beast) { if ((c.beast.left -= dt) <= 0) this.torn(c.beast, c.slot); return; }
     const f = c.f!;
     if (!f.boardable) return this.kit.end(c.slot);
     f.plights.lay(0, VERB.HOLD, 1, 0.3, f.pose);
     this.kit.battle.flooding(f, DEVIL.water * dt);
+  }
+  /** Loose again: it has hurt itself on the iron. One that would not be held at all costs Nix only half. */
+  private torn(b: { list: Targets; id: number; at: Vec3; felt: boolean }, slot: number): void {
+    this.kit.tell('able', { t: this.kit.st.t, hero: HERO.NIX, k: 'hacked', slot, x: b.at.x, z: b.at.z });
+    this.kit.end(slot, b.felt ? 0 : 0.5);
+    if (b.felt) { b.list.strike(b.id, DEVIL.tear, 0, 0, slot); this.kit.harm(slot, DEVIL.tear); }
   }
   over(): void {
     const c = this.chain, w = this.kit.work(WORK.CHAIN), all = c?.f?.crew?.fencers.chores, i = c?.job && all ? all.indexOf(c.job) : -1;

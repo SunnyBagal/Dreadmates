@@ -64,7 +64,7 @@ export interface Kit extends AbleWorld {
   /** A blast among our own: whoever is within `reach` of it is hurt, less the further off, and thrown at so many metres a second. */
   thump(at: Vec3, reach: number, harm: number, out: number): void;
   /** The ultimate that is running now is over before its time. */
-  end(slot: number): void;
+  end(slot: number, /** How much of it they keep, 0 to 1. */ kept?: number): void;
 }
 
 /** One hero on the server: a class in a file of its own, made once for a voyage with the kit. */

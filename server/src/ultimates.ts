@@ -67,13 +67,15 @@ export class Ultimates {
     }
     if (st.t >= c.until) this.end(c.slot);
   }
-  end(slot: number): void {
+  /** `kept` is how much of it is left them, 0 to 1: it came to nothing by no fault of theirs. */
+  end(slot: number, kept = 0): void {
     const c = this.o.st.calling;
     if (!c.hero || c.slot !== slot) return;
     const { hero } = c, on = this.on;
     this.on = false; c.hero = 0;
     if (!on) return;
     this.rest[slot] = CHARGE.rest;
+    if (kept) this.set(slot, 100 * kept);
     this.o.part(hero)?.over?.(slot);
     this.news('over', this.o.who(slot), hero, slot);
   }

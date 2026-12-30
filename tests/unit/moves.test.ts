@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { CHOIR, DEVIL, FRAME, HERO, HOOK, LINES, OAK, RAIDER, STATION, WORK, shipToWorld } from '@dreadmates/shared';
+import { CHOIR, DEVIL, FRAME, HERO, HOOK, LINES, OAK, RAIDER, STATION, VERB, WORK, shipToWorld } from '@dreadmates/shared';
 import { LEFT, Q, board, look, sea } from './play.ts';
 import { idle } from './room.ts';
+import { KIND } from '../../server/src/targets.ts';
 
 describe('Sticky Keg', () => {
   /** On to the middle of her deck. */
@@ -219,6 +220,19 @@ describe('Chain the Devil', () => {
     expect(w.st.calling.hero).toBe(0);
     expect(w.told('hacked').length).toBe(1);
     expect(Math.abs(w.f.list)).toBeLessThan(0.05);
+  });
+  test('a monster is held for as much of it as it feels, tears loose, and is hurt by it', () => {
+    for (const share of [0.125, 0]) {
+      const w = sea([HERO.NIX], 0), held: number[] = [], hurt: number[] = [];
+      w.r.room.targets.push({ kind: KIND.BEASTS, sweep: () => undefined, strike: (_: number, by: number) => { hurt.push(by); }, each: (fn: any) => fn(0, { x: 20, y: 0, z: 0 }, 1), feel: (_: number, verb: number, __: number, seconds: number) => { if (verb === VERB.HOLD) held.push(seconds); return share; } });
+      w.ult('a');
+      expect(held.length).toBe(1);
+      if (share) { expect(w.work(WORK.CHAIN)).toBeDefined(); expect(hurt).toEqual([]); }
+      w.r.run(held[0] * share + 0.2);
+      expect(w.work(WORK.CHAIN)).toBeUndefined();
+      expect(hurt).toEqual(share ? [DEVIL.tear] : []);
+      expect(w.st.ults[w.p.slot] >= 45).toBe(!share);
+    }
   });
   test('boots on a chained ship send men overboard, and a keg goes down the hatch', () => {
     const w = sea([HERO.NIX, HERO.ROOK, HERO.EMBER], 30); w.ult('a');
