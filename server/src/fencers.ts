@@ -23,6 +23,8 @@ interface Man {
   mark: PlayerSchema | undefined; side: number;
   /** Which of our strokes he has already made up his mind about. */
   saw: number;
+  /** Where he has been sent to work, and what he is seen at there. */
+  errand: { x: number; z: number; yaw: number } | undefined; work: number;
 }
 interface Outside { st: VoyageState; foe: Foe; hit: (p: PlayerSchema, b: Blow) => void; feet: (p: PlayerSchema, out: Vec3) => Vec3; random: () => number; send: (type: string, m: unknown) => void }
 
@@ -33,7 +35,7 @@ interface Outside { st: VoyageState; foe: Foe; hit: (p: PlayerSchema, b: Blow) =
 export class Fencers {
   readonly men: Man[] = POSTS.map(() => ({
     p: { frame: FRAME.SHIP, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, grounded: true, station: STATION.NONE, ctl: 0, ctl2: 0, held: 0, load: 0, yaw: 0, pitch: 0 },
-    body: new Body(), loose: false, armed: 0, act: 0, cut: 0, struck: false, reel: 0, rest: 0, guard: 0, firm: 0, mark: undefined, side: 1, saw: -1,
+    body: new Body(), loose: false, armed: 0, act: 0, cut: 0, struck: false, reel: 0, rest: 0, guard: 0, firm: 0, mark: undefined, side: 1, saw: -1, errand: undefined, work: 0,
   }));
   /** Somebody of ours is on her deck. */
   boarded = false;
@@ -54,7 +56,7 @@ export class Fencers {
     this.men.forEach((m, i) => {
       const post = POSTS[i];
       Object.assign(m.p, { x: post.x, y: post.y, z: post.z, vx: 0, vy: 0, vz: 0, grounded: true, yaw: 0 });
-      Object.assign(m, { loose: false, armed: 0, act: 0, reel: 0, rest: 0, guard: 0, firm: 0, mark: undefined, side: i % 2 ? 1 : -1, saw: -1 });
+      Object.assign(m, { loose: false, armed: 0, act: 0, reel: 0, rest: 0, guard: 0, firm: 0, mark: undefined, side: i % 2 ? 1 : -1, saw: -1, errand: undefined, work: 0 });
       this.show(m, i);
     });
   }
@@ -77,7 +79,7 @@ export class Fencers {
       if (!up(i)) { if (m.armed || m.act || m.guard) { m.armed = m.act = m.guard = 0; this.show(m, i); } return; }
       m.armed = this.boarded || near ? WARY : Math.max(0, m.armed - DT);
       m.rest = Math.max(0, m.rest - 1); m.firm = Math.max(0, m.firm - 1); m.reel = Math.max(0, m.reel - 1); m.guard = Math.max(0, m.guard - 1);
-      if (m.armed) m.loose = true;
+      if (m.armed || m.errand) m.loose = true;
       if (m.loose) this.live(m, i, side);
       this.show(m, i);
     });
@@ -105,6 +107,7 @@ export class Fencers {
     body.begin(p as PlayerSchema, 0);
     if (m.mark && m.armed) this.fight(m, m.mark);
     else if (m.armed) { m.act = 0; const q = this.nearest(); if (q) body.face(body.toward(q.x, q.z)); }
+    else if (m.errand) { const { x, z, yaw } = m.errand; if (m.work || body.walk(RAIDER, this.ways, x, RAIDER.deck, z, 0.4, 0.7, DT)) body.face(yaw); }
     else {
       const x = post.crosses ? post.x * side : post.x;
       if (body.walk(RAIDER, this.ways, x, post.y, post.z, 0.12, 0.5, DT)) { p.x = approach(p.x, x, 0.02); p.z = approach(p.z, post.z, 0.02); p.vx = p.vz = 0; body.face(0); if (p.x === x && p.z === post.z) m.loose = false; }
@@ -190,9 +193,17 @@ export class Fencers {
   /** Who is at his post, with his musket or his wheel. */
   posted(i: number): boolean { return !this.men[i].loose; }
 
+  /** Off to work, away from his post, until he is called back. */
+  send(i: number, x: number, z: number, yaw: number, work: number): void {
+    const m = this.men[i];
+    if (m.errand) { m.errand.x = x; m.errand.z = z; m.errand.yaw = yaw; } else m.errand = { x, z, yaw };
+    m.work = work;
+  }
+  recall(i: number): void { const m = this.men[i]; m.errand = undefined; m.work = 0; this.show(m, i); }
+
   private show(m: Man, i: number): void {
     const s = this.o.st.foes[this.o.foe.id].fencers[i], put = <K extends keyof ManSchema>(k: K, v: ManSchema[K]): void => { if (s[k] !== v) s[k] = v; };
-    put('loose', m.loose); put('armed', m.armed > 0);
+    put('loose', m.loose); put('armed', m.armed > 0); put('work', m.armed > 0 ? 0 : m.work);
     if (!m.loose) return;
     put('x', m.p.x); put('y', m.p.y); put('z', m.p.z); put('yaw', m.p.yaw); put('guard', m.guard > 0);
     if (m.act === 1) { put('cut', m.cut); s.blows = (s.blows + 1) & 255; }

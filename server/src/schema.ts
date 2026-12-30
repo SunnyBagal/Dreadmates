@@ -77,7 +77,7 @@ export const ManSchema = schema({
   x: t.quantized({ min: -6, max: 6, bits: 16 }), y: t.quantized({ min: -4, max: 20, bits: 16 }), z: t.quantized({ min: -16, max: 16, bits: 16 }),
   yaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }),
   /** Whether his cutlass is out, how many strokes he has begun and which the last one was, and whether his guard is up. */
-  armed: t.boolean(), blows: t.uint8(), cut: t.uint8(), guard: t.boolean(),
+  armed: t.boolean(), blows: t.uint8(), cut: t.uint8(), guard: t.boolean(), /** 1 hammering at her side, 2 at the pump. */ work: t.uint8(),
 }, 'Man');
 export type ManSchema = SchemaType<typeof ManSchema>;
 /** One raider. Where she is and how she fares is only sent to those who could see her. */
@@ -85,6 +85,8 @@ export const FoeSchema = schema({
   /** 0 not there, 1 sailing, 2 going down, 3 she has struck her colours to us. */
   is: t.uint8(),
   ship: t.ref(ShipSchema).view(SEEN.FOE),
+  /** How sound her timbers are, as ours. */
+  hull: t.float32().view(SEEN.FOE),
   /** Her crew on deck. See `MEN` in the shared rules. */
   men: t.uint8(),
   fencers: t.array(ManSchema).view(SEEN.FOE),

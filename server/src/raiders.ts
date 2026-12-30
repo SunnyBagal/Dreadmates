@@ -4,6 +4,7 @@ import {
 } from '@dreadmates/shared';
 import { Past, type ShotNews } from './arsenal.ts';
 import type { Blow } from './blows.ts';
+import { Menders } from './menders.ts';
 import type { Foe } from './foe.ts';
 import { Fencers } from './fencers.ts';
 import type { PlayerSchema, VoyageState } from './schema.ts';
@@ -18,6 +19,8 @@ export class Raiders implements Targets {
   private hp = POSTS.map(() => 0);
   /** Where each of them is, and what he does once there is steel to be used. */
   readonly fencers: Fencers;
+  private menders: Menders;
+  private up = (i: number): boolean => this.hp[i] > 0;
   private wait = POSTS.map(() => 9);
   private past = new Past<Moment>(() => ({ on: false, pose: { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 }, at: POSTS.map(vec) }));
   private sea?: Sea;
@@ -34,15 +37,18 @@ export class Raiders implements Targets {
     this.st = st; this.foe = foe; this.foes = foes; this.send = send; this.hurt = hurt; this.random = random;
     this.wood = [{ def, pose: { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 } }];
     this.fencers = new Fencers({ st, foe, send, random, hit: cut, feet: (p, out) => this.feet(p, this.wood[0].pose, out) });
+    this.menders = new Menders(foe, this.fencers);
   }
   /** A new raider, with a full crew. */
   muster(): void {
     this.hp.fill(RAIDERS.health);
     this.wait = POSTS.map((_, i) => 3 + i * 1.7 + this.random() * 2);
     this.past.clear();
-    this.fencers.muster();
+    this.fencers.muster(); this.menders.reset();
     this.foe.men = MEN.all;
   }
+  /** Gunners at their places, 0 to 2: her guns are only as quick as the hands that serve them. */
+  get hands(): number { let n = 0; for (let i = 1; i < POSTS.length; i++) if (this.hp[i] > 0 && this.fencers.posted(i)) n++; return n; }
   private bit(b: number, on: boolean): void { const { foe } = this, m = on ? foe.men | b : foe.men & ~b; if (m !== foe.men) foe.men = m; }
 
   /** Once a step. `there` is false when she is not about, and `quiet` holds their fire. */
@@ -54,7 +60,8 @@ export class Raiders implements Targets {
       // Only change sides when we are clearly round there, so they do not dither while she crosses our bow.
       if (Math.abs(this.a.x) > 4) this.bit(MEN.port, this.a.x > 0);
       const side = this.foe.men & MEN.port ? 1 : -1;
-      this.fencers.step((i) => this.hp[i] > 0, side);
+      this.menders.step(this.up, side);
+      this.fencers.step(this.up, side);
       POSTS.forEach((post, i) => {
         if (!post.crosses || this.hp[i] <= 0) return;
         const to = post.x * side, p = this.fencers.men[i].p, here = this.fencers.posted(i);

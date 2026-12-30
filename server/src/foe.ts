@@ -1,4 +1,5 @@
 import { FOES, foeFrame, type Pose, type ShipState } from '@dreadmates/shared';
+import { Hurts } from './hurts.ts';
 import type { Raiders } from './raiders.ts';
 import { FoeSchema, ManSchema, ShipSchema, type VoyageState } from './schema.ts';
 
@@ -15,7 +16,8 @@ export class Foe implements Sim {
   readonly pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
   /** Her men. The room gives her them; in a fight between bare ships there are none. */
   crew: Raiders | undefined;
-  holes = 0;
+  /** Her side, and what is wrong with it. */
+  readonly hurts = new Hurts();
   guns = [0, 0, 0, 0];
   /** Which side of us she lies, how many shots she has fired, seconds since she struck, and seconds since she gave us up. */
   side = 1; volleys = 0; held = 0; away = 0;
@@ -34,7 +36,7 @@ export class Foe implements Sim {
   /** A new ship, out of the yard. */
   fit(at: Partial<Sim>): void {
     Object.assign(this, freshShip(), at);
-    this.holes = this.volleys = this.held = this.away = 0; this.boarded = false;
+    this.hurts.renew(); this.volleys = this.held = this.away = 0; this.boarded = false;
     this.guns = [3, 5, 4, 6];
   }
 }
@@ -43,7 +45,7 @@ export class Foe implements Sim {
 export function berthFoes(st: VoyageState): void {
   while (st.foes.length < FOES) {
     const f = new FoeSchema();
-    f.is = f.men = 0; f.ship = new ShipSchema();
+    f.is = f.men = 0; f.hull = 1; f.ship = new ShipSchema();
     copyShip(f.ship, freshShip());
     st.foes.push(f);
   }
@@ -56,5 +58,5 @@ export function copyShip(a: ShipSchema, b: Sim): void {
 /** Places in the state for her men. */
 export function manFoe(f: FoeSchema, posts: number): void {
   f.fencers.clear();
-  for (let i = 0; i < posts; i++) { const m = new ManSchema(); Object.assign(m, { loose: false, x: 0, y: 0, z: 0, yaw: 0, armed: false, blows: 0, cut: 0, guard: false }); f.fencers.push(m); }
+  for (let i = 0; i < posts; i++) { const m = new ManSchema(); Object.assign(m, { loose: false, x: 0, y: 0, z: 0, yaw: 0, armed: false, blows: 0, cut: 0, guard: false, work: 0 }); f.fencers.push(m); }
 }

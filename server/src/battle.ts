@@ -1,5 +1,5 @@
 import {
-  GUN, HAVEN, MEN, ISLANDS, RAIDER, ROCKS, SKIP, WORLD_RADIUS, ballAt, clamp, inRock, launch, reloadOf, shipPose, shipsApart, stepFlood, stepShip, sweepShip,
+  GUN, HAVEN, MEN, ISLANDS, RAIDER, ROCKS, SKIP, WORLD_RADIUS, ballAt, clamp, inRock, launch, reloadOf, shipPose, shipsApart, stepFlood, stepShip, sweepShip, worldToShip,
   FOES, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import { FOE, Foe, berthFoes, freshShip, type Sim } from './foe.ts';
@@ -12,7 +12,7 @@ import { Timbers } from './timbers.ts';
 export { FOE, Foe, freshShip, type Sim };
 
 /** How the enemy fights: seconds between shots from one gun, how unsteady her gunners are sideways and up and down, in radians, once they have the range (the first shots go wide), and how far off she likes to lie. */
-const RAID = { reload: 9, side: 0.15, up: 0.06, range: 38, reach: 85, traverse: 0.5, damage: 0.026, leak: 0.0022, wait: 75, again: 75, /** chests sold before they come in pairs, and how often they then do */ pair: 3, two: 0.45, lost: 230, /** and seconds she may take over it */ linger: 90 };
+const RAID = { reload: 9, hands: [0.3, 0.6, 1], side: 0.15, up: 0.06, range: 38, reach: 85, traverse: 0.5, damage: 0.024, leak: 0.0018, wait: 75, again: 75, /** chests sold before they come in pairs, and how often they then do */ pair: 3, two: 0.45, lost: 230, /** and seconds she may take over it */ linger: 90 };
 
 /** A click this many seconds before a gun is loaded still counts, and the wait is added to the next. The crew's own clocks run a little apart from ours. */
 const EARLY = 0.12;
@@ -97,7 +97,7 @@ export class Battle {
   }
 
   /** Gunpowder has gone up against a raider's side. */
-  batter(f: Foe): void { if (f.flood >= 1) return; f.holes += 4; f.flood = Math.min(1, f.flood + 0.4); }
+  batter(f: Foe): void { if (f.flood >= 1) return; for (let i = 0; i < 4; i++) f.hurts.strike(f.side * RAIDER.beam, (i - 1.5) * 1.6, 1); f.flood = Math.min(1, f.flood + 0.4); }
 
   /** Open a hole in our own ship. */
   breach(x: number, z: number, size?: number): void { this.timbers.breach(x, z, size); }
@@ -128,7 +128,7 @@ export class Battle {
     const { st } = this;
     this.command(f, ours, pose, dt);
     this.withdraw(f, ours, dt);
-    f.flood = f.flood < 1 ? Math.min(1, f.flood + f.holes * RAID.leak * dt) : stepFlood(f.flood, 1, dt);
+    f.flood = f.flood < 1 ? Math.min(1, f.flood + f.hurts.leaking * RAID.leak * dt) : stepFlood(f.flood, 1, dt);
     stepShip(RAIDER, f, st.t, st.storm, dt);
     if (f.flood < 1 && ours.flood < 1) shipsApart(this.def, ours, RAIDER, f);
     shipPose(RAIDER, f, f.turn, sea, f.pose);
@@ -199,8 +199,10 @@ export class Battle {
     }
     steer(f, safeHeading(RAIDER, f, want, HAVEN), dt);
 
+    // Her guns are served by the men at the rail. One short, or two, and they are slow.
+    const hands = f.crew ? RAID.hands[f.crew.hands] : 1;
     for (let g = 0; g < f.guns.length; g++) {
-      f.guns[g] -= dt;
+      f.guns[g] -= dt * hands;
       if (f.guns[g] <= 0 && far < RAID.reach && ours.flood < 1 && !this.holdFire && !this.spared && this.lay(f, g, ours, pose)) f.guns[g] = RAID.reload * (0.8 + this.random() * 0.5);
     }
   }
@@ -253,7 +255,7 @@ export class Battle {
       // A ball that came skipping strikes at the waterline, where it hurts.
       const n = s.hopped ? 2 : 1;
       const f = this.foes[ship - 1];
-      if (f && f.flood < 1) { f.holes += n; f.flood = Math.min(1, f.flood + RAID.damage * n); }
+      if (f && f.flood < 1) { worldToShip(f.pose, at.x, at.y, at.z, this.o); f.flood = Math.min(1, f.flood + RAID.damage * n + f.hurts.strike(this.o.x, this.o.z, n)); }
     }
   }
 }
