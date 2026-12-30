@@ -87,7 +87,7 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
 export interface Pair { id: string; heroes: readonly [number, number]; word: string; line: string }
 export const PAIRS: readonly Pair[] = [
   { id: 'room', heroes: [HERO.ROOK, HERO.EMBER], word: 'Room service!', line: "Ember's keg sticks to Rook, who drops it where he lands." },
-  { id: 'sinker', heroes: [HERO.ROOK, HERO.NIX], word: 'Hook, line and sinker!', line: 'Boots first on to a chained ship sends men overboard.' },
+  { id: 'sinker', heroes: [HERO.ROOK, HERO.NIX], word: 'Hook, line and sinker!', line: 'Nobody on a chained ship can cut the rope, and boots first sends men overboard.' },
   { id: 'gangway', heroes: [HERO.ROOK, HERO.TULLY], word: 'Mind the gangway!', line: 'The bulwark falls across to a ship tied alongside, and flattens her crew.' },
   { id: 'hatch', heroes: [HERO.EMBER, HERO.NIX], word: 'Down the hatch!', line: 'A keg on a chained ship is dragged under and blows below the waterline.' },
   { id: 'oak', heroes: [HERO.EMBER, HERO.TULLY], word: 'Oak and iron!', line: 'From behind the bulwark the choir sings twice as fast.' },
