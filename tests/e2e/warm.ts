@@ -1,4 +1,5 @@
 import { chromium, type FullConfig } from '@playwright/test';
+import { CLIENT, SERVER } from './ports.ts';
 
 declare const window: any;
 /**
@@ -10,7 +11,7 @@ export default async function warm(config: FullConfig): Promise<void> {
   const { launchOptions, channel } = config.projects[0].use, browser = await chromium.launch({ ...launchOptions, channel }), took: number[] = [];
   for (const ship of [1, 2]) {
     const p = await browser.newPage(), began = Date.now();
-    await p.goto(`http://localhost:4173/?test=1&dpr=0.5&seed=5&port=2568&ship=${ship}`);
+    await p.goto(`http://localhost:${CLIENT}/?test=1&dpr=0.5&seed=5&port=${SERVER}&ship=${ship}`);
     await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 60_000 });
     took.push(Date.now() - began);
     await p.close();

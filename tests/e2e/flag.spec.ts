@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { SERVER } from './ports.ts';
 import { DEFAULT_FLAG, RAIDER_FLAGS, readFlag } from '@dreadmates/shared';
 import { open, send } from './helpers.ts';
 
@@ -44,7 +45,7 @@ test('the captain makes a flag, everyone sees it, and it is still theirs after a
   await a.reload();
   await a.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 });
   expect(await flying(a)).toBe(text);
-  await a.goto(`${new URL(a.url()).origin}/?test=1&dpr=0.5&seed=5&port=2568`);
+  await a.goto(`${new URL(a.url()).origin}/?test=1&dpr=0.5&seed=5&port=${SERVER}`);
   await a.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 });
   expect(await flying(a)).toBe(text);
   // The browser itself notes that the old room turned us away. Nothing else may be wrong.
