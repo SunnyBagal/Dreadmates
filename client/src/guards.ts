@@ -13,15 +13,6 @@ interface Lair { guards: ArrayLike<Synced>; lair: boolean; t: number }
 const FIELDS = 10, SIZE = 1 + GUARD_POSTS.length * FIELDS, RING = 24;
 
 const shake = (fight: Fight, by: number): void => { fight.shake = Math.max(fight.shake, by); };
-/** Something the weight of an anchor going by. */
-const whoosh = (audio: Audio, far: number, loud: number): void => audio.play(far, 16, (v, a) => { a.hiss(0.55 * v * loud, 260, 1300, 0.16, 0, 'bandpass'); a.hiss(0.45 * v * loud, 1300, 240, 0.2, 0.15, 'bandpass'); });
-/** All the breath in him, through a cracked bell. */
-const bellow = (audio: Audio, far: number, loud: number, high: number): void => audio.play(far, 34, (v, a) => { for (const [f, g, at] of [[74, 0.34, 0], [111, 0.22, 0.03], [157, 0.13, 0.06]]) { a.tone(g * v * loud, f * high * 0.8, f * high * 1.35, 0.3, at, 'sawtooth'); a.tone(g * v * loud, f * high * 1.35, f * high * 0.7, 0.75, at + 0.28, 'sawtooth'); } a.hiss(0.35 * v * loud, 500 * high, 1500 * high, 0.9, 0, 'bandpass'); a.tone(0.16 * v * loud, 392 * high, 380 * high, 1.1, 0.1); }, true);
-/** The wind of the whirl. */
-const gale = (audio: Audio, far: number): void => audio.play(far, 30, (v, a) => { a.hiss(0.5 * v, 240, 900, 0.7, 0, 'bandpass'); a.hiss(0.45 * v, 900, 260, 0.8, 0.6, 'bandpass'); });
-/** Fire running out along the ground. */
-const blaze = (audio: Audio, far: number): void => audio.play(far, 26, (v, a) => { a.hiss(0.7 * v, 300, 2200, 0.35, 0, 'bandpass'); a.hiss(0.5 * v, 1800, 500, 1.1, 0.3, 'bandpass'); a.tone(0.4 * v, 90, 40, 0.5); });
-
 /** The guardians as we see and hear them: played back on the same clock as the crew and the ship. */
 export class GuardsView {
   readonly group = new THREE.Group();
@@ -119,31 +110,31 @@ export class GuardsView {
   private heard(i: number, act: number, x: number, z: number, eye: THREE.Vector3, audio: Audio): void {
     const far = Math.hypot(x - eye.x, z - eye.z), big = GUARD_POSTS[i].kind === GUARD.BELLWARDEN;
     switch (act) {
-      case ACT.STIRRING: big ? audio.toll(far, 0.35) : audio.chitter(far, 0.4); break;
-      case ACT.WAKING: if (big) { audio.toll(far, 1); audio.groan(far, 1); } else audio.chitter(far, 1); break;
-      case ACT.SMASH: case ACT.FEINT: audio.groan(far, 0.8); break;
-      case ACT.REAP: case ACT.THROW: audio.chain(far); break;
-      case ACT.PULL: audio.chain(far); audio.clack(far); break;
-      case ACT.RUSH: bellow(audio, far, 0.7, 1.25); break;
-      case ACT.LEAP: audio.groan(far, 1); break;
-      case ACT.RAMPAGE: bellow(audio, far, 1.1, 1); break;
-      case ACT.WHIRL: bellow(audio, far, 0.9, 0.8); gale(audio, far); break;
-      case ACT.RING: audio.toll(far, 0.7); audio.groan(far, 0.8); break;
-      case ACT.FLING: bellow(audio, far, 0.9, 1.4); audio.chain(far); break;
-      case ACT.TURN: bellow(audio, far, 1.4, 0.75); audio.toll(far, 1); break;
-      case ACT.REELING: audio.toll(far, 0.8); audio.crash(far); break;
-      case ACT.POUNCE: case ACT.BALK: audio.chitter(far, 1.1); break;
-      case ACT.SNAP: audio.chitter(far, 0.55); break;
-      case ACT.RAKE: audio.chitter(far, 0.8); audio.clack(far); break;
-      case ACT.COVER: big ? audio.groan(far, 0.4) : audio.clack(far); break;
-      case ACT.DEAD: audio.crash(far); if (big) { audio.toll(far, 1); audio.groan(far, 1.2); } break;
+      case ACT.STIRRING: big ? audio.wrath('growl', far, 0.45, 0.85) : audio.wrath('rattle', far, 0.45, 0.85); break;
+      case ACT.WAKING: if (big) { audio.wrath('toll', far); audio.wrath('growl', far, 1.1, 0.8); } else audio.wrath('rattle', far); break;
+      case ACT.SMASH: case ACT.FEINT: audio.wrath('growl', far); break;
+      case ACT.REAP: case ACT.THROW: audio.wrath('chain', far); audio.wrath('growl', far, 0.5, 1.15); break;
+      case ACT.PULL: audio.wrath('chain', far, 1.2, 0.85); break;
+      case ACT.RUSH: audio.wrath('roar', far, 0.8, 1.15); break;
+      case ACT.LEAP: audio.wrath('growl', far, 1.15, 0.9); break;
+      case ACT.RAMPAGE: audio.wrath('roar', far); break;
+      case ACT.WHIRL: audio.wrath('roar', far, 0.85, 0.88); audio.wrath('gale', far, 0.8); break;
+      case ACT.RING: audio.wrath('toll', far); audio.wrath('growl', far, 0.9, 0.85); break;
+      case ACT.TURN: audio.wrath('roar', far, 1.1, 0.78); audio.wrath('toll', far, 0.8); break;
+      case ACT.FLING: audio.wrath('roar', far, 0.95, 1.08); audio.wrath('chain', far); break;
+      case ACT.REELING: audio.wrath('toll', far, 0.9); audio.wrath('crack', far, 0.7); break;
+      case ACT.POUNCE: case ACT.BALK: audio.wrath('rattle', far, 1.2); break;
+      case ACT.SNAP: audio.wrath('rattle', far, 0.8, 1.15); break;
+      case ACT.RAKE: audio.wrath('rattle', far, 1, 0.92); break;
+      case ACT.COVER: big ? audio.wrath('growl', far, 0.45) : audio.wrath('bone', far, 0.7); break;
+      case ACT.DEAD: if (big) { audio.wrath('crack', far); audio.wrath('toll', far); audio.wrath('roar', far, 1.1, 0.66); } else { audio.wrath('bone', far, 1.1, 0.8); audio.wrath('rattle', far, 0.9, 0.7); } break;
     }
   }
 
   private effects(i: number, v: GuardView, x: number, y: number, z: number, yaw: number, eye: THREE.Vector3, fight: Fight, audio: Audio, dt: number): void {
     const { act } = v, w = this.began[i], b = blowOf(act, v.part), t = b ? v.age - v.hold! - b.wind : -1, far = Math.hypot(x - eye.x, z - eye.z), big = GUARD_POSTS[i].kind === GUARD.BELLWARDEN, sin = Math.sin(yaw), cos = Math.cos(yaw), r = Math.random;
     // The ground shakes under the big one's feet.
-    if (big && w.speed > 1) { w.step += w.speed * dt; if (w.step > 2.02) { w.step = 0; audio.stomp(far, 0.5); this.dust(fight, x, z, 2, 0.5, 0.3); shake(fight, 0.22 * clamp(1 - far / 12, 0, 1)); } }
+    if (big && w.speed > 1) { w.step += w.speed * dt; if (w.step > 2.02) { w.step = 0; audio.wrath('step', far, 0.8); this.dust(fight, x, z, 2, 0.5, 0.3); shake(fight, 0.22 * clamp(1 - far / 12, 0, 1)); } }
     if (act === ACT.DEAD && v.age < 1 && !w.struck) { w.struck = true; this.dust(fight, x, z, big ? 14 : 7, big ? 1.8 : 1.1, 0.5); this.at.x = x; this.at.y = y + 1; this.at.z = z; fight.fx.splinters(this.at, 0, 0, big ? 26 : 8); }
     if (!b || t < 0 || t > b.strike + 0.4) return;
 
@@ -158,31 +149,31 @@ export class GuardsView {
     if (b.beat && t < b.strike) {
       const n = Math.floor(t / b.beat);
       if (n >= w.swings && swingAt(b, t) > b.beat - SWEEP.swing - 0.12) {
-        w.swings = n + 1; whoosh(audio, far, 1.1); if (act === ACT.WHIRL && n % 2) gale(audio, far);
-        if (act === ACT.RAMPAGE) { audio.stomp(far, 0.8); this.dust(fight, x + sin * 2.6, z + cos * 2.6, 4, 1.2, 0.4); shake(fight, 0.4 * clamp(1 - far / 12, 0, 1)); }
+        w.swings = n + 1; audio.wrath('swing', far, 1.1); if (act === ACT.WHIRL && n % 2) audio.wrath('gale', far);
+        if (act === ACT.RAMPAGE) { audio.wrath('smash', far, 0.6, 1.1); this.dust(fight, x + sin * 2.6, z + cos * 2.6, 4, 1.2, 0.4); shake(fight, 0.4 * clamp(1 - far / 12, 0, 1)); }
       }
       return;
     }
-    if (!b.beat && !w.swings) { w.swings = 1; if (act === ACT.LEAP) { audio.stomp(far, 1); this.dust(fight, x, z, 8, 1.2, 0.45); } else if (act !== ACT.TURN && act !== ACT.RING) whoosh(audio, far, big ? 1 : 0.45); }
+    if (!b.beat && !w.swings) { w.swings = 1; if (act === ACT.LEAP) { audio.wrath('step', far, 1.5); this.dust(fight, x, z, 8, 1.2, 0.45); } else if (act !== ACT.TURN && act !== ACT.RING) audio.wrath('swing', far, big ? 1 : 0.5, big ? 1 : 1.5); }
     if (w.struck || t < (act === ACT.POUNCE || act === ACT.THROW || act === ACT.PULL ? b.strike * 0.92 : act === ACT.LEAP ? b.strike : act === ACT.RUSH || act === ACT.RING || act === ACT.TURN || act === ACT.FLING ? 0 : b.strike * 0.5)) return;
     w.struck = true;
     if (act === ACT.SMASH || act === ACT.THROW || act === ACT.PULL) {
       const out = act === ACT.SMASH ? SWEEP.smashOut : act === ACT.THROW ? SWEEP.throwFar - 0.6 : SWEEP.pull - 0.6, px = x + sin * out, pz = z + cos * out, near = Math.hypot(px - eye.x, pz - eye.z);
       this.dust(fight, px, pz, act === ACT.SMASH ? 12 : 7, act === ACT.SMASH ? 1.7 : 0.9, 0.5);
-      audio.stomp(near, 1.3);
+      audio.wrath('smash', near, act === ACT.SMASH ? 1.1 : 0.85);
       shake(fight, clamp(1.1 - near / 14, 0, 0.9));
     } else if (act === ACT.LEAP) {
       this.dust(fight, x, z, 16, 2.6, 0.6); this.at.x = x; this.at.y = y + 0.3; this.at.z = z; fight.fx.splinters(this.at, 0, 0, 10, false);
-      audio.stomp(far, 1.8); audio.crash(far); shake(fight, clamp(1.3 - far / 16, 0, 1));
-    } else if (act === ACT.RING) { audio.stomp(far, 1.4); blaze(audio, far); this.dust(fight, x + sin * 1.2, z + cos * 1.2, 8, 1.4, 0.5); shake(fight, clamp(0.8 - far / 20, 0, 0.7)); }
+      audio.wrath('crater', far, 1.05); shake(fight, clamp(1.3 - far / 16, 0, 1));
+    } else if (act === ACT.RING) { audio.wrath('crater', far, 0.8); audio.wrath('fire', far); this.dust(fight, x + sin * 1.2, z + cos * 1.2, 8, 1.4, 0.5); shake(fight, clamp(0.8 - far / 20, 0, 0.7)); }
     else if (act === ACT.TURN) {
       // The bell cracks, and what is in it gets out.
-      audio.crash(far); blaze(audio, far); this.dust(fight, x, z, 14, 3, 0.6); shake(fight, clamp(1.1 - far / 18, 0, 0.9));
+      audio.wrath('crack', far); audio.wrath('fire', far, 0.8); this.dust(fight, x, z, 14, 3, 0.6); shake(fight, clamp(1.1 - far / 18, 0, 0.9));
       for (let k = 0; k < 26; k++) { const q = r() * 6.28, o = 2 + r() * 5; fight.fx.sparkAt(x + Math.sin(yaw) * 0.5, y + 3, z + Math.cos(yaw) * 0.5, Math.sin(q) * o, 2 + r() * 5, Math.cos(q) * o, 0.09, 0.8 + r() * 0.6); }
-    } else if (act === ACT.FLING) { audio.stomp(far, 1.5); gale(audio, far); this.dust(fight, x, z, 16, 3.4, 0.6); shake(fight, clamp(1.1 - far / 16, 0, 0.9)); }
+    } else if (act === ACT.FLING) { audio.wrath('crater', far, 1, 1.05); audio.wrath('gale', far, 0.9); this.dust(fight, x, z, 16, 3.4, 0.6); shake(fight, clamp(1.1 - far / 16, 0, 0.9)); }
     else if (act === ACT.REAP) { this.dust(fight, x + sin * 3, z + cos * 3, 5, 1.6, 0.35); shake(fight, 0.3 * clamp(1 - far / 12, 0, 1)); }
-    else if (act === ACT.POUNCE) { this.dust(fight, x, z, 6, 0.9, 0.35); audio.stomp(far, 0.6); }
-    else if (act === ACT.SNAP || act === ACT.RAKE) audio.clack(far);
+    else if (act === ACT.POUNCE) { this.dust(fight, x, z, 6, 0.9, 0.35); audio.wrath('step', far, 1.3, 1.1); audio.wrath('bone', far, 0.7); }
+    else if (act === ACT.SNAP || act === ACT.RAKE) audio.wrath('bone', far);
   }
   private trail = 0;
   private dust(fight: Fight, px: number, pz: number, n: number, wide: number, size: number): void {

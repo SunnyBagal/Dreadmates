@@ -94,7 +94,7 @@ trader.group.rotation.y = TRADER_AT.yaw;
 scene.add(trader.group);
 const guards = new GuardsView(env), masterBar = new MasterBar();
 scene.add(guards.group);
-guards.onStruck = (heavy) => { fight.shake = Math.max(fight.shake, heavy ? 1 : 0.65); audio.smack(0); if (heavy) audio.stomp(0, 0.7); masterBar.sting(); };
+guards.onStruck = (heavy) => { fight.shake = Math.max(fight.shake, heavy ? 1 : 0.65); audio.wrath('hurt', 0, heavy ? 1 : 0.7); masterBar.sting(); };
 /** Everybody's name, Bo's too. */
 const names = new Names(BODIES);
 scene.add(names.mesh);
@@ -119,7 +119,7 @@ function launch(d: ShipDef, slot: number): void {
   fight.onAble = (type, m) => abilities.told(type, m);
   weapons = new Weapons(camera, slot, d, pose, crew, fight, spray, wake, audio);
   scene.add(weapons.view.streaks, weapons.view.trails.mesh);
-  weapons.steel.guards = guards; abilities.guards = guards; weapons.steel.sharks = sharks; audio.forge();
+  weapons.steel.guards = guards; abilities.guards = guards; weapons.steel.sharks = sharks; audio.forge(); audio.brew();
   glass = new Spyglass(memory, sharks.meshes, audio);
 }
 
