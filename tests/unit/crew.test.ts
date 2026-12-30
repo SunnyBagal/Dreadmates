@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'vitest';
-import { BRIG, FRAME, HERO, LOAD, NAME_LONG, cleanName } from '@dreadmates/shared';
+import { BRIG, FRAME, HERO, LOAD, MAX_CREW, NAME_LONG, cleanName } from '@dreadmates/shared';
 import { mateKey } from '../../server/src/crew.ts';
 import { TestRoom, idle } from './room.ts';
 
 const { ROOK, EMBER, NIX, TULLY } = HERO;
-const aboard = (r: TestRoom) => [...r.room.state.players.values()].map((p: any) => [p.hero, p.bot]).sort((a, b) => a[0] - b[0]);
-const slots = (r: TestRoom) => [...r.room.state.players.values()].map((p: any) => p.slot).sort();
+/** Everybody but Bo, who comes with the ship. */
+const crew = (r: TestRoom): any[] => [...r.room.state.players.values()].filter((p: any) => p.slot < MAX_CREW);
+const aboard = (r: TestRoom) => crew(r).map((p: any) => [p.hero, p.bot]).sort((a, b) => a[0] - b[0]);
+const slots = (r: TestRoom) => crew(r).map((p: any) => p.slot).sort();
 
 describe('heroes', () => {
   test('one of each: you get whom you ask for, or somebody still free', () => {
@@ -66,7 +68,7 @@ describe('mates', () => {
     const r = new TestRoom();
     r.join('a', { team: [NIX] });
     const nix = r.player(mateKey(NIX)), z = nix.z;
-    r.room.mind = () => idle({ mz: 1 });
+    r.room.brains.hands = () => [idle({ mz: 1 })];
     r.run(0.5);
     expect(nix.z).toBeGreaterThan(z + 1);
   });
@@ -139,6 +141,6 @@ describe('dropping off', () => {
     expect(r.room.state.t).toBeCloseTo(t + 1, 5);
     expect(r.room.state.captain).toBe(1);
     r.leave('a');
-    expect(r.room.state.players.size).toBe(0);
+    expect(crew(r)).toEqual([]);
   });
 });

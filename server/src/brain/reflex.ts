@@ -1,0 +1,79 @@
+import { ACT, BLOWS, BTN, FRAME, KEG, LOOT, STATION, SWEEP, onDeck, wrapAngle } from '@dreadmates/shared';
+import type { Brains } from './brains.ts';
+import { flat, vec, type Mind } from './mind.ts';
+
+/** How quick a mate is, how often he sees a blow coming, and how often when it is behind him. He is good, not perfect. */
+const WITS = { react: 0.3, sees: 0.88, blind: 0.45 } as const;
+const o = vec(), me = vec();
+
+/** What nobody stops to think about: powder about to go up, a blow on its way, and somebody who wants to come past. True if it took over his feet this step. */
+export function reflex(b: Brains, m: Mind, dt: number): boolean {
+  return keg(b, m) || blow(b, m) || aside(b, m, dt);
+}
+
+function keg(b: Brains, m: Mind): boolean {
+  const { p, body } = m, { st, def } = b.world;
+  for (const a of st.loot) {
+    if (a.kind !== LOOT.POWDER || a.deep || !(a.work > 0)) continue;
+    // In his own arms: get rid of it, and then run.
+    if (a.by === p.slot + 1) { body.press(BTN.USE); b.say(m, 'keg', 6); return true; }
+    const who = a.by ? b.person(a.by - 1) : undefined, at = b.at(who ?? a, o), x = at.x, z = at.z, mine = b.at(p, me);
+    if (Math.hypot(mine.x - x, mine.z - z) > KEG.reach + 1.5) continue;
+    b.say(m, 'keg', 6);
+    if (p.frame === FRAME.SHIP) {
+      // To the other end of the deck he is on.
+      b.toShip(x, 0, z, o);
+      const aft = p.z < o.z, to = p.y < def.deck - 0.5 ? (aft ? def.cabin.z + 1 : def.hold.open.z1 - 0.3) : aft ? def.stern + 2.5 : def.bow - 3;
+      body.walk(def, b.ways, p.x * 0.6, p.y, to, 0.4, 1);
+    } else body.drift(p.x - x || 0.1, p.z - z, 1);
+    return true;
+  }
+  return false;
+}
+
+function blow(b: Brains, m: Mind): boolean {
+  const { p, body } = m, { st } = b.world;
+  if (p.frame !== FRAME.LAND) return false;
+  let gx = 0, gz = 0, any = false;
+  for (let i = 0; i < st.guards.length; i++) {
+    const g = st.guards[i], w = BLOWS[g.act];
+    if (!w) continue;
+    const hx = p.x - g.x, hz = p.z - g.z, off = Math.hypot(hx, hz) || 0.01, since = b.now - b.began[i];
+    if (off > w.to + 3 || since > w.wind + w.strike) continue;
+    let e = m.wits[i];
+    if (!e || e.id !== b.began[i]) {
+      const facing = Math.abs(wrapAngle(Math.atan2(-hx, -hz) - p.yaw)) < 0.9;
+      m.wits[i] = e = { id: b.began[i], at: b.began[i] + WITS.react * (0.8 + b.random() * 0.7), sees: b.random() < (facing ? WITS.sees : WITS.blind) };
+    }
+    if (!e.sees || b.now < e.at) continue;
+    const sin = Math.sin(g.yaw), cos = Math.cos(g.yaw), out = hx * sin + hz * cos, across = hx * cos - hz * sin;
+    const danger = g.act === ACT.SNAP ? off < SWEEP.snap + 0.6 : g.act === ACT.SMASH ? Math.hypot(out - SWEEP.smashOut, across) < SWEEP.smashWide + 0.6 : out > -1 && Math.abs(across) < 2.1;
+    if (!danger) continue;
+    any = true;
+    if (g.act === ACT.SNAP) { gx += hx / off; gz += hz / off; continue; }
+    const way = across < 0 ? -1 : 1, back = g.act === ACT.SMASH ? 0.6 : 0;
+    gx += cos * way + hx / off * back; gz += -sin * way + hz / off * back;
+  }
+  if (!any) return false;
+  body.face(body.input.yaw, 0);
+  body.drift(gx, gz, 1);
+  return true;
+}
+
+/** People come first on stairs and in doorways. He takes a step to the side when somebody walks at him and his hands are free. */
+function aside(b: Brains, m: Mind, dt: number): boolean {
+  const { p, body } = m;
+  if (p.station !== STATION.NONE || p.frame === FRAME.WATER) return false;
+  if (m.yield > 0) { m.yield -= dt; body.face(body.input.yaw, 0); body.drift(m.yx, m.yz, 0.8); return true; }
+  if (m.yield > -1.2) { m.yield -= dt; return false; }
+  for (const q of b.folk) {
+    if (q.bot || q.frame !== p.frame || q.station !== STATION.NONE || Math.abs(q.y - p.y) > 1.2) continue;
+    const dx = p.x - q.x, dz = p.z - q.z, far = flat(p, q), pace = Math.hypot(q.vx, q.vz);
+    if (far > 1.5 || pace < 1.5 || q.vx * dx + q.vz * dz < 0.75 * far * pace) continue;
+    // Whichever side he is already on, or inboard.
+    const s = Math.sign(q.vz * dx - q.vx * dz) || (onDeck(p.frame) && p.x * q.vz > 0 ? -1 : 1);
+    m.yx = q.vz / pace * s; m.yz = -q.vx / pace * s; m.yield = 0.35;
+    return true;
+  }
+  return false;
+}

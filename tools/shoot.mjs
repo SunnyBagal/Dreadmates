@@ -1,13 +1,18 @@
 // Takes screenshots of a running dev game: node tools/shoot.mjs [shot ...]
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { ACT, COUNTER_AT, GUARD_POSTS, HOARD_AT, ISLANDS, LAIR, SHIPS, groundHeight, TRADER, TRADER_AT, berthOf, digSite } from '../shared/src/index.ts';
+import { ACT, COUNTER_AT, GUARD_POSTS, HOARD_AT, ISLANDS, LAIR, SHIPS, groundHeight, TRADER, TREASURE, TRADER_AT, WRECKS, berthOf, digSite, inland, seaBed, wreckToWorld } from '../shared/src/index.ts';
 const OUT = process.env.OUT ?? new URL('../.shots/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 const ship = (from, to) => ({ ship: true, from: { x: from[0], y: from[1], z: from[2] }, to: { x: to[0], y: to[1], z: to[2] } });
 // On the black island: a camera `far` metres in front of a guardian, `turn` round it, looking at it, and that guardian held in an act.
 const guard = (i, act, age, far, turn = 0.5, up = 1.7, look = 1.2) => { const g = GUARD_POSTS[i], a = g.yaw + turn, y = groundHeight(g.x, g.z); return { at: 'lair', storm: 0, wait: 2500, pose: act === undefined ? [] : [{ i, act, age }], cam: { from: { x: g.x + Math.sin(a) * far, y: y + up, z: g.z + Math.cos(a) * far }, to: { x: g.x, y: y + look, z: g.z } } }; };
 const lair = (from, to) => ({ at: 'lair', storm: 0, wait: 2500, cam: { from: { x: LAIR.x + from[0], y: from[1], z: LAIR.z + from[2] }, to: { x: LAIR.x + to[0], y: to[1], z: LAIR.z + to[2] } } });
+// Under water. A spot `out` metres off an island's waterline in direction `g`, `up` metres above the bed; and one in a wreck's own space.
+const off = (i, g, out, up) => { const o = ISLANDS[i], e = inland(o, o.x + Math.sin(g), o.z + Math.cos(g)) + 1 + out, x = o.x + Math.sin(g) * e, z = o.z + Math.cos(g) * e; return { x, y: seaBed(x, z) + up, z }; };
+const byWreck = (n, x, y, z) => { const p = { x: 0, z: 0 }; wreckToWorld(WRECKS[n], x, z, p); return { x: p.x, y: WRECKS[n].y + y, z: p.z }; };
+const sea = (from, to, more = {}) => ({ storm: 0, wait: 2500, cam: { from, to }, ...more });
+const v = (x, y, z) => ({ x, y, z });
 // Cameras are placed for the cutter. Shots starting with "brig" sail the second ship.
 const SHOTS = {
   menu: { storm: 0 },
@@ -125,6 +130,11 @@ const SHOTS = {
   stowedbelow: { storm: 0, wait: 2000, test: { stow: [4, 8, 4, 5, 4, 4], under: [-0.45, -1.9] }, cam: ship([0.1, 1.05, 1.1], [-0.1, 0.1, -3.4]) },
   keg: { storm: 0, wait: 3000, afloat: [[5, 9, 4]], test: { spark: 2.7 }, cam: ship([3, 3.4, -3], [9, 0.5, 4]) },
   flotsam: { storm: 0, wait: 3000, swim: true, afloat: [[4, 9, 2], [3, 8, 5], [8, 11, 6], [5, 10, 4]], cam: ship([4, 3, 0], [9, 0, 4]) },
+  // Repair planks: adrift, in the arms, spare on deck, and by the wreck on Gullbone.
+  planks: { storm: 0, wait: 3000, swim: true, afloat: [[10, 8, 2], [10, 10.5, 5], [4, 11, 1]], cam: ship([4, 2.6, 0], [9, 0, 3]) },
+  plankshand: { storm: 0, wait: 2000, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.2, test: { hands: 10 } },
+  planksthird: { storm: 0, wait: 2000, place: [0, 1.5, 0.95], yaw: 0.3, pitch: 0, test: { hands: 10 }, cam: ship([1.6, 3, 3.4], [0, 2.2, 0.95]) },
+  plankswreck: { at: 'treasure', storm: 0, wait: 2500, cam: { from: { x: TREASURE.x + 6.6, y: 3.2, z: TREASURE.z + 45.5 }, to: { x: TREASURE.x + 3, y: 1.4, z: TREASURE.z + 41 } } },
   // Let go of in deep water: gulls, bubbles, and a rope to haul it up.
   sunk: { storm: 0, wait: 3000, swim: true, hands: true, key: 'KeyF', hold: 200, after: 2500, third: true, yaw: 0.6, pitch: -0.25 },
   chestdeck: { storm: 0, wait: 3000, place: [0, 2.2, 1], pitch: -0.3, test: { hands: 1 }, third: true },
@@ -176,6 +186,16 @@ const SHOTS = {
   choosesmall: { storm: 0, wait: 1800, choose: 'Pirates', crew: 1, size: [960, 540] },
   names: { storm: 0, wait: 1500, crew: 2, cam: ship([-1.4, 3.6, -4.6], [0.2, 2.6, 0.6]) },
   namesfar: { storm: 0, wait: 1500, crew: 3, cam: ship([-26, 7, 34], [0, 2.4, 0]) },
+  // The world under water.
+  seareef: sea(off(1, 0.6, 13, 1.5), off(1, 0.95, 16, 0.6)), seaslope: sea(off(1, 2.2, 12, 2), off(1, 2.0, 40, 3)), seashore: sea(off(0, 1.6, 30, 3), off(0, 1.4, 6, 2)), seakelp: sea(off(2, 0.4, 24, 3), off(2, 0.9, 22, 5)), seablack: sea(off(3, 1.8, 16, 2), off(3, 2.3, 16, 1.5)),
+  seahull: { storm: 0, wait: 2500, cam: ship([9, -5.5, -9], [0, -0.6, 0]) }, seakeel: { storm: 0, wait: 2500, sail: 1, cam: ship([2.5, -8, 6], [0, 0, -1]) },
+  seaopen: sea(v(40, -12, -40), v(80, -10, -90)), seaup: sea(v(40, -7, -40), v(42, 2, -36)), seadeep: sea(v(40, -36.5, -40), v(70, -38, -70)), seadown: sea(v(40, -3, -40), v(50, -20, -46)),
+  seawreck: sea(byWreck(0, 11, 5, -9), byWreck(0, 0, 1.6, -1)), seawreckbow: sea(byWreck(0, -8, 3, 13), byWreck(0, 0, 1.2, 3)), seawreckin: sea(byWreck(0, 0.3, 1.7, -0.6), byWreck(0, 0.2, 0.8, -7)), seawreckover: sea(byWreck(1, 3, 9, 3), byWreck(1, 0, 1, -3)),
+  searock: sea(v(74, -9, 166), v(92, -7, 184)),
+  // A shark held still, to be looked at: `shark` puts one on screen in an act, `age` seconds into it.
+  seashark: sea(v(40, -9, -40), v(45, -9.2, -45), { shark: [44.5, -9.6, -43.5, 1.2, 2, 5] }), seasharkturn: sea(v(40, -9, -40), v(45, -9, -45), { shark: [45, -9.1, -45, -0.7, 3, 1.2] }), seasharkfin: sea(v(40, 1.5, -40), v(50, -0.6, -50), { shark: [48, -0.95, -49, 1.2, 2, 5] }),
+  seachest: { at: 'treasure', storm: 0, wait: 6500, swim: true, hands: true, key: 'KeyF', hold: 200, after: 5500, yaw: 0.6, pitch: -0.9, third: true },
+  seaswim: { at: 'treasure', storm: 0, wait: 1500, dive: off(1, 0.6, 16, 1.5), yaw: 1.2, pitch: -0.1 }, seathird: { at: 'treasure', storm: 0, wait: 1500, dive: off(1, 0.6, 16, 1.8), yaw: 1.2, pitch: -0.15, third: true, key: 'KeyW', hold: 900 },
   brigcannon: { level: 2, storm: 0, wait: 1500, cam: ship([0.2, 4.4, -0.6], [2.9, 2.8, 2.6]) },
 };
 const want = process.argv.slice(2);
@@ -208,6 +228,8 @@ async function one(name) {
   if (s.mortar) await p.evaluate(() => { for (const c of window.__dm.def().cannons) c.kind = 'mortar'; });
   if (s.sail !== undefined || s.station) await p.evaluate(([sail, station]) => window.__dm.net().room.send('test', { sail, anchor: 0, trim: 0.25, speed: sail ? 7 : 0, station, pace: 1 }), [s.sail ?? 0, s.station ?? 0]);
   if (s.place) await p.evaluate(([place, yaw, pitch]) => { const d = window.__dm; d.net().room.send('test', { place }); d.controls.yaw = yaw; d.controls.pitch = pitch; }, [s.place, s.yaw, s.pitch]);
+  if (s.dive) await p.evaluate((q) => window.__dm.net().room.send('test', { water: [q.x, q.y, q.z] }), s.dive);
+  if (s.shark) await p.evaluate((h) => { window.__dm.sharks.hold = h; }, s.shark);
   if (s.swim) await p.evaluate(() => window.__dm.net().room.send('test', { swim: true }));
   if (s.third) await p.evaluate(() => { window.__dm.thirdPerson(true); });
   if (s.third && s.yaw === undefined) await p.evaluate(() => { window.__dm.controls.yaw = 0.35; window.__dm.controls.pitch = -0.12; });
@@ -234,6 +256,7 @@ async function one(name) {
   if (s.key) { await p.keyboard.down(s.key); await p.waitForTimeout(s.hold); }
   if (s.after) { await p.keyboard.up(s.key); await p.waitForTimeout(s.after); }
   if (s.pause) await p.evaluate(() => window.__dm.pause());
+  if (s.cam && name.startsWith('sea')) await p.evaluate(() => { document.getElementById('hud').hidden = true; });
   await p.screenshot({ path: `${OUT}${name}.png` });
   const info = await p.evaluate(() => { const d = window.__dm; return `calls ${d.stats.calls} tris ${d.stats.triangles} load ${Math.round(d.loadMs())} ms speed ${d.net().timeline.now[5].toFixed(1)} err ${d.renderer.getContext().getError()}`; });
   console.log(name, info);

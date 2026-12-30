@@ -83,7 +83,7 @@ test('Bo leaves the wheel to whoever takes it, works the gun that bears, and com
   const faults: string[] = [];
   const p = await open(browser, 'seed=5&port=2569', faults);
   await outToSea(p);
-  const bo = () => p.evaluate(() => { const n = window.__dm.net().timeline.now; return { x: n[21], z: n[23], station: n[25] }; });
+  const bo = () => p.evaluate(() => { const n = window.__dm.net().timeline.now, at = window.__dm.net().crewAt + 4 * 14; return { x: n[at + 2], z: n[at + 4], station: n[at + 7] }; });
   expect((await bo()).station).toBe(1);
   await send(p, { anchor: 0, sail: 1, speed: 5, trim: 0.25, holdFire: true, place: [0, 2.3, -5.9], foe: { far: 40, bearing: 1.5, heading: 0 } }); await face(p, 0);
   await expect(p.locator('#prompt')).toContainText('Take the wheel');

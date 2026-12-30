@@ -1,4 +1,4 @@
-import { HEROES, MAX_CREW, cleanName, freshArms, heroOf } from '@dreadmates/shared';
+import { HEROES, cleanName, freshArms, heroOf } from '@dreadmates/shared';
 import { PlayerSchema, type VoyageState } from './schema.ts';
 
 /** What a friend asks for as they come aboard. All of it may be missing or nonsense. */
@@ -119,7 +119,7 @@ export class Crew {
   private muster(): void {
     if (this.friends() === 0) { for (const h of HEROES) this.dismiss(h.id); return; }
     const here = new Set([...this.st.players.values()].map((p) => p.hero));
-    for (const h of HEROES) if (this.team.has(h.id) && !here.has(h.id) && this.st.players.size < MAX_CREW) this.enlist(mateKey(h.id), h.id, true);
+    for (const h of HEROES) if (this.team.has(h.id) && !here.has(h.id)) this.enlist(mateKey(h.id), h.id, true);
   }
   private dismiss(hero: number): void { const k = mateKey(hero), p = this.st.players.get(k); if (p) this.remove(k, p); }
   private remove(id: string, p: PlayerSchema): void { this.hooks.ashore(p); this.st.players.delete(id); }
