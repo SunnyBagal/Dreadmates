@@ -13,7 +13,7 @@ export const freshShip = (): Sim => ({ x: 0, z: 0, heading: 0, speed: 0, flood: 
 export const FOE = { NONE: 0, SAILING: 1, SINKING: 2 } as const;
 
 /** How the enemy fights: seconds between shots from one gun, how unsteady her gunners are sideways and up and down, in radians, once they have the range (the first shots go wide), and how far off she likes to lie. */
-const RAID = { reload: 9, side: 0.15, up: 0.06, range: 38, reach: 85, traverse: 0.5, damage: 0.044, leak: 0.003, wait: 75, again: 75, lost: 230 };
+const RAID = { reload: 9, side: 0.15, up: 0.06, range: 38, reach: 85, traverse: 0.5, damage: 0.044, leak: 0.003, wait: 75, again: 75, lost: 230, /** and seconds she may take over it */ linger: 90 };
 
 /** A click this many seconds before a gun is loaded still counts, and the wait is added to the next. The crew's own clocks run a little apart from ours. */
 const EARLY = 0.12;
@@ -100,7 +100,7 @@ export class Battle {
       if (this.next <= 0 && !this.haven) this.arrive(ours);
     } else {
       this.command(ours, pose, dt);
-      this.withdraw(ours);
+      this.withdraw(ours, dt);
       foe.flood = foe.flood < 1 ? Math.min(1, foe.flood + this.foeHoles * RAID.leak * dt) : stepFlood(foe.flood, 1, dt);
       stepShip(RAIDER, foe, st.t, st.storm, dt);
       if (foe.flood < 1 && ours.flood < 1) shipsApart(this.def, ours, RAIDER, foe);
@@ -111,14 +111,21 @@ export class Battle {
     this.fly(ours, pose, sea, dt);
   }
 
-  /** She gives up on a ship in harbour, and is forgotten once she is well away. */
-  private withdraw(ours: Sim): void {
+  /** She gives up on a ship in harbour, sails off from one she has sunk, and is forgotten once she is well away. */
+  private withdraw(ours: Sim, dt: number): void {
     if (this.st.foe !== FOE.SAILING) return;
     if (this.haven && !this.leaving) this.send('news', 'foe-leaves');
     this.leaving = this.haven;
-    if (this.leaving && Math.hypot(this.foe.x - ours.x, this.foe.z - ours.z) > RAID.lost) this.gone(RAID.again);
+    if (ours.flood >= 1) this.done = true;
+    this.away = this.spared ? this.away + dt : 0;
+    if (this.spared && (Math.hypot(this.foe.x - ours.x, this.foe.z - ours.z) > RAID.lost || this.away > RAID.linger)) this.gone(RAID.again);
   }
   private leaving = false;
+  /** Our ship is lost, and her work is done. */
+  private done = false;
+  private away = 0;
+  /** She leaves us alone, and we her: near an island, or once she has sunk a ship. */
+  get spared(): boolean { return this.haven || this.done; }
 
   gone(wait: number): void { this.st.foe = FOE.NONE; this.next = wait; }
 
@@ -130,7 +137,7 @@ export class Battle {
       if (Math.hypot(x, z) < WORLD_RADIUS - 40 && !ROCKS.some((r) => Math.hypot(r.x - x, r.z - z) < r.r + 25) && !ISLANDS.some((i) => Math.hypot(i.x - x, i.z - z) < i.r + HAVEN + 25)) break;
     }
     Object.assign(this.foe, freshShip(), { x, z, heading: Math.atan2(ours.x - x, ours.z - z), anchor: 0, sail: 1, speed: 6, pace: 1 });
-    this.leaving = false;
+    this.leaving = this.done = false; this.away = 0;
     this.foeHoles = this.volleys = 0;
     this.foeGuns = [3, 5, 4, 6];
     this.st.foe = FOE.SAILING;
@@ -144,7 +151,7 @@ export class Battle {
     if (this.st.foe === FOE.SINKING) { f.pace = 0; f.sail = Math.max(0, f.sail - dt * 0.3); return; }
     let want = to + Math.PI; // Her work is done.
     f.pace = 1;
-    if (ours.flood < 1 && !this.haven) {
+    if (ours.flood < 1 && !this.spared) {
       ({ want, side: this.side } = alongside(f, ours, RAID.range, this.side));
       // Match our speed, so she stays with us instead of shooting past.
       if (far < 72) f.pace = clamp(ours.speed / 9 + (far - RAID.range) * 0.02, 0, 1);
@@ -153,7 +160,7 @@ export class Battle {
 
     for (let g = 0; g < this.foeGuns.length; g++) {
       this.foeGuns[g] -= dt;
-      if (this.foeGuns[g] <= 0 && far < RAID.reach && ours.flood < 1 && !this.holdFire && !this.haven && this.lay(g, ours, pose)) this.foeGuns[g] = RAID.reload * (0.8 + this.random() * 0.5);
+      if (this.foeGuns[g] <= 0 && far < RAID.reach && ours.flood < 1 && !this.holdFire && !this.spared && this.lay(g, ours, pose)) this.foeGuns[g] = RAID.reload * (0.8 + this.random() * 0.5);
     }
   }
 
