@@ -15,8 +15,8 @@ function blast(hot = false) {
   w.r.step({ b: idle({ buttons: Q, ...look(w, ember, ...at(1)) }) });
   for (let i = 0; i < 90 && !w.work(WORK.KEG); i++) w.r.step({ b: idle(pistol) });
   w.r.run(0.4, { b: idle(pistol) });
-  // Hot, it fells everyone near, so one of them stands at the edge of it.
-  if (hot) Object.assign(men[2].p, { x: -2, z: 7.2 });
+  // Hot, it fells any of his men it reaches. Only the captain can live through it, at the edge.
+  if (hot) Object.assign(men[0].p, { x: -2, z: 7.2 });
   const k = w.work(WORK.KEG), p = shipToWorld(w.r.room.ables.kit.hull(k.frame)!.pose, k.x, k.y, k.z, V());
   w.r.step({ b: idle({ ...pistol, buttons: BTN.FIRE, ...look(w, ember, p.x, p.y, p.z) }) }); w.r.run(0.1, { b: idle(pistol) });
   expect(w.work(WORK.KEG)).toBeUndefined();
@@ -31,6 +31,14 @@ describe("Ember's keg", () => {
     w.r.run(2); expect(w.crew.plights.on(lit[0], VERB.BURN)).toBe(0);
   });
   it('burns them harder when she is hot from the pot', () => {
-    const { w } = blast(true); expect(Math.max(...[0, 1, 2].map((i) => w.crew.plights.on(i, VERB.BURN)))).toBe(10);
+    const { w } = blast(true); expect(w.crew.plights.on(0, VERB.BURN)).toBe(10);
+  });
+});
+
+describe('Fanned!', () => {
+  it('comes off with nothing but the keg of one and the wind of the other', () => {
+    const { w, gale, at, lit } = blast(); expect(w.pairs()).toEqual([]);
+    w.r.step({ a: idle({ buttons: Q, ...look(w, gale, ...at(lit[0])) }) });
+    expect(w.pairs()).toEqual(['fanned']);
   });
 });
