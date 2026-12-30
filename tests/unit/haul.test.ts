@@ -266,12 +266,12 @@ describe('floating loot and food', () => {
     hold([p], BTN.EAT, 0.5);
     expect(st.hp[0]).toBe(30); expect(st.busy[0]).toBe(BUSY.EATING);
     hold([p], 0, FOOD.bite);
-    expect(st.hp[0]).toBe(70); expect(st.food).toBe(FOOD.basket);
+    expect(st.hp[0]).toBe(30 + FOOD.heal); expect(st.food).toBe(FOOD.basket);
     // Nothing is wasted on someone who is well.
     st.hp[0] = HP.full;
     hold([p], BTN.EAT, 2);
     expect(st.food).toBe(FOOD.basket);
-    for (let i = 0; i < 101 * 10; i++) haul.step(ship, pose, 0.1);
+    for (let i = 0; i < (FOOD.again + 1) * 10; i++) haul.step(ship, pose, 0.1);
     expect(a.kind).toBe(LOOT.FRUIT);
   });
 });

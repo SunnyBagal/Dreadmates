@@ -7,8 +7,8 @@ import { LootSchema, type PlayerSchema, type VoyageState } from './schema.ts';
 
 /** What a crew member's hands are busy with. Shown to everyone. */
 export const BUSY = { NONE: 0, DIGGING: 1, HAULING: 2, EATING: 3 } as const;
-/** Seconds before fruit grows back, that flotsam stays afloat, and between finds on the open sea. */
-const FRUIT_AGAIN = 100, AFLOAT = 240, FIND = 45;
+/** Seconds that flotsam stays afloat, and between finds on the open sea. */
+const AFLOAT = 240, FIND = 45;
 /** Seconds a small chest can be raised from the sea bed before the sand has it. The great chest waits for ever. */
 const SUNK = 900;
 /** Metres from the pit at which finds are set down. */
@@ -138,7 +138,7 @@ export class Haul {
       if (this.st.food >= FOOD.most) return this.send('news', 'larder-full');
       this.st.food = Math.min(FOOD.most, this.st.food + FOOD.basket);
       a.kind = LOOT.NONE;
-      if (slot < FLOTSAM) this.timer[slot] = FRUIT_AGAIN;
+      if (slot < FLOTSAM) this.timer[slot] = FOOD.again;
       return this.send('news', 'fruit');
     }
     a.by = p.slot + 1; a.deep = false; a.work = 0;

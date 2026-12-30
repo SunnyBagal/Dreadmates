@@ -30,7 +30,6 @@ export const TOIL = { dig: 5, deeper: 3.4, rest: 1.1, haul: 5 } as const;
 /** What lies in one pit: the chest in the first slot, and the finds below it in the next two. */
 export const PIT = 3;
 export const toilOf = (slot: number): number => (slot === 0 ? TOIL.dig : TOIL.deeper);
-export const FOOD = { start: 3, most: 9, heal: 40, bite: 1.3, basket: 3 } as const;
 /** How near things must be: at your feet, at the end of a boathook, over a sunk chest, and the trader's counter. */
 const REACH = { lift: 2.2, swim: 2.6, hook: 7.5, haul: 8, dig: 2.2, trader: 3.4 } as const;
 
