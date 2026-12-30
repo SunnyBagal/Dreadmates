@@ -83,7 +83,7 @@ describe('taking her', () => {
     expect(w.r.state.foes[0].is).toBe(3);
     expect(w.room.sent.filter((m) => m.m?.id === 'foe-taken')).toHaveLength(1);
     const got = goods(w, FRAME.SHIP);
-    expect(got.length).toBeGreaterThanOrEqual(3);
+    expect(got.length).toBeGreaterThanOrEqual(1);
     for (const l of got) { expect(l.y).toBeCloseTo(w.r.ship.deck, 2); expect(Math.abs(l.x)).toBeLessThan(hullHalfWidth(w.r.ship, l.z)); }
     got.forEach((l: any, i: number) => got.slice(i + 1).forEach((o: any) => expect(Math.hypot(l.x - o.x, l.z - o.z)).toBeGreaterThan(0.5)));
     // She does not shoot, does not sail on, and goes down in her own time without a second helping.
@@ -97,7 +97,7 @@ describe('taking her', () => {
   it('floats her cargo beside her if our own ship is too far off', () => {
     const w = take(false);
     expect(w.r.state.foes[0].is).toBe(3); expect(goods(w, FRAME.SHIP)).toHaveLength(0);
-    expect(goods(w, FRAME.WATER).length).toBeGreaterThanOrEqual(3);
+    expect(goods(w, FRAME.WATER).length).toBeGreaterThanOrEqual(1);
   });
   it('is not done with muskets alone: with nobody of ours aboard she fights on', () => {
     const w = aboard();

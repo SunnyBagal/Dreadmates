@@ -51,6 +51,12 @@ export const combat = {
       return best.id < 0 ? undefined : best;
     }
     // The wheel is Bo's when he is to lay us alongside: he leaves the muskets to the others.
+    // Somebody has come over our rail: everyone lays into him, whatever else there was to do.
+    if (onShip(p.frame) && b.world.sim.flood < 1) {
+      let near = 14;
+      for (const f of b.world.battle.foes) if (f.sailing) f.crew!.fencers.men.forEach((o, i) => { if (!o.over || o.leap || !(f.men >> i & 1)) return; const far = flat(o.p, p); if (far < near) { near = far; best.id = numberOf(f, i); best.score = 82; } });
+      if (best.id >= 0) return best;
+    }
     if (onShip(p.frame) && b.foe && !(p.slot === BO && b.world.helm.war.board && !b.spoken(STATION.HELM)) && b.world.sim.flood < 1) {
       b.at(p, w);
       let near = RIFLE.range * 0.45;
@@ -60,7 +66,7 @@ export const combat = {
     return best.id < 0 ? undefined : best;
   },
   act(b: Brains, m: Mind, dt: number): number {
-    if (m.at >= MEN && onFoe(m.p.frame)) return fence(b, m, dt);
+    if (m.at >= MEN && (onFoe(m.p.frame) || onShip(m.p.frame) && shipOf(b, m.at).crew!.fencers.men[manOf(m.at)].over)) return fence(b, m, dt);
     if (!mark(b, m.at)) return DONE;
     return m.at >= MEN ? musket(b, m, dt) : monster(b, m, dt);
   },
@@ -79,10 +85,10 @@ function shoot(b: Brains, m: Mind, item: number, ready: boolean, dt: number): vo
 /** Aboard her, steel to steel: close in, cut, and get the blade up when one comes the other way. */
 function fence(b: Brains, m: Mind, dt: number): number {
   const { p, body } = m, i = manOf(m.at), f = shipOf(b, m.at), o = f.crew!.fencers.men[i];
-  if (!(f.men >> i & 1) || foeOf(p.frame) !== f.id) return DONE;
+  if (!(f.men >> i & 1) || (o.over ? !onShip(p.frame) : foeOf(p.frame) !== f.id)) return DONE;
   const dx = o.p.x - p.x, dz = o.p.z - p.z, far = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz), k = strokeOf(o.cut, HAND.RAIDER);
   body.input.item = ITEM.SWORD;
-  if (far > 2.4) { body.walk(RAIDER, b.ways, o.p.x, o.p.y, o.p.z, 1.6, 1, dt); return GOING; }
+  if (far > 2.4) { body.walk(o.over ? b.world.def : RAIDER, b.ways, o.p.x, o.p.y, o.p.z, 1.6, 1, dt); return GOING; }
   body.aim(yaw + b.heading(p), Math.atan2(o.p.y - p.y - 0.5, Math.max(far, 0.6)), b.heading(p));
   if (far > 1.6) body.drift(dx, dz, 0.6);
   // He sees most of them coming.

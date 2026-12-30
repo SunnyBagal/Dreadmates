@@ -1,10 +1,11 @@
 import {
-  GUN, HAVEN, MEN, ISLANDS, RAIDER, ROCKS, SKIP, VERB, WORLD_RADIUS, ballAt, clamp, heelOver, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip,
+  GUN, HAVEN, MEN, ISLANDS, RAIDER, ROCKS, SKIP, VERB, WORLD_RADIUS, ballAt, clamp, heelOver, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip, worldToShip,
   FOES, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import { FOE, Foe, berthFoes, freshShip, type Sim } from './foe.ts';
+import { MOOD } from './captain.ts';
 import { solve, type Lay } from './mate.ts';
-import { alongside, safeHeading, steer } from './pilot.ts';
+import { safeHeading, steer } from './pilot.ts';
 import type { VoyageState } from './schema.ts';
 import { Ruses } from './ruses.ts';
 import type { Targets } from './targets.ts';
@@ -12,8 +13,9 @@ import { Timbers } from './timbers.ts';
 
 export { FOE, Foe, freshShip, type Sim };
 
-/** How the enemy fights: seconds between shots from one gun, how unsteady her gunners are sideways and up and down, in radians, once they have the range (the first shots go wide), and how far off she likes to lie. */
-const RAID = { reload: 9, side: 0.15, up: 0.06, range: 38, reach: 85, traverse: 0.5, damage: 0.026, leak: 0.0022, wait: 75, again: 75, /** chests sold before they come in pairs, and how often they then do */ pair: 3, two: 0.45, lost: 230, /** and seconds she may take over it */ linger: 90 };
+/** How the enemy fights: seconds between shots from one gun, how unsteady her gunners are sideways and up and down, in radians, once they have the range (the first shots go wide), and how long a loaded gun waits for its neighbour. */
+export const RAID = { reload: 4.8, hands: [0.2, 0.6, 1], alone: 2.2, side: 0.08, up: 0.033, patience: 4, reach: 85, traverse: 0.5, damage: 0.0086, leak: 0.00095, wait: 75, again: 75, /** chests sold before they come in pairs, and how often they then do */ pair: 3, two: 0.45, lost: 230, /** and seconds she may take over it */ linger: 90,
+  /** How hard she is, 1 being a fair match for one good hand and a mate: before the first chest is sold, so much more for each one, at most, so much less for the first of each voyage, and each of a pair as a share of one alone. */ green: 0.8, chest: 0.1, hardest: 1.3, first: 0.1, each: 0.8, /** and how sound we may still be when she lets a crew go who have never sold a chest */ mercy: 0.2 };
 
 /** A click this many seconds before a gun is loaded still counts, and the wait is added to the next. The crew's own clocks run a little apart from ours. */
 const EARLY = 0.12;
@@ -135,7 +137,7 @@ export class Battle {
   private drag = { x: 0, z: 0 };
 
   /** Gunpowder has gone up against a raider's side: a whole keg, or a share of one. */
-  batter(f: Foe, share = 1): void { if (f.flood >= 1) return; f.holes += Math.round(4 * share); f.flood = Math.min(1, f.flood + 0.4 * share); }
+  batter(f: Foe, share = 1): void { if (f.flood >= 1) return; for (let i = 0; i < Math.round(4 * share); i++) f.hurts.strike(f.side * RAIDER.beam, (i - 1.5) * 1.6, 1); f.flood = Math.min(1, f.flood + 0.4 * share); }
 
   /** Open a hole in our own ship. */
   breach(x: number, z: number, size?: number): void { this.timbers.breach(x, z, size); }
@@ -167,7 +169,7 @@ export class Battle {
     this.command(f, ours, pose, dt);
     this.withdraw(f, ours, dt);
     this.suffer(f, dt);
-    f.flood = f.flood < 1 ? Math.min(1, f.flood + f.holes * RAID.leak * dt) : stepFlood(f.flood, 1, dt);
+    f.flood = f.flood < 1 ? Math.min(1, f.flood + f.hurts.leaking * RAID.leak * dt) : stepFlood(f.flood, 1, dt);
     stepShip(RAIDER, f, st.t, st.storm, dt);
     if (f.flood < 1 && ours.flood < 1) shipsApart(this.def, ours, RAIDER, f);
     this.tug(f, dt);
@@ -184,6 +186,7 @@ export class Battle {
     if (this.haven && !this.leaving) this.send('news', 'foe-leaves');
     this.leaving = this.haven;
     if (ours.flood >= 1) this.done = true;
+    else if (!this.done && this.st.voyage === 0 && this.st.hull < RAID.mercy) { this.done = true; this.send('news', 'foe-spares'); }
   }
   /** One that has given us up sails off, and is forgotten once she is well away. */
   private withdraw(f: Foe, ours: Sim, dt: number): void {
@@ -202,14 +205,21 @@ export class Battle {
   /** She is out of it. The next raid is counted from when the last of them is. */
   gone(f: Foe, wait: number): void { f.is = FOE.NONE; if (!this.any) this.next = wait; }
 
-  /** Whether they hunt in a pair: only after a crew that has sold a few chests, or sails something bigger. */
-  get pairs(): boolean { return (this.st.voyage ?? 0) >= RAID.pair || this.def.level > 1; }
+  /** Whether they hunt in a pair: only after a crew that has sold a few chests, or one chest and sails a Galleon. Never in anybody's first fight. */
+  get pairs(): boolean { return (this.st.voyage ?? 0) >= (this.def.level > 2 ? 1 : RAID.pair); }
   /** A raid begins: one of them, or two from either side. */
   private raid(ours: Sim): void {
     const two = this.pairs && this.random() < RAID.two, bearing = ours.heading + (this.random() - 0.5) * 2.4;
     this.arrive(ours, 210, bearing, 0, two);
-    if (two) this.arrive(ours, 230, bearing + 0.7, 1);
+    if (!two) return;
+    this.arrive(ours, 230, bearing + 0.7, 1);
+    for (const f of this.foes) f.hard *= RAID.each;
   }
+
+  /** How hard the next is: by the chests we have sold, and whether she is the first since the last of them. */
+  hardness(voyage: number, first: boolean): number { return Math.min(RAID.hardest, RAID.green + RAID.chest * voyage) - (first ? RAID.first : 0); }
+  /** Raiders met since the last chest was sold, and how many had been sold then. */
+  private met = 0; private voyage = -1;
 
   /** Turn up over the horizon, clear of the rocks. */
   arrive(ours: Sim, far = 210, bearing = ours.heading + (this.random() - 0.5) * 2.4, id = 0, quiet = false): void {
@@ -224,6 +234,8 @@ export class Battle {
     f.is = FOE.SAILING; f.men = MEN.all;
     f.crew?.muster();
     this.next = Infinity;
+    if (id === 0) { this.met = this.voyage === (this.st.voyage ?? 0) ? this.met + 1 : 1; this.voyage = this.st.voyage ?? 0; }
+    f.hard = this.hardness(this.voyage, this.met <= 1);
     if (!quiet) this.send('news', 'foe-sighted');
   }
 
@@ -231,36 +243,46 @@ export class Battle {
   private command(f: Foe, ours: Sim, pose: Pose, dt: number): void {
     const dx = ours.x - f.x, dz = ours.z - f.z, far = Math.hypot(dx, dz), to = Math.atan2(dx, dz);
     f.gag = Math.max(0, f.gag - dt);
-    if (!f.sailing || f.boarded || f.adrift) { f.pace = 0; f.sail = Math.max(f.sailing ? 0.15 : 0, f.sail - dt * 0.3); f.wheel -= f.wheel * Math.min(1, dt * 2); return; }
-    let want = to + Math.PI; // Her work is done.
-    f.pace = 1;
-    if (ours.flood < 1 && !this.spared) {
-      ({ want, side: f.side } = alongside(f, ours, RAID.range, f.side));
-      // Match our speed, so she stays with us instead of shooting past.
-      if (far < 72) f.pace = clamp(ours.speed / 9 + (far - RAID.range) * 0.02, 0, 1);
-    }
-    steer(f, safeHeading(RAIDER, f, want, HAVEN), dt);
+    // Nobody at her wheel: she falls off and loses her way.
+    if (!f.sailing || f.boarded || f.adrift || f.crew && !f.crew.steered) { f.pace = 0; f.sail = Math.max(f.sailing ? 0.15 : 0, f.sail - dt * 0.3); f.wheel -= f.wheel * Math.min(1, dt * 2); return; }
+    if (ours.flood < 1 && !this.spared) this.captain(f, ours, dt);
+    else { f.pace = 1; steer(f, safeHeading(RAIDER, f, to + Math.PI, HAVEN), dt); } // Her work is done.
 
+    // Her guns are served by the men at the rail. One short, or two, and they are slow.
+    const hands = f.crew ? RAID.hands[f.crew.hands] : 1, { cannons } = RAIDER;
+    f.salvo = Math.max(0, f.salvo - dt); f.gap = Math.max(0, f.gap - dt);
+    for (let g = 0; g < f.guns.length; g++) f.guns[g] -= dt * hands;
+    // A ship she means to board she wants afloat: her guns are quiet till that is settled.
+    if (far >= RAID.reach || ours.flood >= 1 || this.holdFire || this.spared || f.gag || f.gap > 0 || f.captain.mood === MOOD.BOARD) return;
     for (let g = 0; g < f.guns.length; g++) {
-      f.guns[g] -= dt;
-      if (f.guns[g] <= 0 && far < RAID.reach && ours.flood < 1 && !f.gag && !this.holdFire && !this.spared && this.lay(f, g, ours, pose)) f.guns[g] = RAID.reload * (0.8 + this.random() * 0.5);
+      if (f.guns[g] > 0 || !this.bears(f, g, ours, pose)) continue;
+      // They wait for one another and go off together, one just behind the next. Nobody waits for ever.
+      if (!f.salvo && f.guns[g] > -RAID.patience && cannons.some((c, i) => i !== g && c.side === cannons[g].side && (f.guns[i] > 0 || !this.bears(f, i, ours, pose)))) continue;
+      this.lay(f, g, ours, pose);
+      f.guns[g] = RAID.reload / f.hard * (0.9 + this.random() * 0.25); f.salvo = 1; f.gap = 0.16;
+      return;
     }
   }
+  private captain(f: Foe, ours: Sim, dt: number): void { f.captain.step(f, ours, this.def, this.foes[1 - f.id], dt); }
 
-  /** Aim where we will be when the ball gets there, with a gunner's unsteady hand. */
-  private lay(f: Foe, gun: number, ours: Sim, pose: Pose): boolean {
+  /** Can this gun be brought on to us from where she lies, or on to where her gunners think we are? Leaves how in `aim`. */
+  private bears(f: Foe, gun: number, ours: Sim, pose: Pose): boolean {
     // Held over, the guns on her low side look into the sea.
     if (f.heel && RAIDER.cannons[gun].side === -Math.sign(f.heel)) return false;
-    // Or where he thinks we will be.
     const at = this.ruses.seeming?.(f, pose) ?? ours;
     const a = solve(RAIDER, f.pose, gun, f.speed, at.x, at.z, pose.y + 1.1, Math.sin(at.heading) * at.speed, Math.cos(at.heading) * at.speed, this.aim);
-    if (Math.abs(a.traverse) > RAID.traverse || a.range > RAID.reach) return false;
-    const wild = 1 + 1.4 * Math.exp(-f.volleys++ / 5) + 5 * f.plights.on(0, VERB.BLIND);
+    return Math.abs(a.traverse) <= RAID.traverse && a.range <= RAID.reach;
+  }
+  /** Aim where we will be when the ball gets there, with a gunner's unsteady hand. */
+  private lay(f: Foe, gun: number, ours: Sim, pose: Pose): void {
+    if (!this.bears(f, gun, ours, pose)) return;
+    const a = this.aim;
+    // A captain with nobody left to serve the guns has to do it all, and it shows.
+    const wild = (f.crew && !f.crew.hands ? RAID.alone : 1) + 2.8 * Math.exp(-f.volleys++ / 5) + 5 * f.plights.on(0, VERB.BLIND);
     const shake = () => (this.random() + this.random() + this.random() - 1.5) * wild;
     const s = this.shot(f.id + 1, gun);
-    launch(RAIDER, f.pose, gun, a.traverse + shake() * RAID.side, clamp(a.lift + shake() * RAID.up, GUN.low, GUN.high), f.speed, s);
+    launch(RAIDER, f.pose, gun, a.traverse + shake() / f.hard * RAID.side, clamp(a.lift + shake() / f.hard * RAID.up, GUN.low, GUN.high), f.speed, s);
     this.loose(s);
-    return true;
   }
 
   /** Begin a ball's flight again from here, at the speed it has now, so that whatever turns it aside has only to change that. */
@@ -303,9 +325,8 @@ export class Battle {
       this.send('hit', { id: s.id, t: s.t + t, k: k || 'sea', ship, x: at.x, y: at.y, z: at.z });
       if (ship === 0) { this.breach(at.x, at.z); this.onBlast(at); }
       // A ball that came skipping strikes at the waterline, where it hurts.
-      const n = s.hopped ? 2 : 1;
-      const f = this.foes[ship - 1];
-      if (f && f.flood < 1) { f.holes += n; f.flood = Math.min(1, f.flood + RAID.damage * n); if (s.by >= 0) this.home(s.by, f); if (s.heat) f.plights.lay(0, VERB.BURN, s.heat, 4, at); }
+      const f = this.foes[ship - 1], n = (s.hopped ? 2 : 1) / (f?.hard ?? 1);
+      if (f && f.flood < 1) { worldToShip(f.pose, at.x, at.y, at.z, this.o); f.flood = Math.min(1, f.flood + RAID.damage * n + f.hurts.strike(this.o.x, this.o.z, n)); if (s.by >= 0) this.home(s.by, f); if (s.heat) f.plights.lay(0, VERB.BURN, s.heat, 4, at); }
     }
   }
 }

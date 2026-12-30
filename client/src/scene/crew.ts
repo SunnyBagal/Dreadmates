@@ -312,7 +312,21 @@ export class CrewMesh {
       set(B.legL, -0.45); set(B.footL, 0.6); set(B.legR, 0.3); set(B.footR, 0.3); bob = -0.08;
     } else if (v.busy === 2) { const k = Math.sin(t * 6); set(B.armL, -1.5 + k * 0.6, -0.1); set(B.armR, -1.5 - k * 0.6, 0.1); set(B.handL, -0.6); set(B.handR, -0.6); }
     else if (v.busy === 3) { set(B.armR, -1.25, 0.55, 0.25); set(B.handR, -1.65 + Math.sin(t * 13) * 0.12); w[B.head * 3] += 0.08; }
-    else if (v.busy === 4) set(B.armR, -2.5, 0, 0.35 + Math.sin(t * 5.5) * 0.35);
+    else if (v.busy === 5) {
+      // Over the rail with a hammer: down on one knee, one hand holding the board and the other striking.
+      const k = Math.max(0, Math.sin(t * 9));
+      set(B.torso, 0.72 - k * 0.12, 0.15); set(B.head, -0.2); set(B.armL, -1.25, 0, -0.2); set(B.handL, -0.35); set(B.armR, -1.0 - k * 1.25, 0, 0.18); set(B.handR, -0.5 - k * 0.7);
+      set(B.legL, -1.15); set(B.footL, 1.35); set(B.legR, 0.25); set(B.footR, 1.45); bob = -0.34;
+    } else if (v.busy === 7) {
+      // Down behind the rail with his head tucked in.
+      set(B.torso, 0.95); set(B.head, 0.35); set(B.armL, -1.1, 0, -0.35); set(B.armR, -1.1, 0, 0.35); set(B.handL, -1.4); set(B.handR, -1.4);
+      set(B.legL, -1.5); set(B.footL, 1.9); set(B.legR, -1.1); set(B.footR, 2.1); bob = -0.52;
+    } else if (v.busy === 6) {
+      // At the pump: both arms on the bar, and his whole back in it.
+      const k = Math.sin(t * 5);
+      set(B.torso, 0.34 + k * 0.3); set(B.head, -0.25); set(B.armL, -1.2 + k * 0.45, 0, -0.12); set(B.armR, -1.2 + k * 0.45, 0, 0.12); set(B.handL, -0.3); set(B.handR, -0.3);
+      set(B.legL, -0.4); set(B.footL, 0.45); set(B.legR, 0.3); set(B.footR, 0.25); bob = -0.05 - k * 0.04;
+    } else if (v.busy === 4) set(B.armR, -2.5, 0, 0.35 + Math.sin(t * 5.5) * 0.35);
     else if (isBucket(v.load) && v.station === STATION.NONE && v.frame !== FRAME.WATER) { set(B.armR, -0.42, 0, 0.04); set(B.handR, -0.25); w[B.torso * 3 + 2] += v.load === 7 ? 0.1 : 0.03; } // The bucket, in one hand.
     else if (v.load && v.station === STATION.NONE) {
       // Both arms under it, leaning back against the weight.

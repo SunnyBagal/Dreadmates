@@ -102,6 +102,8 @@ describe('the mark', () => {
     expect(choose([near, far], -1, us, undefined)).toBe(near);
     expect(choose([near, far], 1, us, near)).toBe(far);
     expect(choose([ship(0, 60, 0, 0.9), far], -1, us, undefined)).toBe(far);
+    // And one who has mended and pumped herself dry counts as before.
+    const hers = ship(0, 60, 0, 0.9); hers.flood = 0.1; expect(choose([hers, far], -1, us, undefined)).toBe(hers);
     // They do not change their minds over a few metres.
     const at = ship(0, 50, 0); expect(choose([at, ship(1, 45, 0)], -1, us, at)).toBe(at);
     expect(choose([], 0, us, undefined)).toBeUndefined();

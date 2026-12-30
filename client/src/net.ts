@@ -4,10 +4,10 @@ import { C, M, RAID, S, Timeline } from './timeline.ts';
 
 export type Mate = PlayerState & { slot: number; hero: number; name: string; bot: boolean };
 type Crew = Mate;
-interface Fencer { loose: boolean; x: number; y: number; z: number; yaw: number; armed: boolean; blows: number; cut: number; guard: boolean; plight: number }
+interface Fencer { loose: boolean; x: number; y: number; z: number; yaw: number; armed: boolean; blows: number; cut: number; guard: boolean; plight: number; work: number; over: boolean }
 export interface Hole { x: number; y: number; z: number; open: boolean; mend: number; size: number }
 /** `ship` and `fencers` are missing while she is too far off, or too well hidden by the dark, for us to be told of her. */
-interface Raider { is: number; ship?: ShipState; men: number; fencers?: ArrayLike<Fencer> }
+interface Raider { is: number; ship?: ShipState; hull?: number; men: number; fencers?: ArrayLike<Fencer> }
 interface Voyage { t: number; storm: number; swell?: Swell; level: number; captain: number; ship: ShipState; foes: ArrayLike<Raider>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; fleet: number; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
 /** The enemy marked for the guns, plus one. */
 interface Voyage { mark?: number }
@@ -142,7 +142,7 @@ export class Net {
       const f = v.foes?.[Math.floor(i / FOE_MEN)]?.fencers?.[i % FOE_MEN], at = M.at + i * M.size;
       if (!f) { o[at] = 0; continue; }
       o[at + M.loose] = f.loose ? 1 : 0; o[at + M.x] = f.x; o[at + M.y] = f.y; o[at + M.z] = f.z; o[at + M.yaw] = f.yaw;
-      o[at + M.armed] = f.armed ? 1 : 0; o[at + M.blows] = f.blows; o[at + M.cut] = f.cut; o[at + M.guard] = f.guard ? 1 : 0;
+      o[at + M.armed] = f.armed ? 1 : 0; o[at + M.blows] = f.blows; o[at + M.cut] = f.cut; o[at + M.guard] = f.guard ? 1 : 0; o[at + M.work] = f.work; o[at + M.over] = f.over ? 1 : 0;
     }
     for (let i = 0; i < BODIES; i++) o[S.crew + i * C.size] = 0;
     this.bySlot.fill(undefined);
