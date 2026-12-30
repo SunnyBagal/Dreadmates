@@ -141,8 +141,8 @@ export class Guards implements Targets {
     return k.on(i, VERB.HOLD) > 0;
   }
   private drag = { x: 0, z: 0 };
-  each(fn: (id: number, at: Vec3, radius: number) => void): void {
-    this.st.guards.forEach((g, i) => { const k = GUARDS[g.kind]; if (g.act === ACT.DEAD) return; const at = this.mid; at.x = g.x; at.z = g.z; at.y = groundHeight(g.x, g.z) + k.high / 2; fn(i, at, k.r); });
+  each(fn: (id: number, at: Vec3, radius: number) => void, ago = 0): void {
+    this.st.guards.forEach((g, i) => { const k = GUARDS[g.kind]; if (g.act === ACT.DEAD) return; const at = this.mid; [at.x, at.z] = this.was(i, ago); at.y = groundHeight(at.x, at.z) + k.high / 2; fn(i, at, k.r); });
   }
   private mid: Vec3 = { x: 0, y: 0, z: 0 };
   feel(id: number, verb: number, force: number, seconds: number, slot: number, from: Vec3): number {

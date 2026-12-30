@@ -139,6 +139,15 @@ describe('Grapple', () => {
     w.r.step({ a: idle({ buttons: Q, ...look(w, w.p, at.x, at.y, at.z + 0.5) }) });
     expect(w.r.sent.filter((m) => m.type === 'hook').at(-1)!.m.man).toBe(1);
   });
+  test('takes the man who was under the crosshair, though she has sailed on since', () => {
+    const w = sea([HERO.ROOK], 12); w.r.cheat('a', { place: [2.2, 3, 0] }); Object.assign(w.f, { anchor: 0, sail: 1, speed: 6 }); w.r.run(0.5);
+    const where = () => { let at: any; w.crew.each((i: number, o: any) => { if (i === 1) at = { ...o }; }); return at; };
+    const saw = where(), seen = Math.round(w.st.t * 60) & 0xffff;
+    w.r.run(0.35);
+    expect(Math.hypot(where().x - saw.x, where().z - saw.z)).toBeGreaterThan(1);
+    w.r.step({ a: idle({ buttons: Q, ...look(w, w.p, saw.x, saw.y, saw.z), seen }) });
+    expect(w.r.sent.filter((m) => m.type === 'hook').at(-1)!.m.man).toBe(1);
+  });
   test('boots first, and it hurts', () => {
     const w = sea([HERO.ROOK], 12), m = w.crew.fencers.men[1].p;
     board(w, w.p, m.x * 0.5, m.z); w.p.y += 0.05; Object.assign(w.p, { hook: HOOK.FLUNG, grounded: false });

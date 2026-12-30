@@ -1,4 +1,5 @@
 import type { PlayerInput, Pose, Sea, ShipDef, Vec3 } from '@dreadmates/shared';
+import type { Glimpse } from '../arsenal.ts';
 import type { Battle, Sim } from '../battle.ts';
 import type { Hull } from '../decks.ts';
 import type { Guards } from '../guards.ts';
@@ -13,6 +14,8 @@ export interface AbleWorld {
   targets: Targets[];
   /** Tell everyone. Put the moment in it as `t`. */
   tell(type: string, m: unknown): void;
+  /** The world as they saw it when they pressed: a hook goes to what was under their crosshair, however long the word was on its way. */
+  glimpse(p: PlayerSchema, i: PlayerInput): Glimpse;
   /** Close a hole for good. */
   seal(hole: HoleSchema): void;
   /** Haul a swimmer in on a line for so many seconds. */
