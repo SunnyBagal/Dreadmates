@@ -8,6 +8,10 @@ export const S = { t: 0, storm: 1, x: 2, z: 3, heading: 4, speed: 5, flood: 6, w
 export const C = { on: 0, frame: 1, x: 2, y: 3, z: 4, yaw: 5, pitch: 6, station: 7, ctl: 8, ctl2: 9, grounded: 10, vx: 11, vz: 12, load: 13, size: 14 } as const;
 export const SNAPSHOT_SIZE = S.crew + MAX_CREW * C.size;
 const RING = 32;
+/** When nothing newer has come, the world goes on as it was going for this many seconds, and then waits. */
+const GUESS = 0.25;
+/** How quickly a wrong guess is put right, as a share a second, and how far out it may be before we simply cut. */
+const MEND = 9, CUT = 25;
 /** Crew fields copied from the newer side instead of blended. */
 const STEPPED = new Set<number>([C.on, C.frame, C.station, C.grounded, C.load]);
 
@@ -29,6 +33,10 @@ export class Timeline {
   private offset = 0;
   private lastArrival = 0;
   private relock = false;
+  /** What was drawn, less what we have since heard was true. It fades, so putting a guess right never shows as a jump. */
+  private slip = new Float64Array(SNAPSHOT_SIZE);
+  private guessing = false;
+  private slipping = 0;
 
   /** The slot to fill with the next snapshot. Call `commit` when done. */
   get next(): Float64Array { return this.ring[this.count % RING]; }
@@ -64,14 +72,61 @@ export class Timeline {
     else this.time += dt * (1 + clamp(error * 1.5, -0.08, 0.08));
 
     const newest = this.count - 1, oldest = Math.max(0, this.count - RING + 1);
+    // Nor run on for ever with nothing to go on.
+    this.time = Math.min(this.time, this.ring[newest % RING][S.t] + GUESS);
     let i = newest;
     while (i > oldest && this.ring[i % RING][S.t] > this.time) i--;
     const a = this.ring[i % RING], b = this.ring[Math.min(i + 1, newest) % RING];
     const span = b[S.t] - a[S.t];
-    if (i === newest && this.time > a[S.t]) this.starved++;
-    this.blend(a, b, span > 0 ? clamp((this.time - a[S.t]) / span, 0, 1) : 0);
+    if (i === newest && this.time > a[S.t]) {
+      this.starved++;
+      this.guess(a, this.ring[Math.max(oldest, i - 3) % RING]);
+    } else {
+      if (this.guessing) this.was.set(this.now);
+      this.blend(a, b, span > 0 ? clamp((this.time - a[S.t]) / span, 0, 1) : 0);
+      if (this.guessing) this.settle(this.was);
+      this.guessing = false;
+    }
+    this.ease(dt);
     // Keep the sea moving through a gap in the data.
     this.now[S.t] = this.time;
+  }
+
+  private was = new Float64Array(SNAPSHOT_SIZE);
+  /** Carry on from the newest snapshot the way things were moving since an earlier one. */
+  private guess(a: Float64Array, before: Float64Array): void {
+    this.blend(a, a, 0);
+    this.guessing = true;
+    const o = this.now, span = a[S.t] - before[S.t], on = this.time - a[S.t];
+    if (span <= 0 || span > 0.5) return;
+    const k = on / span;
+    if (Math.hypot(a[S.x] - before[S.x], a[S.z] - before[S.z]) < CUT) { this.go(o, a, before, S.x, k); this.go(o, a, before, S.z, k); this.turn(o, a, before, S.heading, k); }
+    if (a[S.foe] && a[S.foe] === before[S.foe] && Math.hypot(a[S.fx] - before[S.fx], a[S.fz] - before[S.fz]) < CUT) { this.go(o, a, before, S.fx, k); this.go(o, a, before, S.fz, k); this.turn(o, a, before, S.fheading, k); }
+    // People change their minds sooner than ships do, and nobody is guessed through a rail or off a ladder: a short way, and only on foot or swimming.
+    const step = Math.min(on, 0.1) / span;
+    for (let p = 0; p < MAX_CREW; p++) {
+      const at = S.crew + p * C.size;
+      if (!a[at + C.on] || !before[at + C.on] || a[at + C.frame] !== before[at + C.frame] || a[at + C.station] || before[at + C.station]) continue;
+      this.go(o, a, before, at + C.x, step); this.go(o, a, before, at + C.z, step);
+    }
+  }
+  private go(o: Float64Array, a: Float64Array, b: Float64Array, i: number, k: number): void { o[i] = a[i] + (a[i] - b[i]) * k; }
+  private turn(o: Float64Array, a: Float64Array, b: Float64Array, i: number, k: number): void { o[i] = a[i] + wrapAngle(a[i] - b[i]) * k; }
+  /** Word has come: note how far out we were drawing things. */
+  private settle(was: Float64Array): void {
+    const o = this.now, s = this.slip;
+    s.fill(0);
+    this.slipping = 1;
+    const pair = (x: number, z: number): void => { const dx = was[x] - o[x], dz = was[z] - o[z]; if (Math.hypot(dx, dz) < CUT) { s[x] = dx; s[z] = dz; } };
+    pair(S.x, S.z); s[S.heading] = wrapAngle(was[S.heading] - o[S.heading]);
+    if (was[S.foe] && was[S.foe] === o[S.foe]) { pair(S.fx, S.fz); s[S.fheading] = wrapAngle(was[S.fheading] - o[S.fheading]); }
+    for (let p = 0; p < MAX_CREW; p++) { const at = S.crew + p * C.size; if (was[at + C.on] && o[at + C.on] && was[at + C.frame] === o[at + C.frame]) pair(at + C.x, at + C.z); }
+  }
+  private ease(dt: number): void {
+    if (this.guessing || this.slipping < 1e-3) return;
+    const o = this.now, s = this.slip, k = this.slipping;
+    for (let i = 0; i < s.length; i++) if (s[i]) o[i] += s[i] * k;
+    this.slipping *= Math.exp(-dt * MEND);
   }
 
   private blend(a: Float64Array, b: Float64Array, k: number): void {
