@@ -109,6 +109,8 @@ const SHOTS = {
   volley: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: 0.05, foe: { far: 40, bearing: 1.5, heading: 0 }, test: { holdFire: true }, click: 120, cam: ship([8, 3.4, 3], [3, 1.6, -2]) },
   enemy: { storm: 0, wait: 3000, foe: { far: 26, bearing: 1.5, heading: 0 }, test: { holdFire: true }, cam: ship([10, 3.5, 8], [24, 3, 2]) },
   enemypair: { storm: 0, hour: 11, wait: 3000, foe: { far: 34, bearing: 0.5, heading: 0 }, test: { holdFire: true, foe2: { far: 44, bearing: -0.3, heading: 0.4 } }, cam: ship([-4, 9, -20], [4, 2, 20]) },
+  mending: { storm: 0, hour: 11, wait: 500, foe: { far: 20, bearing: 1.5, heading: 0 }, test: { anchor: 1, holdFire: true }, then: { holed: 4 }, cam: ship([13, 4.4, 4], [20, 2.2, 0]) },
+  pumping: { storm: 0, hour: 11, wait: 500, foe: { far: 20, bearing: 1.5, heading: 0, flood: 0.5 }, test: { anchor: 1, holdFire: true }, cam: ship([13, 4.4, 4], [20, 2.2, 0]) },
   enemyhurt: { storm: 0, wait: 3500, foe: { far: 30, bearing: 1.5, heading: 0, flood: 0.8 }, test: { holdFire: true }, cam: ship([10, 3.5, 6], [30, 3, 2]) },
   holed: { storm: 0, wait: 1500, test: { breach: 3 }, cam: ship([-0.3, 1.0, 1.2], [0.8, 0.1, -3]) },
   flooded: { storm: 0, wait: 1500, test: { breach: 2, flood: 0.45 }, cam: ship([-0.1, 1.15, 1.6], [0.2, 0.2, -3]) },
@@ -343,9 +345,9 @@ async function one(name) {
     const lead = () => {
       // Where she will be when a ball gets there, as seen from our own deck. The page knows nothing of this: it is the gunner's own judgement.
       const T = d.net().timeline.now, a = f.sight.aim, vx = Math.sin(T[15]) * T[16] - Math.sin(T[4]) * T[5], vz = Math.cos(T[15]) * T[16] - Math.cos(T[4]) * T[5];
-      let x = f.pose.x - a.x, z = f.pose.z - a.z;
-      for (let i = 0; i < 3; i++) { const t = f.sight.lag + Math.hypot(x, z) / 75; x = f.pose.x + vx * t - a.x; z = f.pose.z + vz * t - a.z; }
-      const far = Math.hypot(x, z), g = 20, v2 = 75 * 75, rise = f.pose.y + 1.1 - a.y;
+      let x = f.foes[0].pose.x - a.x, z = f.foes[0].pose.z - a.z;
+      for (let i = 0; i < 3; i++) { const t = f.sight.lag + Math.hypot(x, z) / 75; x = f.foes[0].pose.x + vx * t - a.x; z = f.foes[0].pose.z + vz * t - a.z; }
+      const far = Math.hypot(x, z), g = 20, v2 = 75 * 75, rise = f.foes[0].pose.y + 1.1 - a.y;
       return { yaw: Math.atan2(x, z), far, pitch: Math.atan((v2 - Math.sqrt(v2 * v2 - g * (g * far * far + 2 * rise * v2))) / (g * far)) };
     };
     setInterval(() => { if (d.net().timeline.now[12] !== 1) return; const to = lead(); d.controls.yaw += w(to.yaw - d.pose.heading - d.controls.yaw) * 0.5; d.controls.pitch += (to.pitch - d.controls.pitch) * 0.3; }, 16);
@@ -353,7 +355,7 @@ async function one(name) {
   if (s.struck) { await p.evaluate(() => { const d = window.__dm; dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }); await p.waitForFunction(() => window.__dm.fight().sight.home, null, { polling: 'raf', timeout: 9000 }); }
   if (s.flash) await p.waitForFunction(() => window.__dm.net().timeline.now[0] % 11.3 < 0.12, null, { polling: 'raf', timeout: 20000 });
   if (s.after2) { await p.evaluate((m) => window.__dm.net().room.send('test', m), s.after2); await p.waitForTimeout(s.then); }
-  if (s.track) await p.evaluate(() => { setInterval(() => { const d = window.__dm, f = d.fight().pose, m = d.memory[d.net().slot].feet; d.controls.yaw = Math.atan2(f.x - m.x, f.z - m.z) - d.pose.heading; d.controls.pitch = 0.01; }, 8); });
+  if (s.track) await p.evaluate(() => { setInterval(() => { const d = window.__dm, f = d.fight().foes[0].pose, m = d.memory[d.net().slot].feet; d.controls.yaw = Math.atan2(f.x - m.x, f.z - m.z) - d.pose.heading; d.controls.pitch = 0.01; }, 8); });
   if (s.item) { await p.evaluate((n) => { window.__dm.controls.item = n; }, s.item); await p.waitForTimeout(s.raise ?? 600); }
   for (let i = 0; i < (s.wheel ?? 0); i++) { await p.mouse.move(800, 450); await p.mouse.wheel(0, -100); await p.waitForTimeout(200); }
   if (s.away) { await p.waitForTimeout(s.away); await p.evaluate(() => { window.__dm.controls.item = 0; }); await p.waitForTimeout(500); }

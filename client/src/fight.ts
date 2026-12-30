@@ -56,6 +56,8 @@ export class Fight {
   /** A hook or a patch has been thrown. */
   onAble: (type: string, m: any) => void = () => {};
   private queue: { type: string; m: any }[] = [];
+  /** Where we listen from. */
+  private ear = new THREE.Vector3();
   /** Seconds since each of our guns fired. */
   since: number[];
   /** Shots we have already shown because we fired them ourselves. */
@@ -113,6 +115,7 @@ export class Fight {
   private tell(text: string): void { this.news = text; this.newsFor = 4.5; }
 
   update(net: Net, controls: Controls, sea: Sea, ours: Pose, shipMesh: ShipMesh, tilt: THREE.Quaternion, lens: THREE.PerspectiveCamera, playing: boolean, dt: number): void {
+    this.ear.copy(lens.position);
     const camera = lens.position, T = net.timeline.now, t = T[S.t], me = net.self, gun = me.station - STATION.CANNON, manned = this.def.cannons[gun] !== undefined;
     this.newsFor -= dt; if (this.newsFor <= 0) this.news = '';
     this.shake *= Math.exp(-dt * 5);
@@ -120,7 +123,7 @@ export class Fight {
     for (let i = 0; i < this.loading.length; i++) this.loading[i] = Math.max(0, this.loading[i] - dt);
     for (let i = 0; i < this.since.length; i++) this.since[i] += dt;
 
-    for (const f of this.foes) { f.update(T, t, net.voyage.voyage ?? 0, ours, this.wake, this, dt); if (f.seen && T[S.fflood + f.o] >= 1) this.founder(f.pose, RAIDER, sea, dt); }
+    for (const f of this.foes) { f.hull = net.voyage.foes[f.id].hull ?? 1; f.update(T, t, net.voyage.voyage ?? 0, ours, this.wake, this, dt); if (f.seen && T[S.fflood + f.o] >= 1) this.founder(f.pose, RAIDER, sea, dt); }
 
     // Guns point where their gunners look; an untended one settles level.
     shipMesh.guns.forEach((g, i) => {
@@ -204,6 +207,25 @@ export class Fight {
     if (hurt <= 0.3 || Math.random() >= dt * (3 + hurt * 9)) return;
     shipToWorld(p, (Math.random() - 0.5) * 2, RAIDER.deck + 0.4, (Math.random() - 0.5) * 5, this.a);
     this.fx.puffAt(this.a.x, this.a.y, this.a.z, 0.8, 2.4 + Math.random(), 0.8, 0.5, 2.6, hurt > 0.6 && Math.random() < 0.25 ? 0.6 : -0.65, 0.5);
+  }
+
+  /** Her men at work on her side: the knock of the mallet as it falls, and the pump's water over the rail. */
+  toil(f: FoeView, t: number, dt: number): void {
+    for (let i = 0; i < f.crew.length; i++) {
+      const work = f.men.work[i], beat = work === 1 ? Math.floor((t + i * 2) * 9 / 6.2832 - 0.35) : 0, fell = beat !== f.beat[i];
+      f.beat[i] = beat;
+      if (!work) continue;
+      const at = f.men.place(i), side = at.x < 0 ? -1 : 1;
+      if (work === 1) {
+        if (!fell) continue;
+        shipToWorld(f.pose, at.x + side * 0.6, at.y + 0.7, at.z, this.a);
+        this.audio.mallet(Math.hypot(this.a.x - this.ear.x, this.a.z - this.ear.z));
+        this.fx.puffAt(this.a.x, this.a.y, this.a.z, 0, 0.5, 0, 0.09, 0.4, -0.45, 0.5);
+      } else if (Math.random() < dt * 26) {
+        shipToWorld(f.pose, side * (hullHalfWidth(RAIDER, at.z) + 0.35 + Math.random() * 0.5), RAIDER.deck - 0.1 - Math.random() * 0.5, at.z, this.a);
+        this.spray.splash(this.a.x, this.a.y, this.a.z, 1.3, 3);
+      }
+    }
   }
 
   /** Boiling water round a ship as she goes under. */

@@ -18,6 +18,8 @@ export class RaiderCrew {
   readonly guards = POSTS.map(() => false);
   readonly cut = POSTS.map(() => 0);
   readonly began = POSTS.map(() => false);
+  /** What each has gone to do about her side: 1 hammering, 2 at the pump. */
+  readonly work = POSTS.map(() => 0);
   private armed = POSTS.map(() => false);
   private blows = POSTS.map(() => -1);
   private at = POSTS.map((p) => ({ x: p.x, y: p.y, z: p.z }));
@@ -33,7 +35,7 @@ export class RaiderCrew {
       const post = POSTS[i], up = (this.bits >> i & 1) === 1, m = M.at + (this.id * FOE_MEN + i) * M.size, loose = T[m + M.loose] === 1, at = this.at[i];
       this.since[i] += dt;
       let walking = false, forward = 1, speed = 0;
-      this.armed[i] = up && loose && T[m + M.armed] === 1; this.guards[i] = up && loose && T[m + M.guard] === 1;
+      this.work[i] = up && loose ? T[m + M.work] : 0; this.armed[i] = up && loose && T[m + M.armed] === 1; this.guards[i] = up && loose && T[m + M.guard] === 1;
       if (loose) {
         const x = T[m + M.x], y = T[m + M.y], z = T[m + M.z], dx = x - at.x, dz = z - at.z, far = Math.hypot(dx, dz);
         // Where the server has him, with the last of a step out of his post eased away.
@@ -57,7 +59,7 @@ export class RaiderCrew {
       c.group.position.set(at.x, at.y, at.z); c.group.rotation.y = this.yaw[i];
       v.frame = FRAME.SHIP; v.grounded = true; v.forward = forward; v.speed = speed; v.time = t + i * 2; v.ctl = wheel; v.pitch = 0;
       v.station = !up ? STATION.DOWN : post.crosses || loose ? STATION.NONE : STATION.HELM;
-      v.item = this.item(i);
+      v.item = this.item(i); v.busy = this.work[i] ? 4 + this.work[i] : 0;
       v.aim = i > 0 && (this.bits & MEN.aim << (i - 1)) !== 0;
       v.blow = this.since[i]; v.cut = this.cut[i]; v.guard = this.guards[i] ? 1 : 0; v.raider = true;
       v.charge = this.armed[i] || v.aim ? 0 : clamp(this.since[i] / 2.5, 0, 1) % 1;
@@ -66,6 +68,8 @@ export class RaiderCrew {
       c.recoil(up ? hit : 0);
     });
   }
+  /** Where he stands, in her space. */
+  place(i: number): { x: number; y: number; z: number } { return this.at[i]; }
   /** What each has in hand, for the mesh. */
-  item(i: number): number { return !(this.bits >> i & 1) ? ITEM.HANDS : this.armed[i] ? ITEM.SWORD : POSTS[i].crosses ? ITEM.RIFLE : ITEM.HANDS; }
+  item(i: number): number { return !(this.bits >> i & 1) || this.work[i] ? ITEM.HANDS : this.armed[i] ? ITEM.SWORD : POSTS[i].crosses ? ITEM.RIFLE : ITEM.HANDS; }
 }

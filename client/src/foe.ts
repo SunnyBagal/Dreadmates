@@ -28,9 +28,12 @@ export class FoeView {
   /** Seconds since each of her guns fired, and since any did and gave her away. */
   readonly since = RAIDER.cannons.map(() => 99);
   flashed = 99;
+  /** How sound her timbers are, and which blow of the mallet each of her men is at. */
+  hull = 1;
+  readonly beat = [0, 0, 0];
   private rig: ShipPose = { wheel: 0, sail: 1, trim: 0, anchor: 0, fill: 0.8, heading: 0, wind: 0 };
   private view: CrewView = { frame: 0, speed: 0, forward: 0, station: 0, grounded: true, ctl: 0, pitch: 0, time: 0, y: 0, busy: 0, load: 0 };
-  private turn = 0; private lastHeading = 0; private battered = 0;
+  private turn = 0; private lastHeading = 0;
 
   constructor(id: number, env: Env, light?: THREE.IUniform) {
     this.id = id; this.o = id * RAID;
@@ -73,7 +76,7 @@ export class FoeView {
     if (!this.is(T)) this.ship.fly(RAIDER_FLAGS[(voyage + this.id) % RAIDER_FLAGS.length]);
     const on = this.is(T) > 0 && T[S.fflood + o] < 1.97, d = RAIDER;
     this.ship.group.visible = on;
-    if (!on) { this.battered = 0; return; }
+    if (!on) return;
     const r = this.rig;
     r.wheel = T[S.fwheel + o]; r.sail = T[S.fsail + o]; r.trim = T[S.ftrim + o]; r.heading = T[S.fheading + o]; r.wind = windDirection(t);
     r.fill += (0.25 + sailEfficiency(r.heading, r.trim, t) * 0.75 - r.fill) * (1 - Math.exp(-dt * 2.5));
@@ -84,12 +87,11 @@ export class FoeView {
       g.traverse += (aim - g.traverse) * (1 - Math.exp(-dt * 2)); g.lift += ((Math.abs(off) < 1 ? 0.12 : GUN.rest) - g.lift) * (1 - Math.exp(-dt * 2)); g.kick = kick(this.since[i], GUN.reload);
     });
     this.ship.update(r, T[S.storm]);
-    // Hers is told by the water in her. She pumps it out, but her scars stay.
-    this.battered = Math.max(this.battered, Math.min(1, T[S.fflood + o]));
-    this.ship.hurt(1 - this.battered);
+    this.ship.hurt(this.hull);
     wake.ship(this.pose.x, this.pose.z, this.pose.heading, T[S.fspeed + o], dt, d, this.id + 1);
     this.men.update(this.crew, this.view, r.wheel, to, t, T, dt);
     this.ship.strike(this.is(T) === 3, dt);
+    fight.toil(this, t, dt);
     fight.suffer(this.pose, T[S.fflood + o], dt);
   }
 }
