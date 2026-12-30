@@ -57,7 +57,7 @@ const S = {
     await her(p, -13, 5, 6); await wait(p, 700); await shot(p, 'chain-low'); await her(p, 11, 8, -8); await wait(p, 300); await shot(p, 'chain-high'); log('chain', await works(p));
   },
   async leap() {
-    const p = await sea(3, 40); await send(p, { water: [30, -9, 0] }); await wait(p, 300); await look(p, 1.57, 1.05); await p.keyboard.down('w'); await p.keyboard.press('q'); await wait(p, 700); await shot(p, 'leap-deep'); await her(p, -9, 6, -10);
+    const p = await sea(3, 40); const at = await p.evaluate(() => { const o = window.__dm.fight().foes[0].pose; return [o.x + Math.sin(o.heading) * 3, o.z + Math.cos(o.heading) * 3]; }); await send(p, { water: [at[0] - 7, -9, at[1]] }); await wait(p, 300); await look(p, 1.57, 1.05); await p.keyboard.down('w'); await p.keyboard.press('q'); await wait(p, 700); await shot(p, 'leap-deep'); await her(p, -9, 6, -10);
     for (let i = 0; i < 4; i++) { await wait(p, 260); await shot(p, `leap-${i}`); } log('leap', await me(p));
   },
   async spared() {
