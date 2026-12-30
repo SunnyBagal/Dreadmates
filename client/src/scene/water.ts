@@ -91,7 +91,7 @@ export function surface<T extends THREE.Material>(mat: T, env: Env, ways: Ways =
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float lamp, shine; varying float vLamp, vShine; varying vec3 vSea; uniform float uFolk;')
       // Far off somebody is drawn a little stouter, up to a hand's breadth round the trunk. Never his arms or his height, or he would be seen where no ball can hit him: see `RAIDERS.girth`.
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLamp = lamp; vShine = shine;')
-      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed.xz += objectNormal.xz * (uFolk * 0.12 * smoothstep(20.0, 110.0, distance(cameraPosition, modelMatrix[3].xyz)) * (1.0 - smoothstep(0.28, 0.46, length(transformed.xz))));')
+      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n#ifdef USE_SKINNING\ntransformed.xz += objectNormal.xz * (uFolk * 0.12 * smoothstep(20.0, 110.0, distance(cameraPosition, modelMatrix[3].xyz)) * (1.0 - smoothstep(0.28, 0.46, length(transformed.xz))));\n#endif')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvSea = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying float vLamp, vShine; varying vec3 vSea; uniform vec3 uDeep, uShallow, uLamplight; uniform float uSeaY, uUnder, uDark, uWet, uAbove, uHold, uFolk, uFired; uniform sampler2D uNoise;\n${DEPTHS_GLSL}\n${UNDER_GLSL}`)
