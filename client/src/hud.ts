@@ -197,8 +197,8 @@ export class Hud {
   /** The next thing to do, the gold mark on the compass, and what is in the purse and the larder. */
   private voyage(net: Net, view: number, me: Vec3, ours: Pose, dt: number): void {
     const v = net.voyage, g = nextGoal(v.loot, v.site, v.bound, net.slot, net.self.frame, me, ours, this.goal);
-    // Ashore with something to do close by, that comes first.
-    if (net.self.frame !== FRAME.LAND || !g.title || Math.hypot(g.x - me.x, g.z - me.z) > 120) astray(net.self.frame, me, ours, net.timeline.now[S.flood], g);
+    // Ashore with something to do close by, that comes first. And nobody who has been felled can swim after her.
+    if (v.hp[net.slot] > 0 && (net.self.frame !== FRAME.LAND || !g.title || Math.hypot(g.x - me.x, g.z - me.z) > 120)) astray(net.self.frame, me, ours, net.timeline.now[S.flood], g);
     if (this.task !== g.title + g.text) {
       this.task = g.title + g.text;
       const box = $('task');
