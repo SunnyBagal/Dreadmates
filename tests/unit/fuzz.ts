@@ -47,6 +47,8 @@ export function fuzz(seed: number, minutes: number, level = 1): { faults: Fault[
       if (!h || h.left-- <= 0) hands.set(id, (h = { left: 5 + Math.floor(r() * 90), i: idle({ mx: pick([-1, 0, 0, 1]), mz: pick([-1, 0, 1, 1, 1]), yaw: r() * 6.28, pitch: r() - 0.5, buttons: (r() < 0.6 ? pick(KEYS) : 0) | (r() < 0.2 ? pick(KEYS) : 0), item: pick([0, 0, 1, 2, 3]), aimYaw: r() * 6.28, aimPitch: r() - 0.5, seen: Math.round(st.t * 60) & 0xffff }) }));
       go[id] = h.i;
     }
+    // A mate sent home and hired again later is somebody new.
+    for (const id of was.keys()) if (!st.players.has(id)) was.delete(id);
     const before = st.loot.map((a: any) => ({ kind: a.kind, by: a.by, frame: a.frame, deep: a.deep })), told = room.sent.length;
     try { room.step(go); } catch (e) { fault('threw', (e as Error).stack?.split('\n').slice(0, 4)); break; }
     const news = room.sent.slice(told);
