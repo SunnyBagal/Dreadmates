@@ -7,6 +7,7 @@ import {
 import { Arsenal } from './arsenal.ts';
 import { Battle, FOE, freshShip, type Sim } from './battle.ts';
 import { Guards } from './guards.ts';
+import { Hands } from './hands.ts';
 import { Haul } from './haul.ts';
 import { Mate } from './mate.ts';
 import { Helmsman, MATE, berthNear, warp } from './pilot.ts';
@@ -23,6 +24,8 @@ const GREED = 9;
 
 export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }> {
   maxClients = MAX_CREW;
+  /** Sixty inputs a second, and room for all that a dying connection saved up before it was given up on. Anyone past this is put off the ship. */
+  maxMessagesPerSecond = 900;
   patchRate = PATCH_MS;
   state = new VoyageState();
   inputs = this.defineInput(InputSchema, {
@@ -42,6 +45,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   readonly targets: Targets[] = [];
   private arsenal!: Arsenal;
   private raiders!: Raiders;
+  private hands = new Hands();
   private powder!: Powder;
   /** Raiders may come. Off in tests, until one asks for them. */
   private raids = true;
@@ -125,8 +129,12 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.placeOnDeck(p);
     this.state.hp[slot] = HP.full;
     this.downed[slot] = 0;
+    this.hands.fresh(slot);
     this.state.players.set(client.sessionId, p);
   }
+  private faults = 0;
+  /** Something went wrong in here. Say so, and sail on: otherwise one bad step would take every other crew's room down with it. */
+  onUncaughtException(e: Error, where: string): void { if (this.faults++ < 5 || this.faults % 3600 === 0) console.error(`Fault ${this.faults} in ${where}, room ${this.roomId}:`, e); }
   onLeave(client: Client): void {
     const p = this.state.players.get(client.sessionId);
     if (p) { this.haul.drop(p); this.state.busy[p.slot] = 0; }
@@ -198,8 +206,9 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
 
     for (const [id, p] of st.players) {
       let n = 0;
-      // Normally one input per tick. Late ones may catch up, but a client cannot bank a burst of speed.
-      for (const input of this.inputs.get(id)) {
+      // Normally one input per tick. Late ones may catch up, but nobody gets more than their share.
+      const line = this.inputs.get(id), most = this.hands.most(p.slot, line.size);
+      if (most) for (const input of line) {
         const pressed = input.buttons & ~p.held, fresh = (pressed & BTN.USE) !== 0;
         const was = p.station, blows = p.blows;
         stepPlayer(this.ship, p, input, dt);
@@ -212,8 +221,10 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
         this.haul.work(p, input.buttons, pressed, this.pose, this.sea, dt);
         const gun = p.station - STATION.CANNON;
         if (input.buttons & BTN.FIRE && this.ship.cannons[gun]) this.battle.fire(gun, p.ctl, p.ctl2, this.pose, this.sim);
-        if (++n >= 4) break;
+        if (++n >= most) break;
       }
+      const still = this.hands.used(p, n);
+      if (still) stepPlayer(this.ship, p, still, dt);
       this.applyStation(p);
     }
     this.helm(dt);
