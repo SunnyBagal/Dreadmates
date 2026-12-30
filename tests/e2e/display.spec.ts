@@ -18,16 +18,17 @@ test('from the spot where you start, turning to the island offers to sail there'
 
 test('a tap on T while the page stalls still sends her to the island, and is not taken for holding it', async ({ browser }) => {
   const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults);
-  await p.evaluate(async (t) => {
-    const d = window.__dm, key = (type: string) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyT', key: 't' })), frame = () => new Promise(requestAnimationFrame);
-    d.controls.yaw = Math.atan2(t.x - d.pose.x, t.z - d.pose.z) - d.pose.heading;
-    await frame(); await frame();
+  await p.evaluate((t) => { const d = window.__dm; d.controls.yaw = Math.atan2(t.x - d.pose.x, t.z - d.pose.z) - d.pose.heading; }, { x: TREASURE.x, z: TREASURE.z });
+  // Nobody presses before the game has seen what they look at.
+  await expect(p.locator('#prompt')).toContainText('Sail to Gullbone Isle');
+  await p.evaluate(async () => {
+    const key = (type: string) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyT', key: 't' })), frame = () => new Promise(requestAnimationFrame);
     key('keydown');
     const from = performance.now(); while (performance.now() - from < 700);
     // The page draws again before it hears that the key came up.
     await frame(); await frame();
     key('keyup');
-  }, { x: TREASURE.x, z: TREASURE.z });
+  });
   await expect(p.locator('#bo')).toContainText('Gullbone Isle');
   expect(faults).toEqual([]);
 });
