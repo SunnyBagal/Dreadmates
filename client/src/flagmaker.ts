@@ -1,5 +1,5 @@
-import { DEFAULT_FLAG, FLAG_BADGES, FLAG_COLOURS, FLAG_CUTS, FLAG_NAME, FLAG_PATTERNS, FLAG_PLACES, FLAG_SIZES, flagName, randomFlag, readFlag, writeFlag, type Flag } from '@dreadmates/shared';
-import { drawBadge } from './badges.ts';
+import { DEFAULT_FLAG, FLAG_BADGES, FLAG_COLOURS, FLAG_CUTS, FLAG_NAME, FLAG_PATTERNS, FLAG_PLACES, FLAG_SIZES, FLAG_SKULLS, flagLight, flagName, randomFlag, readFlag, writeFlag, type Flag } from '@dreadmates/shared';
+import { drawBadge, fetchSkulls } from './badges.ts';
 import { LETTERS, clothEdge, paintFlag } from './scene/flag.ts';
 import './flagmaker.css';
 
@@ -23,7 +23,7 @@ export function savedFlag(): string | undefined {
 function saveFlag(text: string): void { try { localStorage.setItem(KEY, text); } catch { /* Private windows may refuse. */ } }
 
 const hex = (c: number): string => `#${FLAG_COLOURS[c].hex.toString(16).padStart(6, '0')}`;
-const swatch = (k: Choice, title: string, labels: readonly string[], kind: string): string => `<fieldset class="${kind}"><legend>${title}</legend><div${kind === 'words' ? ' class="seg"' : ''}>${labels.map((l, i) => `<label title="${l}"><input type="radio" name="${k}" value="${i}" aria-label="${title}: ${l}"><span>${kind === 'words' ? l : kind === 'dye' ? '' : '<canvas></canvas>'}</span></label>`).join('')}</div></fieldset>`;
+const swatch = (k: Choice, title: string, labels: readonly string[], kind: string, legend = title, from = 0): string => `<fieldset class="${kind}"><legend>${legend}</legend><div${kind === 'words' ? ' class="seg"' : ''}>${labels.map((l, i) => `<label title="${l}"><input type="radio" name="${k}" value="${from + i}" aria-label="${title}: ${l}"><span>${kind === 'words' ? l : kind === 'dye' ? '' : '<canvas></canvas>'}</span></label>`).join('')}</div></fieldset>`;
 
 /** The flag maker: a page of its own over whatever is open. Everything in it is a choice from a list, but for the name. */
 export class FlagMaker {
@@ -58,7 +58,8 @@ export class FlagMaker {
       <form>
         ${swatch('pattern', 'Pattern', FLAG_PATTERNS, 'cloths')}
         <div class="dyes">${swatch('ground', 'Cloth', names, 'dye')}${swatch('second', 'Pattern colour', names, 'dye')}${swatch('ink', 'Badge and name', names, 'dye')}</div>
-        ${swatch('badge', 'Badge', FLAG_BADGES, 'badges')}
+        ${swatch('badge', 'Badge', FLAG_BADGES.slice(0, FLAG_SKULLS), 'badges')}
+        ${swatch('badge', 'Badge', FLAG_BADGES.slice(FLAG_SKULLS), 'skulls', 'Skulls', FLAG_SKULLS)}
         ${swatch('size', 'Badge size', FLAG_SIZES, 'words')}${swatch('place', 'Badge place', FLAG_PLACES, 'words')}${swatch('cut', 'Loose end', FLAG_CUTS, 'words')}
       </form></div>`;
     document.body.append(r);
@@ -101,6 +102,7 @@ export class FlagMaker {
     this.say(mine ? '' : 'The captain chooses the flag here. Yours is kept for a ship of your own.');
     this.fill();
     this.root.focus();
+    fetchSkulls().then(() => { this.stale = true; }, () => {});
     document.fonts.load(LETTERS).then(() => { this.stale = true; }, () => {});
     requestAnimationFrame(this.wave);
   }
@@ -162,6 +164,10 @@ export class FlagMaker {
       k.fillStyle = hex(f.ground); k.fillRect(0, 0, 44, 44);
       if (i) drawBadge(k, i, 22, 22, 35, hex(f.ink));
       else { k.strokeStyle = hex(f.ink); k.lineWidth = 2; k.beginPath(); k.moveTo(15, 29); k.lineTo(29, 15); k.stroke(); }
+    });
+    each('skulls', 72, 72, (k, i) => {
+      k.fillStyle = hex(f.ground); k.fillRect(0, 0, 72, 72);
+      drawBadge(k, FLAG_SKULLS + i, 36, 36, 60, hex(f.ink), undefined, undefined, flagLight(f.ink) > flagLight(f.ground));
     });
   }
 
