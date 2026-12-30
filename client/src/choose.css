@@ -17,7 +17,7 @@
 .take { padding: .5em .8em 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .take::after { content: ""; position: absolute; inset: 0; }
 .take:not(:disabled):hover::after { background: #fff3dc12; }
 .card h3 { display: block; margin: 0 .35em 0 0; font: 700 1.95em/1 var(--carved); color: var(--sun); } .card.taken h3, .card.locked h3 { color: #cdbb9b; } .trade { opacity: .85; }
-.card .line { margin: .4em .8em 0; line-height: 1.25; } .line b { color: #ffe1a6; } .line b::after { content: "."; }
+.card .line { margin: .4em .8em 0; line-height: 1.25; } .card .line b { color: #ffe1a6; } .card .line b::after { content: "."; }
 .card kbd { min-width: max(27px, 1.55em); height: max(27px, 1.55em); padding: 0 .3em; font-size: max(16px, 1.05em); line-height: max(25px, 1.42em); margin: -.4em .35em -.35em 0; vertical-align: middle; }
 .who { margin: auto .8em .5em; padding-top: .4em; font-weight: 700; } .card.mine .who { color: var(--sun); } .who:empty { display: none; }
 .card.captain .who::before { content: ""; display: inline-block; width: 1.5em; height: 1em; margin-right: .4em; vertical-align: -.12em; background: var(--hat) center / contain no-repeat; }
