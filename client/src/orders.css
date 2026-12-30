@@ -1,14 +1,15 @@
 /* Orders to the mates: the wheel under G, and what they say back. */
 #orders { position: absolute; left: 50%; top: 50%; width: 460px; height: 460px; margin: -230px; border-radius: 50%; background: radial-gradient(circle, #1c100ae8 0 27%, #1c100ac0 28% 58%, #1c100a00 71%); text-shadow: var(--edged); }
 #orders[hidden] { display: none; }
-#hud.ordering #prompt { visibility: hidden; }
+#hud.ordering #prompt, #hud.ordering .speech, #hud.ordering #news { visibility: hidden; }
 #orders > span { position: absolute; left: 50%; top: 50%; width: 112px; margin: -48px -56px; text-align: center; font-size: 17px; line-height: 1.05; opacity: .82; }
 #orders > span .ico { --s: 52px; display: block; margin: 0 auto 3px; }
 #orders > span kbd { position: absolute; left: 14px; top: -4px; }
 #orders > span.on { opacity: 1; color: var(--sun); scale: 1.15; }
 #orders > p { position: absolute; left: 50%; top: 50%; width: 132px; margin: 0; transform: translate(-50%, -50%); text-align: center; font-size: 16px; line-height: 1.15; }
 #orders > p b { display: block; font: 700 25px/1.1 var(--carved); color: var(--sun); }
-.speech { position: absolute; left: 0; top: 0; padding: 0 5px 2px; border: 9px solid transparent; border-image: url("/ui/paper.webp") 27 fill / 9px; color: #37200f; font-size: 18px; line-height: 1.15; white-space: nowrap; filter: drop-shadow(0 2px 3px #0008); will-change: transform; }
-.speech[hidden] { display: none; }
+/* Held a little above the head, so the name there can still be read. */
+.speech { position: absolute; left: 0; top: 0; margin-top: -26px; text-shadow: none; padding: 0 5px 2px; border: 9px solid transparent; border-image: url("/ui/paper.webp") 27 fill / 9px; color: #37200f; font-size: 18px; line-height: 1.15; white-space: nowrap; filter: drop-shadow(0 2px 3px #0008); will-change: transform; }
+.speech[hidden] { display: none; } .speech.aside { margin-top: 30px; }
 @media (min-height: 1150px) and (min-width: 1900px) { #orders { zoom: 1.4; } .speech { font-size: 25px; } }
 @media (max-height: 620px) { #orders { zoom: .8; } }
