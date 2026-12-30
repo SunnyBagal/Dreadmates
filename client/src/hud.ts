@@ -292,7 +292,8 @@ export class Hud {
     }
     const beast = this.beast;
     this.dial.mark('beast', view, beast.text ? Math.atan2(beast.x - eye.x, beast.z - eye.z) : undefined, beast.text);
-    if (fight.news !== this.told) { this.told = fight.news; $('news').textContent = this.told; $('news').classList.toggle('on', this.told !== ''); }
+    const word = net.hushed ? 'No word from the ship. Waiting for the line to come back.' : fight.news;
+    if (word !== this.told) { this.told = word; $('news').textContent = this.told; $('news').classList.toggle('on', this.told !== ''); }
     let open = 0;
     for (let i = 0; i < net.holes.length; i++) if (net.holes[i].open) open++;
     const wet = now[S.flood], hp = net.hp;

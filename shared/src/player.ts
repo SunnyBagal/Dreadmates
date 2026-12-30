@@ -211,6 +211,8 @@ function stepDeck(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number): void 
     return;
   }
   wish(p, i, PLAYER.walk * ease(p), p.grounded ? 16 : flying(p) ? 0.4 : 3.5, dt);
+  // Standing still on deck is quite still. Otherwise the last of it fades for ever, and everyone is told of it thirty times a second.
+  if (!i.mx && !i.mz && Math.abs(p.vx) + Math.abs(p.vz) < 0.001) p.vx = p.vz = 0;
   if (p.grounded && i.buttons & BTN.JUMP) { p.vy = PLAYER.jump; p.grounded = false; }
   const x = p.x, y = p.y, z = p.z;
   p.vy -= GRAVITY * dt;

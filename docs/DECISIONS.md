@@ -164,4 +164,10 @@
 
 **Coral is mostly dull, with one warm piece in four or five,** and small things are drawn only close by.
 
+**Each player is sent only what they could see.** The raider, her crew, the guardians and loot adrift are held back until shortly before they could come into view. That saves data and leaves a cheat nothing to find. Whoever reads them on the client must allow for their being missing.
+
+**A silent line:** the world sails on for half a second, then waits. After about nine seconds the page starts coming back by itself.
+
+**Late inputs are caught up gently,** at most four a step and only after a long wait, so nobody sees a mate dart.
+
 **Pinned versions:** see each `package.json`. The dev start uses pnpm and Node's own TypeScript support, so there is no extra runner.

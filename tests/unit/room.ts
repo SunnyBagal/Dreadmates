@@ -17,7 +17,7 @@ export class TestRoom {
   }
   join(id: string, wants?: object): any { this.room.onJoin({ sessionId: id }, wants); return this.player(id); }
   /** Cut off without a goodbye, and back again. */
-  drop(id: string): void { this.room.allowReconnection = () => {}; this.room.onDrop({ sessionId: id }); }
+  drop(id: string): void { this.room.allowReconnection = () => Promise.reject(new Error('never came back')); this.room.onDrop({ sessionId: id }); }
   back(id: string): void { this.room.onReconnect({ sessionId: id }); }
   leave(id: string): void { this.room.onLeave({ sessionId: id }); }
   player(id: string): any { return this.room.state.players.get(id); }
