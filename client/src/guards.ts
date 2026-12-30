@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { ACT, DRAWN, GUARD, GUARD_POSTS, LAIR, SWEEP, TUG, blowOf, clamp, footing, groundHeight, swingAt, wrapAngle } from '@dreadmates/shared';
+import { ACT, DRAWN, FRAME, GUARD, GUARD_POSTS, LAIR, SWEEP, TUG, blowOf, clamp, footing, groundHeight, swingAt, touches, wrapAngle, type Vec3 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
 import type { Fight } from './fight.ts';
 import type { Net } from './net.ts';
 import { GuardMesh, type GuardView } from './scene/guards.ts';
+import type { Hulk } from './fallen.ts';
 import { Havoc } from './scene/havoc.ts';
 import type { Env } from './scene/env.ts';
 
@@ -38,6 +39,9 @@ export class GuardsView {
   private shock = GUARD_POSTS.map(() => 0);
   jolt(i: number, by: number): void { this.shock[i] = Math.max(this.shock[i], by); }
   dead(i: number): boolean { return this.began[i].act === ACT.DEAD || this.began[i].act < 0; }
+  /** Those still standing, as something for a view to keep out of, claws and all. */
+  readonly hulks: Hulk[] = [];
+  private posts: Hulk[] = GUARD_POSTS.map((g) => ({ x: 0, y: 0, z: 0, r: g.kind === GUARD.BELLWARDEN ? 1.2 : 1.5, tall: g.kind === GUARD.BELLWARDEN ? 3.7 : 1.9 }));
   /** Set by tools to hold one of them in the middle of an act, to be looked at. */
   hold: { i: number; act: number; age: number; part?: number; out?: number }[] = [];
 
@@ -59,8 +63,26 @@ export class GuardsView {
     for (let i = 0; i < this.meshes.length; i++) { const g = v.guards[i], at = 1 + i * FIELDS; o[at] = g.act; o[at + 1] = g.x; o[at + 2] = g.z; o[at + 3] = g.yaw; o[at + 4] = g.hp; o[at + 5] = g.nth; o[at + 6] = g.part; o[at + 7] = g.hold; o[at + 8] = g.out; o[at + 9] = g.wind; }
   }
 
-  update(t: number, eye: THREE.Vector3, sight: number, fight: Fight, audio: Audio, dt: number): void {
+  /** Called the moment one of their blows goes through us on our own screen. The server judges by the same moment and the same rule, but its word takes a while to come. */
+  onStruck: (heavy: boolean) => void = () => {};
+  /** The last blow to touch us, guardian by guardian. */
+  private felt = GUARD_POSTS.map(() => -1);
+  /** Is it going through us now? `feet` are where we are drawn. */
+  private touch(i: number, v: GuardView, x: number, y: number, z: number, yaw: number, feet: Vec3): void {
+    const b = blowOf(v.act, v.part), t = b ? v.age - v.hold! - b.wind : -1, net = this.net!;
+    if (!b?.hurt || t < 0 || t > b.strike || net.hp <= 0 || (net.self.frame !== FRAME.LAND && net.self.frame !== FRAME.WATER)) return;
+    const id = this.began[i].nth * 64 + (b.beat ? Math.floor(t / b.beat) : 0);
+    if (this.felt[i] === id) return;
+    const wet = net.self.frame === FRAME.WATER, dx = feet.x - x, dz = feet.z - z, sin = Math.sin(yaw), cos = Math.cos(yaw), low = v.act === ACT.RING || v.act === ACT.REAP || v.act === ACT.FLING;
+    if ((wet && net.self.y < -2.2) || !touches(v.act, b, t, dx * sin + dz * cos, dx * cos - dz * sin, wet ? 0 : feet.y - (low ? groundHeight(feet.x, feet.z) : y))) return;
+    this.felt[i] = id;
+    // On a raised blade it rings instead, and that is told by the server.
+    if (b.crush || !net.self.guard) this.onStruck(!!b.heavy || !!b.crush);
+  }
+
+  update(t: number, eye: THREE.Vector3, feet: Vec3, sight: number, fight: Fight, audio: Audio, dt: number): void {
     this.group.visible = this.count > 0 && Math.hypot(eye.x - LAIR.x, eye.z - LAIR.z) < Math.min(DRAWN.guards, sight + LAIR.r);
+    this.hulks.length = 0;
     if (!this.count) return;
     let n = this.count - 1;
     const oldest = Math.max(0, this.count - RING + 1);
@@ -78,6 +100,7 @@ export class GuardsView {
       w.x = x; w.z = z;
       w.speed += ((moved > 14 || blowOf(act) ? 0 : moved) - w.speed) * (1 - Math.exp(-dt * 10));
       const y = footing(m.kind, x, z);
+      if (act !== ACT.DEAD) { const o = this.posts[i]; o.x = x; o.y = y; o.z = z; this.hulks.push(o); }
       // Struck, it rocks away from us and comes back.
       const hit = (this.shock[i] *= Math.exp(-dt * 9)), away = Math.hypot(x - eye.x, z - eye.z) || 1;
       m.group.position.set(x + (x - eye.x) / away * hit * 0.13, y, z + (z - eye.z) / away * hit * 0.13);
@@ -87,6 +110,7 @@ export class GuardsView {
       if (held) { v.act = held.act; v.age = held.age; v.time = 3; v.speed = 0; v.part = held.part ?? 0; v.hold = 0; v.out = held.out ?? 0; v.caught = false; }
       m.animate(v, dt);
       if (m.kind === GUARD.BELLWARDEN) this.havoc.draw(v, x, z, yaw, dt);
+      if (!held) this.touch(i, v, x, y, z, yaw, feet);
       if (!held) this.effects(i, v, x, y, z, yaw, eye, fight, audio, dt);
     }
   }
@@ -105,6 +129,7 @@ export class GuardsView {
       case ACT.RAMPAGE: bellow(audio, far, 1.1, 1); break;
       case ACT.WHIRL: bellow(audio, far, 0.9, 0.8); gale(audio, far); break;
       case ACT.RING: audio.toll(far, 0.7); audio.groan(far, 0.8); break;
+      case ACT.FLING: bellow(audio, far, 0.9, 1.4); audio.chain(far); break;
       case ACT.TURN: bellow(audio, far, 1.4, 0.75); audio.toll(far, 1); break;
       case ACT.REELING: audio.toll(far, 0.8); audio.crash(far); break;
       case ACT.POUNCE: case ACT.BALK: audio.chitter(far, 1.1); break;

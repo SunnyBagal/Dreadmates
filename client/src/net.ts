@@ -1,5 +1,6 @@
 import { Client, CloseCode, Predict, type Reconciler, type Room } from '@colyseus/sdk';
 import { FOES, FOE_MEN, FRAME, BODIES, drag, ride, PORT, ROOM, shipOfLevel, stepPlayer, type Arms, type Calling, type Drawing, type Flow, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState, type Swell, type Work } from '@dreadmates/shared';
+import { Pull } from './pull.ts';
 import { C, M, RAID, S, Timeline } from './timeline.ts';
 
 export type Mate = PlayerState & { slot: number; hero: number; name: string; bot: boolean };
@@ -63,6 +64,7 @@ export class Net {
   private me: Reconciler<Crew, PlayerInput>;
   private input: Input;
   private seenReconcile = 0;
+  private pull = new Pull();
   private bySlot: (Crew | undefined)[] = Array(BODIES).fill(undefined);
   /** Largest recent correction to our own position, in metres. Fades over a few seconds. */
   correction = 0;
@@ -86,7 +88,7 @@ export class Net {
     this.predict = Predict.get(room);
     this.me = this.predict.reconciler(self as never, {
       input,
-      step: (ctx, s, i) => { if (state.hp[self.slot] > 0) drag(state.guards, s as Crew, ctx.dt); stepPlayer(ship, s as Crew, i as PlayerInput, ctx.dt); if ((s as Crew).frame === FRAME.WATER) { this.adrift(s as Crew); ride((state as Voyage).flows, s as Crew, ctx.dt); } },
+      step: (ctx, s, i) => { if (state.hp[self.slot] > 0) drag(this.pull.at((i as PlayerInput).seen ?? 0), s as Crew, ctx.dt); stepPlayer(ship, s as Crew, i as PlayerInput, ctx.dt); if ((s as Crew).frame === FRAME.WATER) { this.adrift(s as Crew); ride((state as Voyage).flows, s as Crew, ctx.dt); } },
       smoothMs: 70,
       // Changing frame moves `frame` by 1000, so it cuts cleanly. The renderer glides it in world space.
       snap: 40,
@@ -129,7 +131,7 @@ export class Net {
   private record(): void {
     const v = this.room.state as Voyage, o = this.timeline.next, s = v.ship;
     if (v.level !== this.ship.level) { Object.assign(this.ship, shipOfLevel(v.level)); this.onRefit(); }
-    o[S.t] = v.t; o[S.storm] = v.storm;
+    o[S.t] = v.t; o[S.storm] = v.storm; this.pull.record(v.t, v.guards);
     o[S.x] = s.x; o[S.z] = s.z; o[S.heading] = s.heading; o[S.speed] = s.speed; o[S.flood] = s.flood;
     o[S.wheel] = s.wheel; o[S.sail] = s.sail; o[S.trim] = s.trim; o[S.anchor] = s.anchor; o[S.pace] = s.pace;
     for (let i = 0; i < FOES; i++) {
