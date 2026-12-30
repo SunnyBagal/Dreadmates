@@ -1,5 +1,5 @@
 import {
-  BOON, EYE, FRAME, HERO, HOOK, HP, POT, SPILL, STATION, SUPPER, VERB, WORK, aimAt, bitten, floorAt, hullHalfWidth, inBreath, inSpill, onFoe, shipToWorld, worldToShip,
+  BOON, EYE, FRAME, HERO, HOOK, HP, POT, SPILL, STATION, SUPPER, VERB, WORK, aimAt, bitten, inBreath, inSpill, mayKick, onFoe, potSpot, shipToWorld, worldToShip,
   type Vec3,
 } from '@dreadmates/shared';
 import { doll, type Doll } from '../ruses.ts';
@@ -8,8 +8,8 @@ import { KIND, type Targets } from '../targets.ts';
 import type { HeroPart, Kit } from './kit.ts';
 
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
-/** She can kick it from this near. Seconds between two scaldings of the same man. */
-const KICK = 3.2, SCALD = 0.5;
+/** Seconds between two scaldings of the same man. */
+const SCALD = 0.5;
 
 /** Saffron: the pot, and the supper that makes everyone breathe fire. */
 export class Saffron implements HeroPart {
@@ -28,9 +28,7 @@ export class Saffron implements HeroPart {
   press(p: PlayerSchema): boolean {
     if (!p.grounded || p.station !== STATION.NONE || p.frame === FRAME.WATER) return false;
     this.away();
-    const { kit } = this, h = kit.hull(p.frame), at = { x: p.x + Math.sin(p.yaw) * POT.out, y: p.y, z: p.z + Math.cos(p.yaw) * POT.out };
-    // On the deck in front of her, or at her feet where there is no room for it.
-    if (h && (Math.abs(at.x) > hullHalfWidth(h.def, at.z) - 0.35 || Math.abs(floorAt(h.def, at.x, at.z, p.y + 0.3) - p.y) > 0.35)) { at.x = p.x; at.z = p.z; }
+    const { kit } = this, at = potSpot(kit.hull(p.frame)?.def, p);
     const work = kit.put({ kind: WORK.POT, slot: p.slot, frame: p.frame, ...at, yaw: p.yaw, n: 0, seconds: POT.lasts });
     if (!work) return false;
     const d = doll({ frame: p.frame, ...at, girth: POT.girth, tall: POT.tall, draws: 0.8, hit: () => this.tip(this.pot?.work.yaw ?? 0, false) });
@@ -41,7 +39,7 @@ export class Saffron implements HeroPart {
   /** Over it goes, the way she looks. */
   again(p: PlayerSchema): boolean {
     const o = this.pot;
-    if (!o || o.spilt || o.work.slot !== p.slot || o.work.frame !== p.frame || Math.hypot(p.x - o.work.x, p.z - o.work.z) > KICK) return false;
+    if (!o || o.spilt || o.work.slot !== p.slot || o.work.frame !== p.frame || !mayKick(o.work, p)) return false;
     this.tip(p.yaw, true);
     return true;
   }
