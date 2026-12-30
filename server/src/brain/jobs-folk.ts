@@ -21,7 +21,7 @@ const FOLLOW: Job = {
   id: JOB.FOLLOW, name: 'go along', shared: true, laden: true,
   seek(b, m, offer) {
     const p = leader(b, m);
-    if (!p) return;
+    if (!p || (b.spent(m) && !onShip(p.frame))) return;
     if (m.order === ORDER.FOLLOW) return offer(p.slot, 30);
     // At anchor there is nothing to mind her for, and nobody goes ashore alone.
     if (b.world.sim.anchor > 0.6 && !b.world.helm.bent) offer(p.slot, 33);

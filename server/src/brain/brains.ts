@@ -21,6 +21,8 @@ const SULK = 14;
 const TOLD = 40;
 /** Seconds after a person's last blow on the black island in which the mates still take it that they are fighting: long enough to get clear, load and eat. */
 const LED = 20;
+/** Seconds a mate who was knocked down on the black island stays aboard after he wakes. The Bellwarden is not to be worn down by mates who never stop coming. */
+const BREATH = 20;
 
 /** The heads of Bo and every hero the server plays. The room asks once a step for what their hands do, and moves them by the ordinary rules. */
 export class Brains {
@@ -219,6 +221,8 @@ export class Brains {
     return this.world.st.guards.some((g) => g.act !== ACT.DEAD) && this.folk.some((p) => !p.bot && p.frame === FRAME.LAND && this.world.st.hp[p.slot] > 0 && Math.hypot(p.x - LAIR.x, p.z - LAIR.z) < LAIR.r);
   }
 
+  /** Is he still getting his breath back aboard, after they knocked him down over there? Helped up where he fell, he fights on at once. */
+  spent(m: Mind): boolean { return this.now - m.fell < BREATH && m.p.frame !== FRAME.LAND && this.prowling(); }
   /** Is a person fighting on the black island, on their feet, and not only standing about there? */
   get led(): boolean { return this.now - this.fought < LED && this.prowling(); }
   private fought = -99;
@@ -389,7 +393,7 @@ export class Brains {
     const heading = this.heading(p), { body } = m;
     m.stale = true; m.age += dt; m.wait -= dt;
     const hp = w.st.hp[p.slot];
-    m.hurt = hp < m.hp ? 0 : m.hurt + dt; m.hp = hp;
+    if (hp <= 0) m.fell = this.now; m.hurt = hp < m.hp ? 0 : m.hurt + dt; m.hp = hp;
     body.begin(p, heading);
     if (m.job?.id !== JOB.FIGHT) body.input.item = ITEM.HANDS;
     if (hp > 0 && p.station !== STATION.DOWN) {

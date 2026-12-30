@@ -32,7 +32,7 @@ export const combat = {
     best.id = -1; best.score = 0;
     const there = p.frame === FRAME.LAND && Math.hypot(p.x - LAIR.x, p.z - LAIR.z) < LAIR.r + 10;
     // From the ship he goes if he is told to, or if one of us over there has woken them.
-    if (there || (!b.foe && b.world.sim.anchor > 0.6 && Math.hypot(b.world.sim.x - LAIR.x, b.world.sim.z - LAIR.z) < LAIR.r + 60 && (b.led || st.hp[p.slot] > 65) && b.prowling())) {
+    if (there || (!b.foe && b.world.sim.anchor > 0.6 && Math.hypot(b.world.sim.x - LAIR.x, b.world.sim.z - LAIR.z) < LAIR.r + 60 && (b.led || st.hp[p.slot] > 65) && !b.spent(m) && b.prowling())) {
       let near = Infinity;
       for (let i = 0; i < st.guards.length; i++) {
         const g = st.guards[i], up = g.act >= ACT.WAKING && g.act !== ACT.SEARCHING && g.act !== ACT.HOMING && g.act !== ACT.COVER;

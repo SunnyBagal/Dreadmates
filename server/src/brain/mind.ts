@@ -54,6 +54,8 @@ export class Mind {
   think = 0;
   /** Seconds since something hit him. */
   hurt = 9; hp = 100;
+  /** When he last lay knocked down. */
+  fell = -99;
   /** Rests between shots, and his unsteady hand. */
   wait = 0; shakeX = 0; shakeY = 0;
   /** What he is looking at while he has nothing to do. */
