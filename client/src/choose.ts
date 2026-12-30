@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { HERO, HEROES, KNOTS, NAME_LONG, SHIPS, cleanName, heroOf } from '@dreadmates/shared';
+import { BO, HERO, HEROES, KNOTS, NAME_LONG, SHIPS, cleanName, heroOf } from '@dreadmates/shared';
 import type { Net } from './net.ts';
 import type { Env } from './scene/env.ts';
 import { icon, type Icon } from './look.ts';
@@ -117,7 +117,7 @@ export class Chooser {
   close(): void { this.root.hidden = true; }
   get opened(): boolean { return !this.root.hidden; }
 
-  private who(hero: number) { for (const p of this.net?.voyage.players.values() ?? []) if (p.hero === hero) return p; return undefined; }
+  private who(hero: number) { for (const p of this.net?.voyage.players.values() ?? []) if (p.hero === hero && p.slot !== BO) return p; return undefined; }
   private hire(hero: number, on: boolean): void {
     // What was chosen before stands for heroes a friend plays just now: they come back when the friend leaves.
     const team = new Set(lastChoice().team);
@@ -162,7 +162,7 @@ export class Chooser {
       c.take.disabled = here || locked || !lead || !moored;
       c.note.textContent = here ? 'Your ship' : locked ? 'Buy her from the trader on Penny Cay' : !lead ? 'The captain picks the ship' : !moored ? 'Change ships when tied up at a pier' : '';
     });
-    const mates = [...v.players.values()].filter((p) => p.bot && p.name === heroOf(p.hero)?.name).length, friends = v.players.size - mates;
+    const mates = [...v.players.values()].filter((p) => p.bot && p.name === heroOf(p.hero)?.name).length, friends = [...v.players.values()].filter((p) => p.slot !== BO).length - mates;
     this.say.textContent = `${friends === 1 ? 'You sail alone' : `${friends} friends aboard`}${mates ? `, with ${mates} hired ${mates === 1 ? 'mate' : 'mates'}` : ''}. ${lead ? 'You are the captain.' : ''}`;
     this.name.placeholder = heroOf(me)?.name ?? '';
   }
