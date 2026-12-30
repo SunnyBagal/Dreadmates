@@ -89,7 +89,7 @@ export class Timeline {
     if (a[S.foe] !== b[S.foe] || Math.hypot(b[S.fx] - a[S.fx], b[S.fz] - a[S.fz]) > 20) for (let i: number = S.foe; i < S.crew; i++) o[i] = b[i];
     else o[S.fheading] = a[S.fheading] + wrapAngle(b[S.fheading] - a[S.fheading]) * k;
     // Nor from a sunk ship to a new one.
-    if (b[S.flood] < a[S.flood] - 0.5) o[S.flood] = b[S.flood];
+    if (b[S.flood] < a[S.flood] - 0.5) for (let i: number = S.x; i < S.foe; i++) o[i] = (k < 0.5 ? a : b)[i];
     for (let p = 0; p < BODIES; p++) {
       const at = S.crew + p * C.size;
       const same = a[at + C.on] === b[at + C.on] && a[at + C.frame] === b[at + C.frame];
