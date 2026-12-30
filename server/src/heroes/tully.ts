@@ -1,4 +1,4 @@
-import { BOON, BODIES, FRAME, HERO, OAK, SPARE, STATION, WORK, hullHalfWidth, onShip, railTop, worldToShip, type PlayerInput, type Shot, type Vec3 } from '@dreadmates/shared';
+import { BOON, BODIES, FRAME, HERO, OAK, SPARE, STATION, WORK, hullHalfWidth, oakPosts, onShip, railTop, worldToShip, type PlayerInput, type Shot, type Vec3 } from '@dreadmates/shared';
 import type { PlayerSchema, WorkSchema } from '../schema.ts';
 import type { HeroPart, Kit } from './kit.ts';
 
@@ -29,7 +29,7 @@ export class Tully implements HeroPart {
     } else if (p.frame === FRAME.LAND && p.grounded) {
       const yaw = i.aimYaw ?? 0, x = p.x + Math.sin(yaw) * OAK.ahead, z = p.z + Math.cos(yaw) * OAK.ahead;
       if (!kit.put({ kind: WORK.BULWARK, slot: p.slot, frame: FRAME.LAND, x, y: p.y, z, yaw, n: OAK.blows, seconds: 10 })) return false;
-      for (let k = -2; k <= 2; k++) { const off = k / 2 * OAK.half; kit.guards.wall.push({ x: x + Math.cos(yaw) * off, z: z - Math.sin(yaw) * off, r: 0.5 }); }
+      kit.guards.wall.push(...oakPosts(x, z, yaw));
     } else return false;
     kit.tell('able', { t: kit.st.t, hero: HERO.TULLY, k: 'up', slot: p.slot });
     return true;
