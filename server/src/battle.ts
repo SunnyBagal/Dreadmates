@@ -12,7 +12,7 @@ export const freshShip = (): Sim => ({ x: 0, z: 0, heading: 0, speed: 0, flood: 
 export const FOE = { NONE: 0, SAILING: 1, SINKING: 2 } as const;
 
 /** How the enemy fights: seconds between shots from one gun, how unsteady her gunners are sideways and up and down, in radians, once they have the range (the first shots go wide), and how far off she likes to lie. */
-const RAID = { reload: 9, side: 0.15, up: 0.06, range: 38, reach: 85, traverse: 0.5, damage: 0.034, leak: 0.003, wait: 75, again: 75, lost: 230 };
+const RAID = { reload: 9, side: 0.15, up: 0.06, range: 38, reach: 85, traverse: 0.5, damage: 0.027, leak: 0.003, wait: 75, again: 75, lost: 230 };
 
 /** A click this many seconds before a gun is loaded still counts, and the wait is added to the next. The crew's own clocks run a little apart from ours. */
 const EARLY = 0.12;
@@ -63,6 +63,8 @@ export class Battle {
     for (let i = 0; i < HOLES; i++) st.holes.push(new HoleSchema());
   }
 
+  /** Is this gun loaded, or as good as? */
+  ready(gun: number): boolean { return this.loaded[gun] <= EARLY; }
   get openHoles(): number { let n = 0; for (const h of this.st.holes) if (h.open) n++; return n; }
 
   /** Fire one of the crew's guns, if it is loaded and the ship still floats. `lay` is as `layOf` gives it. True if it went off. */

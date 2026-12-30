@@ -56,7 +56,7 @@ describe('pointing things out', () => {
   });
   it('gives nothing away that cannot be seen, and takes no nonsense', () => {
     const { st, a, b, told, look } = crew();
-    for (const m of [{ what: SPY.LOOT, id: 1 }, { what: SPY.LOOT, id: 2 }, { what: SPY.LOOT, id: 3 }, { what: SPY.LOOT, id: 99 }, { what: SPY.ISLAND, id: 77 }, { what: SPY.SWIMMER, id: 0 }, { what: SPY.ROCK, id: 0 }, { what: 'x', id: 0 }, { what: 1, id: -1 }, { what: 1, id: 0.5 }, null, 7]) expect(look.spy(a, m)).toBe(false);
+    for (const m of [{ what: SPY.LOOT, id: 1 }, { what: SPY.LOOT, id: 2 }, { what: SPY.LOOT, id: 3 }, { what: SPY.LOOT, id: 99 }, { what: SPY.ISLAND, id: 77 }, { what: SPY.SWIMMER, id: 0 }, { what: SPY.SHARK, id: 0 }, { what: SPY.ROCK, id: 0 }, { what: 'x', id: 0 }, { what: 1, id: -1 }, { what: 1, id: 0.5 }, null, 7]) expect(look.spy(a, m)).toBe(false);
     st.foe = FOE.NONE;
     expect(look.spy(a, { what: SPY.RAIDER, id: 0 })).toBe(false);
     st.foe = FOE.SAILING;

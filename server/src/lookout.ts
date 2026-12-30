@@ -1,4 +1,4 @@
-import { FRAME, GLASS, ISLANDS, ITEM, LOOT, SPY, shipToWorld, wields, type Pose, type Vec3 } from '@dreadmates/shared';
+import { FRAME, GLASS, ISLANDS, ITEM, LOOT, SHARK, SPY, shipToWorld, wields, type Pose, type Vec3 } from '@dreadmates/shared';
 import { FOE } from './battle.ts';
 import type { PlayerSchema, VoyageState } from './schema.ts';
 
@@ -28,6 +28,7 @@ export class Lookout {
     if (what === SPY.RAIDER) return st.foe === FOE.SAILING && set(st.enemy);
     if (what === SPY.ISLAND) return id < ISLANDS.length && set(ISLANDS[id]);
     if (what === SPY.SWIMMER) { for (const p of st.players.values()) if (p.slot === id && id !== by && p.frame === FRAME.WATER) return set(p); return false; }
+    if (what === SPY.SHARK) { const s = st.sharks[id]; return !!s && s.act !== SHARK.GONE && s.act !== SHARK.DEAD && set(s); }
     // Nothing buried or sunk is given away, and nothing in someone's arms or on our own deck needs finding.
     if (what === SPY.LOOT) { const l = st.loot[id]; return !!l && l.kind !== LOOT.NONE && !l.deep && !l.by && l.frame !== FRAME.SHIP && set(l); }
     return false;

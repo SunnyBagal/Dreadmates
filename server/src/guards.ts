@@ -1,5 +1,5 @@
 import {
-  ACT, BLOWS, FRAME, GUARDS, GUARD_POSTS, GUARD_SHORE, LAIR, MAX_CREW, SWEEP, clamp, groundHeight, leap, wrapAngle,
+  ACT, BLOWS, FRAME, GUARDS, GUARD_POSTS, GUARD_SHORE, LAIR, BODIES, SWEEP, clamp, groundHeight, leap, wrapAngle,
   type Vec3,
 } from '@dreadmates/shared';
 import { GuardSchema, type PlayerSchema, type VoyageState } from './schema.ts';
@@ -31,14 +31,14 @@ export class Guards implements Targets {
   private send: (type: string, m: unknown) => void;
   private random: () => number;
   private minds: Mind[];
-  private crew: (PlayerSchema | undefined)[] = new Array(MAX_CREW).fill(undefined);
+  private crew: (PlayerSchema | undefined)[] = new Array(BODIES).fill(undefined);
   private again = 0;
   private alone = 0;
   private quiet = false;
 
   constructor(st: VoyageState, hurt: (p: PlayerSchema, by: number) => void, send: (type: string, m: unknown) => void = () => {}, random: () => number = Math.random) {
     this.st = st; this.hurt = hurt; this.send = send; this.random = random;
-    this.minds = GUARD_POSTS.map(() => ({ age: 0, wary: 0, heard: 0, idle: 0, gap: 0, hp: 0, hit: 0, prey: -1, grudge: new Float32Array(MAX_CREW) }));
+    this.minds = GUARD_POSTS.map(() => ({ age: 0, wary: 0, heard: 0, idle: 0, gap: 0, hp: 0, hit: 0, prey: -1, grudge: new Float32Array(BODIES) }));
     for (const g of GUARD_POSTS) { const s = new GuardSchema(); s.kind = g.kind; s.x = g.x; s.z = g.z; s.yaw = g.yaw; s.act = ACT.ASLEEP; s.hp = 1; st.guards.push(s); }
     this.revive();
   }
@@ -115,7 +115,7 @@ export class Guards implements Targets {
     if (g.act === ACT.DEAD) return;
     m.age += dt;
     m.gap = Math.max(0, m.gap - dt);
-    for (let s = 0; s < MAX_CREW; s++) m.grudge[s] *= 1 - dt * 0.12;
+    for (let s = 0; s < BODIES; s++) m.grudge[s] *= 1 - dt * 0.12;
     const blow = BLOWS[g.act];
     if (blow) return this.swing(i, blow, dt);
 
@@ -305,7 +305,7 @@ export class Guards implements Targets {
     // Shot at from the ship or the shallows, it folds up and waits for you to come ashore.
     m.hp -= damage * (reachable || g.act >= ACT.SNAP || g.act === ACT.HUNTING ? 1 : BRACED);
     g.hp = clamp(m.hp / k.health, 0, 1);
-    if (slot >= 0 && slot < MAX_CREW) m.grudge[slot] += damage;
+    if (slot >= 0 && slot < BODIES) m.grudge[slot] += damage;
     if (m.hp <= 0) {
       m.hp = 0; g.hp = 0;
       this.begin(id, ACT.DEAD);

@@ -1,5 +1,6 @@
 export * from './constants.ts';
 export * from './heroes.ts';
+export * from './orders.ts';
 export * from './islands.ts';
 export * from './shop.ts';
 export * from './trade.ts';
@@ -15,3 +16,4 @@ export * from './day.ts';
 export * from './guards.ts';
 export * from './weapons.ts';
 export * from './spying.ts';
+export * from './sharks.ts';

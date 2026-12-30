@@ -1,5 +1,6 @@
-import { ISLANDS, ROCKS, TRIM_MAX, WORLD_RADIUS, approach, berthOf, clamp, windDirection, wrapAngle, type Island, type ShipDef } from '@dreadmates/shared';
+import { HELM, ISLANDS, ROCKS, TRIM_MAX, WORLD_RADIUS, approach, berthOf, clamp, windDirection, wrapAngle, type Island, type ShipDef } from '@dreadmates/shared';
 import type { Sim } from './battle.ts';
+import { Duel, type War } from './brain/duel.ts';
 
 /** Seamanship shared by the enemy captain and the crew's own helmsman. */
 
@@ -35,7 +36,7 @@ export function alongside(s: Sim, other: Sim, range: number, side: number): { wa
   return { want: to + side * (Math.PI / 2 - clamp((far - range) / 30, -1, 1) * 0.9), side, far };
 }
 
-export const MATE = { WAITING: 0, SAILING: 1, FIGHTING: 2, STOPPING: 3, MOORING: 4, GUNNING: 5 } as const;
+export const MATE = HELM;
 
 /** Haul a slow ship gently into her berth beside an island. True once she lies there. */
 export function warp(d: ShipDef, s: Sim, isle: Island, dt: number): boolean {
@@ -58,7 +59,12 @@ export class Helmsman {
   bound: Island | undefined;
   private lined = 0;
   private course = 0;
-  private side = 1;
+  private readonly duel = new Duel();
+  private readonly plan = { want: 0, pace: 0 };
+  /** How we stand, for a fight. The crew's brain keeps it up to date. */
+  readonly war: War = { holes: 0, hull: 1, guns: true, side: 0 };
+  /** Somewhere to go before anything else: a swimmer to pick up, or loot to lie beside. He stops there. */
+  errand: { x: number; z: number; doing: number } | undefined;
   /** Told to go somewhere during a raid: go there, and let the raider be. */
   private leave = false;
 
@@ -71,22 +77,22 @@ export class Helmsman {
   step(d: ShipDef, s: Sim, foe: Sim | undefined, hands: { sail: boolean; anchor: boolean }, t: number, dt: number): number {
     s.pace = 0;
     if (s.anchor > 0.6 && this.order !== 'sail' && this.order !== 'go') { this.course = s.heading; steer(s, s.heading, dt); return MATE.WAITING; }
-    if (!foe) this.leave = false;
+    if (!foe) { this.leave = false; this.duel.reset(); }
+    if (this.errand) return this.visit(d, s, this.errand, dt);
     if (this.order === 'stop') {
       steer(s, s.heading, dt);
       if (s.speed < 0.3 && s.sail < 0.02) { this.course = s.heading; return MATE.WAITING; }
       if (s.speed > 0.3) s.pace = -1; else s.sail = Math.max(0, s.sail - dt * 0.8);
       return MATE.STOPPING;
     }
-    if (this.order === 'go' && this.docking(d, s, dt)) return this.bound ? MATE.MOORING : MATE.WAITING;
+    if (this.order === 'go' && this.docking(d, s, dt, hands.anchor)) return this.bound ? MATE.MOORING : MATE.WAITING;
     if (hands.anchor) s.anchor = Math.max(0, s.anchor - dt * 0.22);
     if (hands.sail) s.trim += clamp(clamp(wrapAngle(windDirection(t) - s.heading) / TRIM_MAX, -1, 1) - s.trim, -0.5 * dt, 0.5 * dt);
-    if (foe && !this.leave && Math.hypot(foe.x - s.x, foe.z - s.z) < 130) {
-      const a = alongside(s, foe, 46, this.side);
-      this.side = a.side;
-      steer(s, safeHeading(d, s, a.want), dt);
-      s.pace = clamp(foe.speed / d.handling.top + (a.far - 46) * 0.02, 0.3, 1);
-      return MATE.FIGHTING;
+    if (this.fights(s, foe)) {
+      const doing = this.duel.step(d, s, foe!, this.war, dt, this.plan);
+      steer(s, safeHeading(d, s, this.plan.want), dt);
+      s.pace = this.plan.pace;
+      return doing;
     }
     if (this.order === 'go') return this.approach(d, s, dt);
     // Left with the sail in and no orders: she lies where she is.
@@ -96,14 +102,42 @@ export class Helmsman {
     return MATE.SAILING;
   }
 
+  /** Tests keep the wheel where it is, and him off it. */
+  frozen = false;
+  /** Is he holding a course for the guns, and is she on it? */
+  get duelling(): boolean { return this.duel.held !== undefined; }
+  steady(s: Sim): boolean { const c = this.duel.held; return c !== undefined && Math.abs(wrapAngle(c - s.heading)) < 0.12; }
+  /** Is there a raider near enough to fight, and have we not been told to leave her be? */
+  fights(s: Sim, foe: Sim | undefined): boolean { return !!foe && !this.leave && Math.hypot(foe.x - s.x, foe.z - s.z) < 150; }
+  get told(): 'keep' | 'sail' | 'stop' | 'go' { return this.order; }
+  /** The island she lies at, anchored or nearly there. */
+  docked(d: ShipDef, s: Sim): Island | undefined { return s.anchor > 0.6 ? berthNear(d, s, 4) : undefined; }
+  /** Slow enough beside her berth for the anchor to go down. */
+  landing(d: ShipDef, s: Sim): boolean { return this.order === 'go' && s.speed < 0.9 && s.anchor < 1 && berthNear(d, s) === this.bound; }
+  /** Has he somewhere to take her, for which the anchor must come up? */
+  get bent(): boolean { return this.order === 'sail' || this.order === 'go'; }
+
+  /** Run up beside something in the water and stop there, with it a boathook's length off the side. */
+  private visit(d: ShipDef, s: Sim, to: { x: number; z: number; doing: number }, dt: number): number {
+    const dx = to.x - s.x, dz = to.z - s.z, far = Math.hypot(dx, dz), at = Math.atan2(dx, dz), off = wrapAngle(at - s.heading), side = off < 0 ? -1 : 1, beam = d.beam + 2.2;
+    // Aim to pass a little to one side of it.
+    const want = far > beam * 1.5 ? at - side * Math.asin(Math.min(0.9, beam / far)) : s.heading + clamp(off, -0.4, 0.4) * 0.5;
+    steer(s, safeHeading(d, s, want, 3), dt);
+    const along = Math.cos(off) * far, near = far < beam + 4;
+    const fast = near ? 0 : Math.abs(off) > 1.2 ? 2.6 : clamp(along * 0.22, 1.4, d.handling.top);
+    s.pace = clamp((fast - s.speed) * 0.7, -1, 1);
+    if (near && Math.abs(s.speed) < 0.4) s.pace = 0;
+    return to.doing;
+  }
+
   /** The last few metres: way off, anchor down, and hauled in by hand. */
-  private docking(d: ShipDef, s: Sim, dt: number): boolean {
-    const isle = this.bound!;
-    if (s.speed > 3.4 || berthNear(d, s) !== isle) return false;
+  docking(d: ShipDef, s: Sim, dt: number, drop: boolean): boolean {
+    const isle = this.bound;
+    if (!isle || s.speed > 3.4 || berthNear(d, s) !== isle) return false;
     s.pace = s.speed > 0.4 ? -0.6 : 0;
     s.sail = Math.max(0, s.sail - dt * 0.6);
     const there = warp(d, s, isle, dt);
-    if (s.speed < 0.9) s.anchor = Math.min(1, s.anchor + dt * 0.6);
+    if (drop && s.speed < 0.9) s.anchor = Math.min(1, s.anchor + dt * 0.6);
     if (there && s.anchor === 1) { this.order = 'keep'; this.bound = undefined; this.course = s.heading; }
     return true;
   }

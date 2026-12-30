@@ -39,7 +39,7 @@ export class Underworld {
     this.floor = this.add(new THREE.Mesh(plane, sand));
     this.floor.position.y = DEEP - 0.02;
     for (const b of BANKS) this.banks.push({ mesh: this.add(new THREE.Mesh(bank(b), sand)), x: b.x, z: b.z, r: b.r + b.skirt });
-    const alive = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), env, { key: 'alive', surge: true, normal: 'if (!gl_FrontFacing) normal = -normal;' });
+    const alive = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), env, { key: 'alive', surge: true, color: /* glsl */ `{ vec2 g = vec2(vSea.x + vSea.y * 0.7, vSea.z - vSea.y * 0.6); float a = texture2D(uNoise, g * 0.9).b, b = texture2D(uNoise, g * 0.31).g, pit = texture2D(uNoise, g * 1.7).r; diffuseColor.rgb *= (0.62 + a * 0.75 + b * 0.5) * (1.0 - 0.45 * smoothstep(0.35, 0.8, pit)) * 1.25; }`, normal: 'if (!gl_FrontFacing) normal = -normal;' });
     for (const at of gardens()) this.patches.push({ mesh: this.add(new THREE.Mesh(at.geometry, alive)), at });
     const timber = submerge(new THREE.MeshStandardMaterial({ ...woodTextures(), vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), env, { key: 'wreck' }), shape = wreck();
     for (const w of WRECKS) {

@@ -5,7 +5,7 @@ import { glimpse, islandLabel, nextGoal, type Goal } from './goal.ts';
 import { Bar, bar } from './look.ts';
 import type { Net } from './net.ts';
 import { C, S } from './timeline.ts';
-import { MAX_CREW } from '@dreadmates/shared';
+import { BODIES, HELM, HELM_SAYS } from '@dreadmates/shared';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -77,7 +77,7 @@ export class Hud {
   private two = new Meter('gauge2');
   private hull = new Bar($('ship'));
   private health = new Bar($('health'));
-  private mates = Array.from({ length: MAX_CREW - 1 }, () => { const b = bar('mate-hp', 'Mate'); b.show(false); $('vitals').append(b.box); return b; });
+  private mates = Array.from({ length: BODIES - 1 }, () => { const b = bar('mate-hp', 'Mate'); b.show(false); $('vitals').append(b.box); return b; });
   private air = new Bar($('breath'));
   private leak = '';
   private dial = new Dial();
@@ -119,9 +119,9 @@ export class Hud {
   /** What Bo is up to. */
   private mate(net: Net, now: Float64Array, mine: number): void {
     let held = mine === STATION.HELM ? 'you have the wheel' : '';
-    for (let i = 0; i < MAX_CREW; i++) { const at = S.crew + i * C.size; if (i !== net.slot && now[at + C.on] && now[at + C.station] === STATION.HELM) held = 'a mate has the wheel'; }
-    if (held && net.mate === 5) held = now[S.bstation] >= STATION.CANNON ? 'at the guns' : 'running to the guns';
-    const text = held || ['waiting for orders', net.voyage.bound ? `bound for ${islandLabel(net.voyage.bound - 1, net.voyage.lair)}` : `sailing ${pointName(now[S.heading])}`, 'bringing the guns to bear', 'stopping the ship', 'coming alongside'][net.mate];
+    for (let i = 0; i < BODIES; i++) { const at = S.crew + i * C.size; if (i !== net.slot && now[at + C.on] && now[at + C.station] === STATION.HELM && !net.isBot(i)) held = 'a mate has the wheel'; }
+    if (net.mate === HELM.GUNNING) held = 'at the guns';
+    const text = held || (net.mate !== HELM.SAILING ? HELM_SAYS[net.mate] : net.voyage.bound ? `bound for ${islandLabel(net.voyage.bound - 1, net.voyage.lair)}` : `sailing ${pointName(now[S.heading])}`);
     if (text !== this.bo) { this.bo = text; $('bo').textContent = text; }
   }
   private bo = '';
@@ -257,17 +257,22 @@ export class Hud {
     let open = 0;
     for (let i = 0; i < net.holes.length; i++) if (net.holes[i].open) open++;
     const wet = now[S.flood], hp = net.hp;
-    const water = Math.round(clamp(wet, 0, 1) * 100);
-    this.hull.set(net.voyage.hull); this.hull.water(wet); this.health.set(hp / 100);
-    const why = wet >= 1 ? 'going down' : open ? `${open} ${open === 1 ? 'hole' : 'holes'} below` : wet >= BAIL.tide ? 'bail her out' : wet > 0.01 ? 'pumping out' : '', leak = why && `${water}% water, ${why}`;
     // Breath is only of interest while there is less than a full one.
     const air = net.breath, short = air <= BREATH.low && isUnder(p);
     this.air.show(air < 1); this.air.set(air);
     if (short === $('gasp').hidden) $('gasp').hidden = !short;
+    const water = Math.round(clamp(wet, 0, 1) * 100);
+    this.hull.set(net.voyage.hull); this.hull.water(wet); this.health.set(hp / 100);
+    const why = wet >= 1 ? 'going down' : open ? `${open} ${open === 1 ? 'hole' : 'holes'} below` : wet >= BAIL.tide ? 'bail her out' : wet > 0.01 ? 'pumping out' : '', leak = why && `${water}% water, ${why}`;
     if (leak !== this.leak) { this.leak = leak; const e = $('water'); e.hidden = !leak; e.textContent = leak; }
     let crew = 0;
-    for (let i = 0; i < MAX_CREW; i++) if (i !== net.slot && now[S.crew + i * C.size + C.on]) { const b = this.mates[crew++]; b.show(true); b.set((net.voyage.hp[i] ?? 100) / 100); }
-    for (let i = 0; i < this.mates.length; i++) if (i >= crew) this.mates[i].show(false); else this.mates[i].name(crew > 1 ? `Mate ${i + 1}` : 'Mate');
+    for (let i = 0; i < BODIES; i++) if (i !== net.slot && now[S.crew + i * C.size + C.on]) {
+      const hp = net.voyage.hp[i] ?? 100, bot = net.isBot(i);
+      // Bo's own bar is only of interest while he is hurt.
+      if (bot && hp >= 100) continue;
+      const b = this.mates[crew++]; b.show(true); b.set(hp / 100); b.name(net.nameOf(i) || (net.crewSize > 2 ? `Mate ${i + 1}` : 'Mate'));
+    }
+    for (let i = 0; i < this.mates.length; i++) if (i >= crew) this.mates[i].show(false);
     this.bailing = isBucket(p.load);
     this.warn(open, wet);
     this.mate(net, now, p.station);
@@ -325,9 +330,9 @@ export class Hud {
     const there = isle && !moored && net.voyage.bound !== isle.id + 1 && now[S.foe] !== 1 ? `Sail to ${islandLabel(isle.id, net.voyage.lair)}` : '';
     const near = handy.act === 'station' ? handy.station : undefined;
     if (near) {
-      if (near.id < STATION.CLIMB_PORT) for (let i = 0; i < MAX_CREW; i++) {
+      if (near.id < STATION.CLIMB_PORT) for (let i = 0; i < BODIES; i++) {
         const at = S.crew + i * C.size;
-        if (i !== net.slot && now[at + C.on] && now[at + C.station] === near.id) return this.say('', 'A mate has this');
+        if (i !== net.slot && now[at + C.on] && now[at + C.station] === near.id && !net.isBot(i)) return this.say('', 'A mate has this');
       }
       return this.say('F', near.name, there && 'T', there);
     }

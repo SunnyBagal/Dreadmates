@@ -7,7 +7,7 @@ import { Builder, type V } from './build.ts';
  * where her middle was, and her bow lies further on. Built round the same timbers a swimmer bumps into, in `WRECK`.
  */
 export function wreck(): THREE.BufferGeometry {
-  const b = new Builder(), r = rng(640), { stern, snap, deck, hatch } = WRECK, OLD = [0x6e5a41, 0x5c4d3a, 0x7b6a4c, 0x55533c];
+  const b = new Builder(), r = rng(640), { stern, snap, deck, hatch } = WRECK, OLD = [0x92785a, 0x7d684e, 0xa08a66, 0x757152];
   // Weed and silt lie on whatever faces up, and it is dark inside.
   b.light = (x, y, z) => {
     const inside = Math.abs(x) < 2.15 && y < deck - 0.1 && y > -0.5 && z < snap - 0.3 && z > stern + 0.1, k = inside ? lerp(0.32, 0.85, Math.max(smoothstep(-2.5, snap, z), 0.7 * smoothstep(1.7, 0.3, Math.hypot(x, z + 2.65)))) : 1;
@@ -26,8 +26,8 @@ export function wreck(): THREE.BufferGeometry {
         if (r() > 0.07 || j < 2) {
           const x0 = s * out(y), x1 = s * out(y + 0.42), t = s * 0.09;
           old();
-          b.quad([x0, y + 0.015, z + 0.02], [x0, y + 0.015, end], [x1, y + 0.4, end], [x1, y + 0.4, z + 0.02], [s, 0, 0]);
-          b.quad([x0 - t, y + 0.015, z], [x0 - t, y + 0.015, end], [x1 - t, y + 0.4, end], [x1 - t, y + 0.4, z], [-s, 0, 0]);
+          b.quad([x0, y, z + 0.015], [x0, y, end], [x1, y + 0.425, end], [x1, y + 0.425, z + 0.015], [s, 0, 0]);
+          b.quad([x0 - t, y - 0.01, z], [x0 - t, y - 0.01, end], [x1 - t, y + 0.43, end], [x1 - t, y + 0.43, z], [-s, 0, 0]);
           b.quad([x1, y + 0.4, z], [x1, y + 0.4, end], [x1 - t, y + 0.4, end], [x1 - t, y + 0.4, z], [0, 1, 0]);
           b.quad([x0, y, end], [x1, y + 0.4, end], [x1 - t, y + 0.4, end], [x0 - t, y, end], [0, 0, 1]);
         }
@@ -54,7 +54,7 @@ export function wreck(): THREE.BufferGeometry {
   b.box(5.2, 0.16, 0.24, new THREE.Matrix4().makeRotationZ(0.05).setPosition(0, 3.98, stern - 0.12));
   // The rudder still hangs. The mast went over the side and took its yard along.
   old(0.8); b.boxAt(0.16, 3, 0.9, 0, 0.9, stern - 0.7, 0.35, 0.03);
-  old(0.9); b.bar([0.3, 0, -0.95], [0.3, 3.9, -1.05], 0.2, 0.18, 9);
+  old(0.9); b.bar([0.3, deck - 0.1, -1.15], [0.36, 4.1, -1.2], 0.21, 0.19, 9);
   b.bar([0.5, 4.3, -1.2], [8.6, 0.35, 1.8], 0.19, 0.12, 9); b.bar([4.9, 0.1, -2.6], [7.3, 1.3, 4.4], 0.09, 0.06, 7);
   b.color(0x6f6a4c); b.path([[0.6, 4.2, -1.2], [2.2, 3.3, -0.9], [2.6, 2.4, -2.2], [2.75, 0.5, -2.7]], 0.03, 4); b.path([[6.1, 1.4, 0.9], [5.6, 0.7, 2.2], [5.1, 0.1, 3.1]], 0.03, 4);
   // Rags of sail on the yard.

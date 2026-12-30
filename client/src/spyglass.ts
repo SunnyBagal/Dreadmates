@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FRAME, GLASS, ISLANDS, ITEM, LOOT, MAX_CREW, RAIDER, ROCKS, SPY, approach, clamp, isUnder, spot, wields, type Sea, type Spied, type Vec3 } from '@dreadmates/shared';
+import { BODIES, FRAME, GLASS, ISLANDS, ITEM, LOOT, RAIDER, ROCKS, SPY, approach, clamp, isUnder, spot, wields, type Sea, type Spied, type Vec3 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
 import type { Controls } from './controls.ts';
 import type { Fight } from './fight.ts';
@@ -21,7 +21,7 @@ export class Spyglass {
   /** 0 in the hand to 1 at the eye. */
   up = 0;
   private step = 0;
-  private things: Spied[] = Array.from({ length: 1 + ISLANDS.length + ROCKS.length + 40 + MAX_CREW }, () => ({ what: 0, id: 0, r: 0, ...vec() }));
+  private things: Spied[] = Array.from({ length: 1 + ISLANDS.length + ROCKS.length + 40 + BODIES }, () => ({ what: 0, id: 0, r: 0, ...vec() }));
   private n = 0;
   /** What it is held on, and for how long. */
   private what = 0; private id = 0; private held = 0; private sent = false;
@@ -32,11 +32,10 @@ export class Spyglass {
   private dir = vec(); private look = new THREE.Vector3(); private v = new THREE.Vector3();
   private feet: { feet: THREE.Vector3 }[];
   private audio: Audio;
-  /** Sharks to be seen, for whoever keeps them. Any with `y` near the surface can be spied. */
-  sharks: ArrayLike<Vec3> = [];
+  private sharks: { group: THREE.Group }[];
 
-  constructor(feet: { feet: THREE.Vector3 }[], audio: Audio) {
-    this.feet = feet; this.audio = audio;
+  constructor(feet: { feet: THREE.Vector3 }[], sharks: { group: THREE.Group }[], audio: Audio) {
+    this.feet = feet; this.sharks = sharks; this.audio = audio;
     this.chips = Array.from({ length: CHIPS }, () => {
       const box = document.createElement('p'), name = document.createElement('span');
       box.append(document.createElement('i'), name);
@@ -110,15 +109,15 @@ export class Spyglass {
     ROCKS.forEach((k, i) => { if (clear(k.x, k.z, k.r)) this.put(SPY.ROCK, i, k.x, k.h * 0.4, k.z, k.r); });
     if (this.where(SPY.RAIDER, 0, net, fight, sea, v) && glimpse(Math.hypot(v.x - e.x, v.z - e.z), sight, fight.flashed) > 0.3) this.put(SPY.RAIDER, 0, v.x, v.y, v.z, 6);
     for (let i = 0; i < net.voyage.loot.length; i++) if (this.where(SPY.LOOT, i, net, fight, sea, v) && clear(v.x, v.z, 0)) this.put(SPY.LOOT, i, v.x, v.y, v.z, 0.6);
-    for (let i = 0; i < MAX_CREW; i++) if (this.where(SPY.SWIMMER, i, net, fight, sea, v) && clear(v.x, v.z, 0)) this.put(SPY.SWIMMER, i, v.x, v.y, v.z, 0.7);
-    for (let i = 0; i < Math.min(4, this.sharks.length); i++) if (this.where(SPY.SHARK, i, net, fight, sea, v) && clear(v.x, v.z, 0)) this.put(SPY.SHARK, i, v.x, v.y, v.z, 1);
+    for (let i = 0; i < BODIES; i++) if (this.where(SPY.SWIMMER, i, net, fight, sea, v) && clear(v.x, v.z, 0)) this.put(SPY.SWIMMER, i, v.x, v.y, v.z, 0.7);
+    for (let i = 0; i < this.sharks.length; i++) if (this.where(SPY.SHARK, i, net, fight, sea, v) && clear(v.x, v.z, 0)) this.put(SPY.SHARK, i, v.x, v.y, v.z, 1);
   }
   /** Where something is now, or false if it is no longer there to be pointed at. */
   private where(what: number, id: number, net: Net, fight: Fight, sea: Sea, out: Vec3): boolean {
     const T = net.timeline.now, at = (x: number, y: number, z: number) => { out.x = x; out.y = y; out.z = z; return true; };
     if (what === SPY.RAIDER) return T[S.foe] === 1 && at(fight.pose.x, fight.pose.y + RAIDER.deck, fight.pose.z);
     if (what === SPY.ISLAND) return at(ISLANDS[id].x, 14, ISLANDS[id].z);
-    if (what === SPY.SHARK) { const s = this.sharks[id]; return !!s && s.y > -1.5 && at(s.x, s.y, s.z); }
+    if (what === SPY.SHARK) { const g = this.sharks[id]?.group, a = g?.position; return !!a && g!.visible && a.y > sea.height(a.x, a.z) - 1.6 && at(a.x, a.y + 0.6, a.z); }
     if (what === SPY.LOOT) {
       const l = net.voyage.loot[id];
       return !!l && l.kind !== LOOT.NONE && !l.deep && !l.by && l.frame !== FRAME.SHIP && at(l.x, l.frame === FRAME.WATER ? sea.height(l.x, l.z) + l.y + 0.3 : l.y + 0.3, l.z);
@@ -132,7 +131,7 @@ export class Spyglass {
   private name(net: Net, what: number, id: number): string {
     if (what === SPY.LOOT) { const n = goods(net.voyage.loot[id]?.kind ?? 0).afloat; return n[0].toUpperCase() + n.slice(1); }
     if (what === SPY.ISLAND) { const n = islandLabel(id, net.voyage.lair); return n[0].toUpperCase() + n.slice(1); }
-    if (what === SPY.SWIMMER) { for (const p of net.voyage.players.values()) if (p.slot === id && 'name' in p && p.name) return `${p.name}, swimming`; return 'Mate in the water'; }
+    if (what === SPY.SWIMMER) return `${net.nameOf(id) || 'Mate'}, in the water`;
     return what === SPY.RAIDER ? 'Raider' : what === SPY.SHARK ? 'Shark' : 'Rock';
   }
 
