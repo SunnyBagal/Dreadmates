@@ -1,4 +1,4 @@
-import { BTN, EYE, FRAME, GRAPPLE, HERO, HOOK, RAIDER, STATION, STICKY, WORK, aimHook, flyBall, hullHalfWidth, leakage, lob, lobbed, mayAble, noCatch, onShip, shipToWorld, worldToShip, wrapAngle, type Catch, type Pose, type Vec3 } from '@dreadmates/shared';
+import { ACT, BLOWS_ON, BOON, BTN, EYE, FIGS_DOES, FOE_MEN, FRAME, GRAPPLE, HERO, HOOK, HP, PLIGHT, RAIDER, RAIDERS, STATION, STICKY, WORK, aimHook, flyBall, groundHeight, hullHalfWidth, leakage, lob, lobbed, mayAble, noCatch, onShip, sees, shipToWorld, worldToShip, wrapAngle, type Catch, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Foe } from '../foe.ts';
 import type { Brains } from './brains.ts';
 import { flat, vec, type Mind } from './mind.ts';
@@ -13,14 +13,17 @@ const seen: Catch = { def: undefined!, pose: undefined!, foes: [], trim: 0, aflo
 /** What a mate does with Q whatever else they are at. True if it took over their hands this step. A friend's body is only looked after, so it keeps its own. */
 export function quick(b: Brains, m: Mind): boolean {
   if (m.kept || !mayAble(m.p)) return false;
-  return m.p.hero === HERO.TULLY ? shut(b, m) : m.p.hero === HERO.EMBER && keg(b, m);
+  const use = QUICK[m.p.hero];
+  return use !== undefined && use(b, m);
 }
 
 /** Tully's oak: how far off a raider's broadside is worth it, how wide of straight out her guns still bear, and seconds before she fires. And with no gun on us, how many seconds from sinking we must be. */
 const OAKEN = { far: 80, wide: 0.55, soon: 2, sinking: 60 } as const;
-/** The side to shut, 1 or -1: the one whose raider fires soonest, or else the one that leaks most while she is going down. 0 for neither. */
-function side(b: Brains): number {
-  const { sim, battle, st } = b.world;
+/** Is that side behind oak or wind already? One of them there is enough. */
+const covered = (b: Brains, to: number): boolean => b.world.st.works.some((w) => onShip(w.frame) && w.yaw === to && (w.kind === WORK.BULWARK || (w.kind === WORK.WIND && w.n === BLOWS_ON.WALL)));
+/** The side, 1 or -1, on which a raider fires soonest, or 0 if no gun is about to. */
+function threat(b: Brains): number {
+  const { sim, battle } = b.world;
   let to = 0, soon: number = OAKEN.soon;
   for (const f of battle.about()) {
     if (f.boarded || flat(f, sim) > OAKEN.far) continue;
@@ -30,6 +33,11 @@ function side(b: Brains): number {
       soon = f.guns[g]; to = Math.sin(Math.atan2(f.x - sim.x, f.z - sim.z) - sim.heading) < 0 ? -1 : 1;
     }
   }
+  return to && !covered(b, to) ? to : 0;
+}
+/** The side to shut: where the shot is coming from, or else the one that leaks most while she is going down. */
+function side(b: Brains): number {
+  const { st } = b.world, to = threat(b);
   if (to || b.doom > OAKEN.sinking) return to;
   const port = leakage(st.holes, st.hull, -1), starboard = leakage(st.holes, st.hull, 1);
   return port > starboard ? 1 : -1;
@@ -42,6 +50,62 @@ function shut(b: Brains, m: Mind): boolean {
   if (!to) return false;
   body.aim(pose.heading + to * Math.PI / 2, 0, pose.heading);
   return body.press(BTN.ABILITY);
+}
+
+/** Gale's wall of wind, on the side a raider is about to fire from. It stands where she faces, so she turns to it first. */
+function wall(b: Brains, m: Mind): boolean {
+  const { p, body } = m, { sim, st } = b.world;
+  if (!onShip(p.frame) || sim.flood >= 1 || st.works.some((w) => w.kind === WORK.WIND)) return false;
+  const to = threat(b);
+  if (!to) return false;
+  body.face(to * Math.PI / 2);
+  if (body.facing(to * Math.PI / 2, 0.5)) body.press(BTN.ABILITY);
+  return true;
+}
+
+/** Silk leaves a straw man when somebody has just hurt them and less than half their health is left. */
+function straw(b: Brains, m: Mind): boolean {
+  const { p, body } = m;
+  return b.world.st.hp[p.slot] < HP.full / 2 && m.hurt < HURT && p.frame !== FRAME.WATER && p.grounded && p.station === STATION.NONE && !p.load && body.press(BTN.ABILITY);
+}
+/** Seconds after a wound in which whoever did it is still about. */
+const HURT = 3;
+/** Unseen, and with nothing to gain by a shot or a cut, which would show them at once. */
+export const hiding = (b: Brains, m: Mind): boolean => m.p.hero === HERO.SILK && m.p.station === STATION.NONE && (b.world.st.boons[m.p.slot] & BOON.UNSEEN) !== 0;
+
+/** Saffron sets her pot down by anybody close who is hurt, herself among them. */
+function pot(b: Brains, m: Mind): boolean {
+  const { p, body } = m, { hp } = b.world.st;
+  if (p.frame === FRAME.WATER || !p.grounded || p.station !== STATION.NONE || p.load) return false;
+  let who: typeof p | undefined, least: number = POTS.below;
+  for (const o of b.folk) if (o.frame === p.frame && hp[o.slot] > 0 && hp[o.slot] < least && Math.abs(o.y - p.y) < 1.2 && flat(o, p) < POTS.near) { least = hp[o.slot]; who = o; }
+  if (!who) return false;
+  // It goes down a step in front of her, so she faces whom it is for.
+  const yaw = who === p ? body.input.yaw : body.toward(who.x, who.z);
+  body.face(yaw, -0.3);
+  if (body.facing(yaw, 0.4)) body.press(BTN.ABILITY);
+  return true;
+}
+/** Below what health, and how near. */
+const POTS = { below: 60, near: 4 } as const;
+
+/** How far off Juno sends Figs, a little inside his reach, and how near a friend a guardian must be. */
+const FETCH = { far: FIGS_DOES.reach - 3, by: 4.5 } as const;
+/** Juno sends Figs to the nearest raider with a musket who still has it, or into the face of a guardian that is on one of us. */
+function figs(b: Brains, m: Mind): boolean {
+  const { p, body } = m, { st, battle } = b.world;
+  if (p.frame === FRAME.WATER) return false;
+  Object.assign(eye, b.at(p, eye)); eye.y += EYE;
+  let near: number = FETCH.far;
+  const look = (x: number, y: number, z: number): void => { const far = Math.hypot(x - eye.x, y - eye.y, z - eye.z); if (far < near && sees(eye, x, y, z)) { near = far; at.x = x; at.y = y; at.z = z; } };
+  // The first of her men is the captain, who has no musket.
+  if (p.frame !== FRAME.LAND) for (const f of battle.about()) for (let i = 1; i < FOE_MEN; i++) if (!((st.foes[f.id].fencers[i]?.plight ?? 0) & PLIGHT.BLIND) && f.crew?.stands(i, spot)) look(spot.x, spot.y + RAIDERS.tall * 0.55, spot.z);
+  if (p.frame === FRAME.LAND) for (const g of st.guards) if ((g.act === ACT.HUNTING || g.act >= ACT.SNAP) && !(g.plight & PLIGHT.BLIND) && b.folk.some((o) => o.frame === FRAME.LAND && st.hp[o.slot] > 0 && Math.hypot(o.x - g.x, o.z - g.z) < FETCH.by)) look(g.x, groundHeight(g.x, g.z) + 1, g.z);
+  if (near >= FETCH.far) return false;
+  const yaw = Math.atan2(at.x - eye.x, at.z - eye.z), heading = b.heading(p);
+  body.aim(yaw, Math.asin((at.y - eye.y) / near), heading);
+  if (body.facing(yaw - heading, 0.4)) body.press(BTN.ABILITY);
+  return true;
 }
 
 /** Metres clear of the blast that every friend must be, for the ships do not stand still while it burns. */
@@ -96,6 +160,8 @@ function keg(b: Brains, m: Mind): boolean {
 }
 /** Metres off at which it is worth working out whether a keg would reach. */
 const LOB = 48;
+
+const QUICK: Readonly<Partial<Record<number, (b: Brains, m: Mind) => boolean>>> = { [HERO.EMBER]: keg, [HERO.TULLY]: shut, [HERO.GALE]: wall, [HERO.SILK]: straw, [HERO.SAFFRON]: pot, [HERO.JUNO]: figs };
 
 /** Could Rook's hook fetch something this far off, by the look of it? Not with a raider near: it might take hold of her instead. */
 export const throws = (b: Brains, m: Mind, a: { x: number; z: number }): boolean =>
