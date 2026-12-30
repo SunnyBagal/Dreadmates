@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {
   walledAt,
   seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, STATION, Sea, clamp, lerp, deckHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
-  TRADER, TRADER_AT, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
+  TRADER, TRADER_AT, WARE, BUCKETS, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { GunView } from './aim.ts';
 import { RAIDER_SIZE } from './goal.ts';
@@ -17,6 +17,7 @@ import { Hud } from './hud.ts';
 import { Net } from './net.ts';
 import { Diver } from './diver.ts';
 import { Pace } from './pace.ts';
+import { Stall } from './stall.ts';
 import { SharksView } from './sharks.ts';
 import { Stats } from './stats.ts';
 import { C, S } from './timeline.ts';
@@ -112,6 +113,7 @@ function fitOut(hold: HoldDamage): void {
   fight.hold = hold;
   ship.group.add(hold.group);
   bucket = new BucketView(def);
+  ship.group.add(bucket.marks.group);
   scene.add(bucket.group, ocean.mesh, ship.group);
 }
 /** Another ship under us. `def` already describes her. */
@@ -142,7 +144,7 @@ addEventListener('resize', resize);
 resize();
 
 controls.free = loose;
-const hud = new Hud();
+const hud = new Hud(), stall = new Stall($('hud'));
 const stats = new Stats();
 const sea = new Sea();
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
@@ -221,6 +223,8 @@ function frame(now: number): void {
   guards.update(t, camera.position, env.sight, fight, audio, dt);
   drawVoyage(t, dt);
   controls.seen();
+  stall.update(net, pose, mode === 'playing', dt);
+  controls.trading = hud.trading = stall.open;
   drawRig(t, storm, dt);
   if (orderAt && now - orderAt > 450) order(true);
   placeCamera(dt);
@@ -248,7 +252,7 @@ function frame(now: number): void {
   // Distant lightning, timed by the shared clock so everyone sees the same flash.
   const beat = t % 11.3;
   env.u.uFlash.value = storm > 0.7 && beat < 0.5 ? Math.exp(-beat * 9) + (beat > 0.18 ? Math.exp(-(beat - 0.18) * 14) * 0.7 : 0) : 0;
-  spray.update(dt, storm);
+  spray.update(dt, under ? 0 : storm);
   const ashore = net.self.frame === FRAME.LAND && away > 14;
   env.follow(ashore ? mine : shipAt, ashore ? undefined : ship.group.matrix, under ? 4 : easing ? pace.shadows : 1);
   // What the haze or the dark hides is not drawn. It has faded out by then, so nothing is seen to go.
@@ -364,12 +368,13 @@ function drawCrew(t: number, dt: number): void {
 /** Loot, tools, the trader, and what our own hands are doing. */
 function drawVoyage(t: number, dt: number): void {
   const n = net!, v = n.voyage, me = n.self, at = memory[n.slot].feet, playing = mode === 'playing';
-  bail.flood = n.timeline.now[S.flood]; bail.thrown = bucket.poured > 0; bail.free = !isBucket(me.load);
-  for (let i = 0; i < BODIES; i++) if (i !== n.slot && isBucket(n.timeline.now[S.crew + i * C.size + C.load])) bail.free = false;
+  bail.flood = n.timeline.now[S.flood]; bail.thrown = bucket.poured > 0; let out = isBucket(me.load) ? 1 : 0;
+  for (let i = 0; i < BODIES; i++) if (i !== n.slot && isBucket(n.timeline.now[S.crew + i * C.size + C.load])) out++;
+  bail.free = out < BUCKETS;
   handy(def, pose, me.frame === FRAME.WATER ? sea.height(me.x, me.z) : 0, me, controls.yaw, v.loot, reachable, bail, digging && controls.holding('KeyF'), roomForPlanks(v.planks));
   // Our own hands start at once; the server decides when the work is done.
   eating = Math.max(0, eating - dt);
-  if (playing && controls.holding('KeyE') && eating === 0 && n.hp < 100 && n.hp > 0 && v.food > 0 && !me.load && me.station === STATION.NONE) { eating = FOOD.bite; audio.munch(); }
+  if (playing && controls.holding('KeyE') && eating === 0 && !stall.near && n.hp < 100 && n.hp > 0 && v.food > 0 && !me.load && me.station === STATION.NONE) { eating = FOOD.bite; audio.munch(); }
   const was = busyFor, spot = v.loot[Math.max(0, reachable.item)];
   digging = playing && controls.holding('KeyF') && reachable.act === 'dig';
   busyFor = eating > 0 ? 3 : digging && spot.work >= 0 ? 1 : playing && controls.holding('KeyF') && reachable.act === 'haul' ? 2 : 0;
@@ -400,6 +405,7 @@ function bucketWork(n: Net, dt: number): void {
   if (mode === 'playing' && reachable.act === 'throw' && !bucket.poured && (controls.clicked || controls.tapped('KeyF'))) { bucket.poured = 0.7; fight.slosh(pose, me.x, me.y, me.z, controls.yaw); }
   for (let i = 0; i < BODIES; i++) bucket.hold(i, i === n.slot ? bucket.load(me.load) : T[S.crew + i * C.size + C.on] ? T[S.crew + i * C.size + C.load] : 0, crew[i].group);
   bucket.update(ship.group, camera, n.slot, (first || close) && !fixedCamera && !notYet(), dt);
+  bucket.marks.update(bucket.load(me.load), bucket.hung, T[S.flood], me.frame === FRAME.SHIP && n.hp > 0 && !notYet(), me.y < def.deck - 1, T[S.t]);
 }
 
 function drawRig(t: number, storm: number, dt: number): void {
@@ -703,6 +709,7 @@ controls.onKey = (code) => {
     return;
   }
   if (mode !== 'playing') return;
+  if (stall.key(code, reachable.act)) return;
   // With the mouse captured the browser takes Esc itself, and the lock change above opens the panel.
   if (code === 'Escape') return setMode('paused');
   if (code === 'KeyV') first = !first;
@@ -738,7 +745,8 @@ async function start(): Promise<void> {
   joined.timeline.update(performance.now() / 1000, 0.001);
   launch(joined.ship, joined.slot);
   joined.onRefit = () => { stale = true; };
-  joined.onBattle = (type, m) => (type === 'shot' || type === 'cut' ? weapons : fight).receive(type, m);
+  joined.onBattle = (type, m) => (type === 'refused' ? stall.refused(m.ware, m.no) : (type === 'shot' || type === 'cut' ? weapons : fight).receive(type, m));
+  fight.onBought = (m) => { stall.bought(m.ware); if (m.ware === WARE.BRIG) save('brig', '1'); };
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
   mark('ship');
   await kitReady;
@@ -750,7 +758,7 @@ async function start(): Promise<void> {
   // Draw every material and effect once before play, so nothing compiles mid-voyage.
   for (const c of crew) { c.group.visible = c.mesh.visible = true; c.soak(c === crew[0]); }
   spray.group.children.forEach((c) => { c.visible = true; });
-  depths.all(); sharks.all(); islands.all(); rocks.all(); loot.all(); tools.all(); weapons.view.all(); guards.all();
+  depths.all(); sharks.all(); islands.all(); rocks.all(); loot.all(); tools.all(); weapons.view.all(); guards.all(); bucket.marks.all();
   // The enemy and the islands too, wherever the camera points, so they never hitch the game when they come into view.
   const culled = new Set<THREE.Object3D>();
   const cull = (on: boolean) => [depths.group, sharks.group, fight.ship.group, islands.group, rocks.group, guards.group, trader.group, ...crew.map((c) => c.group)].forEach((g) => g.traverse((o) => { if (o instanceof THREE.Mesh && (on ? culled.has(o) : o.frustumCulled && !(o instanceof THREE.InstancedMesh))) { culled.add(o); o.frustumCulled = on; } }));

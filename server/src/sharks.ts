@@ -44,8 +44,8 @@ export class Sharks implements Targets {
   }
   get about(): number { let n = 0; for (const s of this.st.sharks) if (s.act !== SHARK.GONE) n++; return n; }
 
-  /** Someone it may go for: alive, swimming, and out where it is deep. */
-  private prey(p: PlayerSchema | undefined): p is PlayerSchema { return !!p && p.frame === FRAME.WATER && this.st.hp[p.slot] > 0 && this.deep(p.x, p.z); }
+  /** Someone it may go for: alive, swimming, and out where it is deep. Nobody is while their ship goes down: they have nothing to climb out onto. */
+  private prey(p: PlayerSchema | undefined): p is PlayerSchema { return !!p && this.st.ship.flood < 1 && p.frame === FRAME.WATER && this.st.hp[p.slot] > 0 && this.deep(p.x, p.z); }
   private deep(x: number, z: number): boolean { return seaBed(x, z) < -SHARKS.shoal; }
   /** Where one can be: over deep water, clear of the bottom, and not in among a wreck's timbers. */
   private free(x: number, y: number, z: number): boolean {
