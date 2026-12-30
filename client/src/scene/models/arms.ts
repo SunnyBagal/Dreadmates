@@ -2,33 +2,8 @@ import type * as THREE from 'three';
 import type { Builder, V } from '../build.ts';
 import { Parts, lathe, loft, section, tube } from './shape.ts';
 
-const BRASS = 0xc9923a, STEEL = 0xc2dcf6, IRON = 0x525c69, WALNUT = 0x7a4626, DARK = 0x17130f, LEATHER = 0x4a2a1c;
+const BRASS = 0xc9923a, IRON = 0x525c69, WALNUT = 0x7a4626, DARK = 0x17130f, LEATHER = 0x4a2a1c;
 const deg = Math.PI / 180;
-
-/** Cutlass, 0.85 m from pommel to tip. The edge is below, and the guard loops under the knuckles. */
-export function cutlass(): THREE.BufferGeometry {
-  const { wood, metal, plain, build } = open();
-  // Blade: a flat back, a hollow side, and a bright ground edge. It swells before the point.
-  const N = 11, z0 = 0.075, z1 = 0.775;
-  metal.color(STEEL);
-  loft(metal, Array.from({ length: N }, (_, i): V[] => {
-    const t = i / (N - 1), tip = Math.max(0, (t - 0.8) / 0.2), y = 0.022 + 0.055 * t * t - tip * tip * 0.012, w = (0.052 + 0.02 * Math.sin(t * 2.4)) * (1 - tip * tip * 0.97), k = 0.0042 * (1 - t * 0.45);
-    return [[-k, y, z0 + (z1 - z0) * t], [k, y, z0 + (z1 - z0) * t], [k * 0.75, y - w * 0.3, z0 + (z1 - z0) * t], [k, y - w * 0.64, z0 + (z1 - z0) * t], [0, y - w, z0 + (z1 - z0) * t - tip * 0.004], [-k, y - w * 0.64, z0 + (z1 - z0) * t], [-k * 0.75, y - w * 0.3, z0 + (z1 - z0) * t]];
-  }), { crease: 0.995, shade: (r, i) => [1.1, 0.72, 0.86, 1.45, 1.45, 0.86, 0.72][i] * (r % 3 === 1 ? 0.96 : 1) });
-  // Guard: a brass shell with a rolled rim, and a bow back to the pommel.
-  metal.color(BRASS);
-  lathe(metal, [0, -0.004, 0.078], [0, 0, -1], [[0, 0.012], [0.002, 0.036], [0.012, 0.054], [0.018, 0.058], [0.021, 0.054], [0.015, 0.046], [0.008, 0]], 14, [1.1, 1, 1.2, 1.3, 0.8, 0.55]);
-  loft(metal, ([[-0.05, 0.066], [-0.071, 0.042], [-0.078, 0.005], [-0.068, -0.034], [-0.043, -0.06], [-0.014, -0.069]] as const).map(([y, z], i) => section(y, z, [-130, -110, -88, -65, -45, -20][i] * deg, 0.022 - Math.abs(i - 2) * 0.0016, 0.0085, 6)), { shade: (_, i) => (i === 1 || i === 4 ? 1.2 : 0.95) });
-  metal.ball([0, 0.001, -0.066], 0.019, 0.021, 0.015, 9, 6); metal.color(BRASS, 1.25); metal.ball([0, 0.001, -0.08], 0.007, 0.007, 0.006, 6, 4);
-  // Grip: leather bound with cord, thicker in the palm.
-  wood.color(WALNUT); wood.bar([0, 0, -0.05], [0, 0, -0.056], 0.016, 0.016, 9);
-  plain.color(LEATHER);
-  const turns = 9, ridge: [number, number][] = [], shades: number[] = [];
-  for (let i = 0; i < turns; i++) { const r = 0.0155 + Math.sin((i + 0.5) / turns * Math.PI) * 0.0035; ridge.push([i * 0.0125, r - 0.002], [i * 0.0125 + 0.006, r + 0.0015]); shades.push(0.85, 1.35); }
-  ridge.push([turns * 0.0125, 0.014]);
-  lathe(plain, [0, 0, -0.052], [0, 0, 1], ridge, 9, shades);
-  return build();
-}
 
 function open() { const p = new Parts(); return { wood: p.wood, metal: p.metal, plain: p.plain, build: () => p.build() }; }
 

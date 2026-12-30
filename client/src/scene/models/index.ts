@@ -3,9 +3,10 @@
  * Held things point along +z with +y up, and their origin is where the hand grips.
  * `itemMaterial()` is what they are painted for: it knows wood from metal. Any material with `vertexColors` works too.
  */
-export { cutlass, pistol, rifle } from './arms.ts';
+export { pistol, rifle } from './arms.ts';
+export { cutlass } from './cutlass.ts';
 export { planks } from './timber.ts';
-export { forearm } from './hand.ts';
+export { WRIST, fist, forearm, sleeve } from './hand.ts';
 export { barrel, bucket, bucketWater, powderKeg } from './cooper.ts';
 export { CARD, cardTexture, compassCard, helmCompass } from './compass.ts';
 export { itemMaterial } from './shape.ts';

@@ -6,8 +6,14 @@ import { Parts, lathe, loft, section, tube } from './shape.ts';
  * A chunky forearm and closed hand, for first person: a right one, so flip x for the left. The fist closes round the y axis with the
  * thumb on top, the grip is the origin, and the arm runs back along -z to -0.55. `cuff` is the sleeve colour.
  */
-export function forearm(cuff: number, skin = 0xd99a6c): THREE.BufferGeometry {
-  const p = new Parts(), b = p.plain;
+export function forearm(cuff: number, skin = 0xd99a6c): THREE.BufferGeometry { const p = new Parts(); hand(p, skin); arm(p, cuff); return p.build(); }
+/** The same in two pieces, for a wrist that bends: they meet at WRIST, inside the cuff. */
+export const fist = (skin = 0xd99a6c): THREE.BufferGeometry => { const p = new Parts(); hand(p, skin); return p.build(); };
+export const sleeve = (cuff: number): THREE.BufferGeometry => { const p = new Parts(); arm(p, cuff); return p.build(); };
+export const WRIST = { x: -0.012, z: -0.15 } as const;
+
+function hand(p: Parts, skin: number): void {
+  const b = p.plain;
   // Back of the hand and palm, from the wrist to the knuckles. Right is -x.
   b.color(skin);
   const slab = (z: number, x: number, w: number, y: number, h: number): V[] => section(y, z, 0, w, h, 10, 0.8, x);
@@ -23,6 +29,9 @@ export function forearm(cuff: number, skin = 0xd99a6c): THREE.BufferGeometry {
   // Thumb, laid across the fingers.
   b.color(skin, 1.04);
   tube(b, [[-0.012, 0.018, -0.1], [0.01, 0.03, -0.072], [0.033, 0.041, -0.044], [0.053, 0.045, -0.014], [0.0595, 0.038, 0.014], [0.054, 0.029, 0.037], [0.049, 0.026, 0.046]], [0.022, 0.0265, 0.0225, 0.019, 0.0185, 0.0155, 0.007], 7);
+}
+function arm(p: Parts, cuff: number): void {
+  const b = p.plain;
   // Turned-back cuff, its hollow end in shadow, and a sleeve with a few folds.
   const at: V = [-0.012, 0, 0], arm: V = [0, 0, -1];
   b.color(0x20160f); lathe(b, at, arm, [[0.158, 0.053], [0.172, 0.028]].reverse() as [number, number][], 11);
@@ -31,5 +40,4 @@ export function forearm(cuff: number, skin = 0xd99a6c): THREE.BufferGeometry {
   // Two brass buttons on the outside of the cuff.
   p.metal.color(0xd9a441);
   for (const y of [0.018, -0.018]) p.metal.ball([-0.0735, y, -0.195], 0.005, 0.0095, 0.0095, 7, 4);
-  return p.build();
 }
