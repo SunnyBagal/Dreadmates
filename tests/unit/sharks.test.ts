@@ -84,20 +84,28 @@ describe('sharks', () => {
     r.cheat('a', { at: [490, 470, 0], anchor: 1 }); r.run(4); r.cheat('a', { place: [0, 2, 0] }); r.run(6);
     expect(s.act).toBe(SHARK.FLEE); r.run(26); expect(s.act).toBe(SHARK.GONE);
   });
-  it('never swim through the ground, a wreck or the air, and never jump', () => {
-    const i = ISLANDS[1], places: [number, number, number][] = [[500, -2, 500], [500, -30, 500], [WRECKS[0].x, WRECKS[0].y + 0.3, WRECKS[0].z - 1], [WRECKS[1].x + 9, WRECKS[1].y + 1, WRECKS[1].z], [i.x - i.r - 24, -6, i.z], [i.x, -5, i.z + i.r + 26]];
-    for (const at of places) for (let seed = 1; seed <= 5; seed++) {
+  const shore = ISLANDS[1];
+  it.each<[string, number, number, number]>([
+    ['open water', 500, -2, 500], ['the deep', 500, -30, 500], ['inside a wreck', WRECKS[0].x, WRECKS[0].y + 0.3, WRECKS[0].z - 1], ['beside a wreck', WRECKS[1].x + 9, WRECKS[1].y + 1, WRECKS[1].z],
+    ['off a beach to the west', shore.x - shore.r - 24, -6, shore.z], ['off a beach to the south', shore.x, -5, shore.z + shore.r + 26],
+  ])('never swim through the ground, a wreck or the air, and never jump: %s', (_, ...at) => {
+    // The worst of every step, looked at once at the end.
+    let leap = 0, high = -Infinity, shallow = -Infinity, ground = Infinity, timbers = Infinity;
+    for (let seed = 1; seed <= 5; seed++) {
       const { r, s } = meet(at, 34, seed), go = rng(seed);
       let x = s.x, y = s.y, z = s.z, yaw = 0;
       for (let n = 0; n < 60 * 40 && s.act !== SHARK.GONE; n++) {
         if (n % 90 === 0) yaw = go() * 6.28;
         r.step({ a: idle({ mz: n % 200 < 120 ? 1 : 0, yaw }) });
         if (s.act === SHARK.GONE) break;
-        expect(Math.hypot(s.x - x, s.y - y, s.z - z)).toBeLessThan(0.2); x = s.x; y = s.y; z = s.z;
-        expect(s.y).toBeLessThanOrEqual(FIN + 1e-6); expect(seaBed(x, z)).toBeLessThan(-SHARKS.shoal + 0.01); expect(s.y - seaBed(x, z)).toBeGreaterThan(0.3);
-        for (const w of WRECKS) if (Math.hypot(x - w.x, z - w.z) < 8) expect(y).toBeGreaterThan(w.y + 4);
+        leap = Math.max(leap, Math.hypot(s.x - x, s.y - y, s.z - z)); x = s.x; y = s.y; z = s.z;
+        const bed = seaBed(x, z);
+        high = Math.max(high, y); shallow = Math.max(shallow, bed); ground = Math.min(ground, y - bed);
+        for (const w of WRECKS) if (Math.hypot(x - w.x, z - w.z) < 8) timbers = Math.min(timbers, y - w.y);
       }
     }
+    expect(leap).toBeGreaterThan(0); expect(leap).toBeLessThan(0.2);
+    expect(high).toBeLessThanOrEqual(FIN + 1e-6); expect(shallow).toBeLessThan(-SHARKS.shoal + 0.01); expect(ground).toBeGreaterThan(0.3); expect(timbers).toBeGreaterThan(4);
   });
   it('take turns: two never rush at once', () => {
     const { r, st, sharks, p } = meet([500, -8, 500], 25);
