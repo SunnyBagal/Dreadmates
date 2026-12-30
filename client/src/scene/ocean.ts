@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Sea, WAVES, WAVE_COUNT, hullSectionGLSL, surfGLSL, waveBodyGLSL, type ShipDef } from '@dreadmates/shared';
+import { SWELL, Sea, WAVES, WAVE_COUNT, hullSectionGLSL, surfGLSL, waveBodyGLSL, type ShipDef } from '@dreadmates/shared';
 import { SEA_LAMPS, SKY_GLSL, type Env } from './env.ts';
 import { SLICES, arcOf, fanOf, sliceOf } from './fan.ts';
 import { UNDER_GLSL, underUniforms } from './water.ts';
@@ -83,7 +83,7 @@ export class Ocean {
       vertexShader: /* glsl */ `
         uniform float uAmpW[${WAVE_COUNT}]; uniform float uPhase[${WAVE_COUNT}]; uniform float uLength[${WAVE_COUNT}]; uniform vec4 uSwell; uniform float uSwellHigh;
         uniform vec2 uOrigin;
-        varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold, vSurf;
+        varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold, vSurf; varying vec3 vCurl;
         void main() {
           float px = position.x + uOrigin.x, pz = position.z + uOrigin.y;
           float dist = length(vec2(px, pz) - cameraPosition.xz);
@@ -95,8 +95,10 @@ export class Ocean {
           ${slopes()}
           dx.y += swx * lee; dz.y += swz * lee;
           vN = normalize(cross(dz, dx));
-          // The great wave breaks along its crest.
-          vFold = dx.x * dz.z - dx.z * dz.x - 0.55 * smoothstep(5.2, 6.9, swell * lee);
+          vFold = dx.x * dz.z - dx.z * dz.x;
+          // The great wave: how far ahead of its crest this is, how far along it, and how hard it breaks here.
+          vCurl = vec3(0.0);
+          if (uSwellHigh > 0.0) { vec2 to = vec2(px, pz) - uSwell.xy; float along = dot(to, vec2(uSwell.w, -uSwell.z)); vCurl = vec3(dot(to, uSwell.zw), along, lee * smoothstep(2.0, 6.0, uSwellHigh) * (1.0 - smoothstep(${(SWELL.wide - 15).toFixed(1)}, ${(SWELL.wide + SWELL.soft * 0.6).toFixed(1)}, abs(along)))); }
           ${surfGLSL()}
           vSurf = surf;
           vRest = vec2(px, pz);
@@ -106,7 +108,7 @@ export class Ocean {
       fragmentShader: /* glsl */ `
         ${SKY_GLSL}
         uniform vec3 uDeep, uShallow; uniform sampler2D uRipple, uWake; uniform vec2 uWakeOrigin; uniform mat4 uShipInv; uniform float uFog, uUnder, uSunk; uniform vec3 uLamplight; uniform vec4 uLamps[${SEA_LAMPS}];
-        varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold, vSurf;
+        varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold, vSurf; varying vec3 vCurl; uniform vec4 uSwell; uniform float uSwellHigh;
         ${UNDER_GLSL}
         ${hullSectionGLSL(d)}
         /** The surface from beneath: overhead a bright round window on the sky, broken by the ripples. All round it the water below, mirrored. */
@@ -213,9 +215,16 @@ export class Ocean {
           float lull = texture2D(uNoise, vRest * 0.013).a * 9.0;
           float run = vSurf - 0.5 - 1.1 * sin(uTime * 0.8 + lull), swell = 11.0 - 9.0 * fract(uTime * 0.09 + lull * 0.3);
           float surf = max((1.0 - smoothstep(0.0, 1.7, abs(run))) * 0.86, (1.0 - smoothstep(0.0, 1.0, abs(vSurf - swell))) * 0.5 * smoothstep(12.0, 6.0, vSurf));
-          float amount = max(max(max(breaking, wake), surf), hug * (0.62 + 0.2 * sin(uTime * 1.7 + vRest.x)));
+          // The great wave breaks in a ragged lip along its crest, throws fingers of foam down its face, and leaves old lace on its back.
+          float curl = 0.0;
+          if (uSwellHigh > 0.0) {
+            float torn = texture2D(uNoise, vec2(vCurl.y * 0.045, vCurl.x * 0.011 + uTime * 0.05)).r, a = vCurl.x + (torn - 0.5) * 9.0;
+            curl = vCurl.z * max(max(0.9 * smoothstep(3.2, 0.6, a) * smoothstep(-6.5, -1.5, a), smoothstep(-26.0, -4.0, a) * step(a, 0.0) * 0.56), smoothstep(13.0, 2.0, vCurl.x) * step(-1.0, vCurl.x) * smoothstep(0.52, 0.72, torn) * 0.62);
+          }
+          float amount = max(max(max(max(breaking, curl), wake), surf), hug * (0.62 + 0.2 * sin(uTime * 1.7 + vRest.x)));
           float foam = smoothstep(1.02 - amount * 1.05, 1.2 - amount * 0.95, pattern + 0.16 * amount);
           vec3 foamColor = mix(vec3(0.66, 0.76, 0.78), vec3(1.0, 0.95, 0.86), clear) * mix(vec3(1.0), uAir * 0.62, uDark) * (0.92 + 0.45 * max(dot(vN, uSunDir), 0.0) * uLit) + pool * 0.6;
+          foamColor *= 1.0 - 0.34 * curl * (1.0 - smoothstep(0.3, 0.7, fine));
           foamColor += vec3(0.45, 0.55, 0.7) * uFlash * uDark * 0.35;
           c = mix(c, uShallow * mix(0.75, 1.15, clear), clamp(wake * 0.65 + hug * 0.3 + breaking * 0.3, 0.0, 0.7) * (1.0 - fresnel));
           // Wind-torn threads of old foam, thin enough to see the water through.
