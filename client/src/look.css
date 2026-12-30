@@ -1,6 +1,6 @@
 /* The look every screen shares: flag cloth and gilt, with bars, keys and small pictures baked by tools/ui/bake.mjs.
    See them all together at /look.html. look.ts makes the ones with moving parts.
-   .bar ship|me|mate-hp|tube  a reading on a pennant      .ico ico-fruit ...  a small picture, sized by --s
+   .bar ship|me|mate-hp|tube  a reading in a forged frame      .ico ico-fruit ...  a small picture, sized by --s
    .board   a panel of flag cloth, for a whole screen         .paper  a scrap of cloth     .signal  a red flag, for danger
    .plate   the button that matters    .slab  any other        kbd     a key              .port    a gold-edged dial that fills up again */
 @import "./sheet.css";
@@ -66,5 +66,5 @@ kbd { display: inline-block; min-width: 27px; height: 27px; padding: 0 8px; bord
   background-color: #120c09; border-radius: 50%;
   box-shadow: 0 0 0 1px #ecb86b, 0 0 0 3px #160b05, 0 2px 5px 2px #0007;
 }
-.dial .marks, .dial .needle { z-index: 1; }
+.dial::after { content: ""; position: absolute; inset: 0; background: url("/ui/wear.webp") center / 100% 100%; } .dial .marks, .dial .needle { z-index: 1; }
 .bar.air .ico { --s: 32px; margin: -12px 0 -10px 20px; } .bar.air .note { margin-left: 8px; color: #ffb9a8; }

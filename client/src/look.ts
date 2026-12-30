@@ -10,7 +10,7 @@ export function icon(name: Icon, size?: number): HTMLElement {
   return e;
 }
 
-/** A reading on a pennant, with its percentage. The page is only touched when the number changes. */
+/** A reading in a forged frame, with its percentage. The page is only touched when the number changes. */
 export class Bar {
   readonly box: HTMLElement;
   private fill: HTMLElement; private wet: HTMLElement | null; private pct: HTMLElement | null; private label: HTMLElement | null;

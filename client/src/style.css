@@ -62,11 +62,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #compass { position: absolute; top: 14px; right: 20px; width: 230px; display: flex; flex-direction: column; align-items: center; }
 .dial { position: relative; width: 184px; height: 184px; filter: drop-shadow(0 4px 7px #0009); }
 .dial svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-/* Only the markings turn. The gilt bezel stays on its own layer. */
+/* What turns is a layer of its own, so the bronze is painted once. */
 .marks { will-change: transform; }
-#card .main { fill: #211410; } #card .mid { fill: #100d0c; } #card .band { fill: #060403; } #card .star { fill: #b86a28; } #card .lines { fill: none; stroke: #e8a648; stroke-width: 1.5; }
-#card text { text-anchor: middle; dominant-baseline: central; font-family: var(--plain); font-weight: 700; text-shadow: none; } #card text.main { fill: #ffedbf; font-size: 23px; } #card text.mid { fill: #eac896; font-size: 13px; }
-.shade { fill: none; stroke: #ffbf63; stroke-opacity: .6; stroke-width: 1; }
+#card .main { fill: #d5d0c4; } #card .mid { fill: #aeaaa1; } #card .band { fill: #8d8a84; opacity: .55; } #card .star { fill: #e9e6de; opacity: .75; } #card .lines { fill: none; stroke: #3a261a; stroke-width: 1.7; }
+#card text { text-anchor: middle; dominant-baseline: central; font-family: var(--plain); font-weight: 700; text-shadow: none; } #card text.main { fill: #2b1a10; font-size: 23px; } #card text.mid { fill: #57514a; font-size: 13px; }
+.shade { fill: none; stroke: #1d120a; stroke-opacity: .28; stroke-width: 4; }
 .marks > g:not(#card) { stroke: #1b100a; stroke-width: 1.8; stroke-linejoin: round; } #wind { fill: #bfe3e6; } #goal { fill: #f0b93a; } #foe, #foe2 { fill: #d8301f; } #beast { fill: #8fbf45; } .cargo { fill: #f4e6c4; }
 .log { font-variant-numeric: lining-nums; width: 100%; margin-top: 5px; text-align: center; font-size: 18px; line-height: 1.22; } .log p { margin: 0; }
 .pair { display: flex; justify-content: center; gap: 30px; margin-bottom: 5px; } .pair b { display: block; font: 700 29px/1 var(--carved); font-variant-numeric: lining-nums tabular-nums; } .pair span { font-size: 16px; }
