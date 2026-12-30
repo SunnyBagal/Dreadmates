@@ -79,6 +79,30 @@ describe('boarding the raider', () => {
       if (end === 'sinks') expect(w.a.y).toBeLessThan(-0.8);
     }
   });
+  // A friend, a mate the machine plays, one who is down, one whose line has dropped, one on her side: she must keep none of them.
+  it.each(['stands', 'down', 'gone from the line', 'climbs her side', 'a mate', 'a mate who is down'])('keeps nobody when she goes: one who %s', (who) => {
+    for (const end of ['sinks', 'taken', 'gone']) {
+      const w = alongside(4), r = w.r as any;
+      const mate = who.startsWith('a mate'), p = mate ? [...r.state.players.values()].find((q: any) => q.bot) as any : w.a;
+      expect(p, 'nobody to put aboard').toBeTruthy();
+      Object.assign(p, { frame: FRAME.FOE, x: 0.5, y: deckHeight(RAIDER, 0.6), z: 0.6, station: STATION.NONE, grounded: true });
+      if (who.includes('down')) { r.state.hp[p.slot] = 0; p.station = STATION.DOWN; }
+      if (who === 'climbs her side') Object.assign(p, { station: STATION.CLIMB_HULL, x: hullHalfWidth(RAIDER, 0.6), y: 0.6, grounded: false });
+      if (who === 'gone from the line') w.room.join('b'), r.onDrop({ sessionId: 'a' });
+      w.hold(); w.room.step();
+      if (end === 'taken') r.battle.strike(); else if (end === 'gone') r.battle.gone(99); else { w.f.flood = 0.99; w.room.step(); w.f.flood = 1; }
+      let n = 0, deep = 0;
+      for (; n < 6000 && (p.frame === FRAME.FOE || r.state.foe); n++) {
+        w.room.step();
+        if (p.frame === FRAME.FOE) deep = Math.min(deep, w.at(p).y - r.sea.height(w.at(p).x, w.at(p).z));
+      }
+      expect(r.state.foe, `${end}: she never went`).toBe(0);
+      expect(p.frame, end).not.toBe(FRAME.FOE);
+      expect(deep, `${end}: dragged under`).toBeGreaterThan(-1.6);
+      // And they are somewhere real, near the top of the water, not left hanging in the air or on their way to the bottom.
+      if (p.frame === FRAME.WATER && !mate) expect(p.y, end).toBeGreaterThan(-3);
+    }
+  });
   it('drops what you carry into the sea beside her, not into the middle of nowhere', () => {
     const w = alongside(4);
     Object.assign(w.a, { frame: FRAME.FOE, x: 0.5, y: RAIDER.deck, z: 0.6, station: STATION.NONE, grounded: true });

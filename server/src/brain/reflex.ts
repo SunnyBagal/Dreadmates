@@ -1,4 +1,4 @@
-import { ACT, BLOWS, BTN, FRAME, KEG, LOOT, STATION, SWEEP, onDeck, wrapAngle } from '@dreadmates/shared';
+import { ACT, BLOWS, BTN, EYE, FRAME, ITEM, KEG, LOOT, SHARK, SHARKS, STATION, SWEEP, onDeck, wrapAngle } from '@dreadmates/shared';
 import type { Brains } from './brains.ts';
 import { flat, vec, type Mind } from './mind.ts';
 
@@ -8,7 +8,7 @@ const o = vec(), me = vec();
 
 /** What nobody stops to think about: powder about to go up, a blow on its way, and somebody who wants to come past. True if it took over his feet this step. */
 export function reflex(b: Brains, m: Mind, dt: number): boolean {
-  return keg(b, m) || blow(b, m) || aside(b, m, dt);
+  return keg(b, m) || blow(b, m) || shark(b, m) || aside(b, m, dt);
 }
 
 function keg(b: Brains, m: Mind): boolean {
@@ -58,6 +58,32 @@ function blow(b: Brains, m: Mind): boolean {
   body.face(body.input.yaw, 0);
   body.drift(gx, gz, 1);
   return true;
+}
+
+/** A shark that has stopped and faced him: sword out, eyes on it, off its line as it comes, and a cut at its nose if it passes near enough. Some of them still get their teeth in. */
+function shark(b: Brains, m: Mind): boolean {
+  const { p, body } = m, i = body.input;
+  if (p.frame !== FRAME.WATER) return false;
+  // Nobody drowns for want of thinking of it.
+  if (p.y < -1.6) body.hold(BTN.JUMP);
+  const list = b.world.st.sharks;
+  for (let k = 0; k < list.length; k++) {
+    const s = list[k];
+    if (s.act !== SHARK.TURN && s.act !== SHARK.RUSH) { if (m.shark === k) m.shark = -1; continue; }
+    const dx = s.x - p.x, dz = s.z - p.z, far = Math.hypot(dx, dz) || 0.01;
+    if (far > 18 || Math.abs(wrapAngle(Math.atan2(-dx, -dz) - s.yaw)) > 0.6) continue;
+    // Seen it or not, he makes up his mind once for each rush.
+    if (m.shark !== k) { m.shark = k; m.brave = b.random() < WITS.sees ? 1 : 0; m.yx = b.random() < 0.5 ? 1 : -1; }
+    if (!m.brave) return false;
+    body.aim(Math.atan2(dx, dz), Math.atan2(s.y - p.y - EYE, far), 0);
+    i.item = ITEM.SWORD;
+    if (s.act === SHARK.RUSH) {
+      body.drift(-dz / far * m.yx, dx / far * m.yx);
+      if (far < SHARKS.long + 0.4 && p.item === ITEM.SWORD && p.wait === 0) body.hold(BTN.FIRE);
+    }
+    return true;
+  }
+  return false;
 }
 
 /** People come first on stairs and in doorways. He takes a step to the side when somebody walks at him and his hands are free. */

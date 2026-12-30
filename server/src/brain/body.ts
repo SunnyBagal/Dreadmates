@@ -72,7 +72,7 @@ export class Body {
       this.goal = to; this.net = net; this.recheck = 0.12;
       // As far down the way as he could walk in a straight line.
       let at = from, seen = from;
-      for (let k = 0; k < 18; k++) { const on = field.next(at); if (on === at) break; at = on; if ((k & 1 || k < 2) && !net.clear(from, p.x, p.z, net.x(at), net.z(at))) break; seen = at; }
+      for (let k = 0; k < 18; k++) { const on = field.next(at); if (on === at) break; at = on; if (k && (k & 1 || k < 2) && !net.clear(from, p.x, p.z, net.x(at), net.z(at))) break; seen = at; }
       this.lx = net.x(seen); this.lz = net.z(seen);
       if (seen === to || from === to) { this.lx = x; this.lz = z; }
     }
