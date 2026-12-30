@@ -76,4 +76,12 @@ describe('an uneven walk', () => {
     }
     expect(most).toBeLessThan(3.4 / 60 * 2.1);
   });
+
+  it('a third of a second held up is made up at no more than twice the pace', () => {
+    const [w, p] = ashore(); w.cheat('a', { swim: 1 });
+    for (let i = 0; i < 120; i++) w.tick(1, run);
+    let most = 0, x = p.x, z = p.z;
+    for (let i = 0; i < 90; i++) { w.tick(i < 20 ? 0 : i === 20 ? 21 : 1, run); most = Math.max(most, Math.hypot(p.x - x, p.z - z)); x = p.x; z = p.z; }
+    expect(most).toBeLessThan(3.4 / 60 * 2.1); expect(w.backlog).toBeLessThanOrEqual(8);
+  });
 });

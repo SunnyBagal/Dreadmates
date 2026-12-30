@@ -14,6 +14,7 @@ import { badLine } from './badline.mjs';
 globalThis.location = { protocol: 'http:', hostname: '127.0.0.1' };
 const { Net } = await import('../../client/src/net.ts');
 const { C, S } = await import('../../client/src/timeline.ts');
+const { FRAME } = await import('../../shared/src/index.ts');
 const { values: a } = parseArgs({ options: { seconds: { type: 'string', default: '12' }, only: { type: 'string', default: '' } } });
 const server = await ownServer(), long = Number(a.seconds) * 1000;
 
@@ -78,6 +79,19 @@ jobs.push(['cut off without a goodbye', async () => {
   const gone = p.gone ?? NaN;
   console.log(`${'a dead line'.padEnd(34)} the crew lose you after ${(gone / 1000).toFixed(1)} s; you are told it is quiet after ${(hushed / 1000).toFixed(1)} s, and the page gives the line up after ${p.dropped ? (p.dropped / 1000).toFixed(1) : 'more than 16'} s`);
   await p.mate.stop(); clearInterval(p.you.timer); p.bad.close(); p.good.close();
+}]);
+for (const loss of [0, 0.02]) jobs.push([`swimming ${loss ? 'on a lossy line' : ''}`, async () => {
+  const p = await pair({ rtt: 448, uneven: 120, loss }), slot = p.you.net.slot, top = { own: 0, seen: 0, told: 0 }, was = {};
+  p.you.net.room.send('test', { at: [0, 0, 0], sail: 1, anchor: 0, speed: 8 }); await wait(500); p.you.net.room.send('test', { swim: true, over: 6 }); await wait(2500);
+  // Speed over a quarter of a second, in the water: as you see yourself, as your mate sees you, and as the server says.
+  const speed = (k, x, z) => { const now = performance.now(), l = (was[k] ??= []); l.push([now, x, z]); while (now - l[0][0] > 250) l.shift(); if (now - l[0][0] > 200) top[k] = Math.max(top[k], Math.hypot(x - l[0][1], z - l[0][2]) / ((now - l[0][0]) / 1000)); };
+  for (const end = performance.now() + long; performance.now() < end; await wait(16)) {
+    if (p.you.net.self.frame !== FRAME.WATER) { was.own = was.seen = undefined; continue; }
+    speed('own', p.you.net.value('x'), p.you.net.value('z'));
+    const T = p.mate.net.timeline.now, o = S.crew + slot * C.size; if (T[o + C.frame] === FRAME.WATER) speed('seen', T[o + C.x], T[o + C.z]);
+    const q = p.mate.net.room.state.players.get(p.you.net.room.sessionId); top.told = Math.max(top.told, Math.hypot(q.vx, q.vz));
+  }
+  console.log(`${`swimming, 448 ms, uneven${loss ? ', lossy' : ''}`.padEnd(34)} fastest: as you see yourself ${top.own.toFixed(1)} m/s, as your mate sees you ${top.seen.toFixed(1)}, as the server says ${top.told.toFixed(1)}`); await p.end();
 }]);
 jobs.push(['reload in the middle of a fight', async () => {
   const p = await pair({ rtt: 100 });

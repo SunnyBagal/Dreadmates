@@ -1,7 +1,7 @@
 import { MAX_CREW, STATION, TICK_RATE, type PlayerInput, type PlayerState } from '@dreadmates/shared';
 
-/** The most inputs applied in one step, so late ones catch up quickly. */
-const RUSH = 4;
+/** The most inputs applied in one step, so late ones catch up quickly: only when more than LONG are waiting. A shorter wait is made up at twice the pace, or the others would see a swimmer dart at 14 m/s. */
+const RUSH = 4, LONG = 24;
 /**
  * Everyone earns one input a step, and a hair more so that a clock running slightly fast never falls behind. What a bad moment on the line
  * left unused is kept, up to a second's worth. So a late burst is played out in full, and sending more than one's share gets nobody anywhere.
@@ -9,7 +9,7 @@ const RUSH = 4;
 const SHARE = 1.03, KEPT = TICK_RATE;
 /**
  * On an uneven line inputs come in bunches. Up to this many are left waiting and used one a step, so the others see an even walk.
- * More than that is a real delay, and is hurried through. What was never needed over a second is used up again, one now and then.
+ * More than that is a real delay, and is made up. What was never needed over a second is used up again, one now and then.
  */
 const SPARE = 8, LOOK = TICK_RATE;
 /** Steps without a word before someone's hands let go. Long enough that an uneven connection never sets it off. */
@@ -29,7 +29,7 @@ export class Hands {
   /** How many of the `waiting` inputs this slot may use this step, 0 to 4. Ask once a step. */
   most(slot: number, waiting: number): number {
     const saved = this.saved[slot] = Math.min(KEPT, this.saved[slot] + SHARE);
-    let want = waiting > SPARE ? RUSH : 1;
+    let want = waiting > LONG ? RUSH : waiting > SPARE ? 2 : 1;
     this.least[slot] = Math.min(this.least[slot], Math.max(0, waiting - 1));
     if (++this.seen[slot] >= LOOK) { if (this.least[slot] > 0) want = Math.max(want, 2); this.seen[slot] = 0; this.least[slot] = SPARE; }
     return Math.min(want, Math.floor(saved));
