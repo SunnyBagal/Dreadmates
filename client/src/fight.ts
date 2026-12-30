@@ -46,6 +46,8 @@ export class Fight {
   private newsFor = 0;
   /** Something was sold. The trader's counter is not ours to draw. */
   onSold: (m: { kind: number; gold: number; food: number }) => void = () => {};
+  /** A hook or a patch has been thrown. */
+  onAble: (type: string, m: any) => void = () => {};
   private queue: { type: string; m: any }[] = [];
   /** Seconds since each gun fired, ours then theirs. */
   private since: number[][];
@@ -265,6 +267,14 @@ export class Fight {
       const d = s.ship ? RAIDER : this.def, p = s.ship ? this.pose : ours, g = (s.ship ? this.ship : mesh).guns[s.gun];
       if (s.ship === 0) this.loading[s.gun] = reloadOf(this.def.cannons[s.gun]);
       this.blaze(s.ship, d, p, T[s.ship ? S.fspeed : S.speed], s.gun, g, camera);
+      return;
+    }
+    if (type === 'hook' || type === 'patch') { this.onAble(type, m); return; }
+    if (type === 'skip') {
+      // Off the water and on: the old ball ends here, and goes on as a new one.
+      this.fx.stop(m.id, 0); this.fx.shoot(m);
+      this.spray.splash(m.x, m.y, m.z, 5, 26); this.wake.puck(m.x, m.z, m.vx * 0.05, m.vz * 0.05, 1.1, 1, 1.6);
+      this.audio.skip(Math.hypot(m.x - camera.x, m.y - camera.y, m.z - camera.z));
       return;
     }
     const h = m as Hit;

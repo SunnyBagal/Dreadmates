@@ -99,6 +99,7 @@ function underLamps(lamp: THREE.IUniform): THREE.MeshStandardMaterial {
   return m;
 }
 
+const clamp1 = (v: number): number => Math.max(-1, Math.min(1, v));
 /** Each look is built once, however many wear it. */
 const models = new Map<number, THREE.BufferGeometry>();
 const modelOf = (who: number): THREE.BufferGeometry => { let g = models.get(who); if (!g) models.set(who, (g = model(who))); return g; };
@@ -193,6 +194,11 @@ export class CrewMesh {
         set(B.legL, 0.05 + f); set(B.legR, 0.05 - f); set(B.footL, 0.25 + Math.max(0, -f) * 0.7); set(B.footR, 0.25 + Math.max(0, f) * 0.7);
       }
       if (v.station === STATION.DOWN) { set(B.armL, -0.4 + k * 0.1, 0, 1.2); set(B.armR, -0.4 - k * 0.1, 0, -1.2); set(B.legL, 0.25); set(B.legR, -0.1); set(B.head, 0.4); }
+    } else if (v.station === STATION.ROPE) {
+      // Hanging by both hands, one above the other, with the legs trailing after.
+      const k = Math.sin(t * 2.6) * 0.12, back = clamp1(v.forward * 0.09);
+      set(B.armR, -3.05, 0, 0.1); set(B.armL, -2.6, 0, -0.16); set(B.handL, -0.35); set(B.head, -0.3);
+      set(B.torso, back * 0.35); set(B.legL, back * 0.8 + k); set(B.legR, back * 0.55 - k - 0.35); set(B.footL, 0.5); set(B.footR, 1);
     } else if (isClimbing(v.station)) {
       // On the mast, hands and feet move only as you do.
       const k = Math.sin(v.station === STATION.CLIMB_MAST ? v.y * 4.8 : t * 9);

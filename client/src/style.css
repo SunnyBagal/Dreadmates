@@ -27,6 +27,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 /* The next thing to do is a scrap of the same map as the logo. */
 #task, #alarm { text-wrap: pretty; } #task { font-size: 18px; line-height: 1.2; }
 #task { transition: opacity .4s; } #task.off { opacity: 0; } #task[hidden] { display: none; } #task b { display: block; font: 700 26px/1.1 var(--carved); color: #7d2112; }
+/* The hero's ability, and how soon it is ready. */
+#able { position: absolute; right: 34px; bottom: 58px; } #able[hidden] { display: none; }
+#able.lit .port { filter: drop-shadow(0 0 9px #ffb03a) brightness(1.35); }
 #purse { display: flex; align-items: center; gap: 18px; margin: 2px 0 -4px -5px; } .store { display: flex; align-items: center; gap: 7px; } .store .ico { --s: 40px; } .store b { font: 700 26px/1 var(--carved); font-variant-numeric: lining-nums tabular-nums; transform-origin: 0 60%; }
 #arms { position: relative; display: flex; align-items: center; gap: 12px; padding-bottom: 5px; } #arms[hidden] { display: none; } #arms-name { font: 700 25px/1.1 var(--carved); }
 #shots { display: flex; gap: 6px; } #shots:empty { display: none; }
@@ -55,8 +58,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #goal-line::before, #foe-line::before, #beast-line::before { content: ""; display: inline-block; width: 8px; height: 13px; margin-right: 8px; vertical-align: -1px; background: currentColor; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 #goal-line { color: #ffd072; } #foe-line { color: #ff9c86; } #beast-line { color: #c3e683; }
 /* Big screens get bigger instruments, small ones smaller. */
-@media (min-height: 1150px) and (min-width: 1900px) { #compass, #hold-all, #notes, #gauges { zoom: 1.35; } #prompt { font-size: 32px; } #keys { font-size: 20px; } #news { padding: 0 500px; font-size: 42px; } }
-@media (max-height: 620px) { #compass, #hold-all, #notes, #gauges { zoom: .8; } #keys { font-size: 14px; bottom: 16px; } #prompt { font-size: 22px; } }
+@media (min-height: 1150px) and (min-width: 1900px) { #compass, #hold-all, #notes, #gauges, #able { zoom: 1.35; } #prompt { font-size: 32px; } #keys { font-size: 20px; } #news { padding: 0 500px; font-size: 42px; } }
+@media (max-height: 620px) { #compass, #hold-all, #notes, #gauges, #able { zoom: .8; } #keys { font-size: 14px; bottom: 16px; } #prompt { font-size: 22px; } }
 #grab { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font-size: 24px; text-shadow: var(--edged); } #grab[hidden] { display: none; }
 #keys[hidden] { display: none; }
 #keys { position: absolute; bottom: 22px; width: 100%; text-align: center; font-size: 16px; text-shadow: var(--edged); opacity: .9; }

@@ -6,6 +6,7 @@ import {
 } from '@dreadmates/shared';
 import { GunView } from './aim.ts';
 import { RAIDER_SIZE } from './goal.ts';
+import { Abilities } from './able.ts';
 import { Audio, type Group } from './audio.ts';
 import { Chooser, lastChoice } from './choose.ts';
 import { Controls } from './controls.ts';
@@ -89,6 +90,8 @@ const sharks = new SharksView(env), diver = new Diver(), feetOf = (i: number): T
 scene.add(sharks.group);
 sharks.onFin = (x, z) => { wake.puck(x, z, 0, 0, 0.35, 0.55, 1.1); };
 const audio = new Audio(), controls = new Controls();
+const abilities = new Abilities(audio, spray, depths);
+scene.add(abilities.group);
 const gunView = new GunView();
 /** Built once we know which ship this crew sails. */
 let def: ShipDef, wake: Wake, ocean: Ocean, ship: ShipMesh, fight: Fight, weapons: Weapons, bucket: BucketView, ourLamps: ReturnType<typeof lanternsOf>, foeLamps: typeof ourLamps;
@@ -99,6 +102,7 @@ function launch(d: ShipDef, slot: number): void {
   foeLamps = lanternsOf(RAIDER);
   fitOut(fight.hold);
   scene.add(fight.ship.group, fight.fx.group, fight.ladder.mesh);
+  fight.onAble = (type, m) => abilities.told(type, m, net!);
   weapons = new Weapons(camera, slot, d, pose, crew, fight, spray, wake, audio);
   scene.add(weapons.view.streaks);
 }
@@ -220,13 +224,14 @@ function frame(now: number): void {
   fight.update(net, controls, sea, pose, ship, qShip, camera.position, mode === 'playing', dt);
   guards.update(t, camera.position, env.sight, fight, audio, dt);
   drawVoyage(t, dt);
-  controls.seen();
   drawRig(t, storm, dt);
   if (orderAt && now - orderAt > 450) order(true);
   placeCamera(dt);
   weapons.busy = busyFor > 0;
   weapons.update(net, controls, sea, camera, memory[net.slot].feet, first && !fixedCamera && !notYet(), dt);
   weapons.aim(controls, net, camera, memory[net.slot].feet);
+  abilities.update(net, def, pose, fight, sea, controls, camera, wake, crew, memory[net.slot].feet, first && !fixedCamera, mode === 'playing', dt);
+  controls.seen();
   weapons.show(hud, net.self);
   weapons.view.dress((net.self.hero || 1) - 1);
   hud.update(net, reachable, memory[net.slot].feet, controls.yaw + (net.self.frame === FRAME.SHIP ? pose.heading : 0), fight, pose, camera.position, env.sight, dt);
@@ -715,7 +720,7 @@ async function start(): Promise<void> {
   const choice = lastChoice();
   // She is only ours to start with if we have earned her.
   if (!choice.brig || num('ship') !== undefined) delete choice.level;
-  const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour'), ...(testing && params.get('choose') !== '1' ? {} : choice) };
+  const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour'), hero: num('hero'), ...(testing && params.get('choose') !== '1' ? {} : choice) };
   let joined: Net;
   try { joined = await Net.join({ roomId, ...options }); }
   catch (e) {

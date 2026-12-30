@@ -70,6 +70,13 @@ export class Audio {
     this.hiss((big ? 0.4 : 0.22) * v, 1100 * dull + 200, 90, big ? 0.9 : 0.5, late + 0.03);
   }
   swish(): void { if (!this.near(0, 1)) return; this.hiss(0.26, 900, 3200, 0.16, 0, 'bandpass'); }
+  /** A hook goes out on its line; it bites into wood; a ball is made ready to skip; it skips; a patch is slapped on; and Nix is off. */
+  cast(far: number): void { const v = this.near(far, 12); if (v < 0.03) return; this.hiss(0.3 * v, 500, 2600, 0.24, 0, 'bandpass'); this.tone(0.1 * v, 320, 620, 0.16, 0, 'triangle'); }
+  bite(far: number): void { const v = this.near(far, 16); if (v < 0.03) return; this.tone(0.4 * v, 880, 520, 0.08, 0, 'triangle'); this.tone(0.45 * v, 200, 90, 0.12, 0.01, 'triangle'); this.hiss(0.3 * v, 3000, 900, 0.07); }
+  prime(): void { if (!this.near(0, 1)) return; for (let i = 0; i < 3; i++) this.tone(0.14, 420 + i * 170, 440 + i * 180, 0.09, i * 0.06, 'triangle'); this.hiss(0.14, 2200, 4200, 0.3, 0.05); }
+  skip(far: number): void { const v = this.near(far, 45); if (v < 0.02) return; this.tone(0.5 * v, 260, 620, 0.1, 0, 'triangle'); this.hiss(0.55 * v, 3200, 700, 0.22); }
+  slap(far: number): void { const v = this.near(far, 16); if (v < 0.03) return; this.tone(0.6 * v, 170, 80, 0.12, 0, 'triangle'); this.hiss(0.4 * v, 2100, 500, 0.06); for (let i = 1; i < 4; i++) this.tone(0.28 * v, 520, 300, 0.05, i * 0.09, 'triangle'); }
+  surge(): void { if (!this.near(0, 1)) return; this.hiss(0.5, 300, 1800, 0.7, 0, 'bandpass'); this.tone(0.3, 90, 210, 0.5, 0, 'triangle'); }
   /** A blade or a ball striking home. */
   smack(far: number): void { const v = this.near(far, 14); if (v < 0.03) return; this.hiss(0.45 * v, 2100, 300, 0.09); this.tone(0.4 * v, 190, 70, 0.12, 0, 'triangle'); }
   /** Loading: a pour, a push of the rod, and the lock drawn back. `part` is 0, 1 or 2. */
