@@ -439,7 +439,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   }
   private hurt(p: PlayerSchema, by: number): void {
     const hp = this.state.hp, s = p.slot;
-    if (hp[s] <= 0) return;
+    if (hp[s] <= 0 || (by = this.ables.soften(p, by)) <= 0) return;
     hp[s] = Math.max(0, hp[s] - by);
     if (hp[s] > 0) return;
     this.downed[s] = HP.down; this.castaways.fresh(s);

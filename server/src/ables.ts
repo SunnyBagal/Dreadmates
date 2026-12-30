@@ -6,6 +6,7 @@ import { Ember } from './heroes/ember.ts';
 import type { AbleWorld, Found, HeroPart, Kit } from './heroes/kit.ts';
 import { Nix } from './heroes/nix.ts';
 import { Rook } from './heroes/rook.ts';
+import { Tully } from './heroes/tully.ts';
 import { WorkSchema, type PlayerSchema } from './schema.ts';
 import { KIND, type Targets } from './targets.ts';
 import { Ultimates } from './ultimates.ts';
@@ -40,8 +41,13 @@ export class Ables {
       ...world, put: this.put, clear: this.clear, work: this.work, boon: this.boon, has: (s, bit) => (st.boons[s] & bit) !== 0, who: this.who, where: this.where, sight: this.sight,
       aim: this.aim, near: this.near, pair: this.pair, charge: (s, n) => this.ults.charge(s, n), harm: (s, n) => this.ults.charge(s, n / CHARGE.harm), thump: this.thump, end: (s) => this.ults.end(s),
     };
-    this.parts = { [HERO.ROOK]: new Rook(this.kit), [HERO.EMBER]: new Ember(this.kit), [HERO.NIX]: new Nix(this.kit) };
+    this.tully = new Tully(this.kit);
+    this.parts = { [HERO.ROOK]: new Rook(this.kit), [HERO.EMBER]: new Ember(this.kit), [HERO.NIX]: new Nix(this.kit), [HERO.TULLY]: this.tully };
   }
+
+  private tully: Tully;
+  /** What of a blow is left for them to bear. */
+  soften(p: PlayerSchema, by: number): number { return this.tully.soften(p, by); }
 
   /** Someone pressed the key, and `mayAble` said it was ready before their step. The shared step has already done its part. */
   press(p: PlayerSchema, i: PlayerInput): void { p.beat = Math.max(p.beat, TAP); if (this.parts[p.hero]?.press?.(p, i)) spend(p); }
