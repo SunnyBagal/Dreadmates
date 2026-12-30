@@ -34,6 +34,13 @@ export interface View {
   hint: string;
 }
 
+/*
+ * What a hero is made of. Every new sort of shader makes a first visit wait, and `tools/budget.mjs` counts them, so take one the game has already:
+ *   solid things       `surface()` or `submerge()` over a MeshStandardMaterial, one-sided and not see-through; an InstancedMesh without colours of its own
+ *   a flat mark        MeshBasicMaterial, transparent, no fog, toneMapped false (one-sided if instanced, as Ember's ring; two-sided if not, as Rook's rope)
+ *   a painted glow     MeshBasicMaterial, vertexColors, transparent, two-sided, no fog: instanced with three-part colours and toneMapped false (Gale's wind), or by itself with four-part colours (Tully's glow)
+ * Anything see-through that stands over the sea needs a renderOrder above 4, which is the sea's own.
+ */
 /** One hero as they are seen and heard: a class in a file of its own. All of it draws everybody's, not only our own. */
 export interface HeroView {
   /** Added to the scene once, before play, so that nothing is built in the middle of a fight. */
