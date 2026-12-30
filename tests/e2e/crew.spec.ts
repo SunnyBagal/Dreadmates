@@ -94,11 +94,29 @@ test('fall overboard, swim, and climb back aboard with 150 ms of delay', async (
   expect(faults).toEqual([]);
 });
 
-for (const [ship, name] of [[1, 'cutter'], [2, 'brig']] as const) test(`swim at the side of a moving ${name} and be back on deck, chest in arms, with 150 ms of delay and no snap`, async ({ browser }) => {
+/** Hold every message for 0 to 60 ms more, as an uneven connection would, and now and then all of them for `stall` ms. */
+const unsettle = (p: Page, stall = 0) => p.evaluate((stall) => {
+  // One queue, because a timer each can fire out of order (they round to whole milliseconds), and a WebSocket never delivers out of order.
+  const c = window.__dm.net().room.connection.transport.ws, real = c.onmessage, queue: { e: any; at: number }[] = [];
+  let last = 0, stop = performance.now() + 500;
+  const next = () => setTimeout(() => {
+    while (queue.length && queue[0].at <= performance.now()) real.call(c, queue.shift()!.e);
+    if (queue.length) next();
+  }, queue[0].at - performance.now());
+  c.onmessage = (e: any) => {
+    const now = performance.now();
+    last = Math.max(last, now + Math.random() * 60);
+    if (stall && now > stop) { last = now + stall; stop = now + 900; }
+    if (queue.push({ e, at: last }) === 1) next();
+  };
+}, stall);
+
+for (const [ship, name, stall] of [[1, 'cutter', 0], [2, 'brig', 0], [1, 'cutter on a line and a page that stall', 250]] as const) test(`swim at the side of a moving ${name} and be back on deck, chest in arms, with 150 ms of delay and no snap`, async ({ browser }) => {
   const faults: string[] = [];
   const p = await open(browser, `seed=5&port=2569&ship=${ship}`, faults);
   await outToSea(p);
   const deck = await p.evaluate(() => window.__dm.def().deck);
+  if (stall) await unsettle(p, stall);
   for (const z of [6, 1]) {
     // Over the side with the chest, while she makes way slowly enough to be caught.
     await send(p, { anchor: 0, sail: 0, speed: 3, pace: 0.09, place: [0, deck, 0.9] });
@@ -109,7 +127,7 @@ for (const [ship, name] of [[1, 'cutter'], [2, 'brig']] as const) test(`swim at 
     await expect.poll(async () => (await self(p)).frame).toBe(1000);
     await p.waitForTimeout(400);
     // Look at her side and hold W. Watch where we are drawn, against the ship, every frame until we stand on deck.
-    const r = await p.evaluate(async () => {
+    const r = await p.evaluate(async (hang) => {
       const d = window.__dm, n = d.net(), t0 = performance.now(), key = (type: string) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyW' }));
       const local = () => { const f = d.memory[n.slot].feet, dx = f.x - d.pose.x, dz = f.z - d.pose.z, s = Math.sin(d.pose.heading), c = Math.cos(d.pose.heading); return { x: c * dx - s * dz, y: f.y - d.pose.y, z: s * dx + c * dz }; };
       key('keydown'); n.correction = 0;
@@ -117,6 +135,8 @@ for (const [ship, name] of [[1, 'cutter'], [2, 'brig']] as const) test(`swim at 
       const look = () => { const f = d.self(); d.controls.yaw = f.frame === 0 ? -Math.PI / 2 : d.pose.heading - Math.PI / 2; };
       while (performance.now() - t0 < 6000) {
         look();
+        // Once on the way the page itself is held up too.
+        if (hang && performance.now() - t0 > 500) { hang = false; for (const to = performance.now() + 200; performance.now() < to;); }
         // The picture's own clock, and the frame before's length too: this may run either side of the game's own frame.
         const now: number = await new Promise(requestAnimationFrame), l = local(), one = last ? (now - last) / 1000 : 0.1, dt = Math.max(0.012, one, gap); last = now; gap = one;
         const s = d.self(), v = Math.hypot(l.x - was.x, l.y - was.y, l.z - was.z) / dt;
@@ -128,7 +148,7 @@ for (const [ship, name] of [[1, 'cutter'], [2, 'brig']] as const) test(`swim at 
       key('keyup');
       const s = d.self();
       return { took: performance.now() - t0, climbed, worst, worstAt, load: s.load, y: s.y, x: s.x, station: s.station, frame: s.frame, correction: n.correction, ping: n.ping, starved: n.timeline.starved };
-    });
+    }, stall > 0);
     console.log(name, JSON.stringify(r));
     expect(r.ping).toBeGreaterThan(120);
     expect(r.climbed).toBeGreaterThan(0);
@@ -194,17 +214,7 @@ async function stormDeck(browser: Browser, jitter: boolean) {
   const a = await open(browser, 'seed=5&storm=1&port=2569', faults);
   await outToSea(a);
   const b = await open(browser, `room=${new URL(a.url()).searchParams.get('room')}&port=2569`, faults);
-  if (jitter) for (const p of [a, b]) await p.evaluate(() => {
-    // Hold every message for 0 to 60 ms more, as an uneven connection would. One queue, because a timer each
-    // can fire out of order (they round to whole milliseconds), and a WebSocket never delivers out of order.
-    const c = window.__dm.net().room.connection.transport.ws, real = c.onmessage, queue: { e: any; at: number }[] = [];
-    let last = 0;
-    const next = () => setTimeout(() => {
-      while (queue.length && queue[0].at <= performance.now()) real.call(c, queue.shift()!.e);
-      if (queue.length) next();
-    }, queue[0].at - performance.now());
-    c.onmessage = (e: any) => { last = Math.max(last, performance.now() + Math.random() * 60); if (queue.push({ e, at: last }) === 1) next(); };
-  });
+  if (jitter) for (const p of [a, b]) await unsettle(p);
   await send(a, { sail: 1, anchor: 0, speed: 9, wheel: 0.6, pace: 1 });
   await a.waitForTimeout(3000);
   const still = await a.evaluate(async () => {

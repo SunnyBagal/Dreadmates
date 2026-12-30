@@ -14,6 +14,8 @@ const RING = 32;
 const SHIP = [S.flood, S.x, S.z, S.heading, S.speed] as const;
 /** Longest gap in the snapshots that a ship sails on through by herself, in seconds. */
 const BLIND = 0.5;
+/** A frame longer than this means the page was busy or hidden, in seconds. */
+const HITCH = 0.15;
 /** Crew fields copied from the newer side instead of blended. */
 const STEPPED = new Set<number>([C.on, C.frame, C.station, C.grounded, C.load]);
 
@@ -35,6 +37,9 @@ export class Timeline {
   private offset = 0;
   private lastArrival = 0;
   private relock = false;
+  /** When we last drew, or -1, and until when to put lateness down to the page having been busy. */
+  private drawn = -1;
+  private busy = 0;
 
   /** As `offset`, but by the promptest news alone. A packet can be late and never early, so this is steady where `offset` leans with the traffic. */
   private prompt = -Infinity;
@@ -48,14 +53,17 @@ export class Timeline {
     const t = this.next[S.t];
     if (this.count > 0 && t <= this.ring[(this.count - 1) % RING][S.t]) return;
     const sample = t - localNow;
+    if (this.drawn >= 0 && localNow - this.drawn > HITCH) this.busy = localNow + HITCH;
     // It gives way by a hundredth of a second each second, in case the server itself has fallen behind.
     this.prompt = Math.abs(sample - this.prompt) > 1 ? sample : Math.max(sample, this.prompt - 0.0003);
-    if (this.count === 0 || this.relock || Math.abs(sample - this.offset) > 1) {
+    if (this.count === 0 || this.relock || sample - this.offset > 1 || (this.offset - sample > 1 && localNow >= this.busy)) {
       this.relock = false;
       this.delay = 0.1;
       this.offset = sample;
       this.time = t - this.delay;
       this.jitter = 0;
+    } else if (localNow < this.busy && sample < this.offset) {
+      // What waited while the page was busy only looks late. It says nothing about the connection, and the clock runs on without it.
     } else {
       const late = Math.abs(sample - this.offset);
       // Remember a bad moment for a while; forget it slowly.
@@ -67,8 +75,12 @@ export class Timeline {
   }
 
   /** Advance the clock and blend the two snapshots around it into `now`. */
-  update(localNow: number, dt: number): void {
+  update(localNow: number): void {
     if (this.count === 0) return;
+    // All the time that has passed, however long the frame: the ship sailed on through it.
+    const dt = this.drawn < 0 ? 0 : Math.max(0, localNow - this.drawn);
+    if (dt > HITCH) this.busy = localNow + HITCH;
+    this.drawn = localNow;
     this.delay += (clamp(0.062 + this.jitter * 2, 0.07, 0.3) - this.delay) * (1 - Math.exp(-dt * 1.5));
     const want = localNow + this.offset - this.delay;
     const error = want - this.time;
@@ -129,8 +141,8 @@ export class Timeline {
       o[at + M.yaw] = a[at + M.yaw] + wrapAngle(b[at + M.yaw] - a[at + M.yaw]) * k;
     }
   }
-  /** Forget timing learned while the page was busy or hidden, and lock on again from the next snapshot. */
-  resync(): void { this.relock = true; }
+  /** Forget all timing, and lock on again from the next snapshot. This may leap, so it is for a new or mended connection only: a busy page needs no help. */
+  resync(): void { this.relock = true; this.drawn = -1; }
   /** Seconds since anything arrived. */
   silence(localNow: number): number { return localNow - this.lastArrival; }
 }
