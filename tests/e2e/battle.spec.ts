@@ -103,16 +103,16 @@ test('Bo leaves the wheel to whoever takes it, works the gun that bears, and com
   expect(faults).toEqual([]);
 });
 
-test('a flooded ship is emptied with three throws of the bucket, at 150 ms', async ({ browser }) => {
+test('a flooded ship is emptied a bucketful at a time, and the prompt counts them, at 150 ms', async ({ browser }) => {
   const faults: string[] = [];
   const p = await open(browser, 'seed=5&port=2569', faults);
   await outToSea(p);
   const load = async () => (await self(p)).load;
-  await send(p, { flood: 0.95, place: [0.3, 1.5, 1.25] }); await face(p, Math.PI);
-  await expect(p.locator('#alarm')).toContainText('The bucket hangs on the mast');
-  await expect(p.locator('#prompt')).toContainText('Take the bucket');
+  await send(p, { flood: 0.6, place: [0.3, 1.5, 1.25] }); await face(p, Math.PI);
+  await expect(p.locator('#alarm')).toContainText('The buckets hang on the mast. 5 bucketfuls');
+  await expect(p.locator('#prompt')).toContainText('Take a bucket');
   // The pumps do nothing about this much.
-  await expect.poll(() => flood(p)).toBeCloseTo(0.95, 4);
+  await expect.poll(() => flood(p)).toBeCloseTo(0.6, 4);
   const before = await flood(p);
   await p.waitForTimeout(1200);
   expect(await flood(p)).toBeCloseTo(before, 3);
@@ -121,8 +121,7 @@ test('a flooded ship is emptied with three throws of the bucket, at 150 ms', asy
   for (let i = 0; i < 3; i++) {
     const wet = await flood(p);
     await send(p, { place: [0.9, -0.45, 0] });
-    // The last bucketful is taken while the pumps are already finishing off.
-    await expect(p.locator('#prompt')).toHaveText(/^F\s*Fill the bucket$/);
+    await expect(p.locator('#prompt')).toContainText(`Fill the bucket      ${5 - i} bucketfuls to go`);
     await p.keyboard.press('f');
     await expect.poll(load).toBe(7);
     await send(p, { place: [1.3, 1.5, 2.4] }); await face(p, Math.PI / 2);
@@ -130,9 +129,11 @@ test('a flooded ship is emptied with three throws of the bucket, at 150 ms', asy
     if (i === 1) await p.keyboard.press('f');
     else await p.evaluate(() => { window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); window.dispatchEvent(new MouseEvent('mouseup', { button: 0 })); });
     await expect.poll(load).toBe(6);
-    await expect.poll(() => flood(p)).toBeLessThan(Math.max(0.001, wet - 0.3));
+    await expect.poll(() => flood(p)).toBeLessThan(Math.max(0.001, wet - 0.12));
   }
+  // Three of the five, and the pumps do the rest.
   await expect(p.locator('#alarm')).toBeHidden();
+  await expect.poll(() => flood(p), { timeout: 14000 }).toBe(0);
   await expect(p.locator('#prompt')).toContainText('Hang the bucket back up');
   await p.keyboard.press('f');
   await expect.poll(load).toBe(0);

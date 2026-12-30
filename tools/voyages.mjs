@@ -1,13 +1,13 @@
 // Ten voyages, many times over, with a good crew and with a poor one: node tools/voyages.mjs [runs]
 // Loot, food, planks, prices and stocks are the server's own code and clock. How well a crew sails, fights and saves is what is supposed here, in SKILL.
-import { COUNTER_AT, CUTTER, FOOD, FRAME, HOARD_WORTH, HP, LOOT, PIT, PLANKS, TRADER, WARE, WARES, berthOf, chestValue, landFloor, rng, worth } from '../shared/src/index.ts';
+import { COUNTER_AT, CUTTER, FOOD, FRAME, HOARD_WORTH, HP, HULL, LOOT, PIT, PLANKS, TRADER, WARE, WARES, berthOf, chestValue, landFloor, rng, worth } from '../shared/src/index.ts';
 import { freshShip } from '../server/src/battle.ts';
 import { Haul } from '../server/src/haul.ts';
 import { PlayerSchema, ShipSchema, VoyageState } from '../server/src/schema.ts';
 import { Till } from '../server/src/till.ts';
 
-/** What a hole costs the hull, and what a plank gives back. `Ship` owns the real ones. */
-export const HULL = { hole: 0.1, plank: 0.15, low: 0.7 };
+/** Below this a crew would rather not meet another raider. */
+const WORN = 0.7;
 export const SKILL = {
   // raids: how many a voyage. win: raiders sunk. holes and wounds: in one fight, for the whole crew. hook: share of what floats that is brought aboard. finds: share of the pit under the chest that is carried home. lost: chance of losing the ship in a fight she comes out of whole; up to four times that as the hull goes. raise: sunk chests got back.
   good: { raids: 1.4, win: 0.8, holes: [1, 3], wounds: [0, 60], hook: 0.75, finds: 0.95, lost: 0.03, raise: 0.9 },
@@ -39,13 +39,15 @@ export function crew(kind, seed, voyages = 10) {
     while (hull < 0.86 && st.planks > 0) { hull = Math.min(1, hull + HULL.plank); st.planks--; day.used++; const spare = st.loot.find((a) => a.kind === LOOT.PLANKS && a.frame === FRAME.SHIP); if (spare && st.planks + PLANKS.bundle <= PLANKS.most) { spare.kind = LOOT.NONE; st.planks += PLANKS.bundle; } }
     while (hurt >= 40 && st.food > 0) { hurt -= FOOD.heal; st.food--; day.eaten++; }
     if (hurt >= 40) day.hungry = true;
-    if (hull < HULL.low) day.worn = true;
+    if (hull < WORN) day.worn = true;
   };
   const pass = (seconds, speed) => { ship.speed = speed; for (let t = 0; t < seconds; t += 0.25) { haul.step(ship, sea, 0.25); till.step(0.25); st.t += 0.25; if (speed) gather(); } };
   const fight = (chest) => {
     day.raids++;
     pass(45, 0);
-    hull -= Math.round(between(k.holes)) * HULL.hole; hurt += between(k.wounds);
+    // Each hole wears her by its size. Patched with a plank aboard, it gives a little back.
+    for (let i = Math.round(between(k.holes)); i > 0; i--) hull -= HULL.hole * between([HULL.least, HULL.most]) * (st.planks > 0 ? 1 - HULL.patched : 1);
+    hurt += between(k.wounds);
     if (hurt > HP.full * 1.5) hurt = 40; // Somebody was knocked out, and woke up whole.
     if (r() < k.lost * (1 + (1 - Math.max(0, hull)) * 3) || hull <= 0.05) {
       for (const a of st.loot) if (a.frame === FRAME.SHIP) { a.frame = FRAME.WATER; haul.founder(sea); }
@@ -80,7 +82,7 @@ export function crew(kind, seed, voyages = 10) {
     const buy = (ware) => { const got = till.buy(p, ware, pier); if (got && 'to' in got) { spent += WARES[ware].gold; if (day.bought[ware] !== undefined) day.bought[ware]++; tend(); return true; } return false; };
     tend();
     while (st.planks < 4 && buy(WARE.PLANKS)); while (st.food < 3 && buy(WARE.FRUIT));
-    if (hull < HULL.low) day.worn = true;
+    if (hull < WORN) day.worn = true;
     if (!brig && buy(WARE.BRIG)) brig = v;
     pass(40, 0);
     lines.push({ ...day, spent, gold: st.gold, food: st.food, planks: st.planks, hull: Math.max(0, hull), hurt: Math.min(99, hurt), brig });

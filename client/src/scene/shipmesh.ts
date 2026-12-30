@@ -78,7 +78,7 @@ export class ShipMesh {
 
     const w = new Builder(), m = new Builder(), glow = new Builder(), out = new Builder(), below = new Builder();
     hull(out, w); transom(out, w, m); ladders(out);
-    decks(w); rails(w); wheelStand(w); if (!enemy) compassPost(w); if (def.level > 1) cabin(w, m); stairs(w); mast(w, m); rigging(w); clutter(w, m, false);
+    decks(w); rails(w); wheelStand(w); if (!enemy) compassPost(w); if (def.level > 1) cabin(w, m); stairs(w); mast(w, m); rigging(w); clutter(w, m);
     if (enemy) { const o = def.hold.open; w.color(OAK_DARK); w.boxAt(o.x * 2 + 0.2, 0.12, o.z1 - o.z0 + 0.2, 0, def.deck + 0.04, (o.z0 + o.z1) / 2); }
     else hold(below, m, glow);
     for (const c of def.cannons) gunport(w, m, c);
@@ -569,7 +569,6 @@ function hold(b: Builder, m: Builder, glow: Builder): void {
   b.color(D.paint.band, 1.5); b.boxAt(0.05, y1 - y0 - 0.12, dw * 2 - 0.08, -(dw + 0.02), mid - 0.02, C.z - dw - 0.03);
   m.color(0xd9a13a); m.ball([-(dw - 0.05), mid, C.z - dw * 1.75], 0.04, 0.04, 0.04, 6, 4);
   captainsCabin(b, m, glow, cabZ, cabY);
-  clutter(b, m, true);
   m.color(0x3b3126); m.bar([lampX, y1, lampZ], [lampX, lampY + 0.2, lampZ], 0.014, 0.014, 4, false);
   lantern(m, glow, lampX, lampY - 0.55, lampZ);
   b.light = undefined;
@@ -756,19 +755,8 @@ function ladders(b: Builder): void {
   }
 }
 
-function clutter(b: Builder, m: Builder, below: boolean): void {
-  for (const c of D.clutter) {
-    if ((c.deck < D.deck) !== below) continue;
-    if (c.kind === 'crate') {
-      b.color(0xb07c46); b.boxAt(c.size - 0.05, c.size - 0.05, c.size - 0.05, c.x, c.deck + c.size / 2, c.z);
-      b.color(OAK_DARK);
-      for (const s of [1, -1]) for (const q of [1, -1]) {
-        b.boxAt(0.1, c.size, 0.1, c.x + s * (c.size / 2 - 0.03), c.deck + c.size / 2, c.z + q * (c.size / 2 - 0.03));
-        b.boxAt(c.size, 0.1, 0.1, c.x, c.deck + c.size / 2 + s * (c.size / 2 - 0.04), c.z + q * (c.size / 2 - 0.03));
-        b.boxAt(0.1, 0.1, c.size, c.x + q * (c.size / 2 - 0.03), c.deck + c.size / 2 + s * (c.size / 2 - 0.04), c.z);
-      }
-    } else barrel(b, m, c.x, c.deck, c.z, c.size, c.size * 2.4);
-  }
+function clutter(b: Builder, m: Builder): void {
+  for (const c of D.clutter) barrel(b, m, c.x, c.deck, c.z, c.size, c.size * 2.4);
 }
 function barrel(b: Builder, m: Builder, x: number, y: number, z: number, r: number, h: number): void {
   const R = (t: number) => r * (0.8 + 0.2 * Math.sin(t * Math.PI));

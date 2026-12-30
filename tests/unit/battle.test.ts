@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BAIL, CUTTER, DT, GUN, LEAK, MORTAR, SHIPS, STATION, Sea, ballAt, barrel, carry, flightTime, holdHalfWidth, holeFor, holeInReach, inHull, launch, layOf, liftFor, muzzle, pitchFor, rangeOf, reloadOf, rng, shipPose, shipToWorld, stepFlood, sweepShip, traverseOf, worldToShip, wrapAngle, type ShipDef, type Shot,
+  BAIL, CUTTER, DT, GUN, HULL, LEAK, leakage, MORTAR, SHIPS, STATION, Sea, ballAt, barrel, carry, flightTime, holdHalfWidth, holeFor, holeInReach, inHull, launch, layOf, liftFor, muzzle, pitchFor, rangeOf, reloadOf, rng, shipPose, shipToWorld, stepFlood, sweepShip, traverseOf, worldToShip, wrapAngle, type ShipDef, type Shot,
 } from '@dreadmates/shared';
 import { Battle, FOE, freshShip } from '../../server/src/battle.ts';
 import { fight } from './fight.ts';
@@ -140,7 +140,8 @@ describe('flooding', () => {
   });
   it('one hole leaves time to act, a full set does not leave long', () => {
     expect(1 / LEAK.rate).toBeGreaterThan(90);
-    expect(1 / (LEAK.rate * 8)).toBeLessThan(20);
+    // Eight holes have worn her timbers too, and that lets it in faster.
+    expect(1 / (LEAK.rate * leakage(Array(8).fill({ open: true, size: 1 }), 1 - 8 * HULL.hole))).toBeLessThan(20);
   });
 });
 

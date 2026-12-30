@@ -1,4 +1,5 @@
 import { FRAME } from './constants.ts';
+import { leftBehind } from './castaway.ts';
 import { bucketAct, type Bailing } from './bail.ts';
 import { ISLANDS, LAIR, TRADER, TREASURE, islandAt, landFloor } from './islands.ts';
 import { LOAD, isClimbing, ladderInReach, stationInReach, type PlayerState } from './player.ts';
@@ -76,8 +77,6 @@ export interface Handy { act: Act; item: number; station?: Station; ladder?: Lad
 
 /** Feet deeper than this and a swimmer is down among things, not floating above them. */
 const DIVING = -3;
-/** Metres from the ship at which someone left behind may be hauled back aboard. */
-const RESCUE = 26;
 const w: Vec3 = { x: 0, y: 0, z: 0 }, l: Vec3 = { x: 0, y: 0, z: 0 }, o: Vec3 = { x: 0, y: 0, z: 0 };
 
 /** Somewhere dry to step to, straight out over the side, if you are at the rail facing it. Gives the ladder on that side. */
@@ -112,7 +111,7 @@ export function hopAshore(pose: Pose, p: PlayerState, side: number): void {
 export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw: number, loot: ArrayLike<Loot>, out: Handy, bail?: Bailing, digging = false, room = false): Handy {
   out.act = ''; out.item = -1; out.station = undefined; out.ladder = undefined;
   if (p.station !== 0) return out;
-  const aboard = p.frame === FRAME.SHIP, full = p.load > 0;
+  const aboard = p.frame === FRAME.SHIP, full = p.load > 0, gone = (bail?.flood ?? 0) >= 1;
   if (bail && aboard && bucketAct(d, p, yaw, bail, out)) return out;
   // Where they are, in the world and beside the ship.
   if (aboard) { shipToWorld(pose, p.x, p.y, p.z, w); l.x = p.x; l.y = p.y; l.z = p.z; }
@@ -121,7 +120,7 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
 
   if (full) {
     if (p.frame === FRAME.LAND && atTrader(wx, wz) && worth(p.load, 0) && !boughtBy(p, loot)) { out.act = 'sell'; return out; }
-    if (!aboard && (out.ladder = ladderInReach(d, l.x, l.y, l.z))) { out.act = 'climb'; return out; }
+    if (!aboard && !gone && (out.ladder = ladderInReach(d, l.x, l.y, l.z))) { out.act = 'climb'; return out; }
     if (aboard && room && p.load === LOOT.PLANKS) { out.act = 'stow'; return out; }
     if (aboard && (out.ladder = ashoreFrom(d, pose, p, yaw))) { out.act = 'ashore'; return out; }
     out.act = 'drop';
@@ -179,8 +178,8 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
     return out;
   }
   if (haul >= 0) { out.act = 'haul'; out.item = haul; return out; }
-  if ((out.ladder = ladderInReach(d, l.x, l.y, l.z))) { out.act = 'climb'; return out; }
-  if (!dives && fromShip > (p.frame === FRAME.LAND ? RESCUE * 5 : RESCUE)) out.act = 'rescue';
+  if (!gone && (out.ladder = ladderInReach(d, l.x, l.y, l.z))) { out.act = 'climb'; return out; }
+  if (leftBehind(p.frame, fromShip, bail?.flood ?? 0)) out.act = 'rescue';
   return out;
 }
 

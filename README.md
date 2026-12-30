@@ -42,6 +42,8 @@ pnpm test:e2e      # real browsers, including 150 ms of delay
 
 `URL=http://localhost:<client port> PORT=<server port> node tools/shoot.mjs` takes screenshots, and `PORT=<server port> node tools/measure.mjs` measures frame rate in a visible Chrome window, against a preview build on port 4173 unless `URL` says otherwise. `node tools/triangles.mjs` shows where triangles go, `node tools/sweep.mjs` steps through hours and distances, and `node tools/models.mjs` pictures the held and carried models. All need a server started with `DM_TEST=1`, on ports of its own, so nobody's game is disturbed. `HOUR=23` pictures any scene at night.
 
+`node tools/music.mjs <folder> [tune]` renders the music to WAV files and prints how loud, in tune and in time it is. `node tools/listen.mjs <client port> <server port> <folder>` records it from the running game.
+
 `node tools/load.mjs --players 100` fills a server with players and times both ends. See [a hundred players](docs/HUNDRED_PLAYERS.md).
 
 Page options: `?test=1` exposes a test hook, `?seed=5` fixes the starting wind and waves, `?storm=1` starts in a storm, `?ship=2` sails the Brig instead of the Cutter, `?foe=0` sails without raiders, `?hour=23` sets the hour, `?pace=0` holds full quality on a slow machine. A raider turns up about 9 seconds after you leave an island's waters with a chest aboard, and about 75 seconds after without one.

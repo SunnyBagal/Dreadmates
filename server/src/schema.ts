@@ -32,6 +32,8 @@ export const HoleSchema = schema({
   open: t.boolean(),
   /** How far along the repair is, 0 to 1. */
   mend: t.float32(),
+  /** 1 is what a cannonball usually makes. A bigger hole lets in more water and costs more hull. */
+  size: t.float32(),
 }, 'Hole');
 export type HoleSchema = SchemaType<typeof HoleSchema>;
 
@@ -75,6 +77,8 @@ export const VoyageState = schema({
   hull: t.float32(),
   /** Repair planks in the ship's store. */
   planks: t.uint8(),
+  /** How far along the next new plank is, 0 to 1. */
+  repair: t.float32(),
   /** The captain's crew slot, plus one. 0 for nobody yet. */
   captain: t.uint8(),
   /** The crew's flag, as short text. Only the flag's own module reads it. */
@@ -98,6 +102,8 @@ export const VoyageState = schema({
   sharks: t.array(SharkSchema),
   /** Has this crew been close enough to the black island to know it again? */
   lair: t.boolean(),
+  /** What the band plays: `tune` (one of TUNE) begins at `tuneAt` on the shared clock and whatever came before it stops there. `danger` is how fierce the battle music is, 0 to 200. */
+  tune: t.uint8(), tuneAt: t.float64(), danger: t.uint8(),
   players: t.map(PlayerSchema),
 }, 'Voyage');
 export type VoyageState = SchemaType<typeof VoyageState>;

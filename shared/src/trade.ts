@@ -11,9 +11,9 @@ export const FOOD = { start: 2, most: 5, heal: 15, bite: 1.3, basket: 1, again: 
 export const PLANKS = { start: 2, most: 6, bundle: 2, again: 420 } as const;
 
 /** What drifts by on the open sea, and how often out of a hundred times. */
-export const DRIFT: readonly [kind: number, share: number][] = [[LOAD.BARREL, 64], [LOAD.PLANKS, 14], [LOAD.FRUIT, 14], [LOAD.POWDER, 8]];
+export const DRIFT: readonly [kind: number, share: number][] = [[LOAD.BARREL, 72], [LOAD.PLANKS, 8], [LOAD.FRUIT, 12], [LOAD.POWDER, 8]];
 /** What bobs up when a raider goes down: how likely each thing is. */
-export const CARGO: readonly [kind: number, chance: number][] = [[LOAD.BARREL, 1], [LOAD.BARREL, 1], [LOAD.BARREL, 1], [LOAD.PLANKS, 0.6], [LOAD.FRUIT, 0.5], [LOAD.BARREL, 0.5], [LOAD.COFFER, 0.45], [LOAD.POWDER, 0.3]];
+export const CARGO: readonly [kind: number, chance: number][] = [[LOAD.BARREL, 1], [LOAD.BARREL, 1], [LOAD.BARREL, 1], [LOAD.PLANKS, 0.35], [LOAD.FRUIT, 0.5], [LOAD.BARREL, 0.5], [LOAD.COFFER, 0.45], [LOAD.POWDER, 0.3]];
 
 /** What the great chest brings. Each map leads to a richer one than the last. */
 export const chestValue = (voyage: number): number => 250 + voyage * 50;
