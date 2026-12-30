@@ -95,4 +95,13 @@ describe('what each player is sent', () => {
     expect(again.foe).toBeUndefined();
     expect(w.room.lookout.eyes.size).toBe(1);
   });
+
+  it('tells everyone where the raider is for as long as one of the crew stands on her deck', () => {
+    const w = sail({ hour: 0 }); w.join('b'); w.comeBack('b');
+    w.cheat('a', { foe: { far: 600 } }); holdFoe(w, 600); w.run(0.1);
+    expect(w.ears.get('b')!.foe).toBeUndefined(); expect(w.ears.get('b')!.state.fencers).toBeUndefined();
+    const p = w.player('a'); p.frame = FRAME.FOE; p.x = p.z = 0; p.y = 1.5; w.room.lookout.look(w.room.clients, 0);
+    w.room.broadcastPatch();
+    expect(w.ears.get('b')!.foe).toBeDefined();
+  });
 });

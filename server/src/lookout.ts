@@ -1,6 +1,6 @@
 import { StateView } from '@colyseus/schema';
 import type { Client } from '@colyseus/core';
-import { DRAWN, FRAME, LAIR, PIT, RAIDER_SIZE, approach, shipToWorld, sightNow, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import { DRAWN, FRAME, LAIR, PIT, RAIDER_SIZE, approach, onFoe, shipToWorld, sightNow, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
 import { SEEN, type PlayerSchema, type VoyageState } from './schema.ts';
 
 /**
@@ -27,6 +27,7 @@ export class Lookout {
   /** The crew may change ships, so this is asked afresh each time. */
   private def: ShipDef;
   private flashed = -99;
+  private boarded = false;
   private at: Vec3 = { x: 0, y: 0, z: 0 };
 
   constructor(st: VoyageState, def: ShipDef, ours: Pose) { this.st = st; this.ours = ours; this.def = def; }
@@ -38,6 +39,8 @@ export class Lookout {
   look(clients: Iterable<Client>, calm: number): void {
     const st = this.st, ahead = approach(st.storm, calm, AHEAD / 25);
     const sight = Math.max(sightNow(st.t, st.storm), sightNow(st.t + AHEAD, ahead)), here = new Set<Client>();
+    // Whoever is aboard her is placed by where she is, so then the whole crew must know it.
+    this.boarded = false; for (const p of st.players.values()) if (onFoe(p.frame)) this.boarded = true;
     for (const c of clients) {
       here.add(c);
       const p = st.players.get(c.sessionId);
@@ -55,10 +58,10 @@ export class Lookout {
 
   private show(e: Eyes, p: PlayerSchema, sight: number): void {
     // The camera is not in your head: at the wheel it hangs well astern.
-    const { st, def } = this, back = (def.bow - def.stern) * 1.15 + 4, me = p.frame === FRAME.SHIP ? shipToWorld(this.ours, p.x, p.y, p.z, this.at) : p, x = me.x, z = me.z;
+    const { st, def } = this, back = (def.bow - def.stern) * 1.15 + 4, me = p.frame === FRAME.SHIP ? shipToWorld(this.ours, p.x, p.y, p.z, this.at) : onFoe(p.frame) ? st.enemy : p, x = me.x, z = me.z;
     const near = (ox: number, oz: number, reach: number, had: boolean): boolean => Math.hypot(ox - x, oz - z) < reach + back + LEAD + (had ? KEEP : 0);
 
-    const foe = st.foe !== 0 && (st.t - this.flashed < FLASH || near(st.enemy.x, st.enemy.z, sight + RAIDER_SIZE, e.foe));
+    const foe = st.foe !== 0 && (this.boarded || st.t - this.flashed < FLASH || near(st.enemy.x, st.enemy.z, sight + RAIDER_SIZE, e.foe));
     if (foe !== e.foe) { e.foe = foe; if (foe) e.view.add(st, SEEN.FOE); else e.view.remove(st, SEEN.FOE); }
 
     const guards = near(LAIR.x, LAIR.z, Math.min(DRAWN.guards, sight + LAIR.r), e.guards);

@@ -63,6 +63,15 @@ export const SharkSchema = schema({
   yaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }), pitch: t.quantized({ min: -1.2, max: 1.2, bits: 8 }), hp: t.quantized({ min: 0, max: 1, bits: 8 }),
 }, 'Shark');
 export type SharkSchema = SchemaType<typeof SharkSchema>;
+/** One of the raider's crew once he has left his post to fight, in her own space. At his post `loose` is false, and nothing is sent. */
+export const ManSchema = schema({
+  loose: t.boolean(),
+  x: t.quantized({ min: -6, max: 6, bits: 16 }), y: t.quantized({ min: -4, max: 20, bits: 16 }), z: t.quantized({ min: -16, max: 16, bits: 16 }),
+  yaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }),
+  /** Whether his cutlass is out, how many strokes he has begun and which the last one was, and whether his guard is up. */
+  armed: t.boolean(), blows: t.uint8(), cut: t.uint8(), guard: t.boolean(),
+}, 'Man');
+export type ManSchema = SchemaType<typeof ManSchema>;
 export const VoyageState = schema({
   /** Simulated seconds. Waves, ship and crew are all drawn against this one clock. */
   t: t.float64(),
@@ -70,12 +79,13 @@ export const VoyageState = schema({
   /** Which ship this crew sails. Fixed for the voyage. */
   level: t.uint8(),
   ship: ShipSchema,
-  /** 0 no enemy, 1 sailing, 2 going down. */
+  /** 0 no enemy, 1 sailing, 2 going down, 3 she has struck her colours to us. */
   foe: t.uint8(),
   /** Only sent to those who could see her. */
   enemy: t.ref(ShipSchema).view(SEEN.FOE),
   /** Her crew on deck. See `MEN` in the shared rules. */
   men: t.uint8(),
+  fencers: t.array(ManSchema).view(SEEN.FOE),
   holes: t.array(HoleSchema),
   /** How sound her timbers are, 0 to 1. Holes wear it down, a patch alone does not bring it back, planks do. */
   hull: t.float32(),
