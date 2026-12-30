@@ -9,6 +9,7 @@
   .row1 { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; } .big .ico { --s: 72px; }
 </style>
 <section id="all"></section>
+<div id="moves" style="display:grid;grid-template-columns:repeat(8,150px);gap:8px;padding:12px"></div>
 <script type="module">
   import { bar, icon, NAMES, port } from '/src/look.ts';
   for (const n of [0.82, 0.55, 0.22]) {
@@ -17,5 +18,10 @@
     e.append(row('', ...NAMES.map((i) => icon(i))), row('big', ...NAMES.slice(0, 5).map((i) => icon(i))), row('', ...['grapple', 'keg', 'stream', 'bulwark'].map((i, k) => { const p = port(i, 'Q'); p.wait(k * 0.3); return p.box; })));
     e.insertAdjacentHTML('beforeend', `<div class="paper" style="width:350px"><b style="font:700 26px/1.1 var(--carved);color:#7d2112">Find the treasure</b><br>Turn to the gold mark on the compass, then press T.</div><div class="signal" style="width:350px"><b style="font:700 26px/1.1 var(--carved)">Repairs needed</b><br>2 holes below. Patch them or she sinks in 1 min 20 s.</div><div class="row1"><button class="plate">Come aboard</button><button class="slab">Settings</button><span><kbd>F</kbd> <kbd>Esc</kbd> <kbd>Space</kbd></span></div><div class="board" style="width:380px;padding:16px 20px">Planks, in an iron edge.<br>For a whole screen of words.<br>1 2 3 4 5 6 7 8 9 0<br><br></div>`);
     document.getElementById('all').append(e);
+  }
+  // Both moves of every hero, four moments of each.
+  const { Moving, PICTURES } = await import('/src/moving.ts');
+  for (const hero of Object.keys(PICTURES)) for (const which of ['q', 'ult']) for (const u of [0.16, 0.38, 0.6, 0.8]) {
+    const m = new Moving(); m.show(Number(hero), which); m.at(u); m.canvas.style.cssText = 'width:150px;height:90px'; document.getElementById('moves').append(m.canvas);
   }
 </script>

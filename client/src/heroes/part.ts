@@ -8,6 +8,7 @@ import type { Net } from '../net.ts';
 import type { CrewMesh } from '../scene/crew.ts';
 import type { Underworld } from '../scene/deep.ts';
 import type { Env } from '../scene/env.ts';
+import type { ShipMesh } from '../scene/shipmesh.ts';
 import type { Spray } from '../scene/spray.ts';
 import type { Wake } from '../scene/wake.ts';
 
@@ -29,6 +30,8 @@ export interface View {
   ready: boolean;
   /** The shared clock as it is drawn, the page's own seconds, and seconds since the last frame. */
   t: number; clock: number; dt: number;
+  /** A word or two under our own dial: what the key would do if it went down now. Empty at the start of every frame. */
+  hint: string;
 }
 
 /** One hero as they are seen and heard: a class in a file of its own. All of it draws everybody's, not only our own. */
@@ -41,6 +44,8 @@ export interface HeroView {
   told?(k: string, m: any, v: View): void;
   /** Somebody's ultimate: `call`, `on`, `over` or `lost`. The shout and the light are already seen to. */
   ult?(k: string, m: { slot: number; x: number; y: number; z: number; t: number }, v: View): void;
+  /** We have another ship under us, and this is how she looks. */
+  fit?(ship: ShipMesh): void;
   /** Every frame. */
   draw?(v: View): void;
 }

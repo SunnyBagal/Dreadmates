@@ -11,6 +11,7 @@ import type { Net } from './net.ts';
 import type { CrewMesh } from './scene/crew.ts';
 import type { Underworld } from './scene/deep.ts';
 import type { Env } from './scene/env.ts';
+import type { ShipMesh } from './scene/shipmesh.ts';
 import type { Spray } from './scene/spray.ts';
 import type { Wake } from './scene/wake.ts';
 
@@ -20,15 +21,16 @@ export class Abilities {
   readonly calls: Calls;
   /** For whoever must know where the guardians are. */
   set guards(g: GuardsView) { this.v.guards = g; }
-  private views = HERO_VIEWS();
+  private views: ReturnType<typeof HERO_VIEWS>;
   private v: View;
 
   constructor(audio: Audio, spray: Spray, depths: Underworld, env: Env) {
     this.v = {
       audio, spray, depths, env, net: undefined!, def: undefined!, pose: undefined!, fight: undefined!, sea: undefined!, controls: undefined!, camera: undefined!, crew: [], wake: undefined!, feet: undefined!,
-      first: false, eye: { x: 0, y: 0, z: 0 }, look: { x: 0, y: 0, z: 1 }, awake: false, press: false, ready: false, t: 0, clock: 0, dt: 0,
+      first: false, eye: { x: 0, y: 0, z: 0 }, look: { x: 0, y: 0, z: 1 }, awake: false, press: false, ready: false, t: 0, clock: 0, dt: 0, hint: '',
     };
     this.calls = new Calls();
+    this.views = HERO_VIEWS(env);
     for (const k in this.views) { this.views[k]!.make?.(env); const g = this.views[k]!.group; if (g) this.group.add(g); }
   }
 
@@ -46,6 +48,9 @@ export class Abilities {
     else if (type === 'not-yet') this.calls.no(m.why);
   }
 
+  /** Another ship under us. */
+  fit(ship: ShipMesh): void { for (const k in this.views) this.views[k]!.fit?.(ship); }
+
   /** `feet` is where our own were drawn. `playing` is false behind a panel. */
   update(net: Net, d: ShipDef, pose: Pose, fight: Fight, sea: Sea, controls: Controls, camera: THREE.PerspectiveCamera, wake: Wake, crew: CrewMesh[], feet: THREE.Vector3, first: boolean, playing: boolean, dt: number): void {
     const v = this.v, me = net.self;
@@ -56,6 +61,8 @@ export class Abilities {
     v.ready = v.awake && mayAble(me);
     v.press = v.ready && controls.tapped('KeyQ');
     this.calls.update(v);
+    v.hint = '';
     for (const k in this.views) this.views[k]!.draw?.(v);
+    this.calls.hint(v.hint);
   }
 }

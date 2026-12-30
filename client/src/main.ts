@@ -123,6 +123,7 @@ function launch(d: ShipDef, slot: number): void {
 function fitOut(hold: HoldDamage): void {
   ocean = new Ocean(env, wake, def);
   ship = new ShipMesh(env, def);
+  abilities.fit(ship);
   ship.group.matrixAutoUpdate = false;
   ourLamps = lanternsOf(def);
   fight.hold = hold;

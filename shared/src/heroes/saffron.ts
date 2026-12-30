@@ -1,10 +1,20 @@
+import { floorAt } from '../player.ts';
 import type { Vec3 } from '../sailing.ts';
+import { hullHalfWidth, type ShipDef } from '../ship.ts';
 
 /** The pot, what comes out of it, and the supper. Seconds, metres and health. */
 export const POT = {
   lasts: 12, reach: 3.5, heals: 6, /** How long a blade, a pistol or a gun stays hot. */ hot: 10, /** What a hot hit burns, health a second, and for how long. */ burn: 7, burns: 3,
-  /** The nearest gun within this takes the heat as well. */ gun: 3.2, girth: 0.55, tall: 0.95, /** She sets it down this far in front of her. */ out: 1.1,
+  /** The nearest gun within this takes the heat as well. */ gun: 3.2, girth: 0.55, tall: 0.95, /** She sets it down this far in front of her, and can kick it from this near. */ out: 1.1, kick: 3.2,
 } as const;
+/** Where she would set it down: on the deck in front of her, or at her feet where there is no room for it. `d` is the ship she stands on, if any. */
+export function potSpot(d: ShipDef | undefined, p: Vec3 & { yaw: number }): Vec3 {
+  const at = { x: p.x + Math.sin(p.yaw) * POT.out, y: p.y, z: p.z + Math.cos(p.yaw) * POT.out };
+  if (d && (Math.abs(at.x) > hullHalfWidth(d, at.z) - 0.35 || Math.abs(floorAt(d, at.x, at.z, p.y + 0.3) - p.y) > 0.35)) { at.x = p.x; at.z = p.z; }
+  return at;
+}
+/** Is she near enough to kick it, both in the same frame? */
+export const mayKick = (pot: { x: number; z: number }, p: { x: number; z: number }): boolean => Math.hypot(p.x - pot.x, p.z - pot.z) <= POT.kick;
 /** Kicked over: a tongue of boiling stew runs out this far and this wide each way, in so many seconds, and lies there. It holds feet and scalds. Our own crew know to step over it. */
 export const SPILL = { far: 9.5, wide: 1.7, runs: 0.7, lasts: 6, slip: 0.9, falls: 1.6, burn: 9 } as const;
 /** How far it has run `age` seconds after the kick. */
