@@ -1,6 +1,6 @@
 import { Room, type Client } from '@colyseus/core';
 import {
-  hopAshore,  AWAY, ORDER, BAIL, BO, BODIES, BTN, HULL, canPlank, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LOAD, LOOT, MEN, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
+  hopAshore, rng,  AWAY, ORDER, BAIL, BO, BODIES, BTN, HULL, canPlank, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LOAD, LOOT, MEN, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
   COOL, FOE_MEN, HANDS, RAIDER, foeFrame, foeOf, SKIP, freshAble, freshArms, leftBehind, onDeck, onFoe, onShip, primed, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
@@ -91,6 +91,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   /** Seconds a line thrown to each swimmer still holds. */
   private lines = new Float32Array(BODIES);
   private band = new Conductor();
+  private dice: () => number = Math.random;
   private stormTarget = 0;
   /** Set by tests to sail on with nobody at the wheel, keeping the wheel where it is. */
   private testPace = 0;
@@ -98,7 +99,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private w: Vec3 = { x: 0, y: 0, z: 0 };
 
   onCreate(options: { t?: number; storm?: number; seed?: number; level?: number; foe?: number; hour?: number; brig?: boolean; mates?: number; flag?: string } = {}): void {
-    // Seed only shifts where in the wind and wave pattern a voyage starts.
+    // A seed settles where in the wind and wave pattern a voyage starts, and every throw of the dice in its fights.
+    if (options.seed !== undefined) this.dice = rng(finite(options.seed, 0, 1e6, 0) + 1);
     // Left to itself, every voyage sets out in the morning.
     this.state.t = finite(options.t, 0, 1e6, options.seed === undefined ? Math.floor(Math.random() * 5) * DAY + Math.random() * 40 : (finite(options.seed, 0, 1e6, 0) * 7.3) % 3600);
     if (options.hour !== undefined) this.state.t = whenHour(finite(options.hour, 0, 24, 8), this.state.t);
@@ -112,7 +114,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     const colours = new Colours(this.state, this.crew, options.flag);
     this.onMessage('flag', (c, v: unknown) => colours.hoist(c.sessionId, v));
     this.state.tune = this.state.tuneAt = this.state.danger = 0;
-    this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at));
+    this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at), this.dice);
     this.haul = new Haul(this.state, this.ship, (type, m) => this.tell(type, m));
     this.ours = { frame: FRAME.SHIP, def: this.ship, pose: this.pose, sim: this.sim }; this.hers = this.battle.foes.map((f) => ({ frame: f.frame, def: RAIDER, pose: f.pose, sim: f }));
     this.haul.hers = this.hers;
@@ -124,9 +126,9 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       holeOurs: (x, z) => this.battle.breach(x, z, HULL.blast), holeFoe: (id) => this.battle.batter(this.battle.foes[id]), hurt: (p, by) => this.hurt(p, by), send: (type, m) => this.tell(type, m),
     });
     this.targets.push(this.powder);
-    for (const f of this.battle.foes) this.targets.push((f.crew = new Raiders(this.state, this.ship, f, this.battle.foes, (type, m) => this.tell(type, m), (p, by) => this.hurt(p, by), Math.random, (p, b) => this.blows.add(p, b, this.state.t))));
+    for (const f of this.battle.foes) this.targets.push((f.crew = new Raiders(this.state, this.ship, f, this.battle.foes, (type, m) => this.tell(type, m), (p, by) => this.hurt(p, by), this.dice, (p, b) => this.blows.add(p, b, this.state.t))));
     this.battle.targets = this.targets;
-    this.guards = new Guards(this.state, (p, by) => this.hurt(p as PlayerSchema, by), (type, m) => this.tell(type, m), Math.random, (p, b) => this.blows.add(p, b, this.state.t));
+    this.guards = new Guards(this.state, (p, by) => this.hurt(p as PlayerSchema, by), (type, m) => this.tell(type, m), this.dice, (p, b) => this.blows.add(p, b, this.state.t));
     this.targets.push(this.guards);
     this.state.lair = false;
     this.layHoard();
