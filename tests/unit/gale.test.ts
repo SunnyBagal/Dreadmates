@@ -83,6 +83,13 @@ describe('the great wave', () => {
     expect(o.told('rolled').filter((m) => m.m.ship === 1)).toHaveLength(1);
     expect(o.foe.flood).toBeGreaterThanOrEqual(flood + RIDE.water - 0.01); expect(gag).toBeGreaterThan(RIDE.guns - 0.5); expect(held).toBe(true);
   });
+  test('no raider rides it: with her stern to it she is rolled and stopped, and only her bow saves her', () => {
+    for (const [heading, times] of [[0, 1], [Math.PI, 0]]) {
+      const o = sea(60, { foe: { far: 60, bearing: 0.5, heading } }); Object.assign(o.foe, { speed: 0, sail: 0, anchor: 1 }); o.foe.adrift = true;
+      const { x, z } = o.foe; call(o); o.r.run(SWELL.lasts);
+      expect(o.told('rolled').filter((m) => m.m.ship === 1)).toHaveLength(times); expect(Math.hypot(o.foe.x - x, o.foe.z - z)).toBeLessThan(12);
+    }
+  });
   test('wets our own guns when it takes us side-on, and never sinks us', () => {
     const o = sea(200); call(o, Math.PI / 2); let ready = true;
     for (let i = 0; i < SWELL.lasts * 60; i++) { o.r.step(); ready &&= o.battle.ready(0); }
