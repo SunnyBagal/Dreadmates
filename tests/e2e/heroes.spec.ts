@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { COUNTER_AT, CUTTER, RAIDER, TRADER, TRADER_AT, WARE, WARES, berthOf } from '../../shared/src/index.ts';
+import { COUNTER_AT, CUTTER, HERO, RAIDER, TRADER, TRADER_AT, WARE, WARES, WORK, berthOf } from '../../shared/src/index.ts';
 import { face, open, outToSea, self, send, ship } from './helpers.ts';
 
 declare const window: any;
@@ -106,33 +106,35 @@ test('a reload, and a lost connection, bring you back to your own hero and place
   expect(faults).toEqual([]);
 });
 
-test('the Brig is locked until the crew have bought her, and then she is yours', async ({ browser }) => {
+test('the Brig is free to all, and the Galleon is locked until the crew have bought her', async ({ browser }) => {
   const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults);
   const ships = async () => { await p.evaluate(() => window.__dm.choose()); await p.getByRole('button', { name: 'Ships', exact: true }).click(); };
   await ships();
-  await expect(card(p, 'Brig').locator('.who')).toHaveText(/^Buy her from the trader on Penny Cay for \d+ gold$/);
-  await expect(card(p, 'Brig').locator('.take')).toBeDisabled();
+  // She lies at the home pier, where any ship they may sail can be had.
+  await expect(card(p, 'Brig').locator('.take')).toBeEnabled();
+  await expect(card(p, 'Galleon').locator('.who')).toHaveText(/^Buy her from the trader on Penny Cay for \d+ gold$/);
+  await expect(card(p, 'Galleon').locator('.take')).toBeDisabled();
   await p.evaluate(() => window.__dm.board());
   // At the trader, with the price in hand.
   const berth = berthOf(TRADER, CUTTER.beam);
-  await send(p, { at: [berth.x, berth.z, 0], anchor: 1, speed: 0, gold: WARES[WARE.BRIG].gold, land: [COUNTER_AT.x, COUNTER_AT.z] });
+  await send(p, { at: [berth.x, berth.z, 0], anchor: 1, speed: 0, gold: WARES[WARE.SHIP].gold, land: [COUNTER_AT.x, COUNTER_AT.z] });
   await face(p, TRADER_AT.yaw + Math.PI);
   await p.waitForFunction(() => window.__dm.handy().act === 'trade');
   await p.keyboard.press('e');
   await expect(p.locator('#stall')).toBeVisible();
-  await p.keyboard.press(String(WARE.BRIG + 1));
-  await expect.poll(() => p.evaluate(() => window.__dm.net().voyage.level)).toBe(2);
-  await expect.poll(() => p.evaluate(() => localStorage.getItem('dm-brig'))).toBe('1');
+  await p.keyboard.press(String(WARE.SHIP + 1));
+  await expect.poll(() => p.evaluate(() => window.__dm.net().voyage.level)).toBe(3);
+  await expect.poll(() => p.evaluate(() => localStorage.getItem('dm-fleet'))).toBe('8');
   await ships();
-  await expect(card(p, 'Brig').locator('.who')).toHaveText('Your ship');
-  await expect(card(p, 'Cutter').locator('.who')).toHaveText('Yours too. Press to sail her');
+  await expect(card(p, 'Galleon').locator('.who')).toHaveText('Your ship');
+  await expect(card(p, 'Cutter').locator('.who')).toHaveText('Press to sail her');
   // And she is there from the start of the next voyage.
   await p.evaluate(() => { history.replaceState(null, '', location.href.replace(/&room=[^&]*/, '') + '&choose=1'); });
   await p.reload();
   await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 });
   await ships();
   await expect(card(p, 'Cutter').locator('.who')).toHaveText('Your ship');
-  await expect(card(p, 'Brig').locator('.who')).toHaveText('Yours too. Press to sail her');
+  await expect(card(p, 'Galleon').locator('.who')).toHaveText('Press to sail her');
   await expect(card(p, 'Brig').locator('.take')).toBeEnabled();
   expect(faults).toEqual([]);
 });
@@ -144,6 +146,8 @@ test('Rook hooks the raider and lands on her deck, with 150 ms of delay', async 
   await send(p, { anchor: 1, sail: 0, speed: 0, mates: false, holdFire: true, foe: { far: 24, bearing: Math.PI / 2, heading: 0 }, fell: 1 });
   await send(p, { place: [CUTTER.beam - 0.9, CUTTER.deck, 0.4] });
   await expect.poll(async () => (await self(p)).x).toBeGreaterThan(CUTTER.beam - 1.2);
+  // The server judges a throw by what was seen when it was made. She is put there out of nowhere, as no raider ever comes, so she must have been there for as long as it looks back.
+  await p.waitForFunction(() => window.__dm.parts().enemy.visible); await p.waitForTimeout(1000);
   // The crosshair follows her near rail until the ring is on it.
   const ringed = await p.waitForFunction(([half, rail]) => {
     const dm = window.__dm, { enemy, ship } = dm.parts(), eye = dm.camera.position, c = dm.controls;
@@ -178,5 +182,51 @@ test('Rook hooks the raider and lands on her deck, with 150 ms of delay', async 
   await face(p, 0); await p.keyboard.down('w'); await p.waitForTimeout(500); await p.keyboard.up('w');
   const after = await self(p);
   expect(after.frame).toBe(FOE); expect(after.z).toBeGreaterThan(on.z + 0.8);
+  expect(faults).toEqual([]);
+});
+
+/** What stands in the world by somebody's ability, by its number in the shared rules. */
+const works = (p: Page, kind: number) => p.evaluate((k) => [...window.__dm.net().voyage.works].filter((w: any) => w.kind === k).map((w: any) => ({ frame: w.frame, n: w.n, yaw: w.yaw })), kind);
+/** Is anything drawn by this hero's own file? */
+const drawn = (p: Page, hero: number) => p.evaluate((h) => window.__dm.abilities.drawn(h), hero);
+/** Works of a kind the server had told us of in the first picture with something of this hero's in it. */
+const first = async (p: Page, hero: number, kind: number) => (await p.waitForFunction(([h, k]) => {
+  const dm = window.__dm;
+  return dm.abilities.drawn(h) && { known: [...dm.net().voyage.works].filter((w: any) => w.kind === k).length };
+}, [hero, kind] as const, { polling: 'raf', timeout: 5000 }).then((r) => r.jsonValue()) as { known: number }).known;
+
+test('a keg, the oak and the choir, seen by both of two friends, with 150 ms of delay', async ({ browser }) => {
+  const faults: string[] = [], a = await open(browser, 'seed=5&port=2569&hero=2&mates=0', faults);
+  await outToSea(a);
+  const b = await open(browser, `room=${new URL(a.url()).searchParams.get('room')}&port=2569&hero=4`, faults);
+  await send(a, { anchor: 1, sail: 0, speed: 0, mates: false, holdFire: true, foe: { far: 45, bearing: Math.PI / 2, heading: 0 } });
+  await send(a, { place: [0, CUTTER.deck, 4] }); await send(b, { place: [0.9, CUTTER.deck, -1.5] });
+  await a.waitForTimeout(700);
+
+  // Our own keg is in the air before the server can have heard of it.
+  await look(a, 0, -1.2); await a.waitForTimeout(100);
+  await a.keyboard.press('q');
+  expect(await first(a, HERO.EMBER, WORK.KEG)).toBe(0);
+  for (const p of [a, b]) await expect.poll(() => works(p, WORK.KEG)).toHaveLength(1);
+  await expect.poll(() => drawn(b, HERO.EMBER)).toBe(true);
+  await expect.poll(async () => (await self(a)).cool).toBeGreaterThan(0);
+
+  // Up comes the oak, at once for Tully, and on the same side for both.
+  await look(b, Math.PI / 2, 0); await b.waitForTimeout(100);
+  await b.keyboard.press('q');
+  expect(await first(b, HERO.TULLY, WORK.BULWARK)).toBe(0);
+  for (const p of [a, b]) await expect.poll(() => works(p, WORK.BULWARK)).toEqual([{ frame: 0, n: 7, yaw: 1 }]);
+  await expect.poll(() => drawn(a, HERO.TULLY)).toBe(true);
+
+  // An ultimate is called: both read the shout, both hear of the pair, and the raider feels it.
+  await send(a, { place: [0, CUTTER.deck, 0.4], ult: 100, foe: { far: 45, bearing: Math.PI / 2, heading: 0 } }); await look(a, Math.PI / 2, 0); await a.waitForTimeout(500);
+  await a.keyboard.press('x');
+  for (const p of [a, b]) await expect(p.locator('#shout.on')).toContainText('Sing, my beauties!');
+  for (const p of [a, b]) await expect.poll(() => works(p, WORK.CHOIR)).toHaveLength(1);
+  await expect(b.locator('#pair.on')).toContainText('Oak and iron!');
+  await expect.poll(() => a.evaluate(() => window.__dm.net().voyage.foes[0].ship.flood), { timeout: 9000 }).toBeGreaterThan(0.02);
+  // It runs out, and has to be filled again.
+  await expect.poll(() => works(a, WORK.CHOIR), { timeout: 12000 }).toHaveLength(0);
+  expect(await a.evaluate(() => window.__dm.net().voyage.ults[window.__dm.self().slot])).toBeLessThan(30);
   expect(faults).toEqual([]);
 });

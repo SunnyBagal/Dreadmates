@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BLADE, EDGE, EYE, FOE_MEN, GUARDS, GUARD, ITEM, RAIDERS, REACH, SHARK, SHARKS, SIGHT, aimAt, flyBall, gripAt, grip, groundHeight, outward, passes, strokeOf, CUT, HAND, MET, type Timber, type Vec3 } from '@dreadmates/shared';
+import { BLADE, EDGE, EYE, FOE_MEN, GUARDS, GUARD, ITEM, RAIDERS, REACH, SHARK, SHARKS, SIGHT, aimAt, flyBall, gripAt, grip, outward, passes, strokeOf, CUT, HAND, MET, type Timber, type Vec3 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
 import type { Fight } from './fight.ts';
 import type { GuardsView } from './guards.ts';
@@ -41,7 +41,7 @@ export class Steel {
     const g = this.guards;
     if (g?.group.visible) g.meshes.forEach((m, i) => {
       const k = GUARDS[m.kind], p = m.group.position;
-      if (!g.dead(i)) this.mark(p.x, p.z, groundHeight(p.x, p.z) + k.low, groundHeight(p.x, p.z) + k.high, k.r, m.kind === GUARD.SKULLBACK ? 'shell' : 'wood', i);
+      if (!g.dead(i)) this.mark(p.x, p.z, p.y + k.low, p.y + k.high, k.r, m.kind === GUARD.SKULLBACK ? 'shell' : 'wood', i);
     });
     for (const f of this.fight.foes) if (f.seen) f.crew.forEach((c, i) => {
       if (!(f.men.bits >> i & 1)) return;

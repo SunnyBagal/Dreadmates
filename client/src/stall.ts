@@ -1,5 +1,5 @@
 import './stall.css';
-import { FOOD, FRAME, LOOT, PLANKS, STATION, WARE, WARES, atPier, atTrader, deal, worth, type Bought, type Buyer, type Pose, type Refusal } from '@dreadmates/shared';
+import { FOOD, FOR_SALE, FRAME, LOOT, PLANKS, maySail, STATION, WARE, WARES, atPier, atTrader, deal, worth, type Bought, type Buyer, type Pose, type Refusal } from '@dreadmates/shared';
 import { icon, type Icon } from './look.ts';
 import type { Net } from './net.ts';
 
@@ -48,7 +48,7 @@ export class Stall {
   near = false;
   private box = make('section'); private purse = make('b'); private rows = WARES.map((_, i) => new Row(i)); private wants = WANTS.map(() => make('b'));
   private last = ''; private send: (ware: number) => void = () => {};
-  private buyer: Buyer = { gold: 0, food: 0, planks: 0, stock: [], brig: false, moored: false, full: false };
+  private buyer: Buyer = { gold: 0, food: 0, planks: 0, stock: [], fleet: 0, moored: false, full: false };
 
   constructor(parent: HTMLElement) {
     this.box.id = 'stall'; this.box.className = 'board'; this.box.hidden = true; this.box.setAttribute('aria-label', "The trader's prices");
@@ -77,13 +77,13 @@ export class Stall {
     this.near = playing && me.frame === FRAME.LAND && me.station === STATION.NONE && net.hp > 0 && atTrader(me.x, me.z);
     if (!this.near) this.show(false);
     if (!this.open) return;
-    b.gold = v.gold; b.food = v.food; b.planks = v.planks; b.stock = v.stock; b.brig = v.brig; b.full = me.load > 0; b.moored = v.ship.flood < 1 && atPier(pose);
+    b.gold = v.gold; b.food = v.food; b.planks = v.planks; b.stock = v.stock; b.fleet = v.fleet; b.full = me.load > 0; b.moored = v.ship.flood < 1 && atPier(pose);
     WARES.forEach((w, i) => {
       const row = this.rows[i], d = deal(i, b);
       row.tick(dt);
-      if (i === WARE.BRIG && row.box.hidden !== v.brig) row.box.hidden = v.brig;
+      if (i === WARE.SHIP) { const ours = maySail(v.fleet, FOR_SALE); if (row.box.hidden !== ours) row.box.hidden = ours; }
       const have = i === WARE.FRUIT ? `, you have ${v.food} of ${FOOD.most}` : i === WARE.PLANKS ? `, you have ${v.planks} of ${PLANKS.most}` : '';
-      row.show('to' in d, 'no' in d ? NO[d.no] : i === WARE.BRIG ? 'a bigger ship, yours to keep' : `${v.stock[i]} left${have}`);
+      row.show('to' in d, 'no' in d ? NO[d.no] : i === WARE.SHIP ? 'eight guns, yours to keep' : `${v.stock[i]} left${have}`);
     });
     const id = `${v.gold} ${v.voyage}`;
     if (id === this.last) return;
@@ -97,7 +97,7 @@ export class Stall {
 
 /** What to tell the crew when something has been bought. `mine` is whether we bought it. */
 export function boughtNews(ware: number, to: Bought, mine: boolean): string {
-  if (ware === WARE.BRIG) return 'The Brig is yours! Fair winds to all who sail in her.';
+  if (ware === WARE.SHIP) return 'The Galleon is yours! Fair winds to all who sail in her.';
   const what = ['fruit', 'repair planks', 'a keg of gunpowder'][ware];
   if (!mine) return `A mate has bought ${what}.`;
   return { larder: 'Fruit for the larder.', store: 'His lads carry the planks to your store.', deck: 'His lads set the keg on your deck. Mind it.', arms: `You have ${what}. Mind your step.`, berth: '' }[to];

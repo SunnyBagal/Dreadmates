@@ -20,16 +20,22 @@ export class Timbers {
 
   get open(): number { let n = 0; for (const h of this.st.holes) if (h.open) n++; return n; }
   /** What is coming in, for `stepFlood`. */
-  get leaking(): number { return leakage(this.st.holes, this.st.hull); }
+  get leaking(): number { return this.held ? 0 : leakage(this.st.holes, this.st.hull, this.shut); }
+  /** Which side is covered, 1 or -1, or 0 for neither, and whether the whole ship is held up by something better than timber. */
+  shut = 0; held = false;
+  /** Holes she was spared while she was held up. */
+  owed = 0;
 
   /** Hole her here, in her own space. Without a size, it is one that a cannonball might make. */
   breach(x: number, z: number, size = HULL.least + this.random() * (HULL.most - HULL.least)): void {
+    if (this.held) { this.owed++; return; }
     const st = this.st;
+    size /= this.def.stout ?? 1;
     st.hull = Math.max(0, st.hull - HULL.hole * size);
     // Sound timber first, then old patches.
     const hole = st.holes.find((h) => !h.open && h.x === 0) ?? st.holes.find((h) => !h.open);
     // Nowhere left to hit: it just lets more sea in.
-    if (!hole) { this.gush += 0.06; return; }
+    if (!hole) { this.gush += 0.06 / (this.def.stout ?? 1); return; }
     holeFor(this.def, x, z, this.random(), this.l);
     hole.x = this.l.x; hole.y = this.l.y; hole.z = this.l.z; hole.mend = 0; hole.size = size; hole.open = true;
   }

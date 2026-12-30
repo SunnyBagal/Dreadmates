@@ -3,7 +3,7 @@ import { BRIG, CUTTER, FRAME, HERO, HOOK, LOAD, MAX_CREW, NAME_LONG, STATION, cl
 import { mateKey } from '../../server/src/crew.ts';
 import { TestRoom, idle } from './room.ts';
 
-const { ROOK, EMBER, NIX, TULLY } = HERO;
+const { ROOK, EMBER, NIX, TULLY, GALE, SILK, SAFFRON, JUNO } = HERO;
 /** Everybody but Bo, who comes with the ship. */
 const crew = (r: TestRoom): any[] => [...r.room.state.players.values()].filter((p: any) => p.slot < MAX_CREW);
 const aboard = (r: TestRoom) => crew(r).map((p: any) => [p.hero, p.bot]).sort((a, b) => a[0] - b[0]);
@@ -52,6 +52,35 @@ describe('mates', () => {
     expect(aboard(r)).toEqual([[ROOK, false], [EMBER, true], [NIX, true], [TULLY, false]]);
     r.leave('b');
     expect(aboard(r)).toEqual([[ROOK, false], [EMBER, true], [NIX, true], [TULLY, true]]);
+  });
+  test('any of the eight can be hired, but never more than there are places, and the first asked for come first', () => {
+    const r = new TestRoom();
+    r.join('a', { hero: SILK, team: [JUNO, SAFFRON, ROOK, GALE] });
+    expect(aboard(r)).toEqual([[ROOK, true], [SILK, false], [SAFFRON, true], [JUNO, true]]);
+    // One goes, and whoever was waiting comes.
+    r.room.crew.hire('a', [JUNO, ROOK, GALE]);
+    expect(aboard(r)).toEqual([[ROOK, true], [GALE, true], [SILK, false], [JUNO, true]]);
+    expect(slots(r)).toEqual([0, 1, 2, 3]);
+  });
+  test('a friend who comes aboard a full ship as somebody else sends the last mate home, who is back when they go', () => {
+    const r = new TestRoom();
+    r.join('a', { hero: ROOK, team: [EMBER, SAFFRON, GALE] });
+    r.join('b', { hero: JUNO });
+    expect(aboard(r)).toEqual([[ROOK, false], [EMBER, true], [SAFFRON, true], [JUNO, false]]);
+    r.join('c', { hero: NIX }); r.join('d', { hero: TULLY });
+    expect(aboard(r)).toEqual([[ROOK, false], [NIX, false], [TULLY, false], [JUNO, false]]);
+    expect(slots(r)).toEqual([0, 1, 2, 3]);
+    r.leave('b');
+    expect(aboard(r)).toEqual([[ROOK, false], [EMBER, true], [NIX, false], [TULLY, false]]);
+    expect(slots(r)).toEqual([0, 1, 2, 3]);
+  });
+  test('a friend may change to any hero with the ship full, and nobody is put off for it who need not be', () => {
+    const r = new TestRoom();
+    r.join('a', { hero: ROOK, team: [EMBER, SAFFRON, GALE] });
+    r.room.crew.pick('a', SILK);
+    expect(aboard(r)).toEqual([[EMBER, true], [GALE, true], [SILK, false], [SAFFRON, true]]);
+    r.room.crew.pick('a', GALE);
+    expect(aboard(r)).toEqual([[EMBER, true], [GALE, false], [SAFFRON, true]]);
   });
   test('only the captain hires them, and what a mate carried stays behind when they go', () => {
     const r = new TestRoom();

@@ -1,0 +1,38 @@
+import { BOON, type Pose } from '@dreadmates/shared';
+import type { Foe } from './foe.ts';
+import type { PlayerSchema, VoyageState } from './schema.ts';
+
+/**
+ * Something that stands on a deck or ashore and is taken for one of the crew: a straw man, or a pot whose smoke gives it away. It has just
+ * enough of a player about it that whoever aims at one can aim at the other.
+ */
+export interface Doll {
+  slot: -1; frame: number; x: number; y: number; z: number; yaw: number; item: 0; charge: 0; blows: 0; guard: 0; cut: 0; station: 0; hero: 0; load: 0;
+  girth: number; tall: number;
+  /** How much nearer than it is it seems to a gunner, 1 being not at all. The smaller, the more it draws them. */
+  draws: number;
+  /** No likeness of anybody, only a thing that draws them. The Bellwarden is not taken in by it. */
+  thing?: boolean;
+  /** It has been shot, cut or kicked. */
+  hit(): void;
+}
+export const doll = (o: Pick<Doll, 'frame' | 'x' | 'y' | 'z' | 'girth' | 'tall' | 'draws' | 'thing' | 'hit'>): Doll => ({ slot: -1, yaw: 0, item: 0, charge: 0, blows: 0, guard: 0, cut: 0, station: 0, hero: 0, load: 0, ...o });
+
+/** Whom somebody goes for: one of us, or what he takes for one of us. */
+export type Mark = PlayerSchema | Doll;
+export const isDoll = (m: Mark): m is Doll => 'draws' in m;
+
+/** Where a raider's gunners think we are. */
+export interface Seeming { x: number; z: number; heading: number; speed: number }
+
+/** What the raiders and the guardians are given to see that is not so. Whoever picks somebody to go for asks here. */
+export class Ruses {
+  readonly dolls: Doll[] = [];
+  /** Set while there are false ships about: where this raider's next shot goes, if not at us. */
+  seeming: ((f: Foe, ours: Pose) => Seeming | undefined) | undefined;
+  private st: VoyageState;
+  constructor(st: VoyageState) { this.st = st; }
+  /** Nobody notices them just now. */
+  unseen(slot: number): boolean { return slot >= 0 && ((this.st.boons[slot] ?? 0) & BOON.UNSEEN) !== 0; }
+  drop(d: Doll): void { const i = this.dolls.indexOf(d); if (i >= 0) this.dolls.splice(i, 1); }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BASKETS, BRIG, CUTTER, DT, FRAME, HOARD_AT, ISLANDS, COUNTER_AT, digSite, freshArms, landFloor, rng, siteCount, stepPlayer, type ShipDef } from '@dreadmates/shared';
+import { BASKETS, CUTTER, DT, FRAME, HOARD_AT, ISLANDS, COUNTER_AT, digSite, freshArms, landFloor, SHIPS, rng, siteCount, stepPlayer, type ShipDef } from '@dreadmates/shared';
 import { Body } from '../../server/src/brain/body.ts';
 import { PlayerSchema } from '../../server/src/schema.ts';
 import { Ways, deckOf, shoreOf } from '../../server/src/brain/way.ts';
@@ -24,7 +24,7 @@ function trip(d: ShipDef, p: PlayerSchema, x: number, y: number, z: number, limi
   return { took: -1, body, spun };
 }
 
-describe.each([CUTTER, BRIG])('finding a way about the $name', (d) => {
+describe.each(SHIPS)('finding a way about the $name', (d) => {
   it('gets from anywhere to anywhere on foot, up and down every stair, without sticking or spinning', () => {
     const net = deckOf(d), r = rng(4);
     let lost = 0, all = 0, spun = 0;

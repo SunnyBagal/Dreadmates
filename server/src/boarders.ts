@@ -1,0 +1,55 @@
+import { DT, RAIDER, clamp, hullHalfWidth, shipToWorld, worldToShip, type Timber, type Vec3 } from '@dreadmates/shared';
+import { MOOD } from './captain.ts';
+import type { Fencers } from './fencers.ts';
+import type { Foe } from './foe.ts';
+
+/** How they come over: metres of water between the rails that they will leap, seconds lying there with steel drawn before the first of them does, seconds between one and the next, and how long with nobody to fight before they go home. */
+export const BOARD = { gap: 3.4, ready: 2.5, next: 1.1, bored: 9, /** metres off at which those left behind are lost to her */ left: 45 } as const;
+
+/** Her gunners coming over our rail, and going home again. The captain stays at his wheel. */
+export class Boarders {
+  private near = 0; private wait = 0; private idle = 0;
+  private a: Vec3 = { x: 0, y: 0, z: 0 }; private b: Vec3 = { x: 0, y: 0, z: 0 };
+  private foe: Foe; private men: Fencers; private send: (type: string, m: unknown) => void; private lose: (i: number) => void;
+  constructor(foe: Foe, men: Fencers, send: (type: string, m: unknown) => void, lose: (i: number) => void) { this.foe = foe; this.men = men; this.send = send; this.lose = lose; }
+
+  reset(): void { this.near = this.wait = this.idle = 0; }
+  /** Once a step. `up` says who still stands, and `ours` is our ship. */
+  step(up: (i: number) => boolean, ours: Timber): void {
+    const { foe } = this, { men } = this.men;
+    this.wait = Math.max(0, this.wait - DT);
+    let over = 0;
+    for (let i = 1; i < men.length; i++) if (men[i].over && up(i)) over++;
+    const far = Math.hypot(foe.x - ours.pose.x, foe.z - ours.pose.z), close = this.gap(ours) < BOARD.gap;
+    if (over) {
+      // Their own ship has gone, one way or another: over the side with them.
+      if (!foe.sailing || far > BOARD.left) { for (let i = 1; i < men.length; i++) if (men[i].over && up(i)) this.lose(i); return; }
+      this.idle = this.men.here.length ? 0 : this.idle + DT;
+    }
+    const come = foe.sailing && !foe.boarded && foe.captain.mood === MOOD.BOARD, home = this.idle > BOARD.bored || foe.captain.mood === MOOD.AWAY || foe.boarded;
+    this.near = close && come ? this.near + DT : 0;
+    if (!close || this.wait > 0) return;
+    for (let i = 1; i < men.length; i++) {
+      const m = men[i];
+      if (!up(i) || m.leap || m.reel || m.errand || !m.over && this.men.busy(i)) continue;
+      if (m.over ? !home : !come || home || this.near < BOARD.ready || !this.men.here.length) continue;
+      if (!over && !m.over) this.send('news', 'boarders');
+      this.leap(i, ours);
+      this.wait = BOARD.next;
+      return;
+    }
+  }
+  /** Water between the two rails amidships. */
+  private gap(ours: Timber): number {
+    const p = this.foe.pose, l = worldToShip(ours.pose, p.x, p.y, p.z, this.a), z = clamp(l.z, ours.def.stern + 3, ours.def.bow - 3);
+    const turned = Math.abs(Math.cos(p.heading - ours.pose.heading));
+    return turned < 0.85 || Math.abs(l.z) > 9 ? 99 : Math.abs(l.x) - hullHalfWidth(ours.def, z) - RAIDER.beam;
+  }
+  /** From one deck to the other, landing a step inside the rail. */
+  private leap(i: number, ours: Timber): void {
+    const m = this.men.men[i], { p } = m, from = m.over ? ours : { def: RAIDER, pose: this.foe.pose }, to = m.over ? { def: RAIDER, pose: this.foe.pose } : ours;
+    const w = shipToWorld(from.pose, p.x, p.y, p.z, this.a), l = worldToShip(to.pose, w.x, w.y, w.z, this.b), d = to.def, z = clamp(l.z, d.stern + 4, d.bow - 3.5);
+    this.men.launch(i, !m.over, l, Math.sign(l.x) * (hullHalfWidth(d, z) - 1.1), d.deck, z);
+    this.idle = 0;
+  }
+}

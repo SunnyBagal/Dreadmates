@@ -1,4 +1,5 @@
 import { LOAD } from './player.ts';
+import { GALLEON, maySail } from './ship.ts';
 
 /**
  * What things are worth and how many there are. Every price, stock and store in the game is in this file.
@@ -13,12 +14,14 @@ export const PLANKS = { start: 2, most: 6, bundle: 2, again: 420 } as const;
 /** What drifts by on the open sea, and how often out of a hundred times. */
 export const DRIFT: readonly [kind: number, share: number][] = [[LOAD.BARREL, 72], [LOAD.PLANKS, 8], [LOAD.FRUIT, 12], [LOAD.POWDER, 8]];
 /** What bobs up when a raider goes down: how likely each thing is. */
-export const CARGO: readonly [kind: number, chance: number][] = [[LOAD.BARREL, 1], [LOAD.BARREL, 1], [LOAD.BARREL, 1], [LOAD.PLANKS, 0.35], [LOAD.FRUIT, 0.5], [LOAD.BARREL, 0.5], [LOAD.COFFER, 0.45], [LOAD.POWDER, 0.3]];
+export const CARGO: readonly [kind: number, chance: number][] = [[LOAD.BARREL, 1], [LOAD.BARREL, 0.3], [LOAD.PLANKS, 0.3], [LOAD.FRUIT, 0.4], [LOAD.COFFER, 0.15], [LOAD.POWDER, 0.04]];
+/** What is handed across when one is taken with her hold still dry: about twice as much. */
+export const PRIZES: readonly [kind: number, chance: number][] = [[LOAD.BARREL, 1], [LOAD.BARREL, 0.6], [LOAD.BARREL, 0.3], [LOAD.PLANKS, 0.6], [LOAD.FRUIT, 0.6], [LOAD.COFFER, 0.5], [LOAD.POWDER, 0.15]];
 
 /** What the great chest brings. Each map leads to a richer one than the last. */
 export const chestValue = (voyage: number): number => 250 + voyage * 50;
-/** What lies on the black island is worth this many of them. */
-export const HOARD_WORTH = 4;
+/** What lies on the black island is worth this many of them: its master beats most crews, and the walk back to the ship is a long one. */
+export const HOARD_WORTH = 8;
 /** What the trader gives for something, in gold. 0 for what he does not want. */
 export function worth(kind: number, voyage: number): number {
   switch (kind) {
@@ -33,21 +36,23 @@ export function worth(kind: number, voyage: number): number {
 }
 
 /** What he sells, by its place on the board. The number keys follow the same order. */
-export const WARE = { FRUIT: 0, PLANKS: 1, POWDER: 2, BRIG: 3 } as const;
+export const WARE = { FRUIT: 0, PLANKS: 1, POWDER: 2, SHIP: 3 } as const;
 /** `kind` is what you get, `stock` how many he has when he has them all, and `again` the seconds before one more comes in. He never buys for as much as he sells. */
 export interface Ware { name: string; kind: number; gold: number; stock: number; again: number }
 export const WARES: readonly Ware[] = [
   { name: 'Fruit', kind: LOAD.FRUIT, gold: 30, stock: 3, again: 150 },
   { name: 'Repair planks', kind: LOAD.PLANKS, gold: 60, stock: 3, again: 180 },
   { name: 'Keg of gunpowder', kind: LOAD.POWDER, gold: 300, stock: 2, again: 300 },
-  { name: 'The Brig', kind: LOAD.NONE, gold: 4000, stock: 1, again: 0 },
+  { name: 'The Galleon', kind: LOAD.NONE, gold: 3900, stock: 1, again: 0 },
 ];
+/** The level of the ship on his board. */
+export const FOR_SALE = GALLEON.level;
 /** Where a thing goes once it is paid for. */
 export type Bought = 'larder' | 'store' | 'deck' | 'arms' | 'berth';
 /** Why he will not sell. */
 export type Refusal = 'far' | 'poor' | 'gone' | 'larder' | 'store' | 'arms' | 'deck' | 'owned';
 /** How things stand for someone who wants to buy. */
-export interface Buyer { gold: number; food: number; planks: number; stock: ArrayLike<number>; brig: boolean; /** Is their ship at his pier, and afloat? */ moored: boolean; /** Are their arms full? */ full: boolean }
+export interface Buyer { gold: number; food: number; planks: number; stock: ArrayLike<number>; /** The ships they have paid for, as `maySail` reads it. */ fleet: number; /** Is their ship at his pier, and afloat? */ moored: boolean; /** Are their arms full? */ full: boolean }
 
 /**
  * What comes of buying something: where it goes, or why not. The server acts on it and the board is written from it, so the two agree.
@@ -55,12 +60,12 @@ export interface Buyer { gold: number; food: number; planks: number; stock: Arra
  */
 export function deal(ware: number, b: Buyer): { to: Bought } | { no: Refusal } {
   const w = WARES[ware];
-  if (ware === WARE.BRIG ? b.brig : b.stock[ware] < 1) return { no: ware === WARE.BRIG ? 'owned' : 'gone' };
+  if (ware === WARE.SHIP ? maySail(b.fleet, FOR_SALE) : b.stock[ware] < 1) return { no: ware === WARE.SHIP ? 'owned' : 'gone' };
   if (ware === WARE.FRUIT && b.food >= FOOD.most) return { no: 'larder' };
   if (ware === WARE.PLANKS && b.moored && !roomForPlanks(b.planks)) return { no: 'store' };
   if ((ware === WARE.PLANKS || ware === WARE.POWDER) && !b.moored && b.full) return { no: 'arms' };
   if (b.gold < w.gold) return { no: 'poor' };
-  return { to: ware === WARE.BRIG ? 'berth' : ware === WARE.FRUIT ? 'larder' : !b.moored ? 'arms' : ware === WARE.PLANKS ? 'store' : 'deck' };
+  return { to: ware === WARE.SHIP ? 'berth' : ware === WARE.FRUIT ? 'larder' : !b.moored ? 'arms' : ware === WARE.PLANKS ? 'store' : 'deck' };
 }
 /** Can a whole bundle still go in the ship's store? */
 export const roomForPlanks = (planks: number): boolean => planks + PLANKS.bundle <= PLANKS.most;

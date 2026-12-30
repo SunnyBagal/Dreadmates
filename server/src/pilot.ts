@@ -9,21 +9,37 @@ import { Duel, type War } from './brain/duel.ts';
  * `shy` is how much wider than its shallows an island is passed; `bound` is one she means to reach, and may come close to.
  */
 export function safeHeading(d: ShipDef, s: Sim, want: number, shy = 8, bound?: Island): number {
-  // A bigger ship answers more slowly, so she looks further ahead and passes wider.
-  const room = d.beam * 2.5 + 2.9;
   if (Math.hypot(s.x, s.z) > WORLD_RADIUS - 90) want = Math.atan2(-s.x, -s.z);
-  // Never point closer to a rock than the angle its width fills.
-  let worst = 25 + (d.bow - d.stern) * 2.4;
+  // Never point closer to a rock than the angle its width fills. Of the ways past them that are clear of every one, the nearest to how she heads now.
+  const n = arcs(d, s, shy, bound);
+  if (!inArc(n, want)) return want;
+  let best = NaN, least = Infinity, near = 0;
+  for (let i = 0; i < n; i++) {
+    if (gaps[i] < gaps[near]) near = i;
+    for (let side = -1; side <= 1; side += 2) {
+      const h = ats[i] + side * (clears[i] + 1e-6), off = Math.abs(wrapAngle(h - s.heading));
+      if (off < least && !inArc(n, h)) { least = off; best = h; }
+    }
+  }
+  // Hemmed in: away from the nearest.
+  return best === best ? best : ats[near] + (wrapAngle(s.heading - ats[near]) < 0 ? -1 : 1) * clears[near];
+}
+/** The rocks and islands near enough to matter: which way each lies, how wide a berth it needs to either side of that, and how far off it is. Used again at every call. */
+const ats: number[] = [], clears: number[] = [], gaps: number[] = [];
+function arcs(d: ShipDef, s: Sim, shy: number, bound?: Island): number {
+  // A bigger ship answers more slowly, so she looks further ahead and passes wider.
+  const room = d.beam * 2.5 + 2.9, look = 25 + (d.bow - d.stern) * 2.4;
+  let count = 0;
   for (let n = 0; n < ROCKS.length + ISLANDS.length; n++) {
     const isle = ISLANDS[n - ROCKS.length], r = isle ?? ROCKS[n], wide = isle ? isle.r * 1.1 + shy : r.r;
     if (isle && isle === bound) continue;
     const rx = r.x - s.x, rz = r.z - s.z, away = Math.hypot(rx, rz), gap = away - wide;
-    if (gap > worst) continue;
-    const at = Math.atan2(rx, rz), clear = Math.asin(Math.min(1, (wide + room) / away)) + 0.12, off = wrapAngle(want - at);
-    if (Math.abs(off) < clear) { want = at + (wrapAngle(s.heading - at) < 0 ? -1 : 1) * clear; worst = gap; }
+    if (gap > look) continue;
+    ats[count] = Math.atan2(rx, rz); clears[count] = Math.asin(Math.min(1, (wide + room) / away)) + 0.12; gaps[count++] = gap;
   }
-  return want;
+  return count;
 }
+const inArc = (n: number, h: number): boolean => { for (let i = 0; i < n; i++) if (Math.abs(wrapAngle(h - ats[i])) < clears[i]) return true; return false; };
 export function steer(s: Sim, want: number, dt: number): void {
   const wheel = clamp(-wrapAngle(want - s.heading) * 1.8, -1, 1);
   s.wheel += clamp(wheel - s.wheel, -1.4 * dt, 1.4 * dt);
@@ -156,7 +172,8 @@ export class Helmsman {
   }
   /** Make for a point off one end of the berth, turn onto its line, and come up it more and more slowly. */
   private approach(d: ShipDef, s: Sim, dt: number): number {
-    const isle = this.bound!, b = berthOf(isle, d.beam), out = isle.side * 5, run = 70;
+    // A ship that turns wider than the brig needs that much more room for all of it, or she circles the point for ever.
+    const isle = this.bound!, b = berthOf(isle, d.beam), out = isle.side * 5, wide = Math.max(1, 0.36 / d.handling.fast), run = 70 * wide;
     let dir = this.lined;
     if (dir) {
       const along = (b.z - s.z) * dir, off = s.x - b.x;
@@ -171,7 +188,7 @@ export class Helmsman {
     }
     dir = s.z < b.z ? 1 : -1;
     const wx = b.x + out, wz = b.z - dir * run, dx = wx - s.x, dz = wz - s.z, far = Math.hypot(dx, dz), along = (b.z - s.z) * dir;
-    if (far < 16 || (along > 30 && along < 110 && Math.abs(s.x - b.x) < 9 && Math.abs(wrapAngle(s.heading - (dir > 0 ? 0 : Math.PI))) < 0.9)) { this.lined = dir; return MATE.MOORING; }
+    if (far < 16 * wide || (along > 30 && along < 110 * wide && Math.abs(s.x - b.x) < 9 && Math.abs(wrapAngle(s.heading - (dir > 0 ? 0 : Math.PI))) < 0.9)) { this.lined = dir; return MATE.MOORING; }
     steer(s, safeHeading(d, s, Math.atan2(dx, dz)), dt);
     s.pace = clamp((clamp(4.5 + far * 0.12, 5, 20) - s.speed) * 0.7, -1, 1);
     return MATE.SAILING;

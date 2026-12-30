@@ -167,17 +167,17 @@ export class CrewMesh {
   private static dry: THREE.MeshStandardMaterial | undefined;
   private static wet: THREE.MeshStandardMaterial | undefined;
 
-  /** `lamp` is the colour of lantern light painted on someone who stands under lanterns that are not real lights. */
-  constructor(slot: number, env: Env, lamp?: THREE.IUniform) {
-    CrewMesh.dry ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
-    CrewMesh.wet ??= submerge(CrewMesh.dry.clone(), env);
+  /** `lamp` is the colour of lantern light painted on someone who stands under lanterns that are not real lights, and `fired` how far the flash of their guns shows them. */
+  constructor(slot: number, env: Env, lamp?: THREE.IUniform, fired?: THREE.IUniform) {
+    CrewMesh.dry ??= surface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }), env, { folk: true });
+    CrewMesh.wet ??= submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }), env, { key: 'folk', folk: true });
     this.bones = JOINTS.map(() => new THREE.Bone());
     JOINTS.forEach(([x, y, z, parent], i) => {
       const p = parent >= 0 ? JOINTS[parent] : [0, 0, 0];
       this.bones[i].position.set(x - p[0], y - p[1], z - p[2]);
       if (parent >= 0) this.bones[parent].add(this.bones[i]);
     });
-    this.mesh = new THREE.SkinnedMesh(modelOf(slot), lamp ? surface(CrewMesh.dry.clone(), env, { lamp, above: true }) : CrewMesh.dry);
+    this.mesh = new THREE.SkinnedMesh(modelOf(slot), lamp ? surface(CrewMesh.dry.clone(), env, { lamp, above: true, folk: true, fired }) : CrewMesh.dry);
     this.mesh.add(this.bones[0]);
     this.mesh.bind(new THREE.Skeleton(this.bones));
     this.mesh.castShadow = this.mesh.receiveShadow = true;
@@ -202,6 +202,8 @@ export class CrewMesh {
     // Lying down, the hat points along the ground: then it is the height of a face that counts.
     return out.set(e[12] + e[4] * tall * 0.6, e[13] + Math.max(e[5] * tall, FACE * (1 - up)), e[14] + e[6] * tall * 0.6);
   }
+  /** Where the right hand is, in the world, as last drawn. */
+  grip(out: THREE.Vector3): THREE.Vector3 { return out.setFromMatrixPosition(this.hand.matrixWorld); }
   soak(on: boolean): void { this.mesh.material = (on ? CrewMesh.wet : CrewMesh.dry)!; }
 
   /** Arms for whatever weapon is in hand, over the top of standing or walking. An arm at -1.57 points straight ahead. */
@@ -310,7 +312,21 @@ export class CrewMesh {
       set(B.legL, -0.45); set(B.footL, 0.6); set(B.legR, 0.3); set(B.footR, 0.3); bob = -0.08;
     } else if (v.busy === 2) { const k = Math.sin(t * 6); set(B.armL, -1.5 + k * 0.6, -0.1); set(B.armR, -1.5 - k * 0.6, 0.1); set(B.handL, -0.6); set(B.handR, -0.6); }
     else if (v.busy === 3) { set(B.armR, -1.25, 0.55, 0.25); set(B.handR, -1.65 + Math.sin(t * 13) * 0.12); w[B.head * 3] += 0.08; }
-    else if (v.busy === 4) set(B.armR, -2.5, 0, 0.35 + Math.sin(t * 5.5) * 0.35);
+    else if (v.busy === 5) {
+      // Over the rail with a hammer: down on one knee, one hand holding the board and the other striking.
+      const k = Math.max(0, Math.sin(t * 9));
+      set(B.torso, 0.72 - k * 0.12, 0.15); set(B.head, -0.2); set(B.armL, -1.25, 0, -0.2); set(B.handL, -0.35); set(B.armR, -1.0 - k * 1.25, 0, 0.18); set(B.handR, -0.5 - k * 0.7);
+      set(B.legL, -1.15); set(B.footL, 1.35); set(B.legR, 0.25); set(B.footR, 1.45); bob = -0.34;
+    } else if (v.busy === 7) {
+      // Down behind the rail with his head tucked in.
+      set(B.torso, 0.95); set(B.head, 0.35); set(B.armL, -1.1, 0, -0.35); set(B.armR, -1.1, 0, 0.35); set(B.handL, -1.4); set(B.handR, -1.4);
+      set(B.legL, -1.5); set(B.footL, 1.9); set(B.legR, -1.1); set(B.footR, 2.1); bob = -0.52;
+    } else if (v.busy === 6) {
+      // At the pump: both arms on the bar, and his whole back in it.
+      const k = Math.sin(t * 5);
+      set(B.torso, 0.34 + k * 0.3); set(B.head, -0.25); set(B.armL, -1.2 + k * 0.45, 0, -0.12); set(B.armR, -1.2 + k * 0.45, 0, 0.12); set(B.handL, -0.3); set(B.handR, -0.3);
+      set(B.legL, -0.4); set(B.footL, 0.45); set(B.legR, 0.3); set(B.footR, 0.25); bob = -0.05 - k * 0.04;
+    } else if (v.busy === 4) set(B.armR, -2.5, 0, 0.35 + Math.sin(t * 5.5) * 0.35);
     else if (isBucket(v.load) && v.station === STATION.NONE && v.frame !== FRAME.WATER) { set(B.armR, -0.42, 0, 0.04); set(B.handR, -0.25); w[B.torso * 3 + 2] += v.load === 7 ? 0.1 : 0.03; } // The bucket, in one hand.
     else if (v.load && v.station === STATION.NONE) {
       // Both arms under it, leaning back against the weight.

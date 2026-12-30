@@ -10,9 +10,14 @@ await p.goto(`${URL_}/?test=1&dpr=0.5&seed=5&ship=${ship}&port=${PORT}${process.
 await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 120000 });
 const r = await p.evaluate(() => {
   const { renderer } = window.__dm, g = renderer.getContext();
+  // Which hero's pictures ask for it, and whether anything else does.
+  const whose = new Map(), views = window.__dm.abilities.views, HEROES = ['', 'Rook', 'Ember', 'Nix', 'Tully', 'Gale', 'Silk', 'Saffron', 'Juno'];
+  let scene = window.__dm.parts().sky; while (scene.parent) scene = scene.parent;
+  scene.traverse((o) => { if (!o.material) return; let by = 'others'; for (let a = o; a; a = a.parent) for (const k in views) if (views[k].group === a) by = HEROES[k];
+    for (const m of [o.material].flat()) for (const q of renderer.properties.get(m).programs?.values() ?? []) { let n = whose.get(q); if (!n) whose.set(q, (n = {})); n[by] = (n[by] ?? 0) + 1; } });
   return renderer.info.programs.map((q) => {
     const [vs, fs] = g.getAttachedShaders(q.program).map((s) => g.getShaderSource(s).length);
-    return { type: q.type, name: q.name, key: q.cacheKey, used: q.usedTimes, vs, fs };
+    return { type: q.type, name: q.name, key: q.cacheKey, used: q.usedTimes, vs, fs, whose: Object.entries(whose.get(q) ?? {}).map(([k, n]) => `${k} ${n}`).join(', ') };
   });
 });
 // The long key lists every switch a material can have. Show only those that differ from the commonest one of its type.
@@ -22,5 +27,5 @@ const custom = (q) => q.bits.at(-1).slice(0, 40).replace(/\s+/g, ' ');
 const half = (q) => [...q.bits.slice(0, -3), q.bits.at(-3) & ~1, q.bits.at(-2) & ~32, q.bits.at(-1)].join();
 console.log(`${rows.length} programs, ${new Set(rows.map(half)).size} of them different in the costly half (${new Set(rows.filter((q) => q.fs > 60000).map(half)).size} of the big kind), ${(rows.reduce((n, q) => n + q.vs + q.fs, 0) / 1e6).toFixed(2)} MB of shader text`);
 const by = {}; for (const q of rows) (by[q.type] ??= []).push(q);
-for (const [t, list] of Object.entries(by)) { console.log(`\n${t}: ${list.length}`); for (const q of list) console.log(`  ${(q.vs + q.fs) / 1000 | 0}k x${q.used}  ${custom(q)}  ${q.bits.slice(-6, -1).join(' ').replace(/\s+/g, ' ').slice(0, 90)}`); }
+for (const [t, list] of Object.entries(by)) { console.log(`\n${t}: ${list.length}`); for (const q of list) console.log(`  ${(q.vs + q.fs) / 1000 | 0}k x${q.used}  ${custom(q)}  ${q.bits.slice(-6, -1).join(' ').replace(/\s+/g, ' ').slice(0, 90)}  ${q.whose}`); }
 await browser.close();

@@ -37,9 +37,10 @@ describe('two raiders at once', () => {
     }
     for (const f of [FRAME.SHIP, FRAME.WATER, FRAME.LAND]) { expect(foeOf(f)).toBe(-1); expect(onFoe(f)).toBe(false); }
   });
-  it('come only for a crew that has sold a few chests, or sails something bigger, and then not every time', () => {
+  it('come only for a crew that has sold a few chests, and then not every time, whatever ship they sail', () => {
     expect(raidsOf(0)).toBe(0); expect(raidsOf(2)).toBe(0);
-    for (const often of [raidsOf(3), raidsOf(0, 2)]) { expect(often).toBeGreaterThan(0.2); expect(often).toBeLessThan(0.7); }
+    expect(raidsOf(0, 2)).toBe(0); expect(raidsOf(2, 2)).toBe(0);
+    for (const often of [raidsOf(3), raidsOf(3, 2)]) { expect(often).toBeGreaterThan(0.2); expect(often).toBeLessThan(0.7); }
   });
   it('never lie inside one another', () => {
     const w = between();
@@ -58,7 +59,7 @@ describe('two raiders at once', () => {
     expect([w.one.is, w.two.is]).toEqual([FOE.SAILING, FOE.TAKEN]);
     expect(w.one.men & MEN.all).toBe(MEN.all); expect(w.two.men & MEN.all).toBe(0);
     // The first goes down, and the next raid is not counted from there while the other is still about.
-    w.one.flood = 0.9999; w.one.holes = 5; w.room.run(1);
+    w.one.flood = 0.9999; w.one.hurts.strike(1, 0, 5); w.room.run(1);
     expect(w.one.is).toBe(FOE.SINKING); expect(w.two.is).toBe(FOE.TAKEN);
     w.r.battle.gone(w.one, 50); expect(w.r.battle.next).toBe(Infinity);
     w.r.battle.gone(w.two, 50); expect(w.r.battle.next).toBe(50);

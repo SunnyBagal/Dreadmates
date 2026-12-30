@@ -24,12 +24,14 @@ import { C, S } from './timeline.ts';
 /** Milliseconds a shot is asked for at the most: a little less than it takes to load the next. */
 const ASK = (GUN.reload - 0.2) * 1000;
 
-interface Hit { id: number; t: number; k: 'ship' | 'rock' | 'sea' | 'flesh'; ship: number; x: number; y: number; z: number }
+interface Hit { id: number; t: number; k: 'ship' | 'rock' | 'sea' | 'flesh' | 'smoke' | 'wall'; ship: number; x: number; y: number; z: number }
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const NEWS: Record<string, string> = {
   'foe-sunk': 'She is going down!', cargo: 'She is going down! Her cargo is afloat: sail close, look at it and press F.', sunk: 'She is lost! Go down with her, or swim for it.', 'new-ship': 'A new ship, and a fresh start.', tight: 'All patched. The pumps will clear the water.', 'tight-full': 'All patched, but there is too much water for the pumps. Fetch a bucket from the mast!',
   planked: 'A new plank. She is sounder for it.', sound: 'Sound as the day she was launched.',
+  boarders: 'Boarders! Swords out!',
   'foe-taken': 'She strikes her colours! Her cargo is ours.',
+  'foe-spares': 'They have had their sport, and let you go. Mend her, and try the next one.',
   'foe-leaves': 'The raiders turn away. They keep clear of the islands.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
   'lair-found': 'Widowmaw. The charts say nothing of it, and sailors will not speak of it.', 'lair-quiet': 'The island is quiet. For now.', 'hoard-sunk': 'The hoard has gone to the bottom!',
   'coffer-sunk': 'A small chest has gone to the bottom.', fruit: 'Fruit for the larder.', 'larder-full': 'The larder is full.', stowed: 'Planks for the store.',
@@ -53,9 +55,11 @@ export class Fight {
   onSold: (m: { kind: number; gold: number }) => void = () => {};
   /** Somebody in the crew has bought something. */
   onBought: (m: { ware: number }) => void = () => {};
-  /** A hook or a patch has been thrown. */
+  /** Somebody's ability has done something. */
   onAble: (type: string, m: any) => void = () => {};
   private queue: { type: string; m: any }[] = [];
+  /** Where we listen from. */
+  private ear = new THREE.Vector3();
   /** Seconds since each of our guns fired. */
   since: number[];
   /** Shots we have already shown because we fired them ourselves. */
@@ -84,7 +88,7 @@ export class Fight {
     this.since = def.cannons.map(() => 99);
   }
 
-  receive(type: string, m: any): void { this.queue.push({ type, m }); }
+  receive(type: string, m: any): void { if (type === 'not-yet') this.onAble(type, m); else this.queue.push({ type, m }); }
   /**
    * While she turns, point a little ahead: by the time the server fires she will have swung on, and the ball must still go where the gun points on our screen.
    * `turn` is how fast she swings.
@@ -113,6 +117,7 @@ export class Fight {
   private tell(text: string): void { this.news = text; this.newsFor = 4.5; }
 
   update(net: Net, controls: Controls, sea: Sea, ours: Pose, shipMesh: ShipMesh, tilt: THREE.Quaternion, lens: THREE.PerspectiveCamera, playing: boolean, dt: number): void {
+    this.ear.copy(lens.position);
     const camera = lens.position, T = net.timeline.now, t = T[S.t], me = net.self, gun = me.station - STATION.CANNON, manned = this.def.cannons[gun] !== undefined;
     this.newsFor -= dt; if (this.newsFor <= 0) this.news = '';
     this.shake *= Math.exp(-dt * 5);
@@ -120,7 +125,7 @@ export class Fight {
     for (let i = 0; i < this.loading.length; i++) this.loading[i] = Math.max(0, this.loading[i] - dt);
     for (let i = 0; i < this.since.length; i++) this.since[i] += dt;
 
-    for (const f of this.foes) { f.update(T, t, net.voyage.voyage ?? 0, ours, this.wake, this, dt); if (f.seen && T[S.fflood + f.o] >= 1) this.founder(f.pose, RAIDER, sea, dt); }
+    for (const f of this.foes) { f.hull = net.voyage.foes[f.id].hull ?? 1; f.update(T, t, net.voyage.voyage ?? 0, ours, this.wake, this, dt); if (f.seen && T[S.fflood + f.o] >= 1) this.founder(f.pose, RAIDER, sea, dt); }
 
     // Guns point where their gunners look; an untended one settles level.
     shipMesh.guns.forEach((g, i) => {
@@ -206,6 +211,25 @@ export class Fight {
     this.fx.puffAt(this.a.x, this.a.y, this.a.z, 0.8, 2.4 + Math.random(), 0.8, 0.5, 2.6, hurt > 0.6 && Math.random() < 0.25 ? 0.6 : -0.65, 0.5);
   }
 
+  /** Her men at work on her side: the knock of the mallet as it falls, and the pump's water over the rail. */
+  toil(f: FoeView, t: number, dt: number): void {
+    for (let i = 0; i < f.crew.length; i++) {
+      const work = f.men.work[i], beat = work === 1 ? Math.floor((t + i * 2) * 9 / 6.2832 - 0.35) : 0, fell = beat !== f.beat[i];
+      f.beat[i] = beat;
+      if (!work) continue;
+      const at = f.men.place(i), side = at.x < 0 ? -1 : 1;
+      if (work === 1) {
+        if (!fell) continue;
+        shipToWorld(f.pose, at.x + side * 0.6, at.y + 0.7, at.z, this.a);
+        this.audio.mallet(Math.hypot(this.a.x - this.ear.x, this.a.z - this.ear.z));
+        this.fx.puffAt(this.a.x, this.a.y, this.a.z, 0, 0.5, 0, 0.09, 0.4, -0.45, 0.5);
+      } else if (Math.random() < dt * 26) {
+        shipToWorld(f.pose, side * (hullHalfWidth(RAIDER, at.z) + 0.35 + Math.random() * 0.5), RAIDER.deck - 0.1 - Math.random() * 0.5, at.z, this.a);
+        this.spray.splash(this.a.x, this.a.y, this.a.z, 1.3, 3);
+      }
+    }
+  }
+
   /** Boiling water round a ship as she goes under. */
   private founder(p: Pose, d: ShipDef, sea: Sea, dt: number): void {
     if (Math.random() > dt * 40) return;
@@ -236,7 +260,7 @@ export class Fight {
       this.onSold(m);
       return;
     }
-    if (type === 'bought') { this.tell(boughtNews(m.ware, m.to, m.slot === net.slot)); this.audio.coins(m.ware === WARE.BRIG); this.onBought(m); return; }
+    if (type === 'bought') { this.tell(boughtNews(m.ware, m.to, m.slot === net.slot)); this.audio.coins(m.ware === WARE.SHIP); this.onBought(m); return; }
     if (type === 'news') {
       if (m.id === 'foe-sighted') {
         this.tell(`${m.n > 1 ? 'Two raiders' : 'Raiders'} ${POINTS[m.to]}! Man the cannons.`);
@@ -274,10 +298,16 @@ export class Fight {
       if (f) this.blaze(RAIDER, f.pose, T[S.fspeed + f.o], s.gun, f.ship.guns[s.gun], camera); else this.blaze(this.def, ours, T[S.speed], s.gun, mesh.guns[s.gun], camera);
       return;
     }
-    if (type === 'hook' || type === 'patch') { this.onAble(type, m); return; }
+    if (type === 'hook' || type === 'able' || type === 'ult' || type === 'pair') { this.onAble(type, m); return; }
     if (type === 'skip') {
       // Off the water and on: the old ball ends here, and goes on as a new one.
       this.fx.stop(m.id, 0); this.fx.shoot(m);
+      if (m.bent) {
+        // Gale's wind has it: no splash, only air.
+        for (let i = 0; i < 6; i++) this.fx.puffAt(m.x, m.y, m.z, m.vx * 0.2 + Math.random() - 0.5, 5 + i * 3, m.vz * 0.2 + Math.random() - 0.5, 0.5, 0.5 + i * 0.07, -0.2, 0.5);
+        this.audio.play(Math.hypot(m.x - camera.x, m.y - camera.y, m.z - camera.z), 40, (v, a) => { a.hiss(0.7 * v, 900, 3400, 0.4, 0, 'bandpass'); a.tone(0.2 * v, 300, 900, 0.35, 0, 'triangle'); });
+        return;
+      }
       this.spray.splash(m.x, m.y, m.z, 7, 40); this.wake.puck(m.x, m.z, m.vx * 0.05, m.vz * 0.05, 1.1, 1, 1.6);
       this.audio.skip(Math.hypot(m.x - camera.x, m.y - camera.y, m.z - camera.z));
       return;
@@ -286,7 +316,10 @@ export class Fight {
     this.fx.stop(h.id, 0);
     const p = this.a;
     // It struck a keg, or someone: that has its own news to tell.
-    if (h.k === 'flesh') return;
+    // It went through something that was never there. Silk's own picture says the rest.
+    if (h.k === 'flesh' || h.k === 'smoke') return;
+    // Against Tully's oak: chips, and nothing worse. The wall tells its own tale.
+    if (h.k === 'wall') { p.x = h.x; p.y = h.y; p.z = h.z; this.fx.splinters(p, 0, 0, 14); return; }
     if (h.k === 'ship') {
       const pose = this.foes[h.ship - 1]?.pose ?? ours, s = h.x < 0 ? -1 : 1;
       shipToWorld(pose, h.x + s * 0.1, h.y, h.z, p);

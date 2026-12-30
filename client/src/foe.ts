@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  GUN, RAIDER, RAIDER_FLAGS, STATION, clamp, sailEfficiency, shipPose, windDirection, wrapAngle,
+  GUN, RAIDER, heelOver, RAIDER_FLAGS, STATION, clamp, sailEfficiency, shipPose, windDirection, wrapAngle,
   type Pose, type Sea,
 } from '@dreadmates/shared';
 import { CrewMesh, type CrewView } from './scene/crew.ts';
@@ -12,7 +12,7 @@ import type { Fight } from './fight.ts';
 import { kick } from './kick.ts';
 import { RAID, S } from './timeline.ts';
 
-const one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ');
+const OURS = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 /** One raider as she is drawn: her ship, her men, and what we have seen happen to her. There is one for each place in `foes`, made before play begins. */
 export class FoeView {
@@ -28,23 +28,49 @@ export class FoeView {
   /** Seconds since each of her guns fired, and since any did and gave her away. */
   readonly since = RAIDER.cannons.map(() => 99);
   flashed = 99;
+  /** How sound her timbers are, and which blow of the mallet each of her men is at. */
+  hull = 1;
+  readonly beat = [0, 0, 0];
+  /** How plainly that shows her through the haze and the dark, 0 to 1. */
+  private fired = { value: 0 };
   private rig: ShipPose = { wheel: 0, sail: 1, trim: 0, anchor: 0, fill: 0.8, heading: 0, wind: 0 };
   private view: CrewView = { frame: 0, speed: 0, forward: 0, station: 0, grounded: true, ctl: 0, pitch: 0, time: 0, y: 0, busy: 0, load: 0 };
-  private turn = 0; private lastHeading = 0; private battered = 0;
+  /** How far over she is being pulled, in radians, and how far she has gone. */
+  heel = 0; private list = 0;
+  private turn = 0; private lastHeading = 0;
 
   constructor(id: number, env: Env, light?: THREE.IUniform) {
     this.id = id; this.o = id * RAID;
     this.men = new RaiderCrew(id);
-    this.ship = new ShipMesh(env, RAIDER, true, light);
+    this.ship = new ShipMesh(env, RAIDER, true, light, this.fired);
     this.ship.group.matrixAutoUpdate = false;
     // Her captain at the wheel and a gunner on each side.
     const helm = RAIDER.stations[0], posts: [number, number, number, number][] = [[helm.x, RAIDER.quarterdeck, helm.z, 0], ...[2, 3].map((i): [number, number, number, number] => { const s = RAIDER.stations.find((o) => o.id === STATION.CANNON + i)!; return [s.x, RAIDER.deck, s.z, RAIDER.cannons[i].side * Math.PI / 2]; })];
     this.crew = posts.map(([x, y, z, yaw], i) => {
-      const c = new CrewMesh(i ? 5 : 4, env, light);
+      const c = new CrewMesh(i ? 5 : 4, env, light, this.fired);
       c.group.position.set(x, y, z); c.group.rotation.y = yaw;
       this.ship.group.add(c.group);
       return c;
     });
+  }
+
+  private crossing = new THREE.Matrix4(); private spot = new THREE.Vector3(); private way = new THREE.Quaternion(); private face = new THREE.Quaternion();
+  /** Her men on our deck are placed in our ship's space, though they hang from hers. */
+  private crossed(ours: Pose): void {
+    let any = false;
+    for (let i = 0; i < this.crew.length; i++) {
+      const g = this.crew[i].group;
+      if (!this.men.over[i]) { g.rotation.x = g.rotation.z = 0; continue; }
+      if (!any) {
+        any = true;
+        this.way.setFromEuler(e.set(ours.pitch, ours.heading, ours.roll));
+        this.crossing.copy(this.ship.group.matrix).invert().multiply(OURS.compose(at.set(ours.x, ours.y, ours.z), this.way, one));
+        this.way.setFromRotationMatrix(this.crossing);
+      }
+      g.position.copy(this.spot.copy(g.position).applyMatrix4(this.crossing));
+      this.face.setFromEuler(e.set(0, g.rotation.y, 0));
+      g.quaternion.copy(this.way).multiply(this.face);
+    }
   }
 
   is(T: ArrayLike<number>): number { return T[S.foe + this.o]; }
@@ -60,6 +86,7 @@ export class FoeView {
     this.lastHeading = T[S.fheading + o];
     this.turn += (swing - this.turn) * (1 - Math.exp(-dt * 5));
     shipPose(RAIDER, { x: T[S.fx + o], z: T[S.fz + o], heading: T[S.fheading + o], speed: T[S.fspeed + o], flood: T[S.fflood + o] }, this.turn, sea, this.pose);
+    this.list = heelOver(this.pose, this.list, this.heel, dt);
     this.tilt.setFromEuler(e.set(this.pose.pitch, this.pose.heading, this.pose.roll));
     this.ship.group.matrix.compose(at.set(this.pose.x, this.pose.y, this.pose.z), this.tilt, one);
     this.ship.group.matrixWorldNeedsUpdate = true;
@@ -68,12 +95,13 @@ export class FoeView {
   update(T: Float64Array, t: number, voyage: number, ours: Pose, wake: Wake, fight: Fight, dt: number): void {
     const { o } = this;
     this.flashed += dt;
+    this.fired.value = 0.6 * clamp((6 - this.flashed) / 2, 0, 1);
     for (let i = 0; i < this.since.length; i++) this.since[i] += dt;
     // The next raider comes under another flag. It changes only while she is not about.
     if (!this.is(T)) this.ship.fly(RAIDER_FLAGS[(voyage + this.id) % RAIDER_FLAGS.length]);
     const on = this.is(T) > 0 && T[S.fflood + o] < 1.97, d = RAIDER;
     this.ship.group.visible = on;
-    if (!on) { this.battered = 0; return; }
+    if (!on) return;
     const r = this.rig;
     r.wheel = T[S.fwheel + o]; r.sail = T[S.fsail + o]; r.trim = T[S.ftrim + o]; r.heading = T[S.fheading + o]; r.wind = windDirection(t);
     r.fill += (0.25 + sailEfficiency(r.heading, r.trim, t) * 0.75 - r.fill) * (1 - Math.exp(-dt * 2.5));
@@ -84,12 +112,12 @@ export class FoeView {
       g.traverse += (aim - g.traverse) * (1 - Math.exp(-dt * 2)); g.lift += ((Math.abs(off) < 1 ? 0.12 : GUN.rest) - g.lift) * (1 - Math.exp(-dt * 2)); g.kick = kick(this.since[i], GUN.reload);
     });
     this.ship.update(r, T[S.storm]);
-    // Hers is told by the water in her. She pumps it out, but her scars stay.
-    this.battered = Math.max(this.battered, Math.min(1, T[S.fflood + o]));
-    this.ship.hurt(1 - this.battered);
+    this.ship.hurt(this.hull);
     wake.ship(this.pose.x, this.pose.z, this.pose.heading, T[S.fspeed + o], dt, d, this.id + 1);
     this.men.update(this.crew, this.view, r.wheel, to, t, T, dt);
+    this.crossed(ours);
     this.ship.strike(this.is(T) === 3, dt);
+    fight.toil(this, t, dt);
     fight.suffer(this.pose, T[S.fflood + o], dt);
   }
 }

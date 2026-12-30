@@ -1,4 +1,4 @@
-import { BREATH, isUnder, WRECKS, BAIL, throwsLeft, canPlank, leakage, leftBehind, LOST, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, MEN, TRADER_AT, atTrader, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, worth, reachOf, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
+import { FOR_SALE, maySail, BREATH, isUnder, WRECKS, BAIL, throwsLeft, canPlank, leakage, shutSide, leftBehind, LOST, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, MEN, TRADER_AT, atTrader, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, worth, reachOf, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import { goods } from './goods.ts';
 import { glimpse, islandLabel, astray, nearestAfloat, nextGoal, type Goal } from './goal.ts';
@@ -135,6 +135,8 @@ export class Hud {
   }
   /** How long F has been held to give up and wake aboard. */
   private giving = 0;
+  /** What it was that felled us and what to do about it, if somebody has said. Read while we lie there. */
+  felled = '';
   private bailing = false;
   private gunned = 0; private low = false;
   /** Words lie lower while someone works a station, clear of what they are looking at. */
@@ -246,7 +248,7 @@ export class Hud {
       case 'ashore': this.say('F', load ? `Carry ${thing} ashore` : 'Step ashore'); return true;
       case 'stow': this.say('F', `Stow the planks below      ${v.planks} of ${PLANKS.most} in the store`); return true;
       case 'drop': if (leftBehind(net.self.frame, Math.hypot(ours.x - at.x, ours.z - at.z), now[S.flood])) { this.say('F', `Let go of ${thing}${sinks && net.self.frame === FRAME.WATER ? '. It will sink' : ''}. Keep holding to wake aboard the ${now[S.flood] >= 1 ? 'next ship' : 'ship'}`); return true; } this.say('F', net.self.frame === FRAME.WATER ? `Let go of ${thing}${sinks ? '. It will sink' : ''}` : `Put ${thing} down`); return true;
-      case 'trade': if (this.trading) this.say(v.brig ? '1 2 3' : '1 2 3 4', 'Buy', 'E', 'Close'); else this.say('F', 'See what he sells'); return true;
+      case 'trade': if (this.trading) this.say(maySail(v.fleet, FOR_SALE) ? '1 2 3' : '1 2 3 4', 'Buy', 'E', 'Close'); else this.say('F', 'See what he sells'); return true;
       case 'sell': this.say('F', `Sell for ${worth(load, v.voyage)} gold`, 'E', list); return true;
       case 'sellall': {
         const b = haulage(v.loot, ours, v.voyage, this.bill);
@@ -314,9 +316,10 @@ export class Hud {
     }
     for (let i = 0; i < this.mates.length; i++) if (i >= crew) this.mates[i].show(false);
     this.bailing = isBucket(p.load);
-    this.warn(open, wet, leakage(net.holes, net.voyage.hull));
+    this.warn(open, wet, leakage(net.holes, net.voyage.hull, shutSide(net.voyage.works)));
     this.mate(net, now, p.station);
-    if (p.station === STATION.DOWN) { this.quiet(); return this.say('', wet >= 1 ? 'Knocked out. You will wake on the next ship.' : 'Knocked out. You will be back on your feet in a moment.'); }
+    if (p.station === STATION.DOWN) { this.quiet(); return this.say('', wet >= 1 ? 'Knocked out. You will wake on the next ship.' : `${this.felled || 'Knocked out.'}${this.felled ? '\n' : ' '}You will be back on your feet in a moment.`); }
+    this.felled = '';
     if (p.frame !== FRAME.SHIP) this.manning(false);
     if (wet >= 1 && p.frame === FRAME.SHIP) { this.quiet(); this.manning(false); return wet < 1.8 ? this.say('Space', 'Swim for it, or stay with her to the end') : this.say('', ''); }
     if (p.frame === FRAME.WATER) {

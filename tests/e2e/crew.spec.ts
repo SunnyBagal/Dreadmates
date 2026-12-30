@@ -111,7 +111,7 @@ const unsettle = (p: Page, stall = 0) => p.evaluate((stall) => {
   };
 }, stall);
 
-for (const [ship, name, stall] of [[1, 'cutter', 0], [2, 'brig', 0], [1, 'cutter on a line and a page that stall', 250]] as const) test(`swim at the side of a moving ${name} and be back on deck, chest in arms, with 150 ms of delay and no snap`, async ({ browser }) => {
+for (const [ship, name, stall] of [[1, 'cutter', 0], [2, 'brig', 0], [3, 'galleon', 0], [1, 'cutter on a line and a page that stall', 250]] as const) test(`swim at the side of a moving ${name} and be back on deck, chest in arms, with 150 ms of delay and no snap`, async ({ browser }) => {
   const faults: string[] = [];
   const p = await open(browser, `seed=5&port=2569&ship=${ship}`, faults);
   await outToSea(p);
@@ -182,12 +182,24 @@ test('climb to the lookout, go below, and use the Esc panel', async ({ browser }
   await p.keyboard.up('w');
   expect(await p.locator('#under').evaluate((e) => (e as HTMLElement).style.opacity)).not.toBe('1');
 
-  // Esc opens the 12 by 10 panel on its settings, and Esc closes it again.
+  // Esc opens the panel on its settings, and Esc closes it again.
   await p.keyboard.press('Escape');
-  const panel = p.locator('.panel');
+  const panel = p.locator('#pause .sheet');
   await expect(panel).toBeVisible();
-  const size = (await panel.boundingBox())!;
-  expect(size.width / size.height).toBeCloseTo(1.2, 1);
+  // Room for sponsors is there at every size it fits, clear of the panel, empty, and takes no clicks.
+  for (const [width, height, slots] of [[960, 540, 1], [1280, 680, 2], [1440, 700, 3], [1440, 900, 3], [1920, 1080, 3], [700, 500, 0]]) {
+    await p.setViewportSize({ width, height });
+    const at = await p.evaluate(() => [...document.querySelectorAll('.sponsor')].filter((e) => e.getClientRects().length).map((e) => ({ ...e.getBoundingClientRect().toJSON(), text: e.innerHTML, taps: getComputedStyle(e).pointerEvents })));
+    expect(at, `${width} by ${height}`).toHaveLength(slots);
+    const m = (await panel.boundingBox())!;
+    expect(m.height).toBeGreaterThan(380); expect(m.y).toBeGreaterThanOrEqual(0); expect(m.y + m.height).toBeLessThanOrEqual(height);
+    for (const s of at) {
+      expect(s.text).toBe(''); expect(s.taps).toBe('none');
+      expect(s.left >= 0 && s.top >= 0 && s.right <= width && s.bottom <= height).toBe(true);
+      expect(s.right <= m.x || s.left >= m.x + m.width || s.bottom <= m.y).toBe(true);
+    }
+  }
+  await p.setViewportSize({ width: 960, height: 540 });
   await p.getByText('Steady', { exact: true }).click();
   await p.getByLabel('Field of view').fill('90');
   await p.getByLabel('Invert up and down').check();

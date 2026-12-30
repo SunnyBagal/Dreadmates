@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACT, HOME, LAIR, TUNE, TUNES, lastsOf, partOf, whenHour } from '@dreadmates/shared';
+import { ACT, GUARD, HOME, LAIR, TUNE, TUNES, lastsOf, partOf, whenHour } from '@dreadmates/shared';
 import { Conductor, type Stage } from '../../server/src/conductor.ts';
 import { TestRoom } from './room.ts';
 
@@ -73,6 +73,14 @@ describe('the conductor', () => {
     expect(v.s.tune).toBe(TUNE.LAIR);
     v.s.guards = [{ act: ACT.HUNTING }]; v.run(4); expect(v.s.tune).toBe(TUNE.BATTLE);
     v.s.guards = [{ act: ACT.ASLEEP }]; v.run(30); expect(v.s.tune).toBe(TUNE.LAIR);
+  });
+  it('lets one more of the band in with each part of the fight with the Bellwarden', () => {
+    const v = sail(new Voyage().run(10)); v.s.ship.x = LAIR.x + LAIR.r + 60; v.s.ship.z = LAIR.z; v.run(15);
+    const fierce = [0, 1, 2].map((part) => { v.s.guards = [{ act: ACT.HUNTING, kind: GUARD.BELLWARDEN, part }]; v.run(10); return v.s.danger / 200; });
+    // Where each layer is all the way in, as the player has it.
+    expect(fierce[0]).toBeGreaterThan(0.38); expect(fierce[0]).toBeLessThan(0.5);
+    expect(fierce[1]).toBeGreaterThan(0.62); expect(fierce[1]).toBeLessThan(0.72);
+    expect(fierce[2]).toBeGreaterThan(0.84);
   });
   it('plays by night what suits the night, and is silent now and then all day long', () => {
     const v = sail(new Voyage()); v.run(720);

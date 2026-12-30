@@ -1,5 +1,9 @@
 import { FOES, foeFrame, type Pose, type ShipState } from '@dreadmates/shared';
+import { Captain } from './captain.ts';
+import { Hurts } from './hurts.ts';
+import { Plights } from './plights.ts';
 import type { Raiders } from './raiders.ts';
+import { Ruses } from './ruses.ts';
 import { FoeSchema, ManSchema, ShipSchema, type VoyageState } from './schema.ts';
 
 export type Sim = ShipState & { turn: number };
@@ -13,14 +17,24 @@ export class Foe implements Sim {
   /** Which of them she is, and the space her deck is. */
   readonly id: number; readonly frame: number;
   readonly pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
+  readonly captain: Captain;
   /** Her men. The room gives her them; in a fight between bare ships there are none. */
   crew: Raiders | undefined;
-  holes = 0;
+  /** Her side, and what is wrong with it. */
+  readonly hurts = new Hurts();
+  /** How far something from below holds her over, in radians, and how far it wants to. */
+  list = 0; heel = 0;
+  /** What the heroes are doing to her. */
+  readonly plights = new Plights(1);
+  /** How good her gunners and how stout her side: 1 is a fair match for one good hand and a mate. The battle says when she turns up. */
+  hard = 1;
   guns = [0, 0, 0, 0];
   /** Which side of us she lies, how many shots she has fired, seconds since she struck, and seconds since she gave us up. */
-  side = 1; volleys = 0; held = 0; away = 0;
+  side = 1; /** Seconds left in which the rest of a broadside may follow its first gun, and until the next of them. */ salvo = 0; gap = 0; volleys = 0; held = 0; away = 0;
+  /** What her crew are being fooled by. */
+  readonly ruses: Ruses;
   private st: VoyageState;
-  constructor(st: VoyageState, id: number) { this.st = st; this.id = id; this.frame = foeFrame(id); }
+  constructor(st: VoyageState, id: number, ruses = new Ruses(st)) { this.st = st; this.ruses = ruses; this.id = id; this.frame = foeFrame(id); this.captain = new Captain(st); }
 
   get is(): number { return this.st.foes[this.id].is; }
   set is(v: number) { this.st.foes[this.id].is = v; }
@@ -31,10 +45,12 @@ export class Foe implements Sim {
   get boardable(): boolean { return this.flood < 1 && (this.is === FOE.SAILING || this.is === FOE.TAKEN); }
   /** Some of ours are fighting on her deck. Her captain has let go of the wheel, and nobody minds her guns. */
   boarded = false;
+  /** Seconds for which none of her guns will fire, whatever is to blame. And is nobody at all minding her: a deck full of monkeys, say? */
+  gag = 0; adrift = false;
   /** A new ship, out of the yard. */
   fit(at: Partial<Sim>): void {
     Object.assign(this, freshShip(), at);
-    this.holes = this.volleys = this.held = this.away = 0; this.boarded = false;
+    this.hurts.renew(); this.captain.reset(); this.volleys = this.held = this.away = 0; this.gag = 0; this.boarded = this.adrift = false; this.list = this.heel = 0; this.plights.clear();
     this.guns = [3, 5, 4, 6];
   }
 }
@@ -43,7 +59,7 @@ export class Foe implements Sim {
 export function berthFoes(st: VoyageState): void {
   while (st.foes.length < FOES) {
     const f = new FoeSchema();
-    f.is = f.men = 0; f.ship = new ShipSchema();
+    f.is = f.men = 0; f.hull = 1; f.ship = new ShipSchema();
     copyShip(f.ship, freshShip());
     st.foes.push(f);
   }
@@ -51,10 +67,10 @@ export function berthFoes(st: VoyageState): void {
 /** What everyone is told of a ship, from the one the server sails. */
 export function copyShip(a: ShipSchema, b: Sim): void {
   a.x = b.x; a.z = b.z; a.heading = b.heading; a.speed = b.speed; a.flood = b.flood;
-  a.wheel = b.wheel; a.sail = b.sail; a.trim = b.trim; a.anchor = b.anchor; a.pace = b.pace;
+  a.wheel = b.wheel; a.sail = b.sail; a.trim = b.trim; a.anchor = b.anchor; a.pace = b.pace; a.plight ??= 0;
 }
 /** Places in the state for her men. */
 export function manFoe(f: FoeSchema, posts: number): void {
   f.fencers.clear();
-  for (let i = 0; i < posts; i++) { const m = new ManSchema(); Object.assign(m, { loose: false, x: 0, y: 0, z: 0, yaw: 0, armed: false, blows: 0, cut: 0, guard: false }); f.fencers.push(m); }
+  for (let i = 0; i < posts; i++) { const m = new ManSchema(); Object.assign(m, { loose: false, x: 0, y: 0, z: 0, yaw: 0, armed: false, blows: 0, cut: 0, guard: false, work: 0, over: false, plight: 0 }); f.fencers.push(m); }
 }

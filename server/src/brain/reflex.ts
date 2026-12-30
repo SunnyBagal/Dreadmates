@@ -1,5 +1,6 @@
-import { ACT, BLOWS, BTN, EYE, FRAME, ITEM, KEG, LOOT, SHARK, SHARKS, STATION, SWEEP, onDeck, wrapAngle } from '@dreadmates/shared';
+import { BTN, EYE, FRAME, ITEM, KEG, LOOT, SHARK, SHARKS, STATION, STICKY, WORK, blowOf, onDeck, wrapAngle } from '@dreadmates/shared';
 import type { Brains } from './brains.ts';
+import { dodge, reachOf, type Threat } from './dodge.ts';
 import { flat, vec, type Mind } from './mind.ts';
 
 /** How quick a mate is, how often he sees a blow coming, and how often when it is behind him. He is good, not perfect. */
@@ -12,51 +13,67 @@ export function reflex(b: Brains, m: Mind, dt: number): boolean {
 }
 
 function keg(b: Brains, m: Mind): boolean {
-  const { p, body } = m, { st, def } = b.world;
+  const { p, body } = m, { st } = b.world;
   for (const a of st.loot) {
     if (a.kind !== LOOT.POWDER || a.deep || !(a.work > 0)) continue;
     // In his own arms: get rid of it, and then run.
     if (a.by === p.slot + 1) { body.press(BTN.USE); b.say(m, 'keg', 6); return true; }
     const who = a.by ? b.person(a.by - 1) : undefined, at = b.at(who ?? a, o), x = at.x, z = at.z, mine = b.at(p, me);
     if (Math.hypot(mine.x - x, mine.z - z) > KEG.reach + 1.5) continue;
-    b.say(m, 'keg', 6);
-    if (p.frame === FRAME.SHIP) {
-      // To the other end of the deck he is on.
-      b.toShip(x, 0, z, o);
-      const aft = p.z < o.z, to = p.y < def.deck - 0.5 ? (aft ? def.cabin.z + 1 : def.hold.open.z1 - 0.3) : aft ? def.stern + 2.5 : def.bow - 3;
-      body.walk(def, b.ways, p.x * 0.6, p.y, to, 0.4, 1);
-    } else body.drift(p.x - x || 0.1, p.z - z, 1);
-    return true;
+    return flee(b, m, x, z);
+  }
+  // Ember's, which stick to things. Whoever they stick to, it is no friend for six seconds.
+  for (const w of st.works) {
+    if (w.kind !== WORK.KEG) continue;
+    const at = b.at(w, o), x = at.x, z = at.z, mine = b.at(p, me);
+    if (Math.hypot(mine.x - x, mine.z - z) < STICKY.reach + 1) return flee(b, m, x, z);
   }
   return false;
 }
+/** Away from this spot in the world, by the way that leads furthest. */
+function flee(b: Brains, m: Mind, x: number, z: number): true {
+  const { p, body } = m, { def } = b.world;
+  b.say(m, 'keg', 6);
+  if (p.frame === FRAME.SHIP) {
+    // To the other end of the deck he is on.
+    b.toShip(x, 0, z, o);
+    const aft = p.z < o.z, to = p.y < def.deck - 0.5 ? (aft ? def.cabin.z + 1 : def.hold.open.z1 - 0.3) : aft ? def.stern + 2.5 : def.bow - 3;
+    body.walk(def, b.ways, p.x * 0.6, p.y, to, 0.4, 1);
+  } else body.drift(p.x - x || 0.1, p.z - z, 1);
+  return true;
+}
 
+/** Seconds a way out of a blow is good for before he looks again. */
+const GLANCE = 0.07;
+const threats: Threat[] = [];
 function blow(b: Brains, m: Mind): boolean {
   const { p, body } = m, { st } = b.world;
   if (p.frame !== FRAME.LAND) return false;
-  let gx = 0, gz = 0, any = false;
+  threats.length = 0;
   for (let i = 0; i < st.guards.length; i++) {
-    const g = st.guards[i], w = BLOWS[g.act];
+    const g = st.guards[i], w = blowOf(g.act, g.part);
     if (!w) continue;
-    const hx = p.x - g.x, hz = p.z - g.z, off = Math.hypot(hx, hz) || 0.01, since = b.now - b.began[i];
-    if (off > w.to + 3 || since > w.wind + w.strike) continue;
+    const hx = p.x - g.x, hz = p.z - g.z, age = b.now - b.began[i];
+    if (Math.hypot(hx, hz) > reachOf(w, g.act) || age > w.wind + g.hold / 100 + w.strike) continue;
     let e = m.wits[i];
     if (!e || e.id !== b.began[i]) {
       const facing = Math.abs(wrapAngle(Math.atan2(-hx, -hz) - p.yaw)) < 0.9;
       m.wits[i] = e = { id: b.began[i], at: b.began[i] + WITS.react * (0.8 + b.random() * 0.7), sees: b.random() < (facing ? WITS.sees : WITS.blind) };
     }
-    if (!e.sees || b.now < e.at) continue;
-    const sin = Math.sin(g.yaw), cos = Math.cos(g.yaw), out = hx * sin + hz * cos, across = hx * cos - hz * sin;
-    const danger = g.act === ACT.SNAP ? off < SWEEP.snap + 0.6 : g.act === ACT.SMASH ? Math.hypot(out - SWEEP.smashOut, across) < SWEEP.smashWide + 0.6 : out > -1 && Math.abs(across) < 2.1;
-    if (!danger) continue;
-    any = true;
-    if (g.act === ACT.SNAP) { gx += hx / off; gz += hz / off; continue; }
-    const way = across < 0 ? -1 : 1, back = g.act === ACT.SMASH ? 0.6 : 0;
-    gx += cos * way + hx / off * back; gz += -sin * way + hz / off * back;
+    // The long ones nobody misses for long.
+    if ((e.sees || age > 1) && b.now >= e.at) threats.push({ g, age });
   }
-  if (!any) return false;
+  if (!threats.length) { m.way.until = 0; return false; }
+  // In the air there is no changing his mind.
+  if (b.now >= m.way.until && (p.grounded || !m.way.jump)) {
+    const out = dodge(threats, p);
+    m.way.until = b.now + GLANCE; m.way.any = !!out;
+    if (out) { m.way.x = out.x; m.way.z = out.z; m.way.jump = out.jump; }
+  }
+  if (!m.way.any) return false;
   body.face(body.input.yaw, 0);
-  body.drift(gx, gz, 1);
+  if (m.way.x || m.way.z) body.drift(m.way.x, m.way.z, 1);
+  if (m.way.jump) body.hold(BTN.JUMP);
   return true;
 }
 

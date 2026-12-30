@@ -11,12 +11,12 @@ const click = (p: Page) => p.evaluate(async () => {
   while (w.since[slot] > 1 && performance.now() - t0 < 1500) await new Promise(requestAnimationFrame);
   return performance.now() - t0;
 });
-/** Keep the crosshair on one of the raider's crew, as drawn on this screen. */
+/** Keep the crosshair on the chest of one of the raider's crew, as drawn on this screen: below the head, which counts double, and above her rail. */
 const track = (p: Page, i: number) => p.evaluate((n) => {
   const d = window.__dm;
   d.sway(0); clearInterval(window.tracking);
   window.tracking = setInterval(() => {
-    const g = d.fight().crew[n].group.matrixWorld.elements, f = d.memory[d.net().slot].feet, dx = g[12] - f.x, dy = g[13] + 1.25 - f.y - 1.54, dz = g[14] - f.z;
+    const g = d.fight().foes[0].crew[n].group.matrixWorld.elements, f = d.memory[d.net().slot].feet, dx = g[12] - f.x, dy = g[13] + 1.1 - f.y - 1.54, dz = g[14] - f.z;
     d.controls.yaw = Math.atan2(dx, dz) - d.pose.heading; d.controls.pitch = Math.atan2(dy, Math.hypot(dx, dz));
   }, 4);
 }, i);
@@ -37,16 +37,20 @@ test('shoot the raider\'s crew from a moving deck with 150 ms of delay: your han
   await a.waitForTimeout(700);
   await a.evaluate(() => { window.__dm.net().correction = 0; });
   expect(await click(a)).toBeLessThan(100);
-  // The captain falls, on both screens, and the mate sees who fired.
-  await expect.poll(() => men(a)).toBe(6);
-  await expect.poll(() => men(b)).toBe(6);
-  expect((await self(a)).rifle).toBe(0);
+  // One ball to the body goes home and leaves the captain on his feet.
+  await expect.poll(async () => (await self(a)).rifle).toBe(0);
+  await a.waitForTimeout(400);
+  expect(await men(a)).toBe(7);
   await expect(a.locator('#shots .in')).toHaveCount(0);
   // One ball only. R loads another, slowly.
   await a.keyboard.press('r');
   await expect.poll(async () => (await self(a)).charge).toBeGreaterThan(0);
   expect((await self(a)).rifle).toBe(0);
   await expect.poll(async () => (await self(a)).rifle, { timeout: 5000 }).toBe(1);
+  // The second fells him, on both screens.
+  expect(await click(a)).toBeLessThan(100);
+  await expect.poll(() => men(a)).toBe(6);
+  await expect.poll(() => men(b)).toBe(6);
 
   // Two pistol balls hurt one of the others and no more. The wheel changes weapon too.
   await a.evaluate(() => { const n = window.__dm.net(), on = n.onBattle; window.flesh = 0; n.onBattle = (k: string, m: any) => { on(k, m); if (k === 'shot' && m.slot === n.slot && m.k === 'flesh') window.flesh++; }; });
@@ -114,7 +118,7 @@ test('board her on a slow line: her deck holds you, the raised blade and the cut
   await send(a, { aboard: [0.3, -1.2] });
   await expect.poll(() => frame(a)).toBe(3000);
   // The mate sees where they stand: on her, not in the sea beside her.
-  await expect.poll(() => b.evaluate(() => { const d = window.__dm, c = d.crew[0].group.matrixWorld.elements, f = d.fight().crew[0].group.matrixWorld.elements; return Math.hypot(c[12] - f[12], c[14] - f[14]); })).toBeLessThan(10);
+  await expect.poll(() => b.evaluate(() => { const d = window.__dm, c = d.crew[0].group.matrixWorld.elements, f = d.fight().foes[0].crew[0].group.matrixWorld.elements; return Math.hypot(c[12] - f[12], c[14] - f[14]); })).toBeLessThan(10);
   await a.keyboard.press('2');
   await a.waitForTimeout(900);
   expect(await click(a)).toBeLessThan(100);
@@ -135,7 +139,7 @@ test('hold the right button with empty hands: the spyglass comes up, and what it
   await send(a, { anchor: 1, holdFire: true, place: [1.4, 1.5, -0.4], foe: { far: 90, bearing: 1.5, heading: 0 } });
   await a.waitForFunction(() => window.__dm.net().timeline.now[12] === 1);
   // Follow her with the glass.
-  await a.evaluate(() => setInterval(() => { const d = window.__dm, f = d.fight().pose, m = d.memory[d.net().slot].feet; d.controls.yaw = Math.atan2(f.x - m.x, f.z - m.z) - d.pose.heading; d.controls.pitch = 0; }, 8));
+  await a.evaluate(() => setInterval(() => { const d = window.__dm, f = d.fight().foes[0].pose, m = d.memory[d.net().slot].feet; d.controls.yaw = Math.atan2(f.x - m.x, f.z - m.z) - d.pose.heading; d.controls.pitch = 0; }, 8));
   const fov = await a.evaluate(() => window.__dm.camera.fov);
   await a.evaluate(() => window.dispatchEvent(new MouseEvent('mousedown', { button: 2 })));
   await expect(a.locator('#glass')).toBeVisible();

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {
+import { FOR_SALE,
   DRAWN, GLASS, walledAt,
   foeOf, onDeck, onFoe, onShip, seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, STATION, Sea, clamp, lerp, deckHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
   TRADER, TRADER_AT, WARE, BUCKETS, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
@@ -7,6 +7,7 @@ import {
 import { GunView } from './aim.ts';
 import { RAIDER_SIZE } from './goal.ts';
 import { Abilities } from './able.ts';
+import { heroKeys, pairKeys } from './manual.ts';
 import { Audio, type Group } from './audio.ts';
 import { Chooser, lastChoice } from './choose.ts';
 import { Controls } from './controls.ts';
@@ -16,8 +17,11 @@ import { FlagMaker, savedFlag } from './flagmaker.ts';
 import { Underworld } from './scene/deep.ts';
 import { CLIMB_GLIDE, close as closeGap } from './glide.ts';
 import { GuardsView } from './guards.ts';
+import { lookOn, outOf } from './fallen.ts';
+import { MasterBar, felledBy } from './master.ts';
 import { Hud } from './hud.ts';
 import { joinFor } from './join.ts';
+import { Mark } from './mark.ts';
 import { Orders } from './orders.ts';
 import { Net } from './net.ts';
 import { Diver } from './diver.ts';
@@ -88,8 +92,9 @@ const trader = new CrewMesh(7, env, env.u.uLamplight);
 trader.group.position.set(TRADER_AT.x, landFloor(TRADER_AT.x, TRADER_AT.z, 9, 9), TRADER_AT.z);
 trader.group.rotation.y = TRADER_AT.yaw;
 scene.add(trader.group);
-const guards = new GuardsView(env);
+const guards = new GuardsView(env), masterBar = new MasterBar();
 scene.add(guards.group);
+guards.onStruck = (heavy) => { fight.shake = Math.max(fight.shake, heavy ? 1 : 0.65); audio.smack(0); if (heavy) audio.stomp(0, 0.7); masterBar.sting(); };
 /** Everybody's name, Bo's too. */
 const names = new Names(BODIES);
 scene.add(names.mesh);
@@ -99,7 +104,7 @@ const sharks = new SharksView(env), diver = new Diver(), feetOf = (i: number): T
 scene.add(sharks.group);
 sharks.onFin = (x, z) => { wake.puck(x, z, 0, 0, 0.35, 0.55, 1.1); };
 const audio = new Audio(), controls = new Controls();
-const abilities = new Abilities(audio, spray, depths);
+const abilities = new Abilities(audio, spray, depths, env);
 scene.add(abilities.group);
 const gunView = new GunView(), foundering = new Foundering();
 /** Built once we know which ship this crew sails. */
@@ -111,10 +116,10 @@ function launch(d: ShipDef, slot: number): void {
   foeLamps = lanternsOf(RAIDER);
   fitOut(fight.hold);
   scene.add(...fight.foes.map((f) => f.ship.group), fight.fx.group, fight.sight.view.mesh);
-  fight.onAble = (type, m) => abilities.told(type, m, net!);
+  fight.onAble = (type, m) => abilities.told(type, m);
   weapons = new Weapons(camera, slot, d, pose, crew, fight, spray, wake, audio);
   scene.add(weapons.view.streaks, weapons.view.trails.mesh);
-  weapons.steel.guards = guards; weapons.steel.sharks = sharks; audio.forge();
+  weapons.steel.guards = guards; abilities.guards = guards; weapons.steel.sharks = sharks; audio.forge();
   glass = new Spyglass(memory, sharks.meshes, audio);
 }
 
@@ -122,6 +127,7 @@ function launch(d: ShipDef, slot: number): void {
 function fitOut(hold: HoldDamage): void {
   ocean = new Ocean(env, wake, def);
   ship = new ShipMesh(env, def);
+  abilities.fit(ship);
   ship.group.matrixAutoUpdate = false;
   ourLamps = lanternsOf(def);
   fight.hold = hold;
@@ -162,7 +168,7 @@ addEventListener('resize', resize);
 resize();
 
 controls.free = loose;
-const hud = new Hud(), orders = new Orders(controls, $('hud')), stall = new Stall($('hud'));
+const hud = new Hud(), orders = new Orders(controls, $('hud')), marked = new Mark($('hud')), stall = new Stall($('hud'));
 const stats = new Stats();
 const sea = new Sea();
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
@@ -187,6 +193,8 @@ const chooser = new Chooser(env, HAT);
 /** Not on deck yet: the picture is of the ship, or of the heroes. */
 const notYet = (): boolean => mode === 'title' || mode === 'choosing';
 let first = !testing || params.get('view') !== '3', peeping = false;
+/** Lying felled ashore: whether we looked out of our own eyes before, which way round the view stands, and that it has only just begun. */
+let lying = false, stoodFirst = true, lieWay = 0, lieCut = false; const lieAt = new THREE.Vector3(), lieLook = new THREE.Vector3();
 let turn = 0, lastHeading = 0, sway = 0.5, bowWas = 0, tall = 0, low = 0, under = false;
 let fixedCamera: { from: Vec3; to: Vec3; ship: boolean } | undefined;
 let last = performance.now();
@@ -240,7 +248,7 @@ function frame(now: number): void {
   fight.lie(T, sea, dt);
   drawCrew(t, dt);
   fight.update(net, controls, sea, pose, ship, qShip, camera, mode === 'playing', dt);
-  guards.update(t, camera.position, env.sight, fight, audio, dt);
+  guards.update(t, camera.position, memory[net.slot].feet, env.sight, fight, audio, dt); masterBar.update(guards, dt);
   drawVoyage(t, dt);
   stall.update(net, pose, mode === 'playing', dt);
   controls.trading = hud.trading = stall.open;
@@ -250,6 +258,9 @@ function frame(now: number): void {
   weapons.view.raise = glass.up;
   // The glass is held to our own eye, whichever view we play in.
   if (glass.up > 0 && !first) first = peeping = true; else if (glass.up === 0 && peeping) first = peeping = false;
+  // Felled on the black island, we are seen from outside, or there would be nothing to look at but the inside of a claw.
+  const laid = net.self.station === STATION.DOWN && net.self.frame === FRAME.LAND && guards.hulks.some((h) => Math.hypot(h.x - memory[net!.slot].feet.x, h.z - memory[net!.slot].feet.z) < 16);
+  if (laid) { if (!lying) { lying = true; stoodFirst = first; lieWay = controls.yaw + Math.PI; lieCut = true; } first = false; } else if (lying) { lying = false; first = stoodFirst; }
   placeCamera(dt);
   fight.mark(dt);
   weapons.busy = busyFor > 0;
@@ -259,6 +270,7 @@ function frame(now: number): void {
   controls.seen();
   weapons.show(hud, net.self);
   glass.update(net, fight, sea, camera, env.sight, controls.yaw + (deckPose(net.self.frame)?.heading ?? 0), hud, dt);
+  marked.update(net, fight, camera, env.sight, dt);
   orders.update(net, mode === 'playing', camera, feetOf, audio, dt);
   weapons.view.dress(lookOf(net.self.hero));
   hud.update(net, reachable, memory[net.slot].feet, controls.yaw + (deckPose(net.self.frame)?.heading ?? 0), fight, pose, camera.position, env.sight, dt);
@@ -297,8 +309,8 @@ function frame(now: number): void {
   env.u.uDip.value = Math.max(0.004, seaEnds < 1500 ? (camera.position.y + 2) / (seaEnds - 25) : 0);
   for (const f of fight.foes) foesAt[f.id] = f.seen ? f.ship.group.matrix : undefined;
   lamps.update(ourLamps, ship.group.matrix, !lost, foeLamps, foesAt, mine, away, camera.position, dt);
-  for (const f of fight.foes) { f.ship.lit = lamps.foeLit[f.id]; if (hidden(f.pose.x, f.pose.z, RAIDER_SIZE)) f.ship.group.visible = false; }
-  if (hidden(pose.x, pose.z, 15)) ship.group.visible = false;
+  for (const f of fight.foes) { f.ship.lit = lamps.foeLit[f.id]; if (f.flashed > 6 && hidden(f.pose.x, f.pose.z, RAIDER_SIZE)) f.ship.group.visible = false; }
+  if (hidden(pose.x, pose.z, def.bow + 3)) ship.group.visible = false;
   bucket.group.visible = ship.group.visible;
   for (let i = 0; i < BODIES; i++) {
     const f = memory[i].feet, within = i !== net.slot && encloses(f.x, f.y, f.z);
@@ -532,6 +544,16 @@ function placeCamera(dt: number): void {
     camera.lookAt(pose.x + Math.cos(g) * -r / 2.3, pose.y + def.mast.top * 0.36, pose.z + Math.sin(g) * r / 2.3);
     return;
   }
+  if (lying) {
+    lieWay = lookOn(m.feet, guards.hulks, lieWay, lieAt, lieCut);
+    look.set(m.feet.x, m.feet.y + 0.5, m.feet.z);
+    let near = 9; for (const h of guards.hulks) { const far = Math.hypot(h.x - m.feet.x, h.z - m.feet.z); if (far < near) { near = far; a.x = h.x; a.y = h.y + 1.4; a.z = h.z; } }
+    if (near < 9) look.lerp(behind.set(a.x, a.y, a.z), 0.4 * (1 - near / 9));
+    const k = lieCut ? 1 : 1 - Math.exp(-dt * 3); lieCut = false;
+    camera.position.lerp(lieAt, k); lieLook.lerp(look, k); outOf(camera.position, guards.hulks);
+    camera.up.set(0, 1, 0); camera.lookAt(lieLook); low = 1;
+    return;
+  }
   // Your feet always ride the ship. The setting decides how much of its tilt your view follows.
   qFrame.identity();
   // Riding our own ship down, it follows less and less: the deck tilts under you, and the horizon does not go with it.
@@ -621,7 +643,10 @@ function setMode(to: typeof mode): void {
 let pausedAt = -1e9;
 /** We gave the mouse back on purpose because Cmd was pressed. */
 let lent = false, lentAt = 0, moved = 0;
-/** The panel's right-hand side: settings or controls. */
+/** Where sponsors would stand is drawn only when asked for. */
+pause.classList.toggle('sponsors', params.get('ads') === '1');
+heroKeys($('hero-keys')); pairKeys($('pair-keys'));
+/** What the panel shows: settings or controls. */
 function page(name: string): void {
   for (const p of pause.querySelectorAll<HTMLElement>('[data-page]')) p.hidden = p.dataset.page !== name;
   for (const b of pause.querySelectorAll<HTMLElement>('[data-go]')) b.setAttribute('aria-current', String(b.dataset.go === name));
@@ -738,12 +763,13 @@ form.oninput = (e) => {
 form.onreset = (e) => { e.preventDefault(); for (const k of Object.keys(DEFAULTS)) { show(k, DEFAULTS[k]); save(k, DEFAULTS[k]); } };
 form.onsubmit = (e) => e.preventDefault();
 
-/** Tap T to have Bo sail the way you are looking. Hold it and he stops the ship. */
+/** Tap T at an enemy to mark her for the guns, or anywhere else to have Bo sail the way you are looking. Hold it and he stops the ship. */
 /** Seconds T has been held, by the frames drawn meanwhile, or -1. A page that stalls during a tap is not a long press. */
 let held = -1;
 function order(stop: boolean): void {
   if (held < 0 || !net || mode !== 'playing') return;
   held = -1;
+  if (!stop && marked.press(net, fight, camera, env.sight, glass.zoom, audio)) return;
   net.order(stop ? 'stop' : wrapAngle(controls.yaw + (deckPose(net.self.frame)?.heading ?? 0)));
 }
 addEventListener('keyup', (e) => { if (e.code === 'KeyT') order(false); });
@@ -774,8 +800,7 @@ async function start(): Promise<void> {
   const roomId = params.get('room');
   let note = '';
   const choice = lastChoice();
-  // She is only ours to start with if we have earned her.
-  if (!choice.brig || num('ship') !== undefined) delete choice.level;
+  if (num('ship') !== undefined) delete choice.level;
   const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour'), mates: num('mates'), hero: num('hero'), flag: savedFlag(), ...(testing && params.get('choose') !== '1' ? {} : choice) };
   const before = status.textContent;
   const { net: joined, fresh } = await joinFor(roomId, (id) => Net.join({ roomId: id, ...options }), (what) => { status.textContent = what; });
@@ -795,8 +820,8 @@ async function start(): Promise<void> {
   joined.timeline.update(performance.now() / 1000);
   launch(joined.ship, joined.slot);
   joined.onRefit = () => { stale = true; };
-  joined.onBattle = (type, m) => type === 'spied' ? glass.receive(m) : type === 'say' ? orders.hear(m) : (type === 'refused' ? stall.refused(m.ware, m.no) : (type === 'shot' || type === 'cut' || type === 'met' ? weapons : fight).receive(type, m));
-  fight.onBought = (m) => { stall.bought(m.ware); if (m.ware === WARE.BRIG) save('brig', '1'); };
+  joined.onBattle = (type, m) => type === 'spied' ? glass.receive(m) : type === 'felled' ? (m.slot === joined.slot ? void (hud.felled = felledBy(m.act, m.kind)) : undefined) : type === 'say' ? orders.hear(m) : (type === 'refused' ? stall.refused(m.ware, m.no) : (type === 'shot' || type === 'cut' || type === 'met' ? weapons : fight).receive(type, m));
+  fight.onBought = (m) => { stall.bought(m.ware); if (m.ware === WARE.SHIP) save('fleet', String((lastChoice().fleet ?? 0) | 1 << FOR_SALE)); };
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
   mark('ship');
   // The ship and the sea are what the title shows, so theirs are the first shaders asked for.
@@ -834,7 +859,7 @@ if (testing) {
     __dm: {
       ready: () => !!net && !board.disabled,
       net: () => net, draw: () => renderer.render(scene, camera), constellations, parts: () => ({ sky, stars: constellations.mesh, ocean: ocean.mesh, ship: ship.group, enemy: fight.foes[0].ship.group, enemy2: fight.foes[1].ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group, below: depths.group, guards: guards.group }), env, pace: () => ({ sharp: pace.sharp, shadows: pace.shadows }), def: () => def, stats, controls, renderer, fight: () => fight, weapons: () => weapons, hud, sea, pose, memory, handy: () => reachable,
-      invite: inviteLink, crew, guards, sharks, depths, names, flagMaker, ship: () => ship,
+      invite: inviteLink, crew, abilities, guards, sharks, depths, names, flagMaker, ship: () => ship,
       audio,
       loadMs: () => loadMs,
       board: () => setMode('playing'), pause: () => setMode('paused'), choose: () => setMode('choosing'),

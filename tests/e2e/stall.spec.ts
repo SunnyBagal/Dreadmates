@@ -24,7 +24,7 @@ test('two friends buy at the counter with keys alone, over a slow line, and only
   await expect(a.locator('#stall')).toBeHidden();
   await a.keyboard.press('f'); await b.keyboard.press('e');
   await expect(a.locator('#stall')).toBeVisible(); await expect(b.locator('#stall')).toBeVisible();
-  await expect(a.locator('#stall li').nth(WARE.BRIG)).toContainText('not enough gold');
+  await expect(a.locator('#stall li').nth(WARE.SHIP)).toContainText('not enough gold');
 
   // Both ask for the last one at once.
   await Promise.all([a.keyboard.press('1'), b.keyboard.press('1')]);
@@ -48,18 +48,18 @@ test('two friends buy at the counter with keys alone, over a slow line, and only
   expect(faults).toEqual([]);
 });
 
-test('the Brig is bought with one key, comes round to the pier, and is remembered for the next voyage', async ({ browser }) => {
+test('the Galleon is bought with one key, comes round to the pier, and is remembered for the next voyage', async ({ browser }) => {
   const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults), berth = berthOf(TRADER, CUTTER.beam);
-  await send(p, { at: [berth.x, berth.z, 0], anchor: 1, speed: 0, gold: WARES[WARE.BRIG].gold + 5 });
+  await send(p, { at: [berth.x, berth.z, 0], anchor: 1, speed: 0, gold: WARES[WARE.SHIP].gold + 5 });
   await toCounter(p, 0);
-  const now = () => p.evaluate(() => { const n = window.__dm.net(); return { gold: n.voyage.gold, brig: n.voyage.brig, level: n.voyage.level, ship: n.ship.level }; });
-  expect(await now()).toMatchObject({ brig: false, level: 1 });
+  const now = () => p.evaluate(() => { const n = window.__dm.net(); return { gold: n.voyage.gold, fleet: n.voyage.fleet >> 3 & 1, level: n.voyage.level, ship: n.ship.level }; });
+  expect(await now()).toMatchObject({ fleet: 0, level: 1 });
   await p.keyboard.press('f');
-  await expect(p.locator('#stall li').nth(WARE.BRIG)).toContainText('a bigger ship');
+  await expect(p.locator('#stall li').nth(WARE.SHIP)).toContainText('eight guns');
   await p.keyboard.press('4');
-  await expect.poll(now).toEqual({ gold: 5, brig: true, level: 2, ship: 2 });
-  await expect(p.locator('#news')).toContainText('The Brig is yours');
-  await expect(p.locator('#stall li').nth(WARE.BRIG)).toBeHidden();
-  expect(await p.evaluate(() => localStorage.getItem('dm-brig'))).toBe('1');
+  await expect.poll(now).toEqual({ gold: 5, fleet: 1, level: 3, ship: 3 });
+  await expect(p.locator('#news')).toContainText('The Galleon is yours');
+  await expect(p.locator('#stall li').nth(WARE.SHIP)).toBeHidden();
+  expect(await p.evaluate(() => localStorage.getItem('dm-fleet'))).toBe('8');
   expect(faults).toEqual([]);
 });
