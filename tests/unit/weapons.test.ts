@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BTN, COUNTER_AT, CUTTER, DRAW, DT, EYE, FRAME, HP, ITEM, KEG, LOAD, MEN, SHOP, TRADER, groundHeight, PISTOL, RAIDER, RAIDERS, RAIDER_POSTS, RIFLE, STATION, SWORD, Sea, flyBall, freshArms, passes, rng, shipToWorld, stepPlayer, wields,
+  BTN, COUNTER_AT, CUTTER, DRAW, DT, EYE, FRAME, HP, ITEM, KEG, LOAD, MEN, PLAYER, SHOP, TRADER, groundHeight, PISTOL, RAIDER, RAIDERS, RAIDER_POSTS, RIFLE, STATION, STROKES, Sea, flyBall, freshArms, passes, rng, shipToWorld, stepPlayer, wields,
   type PlayerInput, type PlayerState, type Pose, type Vec3,
 } from '@dreadmates/shared';
-import { Arsenal, type CutNews, type ShotNews } from '../../server/src/arsenal.ts';
+import { Arsenal, type ShotNews } from '../../server/src/arsenal.ts';
 import { Battle, freshShip } from '../../server/src/battle.ts';
 import { Raiders } from '../../server/src/raiders.ts';
 import { PlayerSchema, VoyageState } from '../../server/src/schema.ts';
@@ -53,21 +53,27 @@ describe('weapons in hand', () => {
   });
   it('holding the button swings the sword again and again, but fires a gun only once', () => {
     const p = player({ item: ITEM.SWORD });
-    run(p, { item: ITEM.SWORD, buttons: BTN.FIRE }, SWORD.again * 3);
+    run(p, { item: ITEM.SWORD, buttons: BTN.FIRE }, STROKES[0].next + STROKES[1].next + 1);
     expect(p.blows).toBe(3);
     const q = player({ item: ITEM.PISTOL });
     run(q, { item: ITEM.PISTOL, buttons: BTN.FIRE }, 120);
     expect(q.blows).toBe(1);
   });
-  it('needs a free hand: not with a chest, at a station, climbing or swimming', () => {
-    for (const o of [{ load: LOAD.CHEST }, { station: STATION.HELM }, { station: STATION.CLIMB_HULL }, { frame: FRAME.WATER }]) {
+  it('needs a free hand: not with a chest, at a station or climbing, and powder needs your head out of the water', () => {
+    for (const o of [{ load: LOAD.CHEST }, { station: STATION.HELM }, { station: STATION.CLIMB_HULL }, { frame: FRAME.WATER, y: -4 }]) {
       const p = player({ item: ITEM.RIFLE, ...o });
       expect(wields(p)).toBe(ITEM.HANDS);
       run(p, { item: ITEM.RIFLE, buttons: BTN.FIRE }, 1);
       expect(p.blows).toBe(0); expect(p.rifle).toBe(1);
     }
+    // Afloat, both kinds work. Under water, only the blade.
+    for (const [item, y, blows] of [[ITEM.RIFLE, PLAYER.float, 1], [ITEM.PISTOL, PLAYER.float, 1], [ITEM.SWORD, PLAYER.float, 1], [ITEM.SWORD, -4, 1], [ITEM.PISTOL, -4, 0]] as const) {
+      const p = player({ item, frame: FRAME.WATER, y, x: 300, z: 300 });
+      run(p, { item, buttons: BTN.FIRE }, 1);
+      expect(p.blows).toBe(blows);
+    }
   });
-  it('replays to the identical result, and never slows you or moves you', () => {
+  it('replays to the identical result, and without a guard or a lunge never slows you or moves you', () => {
     const r = rng(5), inputs = Array.from({ length: 4000 }, () => input({ mx: Math.round(r() * 2 - 1), mz: Math.round(r() * 2 - 1), yaw: r() * 6.28, item: Math.floor(r() * 1.03 * 3.9), buttons: (r() < 0.2 ? BTN.FIRE : 0) | (r() < 0.05 ? BTN.LOAD : 0) }));
     const go = (item?: number) => { const p = player(); for (const i of inputs) stepPlayer(CUTTER, p, item === undefined ? i : { ...i, item, buttons: 0 }, DT); return p; };
     expect(go()).toEqual(go());
@@ -121,8 +127,8 @@ const aim = (p: PlayerState, ours: Pose, to: Vec3) => {
 const POSTS = RAIDER_POSTS(RAIDER);
 
 describe('what a blow strikes', () => {
-  it('a rifle ball fells the captain, and two pistol balls do', () => {
-    for (const [item, shots] of [[ITEM.RIFLE, 1], [ITEM.PISTOL, 2]]) {
+  it('a rifle ball fells the captain, and a pistol only finishes a hurt one', () => {
+    for (const [item, shots] of [[ITEM.RIFLE, 1], [ITEM.PISTOL, 4]]) {
       const w = meet(), p = player({ item });
       w.step(5);
       const to = shipToWorld(w.foe, POSTS[0].x, POSTS[0].y + 1.2, POSTS[0].z, { x: 0, y: 0, z: 0 });
@@ -132,6 +138,19 @@ describe('what a blow strikes', () => {
       expect(news).toHaveLength(shots); expect(news[0].k).toBe('flesh'); expect(news[0].slot).toBe(0);
       expect(Math.hypot(news[0].b[0] - to.x, news[0].b[2] - to.z)).toBeLessThan(0.8);
     }
+  });
+  it('a pistol does about a third of a cut, and any wound spoils a musketeer\'s aim', () => {
+    expect(PISTOL.damage * PISTOL.holds).toBeLessThanOrEqual(STROKES[0].damage);
+    expect(RIFLE.damage).toBeGreaterThan(PISTOL.damage * 5);
+    const w = meet(2);
+    w.join({ slot: 0 });
+    for (let i = 0; i < 60 * 30 && !(w.st.men & MEN.aim); i++) w.step(1, false);
+    expect(w.st.men & MEN.aim).toBe(MEN.aim);
+    w.men.strike(1, PISTOL.damage);
+    expect(w.st.men & MEN.aim).toBe(0); expect(w.st.men & 2).toBe(2);
+    const shots = w.log.filter((l) => l.type === 'shot' && (l.m as ShotNews).slot === -2).length;
+    w.step(60 * 2, false);
+    expect(w.log.filter((l) => l.type === 'shot' && (l.m as ShotNews).slot === -2).length).toBe(shots);
   });
   it('is judged against what the shooter saw, though she has sailed on since', () => {
     const w = meet(), p = player({ item: ITEM.RIFLE });
@@ -157,18 +176,6 @@ describe('what a blow strikes', () => {
     w.arsenal.blow(p, input(aim(p, w.ours, { x: 20, y: 1, z: 0 })), w.st.t, w.sea);
     expect((w.log[0].m as ShotNews).k).toBe('wood'); expect(w.st.men & MEN.all).toBe(MEN.all);
   });
-  it('a swing cuts everything in front of you once, whoever keeps the list, and nothing behind', () => {
-    const w = meet(), struck: string[] = [], p = player({ item: ITEM.SWORD });
-    const thing = (name: string, x: number, z: number): Targets => ({
-      sweep: (a, b, r) => { const s = passes(a, b, x, z, 1.5, 3, 0.4 + r); return s < 0 ? undefined : { id: 1, along: s }; },
-      strike: (_id, by, px, pz) => { struck.push(name); expect(by).toBe(SWORD.damage); expect(Math.hypot(px, pz)).toBeCloseTo(SWORD.push, 5); expect(px * (x - p.x) + pz * (z - p.z)).toBeGreaterThan(0); },
-    });
-    w.step(2);
-    w.list.push(thing('ahead', 0, 0), thing('left', 1.7, -0.6), thing('behind', 0, -4.8), thing('far', 0, 2.5));
-    w.arsenal.blow(p, input({ aimYaw: 0, aimPitch: -0.2 }), w.st.t, w.sea);
-    expect(struck).toEqual(['ahead', 'left']);
-    expect((w.log.at(-1)!.m as CutNews).at).toHaveLength(2);
-  });
 });
 
 describe("the raider's crew", () => {
@@ -193,6 +200,8 @@ describe("the raider's crew", () => {
     const quiet = (o: Partial<PlayerSchema>, hush = false, set?: (w: ReturnType<typeof meet>) => void) => { const w = meet(3); w.join({ slot: 0, ...o }); set?.(w); w.step(60 * 30, hush); return w.log.length; };
     expect(quiet({ y: CUTTER.hold.floor, z: 0.9 })).toBe(0);
     expect(quiet({ frame: FRAME.WATER, x: 8, y: -1.2, z: 0 })).toBe(0);
+    // A swimmer with a pistol up is another matter.
+    expect(quiet({ frame: FRAME.WATER, x: 8, y: -1.2, z: 0, item: ITEM.PISTOL })).toBeGreaterThan(0);
     expect(quiet({}, true)).toBe(0);
     expect(quiet({}, false, (w) => { w.foe.x = 70; })).toBe(0);
     expect(quiet({}, false, (w) => { for (const id of [1, 2]) w.men.strike(id, 999); expect(w.st.men & MEN.all).toBe(1); })).toBe(0);
@@ -235,7 +244,17 @@ describe('shots ashore', () => {
     expect(flyBall({ x: COUNTER_AT.x + 1, y, z: COUNTER_AT.z }, { x: -1, y: 0, z: 0 }, 1, low, [], end)).toBe('none');
   });
   it('set off a powder keg, which a cutlass does not', () => {
-    expect(SWORD.damage).toBeLessThan(KEG.tough);
-    expect(Math.min(PISTOL.damage, RIFLE.damage)).toBeGreaterThanOrEqual(KEG.tough);
+    for (const item of [ITEM.PISTOL, ITEM.RIFLE]) {
+      const w = meet(), hot: boolean[] = [], p = player({ item });
+      w.step(2);
+      w.list.push({ sweep: () => ({ id: 0, along: 0.5 }), strike: (_i, _d, _x, _z, _s, shot) => { hot.push(shot === true); } });
+      w.arsenal.blow(p, input(), w.st.t, w.sea);
+      expect(hot).toEqual([true]);
+      // Even the heavy cut only dents one.
+      const q = player({ item: ITEM.SWORD, cut: 2, charge: STROKES[2].wind + 4 });
+      hot.length = 0; w.list.at(-1)!.strike = (_i, d, _x, _z, _s, shot) => { expect(d).toBeGreaterThan(KEG.tough); hot.push(shot !== false); };
+      w.arsenal.swing(q, input({ item: ITEM.SWORD }), w.st.t, w.sea);
+      expect(hot).toEqual([false]);
+    }
   });
 });

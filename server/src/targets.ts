@@ -7,6 +7,6 @@ export interface Targets {
    * `ago` is how many steps back the shooter was seeing, 0 to 30. Anything that moves fast should answer for where it was then; slow or still things may ignore it.
    */
   sweep(from: Vec3, to: Vec3, radius: number, ago?: number): { id: number; along: number } | undefined;
-  /** Hurt it. `slot` is the crew slot who did it, or -1. The push points away from the blow. */
-  strike(id: number, damage: number, pushX: number, pushZ: number, slot: number): void;
+  /** Hurt it. `slot` is the crew slot who did it, or -1. The push points away from the blow. `shot` is true for a ball from a gun in the hand, however light: it is hot enough to set off powder. False for a blade, which never does. */
+  strike(id: number, damage: number, pushX: number, pushZ: number, slot: number, shot?: boolean): void;
 }
