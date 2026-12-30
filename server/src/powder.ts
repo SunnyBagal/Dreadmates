@@ -67,7 +67,7 @@ export class Powder implements Targets {
     }
     return best < 0 ? undefined : { id: best, along: near };
   }
-  strike(id: number, damage: number, _pushX = 0, _pushZ = 0, _slot = -1, shot = false): void { if (shot || damage >= KEG.tough) this.light(id, 0); }
+  strike(id: number, damage: number, _pushX = 0, _pushZ = 0, _slot = -1, shot?: boolean): void { if (shot ?? damage >= KEG.tough) this.light(id, 0); }
   private light(id: number, seconds: number): void { const s = Math.max(1e-3, seconds); if (!this.fuse[id] || this.fuse[id] > s) this.fuse[id] = s; }
   /** A cannonball has come in here. */
   jolt(at: Vec3, reach: number): void {

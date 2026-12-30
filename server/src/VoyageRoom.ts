@@ -9,6 +9,7 @@ import { Battle, FOE, freshShip, type Sim } from './battle.ts';
 import { Diving } from './diving.ts';
 import { Guards } from './guards.ts';
 import { Haul } from './haul.ts';
+import { Blows } from './blows.ts';
 import { Brains } from './brain/brains.ts';
 import { Helmsman, MATE, berthNear, warp } from './pilot.ts';
 import { Powder } from './powder.ts';
@@ -94,7 +95,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.raiders = new Raiders(this.state, this.ship, (type, m) => this.tell(type, m), (p, by) => this.hurt(p, by));
     this.targets.push(this.raiders);
     this.battle.targets = this.targets;
-    this.guards = new Guards(this.state, (p, by) => this.hurt(p as PlayerSchema, by), (type, m) => this.tell(type, m));
+    this.guards = new Guards(this.state, (p, by) => this.hurt(p as PlayerSchema, by), (type, m) => this.tell(type, m), Math.random, (p, b) => this.blows.add(p, b, this.state.t));
     this.targets.push(this.guards);
     this.state.lair = false;
     this.layHoard();
@@ -159,7 +160,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   }
   onLeave(client: Client): void {
     const p = this.state.players.get(client.sessionId);
-    if (p) { this.haul.drop(p); this.state.busy[p.slot] = 0; }
+    if (p) { this.blows.forget(p); this.haul.drop(p); this.state.busy[p.slot] = 0; }
     this.state.players.delete(client.sessionId);
   }
 
@@ -239,7 +240,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
         const pressed = input.buttons & ~p.held, fresh = (pressed & BTN.USE) !== 0;
         const was = p.station, blows = p.blows;
         stepPlayer(this.ship, p, input, dt);
-        if (p.blows !== blows && st.hp[p.slot] > 0) this.arsenal.blow(p, input, st.t - dt, this.sea);
+        if (st.hp[p.slot] > 0) { if (p.blows !== blows) this.arsenal.blow(p, input, st.t - dt, this.sea); this.arsenal.swing(p, input, st.t - dt, this.sea); }
+        this.blows.saw(p, input.seen);
         const s = Math.sin(input.yaw), c = Math.cos(input.yaw);
         this.wish.set([s * input.mz - c * input.mx, c * input.mz + s * input.mx, input.buttons & BTN.DIVE ? -1 : input.buttons & BTN.JUMP], p.slot * 3);
         const hole = p.station === STATION.NONE && p.frame === FRAME.SHIP && input.buttons & BTN.MEND ? holeInReach(st.holes, p) : undefined;
@@ -268,6 +270,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.diving.step(dt);
     this.sharks.step(dt);
     this.powder.step(dt);
+    this.blows.step(st.t, (p) => st.hp[p.slot] > 0);
     // Half-finished repairs work loose once nobody is at them.
     for (const h of st.holes) if (h.open && h.mend > 0) h.mend = Math.max(0, h.mend - dt * 0.25);
     this.watch(dt);
@@ -360,6 +363,9 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.tell('news', 'new-ship');
   }
   private lost = false;
+  /** Blows aimed at the crew, held until each has seen theirs. */
+  private blows = new Blows((p, by) => this.hurt(p, by), (p) => (p.frame === FRAME.SHIP ? this.pose.heading : p.frame === FRAME.FOE ? this.battle.foePose.heading : 0),
+    (p, b, how) => { if (how) this.broadcast('met', { t: this.state.t, slot: p.slot, how, heavy: !!b.heavy }); });
 
   private use(p: PlayerSchema): void {
     const h = this.haul.handyFor(p, this.pose, this.sea);

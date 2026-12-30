@@ -98,7 +98,8 @@ function launch(d: ShipDef, slot: number): void {
   bucket = new BucketView(d);
   scene.add(bucket.group, ocean.mesh, ship.group, fight.ship.group, fight.fx.group, fight.ladder.mesh);
   weapons = new Weapons(camera, slot, d, pose, crew, fight, spray, wake, audio);
-  scene.add(weapons.view.streaks);
+  scene.add(weapons.view.streaks, weapons.view.trails.mesh);
+  weapons.steel.guards = guards; weapons.steel.sharks = sharks; audio.forge();
 }
 
 /** Eases off by itself on a slow machine. `?pace=0` holds full quality. */
@@ -681,7 +682,7 @@ async function start(): Promise<void> {
   };
   joined.timeline.update(performance.now() / 1000, 0.001);
   launch(joined.ship, joined.slot);
-  joined.onBattle = (type, m) => (type === 'shot' || type === 'cut' ? weapons : fight).receive(type, m);
+  joined.onBattle = (type, m) => (type === 'shot' || type === 'cut' || type === 'met' ? weapons : fight).receive(type, m);
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
   mark('ship');
   await kitReady;

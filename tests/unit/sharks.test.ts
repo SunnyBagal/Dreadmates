@@ -65,7 +65,7 @@ describe('sharks', () => {
     const { r, st, p, s, sharks } = meet();
     let acts = new Set<number>();
     for (let n = 0; n < 60 * 60 && s.act !== SHARK.GONE; n++) {
-      const to = Math.atan2(s.x - p.x, s.z - p.z), near = Math.hypot(s.x - p.x, s.z - p.z) < 4.6;
+      const to = Math.atan2(s.x - p.x, s.z - p.z), near = Math.hypot(s.x - p.x, s.z - p.z) < 5.6; // A cut takes a moment to get there.
       r.step({ a: idle({ item: ITEM.SWORD, yaw: to, aimYaw: to, aimPitch: Math.atan2(s.y - p.y - 1.2, 3), buttons: near && s.act === SHARK.RUSH ? BTN.FIRE : 0, seen: Math.round(st.t * 60) & 0xffff }) });
       acts.add(s.act);
     }

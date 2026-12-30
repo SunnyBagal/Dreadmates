@@ -1,4 +1,4 @@
-import { clamp } from './constants.ts';
+import { ITEM, clamp, wrapAngle } from './constants.ts';
 import type { Vec3 } from './sailing.ts';
 
 /**
@@ -20,6 +20,9 @@ export interface Stroke { wind: number; sweep: number; next: number; damage: num
 export const BLADE = 0.78;
 /** What the steel is given beyond its drawn length, since nobody can judge a hand's breadth on a screen, and how near it need pass. */
 export const EDGE = { more: 0.8, near: 0.22 } as const;
+
+/** From when to when, through a stroke, the blade is before your eyes. Whatever the crosshair is on then, within reach, is cut too: that is what you aimed at. */
+export const SIGHT = { from: 0.35, to: 0.9 } as const;
 
 /** Keys are timed 0 to 1 through the stroke, and a little past it as the weight carries on. The hand leads and the point trails, then whips past. */
 export const STROKES: readonly Stroke[] = [
@@ -55,6 +58,33 @@ export const STROKES: readonly Stroke[] = [
     { at: 2, hand: [0.2, -0.24, 0.7], dir: [-0.14, 0.18, 0.98] },
   ] },
 ];
+
+/** In the water a cut and its recovery take this much longer: there is nothing to stand on, and one hand is busy keeping you up. */
+const DRAG = 1.5;
+const WET: readonly Stroke[] = STROKES.map((s) => ({ ...s, wind: s.wind, sweep: Math.round(s.sweep * DRAG), next: Math.round(s.next * DRAG) }));
+export const strokeOf = (cut: number, wet: boolean): Stroke => (wet ? WET : STROKES)[cut] ?? STROKES[0];
+/** Steps after a cut is over in which the next still follows from it. */
+export const CHAIN = 18;
+/** How near something must be, from your middle to its edge, for all three cuts to find it. */
+export const REACH = 2.1;
+/** The lunge carries you forward this fast, in metres a second, from its first step until the point is home. */
+export const DASH = 6.5;
+/** Is this one being carried forward by a lunge? */
+export const lunging = (p: { item?: number; cut?: number; charge?: number }): boolean =>
+  p.item === ITEM.SWORD && p.cut === CUT.LUNGE && p.charge! > 0 && p.charge! <= STROKES[CUT.LUNGE].wind + STROKES[CUT.LUNGE].sweep;
+
+/**
+ * A raised guard. `snap`: steps after raising it in which it turns the whole of a blow. `most`: where the count stops. `again`: steps before
+ * it can be raised once more. `arc`: how far to each side of where you look it covers, in radians. Then what still gets through it: of a blow,
+ * and of a heavy one. `pace` is what it leaves of your walking speed.
+ */
+export const WARD = { snap: 11, most: 40, again: 10, arc: 1.1, through: 0.25, heavy: 0.6, pace: 0.6 } as const;
+export const MET = { /** It found you open. */ NOT: 0, /** Most of it was turned. */ TURNED: 1, /** All of it, just in time. */ CLEAN: 2 } as const;
+/** How a blow is met. (dx, dz) points from the one struck to the one striking, in the same frame as `yaw`. */
+export function meets(p: { guard?: number; yaw: number }, dx: number, dz: number): number {
+  if (!p.guard || Math.abs(wrapAngle(Math.atan2(dx, dz) - p.yaw)) > WARD.arc) return MET.NOT;
+  return p.guard <= WARD.snap ? MET.CLEAN : MET.TURNED;
+}
 
 const spline = (a: number, b: number, c: number, d: number, t: number, ta: number, tb: number, tc: number, td: number): number => {
   // Through b and c, with the slope at each taken from its neighbours. The keys are not evenly spaced.

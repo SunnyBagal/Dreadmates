@@ -9,6 +9,8 @@ export class RaiderCrew {
   bits: number = MEN.all;
   /** Seconds since each last fired. */
   readonly since = POSTS.map(() => 9);
+  /** Struck just now: 1 at the blow, dying away. */
+  readonly flinch = POSTS.map(() => 0);
   private x = POSTS.map((p) => p.x);
   private yaw = POSTS.map(() => 0);
   /** `to` is the direction of our ship from hers, against her own heading. `v` is scratch. */
@@ -28,6 +30,8 @@ export class RaiderCrew {
       v.blow = this.since[i];
       v.charge = v.aim ? 0 : clamp(this.since[i] / 2.5, 0, 1) % 1;
       c.animate(v, dt);
+      const hit = (this.flinch[i] *= Math.exp(-dt * 7));
+      c.recoil(up ? hit : 0);
     });
     v.item = ITEM.HANDS;
   }

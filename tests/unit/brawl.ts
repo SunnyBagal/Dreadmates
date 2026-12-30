@@ -1,5 +1,5 @@
 import {
-  ACT, BLOWS, BTN, CUTTER, DT, EYE, FOOD, FRAME, GUARDS, HP, ITEM, LAIR, PISTOL, RAIDER, RIFLE, SWEEP, SWORD, Sea, freshArms, groundHeight, landFloor, rng, stepPlayer, wrapAngle,
+  ACT, BLOWS, BTN, CUTTER, DT, EYE, FOOD, FRAME, GUARDS, HP, ITEM, LAIR, PISTOL, RAIDER, REACH, RIFLE, SWEEP, Sea, freshArms, groundHeight, landFloor, rng, stepPlayer, wrapAngle,
   type PlayerInput,
 } from '@dreadmates/shared';
 import { Arsenal } from '../../server/src/arsenal.ts';
@@ -112,7 +112,7 @@ export function brawl(size: number, seed: number, skill = CAREFUL, fruit = 3 + s
       let item = p.item, press = 0, aim = at;
       if (f.bite <= 0) {
         if (st.hp[s] <= 60 && fruit > 0 && calm && !dodge && p.charge === 0) { fruit--; f.bite = FOOD.bite; }
-        else if (swing) { item = ITEM.SWORD; if (p.item === item && reach < SWORD.reach) press = BTN.FIRE; }
+        else if (swing) { item = ITEM.SWORD; if (p.item === item && reach < REACH) press = BTN.FIRE; }
         else if (p.charge > 0) { /* still loading */ }
         else if (quiet && (p.rifle < RIFLE.holds || p.pistol < PISTOL.holds)) { item = p.rifle < RIFLE.holds ? ITEM.RIFLE : ITEM.PISTOL; press = BTN.LOAD; }
         else if (quiet && ((st.hp[s] <= 60 && fruit > 0) || far > 13)) { /* not yet */ }
@@ -133,6 +133,7 @@ export function brawl(size: number, seed: number, skill = CAREFUL, fruit = 3 + s
       const blown = p.blows;
       stepPlayer(CUTTER, p, input, DT);
       if (p.blows !== blown) arsenal.blow(p, input, n * DT, sea);
+      arsenal.swing(p, input, n * DT, sea);
       if (p.frame === FRAME.LAND && groundHeight(p.x, p.z) < -1) { p.x -= p.vx * DT; p.z -= p.vz * DT; }
     }
     guards.step(DT);

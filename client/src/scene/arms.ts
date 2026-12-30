@@ -98,11 +98,11 @@ export class ArmsView {
 
   /**
    * Our own hands. `since` is how long ago the last blow was, `charge` how far along loading is, 0 to 1.
-   * `cut` is which stroke the last blow was, `guard` above 0 while the blade is raised, and `pace` how fast strokes go.
+   * `cut` is which stroke the last blow was, `guard` above 0 while the blade is raised, and `wet` is true in the water.
    */
-  update(eyes: boolean, item: number, since: number, charge: number, cut: number, guard: number, pace: number, speed: number, dt: number): void {
+  update(eyes: boolean, item: number, since: number, charge: number, cut: number, guard: number, wet: boolean, speed: number, dt: number): void {
     const sword = item === ITEM.SWORD;
-    this.fencer.update(sword, cut, since, guard, pace, dt);
+    this.fencer.update(sword, cut, since, guard, wet, dt);
     // A blade is seen going back to the hip before anything else comes up.
     const putting = !sword && this.item === ITEM.SWORD && this.fencer.out > 0;
     if (item !== this.item && item && !putting) { this.item = item; this.shown = 0; this.weapon.geometry = this.shapes[item]!; }
@@ -186,4 +186,4 @@ function grasp(hand: THREE.Mesh, x: number, y: number, z: number, thumb: THREE.V
 }
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 /** How far along loading a gun is, 0 to 1. */
-export const loading = (item: number, charge: number): number => (charge > 0 ? charge / (item === ITEM.RIFLE ? RIFLE.load : PISTOL.load) : 0);
+export const loading = (item: number, charge: number): number => (charge > 0 && item > ITEM.SWORD ? charge / (item === ITEM.RIFLE ? RIFLE.load : PISTOL.load) : 0);

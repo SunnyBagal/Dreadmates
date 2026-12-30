@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BTN, COUNTER_AT, CUTTER, DRAW, DT, EYE, FRAME, HP, ITEM, KEG, LOAD, MEN, SHOP, TRADER, groundHeight, PISTOL, RAIDER, RAIDERS, RAIDER_POSTS, RIFLE, STATION, SWORD, Sea, flyBall, freshArms, passes, rng, shipToWorld, stepPlayer, wields,
+  BTN, COUNTER_AT, CUTTER, DRAW, DT, EYE, FRAME, HP, ITEM, KEG, LOAD, MEN, SHOP, TRADER, groundHeight, PISTOL, RAIDER, RAIDERS, RAIDER_POSTS, RIFLE, STATION, STROKES, Sea, flyBall, freshArms, passes, rng, shipToWorld, stepPlayer, wields,
   type PlayerInput, type PlayerState, type Pose, type Vec3,
 } from '@dreadmates/shared';
-import { Arsenal, type CutNews, type ShotNews } from '../../server/src/arsenal.ts';
+import { Arsenal, type ShotNews } from '../../server/src/arsenal.ts';
 import { Battle, freshShip } from '../../server/src/battle.ts';
 import { Raiders } from '../../server/src/raiders.ts';
 import { PlayerSchema, VoyageState } from '../../server/src/schema.ts';
@@ -53,7 +53,7 @@ describe('weapons in hand', () => {
   });
   it('holding the button swings the sword again and again, but fires a gun only once', () => {
     const p = player({ item: ITEM.SWORD });
-    run(p, { item: ITEM.SWORD, buttons: BTN.FIRE }, SWORD.again * 3);
+    run(p, { item: ITEM.SWORD, buttons: BTN.FIRE }, STROKES[0].next + STROKES[1].next + 1);
     expect(p.blows).toBe(3);
     const q = player({ item: ITEM.PISTOL });
     run(q, { item: ITEM.PISTOL, buttons: BTN.FIRE }, 120);
@@ -67,7 +67,7 @@ describe('weapons in hand', () => {
       expect(p.blows).toBe(0); expect(p.rifle).toBe(1);
     }
   });
-  it('replays to the identical result, and never slows you or moves you', () => {
+  it('replays to the identical result, and without a guard or a lunge never slows you or moves you', () => {
     const r = rng(5), inputs = Array.from({ length: 4000 }, () => input({ mx: Math.round(r() * 2 - 1), mz: Math.round(r() * 2 - 1), yaw: r() * 6.28, item: Math.floor(r() * 1.03 * 3.9), buttons: (r() < 0.2 ? BTN.FIRE : 0) | (r() < 0.05 ? BTN.LOAD : 0) }));
     const go = (item?: number) => { const p = player(); for (const i of inputs) stepPlayer(CUTTER, p, item === undefined ? i : { ...i, item, buttons: 0 }, DT); return p; };
     expect(go()).toEqual(go());
@@ -134,7 +134,7 @@ describe('what a blow strikes', () => {
     }
   });
   it('a pistol does about a third of a cut, and any wound spoils a musketeer\'s aim', () => {
-    expect(PISTOL.damage * PISTOL.holds).toBeLessThan(SWORD.damage);
+    expect(PISTOL.damage * PISTOL.holds).toBeLessThanOrEqual(STROKES[0].damage);
     expect(RIFLE.damage).toBeGreaterThan(PISTOL.damage * 5);
     const w = meet(2);
     w.join({ slot: 0 });
@@ -169,18 +169,6 @@ describe('what a blow strikes', () => {
     w.step(5);
     w.arsenal.blow(p, input(aim(p, w.ours, { x: 20, y: 1, z: 0 })), w.st.t, w.sea);
     expect((w.log[0].m as ShotNews).k).toBe('wood'); expect(w.st.men & MEN.all).toBe(MEN.all);
-  });
-  it('a swing cuts everything in front of you once, whoever keeps the list, and nothing behind', () => {
-    const w = meet(), struck: string[] = [], p = player({ item: ITEM.SWORD });
-    const thing = (name: string, x: number, z: number): Targets => ({
-      sweep: (a, b, r) => { const s = passes(a, b, x, z, 1.5, 3, 0.4 + r); return s < 0 ? undefined : { id: 1, along: s }; },
-      strike: (_id, by, px, pz) => { struck.push(name); expect(by).toBe(SWORD.damage); expect(Math.hypot(px, pz)).toBeCloseTo(SWORD.push, 5); expect(px * (x - p.x) + pz * (z - p.z)).toBeGreaterThan(0); },
-    });
-    w.step(2);
-    w.list.push(thing('ahead', 0, 0), thing('left', 1.7, -0.6), thing('behind', 0, -4.8), thing('far', 0, 2.5));
-    w.arsenal.blow(p, input({ aimYaw: 0, aimPitch: -0.2 }), w.st.t, w.sea);
-    expect(struck).toEqual(['ahead', 'left']);
-    expect((w.log.at(-1)!.m as CutNews).at).toHaveLength(2);
   });
 });
 
@@ -248,13 +236,17 @@ describe('shots ashore', () => {
     expect(flyBall({ x: COUNTER_AT.x + 1, y, z: COUNTER_AT.z }, { x: -1, y: 0, z: 0 }, 1, low, [], end)).toBe('none');
   });
   it('set off a powder keg, which a cutlass does not', () => {
-    expect(SWORD.damage).toBeLessThan(KEG.tough);
     for (const item of [ITEM.PISTOL, ITEM.RIFLE]) {
       const w = meet(), hot: boolean[] = [], p = player({ item });
       w.step(2);
       w.list.push({ sweep: () => ({ id: 0, along: 0.5 }), strike: (_i, _d, _x, _z, _s, shot) => { hot.push(shot === true); } });
       w.arsenal.blow(p, input(), w.st.t, w.sea);
       expect(hot).toEqual([true]);
+      // Even the heavy cut only dents one.
+      const q = player({ item: ITEM.SWORD, cut: 2, charge: STROKES[2].wind + 4 });
+      hot.length = 0; w.list.at(-1)!.strike = (_i, d, _x, _z, _s, shot) => { expect(d).toBeGreaterThan(KEG.tough); hot.push(shot !== false); };
+      w.arsenal.swing(q, input({ item: ITEM.SWORD }), w.st.t, w.sea);
+      expect(hot).toEqual([false]);
     }
   });
 });

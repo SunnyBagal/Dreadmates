@@ -1,3 +1,5 @@
+import { BLADES, forge, type BladeSound } from './forge.ts';
+
 /** What each slider in the Esc panel moves. `all` is over the other three. */
 export type Group = 'all' | 'music' | 'effects' | 'voices';
 
@@ -69,7 +71,26 @@ export class Audio {
     this.tone((big ? 0.75 : 0.5) * v, big ? 170 : 230, big ? 44 : 70, big ? 0.24 : 0.14, late + 0.012);
     this.hiss((big ? 0.4 : 0.22) * v, 1100 * dull + 200, 90, big ? 0.9 : 0.5, late + 0.03);
   }
-  swish(): void { if (!this.near(0, 1)) return; this.hiss(0.26, 900, 3200, 0.16, 0, 'bandpass'); }
+  private blades = new Map<BladeSound, Float32Array<ArrayBuffer>[]>();
+  private cast = new Map<BladeSound, AudioBuffer[]>();
+  private turn = 0;
+  /** Works out every sound a blade makes, before play begins. */
+  forge(): void { if (!this.blades.size) for (const k of BLADES) this.blades.set(k, [1, 2, 3, 4].map((n) => forge(k, n))); }
+  /** One of them, never the same one twice running and never quite the same pitch. `slow` below 1 is for under water. */
+  blade(k: BladeSound, far: number, loud = 1, after = 0, slow = 1): void {
+    const v = this.near(far, 13) * loud;
+    if (v < 0.03) return;
+    this.forge();
+    const c = this.ctx!, t = c.currentTime + after;
+    let set = this.cast.get(k);
+    if (!set) this.cast.set(k, (set = this.blades.get(k)!.map((x) => { const b = c.createBuffer(1, x.length, 44100); b.copyToChannel(x, 0); return b; })));
+    const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
+    this.turn = (this.turn + 1 + Math.floor(Math.random() * 3)) % 4;
+    s.buffer = set[this.turn]; s.playbackRate.value = slow * (0.95 + Math.random() * 0.1); g.gain.value = v * (0.88 + Math.random() * 0.24);
+    // Far steel loses its top, and so does anything under water.
+    f.type = 'lowpass'; f.frequency.value = slow < 1 ? 900 : 16000 / (1 + far / 12);
+    s.connect(f).connect(g).connect(this.out); s.start(t);
+  }
   /** A blade or a ball striking home. */
   smack(far: number): void { const v = this.near(far, 14); if (v < 0.03) return; this.hiss(0.45 * v, 2100, 300, 0.09); this.tone(0.4 * v, 190, 70, 0.12, 0, 'triangle'); }
   /** Loading: a pour, a push of the rod, and the lock drawn back. `part` is 0, 1 or 2. */

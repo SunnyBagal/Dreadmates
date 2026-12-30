@@ -51,7 +51,7 @@ export class Net {
       warnOnDivergence: 1e6,
     }) as unknown as Reconciler<Crew, PlayerInput>;
     room.onStateChange(() => this.record());
-    for (const type of ['fire', 'hit', 'news', 'sold', 'bail', 'blast', 'shot', 'cut', 'say']) room.onMessage(type, (m: any) => this.onBattle(type, m));
+    for (const type of ['fire', 'hit', 'news', 'sold', 'bail', 'blast', 'shot', 'cut', 'met', 'say']) room.onMessage(type, (m: any) => this.onBattle(type, m));
     room.onLeave(() => this.onLost());
     this.record();
   }

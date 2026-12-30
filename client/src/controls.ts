@@ -1,4 +1,4 @@
-import { BTN, ITEM, clamp, type PlayerInput } from '@dreadmates/shared';
+import { BTN, HANDS, ITEM, clamp, type PlayerInput } from '@dreadmates/shared';
 
 /** Keyboard and mouse. A tap shorter than one step is remembered, so a quick press is never lost. */
 export class Controls {
@@ -11,6 +11,10 @@ export class Controls {
   free = false;
   /** The left button is down: fire, and keep firing as each shot is loaded. */
   firing = false;
+  /** The right button, or Q: the blade is held up. */
+  warding = false;
+  /** Steps for which a click with the blade is still remembered, so one that comes while the last cut is ending is not lost. */
+  private strike = 0;
   /** Pressed since it was last looked at. */
   clicked = false;
   /** What we want in hand, one of ITEM. */
@@ -48,11 +52,15 @@ export class Controls {
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
     addEventListener('mousedown', (e) => {
-      if (e.button !== 0 || !this.active || !(document.pointerLockElement || this.free)) return;
+      if (!this.active || !(document.pointerLockElement || this.free)) return;
+      if (e.button === 2) this.warding = true;
+      if (e.button !== 0) return;
+      this.strike = 14;
       this.firing = this.clicked = true;
       this.taps |= BTN.FIRE;
     });
-    addEventListener('mouseup', (e) => { if (e.button === 0) this.firing = false; });
+    addEventListener('mouseup', (e) => { if (e.button === 0) this.firing = false; if (e.button === 2) this.warding = false; });
+    addEventListener('contextmenu', (e) => { if (this.active) e.preventDefault(); });
     addEventListener('wheel', (e) => {
       if (!this.active || !(document.pointerLockElement || this.free) || Math.abs(e.deltaY) < 4) return;
       // One notch is one weapon, and a trackpad's long glide is not twenty.
@@ -75,7 +83,7 @@ export class Controls {
   tapped(code: string): boolean { return this.active && this.fresh.has(code); }
   /** The frame has seen every press. */
   seen(): void { this.clicked = false; this.fresh.clear(); }
-  release(): void { this.down.clear(); this.taps = 0; this.firing = false; }
+  release(): void { this.down.clear(); this.taps = 0; this.strike = 0; this.firing = this.warding = false; }
   private axis(neg: string, pos: string, neg2: string, pos2: string): number {
     const d = this.down;
     return (d.has(pos) || d.has(pos2) ? 1 : 0) - (d.has(neg) || d.has(neg2) ? 1 : 0);
@@ -87,8 +95,8 @@ export class Controls {
     const full = Math.PI * 2;
     i.yaw = ((this.yaw % full) + full) % full;
     i.pitch = this.pitch;
-    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND | (this.mending ? 0 : BTN.LOAD) : 0) | (this.down.has('KeyE') ? BTN.EAT : 0) | (this.down.has('KeyC') ? BTN.DIVE : 0) | (this.firing ? BTN.FIRE : 0) | this.taps : 0;
-    this.taps = 0;
-    i.item = this.item; i.hands = 0; i.aimYaw = this.aimYaw; i.aimPitch = this.aimPitch; i.seen = this.saw;
+    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND | (this.mending ? 0 : BTN.LOAD) : 0) | (this.down.has('KeyE') ? BTN.EAT : 0) | (this.down.has('KeyC') ? BTN.DIVE : 0) | (this.firing ? BTN.FIRE : 0) | this.taps | (this.strike > 0 && this.item === ITEM.SWORD ? BTN.FIRE : 0) : 0;
+    this.taps = 0; this.strike = Math.max(0, this.strike - 1);
+    i.item = this.item; i.hands = on && (this.warding || this.down.has('KeyQ')) ? HANDS.GUARD : 0; i.aimYaw = this.aimYaw; i.aimPitch = this.aimPitch; i.seen = this.saw;
   };
 }

@@ -113,7 +113,7 @@ for (const name of words.filter((w) => SCENES[w])) {
   s.forEach((m, n) => {
     Object.assign(view, { item: m.item, cut: m.cut, swing: m.swing, guard: m.guard, time: n * DT, blow: m.since });
     arms.give(body, m.item);
-    arms.update(!third, m.item, m.since, 0, m.cut, m.guard, 1, 0, DT);
+    arms.update(!third, m.item, m.since, 0, m.cut, m.guard, false, 0, DT);
     body.animate(view, DT);
     scene.updateMatrixWorld(true); camera.updateMatrixWorld(true);
     arms.trails.begin(); arms.trails.add(third ? body.fencer : arms.fencer, third ? body.place : arms.place); arms.trails.end();

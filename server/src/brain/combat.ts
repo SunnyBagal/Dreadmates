@@ -1,4 +1,4 @@
-import { ACT, BLOWS, BTN, EYE, FRAME, GUARDS, HERO, ITEM, LAIR, ORDER, PISTOL, RAIDERS, RIFLE, SWORD, groundHeight, onShip } from '@dreadmates/shared';
+import { ACT, BLOWS, BTN, EYE, FRAME, GUARDS, HERO, ITEM, LAIR, ORDER, PISTOL, RAIDERS, REACH, RIFLE, groundHeight, onShip } from '@dreadmates/shared';
 import type { Brains } from './brains.ts';
 import { DONE, FAIL, GOING, flat, vec, type Mind } from './mind.ts';
 import { go, railBy } from './travel.ts';
@@ -95,7 +95,7 @@ function monster(b: Brains, m: Mind, dt: number): number {
     i.item = ITEM.SWORD;
     if (reach > 1.1) body.drift(dx, dz);
     body.aim(yaw, Math.atan2(t.y - p.y - EYE, far), 0);
-    if (p.item === ITEM.SWORD && reach < SWORD.reach - 0.2 && p.wait === 0) body.hold(BTN.FIRE);
+    if (p.item === ITEM.SWORD && reach < REACH - 0.1 && p.wait === 0) body.hold(BTN.FIRE);
     return GOING;
   }
   const like = weak ? 13 : balls ? 8 : 10.5;

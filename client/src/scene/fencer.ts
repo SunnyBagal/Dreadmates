@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CUT, STROKES, clamp, grip, gripAt, type Grip } from '@dreadmates/shared';
+import { CUT, clamp, grip, gripAt, strokeOf, type Grip } from '@dreadmates/shared';
 
 /** Seconds the draw and putting away take to watch. The hand is free sooner. */
 export const OUT = 0.38, AWAY = 0.24;
@@ -56,7 +56,8 @@ export class Fencer {
   private lag = 0;
   private still = 0;
   private shock = 0;
-  private quick = 1;
+  /** In the water, where strokes are slower. */
+  wet = false;
   private wield = false;
 
   /** Steel has met something: hold for a moment, then catch up. */
@@ -64,8 +65,8 @@ export class Fencer {
   /** A blow has landed on our raised blade. */
   jar(): void { this.shock = 1; }
 
-  /** `since` is seconds since the last blow began, `pace` how fast strokes go (slower in the water). */
-  update(armed: boolean, cut: number, since: number, guard: number, pace: number, dt: number): void {
+  /** `since` is seconds since the last blow began, `wet` that they are in the water, where strokes are slower. */
+  update(armed: boolean, cut: number, since: number, guard: number, wet: boolean, dt: number): void {
     const g = this.now, w = this.was;
     for (let k = 0; k < 3; k++) { w.hand[k] = g.hand[k]; w.dir[k] = g.dir[k]; }
     if (armed && !this.wield && this.out <= 0) { along(DRAWN, 0, g); this.step = -1; }
@@ -76,13 +77,13 @@ export class Fencer {
 
     if (armed && since < this.last - 1e-4 && since < 0.3) {
       // A new blow: draw back from wherever the blade happens to be.
-      this.cut = cut; this.step = 0; this.lag = 0; this.out = 1; this.quick = pace;
+      this.cut = cut; this.step = 0; this.lag = 0; this.out = 1; this.wet = wet;
       for (let k = 0; k < 3; k++) { this.from.hand[k] = g.hand[k]; this.from.dir[k] = g.dir[k]; }
     }
     this.last = since;
-    const s = STROKES[this.cut];
+    const s = strokeOf(this.cut, this.wet);
     if (this.step >= 0) {
-      this.step = Math.max(0, since - this.lag) * 60 * this.quick;
+      this.step = Math.max(0, since - this.lag) * 60;
       if (this.step > s.next + 2 || !armed) this.step = -1;
     }
     if (this.step >= 0) {
@@ -125,7 +126,7 @@ export class Fencer {
       const d = x * dir[0] + y * dir[1] + z * dir[2]; x -= d * dir[0]; y -= d * dir[1]; z -= d * dir[2];
       quick = Math.hypot(x, y, z);
     }
-    const s = STROKES[this.cut], cutting = this.step >= s.wind * 0.8 && this.step < s.wind + s.sweep * 1.3 && this.cut !== CUT.LUNGE;
+    const s = strokeOf(this.cut, this.wet), cutting = this.step >= s.wind * 0.8 && this.step < s.wind + s.sweep * 1.3 && this.cut !== CUT.LUNGE;
     if (cutting && quick > 1.5) { x /= quick; y /= quick; z /= quick; } else { x = guard > 0 ? 0.1 : -0.35; y = guard > 0 ? 0.5 : -0.5; z = 0.8; }
     const k = 1 - Math.exp(-dt * (cutting ? 45 : 14));
     e[0] += (x - e[0]) * k; e[1] += (y - e[1]) * k; e[2] += (z - e[2]) * k;
@@ -186,7 +187,7 @@ export class Trails {
   begin(): void { this.used = 0; }
   /** `place` turns a hand and a direction measured from the eyes into the two world ends of the bright part of the blade. */
   add(f: Fencer, place: (g: Grip, near: THREE.Vector3, tip: THREE.Vector3) => void): void {
-    const s = STROKES[f.cut], u = (f.step - s.wind) / s.sweep;
+    const s = strokeOf(f.cut, f.wet), u = (f.step - s.wind) / s.sweep;
     if (f.step < 0 || u <= 0.05 || u > 1.75 || this.used >= RIBBONS) return;
     const r = this.used++, fade = clamp((1.75 - u) / 0.75, 0, 1) * (f.cut === CUT.LUNGE ? 0.5 : 1);
     for (let i = 0; i < LONG; i++) {
