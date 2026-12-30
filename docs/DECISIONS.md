@@ -10,7 +10,7 @@
 
 **The ship syncs its controls too** (wheel, sail, trim, anchor), beyond the five fields in the brief, because everyone must see them move. Height, pitch, roll and turning are still worked out from the waves and heading.
 
-**Every ship comes from one definition** (`shared/src/ship.ts`). The crew starts on the Cutter (level 1, 14.5 m). The Brig (level 2, 24.5 m) is free from the start. The Galleon (level 3, 32 m, 8 guns, thick oak, slow to turn) is what gold is for. `?ship=2` and `?ship=3` open them for tests. The rules, the mesh and the sea's cut-out all take a definition, so the enemy ship can use them too.
+**Every ship comes from one definition** (`shared/src/ship.ts`). A new crew starts on the Sloop (level 4). The Cutter (level 1, 14.5 m) and the Brig (level 2, 24.5 m) are free as well, and the Galleon (level 3, 32 m, thick oak, slow to turn) is what gold is for. `?ship=1` to `?ship=4` open them for tests. The rules, the mesh and the sea's cut-out all take a definition, so the enemy ship can use them too.
 
 **The ship drives like a car, with Black Flag's rules on top.** W gathers speed while held, S brakes and then goes astern, A and D steer only while held. W lets the sail out and S takes it in, unless a mate is on the sail. Let go and she runs on at a cruise, and Bo takes the wheel. She turns tightest at about half speed. Wind helps or hinders by about a third and never stops her. In third person the wheel gives a wide chase view of the whole ship.
 
