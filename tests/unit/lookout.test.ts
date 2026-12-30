@@ -1,0 +1,98 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { DRAWN, FRAME, GUARD_POSTS, LAIR, LOOT, RAIDER_SIZE, sightAt } from '@dreadmates/shared';
+import { Wire } from './wire.ts';
+
+const open: Wire[] = [];
+const sail = (options: object): Wire => { const w = new Wire(options); open.push(w); w.join('a'); w.cheat('a', { at: [0, 0, 0], holdFire: true }); return w; };
+afterEach(() => { for (const w of open.splice(0)) { w.room.clock.stop(); w.room.setFixedTimestep(() => {}, 1); } });
+const foeFar = (w: Wire): number => Math.hypot(w.room.battle.foe.x - w.room.sim.x, w.room.battle.foe.z - w.room.sim.z);
+/** Put her somewhere and keep her there. */
+const holdFoe = (w: Wire, far: number): void => { Object.assign(w.room.battle.foe, { x: w.room.sim.x, z: w.room.sim.z + far, speed: 0, sail: 0, pace: 0 }); };
+
+describe('what each player is sent', () => {
+  it('says nothing of a raider the dark hides, and shows her well before she could be seen', () => {
+    const w = sail({ hour: 0 }), sight = sightAt(w.room.state.t, 0) + RAIDER_SIZE, camera = (w.room.ship.bow - w.room.ship.stern) * 1.15;
+    w.cheat('a', { foe: { far: 330 } });
+    for (let far = 330, shown = 0; far > 40; far -= 0.35) { // About twenty metres a second, which is as fast as two ships can close.
+      holdFoe(w, far); w.step();
+      const seen = w.ears.get('a')!.foe;
+      if (far > sight + camera + 40) expect(seen, `at ${far.toFixed(0)} m`).toBeUndefined();
+      // Half a second before the furthest camera could make her out.
+      if (far < sight + camera + 10) expect(seen, `at ${far.toFixed(0)} m`).toBeDefined();
+      if (seen && !shown) shown = far;
+    }
+    w.room.broadcastPatch();
+    const seen = w.ears.get('a')!.foe, true_ = w.room.state.enemy;
+    for (const k of ['x', 'z', 'heading', 'speed', 'flood', 'sail', 'wheel']) expect(seen[k], k).toBeCloseTo(true_[k], 5);
+  });
+
+  it('forgets her when she draws off, does not flicker at the edge, and has her right when she is back', () => {
+    const w = sail({ hour: 0 });
+    w.cheat('a', { foe: { far: 100 } });
+    const ear = w.ears.get('a')!; let was = false, changes = 0;
+    const at = (far: number, steps = 4) => { for (let i = 0; i < steps; i++) { holdFoe(w, far + Math.sin(i) * 6); w.step(); const on = !!ear.foe; if (on !== was) { was = on; changes++; } } };
+    at(100); expect(was).toBe(true);
+    at(300); expect(was).toBe(false);
+    for (let far = 260; far > 130; far -= 5) at(far, 20);
+    expect(was).toBe(true); expect(changes).toBe(3);
+    w.room.battle.foe.flood = 0.4; at(120);
+    expect(ear.foe.flood).toBeCloseTo(w.room.state.enemy.flood, 2);
+  });
+
+  it('shows her to everyone for a while when her guns flash in the dark', () => {
+    const w = sail({ hour: 0 });
+    w.cheat('a', { foe: { far: 330 } }); holdFoe(w, 330); w.run(0.2);
+    expect(w.ears.get('a')!.foe).toBeUndefined();
+    w.room.tell('fire', { ship: 1 });
+    for (let i = 0; i < 6 * 60; i++) { holdFoe(w, 330); w.step(); if (i > 1) expect(w.ears.get('a')!.foe).toBeDefined(); }
+    for (let i = 0; i < 2 * 60; i++) { holdFoe(w, 330); w.step(); }
+    expect(w.ears.get('a')!.foe).toBeUndefined();
+  });
+
+  it('by day she is seen from the start, and the news says which way to look either way', () => {
+    for (const hour of [0, 12]) {
+      const w = sail({ hour });
+      w.cheat('a', { foe: { far: 210, bearing: Math.PI / 2 } }); w.run(0.1);
+      if (hour) expect(w.ears.get('a')!.foe).toBeDefined();
+      expect(w.sent.find((s) => (s.m as any).id === 'foe-sighted')!.m.to).toBe(2);
+    }
+  });
+
+  it('decides for each player by where they stand', () => {
+    const w = sail({ hour: 12 }); w.join('b');
+    w.cheat('b', { land: [GUARD_POSTS[0].x + 30, GUARD_POSTS[0].z] }); w.run(0.2);
+    expect(w.ears.get('a')!.state.guards?.length ?? 0).toBe(0);
+    expect(w.ears.get('b')!.state.guards).toHaveLength(GUARD_POSTS.length);
+    w.cheat('b', { guards: 'wake' }); w.run(2);
+    const near = w.ears.get('b')!.state.guards;
+    w.room.state.guards.forEach((g: any, i: number) => { expect(near[i].act).toBe(g.act); expect(near[i].x).toBe(g.x); });
+    // The other sails over: everything as it now is, not as it was.
+    w.cheat('a', { at: [LAIR.x + LAIR.r + 60, LAIR.z, 0] }); w.run(0.2);
+    w.room.state.guards.forEach((g: any, i: number) => { expect(w.ears.get('a')!.state.guards[i].act).toBe(g.act); });
+  });
+
+  it('keeps loot adrift to itself until it is near, and never hides what the crew know of', () => {
+    const w = sail({ hour: 12 });
+    w.room.haul.float(LOOT.BARREL, 900, 0); w.run(0.2);
+    const i = w.room.state.loot.findIndex((a: any) => a.frame === FRAME.WATER), mine = () => w.ears.get('a')!.state.loot[i];
+    expect(i).toBeGreaterThan(0);
+    expect(mine().kind).toBeFalsy(); expect(mine().x).toBeUndefined();
+    expect(w.ears.get('a')!.state.loot[0].kind).toBe(LOOT.CHEST);
+    w.cheat('a', { at: [900 - DRAWN.afloat - 10, 0, 0] }); w.run(0.2);
+    expect(mine().kind).toBe(LOOT.BARREL); expect(mine().x).toBe(900);
+    w.cheat('a', { at: [0, 0, 0] }); w.run(0.2);
+    expect(mine().kind).toBeFalsy();
+  });
+
+  it('gives someone who comes back on a new connection the same picture, and nothing more', () => {
+    const w = sail({ hour: 0 });
+    w.cheat('a', { foe: { far: 60 } }); holdFoe(w, 60); w.run(0.2);
+    w.comeBack('a'); w.run(0.1);
+    expect(w.ears.get('a')!.foe).toBeDefined();
+    expect(foeFar(w)).toBeLessThan(80);
+    holdFoe(w, 600);
+    const again = w.comeBack('a'); holdFoe(w, 600); w.run(0.1);
+    expect(again.foe).toBeUndefined();
+    expect(w.room.lookout.eyes.size).toBe(1);
+  });
+});

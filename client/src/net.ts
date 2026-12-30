@@ -4,7 +4,7 @@ import { C, S, Timeline } from './timeline.ts';
 
 type Crew = PlayerState & { slot: number };
 export interface Hole { x: number; y: number; z: number; open: boolean; mend: number }
-interface Voyage { t: number; storm: number; level: number; ship: ShipState; foe: number; enemy: ShipState; men: number; holes: ArrayLike<Hole>; hp: ArrayLike<number>; mate: number; bo: { x: number; y: number; z: number; yaw: number; station: number; ctl: number; ctl2: number }; bound: number; busy: ArrayLike<number>; loot: ArrayLike<Loot>; gold: number; food: number; voyage: number; site: number; lair: boolean; players: Map<string, Crew> }
+interface Voyage { t: number; storm: number; level: number; ship: ShipState; foe: number; /** Missing while she is too far off, or too well hidden by the dark, for us to be told of her. */ enemy?: ShipState; men: number; holes: ArrayLike<Hole>; hp: ArrayLike<number>; mate: number; bo: { x: number; y: number; z: number; yaw: number; station: number; ctl: number; ctl2: number }; bound: number; busy: ArrayLike<number>; loot: ArrayLike<Loot>; gold: number; food: number; voyage: number; site: number; lair: boolean; players: Map<string, Crew> }
 type Input = { data: PlayerInput; send(): number };
 
 export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number }
@@ -73,8 +73,8 @@ export class Net {
     o[S.x] = s.x; o[S.z] = s.z; o[S.heading] = s.heading; o[S.speed] = s.speed; o[S.flood] = s.flood;
     o[S.wheel] = s.wheel; o[S.sail] = s.sail; o[S.trim] = s.trim; o[S.anchor] = s.anchor; o[S.pace] = s.pace;
     const e = v.enemy;
-    o[S.foe] = v.foe ?? 0;
-    if (v.foe) { o[S.fx] = e.x; o[S.fz] = e.z; o[S.fheading] = e.heading; o[S.fspeed] = e.speed; o[S.fflood] = e.flood; o[S.fwheel] = e.wheel; o[S.fsail] = e.sail; o[S.ftrim] = e.trim; }
+    o[S.foe] = e ? v.foe ?? 0 : 0;
+    if (e && v.foe) { o[S.fx] = e.x; o[S.fz] = e.z; o[S.fheading] = e.heading; o[S.fspeed] = e.speed; o[S.fflood] = e.flood; o[S.fwheel] = e.wheel; o[S.fsail] = e.sail; o[S.ftrim] = e.trim; }
     const m = v.bo;
     o[S.bx] = m.x; o[S.by] = m.y; o[S.bz] = m.z; o[S.byaw] = m.yaw; o[S.bstation] = m.station; o[S.bctl] = m.ctl; o[S.bctl2] = m.ctl2;
     for (let i = 0; i < MAX_CREW; i++) o[S.crew + i * C.size] = 0;

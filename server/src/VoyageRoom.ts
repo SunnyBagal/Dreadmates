@@ -9,6 +9,7 @@ import { Battle, FOE, freshShip, type Sim } from './battle.ts';
 import { Guards } from './guards.ts';
 import { Hands } from './hands.ts';
 import { Haul } from './haul.ts';
+import { Lookout } from './lookout.ts';
 import { Mate } from './mate.ts';
 import { Helmsman, MATE, berthNear, warp } from './pilot.ts';
 import { Powder } from './powder.ts';
@@ -45,6 +46,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   readonly targets: Targets[] = [];
   private arsenal!: Arsenal;
   private raiders!: Raiders;
+  private lookout!: Lookout;
   private hands = new Hands();
   private powder!: Powder;
   /** Raiders may come. Off in tests, until one asks for them. */
@@ -106,6 +108,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     // Tests call the enemy when they want her.
     if (process.env.DM_TEST === '1' || options.foe === 0) { this.raids = false; this.battle.next = Infinity; }
     this.syncShip();
+    this.lookout = new Lookout(this.state, this.ship, this.pose);
     this.onMessage('weather', (_c, v: unknown) => { this.stormTarget = finite(v, 0, 1, this.stormTarget); });
     this.onMessage('order', (c, v: unknown) => {
       const p = this.state.players.get(c.sessionId);
@@ -131,10 +134,12 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.downed[slot] = 0;
     this.hands.fresh(slot);
     this.state.players.set(client.sessionId, p);
+    this.lookout.look(this.clients, this.stormTarget);
   }
   private faults = 0;
   /** Something went wrong in here. Say so, and sail on: otherwise one bad step would take every other crew's room down with it. */
   onUncaughtException(e: Error, where: string): void { if (this.faults++ < 5 || this.faults % 3600 === 0) console.error(`Fault ${this.faults} in ${where}, room ${this.roomId}:`, e); }
+  onBeforePatch(): void { this.lookout.look(this.clients, this.stormTarget); }
   onLeave(client: Client): void {
     const p = this.state.players.get(client.sessionId);
     if (p) { this.haul.drop(p); this.state.busy[p.slot] = 0; }
@@ -262,8 +267,12 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private layHoard = (): boolean => this.haul.lodge(LOOT.HOARD, HOARD_AT.x, HOARD_AT.z, HOARD_AT.yaw) >= 0;
   /** News carries its moment, so it is never told before what it is about can be seen. */
   private tell(type: string, m: unknown): void {
-    if (m === 'foe-sighted') this.raiders.muster();
-    this.broadcast(type, type === 'news' ? { t: this.state.t, id: m } : m);
+    if (type === 'fire' && (m as { ship: number }).ship === 1) this.lookout.flash();
+    if (m !== 'foe-sighted') return this.broadcast(type, type === 'news' ? { t: this.state.t, id: m } : m);
+    this.raiders.muster();
+    // Which way to look, in eighths of a turn from the bow. She may still be too far off in the dark to be sent.
+    const f = this.battle.foe, s = this.sim, to = wrapAngle(Math.atan2(f.x - s.x, f.z - s.z) - s.heading);
+    this.broadcast(type, { t: this.state.t, id: m, to: (Math.round(to / (Math.PI / 4)) + 8) % 8 });
   }
   private mend(h: { open: boolean; mend: number }, dt: number): void {
     h.mend += dt * (1 / LEAK.mend + 0.25);

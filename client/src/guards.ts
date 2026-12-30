@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ACT, BLOWS, GUARD, GUARD_POSTS, LAIR, SWEEP, clamp, groundHeight, wrapAngle } from '@dreadmates/shared';
+import { ACT, BLOWS, DRAWN, GUARD, GUARD_POSTS, LAIR, SWEEP, clamp, groundHeight, wrapAngle } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
 import type { Fight } from './fight.ts';
 import type { Net } from './net.ts';
@@ -9,8 +9,6 @@ import type { Env } from './scene/env.ts';
 interface Synced { kind: number; act: number; x: number; z: number; yaw: number; hp: number }
 interface Lair { guards: ArrayLike<Synced>; lair: boolean; t: number }
 const FIELDS = 5, SIZE = 1 + GUARD_POSTS.length * FIELDS, RING = 24;
-/** Beyond this they are not drawn: the rocks hide them anyway. */
-const SEEN = 170;
 
 /** The guardians as we see and hear them: played back on the same clock as the crew and the ship. */
 export class GuardsView {
@@ -43,7 +41,7 @@ export class GuardsView {
   }
 
   update(t: number, eye: THREE.Vector3, sight: number, fight: Fight, audio: Audio, dt: number): void {
-    this.group.visible = this.count > 0 && Math.hypot(eye.x - LAIR.x, eye.z - LAIR.z) < Math.min(SEEN, sight + LAIR.r);
+    this.group.visible = this.count > 0 && Math.hypot(eye.x - LAIR.x, eye.z - LAIR.z) < Math.min(DRAWN.guards, sight + LAIR.r);
     if (!this.count) return;
     let n = this.count - 1;
     const oldest = Math.max(0, this.count - RING + 1);

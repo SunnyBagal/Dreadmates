@@ -12,7 +12,8 @@ export const PlayerSchema = schema({
   held: t.uint8(),
   /** What is in their arms: one of LOAD. */
   load: t.uint8(),
-  yaw: t.float32(), pitch: t.float32(),
+  /** As fine as the input they come from, so nothing is lost and prediction still agrees to the last bit. */
+  yaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }), pitch: t.quantized({ min: -1.6, max: 1.6, bits: 16 }),
   /** Weapons. See `Arms` in the shared rules. */
   item: t.uint8(), pistol: t.uint8(), rifle: t.uint8(), wait: t.uint8(), charge: t.uint8(), blows: t.uint8(),
   /** Who they are: one of HERO, the name over their head, and whether the server plays them. */
@@ -35,10 +36,12 @@ export const HoleSchema = schema({
 }, 'Hole');
 export type HoleSchema = SchemaType<typeof HoleSchema>;
 
+/** What a player is only sent when they could see it. `lookout.ts` decides. Unsent, the raider and the guardians are missing, and a loot slot reads as empty. */
+export const SEEN = { FOE: 1, GUARDS: 2, AFLOAT: 4 } as const;
 /** One thing worth having. See `Loot` in the shared rules. */
 export const LootSchema = schema({
-  kind: t.uint8(), frame: t.uint16(),
-  x: t.float32(), y: t.float32(), z: t.float32(), yaw: t.float32(),
+  kind: t.uint8().view(SEEN.AFLOAT), frame: t.uint16(),
+  x: t.float32().view(SEEN.AFLOAT), y: t.float32(), z: t.float32().view(SEEN.AFLOAT), yaw: t.float32(),
   by: t.uint8(), deep: t.boolean(), work: t.float32(),
 }, 'Loot');
 export type LootSchema = SchemaType<typeof LootSchema>;
@@ -68,7 +71,8 @@ export const VoyageState = schema({
   ship: ShipSchema,
   /** 0 no enemy, 1 sailing, 2 going down. */
   foe: t.uint8(),
-  enemy: ShipSchema,
+  /** Only sent to those who could see her. */
+  enemy: t.ref(ShipSchema).view(SEEN.FOE),
   /** Her crew on deck. See `MEN` in the shared rules. */
   men: t.uint8(),
   holes: t.array(HoleSchema),
@@ -92,7 +96,8 @@ export const VoyageState = schema({
   bo: MateSchema,
   /** The island he is bound for, plus one. 0 for none. */
   bound: t.uint8(),
-  guards: t.array(GuardSchema),
+  /** Only sent to those near enough to the black island. */
+  guards: t.array(GuardSchema).view(SEEN.GUARDS),
   /** Has this crew been close enough to the black island to know it again? */
   lair: t.boolean(),
   players: t.map(PlayerSchema),

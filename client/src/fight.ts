@@ -240,8 +240,7 @@ export class Fight {
     }
     if (type === 'news') {
       if (m.id === 'foe-sighted') {
-        const to = wrapAngle(Math.atan2(T[S.fx] - T[S.x], T[S.fz] - T[S.z]) - T[S.heading]);
-        this.tell(`Raiders ${POINTS[(Math.round(to / (Math.PI / 4)) + 8) % 8]}! Man the cannons.`);
+        this.tell(`Raiders ${POINTS[m.to]}! Man the cannons.`);
         this.audio.bell(3);
       } else if (m.id.startsWith('dug:')) {
         const [, kind, left] = m.id.split(':').map(Number);
