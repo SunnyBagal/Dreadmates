@@ -1,5 +1,5 @@
 import {
-  FIRES, FRAME, KEG, LOOT, LOOT_SLOTS, STATION, hullHalfWidth, shipToWorld, worldToShip,
+  FIRES, FRAME, KEG, LOOT, LOOT_SLOTS, STATION, hullHalfWidth, shipToWorld, worldToShip, worldY,
   type Loot, type Pose, type Sea, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import type { PlayerSchema, VoyageState } from './schema.ts';
@@ -43,7 +43,7 @@ export class Powder implements Targets {
   /** Someone's feet, in the world. */
   private stand(p: PlayerSchema, out: Vec3): Vec3 {
     if (p.frame === FRAME.SHIP) return shipToWorld(this.room.pose, p.x, p.y, p.z, out);
-    out.x = p.x; out.z = p.z; out.y = p.y + (p.frame === FRAME.WATER ? this.room.sea.height(p.x, p.z) : 0);
+    out.x = p.x; out.z = p.z; out.y = p.frame === FRAME.WATER ? worldY(p.y, this.room.sea.height(p.x, p.z)) : p.y;
     return out;
   }
 

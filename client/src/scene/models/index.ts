@@ -4,6 +4,7 @@
  * `itemMaterial()` is what they are painted for: it knows wood from metal. Any material with `vertexColors` works too.
  */
 export { cutlass, pistol, rifle } from './arms.ts';
+export { planks } from './timber.ts';
 export { forearm } from './hand.ts';
 export { barrel, bucket, bucketWater, powderKeg } from './cooper.ts';
 export { CARD, cardTexture, compassCard, helmCompass } from './compass.ts';
