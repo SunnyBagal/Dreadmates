@@ -115,7 +115,7 @@ function launch(d: ShipDef, slot: number): void {
   fight = new Fight(env, d, spray, wake, audio, lamps.foeLights);
   foeLamps = lanternsOf(RAIDER);
   fitOut(fight.hold);
-  scene.add(...fight.foes.map((f) => f.ship.group), fight.fx.group, fight.sight.view.mesh);
+  scene.add(...fight.foes.map((f) => f.ship.group), fight.fx.group, fight.tricks.group, fight.sight.view.mesh);
   fight.onAble = (type, m) => abilities.told(type, m);
   weapons = new Weapons(camera, slot, d, pose, crew, fight, spray, wake, audio);
   scene.add(weapons.view.streaks, weapons.view.trails.mesh);
@@ -196,7 +196,7 @@ let first = !testing || params.get('view') !== '3', peeping = false;
 /** Lying felled ashore: whether we looked out of our own eyes before, which way round the view stands, and that it has only just begun. */
 let lying = false, stoodFirst = true, lieWay = 0, lieCut = false; const lieAt = new THREE.Vector3(), lieLook = new THREE.Vector3();
 let turn = 0, lastHeading = 0, sway = 0.5, bowWas = 0, tall = 0, low = 0, under = false;
-let fixedCamera: { from: Vec3; to: Vec3; ship: boolean } | undefined;
+let fixedCamera: { from: Vec3; to: Vec3; ship: boolean; /** Fixed to the first raider. */ foe?: boolean } | undefined;
 let last = performance.now();
 
 const a: Vec3 = { x: 0, y: 0, z: 0 }, local: Vec3 = { x: 0, y: 0, z: 0 };
@@ -528,8 +528,8 @@ function placeCamera(dt: number): void {
   const n = net!, m = memory[n.slot], deck = deckPose(n.self.frame), aboard = deck !== undefined, on = onFoe(n.self.frame) ? RAIDER : def, home = deck ?? pose;
   worldToShip(home, m.feet.x, m.feet.y, m.feet.z, local);
   if (fixedCamera) {
-    const c = fixedCamera;
-    if (c.ship) { shipToWorld(pose, c.from.x, c.from.y, c.from.z, a); camera.position.set(a.x, a.y, a.z); shipToWorld(pose, c.to.x, c.to.y, c.to.z, a); look.set(a.x, a.y, a.z); }
+    const c = fixedCamera, on = c.foe ? fight.foes[0].pose : pose;
+    if (c.ship) { shipToWorld(on, c.from.x, c.from.y, c.from.z, a); camera.position.set(a.x, a.y, a.z); shipToWorld(on, c.to.x, c.to.y, c.to.z, a); look.set(a.x, a.y, a.z); }
     else { camera.position.set(c.from.x, c.from.y, c.from.z); look.set(c.to.x, c.to.y, c.to.z); }
     camera.up.set(0, 1, 0);
     camera.lookAt(look);

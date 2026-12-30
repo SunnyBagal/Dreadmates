@@ -1,4 +1,4 @@
-import { FRAME, HAVEN, RAIDER, SWELL, aheadOf, clamp, crestAt, noCrest, shipToWorld, wrapAngle, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import { FRAME, HAVEN, RAIDER, SWELL, TRICK, aheadOf, clamp, crestAt, noCrest, shipToWorld, wrapAngle, type ShipDef, type Vec3 } from '@dreadmates/shared';
 import { FOE, type Foe, type Sim } from './foe.ts';
 import { alongside, safeHeading, steer } from './pilot.ts';
 import type { VoyageState } from './schema.ts';
@@ -16,7 +16,7 @@ export const CAPTAIN = {
   /** Metres behind which a chaser has kept up: no use running from him. */
   chased: 48,
   /** Chests sold before they board anybody, seconds we lie still before they think of it, how often they try, for how long, and how fast they haul the two ships together. */
-  bold: 1, still: 7, tries: 2, board: 48, haul: 0.9,
+  bold: 1, still: 7, /** and how long one with a hook waits, whoever he has before him */ eager: 14, tries: 2, board: 48, haul: 0.9,
   /** Hull to hull there is no slipping away: how near that is, how long she lies there and fights it out, and how far off she must get before it can happen again. */
   locked: 15, holds: 30, free: 32,
 } as const;
@@ -64,7 +64,7 @@ export class Captain {
         if (this.since > CAPTAIN.board || far > 70 || !(f.men & 6)) this.turn(MOOD.BEAM);
         break;
       default: {
-        if (fit && far < 60 && (weak && ours.speed < 7 || this.still > CAPTAIN.still) && !(pair && pair.captain.mood === MOOD.BOARD)) { this.tries++; this.turn(MOOD.BOARD); break; }
+        if (fit && far < 60 && (weak && ours.speed < 7 || this.still > CAPTAIN.still || f.tricks.kind === TRICK.HOOK && this.since > CAPTAIN.eager) && !(pair && pair.captain.mood === MOOD.BOARD)) { this.tries++; this.turn(MOOD.BOARD); break; }
         if (held) break;
         if (hurt && far < 100) { this.runs++; this.turn(MOOD.AWAY); break; }
         // Two of them never lie on the same side for long: whoever is further off goes round.

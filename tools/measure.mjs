@@ -5,6 +5,7 @@
 // lair does too, with every guardian up and hunting.
 // reef, wreck and deep are under water, off Gullbone, at a wreck and out in the open. reeftop, wrecktop and deeptop are the same spots seen from just above the surface.
 // hour: 0 to 24, 18 (the golden evening) unless told. 23 is deep night. storm: 0 to 1, 1 unless told.
+// PAIR=1 sends two raiders, the first hidden in her captain's smoke for as much of the time as it lasts.
 // Only believe it on a quiet machine: the load average is printed with the result. QUERY='&pace=0' holds full quality on a slow machine. PROFILE=1 adds where the script time goes.
 import { chromium } from '@playwright/test';
 import { loadavg } from 'node:os';
@@ -48,12 +49,22 @@ else if (isle) await page.evaluate(([at, land, x, z, lair]) => { const d = windo
   let g = 0; setInterval(() => { const s = d.self(); g = Math.atan2(s.x - x, s.z - z); d.controls.yaw = g + Math.PI / 2 + 0.5 + Math.sin(performance.now() / 2500) * 1.2; d.controls.pitch = -0.08; }, 30);
   if (lair) setInterval(() => d.net().room.send('test', { guards: 'wake', land }), 4000);
   window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); }, [Object.values(berthOf(isle, SHIPS[ship - 1].beam)).concat(0), [isle.x + isle.side * 25, isle.z], isle.x, isle.z, place === 'lair']);
-else await page.evaluate(() => { const d = window.__dm, s = d.def(); d.board(); d.net().room.send('test', { at: [0, 0, 0], sail: 1, anchor: 0, speed: 9, wheel: 0.1, pace: 1, foe: { far: 38, bearing: 1.5, heading: 0 }, place: [1.2, s.quarterdeck, s.stern + 1] }); d.controls.yaw = 0.05; d.controls.pitch = -0.08;
+else await page.evaluate((pair) => { const d = window.__dm, s = d.def(), two = pair ? { foe2: { far: 46, bearing: 0.7, heading: 0.3 } } : {}; d.board(); d.net().room.send('test', { at: [0, 0, 0], sail: 1, anchor: 0, speed: 9, wheel: 0.1, pace: 1, ...two, ...(pair ? { trick: 1 } : {}), foe: { far: 38, bearing: 1.5, heading: 0 }, place: [1.2, s.quarterdeck, s.stern + 1] }); d.controls.yaw = 0.05; d.controls.pitch = -0.08;
   // Our own hands are busy too: each weapon in turn, used as fast as it goes.
   let n = 0; setInterval(() => { d.controls.item = 1 + (n >> 4) % 3; window.dispatchEvent(new MouseEvent(n++ % 2 ? 'mouseup' : 'mousedown', { button: 0 })); }, 250);
   // Keep the fight going: no sinking, and a new raider if one is lost.
-  setInterval(() => { const n = d.net(); n.room.send('test', n.timeline.now[12] === 1 ? { flood: 0.3 } : { flood: 0.3, foe: { far: 38, bearing: 1.5, heading: 0 } }); }, 3000);
-  window.seen = { fire: 0, hit: 0 }; const on = d.net().onBattle; d.net().onBattle = (k, m) => { on(k, m); if (k in window.seen) window.seen[k]++; }; });
+  setInterval(() => { const n = d.net(); if (pair) { const [a, b] = n.voyage.foes; n.room.send('test', { ...(b.is === 1 ? {} : two), ...(a.trick >> 2 & 3 ? {} : { trick: 1 }) }); } n.room.send('test', n.timeline.now[12] === 1 ? { flood: 0.3 } : { flood: 0.3, foe: { far: 38, bearing: 1.5, heading: 0 } }); }, 3000);
+  window.seen = { fire: 0, hit: 0 }; const on = d.net().onBattle; d.net().onBattle = (k, m) => { on(k, m); if (k in window.seen) window.seen[k]++; };
+  // What was in front of us: how many raiders on average, how often her smoke was up, and the most it all cost to draw.
+  const w = window.view = { looks: 0, raiders: 0, smoke: 0, calls: 0, triangles: 0 };
+  setInterval(() => {
+    const n = d.net(), T = n.timeline.now; let x = 0, z = 0, k = 0;
+    for (const f of d.fight().foes) if (f.seen) { const dx = f.pose.x - d.pose.x, dz = f.pose.z - d.pose.z, far = Math.hypot(dx, dz); x += dx / far; z += dz / far; k++; if (Math.cos(Math.atan2(dx, dz) - d.pose.heading - d.controls.yaw) > 0.62) w.raiders++; }
+    // With two of them we look between them.
+    if (pair && k) d.controls.yaw = Math.atan2(x, z) - d.pose.heading;
+    w.looks++; if ((n.voyage.foes[0].trick & 15) === 9) w.smoke++;
+    w.calls = Math.max(w.calls, d.stats.calls); w.triangles = Math.max(w.triangles, d.stats.triangles);
+  }, 100); }, process.env.PAIR === '1');
 if (slow > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow });
 await page.waitForTimeout(3000);
 const mem = () => page.evaluate(() => ({ heapMB: Math.round(performance.memory.usedJSHeapSize / 1e6), meshes: window.__dm.renderer.info.memory.geometries, textures: window.__dm.renderer.info.memory.textures }));
@@ -79,6 +90,6 @@ if (process.env.PROFILE) {
   const all = p.samples.length && Object.values(self).reduce((a, b) => a + b);
   profile = Object.fromEntries(Object.entries(self).sort((a, b) => b[1] - a[1]).slice(0, 28).map(([k, v]) => [k, `${(v / all * 100).toFixed(1)}%`]));
 }
-const r = await page.evaluate(() => { const d = window.__dm, s = d.stats; const g = d.renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return { ...s.summary(), script: s.cpu, calls: s.calls, triangles: s.triangles, eased: d.pace?.(), canvas: d.renderer.domElement.width + 'x' + d.renderer.domElement.height, gpu: x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '?', players: d.net().room.state.players.size, correction: d.net().correction, battle: window.seen, raider_m: Math.round(Math.hypot(d.fight().foes[0].pose.x - d.pose.x, d.fight().foes[0].pose.z - d.pose.z)) }; });
+const r = await page.evaluate(() => { const d = window.__dm, s = d.stats; const g = d.renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); const w = window.view; return { ...s.summary(), ...(w ? { in_view: { raiders: +(w.raiders / w.looks).toFixed(2), smoke: +(w.smoke / w.looks).toFixed(2), calls: w.calls, triangles: w.triangles } } : {}), script: s.cpu, calls: s.calls, triangles: s.triangles, eased: d.pace?.(), canvas: d.renderer.domElement.width + 'x' + d.renderer.domElement.height, gpu: x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '?', players: d.net().room.state.players.size, correction: d.net().correction, battle: window.seen, raider_m: Math.round(Math.hypot(d.fight().foes[0].pose.x - d.pose.x, d.fight().foes[0].pose.z - d.pose.z)) }; });
 console.log(JSON.stringify({ ship, place, hour, storm, load_average: +quiet.toFixed(1), slowdown: slow, seconds, ready_ms: ready, loaded_MB: +(loaded / 1e6).toFixed(2), down_KBps: +((wsBytes - ws0) / 1024 / seconds).toFixed(1), gpu_ms: gpu, ...r, before, after: await mem(), profile, faults }, null, 1));
 await browser.close(); await extra.close();

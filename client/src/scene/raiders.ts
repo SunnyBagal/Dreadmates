@@ -22,6 +22,8 @@ export class RaiderCrew {
   readonly work = POSTS.map(() => 0);
   /** Who stands on our deck, placed in our ship's space, and whose head is down. */
   readonly over = POSTS.map(() => false);
+  /** Who is at his captain's trick, or -1, and what his hands are at. */
+  trick = -1; pose = 0;
   private low = POSTS.map(() => false);
   /** Seconds since one was thrown over the side, or below zero, and which way in her own space. */
   private flown = POSTS.map(() => -1); private way = POSTS.map(() => ({ x: 0, z: 0 }));
@@ -76,8 +78,8 @@ export class RaiderCrew {
         if (up && s > 1.5) { this.flown[i] = -1; c.group.visible = true; }
       }
       v.frame = FRAME.SHIP; v.grounded = true; v.forward = forward; v.speed = speed; v.time = t + i * 2; v.ctl = wheel; v.pitch = 0;
-      v.station = !up ? STATION.DOWN : post.crosses || loose || this.gun ? STATION.NONE : STATION.HELM;
-      v.item = this.item(i); v.busy = this.low[i] ? 7 : this.work[i] === 1 || this.work[i] === 2 ? 4 + this.work[i] : 0;
+      v.station = !up ? STATION.DOWN : post.crosses || loose || this.gun || this.trick === i ? STATION.NONE : STATION.HELM;
+      v.item = this.item(i); v.busy = up && this.trick === i ? this.pose : this.low[i] ? 7 : this.work[i] === 1 || this.work[i] === 2 ? 4 + this.work[i] : 0;
       v.aim = i > 0 ? (this.bits & MEN.aim << (i - 1)) !== 0 : this.gun === 4;
       v.blow = this.since[i]; v.cut = this.cut[i]; v.guard = this.guards[i] ? 1 : 0; v.raider = true;
       v.charge = this.armed[i] || v.aim ? 0 : clamp(this.since[i] / 2.5, 0, 1) % 1;
@@ -89,5 +91,5 @@ export class RaiderCrew {
   /** Where he stands, in her space. */
   place(i: number): { x: number; y: number; z: number } { return this.at[i]; }
   /** What each has in hand, for the mesh. */
-  item(i: number): number { return !(this.bits >> i & 1) || this.work[i] ? ITEM.HANDS : this.armed[i] ? ITEM.SWORD : POSTS[i].crosses || this.gun ? ITEM.RIFLE : ITEM.HANDS; }
+  item(i: number): number { return !(this.bits >> i & 1) || this.work[i] || this.trick === i ? ITEM.HANDS : this.armed[i] ? ITEM.SWORD : POSTS[i].crosses || this.gun ? ITEM.RIFLE : ITEM.HANDS; }
 }

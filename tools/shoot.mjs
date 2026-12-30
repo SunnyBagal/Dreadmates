@@ -13,6 +13,9 @@ const off = (i, g, out, up) => { const o = ISLANDS[i], e = inland(o, o.x + Math.
 // Off the end of the first pier: so far out to sea, so high, so far along.
 const byPier = (out, y, z) => { const o = ISLANDS.find((i) => i.pier); return { x: o.quay.x + o.side * out, y, z: o.quay.z + z }; };
 const byWreck = (n, x, y, z) => { const p = { x: 0, z: 0 }; wreckToWorld(WRECKS[n], x, z, p); return { x: p.x, y: WRECKS[n].y + y, z: p.z }; };
+// The same on the first raider, as she sails; and one of her captains at his trick: `play` 1 for the warning and 2 for the thing itself.
+const hers = (from, to) => ({ ...ship(from, to), foe: true });
+const trick = (kind, play, still, cam) => ({ storm: 0, hour: 11, wait: 200, foe: { far: 20, bearing: 1.57, heading: 0 }, test: { anchor: 1, holdFire: true, trick: kind }, until: `(__dm.net().voyage.foes[0].trick >> 2 & 3) === ${play}`, still, cam });
 const sea = (from, to, more = {}) => ({ storm: 0, wait: 2500, cam: { from, to }, ...more });
 const v = (x, y, z) => ({ x, y, z });
 const onDeck = { storm: 0, wait: 1500, place: [0, 1.5, 3.6], yaw: 0.25, pitch: -0.05 };
@@ -109,8 +112,18 @@ const SHOTS = {
   volley: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: 0.05, foe: { far: 40, bearing: 1.5, heading: 0 }, test: { holdFire: true }, click: 120, cam: ship([8, 3.4, 3], [3, 1.6, -2]) },
   enemy: { storm: 0, wait: 3000, foe: { far: 26, bearing: 1.5, heading: 0 }, test: { holdFire: true }, cam: ship([10, 3.5, 8], [24, 3, 2]) },
   enemypair: { storm: 0, hour: 11, wait: 3000, foe: { far: 34, bearing: 0.5, heading: 0 }, test: { holdFire: true, foe2: { far: 44, bearing: -0.3, heading: 0.4 } }, cam: ship([-4, 9, -20], [4, 2, 20]) },
-  mending: { storm: 0, hour: 11, wait: 500, foe: { far: 20, bearing: 1.5, heading: 0 }, test: { anchor: 1, holdFire: true }, then: { holed: 4 }, cam: ship([13, 4.4, 4], [20, 2.2, 0]) },
-  pumping: { storm: 0, hour: 11, wait: 500, foe: { far: 20, bearing: 1.5, heading: 0, flood: 0.5 }, test: { anchor: 1, holdFire: true }, cam: ship([13, 4.4, 4], [20, 2.2, 0]) },
+  // Her crew at work, from close by her own rail.
+  mending: { storm: 0, hour: 11, wait: 200, foe: { far: 20, bearing: 1.5, heading: 0 }, test: { anchor: 1, holdFire: true }, then: { holed: 4 }, until: '__dm.fight().foes[0].men.work.includes(1)', still: 700, cam: hers([-6.4, 4.6, 3.4], [-1, 1.7, 0]) },
+  pumping: { storm: 0, hour: 11, wait: 200, foe: { far: 20, bearing: 1.5, heading: 0, flood: 0.5 }, test: { anchor: 1, holdFire: true }, until: '__dm.fight().foes[0].men.work.includes(2)', still: 700, cam: hers([-6.4, 4.6, 3.4], [-1, 1.7, 0]) },
+  // Her captain's tricks: each while there is still time to stop it, and at work.
+  smokepot: trick(1, 1, 1100, hers([-4.6, 5.4, -2.2], [0, 3, -5.4])),
+  smoke: trick(1, 2, 2600, ship([-3, 5.5, -9], [16, 2, 12])),
+  brazier: trick(2, 1, 2200, hers([-6, 4.2, 4.4], [-1, 2, 0])),
+  brazierfar: trick(2, 1, 2200, ship([-1.5, 3.4, -1], [20, 2.5, 0])),
+  hotshot: { ...trick(2, 2, 0, ship([-5, 7, -10], [14, 2, 2])), test: { anchor: 1, trick: 2 }, until: '__dm.fight().foes[0].since.some((s) => s < 0.25)', still: 60 },
+  hookswing: trick(3, 1, 1300, hers([-6, 4.2, 4.4], [-1, 3, 0])),
+  hooked: trick(3, 2, 1200, ship([-5, 6, -8], [9, 1.6, 4])),
+  hookedeye: { ...trick(3, 2, 1200), place: [0.2, 1.5, -0.5], yaw: 1.35, pitch: -0.12, cam: undefined },
   enemyhurt: { storm: 0, wait: 3500, foe: { far: 30, bearing: 1.5, heading: 0, flood: 0.8 }, test: { holdFire: true }, cam: ship([10, 3.5, 6], [30, 3, 2]) },
   holed: { storm: 0, wait: 1500, test: { breach: 3 }, cam: ship([-0.3, 1.0, 1.2], [0.8, 0.1, -3]) },
   flooded: { storm: 0, wait: 1500, test: { breach: 2, flood: 0.45 }, cam: ship([-0.1, 1.15, 1.6], [0.2, 0.2, -3]) },
@@ -376,6 +389,8 @@ async function one(name) {
     setInterval(() => { if (d.net().timeline.now[12] !== 1) return; const to = lead(); d.controls.yaw += w(to.yaw - d.pose.heading - d.controls.yaw) * 0.5; d.controls.pitch += (to.pitch - d.controls.pitch) * 0.3; }, 16);
   }); await p.waitForTimeout(1500); }
   if (s.struck) { await p.evaluate(() => { const d = window.__dm; dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }); await p.waitForFunction(() => window.__dm.fight().sight.home, null, { polling: 'raf', timeout: 9000 }); }
+  // Wait for something to happen, and then a moment more.
+  if (s.until) { await p.waitForFunction(s.until, null, { polling: 'raf', timeout: 15000 }); await p.waitForTimeout(s.still ?? 0); }
   if (s.flash) await p.waitForFunction(() => window.__dm.net().timeline.now[0] % 11.3 < 0.12, null, { polling: 'raf', timeout: 20000 });
   if (s.after2) { await p.evaluate((m) => window.__dm.net().room.send('test', m), s.after2); await p.waitForTimeout(s.then); }
   if (s.track) await p.evaluate(() => { setInterval(() => { const d = window.__dm, f = d.fight().foes[0].pose, m = d.memory[d.net().slot].feet; d.controls.yaw = Math.atan2(f.x - m.x, f.z - m.z) - d.pose.heading; d.controls.pitch = 0.01; }, 8); });

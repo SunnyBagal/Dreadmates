@@ -1,4 +1,5 @@
 // Ten voyages, many times over, with a good crew and with a poor one: node tools/voyages.mjs [runs]
+// HOARD=0.18 lets them try for the black island's hoard once a voyage, from the second on (FROM=1 for the first), with that chance of winning it: about 0.02 alone, 0.18 for two, 0.5 for three and 0.72 for four.
 // Loot, food, planks, prices and stocks are the server's own code and clock. How well a crew sails, fights and saves is what is supposed here, in SKILL.
 import { COUNTER_AT, CUTTER, FOOD, FRAME, HOARD_WORTH, HP, HULL, LOOT, PIT, PLANKS, TRADER, WARE, WARES, berthOf, chestValue, landFloor, rng, worth } from '../shared/src/index.ts';
 import { RAID, freshShip } from '../server/src/battle.ts';
@@ -22,6 +23,7 @@ export function crew(kind, seed, voyages = 10) {
   const p = new PlayerSchema(); Object.assign(p, { slot: 0, frame: FRAME.LAND, x: COUNTER_AT.x, z: COUNTER_AT.z, y: landFloor(COUNTER_AT.x, COUNTER_AT.z, 9, 9), vx: 0, vy: 0, vz: 0, station: 0, load: 0, yaw: 0, grounded: true, held: 0 });
   st.players.set('a', p);
   const ship = freshShip(), sea = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 }, pier = { ...sea, ...berthOf(TRADER, CUTTER.beam) }, lines = [];
+  const luck = rng(seed + 7777);
   let hull = 1, hurt = 0, spent = 0, great = 0, day;
   const between = ([a, b]) => a + r() * (b - a);
   /** Bring what floats aboard, or as much of it as this crew manages. */
@@ -77,6 +79,7 @@ export function crew(kind, seed, voyages = 10) {
     else { haul.bury(st.site + 1); day.chestLost = true; }
     if (st.voyage !== count + (home ? 1 : 0)) throw new Error(`${kind} ${seed}, voyage ${v}: the chest was ${home ? 'brought home and not sold' : 'lost and sold'}`);
     const h = haul.handyFor(p, pier, { height: () => 0 }); if (h.act === 'sellall') haul.use(p, h, pier);
+    if (v >= Number(process.env.FROM ?? 2) && luck() < Number(process.env.HOARD ?? 0)) st.gold += worth(LOOT.HOARD, count);
     day.income = st.gold - before;
     // Mend first, then eat, then save. A crew puts off the Brig while either store is empty.
     const buy = (ware) => { const got = till.buy(p, ware, pier); if (got && 'to' in got) { spent += WARES[ware].gold; if (day.bought[ware] !== undefined) day.bought[ware]++; tend(); return true; } return false; };

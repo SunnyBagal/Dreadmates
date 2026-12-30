@@ -5,6 +5,7 @@ import type { Foe } from '../foe.ts';
 import { GUNNER, JOB } from './kinds.ts';
 import { DONE, FAIL, GOING, flat, type Job, type Mind } from './mind.ts';
 import { go, hang, take } from './travel.ts';
+import { veiled } from '../tricks.ts';
 
 /** With the wheel to mind as well he is slower and wilder: a raid is a crew's work. Ember has the steadiest hand aboard. */
 const HURRIED = { reload: 1.6, aim: 1.4 } as const, EMBER = 0.7;
@@ -143,7 +144,7 @@ const CANNON: Job = {
     if (!take(b, m, STATION.CANNON + g, dt)) return b.spoken(STATION.CANNON + g) ? DONE : GOING;
     const told = m.order === ORDER.GUNS, e = quarry(b, g, told, 0.3) ?? (b.target && b.fair(b.target, told) ? b.target : undefined);
     if (!e) { m.body.face(c.side * Math.PI / 2 + Math.sin(b.now * 0.3 + g) * 0.3, GUN.rest); return told ? GOING : DONE; }
-    const alone = !helmsman(b, m), wild = (alone ? HURRIED.aim : 1) * (m.p.hero === HERO.EMBER ? EMBER : 1);
+    const alone = !helmsman(b, m), wild = (alone ? HURRIED.aim : 1) * (m.p.hero === HERO.EMBER ? EMBER : 1) * veiled(e);
     if (m.step === 0) { m.step = 1; m.wait = Math.max(m.wait, 0.5); m.shakeX = shake(b) * GUNNER.side * wild; m.shakeY = shake(b) * GUNNER.up * wild; }
     const l = sight(b, g, e), bears = Math.abs(l.traverse) < GUN.traverse && l.range < GUNNER.fire;
     m.body.face(c.side * Math.PI / 2 + clamp(l.traverse + m.shakeX, -GUN.traverse, GUN.traverse), clamp(l.lift + m.shakeY, GUN.low, GUN.high));

@@ -1,5 +1,6 @@
 import { FOES, foeFrame, type Pose, type ShipState } from '@dreadmates/shared';
 import { Captain } from './captain.ts';
+import { Tricks } from './tricks.ts';
 import { Hurts } from './hurts.ts';
 import { Plights } from './plights.ts';
 import type { Raiders } from './raiders.ts';
@@ -18,6 +19,8 @@ export class Foe implements Sim {
   readonly id: number; readonly frame: number;
   readonly pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
   readonly captain: Captain;
+  /** What he can do that others cannot. */
+  readonly tricks: Tricks;
   /** Her men. The room gives her them; in a fight between bare ships there are none. */
   crew: Raiders | undefined;
   /** Her side, and what is wrong with it. */
@@ -34,7 +37,7 @@ export class Foe implements Sim {
   /** What her crew are being fooled by. */
   readonly ruses: Ruses;
   private st: VoyageState;
-  constructor(st: VoyageState, id: number, ruses = new Ruses(st)) { this.st = st; this.ruses = ruses; this.id = id; this.frame = foeFrame(id); this.captain = new Captain(st); }
+  constructor(st: VoyageState, id: number, ruses = new Ruses(st)) { this.st = st; this.ruses = ruses; this.id = id; this.frame = foeFrame(id); this.captain = new Captain(st); this.tricks = new Tricks(st, this); }
 
   get is(): number { return this.st.foes[this.id].is; }
   set is(v: number) { this.st.foes[this.id].is = v; }
@@ -59,7 +62,7 @@ export class Foe implements Sim {
 export function berthFoes(st: VoyageState): void {
   while (st.foes.length < FOES) {
     const f = new FoeSchema();
-    f.is = f.men = 0; f.hull = 1; f.ship = new ShipSchema();
+    f.is = f.men = f.trick = 0; f.hull = 1; f.ship = new ShipSchema();
     copyShip(f.ship, freshShip());
     st.foes.push(f);
   }

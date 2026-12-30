@@ -16,7 +16,8 @@ test('a keg beside the raider holes her, and when she sinks her cargo can be hoo
 
   await send(p, { foe: { far: 60, bearing: 1.5, heading: 0, flood: 1 } });
   const afloat = () => p.evaluate(() => [...window.__dm.net().voyage.loot].filter((a: any) => a.kind && a.frame === 1000 && !a.by).map((a: any) => ({ kind: a.kind, x: a.x, z: a.z })));
-  await expect.poll(async () => (await afloat()).filter((a) => a.kind === LOOT.BARREL).length).toBeGreaterThanOrEqual(3);
+  // One barrel is certain. The rest of what bobs up is luck: see CARGO.
+  await expect.poll(async () => (await afloat()).filter((a) => a.kind === LOOT.BARREL).length).toBeGreaterThanOrEqual(1);
   // Come alongside the first of them, and lean out with the hook.
   const b = (await afloat()).find((a) => a.kind === LOOT.BARREL)!;
   await send(p, { at: [b.x + 5, b.z - 3.2, 0], place: [-1.6, CUTTER.deck, 3.2] });
