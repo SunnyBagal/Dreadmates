@@ -27,7 +27,8 @@ export class EmberView implements HeroView {
   constructor() {
     const b = new THREE.RingGeometry(0.965, 1, 64, 1);
     b.rotateX(-Math.PI / 2);
-    this.rings = new THREE.InstancedMesh(b, new THREE.MeshBasicMaterial({ color: 0xff3a10, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), KEGS);
+    // The same shader as the dots of a shot's path.
+    this.rings = new THREE.InstancedMesh(b, new THREE.MeshBasicMaterial({ color: 0xff3a10, transparent: true, opacity: 0.75, depthWrite: false, fog: false, toneMapped: false }), KEGS);
     this.rings.renderOrder = 6;
     this.ready(this.rings);
   }
