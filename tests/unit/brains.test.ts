@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ACT, BTN, COUNTER_AT, FRAME, HOARD_AT, HP, HELM, ITEM, LAIR, LOOT, ORDER, SHARK, STATION, TRADER, berthOf, landFloor, rng } from '@dreadmates/shared';
+import { GOOD, many } from './brawl.ts';
+import { lair } from './lair.ts';
 import { TestRoom, idle } from './room.ts';
 
 const seeded = (seed: number, work: () => void): void => { const real = Math.random; Math.random = rng(seed); try { work(); } finally { Math.random = real; } };
@@ -62,6 +64,15 @@ describe('mates in trouble', () => {
     };
     expect(beaten(true)).toContain('fight'); expect(beaten(true)).not.toContain('come aboard');
     expect(beaten(false)).toContain('come aboard'); expect(beaten(false)).not.toContain('fight');
+  });
+
+  it('take a good player clearly further on the black island than they get alone, and win it now and then', () => {
+    const with3 = Array.from({ length: 10 }, (_, i) => lair(i + 1, 3, GOOD)), alone = many(1, 10);
+    const mean = (a: number[]): number => a.reduce((x, y) => x + y, 0) / a.length, wins = with3.filter((o) => o.won).length;
+    expect(alone.some((o) => o.won)).toBe(false);
+    expect(mean(with3.map((o) => o.least))).toBeLessThan(mean(alone.map((o) => o.health)) - 0.35);
+    // Mates count for a little less than good players do.
+    expect(wins).toBeGreaterThan(0); expect(wins).toBeLessThan(8);
   });
 
   it('mind the body of a friend who has dropped off without spending or wandering', () => seeded(5, () => {
