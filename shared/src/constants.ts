@@ -6,6 +6,8 @@ export const GRAVITY = 17;
 export const PORT = 2567;
 export const ROOM = 'voyage';
 export const MAX_CREW = 4;
+/** Bo has a body of his own, after the crew's four places, and never takes one of theirs. Anything kept by slot needs room for him too. */
+export const BO = MAX_CREW, BODIES = MAX_CREW + 1;
 export const WORLD_RADIUS = 1100;
 
 /**

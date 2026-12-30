@@ -87,9 +87,9 @@ function stepStation(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number): vo
   p.grounded = true;
   if (s.id === STATION.HELM) {
     // Like driving: the wheel turns only while you hold it, and springs back when you let go.
-    const turning = Math.sign(i.mx);
+    const turning = clamp(i.mx, -1, 1);
     p.ctl = approach(p.ctl, turning, (turning * p.ctl > 0 ? WHEEL_RATE : SPRING_RATE) * dt);
-    p.ctl2 = approach(p.ctl2, Math.sign(i.mz), PEDAL_RATE * dt);
+    p.ctl2 = approach(p.ctl2, clamp(i.mz, -1, 1), PEDAL_RATE * dt);
   }
   else if (s.id === STATION.SAIL) {
     p.ctl = clamp(p.ctl + i.mz * SAIL_RATE * dt, 0, 1);
