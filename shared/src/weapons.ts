@@ -44,7 +44,7 @@ export const wields = (p: PlayerState): number =>
 /** One step of whatever is in hand. `pressed` holds the buttons that went down this step. */
 export function stepArms(p: PlayerState, i: PlayerInput, pressed: number): void {
   if (p.item === undefined) return;
-  const a = p as PlayerState & Arms, want = clamp(i.item ?? ITEM.HANDS, ITEM.HANDS, ITEM.RIFLE);
+  const a = p as PlayerState & Arms, want = clamp(i.item ?? ITEM.HANDS, ITEM.HANDS, ITEM.GLASS);
   if (want !== a.item) { a.item = want; a.charge = 0; a.wait = Math.max(a.wait, DRAW); }
   if (a.wait > 0) a.wait--;
   const item = wields(p), gun = gunOf(item);

@@ -7,6 +7,7 @@ const SIZES: [string, () => THREE.BufferGeometry, [number, number, number], [num
   ['cutlass', models.cutlass, [-0.06, -0.08, -0.08], [0.06, 0.07, 0.775]],
   ['pistol', models.pistol, [-0.04, -0.1, -0.08], [0.04, 0.09, 0.32]],
   ['rifle', models.rifle, [-0.04, -0.12, -0.4], [0.03, 0.1, 0.95]],
+  ['spyglass', models.spyglass, [-0.04, -0.04, -0.2], [0.04, 0.04, 0.38]],
   ['forearm', () => models.forearm(0xff0000), [-0.08, -0.07, -0.55], [0.08, 0.07, 0.06]],
   ['barrel', models.barrel, [-0.31, 0, -0.31], [0.31, 0.8, 0.31]],
   ['powder keg, with its fuse', models.powderKeg, [-0.31, 0, -0.31], [0.31, 0.92, 0.31]],

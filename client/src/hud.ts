@@ -35,8 +35,8 @@ export const pointName = (angle: number): string => POINTS[((Math.round((-angle 
 /** The card turns under a fixed pointer, so the letter in its ring is the way you are looking. The pale arrow on the rim is where the wind blows. */
 class Dial {
   private seen = new Map<string, string>();
-  /** Something to steer by: a diamond on the rim, red for the enemy, gold for where we are bound, green for a monster. `at` is its direction. Pass undefined to hide it. */
-  mark(id: 'foe' | 'goal' | 'beast', view: number, at: number | undefined, text: string): void {
+  /** Something to steer by: a diamond on the rim, red for the enemy, gold for where we are bound, green for a monster, pale blue for what the crew have spied. `at` is its direction. Pass undefined to hide it. */
+  mark(id: 'foe' | 'goal' | 'beast' | 'spied', view: number, at: number | undefined, text: string): void {
     if (at !== undefined) this.set(id, (((view - at) * 180) / Math.PI).toFixed(0), true);
     const line = `${id}-line`;
     if (this.seen.get(line) === text) return;
@@ -66,7 +66,7 @@ class Dial {
   }
 }
 
-const ARMS = ['', 'Cutlass', 'Pistol', 'Rifle'];
+const ARMS = ['', 'Cutlass', 'Pistol', 'Rifle', 'Spyglass'];
 /** Seconds the next thing to do stays up. */
 const TOLD = 4;
 
@@ -157,6 +157,8 @@ export class Hud {
   private beast = { text: '', x: 0, z: 0 };
   /** A monster to beware of: a few words, and where it is in the world for the eye on the compass. Empty words clear it. */
   monster(text: string, x = 0, z = 0): void { const b = this.beast; b.text = text; b.x = x; b.z = z; }
+  /** The newest thing the crew have marked with the spyglass. */
+  spied(view: number, at: number | undefined, text: string): void { this.dial.mark('spied', view, at, text); }
   /** A number that has gone up jumps. */
   private leap(e: HTMLElement): void { e.classList.remove('up'); void e.offsetWidth; e.classList.add('up'); }
   private quiet(): void { this.one.hide(); this.two.hide(); }

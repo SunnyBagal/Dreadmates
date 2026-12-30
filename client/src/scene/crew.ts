@@ -149,6 +149,11 @@ export class CrewMesh {
       } else { set(B.armR, -0.55, 0, -0.18); set(B.handR, -1.55); }
       return;
     }
+    if (v.item === ITEM.GLASS) {
+      // Up to the eye in the right hand, the left steadying the far end.
+      set(B.armR, -1.25 - v.pitch, 0.15, -0.1); set(B.handR, -1.55); set(B.armL, -1.5 - v.pitch, -0.6); set(B.handL, -0.45);
+      return;
+    }
     if (c > 0) {
       // Loading: the gun upright by the hip, and the other hand working the rod.
       const ram = Math.max(0, Math.sin(c * Math.PI * 7));

@@ -97,3 +97,29 @@ test('raiders on deck take aim, fire, and wound you, until they are shot down', 
   await expect.poll(() => p.evaluate(() => window.shots), { timeout: 20000 }).toBeGreaterThan(1);
   expect(faults).toEqual([]);
 });
+
+test('hold the right button with empty hands: the spyglass comes up, and what it rests on is marked for the whole crew', async ({ browser }) => {
+  const faults: string[] = [];
+  const a = await open(browser, 'seed=5&port=2569', faults);
+  await outToSea(a);
+  const b = await open(browser, `room=${new URL(a.url()).searchParams.get('room')}&port=2569`, faults);
+  await send(a, { anchor: 1, holdFire: true, place: [1.4, 1.5, -0.4], foe: { far: 90, bearing: 1.5, heading: 0 } });
+  await a.waitForFunction(() => window.__dm.net().timeline.now[12] === 1);
+  // Follow her with the glass.
+  await a.evaluate(() => setInterval(() => { const d = window.__dm, f = d.fight().pose, m = d.memory[d.net().slot].feet; d.controls.yaw = Math.atan2(f.x - m.x, f.z - m.z) - d.pose.heading; d.controls.pitch = 0; }, 8));
+  const fov = await a.evaluate(() => window.__dm.camera.fov);
+  await a.evaluate(() => window.dispatchEvent(new MouseEvent('mousedown', { button: 2 })));
+  await expect(a.locator('#glass')).toBeVisible();
+  await expect(a.locator('#glass-tag')).toContainText('Raider');
+  await expect.poll(() => a.evaluate(() => window.__dm.camera.fov)).toBeLessThan(fov / 2);
+  // The mate sees it up, and hears what was seen.
+  await expect.poll(() => b.evaluate(() => [...window.__dm.net().voyage.players.values()].some((p: { item: number }) => p.item === 4))).toBe(true);
+  for (const p of [a, b]) await expect(p.locator('#spied-line')).toContainText('Raider');
+  // The wheel zooms, and leaves the hand alone.
+  await a.evaluate(() => window.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 })));
+  await expect(a.locator('#glass-power')).toHaveText('×5');
+  await a.evaluate(() => window.dispatchEvent(new MouseEvent('mouseup', { button: 2 })));
+  await expect(a.locator('#glass')).toBeHidden();
+  await expect.poll(async () => (await self(a)).item).toBe(0);
+  expect(faults).toEqual([]);
+});

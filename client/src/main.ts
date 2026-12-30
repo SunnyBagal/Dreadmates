@@ -15,6 +15,7 @@ import { GuardsView } from './guards.ts';
 import { Hud } from './hud.ts';
 import { Net } from './net.ts';
 import { Pace } from './pace.ts';
+import { Spyglass } from './spyglass.ts';
 import { Stats } from './stats.ts';
 import { C, S } from './timeline.ts';
 import { Weapons } from './weapons.ts';
@@ -80,7 +81,7 @@ scene.add(depths.group);
 const audio = new Audio(), controls = new Controls();
 const bo = new CrewMesh(6, env), gunView = new GunView();
 /** Built once we know which ship this crew sails. */
-let def: ShipDef, wake: Wake, ocean: Ocean, ship: ShipMesh, fight: Fight, weapons: Weapons, bucket: BucketView, ourLamps: ReturnType<typeof lanternsOf>, foeLamps: typeof ourLamps;
+let def: ShipDef, wake: Wake, ocean: Ocean, ship: ShipMesh, fight: Fight, weapons: Weapons, glass: Spyglass, bucket: BucketView, ourLamps: ReturnType<typeof lanternsOf>, foeLamps: typeof ourLamps;
 function launch(d: ShipDef, slot: number): void {
   def = d;
   wake = new Wake(env, d);
@@ -94,6 +95,7 @@ function launch(d: ShipDef, slot: number): void {
   scene.add(bucket.group, ocean.mesh, ship.group, fight.ship.group, fight.fx.group, fight.sight.view.mesh);
   weapons = new Weapons(camera, slot, d, pose, crew, fight, spray, wake, audio);
   scene.add(weapons.view.streaks);
+  glass = new Spyglass(memory, audio);
 }
 
 /** Eases off by itself on a slow machine. `?pace=0` holds full quality. */
@@ -131,7 +133,7 @@ const memory = Array.from({ length: MAX_CREW }, () => ({ seen: false, frame: 0, 
 let net: Net | undefined;
 /** `title` drifts round the ship; `paused` keeps your own view behind the panel. */
 let mode: 'title' | 'playing' | 'paused' = 'title';
-let first = !testing || params.get('view') !== '3';
+let first = !testing || params.get('view') !== '3', peeping = false;
 let turn = 0, lastHeading = 0, sway = 0.5, bowWas = 0, tall = 0, low = 0, under = false;
 let fixedCamera: { from: Vec3; to: Vec3; ship: boolean } | undefined;
 let last = performance.now();
@@ -189,12 +191,17 @@ function frame(now: number): void {
   controls.seen();
   drawRig(t, storm, dt);
   if (orderAt && now - orderAt > 450) order(true);
+  glass.raise(net, controls, mode === 'playing' && !fixedCamera, dt);
+  weapons.view.raise = glass.up;
+  // The glass is held to our own eye, whichever view we play in.
+  if (glass.up > 0 && !first) first = peeping = true; else if (glass.up === 0 && peeping) first = peeping = false;
   placeCamera(dt);
   fight.mark(dt);
   weapons.busy = busyFor > 0;
   weapons.update(net, controls, sea, camera, memory[net.slot].feet, first && !fixedCamera && mode !== 'title', dt);
   weapons.aim(controls, net, camera, memory[net.slot].feet);
   weapons.show(hud, net.self);
+  glass.update(net, fight, sea, camera, env.sight, controls.yaw + (net.self.frame === FRAME.SHIP ? pose.heading : 0), hud, dt);
   hud.update(net, reachable, memory[net.slot].feet, controls.yaw + (net.self.frame === FRAME.SHIP ? pose.heading : 0), fight, pose, camera.position, env.sight, dt);
 
   const level = sea.height(camera.position.x, camera.position.z);
@@ -447,7 +454,7 @@ function placeCamera(dt: number): void {
   }
   // Your feet always ride the ship. The setting decides how much of its tilt your view follows.
   qFrame.identity();
-  if (onShip) qFrame.setFromEuler(euler.set(pose.pitch * sway, pose.heading, pose.roll * sway));
+  if (onShip) { const tilt = sway * (1 - glass.up); qFrame.setFromEuler(euler.set(pose.pitch * tilt, pose.heading, pose.roll * tilt)); }
   qLook.setFromEuler(euler.set(controls.pitch, controls.yaw + Math.PI, 0));
   camera.quaternion.copy(qFrame).multiply(qLook);
   eye.copy(m.feet);
@@ -459,8 +466,8 @@ function placeCamera(dt: number): void {
   // Guns and hits shake the view, as much as the sway setting allows.
   const jolt = fight.shake * sway * 0.05, beat = performance.now() * 0.001;
   if (jolt > 1e-4) camera.quaternion.multiply(qLook.setFromEuler(euler.set(jolt * (0.6 + Math.sin(beat * 71)), jolt * Math.sin(beat * 53) * 0.7, jolt * Math.sin(beat * 61) * 0.8)));
-  const speed = n.timeline.now[S.speed], fov = baseFov + clamp(speed, 0, 11) * 0.45;
-  if (Math.abs(camera.fov - fov) > 0.02) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-dt * 3)); camera.updateProjectionMatrix(); }
+  const speed = n.timeline.now[S.speed], fov = glass.lens(baseFov + clamp(speed, 0, 11) * 0.45);
+  if (Math.abs(camera.fov - fov) > 0.02) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-dt * (camera.fov < baseFov - 3 || glass.up > 0 ? 14 : 3))); camera.updateProjectionMatrix(); }
   if (first) { camera.position.copy(eye); chase = sunk = 0; close = false; }
   else {
     const helm = n.self.station === STATION.HELM, below = onShip && local.y < def.deck - 0.5 && !(local.y + 1.5 > def.deck + 0.2 && overOpening(def, local.x, local.z, 0.1));
@@ -688,7 +695,7 @@ async function start(): Promise<void> {
   };
   joined.timeline.update(performance.now() / 1000, 0.001);
   launch(joined.ship, joined.slot);
-  joined.onBattle = (type, m) => (type === 'shot' || type === 'cut' ? weapons : fight).receive(type, m);
+  joined.onBattle = (type, m) => type === 'spied' ? glass.receive(m) : (type === 'shot' || type === 'cut' ? weapons : fight).receive(type, m);
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
   mark('ship');
   await kitReady;
@@ -735,6 +742,7 @@ if (testing) {
       invite: inviteLink, crew, guards,
       loadMs: () => loadMs,
       board: () => setMode('playing'), pause: () => setMode('paused'),
+      glass: () => glass,
       thirdPerson: (on: boolean) => { first = !on; },
       sway: (v: number) => { sway = v; },
       cam: (c: typeof fixedCamera) => { fixedCamera = c; },

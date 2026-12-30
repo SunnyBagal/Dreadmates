@@ -27,13 +27,15 @@ export class ArmsView {
   /** First person: a grip that is thrown about, with the weapon and both forearms on it. */
   private grip = new THREE.Group();
   private weapon: THREE.Mesh; private right: THREE.Mesh; private left: THREE.Mesh;
+  /** The spyglass on its way to the eye, 0 to 1. */
+  raise = 0;
   private shown = 0; private item: number = ITEM.HANDS; private stride = 0;
   private lines = Array.from({ length: STREAKS }, () => ({ age: 9, far: 0, from: new THREE.Vector3(), dir: new THREE.Vector3() }));
   private nextLine = 0;
   private flying = false;
 
   constructor(camera: THREE.Camera, slot: number) {
-    this.shapes = [undefined, models.cutlass(), models.pistol(), models.rifle()];
+    this.shapes = [undefined, models.cutlass(), models.pistol(), models.rifle(), models.spyglass()];
     const arm = models.forearm(COATS[slot % COATS.length]);
     this.weapon = new THREE.Mesh(this.shapes[1], this.mat); this.right = new THREE.Mesh(arm, this.mat); this.left = new THREE.Mesh(arm, this.mat);
     this.left.scale.x = -1;
@@ -58,13 +60,16 @@ export class ArmsView {
       if (!item) return;
       m = new THREE.Mesh(this.shapes[item], this.mat);
       // The palm is a little below the wrist, and a weapon carries on where the arm points.
-      m.position.set(-0.025, -0.25, 0.02); m.rotation.x = Math.PI / 2;
       m.castShadow = true;
       c.hand.add(m);
       this.held.set(c, m);
     }
     m.visible = item > 0;
-    if (item) m.geometry = this.shapes[item]!;
+    if (!item) return;
+    m.geometry = this.shapes[item]!;
+    // A spyglass lies across the raised fist, and points where they look.
+    if (item === ITEM.GLASS) { m.position.set(0, -0.27, -0.03); m.rotation.x = Math.PI / 2 + 1.25; }
+    else { m.position.set(-0.025, -0.25, 0.02); m.rotation.x = Math.PI / 2; }
   }
   /** Where a ball leaves the gun someone is holding. */
   muzzle(c: CrewMesh, item: number, out: Vec3): void { const m = this.held.get(c); if (m) this.tip(m, item, out); }
@@ -94,7 +99,8 @@ export class ArmsView {
   update(eyes: boolean, item: number, since: number, charge: number, odd: boolean, speed: number, dt: number): void {
     if (item !== this.item && item) { this.item = item; this.shown = 0; this.weapon.geometry = this.shapes[item]!; }
     this.shown = clamp(this.shown + (item ? dt : -dt) * 6.5, 0, 1);
-    this.grip.visible = eyes && this.shown > 0;
+    // At the eye there is only the round view.
+    this.grip.visible = eyes && this.shown > 0 && (this.item !== ITEM.GLASS || this.raise < 0.85);
     this.stride += dt * speed * 2.1;
     if (this.grip.visible) this.pose(since, charge, odd, Math.min(1, speed / 4.6));
     this.fly(dt);
@@ -112,6 +118,14 @@ export class ArmsView {
       // At rest the arm comes in from below. In a swing it stretches out behind the blade, clear of the view.
       grasp(this.right, 0, 0, 0, SWORD_GRIP, armNow.lerpVectors(SWORD_ARM, SWING_ARM, live).normalize());
       g.rotation.set(lerp(0.95, 0.35 - cut * 0.4, live), lerp(0.42, turn, live), lerp(-0.12, side * -1.15, live), 'YXZ');
+      return;
+    }
+    if (this.item === ITEM.GLASS) {
+      const u = ease(this.raise);
+      this.left.visible = true;
+      g.position.set(lerp(0.2, 0, u) + swayX * (1 - u), lerp(-0.34, -0.012, u) - swayY * (1 - u), lerp(-0.42, -0.3, u));
+      g.rotation.set(lerp(0.75, 0, u), lerp(0.5, 0, u), 0);
+      grasp(this.right, 0, -0.03, -0.02, PISTOL_GRIP, SWORD_ARM); grasp(this.left, 0, -0.035, 0.2, STOCK_GRIP, STOCK_ARM);
       return;
     }
     const rifle = this.item === ITEM.RIFLE, k = since < 0.04 ? since / 0.04 : Math.exp(-(since - 0.04) * (rifle ? 7 : 9.5)), ram = busy * Math.max(0, Math.sin(charge * Math.PI * 7));
