@@ -206,7 +206,8 @@ export class Battle {
   /** The enemy captain: close in, lie alongside at gun range, keep off the rocks, and fire when it bears. */
   private command(f: Foe, ours: Sim, pose: Pose, dt: number): void {
     const dx = ours.x - f.x, dz = ours.z - f.z, far = Math.hypot(dx, dz), to = Math.atan2(dx, dz);
-    if (!f.sailing || f.boarded) { f.pace = 0; f.sail = Math.max(f.sailing ? 0.15 : 0, f.sail - dt * 0.3); f.wheel -= f.wheel * Math.min(1, dt * 2); return; }
+    // Nobody at her wheel: she falls off and loses her way.
+    if (!f.sailing || f.boarded || f.crew && !f.crew.steered) { f.pace = 0; f.sail = Math.max(f.sailing ? 0.15 : 0, f.sail - dt * 0.3); f.wheel -= f.wheel * Math.min(1, dt * 2); return; }
     if (ours.flood < 1 && !this.spared) this.captain(f, ours, dt);
     else { f.pace = 1; steer(f, safeHeading(RAIDER, f, to + Math.PI, HAVEN), dt); } // Her work is done.
 

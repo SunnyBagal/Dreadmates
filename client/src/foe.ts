@@ -12,7 +12,7 @@ import type { Fight } from './fight.ts';
 import { kick } from './kick.ts';
 import { RAID, S } from './timeline.ts';
 
-const one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ');
+const OURS = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 /** One raider as she is drawn: her ship, her men, and what we have seen happen to her. There is one for each place in `foes`, made before play begins. */
 export class FoeView {
@@ -50,6 +50,25 @@ export class FoeView {
       this.ship.group.add(c.group);
       return c;
     });
+  }
+
+  private crossing = new THREE.Matrix4(); private spot = new THREE.Vector3(); private way = new THREE.Quaternion(); private face = new THREE.Quaternion();
+  /** Her men on our deck are placed in our ship's space, though they hang from hers. */
+  private crossed(ours: Pose): void {
+    let any = false;
+    for (let i = 0; i < this.crew.length; i++) {
+      const g = this.crew[i].group;
+      if (!this.men.over[i]) { g.rotation.x = g.rotation.z = 0; continue; }
+      if (!any) {
+        any = true;
+        this.way.setFromEuler(e.set(ours.pitch, ours.heading, ours.roll));
+        this.crossing.copy(this.ship.group.matrix).invert().multiply(OURS.compose(at.set(ours.x, ours.y, ours.z), this.way, one));
+        this.way.setFromRotationMatrix(this.crossing);
+      }
+      g.position.copy(this.spot.copy(g.position).applyMatrix4(this.crossing));
+      this.face.setFromEuler(e.set(0, g.rotation.y, 0));
+      g.quaternion.copy(this.way).multiply(this.face);
+    }
   }
 
   is(T: ArrayLike<number>): number { return T[S.foe + this.o]; }
@@ -93,6 +112,7 @@ export class FoeView {
     this.ship.hurt(this.hull);
     wake.ship(this.pose.x, this.pose.z, this.pose.heading, T[S.fspeed + o], dt, d, this.id + 1);
     this.men.update(this.crew, this.view, r.wheel, to, t, T, dt);
+    this.crossed(ours);
     this.ship.strike(this.is(T) === 3, dt);
     fight.toil(this, t, dt);
     fight.suffer(this.pose, T[S.fflood + o], dt);

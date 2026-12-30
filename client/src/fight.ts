@@ -29,6 +29,7 @@ const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const NEWS: Record<string, string> = {
   'foe-sunk': 'She is going down!', cargo: 'She is going down! Her cargo is afloat: sail close, look at it and press F.', sunk: 'She is lost! Go down with her, or swim for it.', 'new-ship': 'A new ship, and a fresh start.', tight: 'All patched. The pumps will clear the water.', 'tight-full': 'All patched, but there is too much water for the pumps. Fetch a bucket from the mast!',
   planked: 'A new plank. She is sounder for it.', sound: 'Sound as the day she was launched.',
+  boarders: 'Boarders! Swords out!',
   'foe-taken': 'She strikes her colours! Her cargo is ours.',
   'foe-leaves': 'The raiders turn away. They keep clear of the islands.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
   'lair-found': 'Widowmaw. The charts say nothing of it, and sailors will not speak of it.', 'lair-quiet': 'The island is quiet. For now.', 'hoard-sunk': 'The hoard has gone to the bottom!',

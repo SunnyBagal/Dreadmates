@@ -4,7 +4,7 @@ import { alongside, safeHeading, steer } from './pilot.ts';
 import type { VoyageState } from './schema.ts';
 
 /** What a raider's captain is about. */
-export const MOOD = { /** Broadside to broadside. */ BEAM: 0, /** Across our stern, where few guns bear. */ RAKE: 1, /** Off to mend. */ AWAY: 2, /** In close, for the kill. */ CLOSE: 3 } as const;
+export const MOOD = { /** Broadside to broadside. */ BEAM: 0, /** Across our stern, where few guns bear. */ RAKE: 1, /** Off to mend. */ AWAY: 2, /** In close, for the kill. */ CLOSE: 3, /** Rail to rail, to come aboard. */ BOARD: 4 } as const;
 
 /** How he sails: metres off he likes to lie, and closes to on a ship in trouble; when he thinks us in trouble; and when he has had enough himself. */
 export const CAPTAIN = {
@@ -15,6 +15,8 @@ export const CAPTAIN = {
   bored: 26, rake: 30, astern: 27,
   /** Metres behind which a chaser has kept up: no use running from him. */
   chased: 48,
+  /** Chests sold before they board anybody, seconds we lie still before they think of it, how often they try, for how long, and how fast they haul the two ships together. */
+  bold: 1, still: 7, tries: 2, board: 40, haul: 0.9,
 } as const;
 
 /** How far out from our keel she is: more than nothing on the side of our own +x. */
@@ -23,11 +25,11 @@ const abreast = (f: Sim, ours: Sim): number => (f.x - ours.x) * Math.cos(ours.he
 /** One raider's captain. He says where she goes and how fast; the battle fires her guns. */
 export class Captain {
   mood: number = MOOD.BEAM;
-  private since = 0; private runs = 0; private across = 1;
+  private since = 0; private runs = 0; private tries = 0; private still = 0; private across = 1; private way = 1;
   private crest = noCrest(); private p: Vec3 = { x: 0, y: 0, z: 0 };
   private st: VoyageState;
   constructor(st: VoyageState) { this.st = st; }
-  reset(): void { this.mood = MOOD.BEAM; this.since = this.runs = 0; }
+  reset(): void { this.mood = MOOD.BEAM; this.since = this.runs = this.tries = this.still = 0; }
   private turn(mood: number): void { this.mood = mood; this.since = 0; }
 
   /** How many of us stand on our own deck. */
@@ -40,6 +42,8 @@ export class Captain {
     // Which side of us she lies on, and how far along.
     const side = Math.sign(abreast(f, ours)) || 1, pair = other && other.is === FOE.SAILING && !other.boarded && Math.hypot(other.x - ours.x, other.z - ours.z) < 110 ? other : undefined;
     const weak = st.hull < CAPTAIN.weak || ours.flood > CAPTAIN.wet || (st.players.size > 0 && this.hands() <= 1);
+    this.still = ours.speed < 1.5 ? this.still + dt : 0;
+    const crew = f.crew, fit = crew !== undefined && crew.hands > 1 && f.flood < 0.5 && this.tries < CAPTAIN.tries && (st.voyage ?? 0) >= CAPTAIN.bold;
     const hurt = f.crew !== undefined && f.crew.hands > 0 && this.runs < CAPTAIN.runs && f.hurts.open > 1 && (f.hurts.hull < CAPTAIN.worn - this.runs * 0.25 || f.flood > CAPTAIN.awash + this.runs * 0.2);
     switch (this.mood) {
       case MOOD.AWAY:
@@ -49,7 +53,13 @@ export class Captain {
       case MOOD.RAKE:
         if (this.since > CAPTAIN.rake || abreast(f, ours) * this.across > 20 || far > 110) this.turn(MOOD.BEAM);
         break;
+      case MOOD.BOARD:
+        // Beaten off, or it came to nothing. She does not sail away from men of hers who are still with us.
+        if (crew?.aboard) this.since = Math.min(this.since, CAPTAIN.board - 4);
+        if (this.since > CAPTAIN.board || far > 70 || !(f.men & 6)) this.turn(MOOD.BEAM);
+        break;
       default: {
+        if (fit && far < 60 && (weak && ours.speed < 7 || this.still > CAPTAIN.still) && !(pair && pair.captain.mood === MOOD.BOARD)) { this.tries++; this.turn(MOOD.BOARD); break; }
         if (hurt && far < 100) { this.runs++; this.turn(MOOD.AWAY); break; }
         // Two of them never lie on the same side for long: whoever is further off goes round.
         const crowded = pair !== undefined && pair.captain.mood !== MOOD.RAKE && far > Math.hypot(pair.x - ours.x, pair.z - ours.z) && Math.sign(abreast(pair, ours)) === side;
@@ -59,6 +69,7 @@ export class Captain {
       }
     }
     const ahead = (f.x - ours.x) * Math.sin(ours.heading) + (f.z - ours.z) * Math.cos(ours.heading);
+    if (this.mood !== MOOD.BOARD) f.sail = Math.min(1, f.sail + dt * 0.3);
     let want: number;
     f.pace = 1;
     if (this.mood === MOOD.AWAY && far < CAPTAIN.off - 24) want = to + Math.PI;
@@ -69,7 +80,8 @@ export class Captain {
       want = Math.atan2(this.p.x - f.x, this.p.z - f.z);
       // Still beside us: she backs her sail and drops astern first, instead of cutting through us.
       if (ahead > def.stern - 12 && abreast(f, ours) * this.across < 0 && ours.speed > 2) { want = ours.heading + side * 0.2; f.pace = -0.5; }
-    } else {
+    } else if (this.mood === MOOD.BOARD) want = this.lay(f, ours, def, side, ahead, dt);
+    else {
       // Mending, she keeps us company from just out of reach.
       const range = this.mood === MOOD.AWAY ? CAPTAIN.off : this.mood === MOOD.CLOSE ? CAPTAIN.close : CAPTAIN.range;
       ({ want, side: f.side } = alongside(f, ours, range, f.side));
@@ -88,5 +100,27 @@ export class Captain {
     // No room to go round there.
     if (this.mood === MOOD.RAKE && Math.abs(wrapAngle(safe - want)) > 0.25) this.turn(MOOD.BEAM);
     steer(f, safe, dt);
+  }
+
+  /** Rail to rail: onto a line along our side, bow to bow or bow to stern as she happens to come, slowing as she draws level; then hooks across, and they haul the two ships together. Gives the heading to steer. */
+  private lay(f: Foe, ours: Sim, def: ShipDef, side: number, ahead: number, dt: number): number {
+    const off = abreast(f, ours) * side, near = def.beam + RAIDER.beam + 0.7, sin = Math.sin(ours.heading), cos = Math.cos(ours.heading), level = Math.abs(ahead) < 9 && off < near + 11;
+    // Under way there is only one way to lie. Lying still, whichever way brings her on; once level, whichever she already has.
+    if (ours.speed > 2.5) this.way = 1;
+    else if (level) this.way = Math.sign(Math.cos(f.heading - ours.heading)) || 1;
+    else if (Math.abs(ahead) > 16) this.way = -Math.sign(ahead);
+    // How far she still has to come along that line, and how far she is outside it. Not lined up yet, she keeps out where she can turn.
+    const left = -ahead * this.way, line = level ? near : near + clamp(Math.abs(left) * 0.3 - 1, 1, 12), wide = off - line;
+    const want = ours.heading + (this.way > 0 ? 0 : Math.PI) - side * this.way * Math.atan(wide / 9) * (level ? 0.35 : 1);
+    const pace = Math.max(0, ours.speed * this.way + (level ? clamp(left * 0.25, 0, 2) : clamp(Math.abs(left) * 0.2, 2.6, 8)));
+    f.sail = clamp(f.sail + clamp(clamp(pace / 6, 0, 1) - f.sail, -0.5 * dt, 0.4 * dt), 0, 1);
+    f.pace = f.speed > pace + 0.4 ? -1 : clamp(pace / 10, 0, 1);
+    if (level) {
+      const by = CAPTAIN.haul * dt, out = clamp(near - off, -1, 1) * side, on = clamp(-ahead, -1, 1);
+      f.x += (cos * out + sin * on) * by; f.z += (cos * on - sin * out) * by;
+      // The hooks swing her in line too.
+      f.heading += clamp(wrapAngle(ours.heading + (this.way > 0 ? 0 : Math.PI) - f.heading), -1, 1) * 0.25 * dt;
+    }
+    return want;
   }
 }

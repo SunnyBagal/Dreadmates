@@ -237,7 +237,7 @@ describe("the raider's crew", () => {
     expect(quiet({ frame: FRAME.WATER, x: 8, y: -1.2, z: 0, item: ITEM.PISTOL })).toBeGreaterThan(0);
     expect(quiet({}, true)).toBe(0);
     expect(quiet({}, false, (w) => { w.foe.x = 70; })).toBe(0);
-    expect(quiet({}, false, (w) => { for (const id of [1, 2]) w.men.strike(id, 999); expect(w.st.foes[0].men & MEN.all).toBe(1); })).toBe(0);
+    expect(quiet({}, false, (w) => { for (const id of [0, 1, 2]) w.men.strike(id, 999); expect(w.st.foes[0].men & MEN.all).toBe(0); })).toBe(0);
     expect(quiet({})).toBeGreaterThan(0);
   });
 });

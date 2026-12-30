@@ -63,5 +63,5 @@ export function copyShip(a: ShipSchema, b: Sim): void {
 /** Places in the state for her men. */
 export function manFoe(f: FoeSchema, posts: number): void {
   f.fencers.clear();
-  for (let i = 0; i < posts; i++) { const m = new ManSchema(); Object.assign(m, { loose: false, x: 0, y: 0, z: 0, yaw: 0, armed: false, blows: 0, cut: 0, guard: false, work: 0, plight: 0 }); f.fencers.push(m); }
+  for (let i = 0; i < posts; i++) { const m = new ManSchema(); Object.assign(m, { loose: false, x: 0, y: 0, z: 0, yaw: 0, armed: false, blows: 0, cut: 0, guard: false, work: 0, over: false, plight: 0 }); f.fencers.push(m); }
 }

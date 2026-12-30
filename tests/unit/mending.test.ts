@@ -13,7 +13,7 @@ function off(far = 34) {
   room.step();
   const f = r.battle.foes[0], men = r.state.foes[0].fencers;
   const hole = (n: number) => { for (let i = 0; i < n; i++) f.hurts.strike(-RAIDER.beam, i * 1.1 - 2, 1); };
-  return { room, r, a, f, men, hole, at: () => [...men].findIndex((m: any) => m.work > 0) };
+  return { room, r, a, f, men, hole, at: () => [...men].findIndex((m: any) => m.work === WORK.HAMMER || m.work === WORK.PUMP) };
 }
 
 describe("a raider's side", () => {
