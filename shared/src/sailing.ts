@@ -1,5 +1,5 @@
 import { WORLD_RADIUS, approach, clamp, lerp, wrapAngle } from './constants.ts';
-import { keepAfloat } from './islands.ts';
+import { groundHeight, keepAfloat } from './islands.ts';
 import type { ShipDef } from './ship.ts';
 import type { Sea } from './waves.ts';
 
@@ -101,6 +101,8 @@ export function shipPose(d: ShipDef, s: { x: number; z: number; heading: number;
   // She settles as the hold fills. Past that she is going down, bow first.
   const sink = Math.max(0, s.flood - 1);
   out.y = sum / 15 - Math.min(1, s.flood) * (d.deck - 0.3) - sink * sink * 18;
+  // In the shallows she comes to rest on the bottom.
+  if (sink > 0) out.y = Math.max(out.y, Math.min(sum / 15 - d.deck + 0.3, groundHeight(s.x, s.z) - d.keel));
   // Bow lifts a touch with speed; the ship leans out of a turn.
   out.pitch = -Math.atan(mz / zz) * 0.85 - clamp(s.speed / d.handling.top, 0, 1) * 0.012 + sink * 0.6;
   out.roll = Math.atan(mx / xx) * 0.55 + turn * s.speed * 0.02 + sink * 0.3;
