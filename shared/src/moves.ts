@@ -31,7 +31,7 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
       cost: 'It burns for 6 seconds and hurts friends as well.', answer: 'Run from it. A raider who reaches it in time heaves it over the side.' },
     ult: { name: "Hell's Choir", shout: 'Sing, my beauties!', warn: 1.4, lasts: 9,
       line: 'Every gun on one side fires by itself, on the beat: red-hot balls that skip over the sea to where Ember looks.',
-      cost: 'One side only, and Ember stands still to lead it.', answer: 'Get out of the broadside, or put her down.' },
+      cost: 'One side only, and it stops if Ember is felled or leaves the ship.', answer: 'Get out of the broadside, or put her down.' },
   },
   [HERO.NIX]: {
     q: { name: 'Slipstream', wait: s(26), charges: 1, lasts: 14,
@@ -59,7 +59,7 @@ export const PAIRS: readonly Pair[] = [
   { id: 'gangway', heroes: [HERO.ROOK, HERO.TULLY], word: 'Mind the gangway!', line: 'The bulwark falls across to a ship tied alongside, and flattens her crew.' },
   { id: 'hatch', heroes: [HERO.EMBER, HERO.NIX], word: 'Down the hatch!', line: 'A keg on a chained ship is dragged under and blows below the waterline.' },
   { id: 'oak', heroes: [HERO.EMBER, HERO.TULLY], word: 'Oak and iron!', line: 'From behind the bulwark the choir sings twice as fast.' },
-  { id: 'surf', heroes: [HERO.NIX, HERO.TULLY], word: "Surf's up!", line: "Bulwark up on Nix's current: the ship rides it faster still, and rams without harm." },
+  { id: 'surf', heroes: [HERO.NIX, HERO.TULLY], word: "Surf's up!", line: "Bulwark up on Nix's current: the ship rides it faster still, and rams whatever is in the way." },
 ];
 
 /** What stands in the world by somebody's ability. See `Work`. */
@@ -71,6 +71,9 @@ export const WORK = {
 export const WORKS = 12;
 /** One of them. `slot` is whose it is, `x y z` lies in `frame`, and `from` and `until` are on the shared clock. */
 export interface Work { kind: number; slot: number; frame: number; x: number; y: number; z: number; yaw: number; n: number; from: number; until: number }
+
+/** The side of our ship the bulwark stands on, 1 or -1, or 0 when there is none. */
+export function shutSide(works: ArrayLike<Work>): number { for (let i = 0; i < works.length; i++) if (works[i].kind === WORK.BULWARK && works[i].frame === 0) return works[i].yaw; return 0; }
 
 /** What the server has laid on somebody for a while, one byte to each crew slot. */
 export const BOON = { /** Blade, pistol and the next cannon burn. */ HOT: 1, UNSEEN: 2, FIRE: 4, /** Cannot be felled. */ SPARED: 8, /** Carries Ember's keg on their back. */ KEG: 16 } as const;

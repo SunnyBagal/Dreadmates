@@ -17,6 +17,8 @@ export class Foe implements Sim {
   /** Her men. The room gives her them; in a fight between bare ships there are none. */
   crew: Raiders | undefined;
   holes = 0;
+  /** How far something from below holds her over, in radians, and how far it wants to. */
+  list = 0; heel = 0;
   /** What the heroes are doing to her. */
   readonly plights = new Plights(1);
   guns = [0, 0, 0, 0];
@@ -37,7 +39,7 @@ export class Foe implements Sim {
   /** A new ship, out of the yard. */
   fit(at: Partial<Sim>): void {
     Object.assign(this, freshShip(), at);
-    this.holes = this.volleys = this.held = this.away = 0; this.boarded = false; this.plights.clear();
+    this.holes = this.volleys = this.held = this.away = 0; this.boarded = false; this.list = this.heel = 0; this.plights.clear();
     this.guns = [3, 5, 4, 6];
   }
 }

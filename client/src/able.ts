@@ -4,6 +4,7 @@ import type { Audio } from './audio.ts';
 import { Calls } from './calls.ts';
 import type { Controls } from './controls.ts';
 import type { Fight } from './fight.ts';
+import type { GuardsView } from './guards.ts';
 import { HERO_VIEWS } from './heroes/views.ts';
 import type { View } from './heroes/part.ts';
 import type { Net } from './net.ts';
@@ -17,6 +18,8 @@ import type { Wake } from './scene/wake.ts';
 export class Abilities {
   readonly group = new THREE.Group();
   readonly calls: Calls;
+  /** For whoever must know where the guardians are. */
+  set guards(g: GuardsView) { this.v.guards = g; }
   private views = HERO_VIEWS();
   private v: View;
 
@@ -26,7 +29,7 @@ export class Abilities {
       first: false, eye: { x: 0, y: 0, z: 0 }, look: { x: 0, y: 0, z: 1 }, awake: false, press: false, ready: false, t: 0, clock: 0, dt: 0,
     };
     this.calls = new Calls();
-    for (const k in this.views) { const g = this.views[k]!.group; if (g) this.group.add(g); }
+    for (const k in this.views) { this.views[k]!.make?.(env); const g = this.views[k]!.group; if (g) this.group.add(g); }
   }
 
   /** The server's word on something, at the moment it is about. */

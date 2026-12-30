@@ -1,4 +1,4 @@
-import { clamp, wrapAngle } from './constants.ts';
+import { approach, clamp, wrapAngle } from './constants.ts';
 import { groundHeight } from './islands.ts';
 import { ROCKS, shipToWorld, worldToShip, type Pose, type Vec3 } from './sailing.ts';
 import { hullHalfWidth, hullProfile, holdHalfWidth, keelLine, railTop, type CannonSpot, type ShipDef } from './ship.ts';
@@ -145,6 +145,13 @@ export function holeInReach<H extends Vec3 & { open: boolean }>(holes: ArrayLike
 export function stepFlood(flood: number, holes: number, dt: number): number {
   if (flood >= 1) return Math.min(2, flood + dt / SINK_SECONDS);
   return clamp(flood + (holes > 0 ? holes * LEAK.rate : flood < BAIL.tide ? -LEAK.pump : 0) * dt, 0, 1);
+}
+
+/** A ship held over on one side by something from below, as her `list` in radians: it comes on and goes off slowly. She is dragged down by it too. Gives the new list. */
+export function heelOver(p: Pose, list: number, to: number, dt: number): number {
+  const now = approach(list, to, 0.4 * dt);
+  p.roll += now; p.y -= Math.abs(now) * 1.6;
+  return now;
 }
 
 /** Two ships never share the same water. Each is three circles along her keel; both are moved half the overlap. */

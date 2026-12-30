@@ -1,6 +1,7 @@
 import { BTN, FRAME, GRAVITY, approach, clamp, foeFrame, onDeck, onFoe, onShip } from './constants.ts';
 import { groundHeight, ISLANDS } from './islands.ts';
 import { HERO } from './heroes.ts';
+import { GAFF } from './heroes/hauls.ts';
 import { STEPS } from './heroes/steps.ts';
 import { MOVES } from './moves.ts';
 import type { Loot } from './loot.ts';
@@ -131,10 +132,12 @@ export interface Catch {
   /** People in the water who could be fished out. */
   swimmers: Iterable<{ slot: number; frame: number; x: number; y: number; z: number }>;
   level(x: number, z: number): number;
+  /** Enemies on their feet, in the world: a number for each, and the middle of it. */
+  men?(fn: (id: number, x: number, y: number, z: number) => void): void;
 }
 /** What a throw would catch: something to go to (`hook`), or a thing (`item`) or a person (`mate`) to pull in. Where, in `frame` and in the world, and how far. */
-export interface Caught { hook: number; frame: number; x: number; y: number; z: number; item: number; mate: number; at: Vec3; far: number }
-export const noCatch = (): Caught => ({ hook: 0, frame: 0, x: 0, y: 0, z: 0, item: -1, mate: -1, at: { x: 0, y: 0, z: 0 }, far: 0 });
+export interface Caught { hook: number; frame: number; x: number; y: number; z: number; item: number; mate: number; /** An enemy, by the number `men` gave. */ man: number; at: Vec3; far: number }
+export const noCatch = (): Caught => ({ hook: 0, frame: 0, x: 0, y: 0, z: 0, item: -1, mate: -1, man: -1, at: { x: 0, y: 0, z: 0 }, far: 0 });
 
 const w: Vec3 = { x: 0, y: 0, z: 0 }, l: Vec3 = { x: 0, y: 0, z: 0 };
 /** How the yard lies when the sail is trimmed. */
@@ -144,7 +147,7 @@ export const yardAngle = (trim: number): number => trim * TRIM_MAX;
  * and the mark on screen is drawn from it.
  */
 export function aimHook(q: Catch, p: PlayerState & { slot: number }, eye: Vec3, dir: Vec3, out: Caught): boolean {
-  out.hook = 0; out.item = out.mate = -1; out.far = 0;
+  out.hook = 0; out.item = out.mate = out.man = -1; out.far = 0;
   // Nothing to be done from below deck.
   if (onDeck(p.frame) && p.y < (onFoe(p.frame) ? RAIDER : q.def).deck - 0.6) return false;
   let best = 1;
@@ -154,7 +157,7 @@ export function aimHook(q: Catch, p: PlayerState & { slot: number }, eye: Vec3, 
     const off = Math.acos(clamp((dx * dir.x + dy * dir.y + dz * dir.z) / far, -1, 1)) / cone + far * 0.004;
     if (off >= best || !sees(eye, wx, wy, wz)) return;
     best = off;
-    out.hook = hook; out.frame = frame; out.x = x; out.y = y; out.z = z; out.item = item; out.mate = mate; out.far = far;
+    out.hook = hook; out.frame = frame; out.x = x; out.y = y; out.z = z; out.item = item; out.mate = mate; out.man = -1; out.far = far;
     out.at.x = wx; out.at.y = wy; out.at.z = wz;
   };
   const ship = (d: ShipDef, pose: Pose, frame: number, trim: number): void => {
@@ -178,6 +181,7 @@ export function aimHook(q: Catch, p: PlayerState & { slot: number }, eye: Vec3, 
   }
   for (let i = 0; i < q.loot.length; i++) { const a = q.loot[i]; if (a.kind && !a.by && !a.deep && a.frame === FRAME.WATER) offer(0, FRAME.WATER, a.x, 0, a.z, a.x, q.level(a.x, a.z) + 0.2, a.z, i, -1, GRAPPLE.cone * 1.3); }
   if (onShip(p.frame) && q.afloat) for (const o of q.swimmers) if (o.slot !== p.slot && o.frame === FRAME.WATER && o.y > -4) offer(0, FRAME.WATER, o.x, o.y, o.z, o.x, q.level(o.x, o.z) + o.y + 1.2, o.z, -1, o.slot, GRAPPLE.cone);
+  q.men?.((id, x, y, z) => { if (Math.hypot(x - eye.x, y - eye.y, z - eye.z) > GAFF.reach) return; const was = best; offer(0, FRAME.LAND, x, y, z, x, y, z, -1, -1, GAFF.cone); if (best < was) out.man = id; });
   return best < 1;
 }
 /** No island in the way. */
