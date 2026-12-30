@@ -844,7 +844,8 @@ async function start(): Promise<void> {
   chooser.prepare(renderer);
   mark('drawn');
   joined.timeline.resync();
-  status.textContent = `${note}Send the invite link to a mate, then meet them on deck.`;
+  const waiting = [0, 1, 2, 3].filter((i) => i !== joined.slot && !joined.isBot(i)).map((i) => joined.nameOf(i)).filter(Boolean);
+  status.textContent = note + (waiting.length ? `${new Intl.ListFormat('en').format(waiting)} ${waiting.length > 1 ? 'are' : 'is'} aboard already. Meet them on deck.` : 'Send the invite link to a mate, then meet them on deck.');
   board.disabled = false;
   $('extras').hidden = false;
   loadMs = performance.now() - began;
