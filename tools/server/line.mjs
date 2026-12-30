@@ -108,7 +108,7 @@ jobs.push(['reload in the middle of a fight', async () => {
   sessionStorage.setItem('dm-seat', JSON.stringify({ room: p.room, token: me.reconnectionToken }));
   const again = await Net.join({ roomId: p.room, port: p.bad.port }).catch((e) => e);
   if (!(again instanceof Net)) console.log(`reload in a fight                  could not get back: ${again.message}`);
-  else { const v = again.voyage; await wait(300); console.log(`${'reload in a fight'.padEnd(34)} back aboard after ${((performance.now() - t) / 1000 - 0.3).toFixed(2)} s, ${again.returned ? 'in your old body' : 'AS A STRANGER'}, crew of ${[...v.players.keys()].filter((k) => k !== 'bo').length}, raider ${v.enemy?.x !== undefined ? 'seen' : 'MISSING'}, ${[...v.holes].filter((h) => h.open).length} holes, flood ${v.ship.flood.toFixed(2)}`); await again.leave(); }
+  else { const v = again.voyage; await wait(300); console.log(`${'reload in a fight'.padEnd(34)} back aboard after ${((performance.now() - t) / 1000 - 0.3).toFixed(2)} s, ${again.returned ? 'in your old body' : 'AS A STRANGER'}, crew of ${[...v.players.keys()].filter((k) => k !== 'bo').length}, raider ${v.foes?.[0]?.ship?.x !== undefined ? 'seen' : 'MISSING'}, ${[...v.holes].filter((h) => h.open).length} holes, flood ${v.ship.flood.toFixed(2)}`); await again.leave(); }
   clearInterval(p.you.timer); await p.mate.stop(); p.bad.close(); p.good.close();
 }]);
 jobs.push(['cut in the first moments', async () => {

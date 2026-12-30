@@ -105,13 +105,13 @@ export const veiled = (f: Foe | undefined): number => (f?.tricks.hidden ? SMOKE.
 /** The lines that hold our rail: anybody's blade parts one, and so does a ball from a gun in the hand. Numbered as the raiders are. */
 export class Grapnels implements Targets {
   readonly kind = 0;
-  private foes: readonly Foe[]; private pose: Pose; private send: (type: string, m: unknown) => void; private a: Vec3 = { x: 0, y: 0, z: 0 };
-  constructor(foes: readonly Foe[], pose: Pose, send: (type: string, m: unknown) => void) { this.foes = foes; this.pose = pose; this.send = send; }
-  sweep(from: Vec3, to: Vec3, radius: number): Hit | undefined {
+  private foes: readonly Foe[]; private pose: (ago: number) => Pose; private send: (type: string, m: unknown) => void; private a: Vec3 = { x: 0, y: 0, z: 0 };
+  constructor(foes: readonly Foe[], /** How our ship lay so many steps ago. */ pose: (ago: number) => Pose, send: (type: string, m: unknown) => void) { this.foes = foes; this.pose = pose; this.send = send; }
+  sweep(from: Vec3, to: Vec3, radius: number, ago = 0): Hit | undefined {
     let hit: Hit | undefined;
     for (const f of this.foes) {
       if (!f.tricks.hooked) continue;
-      const { holds: at } = f.tricks, w = shipToWorld(this.pose, at.x, at.y, at.z, this.a), along = passes(from, to, w.x, w.z, w.y - GRAPNEL.r, w.y + GRAPNEL.r, GRAPNEL.r + Math.min(radius, 0.25));
+      const { holds: at } = f.tricks, w = shipToWorld(this.pose(ago), at.x, at.y, at.z, this.a), along = passes(from, to, w.x, w.z, w.y - GRAPNEL.r, w.y + GRAPNEL.r, GRAPNEL.r + Math.min(radius, 0.25));
       if (along >= 0 && (!hit || along < hit.along)) hit = { id: f.id, along };
     }
     return hit;

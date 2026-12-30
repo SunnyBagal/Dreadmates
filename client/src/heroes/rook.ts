@@ -159,7 +159,7 @@ export class RookView implements HeroView {
       audio.play(far, 26, (n, a) => { a.tone(1 * n, 120, 38, 0.3); a.hiss(0.5 * n, 1300, 160, 0.2); if (m.n) { a.tone(0.5 * n, 260, 90, 0.12, 0.02, 'triangle'); a.hiss(0.45 * n, 2600, 500, 0.09, 0.02); } });
       fight.shake = Math.max(fight.shake, near * (m.n ? 0.75 : 0.4));
     } else if (k === 'overboard') {
-      const f = fight.foes[m.foe]; f?.men.overboard(m.man, m.dx, m.dz, f.pose.heading);
+      const f = fight.foes[m.foe]; f?.men.overboard(m.man, m.dx, m.dz, (f.men.over[m.man] ? v.pose : f.pose).heading);
       audio.play(far, 34, (n, a) => { a.tone(0.3 * n, 420, 760, 0.25, 0, 'sawtooth'); a.tone(0.34 * n, 740, 210, 0.95, 0.22, 'sawtooth'); a.hiss(0.14 * n, 1500, 700, 1, 0.1, 'bandpass'); }, true);
       this.drops.push({ x: m.x + m.dx * 7.5, z: m.z + m.dz * 7.5, left: 1.05 });
     } else if (k === 'cut') {
