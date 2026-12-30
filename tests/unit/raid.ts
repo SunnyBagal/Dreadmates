@@ -15,8 +15,8 @@ export interface Raid {
   /** What the helm said it was doing, in seconds. */
   doing: Record<number, number>;
 }
-/** `owner` stands about on deck, or works the guns himself about as well as a person does. */
-export function raid(seed: number, owner: 'idle' | 'guns' = 'idle', level = 1, storm = 0, limit = 150, options: object = {}): Raid {
+/** `owner` stands about on deck, or works the guns himself about as well as a person does. `each` is called before every step. */
+export function raid(seed: number, owner: 'idle' | 'guns' = 'idle', level = 1, storm = 0, limit = 150, options: object = {}, each?: (r: TestRoom, seconds: number) => void): Raid {
   const real = Math.random; Math.random = rng(seed * 13 + 1);
   try {
     const r = new TestRoom({ seed, level, storm, ...options }), room = r.room, d = room.ship, hand = rng(seed + 99), shake = () => hand() + hand() + hand() - 1.5;
@@ -37,6 +37,7 @@ export function raid(seed: number, owner: 'idle' | 'guns' = 'idle', level = 1, s
         input.yaw = d.cannons[gun].side * Math.PI / 2 + lay.traverse; input.pitch = lay.lift;
         if (wait <= 0 && lay.range < 90 && Math.abs(lay.traverse) < GUN.traverse) { input.yaw += shake() * 0.16; input.pitch += shake() * 0.06; input.buttons = 4; wait = 1.6; }
       }
+      each?.(r, i / 60);
       r.step({ a: input });
       const far = Math.hypot(f.x - s.x, f.z - s.z);
       if (s.flood >= 1) { o.lostUs = true; break; }

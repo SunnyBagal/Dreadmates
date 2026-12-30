@@ -53,6 +53,8 @@ const STEER: Job = {
     // A person has a gun and she leaks: he lashes the wheel while there is sea room, and goes below.
     if (b.foe && b.manned && b.holes && !boarding(b) && m.order === ORDER.NONE && b.count(JOB.MEND, m) === 0 && b.clearAhead(9)) return offer(0, 38);
     // Told to board her, he keeps the wheel for anything less than a ship going down.
+    // After her: nothing else will bring her within reach. But her holes first, if there is nobody else to see to them.
+    if (b.chasing) return offer(0, b.holes && b.count(JOB.MEND, m) === 0 || sim.flood > DEEP && b.count(JOB.BAIL, m) === 0 ? 44 : 78);
     if (helm.fights(sim, b.prey)) return offer(0, boarding(b) ? 84 : 58);
     // Asked for with T, it comes before the work others can do.
     if (helm.bent) return offer(0, down ? 34 : b.asked ? 78 : 56);
