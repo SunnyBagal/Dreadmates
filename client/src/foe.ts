@@ -60,7 +60,7 @@ export class FoeView {
     let any = false;
     for (let i = 0; i < this.crew.length; i++) {
       const g = this.crew[i].group;
-      if (!this.men.over[i]) { g.rotation.x = g.rotation.z = 0; continue; }
+      if (!this.men.over[i]) continue;
       if (!any) {
         any = true;
         this.way.setFromEuler(e.set(ours.pitch, ours.heading, ours.roll));
