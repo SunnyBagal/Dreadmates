@@ -1,4 +1,4 @@
-import { ORDER } from '@dreadmates/shared';
+import { HELM, ORDER } from '@dreadmates/shared';
 import type { Brains } from './brains.ts';
 import { AT_SEA } from './jobs-ship.ts';
 import { FINDS } from './jobs-loot.ts';
@@ -14,6 +14,11 @@ export const JOBS: readonly Job[] = [...AT_SEA, ...FINDS, ...HELP, ...COMPANY];
 export const ORDERED: Record<number, number[] | undefined> = {
   [ORDER.BAIL]: [JOB.BAIL], [ORDER.MEND]: [JOB.MEND, JOB.PLANK], [ORDER.GUNS]: [JOB.GUN], [ORDER.LOOT]: [JOB.HOOK, JOB.RAISE, JOB.DIG, JOB.LIFT, JOB.STOW, JOB.SELL],
   [ORDER.FOLLOW]: [JOB.FOLLOW], [ORDER.FIGHT]: [JOB.FIGHT, JOB.GUN], [ORDER.FETCH]: [JOB.STEER, JOB.WEIGH, JOB.RESCUE], [ORDER.HOLD]: [JOB.HOLD],
+};
+/** How the display puts it, when it is Bo. */
+export const SHOWN: Record<number, number | undefined> = {
+  [JOB.MEND]: HELM.PATCHING, [JOB.PLANK]: HELM.PATCHING, [JOB.BAIL]: HELM.BAILING, [JOB.HOOK]: HELM.HANDLING, [JOB.RAISE]: HELM.HANDLING, [JOB.LIFT]: HELM.HANDLING, [JOB.STOW]: HELM.HANDLING, [JOB.SELL]: HELM.HANDLING,
+  [JOB.DIG]: HELM.DIGGING, [JOB.FIGHT]: HELM.ON_FOOT, [JOB.FOLLOW]: HELM.FOLLOWING, [JOB.HOLD]: HELM.POSTED, [JOB.RESCUE]: HELM.RESCUING, [JOB.REVIVE]: HELM.RESCUING, [JOB.GUN]: HELM.GUNNING,
 };
 /** Is there a hole to patch, or timber worth making good? */
 export const needs = (b: Brains): boolean => b.holes > 0;

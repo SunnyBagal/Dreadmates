@@ -1,10 +1,10 @@
 import {
-  BTN, FOOD, FRAME, HELM, ISLANDS, ITEM, LOOT, ORDER, ROCKS, STATION, TRADER, TREASURE, clamp, groundHeight, inland, islandAt, isBucket, isClimbing, onDeck, onShip, shipToWorld, stationById, worldToShip, worldY, wrapAngle,
+  BO, BTN, FOOD, FRAME, HELM, ISLANDS, ITEM, LOOT, ORDER, ROCKS, STATION, TRADER, TREASURE, clamp, groundHeight, inland, islandAt, isBucket, isClimbing, onDeck, onShip, shipToWorld, stationById, worldToShip, worldY, wrapAngle,
   type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
 import { FOE, type Sim } from '../battle.ts';
 import type { LootSchema, PlayerSchema } from '../schema.ts';
-import { JOB, JOBS, ORDERED, needs } from './jobs.ts';
+import { JOB, JOBS, ORDERED, SHOWN, needs } from './jobs.ts';
 import { DONE, FAIL, Mind, flat, vec, type Job, type World } from './mind.ts';
 import { reflex } from './reflex.ts';
 import { line, type Line } from './talk.ts';
@@ -226,6 +226,8 @@ export class Brains {
     for (const a of st.loot) if (a.kind && a.kind !== LOOT.FRUIT && !a.by && a.frame === FRAME.SHIP) goods = true;
     if (goods && here !== TRADER && this.idleFor > 3) { this.idleFor = 0; return helm.go(TRADER, false); }
   }
+  /** What Bo is about, for the display: one of HELM. */
+  shown(): number { return SHOWN[this.mindOf(BO)?.job?.id ?? 0] ?? HELM.WAITING; }
   get full(): boolean { return this.world.st.food >= FOOD.most; }
 
   /** Weigh up everything there is to do. */

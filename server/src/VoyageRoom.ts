@@ -1,6 +1,6 @@
 import { Room, type Client } from '@colyseus/core';
 import {
-  hopAshore,  BAIL, BO, BODIES, BTN, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LEAK, LOAD, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
+  hopAshore,  BAIL, BO, BODIES, BTN, ORDER, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LEAK, LOAD, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
   HANDS, RAIDER, freshArms, seaBed, shove, waterY, worldY, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
@@ -117,6 +117,10 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (process.env.DM_TEST === '1' || options.foe === 0) { this.raids = false; this.battle.next = Infinity; }
     this.syncShip();
     this.onMessage('weather', (_c, v: unknown) => { this.stormTarget = finite(v, 0, 1, this.stormTarget); });
+    this.onMessage('crew', (c, m: unknown) => {
+      const p = this.state.players.get(c.sessionId), o = (m ?? {}) as Record<string, unknown>;
+      if (p) this.brains.order(p, Math.floor(finite(o.order, 0, ORDER.FREE, 0)), Math.floor(finite(o.who, -1, BO, -1)));
+    });
     this.onMessage('order', (c, v: unknown) => {
       const p = this.state.players.get(c.sessionId);
       if (v === 'stop') this.bo.stop();
@@ -411,13 +415,12 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   /** Speeding up lets the sail out and braking takes it in, unless a mate has the sail. With nobody at the wheel, Bo takes it. */
   private helm(dt: number): void {
     const s = this.sim;
-    let steered = false, person = false, trimmed = false, gunning = false;
+    let steered = false, person = false, trimmed = false;
     for (const p of this.state.players.values()) {
       if (p.station === STATION.HELM) { steered = true; person ||= !p.bot; }
       else if (p.station === STATION.SAIL) trimmed = true;
-      else if (p.bot && p.station >= STATION.CANNON && this.ship.cannons[p.station - STATION.CANNON]) gunning = true;
     }
-    this.state.mate = this.brains.doing >= 0 && s.flood < 1 ? this.brains.doing : gunning ? MATE.GUNNING : MATE.WAITING;
+    this.state.mate = this.brains.doing >= 0 && s.flood < 1 ? this.brains.doing : s.flood < 1 ? this.brains.shown() : MATE.WAITING;
     if (person) this.bo.rest(s);
     else if (s.flood >= 1) { /* nobody steers a wreck */ }
     else if (this.testPace) { s.pace = this.testPace; this.bo.rest(s); }

@@ -22,14 +22,15 @@ const doom = (b: Brains): number => (b.holes ? (1 - b.world.sim.flood) / (b.hole
 const STEER: Job = {
   id: JOB.STEER, name: 'steer', old: true, station: () => STATION.HELM,
   seek(b, m, offer) {
-    const { sim, helm, st } = b.world;
+    const { sim, helm, st, def } = b.world;
     if (sim.flood >= 1 || b.spoken(STATION.HELM)) return;
     if (helm.frozen) return;
     const down = sim.anchor > 0.6, at = m.p.station === STATION.HELM;
     if (!onShip(m.p.frame)) { if (!down) offer(0, 30); return; }
     // Rocks do not wait.
     if (!down && sim.speed > 2 && !b.clearAhead(at ? 9 : 7)) return offer(0, 97);
-    if (helm.errand) return offer(0, helm.errand.doing === HELM.FETCHING ? 74 : 40);
+    // Lying beside what she came for, the wheel has nothing more to do.
+    if (helm.errand) return offer(0, flat(helm.errand, sim) < def.beam + 9 && sim.speed < 1.2 ? 20 : helm.errand.doing === HELM.FETCHING ? 74 : 40);
     if (helm.fights(sim, b.foe)) return offer(0, 58);
     if (helm.bent) return offer(0, down ? 34 : 56);
     if (down) return offer(0, b.free ? 4.5 : 10);
