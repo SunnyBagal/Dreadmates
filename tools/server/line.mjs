@@ -11,6 +11,9 @@ import { parseArgs } from 'node:util';
 import { ownServer, wait } from './own.mjs';
 import { badLine } from './badline.mjs';
 
+// What the page has and Node has not. One seat for all: each one is only good for its own room.
+const kept = new Map(); globalThis.sessionStorage = globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, v); }, removeItem: (k) => { kept.delete(k); } };
+globalThis.addEventListener ??= () => {};
 globalThis.location = { protocol: 'http:', hostname: '127.0.0.1' };
 const { Net } = await import('../../client/src/net.ts');
 const { C, S } = await import('../../client/src/timeline.ts');
@@ -51,6 +54,7 @@ const row = (name, x, more = '') => console.log(`${name.padEnd(34)} put right ${
 async function pair(how) {
   const good = await badLine(server.port), bad = await badLine(server.port, how);
   const mateNet = await Net.join({ roomId: null, port: good.port, seed: 5, foe: 0, hour: 12 }), room = mateNet.room.roomId;
+  kept.clear(); // Two tabs, not one that comes back.
   const net = await Net.join({ roomId: room, port: bad.port });
   net.room.send('test', { at: [0, 0, 0], sail: 1, anchor: 0, speed: 8, pace: 1 });
   const you = play(net, mateNet.slot), mate = play(mateNet, net.slot);
@@ -63,7 +67,7 @@ const LINES = {
 const jobs = Object.entries(LINES).map(([name, how]) => [name, async () => { const p = await pair(how); await wait(long); row(name, p.you, `(as your mate sees you: jerks ${(Math.max(0, p.mate.mate) * 100).toFixed(1)} cm)`); await p.end(); }]);
 jobs.push(['two seconds of nothing', async () => {
   const p = await pair({ rtt: 100 }), slot = p.you.net.slot;
-  p.bad.hold(); await wait(2000); const seen = p.mate.net.room.state.players.size; p.bad.release();
+  p.bad.hold(); await wait(2000); const seen = [...p.mate.net.room.state.players.keys()].length - 1; p.bad.release();
   const t = performance.now(); await wait(1500); const lost = p.you.lost; p.you.reset(); p.mate.reset();
   await wait(4000); row('two seconds of nothing, after', p.you, `still aboard: ${!lost && seen === 2 && p.you.net.slot === slot}, back within ${((performance.now() - t) / 1000 - 4).toFixed(1)} s`); await p.end();
 }]);
@@ -74,10 +78,12 @@ jobs.push(['twelve seconds in the background', async () => {
 }]);
 jobs.push(['cut off without a goodbye', async () => {
   const p = await pair({ rtt: 60 }), t = performance.now();
-  let hushed = 0; p.bad.hold();
-  while ((p.mate.net.room.state.players.size === 2 || !p.dropped) && performance.now() - t < 16000) { await wait(50); if (p.you.net.hushed && !hushed) hushed = performance.now() - t; if (p.mate.net.room.state.players.size === 1) p.gone ??= performance.now() - t; if (!p.dropped && p.you.net.room.connection.transport.ws.readyState > 1) p.dropped = performance.now() - t; }
-  const gone = p.gone ?? NaN;
-  console.log(`${'a dead line'.padEnd(34)} the crew lose you after ${(gone / 1000).toFixed(1)} s; you are told it is quiet after ${(hushed / 1000).toFixed(1)} s, and the page gives the line up after ${p.dropped ? (p.dropped / 1000).toFixed(1) : 'more than 16'} s`);
+  const slot = p.you.net.slot, body = () => p.mate.net.room.state.players.get(p.you.net.room.sessionId), at = () => performance.now() - t, s1 = (v) => (v / 1000).toFixed(1);
+  let hushed = 0, gone = 0, dropped = 0; p.bad.hold(); p.you.net.onHold = (w) => { if (w) dropped ||= at(); };
+  while ((!gone || !dropped) && at() < 16000) { await wait(50); if (p.you.net.hushed) hushed ||= at(); if (body()?.bot) gone ||= at(); }
+  // And the line comes back.
+  p.bad.cut(); p.bad.release(); const u = performance.now(); while (body()?.bot && performance.now() - u < 12000) await wait(50);
+  console.log(`${'a dead line'.padEnd(34)} you are told after ${s1(hushed)} s, the page starts coming back after ${s1(dropped)}, a mate minds your body after ${s1(gone)}; line mended: ${body() && !body().bot && !p.you.lost && p.you.net.slot === slot ? `in your own body again after ${s1(performance.now() - u)} s` : 'DID NOT COME BACK'}`);
   await p.mate.stop(); clearInterval(p.you.timer); p.bad.close(); p.good.close();
 }]);
 for (const loss of [0, 0.02]) jobs.push([`swimming ${loss ? 'on a lossy line' : ''}`, async () => {
@@ -97,10 +103,11 @@ jobs.push(['reload in the middle of a fight', async () => {
   const p = await pair({ rtt: 100 });
   p.mate.net.room.send('test', { foe: { far: 45, bearing: 1.5, heading: 0 }, flood: 0.4, breach: 2 }); await wait(1500);
   // The page goes, and the same address opens again.
-  p.bad.cut(); const t = performance.now();
+  const me = p.you.net.room; me.reconnection.enabled = false; p.bad.cut(); const t = performance.now(); await wait(50);
+  sessionStorage.setItem('dm-seat', JSON.stringify({ room: p.room, token: me.reconnectionToken }));
   const again = await Net.join({ roomId: p.room, port: p.bad.port }).catch((e) => e);
   if (!(again instanceof Net)) console.log(`reload in a fight                  could not get back: ${again.message}`);
-  else { const v = again.voyage; await wait(300); console.log(`${'reload in a fight'.padEnd(34)} back aboard after ${((performance.now() - t) / 1000 - 0.3).toFixed(2)} s, crew of ${v.players.size}, raider ${v.enemy ? 'seen' : 'MISSING'}, ${[...v.holes].filter((h) => h.open).length} holes, flood ${v.ship.flood.toFixed(2)}`); await again.leave(); }
+  else { const v = again.voyage; await wait(300); console.log(`${'reload in a fight'.padEnd(34)} back aboard after ${((performance.now() - t) / 1000 - 0.3).toFixed(2)} s, ${again.returned ? 'in your old body' : 'AS A STRANGER'}, crew of ${[...v.players.keys()].filter((k) => k !== 'bo').length}, raider ${v.enemy ? 'seen' : 'MISSING'}, ${[...v.holes].filter((h) => h.open).length} holes, flood ${v.ship.flood.toFixed(2)}`); await again.leave(); }
   clearInterval(p.you.timer); await p.mate.stop(); p.bad.close(); p.good.close();
 }]);
 const done = await Promise.allSettled(jobs.filter(([n]) => n.includes(a.only)).map(([, f]) => f()));

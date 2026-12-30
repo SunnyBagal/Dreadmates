@@ -19,14 +19,14 @@ export class Stage {
     // Our own hands turn the handle: no timers.
     r.patchRate = null; r.setFixedTimestep(() => {}, 1);
     r.inputs = { get: (id) => { const q = this.queue.get(id) ?? []; this.queue.set(id, []); return q; } };
-    for (let i = 0; i < scene.crew; i++) this.join(`p${i}`);
+    for (let i = 0; i < scene.crew; i++) this.join(`p${i}`, scene.wants);
     scene.set?.(this);
   }
-  join(id) {
+  join(id, wants) {
     const c = { sessionId: id, id, state: JOINED, raw: (d) => { if (d.length > 9 || (d[0] & 31) === 15) { this.bytes.set(id, (this.bytes.get(id) ?? 0) + d.length); this.most = Math.max(this.most, d.length); } }, enqueueRaw() {}, send() {}, sendBytes() {}, leave() {} };
     this.bytes.set(id, 0);
     this.room.clients.push(c);
-    this.room.onJoin(c);
+    this.room.onJoin(c, wants);
     return c;
   }
   p(i) { return this.room.state.players.get(`p${i}`); }
@@ -87,6 +87,13 @@ export const SCENES = {
       if (!s.room.guards.alive) s.cheat(2, { guards: 'sleep' });
       if (!s.room.guards.awake) s.cheat(2, { guards: 'wake' });
     },
+  },
+  // The most brains there can be: Bo and three hired heroes at work in a sea fight, while the one player swims with two sharks.
+  'one player, Bo, three heroes, two sharks': {
+    crew: 1, wants: { hero: 0, team: [0, 1, 2, 3] }, options: { ...day, storm: 0.6, mates: 1 },
+    set: (s) => s.cheat(0, { at: [0, 0, 0], sail: 1, anchor: 0, speed: 6, foe: { far: 60, bearing: 1.5, heading: 0 } }),
+    play: (s, i, t) => wander(i, t),
+    keep: (s) => { const st = s.room.state; st.hp[0] = 100; s.room.sharks.calm = false; if (s.p(0).frame !== FRAME.WATER) s.cheat(0, { swim: true, over: 5 }); for (const q of st.sharks) if (!q.act) s.cheat(0, { shark: 14 }); s.cheat(0, { flood: Math.min(s.room.sim.flood, 0.3), breach: s.steps % 1200 ? 0 : 2, ...(st.foe === 1 ? {} : { foe: { far: 60, bearing: 1.5, heading: 0 } }) }); },
   },
   'four, two ashore digging': {
     crew: 4, options: day, set: (s) => { const at = digSite(0); s.cheat(0, { at: [0, 0, 0], sail: 1, anchor: 0, speed: 8, site: 0, station: STATION.HELM }); for (const i of [2, 3]) s.cheat(i, { land: [at.x + 0.8, at.z + i - 2.5] }); },

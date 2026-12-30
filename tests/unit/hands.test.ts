@@ -85,3 +85,15 @@ describe('an uneven walk', () => {
     expect(most).toBeLessThan(3.4 / 60 * 2.1); expect(w.backlog).toBeLessThanOrEqual(8);
   });
 });
+
+describe('someone cut off', () => {
+  it('who never comes back, or was not quite aboard yet, does not stop the server', async () => {
+    const loose: unknown[] = [], hear = (e: unknown) => { loose.push(e); };
+    process.on('unhandledRejection', hear);
+    // In the test room that promise always fails.
+    const w = new TestRoom(); w.join('a'); w.drop('a'); w.drop('stranger');
+    await new Promise((r) => setTimeout(r, 20));
+    process.off('unhandledRejection', hear);
+    expect(loose).toEqual([]);
+  });
+});

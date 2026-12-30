@@ -4,8 +4,8 @@ import { Client } from '@colyseus/sdk';
 
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Port 0 takes any free one. */
-export async function ownServer(port = 0) {
-  const kid = fork(new URL('./host.mjs', import.meta.url), [String(port)], { env: { ...process.env, DM_TEST: '1', NODE_ENV: 'production' }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+export async function ownServer(port = 0, env = {}) {
+  const kid = fork(new URL('./host.mjs', import.meta.url), [String(port)], { env: { ...process.env, DM_TEST: '1', NODE_ENV: 'production', ...env }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
   let said = '', dead = false;
   kid.stdout.on('data', (d) => { said += d; }); kid.stderr.on('data', (d) => { said += d; });
   kid.on('exit', () => { dead = true; });

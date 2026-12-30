@@ -44,7 +44,7 @@ function watch(room, parts) {
     const proto = Object.getPrototypeOf(v);
     if (!proto || proto === Object.prototype || proto === Array.prototype || ArrayBuffer.isView(v)) continue;
     done.add(v);
-    for (const m of ['step', 'work', 'record', 'blow', 'fire', 'use', 'look']) if (typeof v[m] === 'function') wrap(v, m, `${k}.${m}`);
+    for (const m of ['step', 'work', 'record', 'blow', 'fire', 'use', 'look', 'begin', 'hands']) if (typeof v[m] === 'function') wrap(v, m, `${k}.${m}`);
   }
 }
 

@@ -11,6 +11,8 @@ let rooms = 0, worst = 0, last = 0, gap = 0, faults = 0;
 const made = [];
 class Watched extends VoyageRoom {
   onCreate(o) { super.onCreate(o); rooms++; made.push(new WeakRef(this)); }
+  // A lost player's place is kept two minutes. Tools that cannot wait that long say how many seconds instead.
+  allowReconnection(c, s) { return super.allowReconnection(c, Math.min(s, Number(process.env.HOLD ?? 1e9))); }
   onDispose() { rooms--; return super.onDispose?.(); }
   onUncaughtException(e, where) { faults++; super.onUncaughtException?.(e, where); }
   step(dt) { const t = performance.now(); super.step(dt); worst = Math.max(worst, performance.now() - t); }

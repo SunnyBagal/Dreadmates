@@ -7,12 +7,13 @@ import { chromium } from '@playwright/test';
 import { ownServer, wait } from './own.mjs';
 
 const { values: a } = parseArgs({ options: { seconds: { type: 'string', default: '100' }, page: { type: 'string', default: 'http://localhost:5312' } } });
-const server = await ownServer(), browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--js-flags=--expose-gc'] });
+const PORT = 2712;
+let server; const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--js-flags=--expose-gc'] });
 const faults = [], pages = [];
 const open = async (n, query) => {
   const p = await (await browser.newContext({ viewport: { width: 640, height: 360 } })).newPage();
   p.on('console', (m) => { if (m.type() === 'error') faults.push(`page ${n}: ${m.text()}`); }); p.on('pageerror', (e) => faults.push(`page ${n}: ${e.message}`));
-  await p.goto(`${a.page}/?test=1&dpr=0.4&port=${server.port}&${query}`); await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 60000 });
+  await p.goto(`${a.page}/?test=1&dpr=0.4&port=${PORT}&${query}`); await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 60000 });
   await p.evaluate(() => {
     const dm = window.__dm; dm.board(); const net = dm.net(), s = (window.__soak = { worst: 0, frames: 0, lost: false }), lost = net.onLost;
     net.onLost = () => { s.lost = true; lost(); };
@@ -20,7 +21,13 @@ const open = async (n, query) => {
   });
   pages[n] = p; return p;
 };
-const first = await open(0, 'seed=5&storm=0.5&ship=2'), room = await first.evaluate(() => new URLSearchParams(location.search).get('room'));
+// The first page opens before there is any server. It must say so, keep trying, and get aboard by itself once there is one.
+const early = open(0, 'seed=5&storm=0.5&ship=2'); early.catch(() => {});
+await wait(6000); const told = await browser.contexts()[0].pages()[0].evaluate(() => document.getElementById('status').textContent);
+faults.length = 0; const up = performance.now(); server = await ownServer(PORT);
+const first = await early; console.log(`with no server the page said "${told}", and got aboard ${((performance.now() - up) / 1000).toFixed(1)} s after there was one`);
+const refusals = faults.filter((t) => t.includes('ERR_CONNECTION_REFUSED')).length; if (refusals === faults.length) faults.length = 0;
+const room = await first.evaluate(() => new URLSearchParams(location.search).get('room'));
 await Promise.all([1, 2, 3].map((n) => open(n, `room=${room}`)));
 const heap = () => Promise.all(pages.map((p) => p.evaluate(() => { window.gc?.(); return performance.memory.usedJSHeapSize / 1e6; })));
 const pick = (l) => l[Math.floor(Math.random() * l.length)], KEYS = ['w', 'w', 'a', 's', 'd', ' ', 'f', 'f', 'e', 'r', 'q', '1', '2', '3'];

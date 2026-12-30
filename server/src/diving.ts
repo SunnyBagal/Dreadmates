@@ -1,4 +1,4 @@
-import { BREATH, FRAME, LOOT, MAX_CREW, WRECKS, isUnder, wreckToWorld } from '@dreadmates/shared';
+import { BREATH, FRAME, LOOT, BODIES, WRECKS, isUnder, wreckToWorld } from '@dreadmates/shared';
 import type { Haul } from './haul.ts';
 import type { PlayerSchema, VoyageState } from './schema.ts';
 
@@ -14,9 +14,9 @@ export class Diving {
   private hurt: (p: PlayerSchema, by: number) => void;
   private random: () => number;
   /** Seconds of breath each crew slot has left. */
-  private air = new Float32Array(MAX_CREW).fill(BREATH.full);
+  private air = new Float32Array(BODIES).fill(BREATH.full);
   /** Seconds since each last paid for having none. */
-  private ache = new Float32Array(MAX_CREW);
+  private ache = new Float32Array(BODIES);
   /** Loot slot of each wreck's find, or -1, and seconds until the next. */
   private find = WRECKS.map(() => -1);
   private wait = WRECKS.map(() => 0);
@@ -24,7 +24,7 @@ export class Diving {
 
   constructor(st: VoyageState, haul: Haul, hurt: (p: PlayerSchema, by: number) => void, random: () => number = Math.random) {
     this.st = st; this.haul = haul; this.hurt = hurt; this.random = random;
-    for (let i = 0; i < MAX_CREW; i++) st.breath.push(100);
+    for (let i = 0; i < BODIES; i++) st.breath.push(100);
     WRECKS.forEach((_, i) => this.stock(i));
   }
 
