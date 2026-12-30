@@ -8,6 +8,8 @@ export const S = { t: 0, storm: 1, x: 2, z: 3, heading: 4, speed: 5, flood: 6, w
 export const C = { on: 0, frame: 1, x: 2, y: 3, z: 4, yaw: 5, pitch: 6, station: 7, ctl: 8, ctl2: 9, grounded: 10, vx: 11, vz: 12, load: 13, size: 14 } as const;
 export const SNAPSHOT_SIZE = S.crew + BODIES * C.size;
 const RING = 32;
+/** What says where the ship is and how she fares. */
+const SHIP = [S.flood, S.x, S.z, S.heading, S.speed] as const;
 /** Longest gap in the snapshots that a ship sails on through by herself, in seconds. */
 const BLIND = 0.5;
 /** Crew fields copied from the newer side instead of blended. */
@@ -104,7 +106,7 @@ export class Timeline {
     if (a[S.foe] !== b[S.foe] || Math.hypot(b[S.fx] - a[S.fx], b[S.fz] - a[S.fz]) > 20) for (let i: number = S.foe; i < S.crew; i++) o[i] = b[i];
     else o[S.fheading] = a[S.fheading] + wrapAngle(b[S.fheading] - a[S.fheading]) * k;
     // Nor from a sunk ship to a new one.
-    if (b[S.flood] < a[S.flood] - 0.5) o[S.flood] = b[S.flood];
+    if (b[S.flood] < a[S.flood] - 0.5) for (const i of SHIP) o[i] = b[i];
     for (let p = 0; p < BODIES; p++) {
       const at = S.crew + p * C.size;
       const same = a[at + C.on] === b[at + C.on] && a[at + C.frame] === b[at + C.frame];

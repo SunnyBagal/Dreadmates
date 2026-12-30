@@ -31,4 +31,12 @@ describe('the ship as drawn', () => {
       expect(worst, `${gap} s late at ${speed} m/s`).toBeLessThan(speed * 1.25);
     }
   });
+  it('is never seen crossing the sea from where she sank to where the next one lies', () => {
+    const line = new Timeline();
+    for (let n = 0, now = 0; now < 3; n++, now += 1 / 120) {
+      if (n % 4 === 0) { const o = line.next, fresh = now > 2; o.fill(0); o[S.t] = now; o[S.flood] = fresh ? 0 : 1.99; o[S.x] = fresh ? 300 : 10; line.commit(now); }
+      line.update(now, 1 / 120);
+      if (now > 0.5) expect([10, 300]).toContain(Math.round(line.now[S.x]));
+    }
+  });
 });
