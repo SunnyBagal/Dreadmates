@@ -23,8 +23,8 @@ export class Havoc {
 
   constructor(env: Env) {
     // Bottom, middle and top of the flames; and for the mark its inside, its rim and just past the rim.
-    this.fire = this.band([[1, 0.3, 0.03, 0.95], [1, 0.62, 0.12, 0.8], [1, 0.4, 0.05, 0]]);
-    this.mark = this.band([[0.75, 0.09, 0.02, 0.1], [1, 0.24, 0.04, 0.85], [1, 0.3, 0.05, 0]]);
+    this.fire = this.band([[1, 0.1, 0.005, 1], [1, 0.27, 0.02, 0.9], [1, 0.14, 0.01, 0]]);
+    this.mark = this.band([[0.9, 0.05, 0.005, 0.12], [1, 0.09, 0.005, 1], [1, 0.12, 0.01, 0]]);
     const b = new Builder(), r = rng(77);
     b.color(0x5e4632); b.boxAt(0.16, 0.07, 1.1, 0, 0, 0, 0, 0); b.color(0x3f2d24); b.boxAt(0.1, 0.06, 0.5, 0.12, 0.04, 0.3, 0, 0.3);
     this.loose = new THREE.InstancedMesh(b.build(), surface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), env), LOOSE);
@@ -64,7 +64,7 @@ export class Havoc {
       const left = (v.out ?? 0) - carried(ACT.LEAP, t, b!.strike, v.out ?? 0), cx = x + Math.sin(yaw) * left, cz = z + Math.cos(yaw) * left, k = clamp(t / b!.strike, 0, 1), p = this.mark.geometry.getAttribute('position') as THREE.BufferAttribute;
       this.mark.material.opacity = 0.45 + 0.55 * k;
       // The rim is just as wide as what it does. The inside closes on it as he comes down.
-      for (let i = 0; i <= ROUND; i++) { const a = i % ROUND / ROUND * 6.283, sin = Math.sin(a), cos = Math.cos(a); for (let j = 0; j < 3; j++) { const r = j === 0 ? SWEEP.land * (0.9 - 0.9 * k) : j === 1 ? SWEEP.land - 0.1 : SWEEP.land + 0.12, px = cx + sin * r, pz = cz + cos * r; p.setXYZ(i * 3 + j, px, groundHeight(px, pz) + 0.09, pz); } }
+      for (let i = 0; i <= ROUND; i++) { const a = i % ROUND / ROUND * 6.283, sin = Math.sin(a), cos = Math.cos(a); for (let j = 0; j < 3; j++) { const r = j === 0 ? SWEEP.land * (0.78 - 0.78 * k) : j === 1 ? SWEEP.land - 0.1 : SWEEP.land + 0.25, px = cx + sin * r, pz = cz + cos * r; p.setXYZ(i * 3 + j, px, groundHeight(px, pz) + 0.09, pz); } }
       p.needsUpdate = true;
     }
 
