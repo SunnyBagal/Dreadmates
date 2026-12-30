@@ -19,6 +19,7 @@ import { Raiders } from './raiders.ts';
 import { InputSchema, type HoleSchema, PlayerSchema, ShipSchema, VoyageState } from './schema.ts';
 import { Sharks } from './sharks.ts';
 import type { Targets } from './targets.ts';
+import { Till } from './till.ts';
 
 const finite = (v: unknown, lo: number, hi: number, or: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : or;
@@ -50,6 +51,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private sim: Sim = freshShip();
   private battle!: Battle;
   private haul!: Haul;
+  private till!: Till;
   private diving!: Diving;
   private sharks!: Sharks;
   private guards!: Guards;
@@ -81,7 +83,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private v: Vec3 = { x: 0, y: 0, z: 0 };
   private w: Vec3 = { x: 0, y: 0, z: 0 };
 
-  onCreate(options: { t?: number; storm?: number; seed?: number; level?: number; foe?: number; hour?: number; mates?: number } = {}): void {
+  onCreate(options: { t?: number; storm?: number; seed?: number; level?: number; foe?: number; hour?: number; brig?: boolean; mates?: number } = {}): void {
     // Seed only shifts where in the wind and wave pattern a voyage starts.
     // Left to itself, every voyage sets out in the morning.
     this.state.t = finite(options.t, 0, 1e6, options.seed === undefined ? Math.floor(Math.random() * 5) * DAY + Math.random() * 40 : (finite(options.seed, 0, 1e6, 0) * 7.3) % 3600);
@@ -98,6 +100,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.tune = this.state.tuneAt = this.state.danger = 0;
     this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at));
     this.haul = new Haul(this.state, this.ship, (type, m) => this.tell(type, m));
+    this.till = new Till(this.state, this.haul, { send: (type, m) => this.tell(type, m), refit: () => { if (this.sim.anchor > 0.6 && berthNear(this.ship, this.sim)) this.refit(2, true); } });
+    if (options.brig === true) this.state.brig = true; // Earned on an earlier voyage, by the word of the captain's own browser.
     this.powder = new Powder({
       st: this.state, def: this.ship, pose: this.pose, sea: this.sea, targets: this.targets,
       foe: () => (this.state.foe === FOE.SAILING ? { def: RAIDER, pose: this.battle.foePose } : undefined),
@@ -136,6 +140,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       if (v === 'stop') this.bo.stop();
       else if (p && typeof v === 'number' && Number.isFinite(v)) this.order(p, wrapAngle(v));
     });
+    this.onMessage('buy', (c, ware: unknown) => { const p = this.state.players.get(c.sessionId), done = p && this.till.buy(p, ware, this.pose); if (done && 'no' in done) c.send('refused', { ware, no: done.no }); });
     this.onMessage('hero', (c, v: unknown) => { this.crew.pick(c.sessionId, v); });
     this.onMessage('name', (c, v: unknown) => this.crew.rename(c.sessionId, v));
     this.onMessage('team', (c, v: unknown) => this.crew.hire(c.sessionId, v));
@@ -168,16 +173,16 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   onLeave(client: Client): void { this.crew.leave(client.sessionId); }
 
   /** `brig` is the trader's to set: false until this crew has bought her. */
-  private mayRefit(level: unknown): boolean { return level === 1 || (this.state as { brig?: boolean }).brig !== false; }
-  /** Give the crew another ship where this one lies. Those aboard, and what is in the hold, go with them. */
-  refit(level: number): void {
-    const to = shipOfLevel(level), s = this.sim;
+  private mayRefit(level: unknown): boolean { return level === 1 || this.state.brig; }
+  /** Give the crew another ship where this one lies. Those aboard, what is in the hold, and the damage go with them, unless she is `fresh` from the builder. */
+  refit(level: number, fresh = false): void {
+    const to = shipOfLevel(level), s = this.sim, was = this.ship.hold;
     if (to.level === this.ship.level) return;
     const isle = berthNear(this.ship, s);
     Object.assign(this.ship, to);
     this.state.level = to.level;
     if (isle) { const { x, z } = berthOf(isle, to.beam); Object.assign(s, { x, z, speed: 0 }); }
-    this.battle.patchAll();
+    if (fresh) { this.battle.patchAll(); s.flood = 0; } else this.battle.carry(was);
     this.bo.rest(s); this.brains.moved(); this.toWheel(this.state.players.get('bo')!);
     this.haul.reload();
     for (const p of this.state.players.values()) if (p.frame === FRAME.SHIP) { const load = p.load; p.load = 0; this.placeOnDeck(p); p.load = load; }
@@ -225,6 +230,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (m.guards === 'sleep') this.guards.revive();
     if (m.hull !== undefined) this.state.hull = finite(m.hull, 0, 1, 1);
     if (m.food !== undefined) this.state.food = finite(m.food, 0, FOOD.most, FOOD.start);
+    if (m.gold !== undefined) this.state.gold = finite(m.gold, 0, 1e6, 0);
+    if (Array.isArray(m.stock)) m.stock.forEach((n, i) => { if (i < this.state.stock.length) this.state.stock[i] = finite(n, 0, 9, 0); });
     if (m.planks !== undefined) this.state.planks = finite(m.planks, 0, PLANKS.most, PLANKS.start);
     if (m.next !== undefined) { this.raids = true; this.battle.next = finite(m.next, 0, 1e6, 0); }
     if (m.breach) for (let i = 0; i < finite(m.breach, 0, 8, 1); i++) this.battle.breach(i % 2 ? -1 : 1, -3 + i * 1.4);
@@ -277,6 +284,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.raiders.step(st.foe !== FOE.NONE, st.foe !== FOE.SAILING || this.battle.spared || this.battle.holdFire || this.sim.flood >= 1, this.battle.foePose, this.pose, this.sea, dt);
     this.arsenal.record(this.pose, this.battle.foePose, st.foe !== FOE.NONE);
     this.haul.step(this.sim, this.pose, dt);
+    this.till.step(dt);
     this.diving.step(dt);
     this.sharks.step(dt);
     this.powder.step(dt);

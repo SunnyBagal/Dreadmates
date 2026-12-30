@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {
   walledAt,
   seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, STATION, Sea, clamp, lerp, deckHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
-  TRADER, TRADER_AT, BUCKETS, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
+  TRADER, TRADER_AT, WARE, BUCKETS, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { GunView } from './aim.ts';
 import { RAIDER_SIZE } from './goal.ts';
@@ -18,6 +18,7 @@ import { Hud } from './hud.ts';
 import { Net } from './net.ts';
 import { Diver } from './diver.ts';
 import { Pace } from './pace.ts';
+import { Stall } from './stall.ts';
 import { SharksView } from './sharks.ts';
 import { Stats } from './stats.ts';
 import { C, S } from './timeline.ts';
@@ -144,7 +145,7 @@ addEventListener('resize', resize);
 resize();
 
 controls.free = loose;
-const hud = new Hud();
+const hud = new Hud(), stall = new Stall($('hud'));
 const stats = new Stats();
 const sea = new Sea();
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
@@ -223,6 +224,8 @@ function frame(now: number): void {
   guards.update(t, camera.position, env.sight, fight, audio, dt);
   drawVoyage(t, dt);
   controls.seen();
+  stall.update(net, pose, mode === 'playing', dt);
+  controls.trading = hud.trading = stall.open;
   drawRig(t, storm, dt);
   if (orderAt && now - orderAt > 450) order(true);
   placeCamera(dt);
@@ -373,7 +376,7 @@ function drawVoyage(t: number, dt: number): void {
   handy(def, pose, me.frame === FRAME.WATER ? sea.height(me.x, me.z) : 0, me, controls.yaw, v.loot, reachable, bail, digging && controls.holding('KeyF'), roomForPlanks(v.planks));
   // Our own hands start at once; the server decides when the work is done.
   eating = Math.max(0, eating - dt);
-  if (playing && controls.holding('KeyE') && eating === 0 && n.hp < 100 && n.hp > 0 && v.food > 0 && !me.load && me.station === STATION.NONE) { eating = FOOD.bite; audio.munch(); }
+  if (playing && controls.holding('KeyE') && eating === 0 && !stall.near && n.hp < 100 && n.hp > 0 && v.food > 0 && !me.load && me.station === STATION.NONE) { eating = FOOD.bite; audio.munch(); }
   const was = busyFor, spot = v.loot[Math.max(0, reachable.item)];
   digging = playing && controls.holding('KeyF') && reachable.act === 'dig';
   busyFor = eating > 0 ? 3 : digging && spot.work >= 0 ? 1 : playing && controls.holding('KeyF') && reachable.act === 'haul' ? 2 : 0;
@@ -711,6 +714,7 @@ controls.onKey = (code) => {
     return;
   }
   if (mode !== 'playing') return;
+  if (stall.key(code, reachable.act)) return;
   // With the mouse captured the browser takes Esc itself, and the lock change above opens the panel.
   if (code === 'Escape') return setMode('paused');
   if (code === 'KeyV') first = !first;
@@ -746,7 +750,8 @@ async function start(): Promise<void> {
   joined.timeline.update(performance.now() / 1000, 0.001);
   launch(joined.ship, joined.slot);
   joined.onRefit = () => { stale = true; };
-  joined.onBattle = (type, m) => (type === 'shot' || type === 'cut' ? weapons : fight).receive(type, m);
+  joined.onBattle = (type, m) => (type === 'refused' ? stall.refused(m.ware, m.no) : (type === 'shot' || type === 'cut' ? weapons : fight).receive(type, m));
+  fight.onBought = (m) => { stall.bought(m.ware); if (m.ware === WARE.BRIG) save('brig', '1'); };
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
   mark('ship');
   await kitReady;

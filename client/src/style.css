@@ -49,13 +49,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #card .main { fill: #d5d0c4; } #card .mid { fill: #aeaaa1; } #card .band { fill: #8d8a84; opacity: .55; } #card .star { fill: #e9e6de; opacity: .75; } #card .lines { fill: none; stroke: #3a261a; stroke-width: 1.7; }
 #card text { text-anchor: middle; dominant-baseline: central; font-family: var(--plain); font-weight: 700; text-shadow: none; } #card text.main { fill: #2b1a10; font-size: 23px; } #card text.mid { fill: #57514a; font-size: 13px; }
 .shade { fill: none; stroke: #1d120a; stroke-opacity: .28; stroke-width: 4; }
-.marks > g:not(#card) { stroke: #1b100a; stroke-width: 1.8; stroke-linejoin: round; } #wind { fill: #bfe3e6; } #goal { fill: #f0b93a; } #foe { fill: #d8301f; } #beast { fill: #8fbf45; }
+.marks > g:not(#card) { stroke: #1b100a; stroke-width: 1.8; stroke-linejoin: round; } #wind { fill: #bfe3e6; } #goal { fill: #f0b93a; } #foe { fill: #d8301f; } #beast { fill: #8fbf45; } .cargo { fill: #f4e6c4; }
 .log { width: 100%; margin-top: 5px; text-align: center; font-size: 18px; line-height: 1.22; } .log p { margin: 0; }
 .pair { display: flex; justify-content: center; gap: 30px; margin-bottom: 5px; } .pair b { display: block; font: 700 29px/1 var(--carved); font-variant-numeric: lining-nums tabular-nums; } .pair span { font-size: 16px; }
 .mate b { margin-right: 7px; font: 700 20px/1 var(--carved); color: var(--sun); }
 /* The same diamond as on the rim of the compass, to say which mark is which. */
-#goal-line::before, #foe-line::before, #beast-line::before { content: ""; display: inline-block; width: 8px; height: 13px; margin-right: 8px; vertical-align: -1px; background: currentColor; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
-#goal-line { color: #ffd072; } #foe-line { color: #ff9c86; } #beast-line { color: #c3e683; }
+#goal-line::before, #foe-line::before, #beast-line::before, #cargo-line::before { content: ""; display: inline-block; width: 8px; height: 13px; margin-right: 8px; vertical-align: -1px; background: currentColor; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+#goal-line { color: #ffd072; } #foe-line { color: #ff9c86; } #beast-line { color: #c3e683; } #cargo-line { color: #f4e6c4; }
 /* Big screens get bigger instruments, small ones smaller. */
 @media (min-height: 1150px) and (min-width: 1900px) { #compass, #hold-all, #notes, #gauges { zoom: 1.35; } #prompt { font-size: 32px; } #keys { font-size: 20px; } #news { padding: 0 500px; font-size: 42px; } }
 @media (max-height: 620px) { #compass, #hold-all, #notes, #gauges { zoom: .8; } #keys { font-size: 14px; bottom: 16px; } #prompt { font-size: 22px; } }
