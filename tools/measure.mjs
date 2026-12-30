@@ -42,7 +42,7 @@ const isle = ISLANDS[['home', 'treasure', 'trader', 'lair'].indexOf(place)];
 const spots = { reef: [ISLANDS[1].x + 60, -7, ISLANDS[1].z + 30], wreck: [WRECKS[0].x + 9, WRECKS[0].y + 3, WRECKS[0].z - 9], deep: [60, -14, 60] }, spot = spots[place.replace('top', '')], top = place.endsWith('top');
 if (spot) await page.evaluate(([water, top]) => { const d = window.__dm; d.board(); window.seen = { fire: 0, hit: 0 };
   const go = () => d.net().room.send('test', { shark: false, water: [water[0], top ? -1.2 : water[1], water[2]] }); go(); setInterval(go, 12000);
-  setInterval(() => { d.controls.yaw = performance.now() / 4000; d.controls.pitch = Math.sin(performance.now() / 3100) * 0.35; }, 16); }, [spot, top]);
+  setInterval(() => { d.controls.yaw = performance.now() / 1600; d.controls.pitch = Math.sin(performance.now() / 1300) * 0.35; }, 16); }, [spot, top]);
 else if (isle) await page.evaluate(([at, land, x, z, lair]) => { const d = window.__dm; d.board(); d.net().room.send('test', { at, land }); window.seen = { fire: 0, hit: 0 };
   // Walk a ring round the middle, looking across the island.
   let g = 0; setInterval(() => { const s = d.self(); g = Math.atan2(s.x - x, s.z - z); d.controls.yaw = g + Math.PI / 2 + 0.5 + Math.sin(performance.now() / 2500) * 1.2; d.controls.pitch = -0.08; }, 30);
