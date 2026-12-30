@@ -144,7 +144,7 @@ const LIFT: Job = {
       if (!a.kind || a.by || a.deep) continue;
       if (a.frame === FRAME.SHIP) { if (selling && forSale(a) && !theirs(b, a.x, a.z, FRAME.SHIP)) offer(i, (BIG(a.kind) ? 50 : 47) - (Math.hypot(a.x - m.p.x, a.z - m.p.z) + Math.abs(a.y - m.p.y)) * 0.1); continue; }
       // Nobody goes over the side of a ship that is not lying still.
-      if (a.frame !== FRAME.LAND || (onShip(m.p.frame) && sim.anchor < 0.6) || theirs(b, a.x, a.z, FRAME.LAND)) continue;
+      if (a.frame !== FRAME.LAND || (onShip(m.p.frame) && sim.anchor < 0.6) || b.spent(m) || theirs(b, a.x, a.z, FRAME.LAND)) continue;
       const far = flat(a, sim);
       if (far > 110 || !errand(b, m, a.x, a.z, 30)) continue;
       if (a.kind === LOOT.FRUIT) { if (!b.full && !b.foe) offer(i, 30 - Math.hypot(m.p.x - a.x, m.p.z - a.z) * 0.1); continue; }

@@ -7,6 +7,8 @@ declare const window: any;
 
 /** Opens the game and fails the test on any console error or failed request. */
 export async function open(browser: Browser, query: string, faults: string[]): Promise<Page> {
+  // With no port the page goes to 2567, and somebody may be playing there.
+  if (!/\bport=\d+/.test(query)) throw new Error(`Say which server: port=2568 or port=2569, in "${query}"`);
   const ctx = await browser.newContext({ viewport: { width: 960, height: 540 } });
   const p = await ctx.newPage();
   p.on('console', (m) => { if (m.type() === 'error') faults.push(m.text()); });

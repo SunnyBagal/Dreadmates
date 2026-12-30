@@ -150,7 +150,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.bound = 0;
     this.brains = new Brains({
       st: this.state, def: this.ship, sim: this.sim, pose: this.pose, sea: this.sea, battle: this.battle, haul: this.haul, helm: this.bo, targets: this.targets,
-      tell: (type, m) => this.tell(type, m), line: (p) => { this.lines[p.slot] = 0.4; }, raise: (p) => this.raise(p),
+      tell: (type, m) => this.tell(type, m), line: (p) => { this.lines[p.slot] = 0.4; }, raise: (p) => this.raise(p), why: (p, i) => this.ables.ults.why(p, i),
     });
     this.ables = new Ables({
       st: this.state, def: this.ship, sim: this.sim, pose: this.pose, sea: this.sea, battle: this.battle, haul: this.haul, guards: this.guards, targets: this.targets,
@@ -168,7 +168,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.onMessage('weather', (_c, v: unknown) => { this.stormTarget = finite(v, 0, 1, this.stormTarget); });
     this.onMessage('crew', (c, m: unknown) => {
       const p = this.state.players.get(c.sessionId), o = (m ?? {}) as Record<string, unknown>;
-      if (p) this.brains.order(p, Math.floor(finite(o.order, 0, ORDER.FREE, 0)), Math.floor(finite(o.who, -1, BO, -1)));
+      if (p) this.brains.order(p, Math.floor(finite(o.order, 0, ORDER.ULTIMATE, 0)), Math.floor(finite(o.who, -1, BO, -1)), finite(o.yaw, -10, 10, p.yaw), finite(o.pitch, -1.6, 1.6, 0));
     });
     this.onMessage('mark', (c, id: unknown) => {
       const p = this.state.players.get(c.sessionId);
@@ -176,7 +176,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     });
     this.onMessage('order', (c, v: unknown) => {
       const p = this.state.players.get(c.sessionId);
-      if (v === 'stop') this.bo.stop();
+      if (v === 'stop') { this.bo.stop(); this.brains.sailed('stop'); }
       else if (p && typeof v === 'number' && Number.isFinite(v)) this.order(p, wrapAngle(v));
     });
     const lookout = new Lookout(this.state, this.pose, (type, m) => { this.veil.spied(m as { t: number; what: number; id: number }); this.tell(type, m); });
@@ -241,9 +241,10 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private order(p: PlayerSchema, yaw: number): void {
     const raid = this.battle.foes.some((f) => f.sailing), deck = this.hullOf(p.frame), w = deck ? shipToWorld(deck.pose, p.x, p.y, p.z, this.w) : p;
     const isle = p.frame === FRAME.LAND ? islandAt(p.x, p.z) : islandInSight(w.x, w.z, yaw);
-    if (!isle) return this.bo.sail(yaw, raid);
+    if (!isle) { this.brains.sailed('sail'); return this.bo.sail(yaw, raid); }
     // Already there.
-    if (this.sim.anchor > 0.6 && berthNear(this.ship, this.sim, 4) === isle) return;
+    if (this.sim.anchor > 0.6 && berthNear(this.ship, this.sim, 4) === isle) return this.brains.sailed('here');
+    this.brains.sailed('sail');
     this.bo.go(isle, raid);
   }
 

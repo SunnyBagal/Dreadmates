@@ -66,14 +66,25 @@ describe('mates in trouble', () => {
     expect(beaten(false)).toContain('come aboard'); expect(beaten(false)).not.toContain('fight');
   });
 
-  it('take a good player clearly further on the black island than they get alone, and win it now and then', () => {
+  it('take a good player clearly further on the black island than they get alone, and seldom win it', () => {
     const with3 = Array.from({ length: 10 }, (_, i) => lair(i + 1, 3, GOOD)), alone = many(1, 10);
     const mean = (a: number[]): number => a.reduce((x, y) => x + y, 0) / a.length, wins = with3.filter((o) => o.won).length;
     expect(alone.some((o) => o.won)).toBe(false);
     expect(mean(with3.map((o) => o.least))).toBeLessThan(mean(alone.map((o) => o.health)) - 0.35);
-    // Mates count for a little less than good players do.
-    expect(wins).toBeGreaterThan(0); expect(wins).toBeLessThan(8);
+    // About one in seven, over many more fights than these.
+    expect(wins).toBeLessThan(5);
   });
+
+  it('knocked down on the black island, get their breath back aboard before they go over again, whatever lies ashore', () => seeded(3, () => {
+    const r = new TestRoom({ seed: 3, mates: 1 }), { state, guards } = r.room, a = r.join('a', { hero: 3 });
+    at(r, LAIR, { land: [LAIR.x - 14, LAIR.z] }); r.step(); guards.rouse();
+    const p = [...state.players.values()].find((o: any) => o.bot) as any;
+    Object.assign(p, { frame: FRAME.LAND, station: 0, x: LAIR.x - 16, z: LAIR.z + 3 }); p.y = landFloor(p.x, p.z, 9, 9);
+    r.room.hurt(p, HP.full); r.run(HP.down + 1); expect(p.frame).toBe(FRAME.SHIP);
+    let left = -1;
+    for (let i = 0; i < 60 * 40 && left < 0; i++) { state.hp[a.slot] = HP.full; r.step({ a: idle({ item: ITEM.PISTOL, buttons: i % 60 === 30 ? BTN.FIRE : 0 }) }); if (p.frame !== FRAME.SHIP) left = i / 60; }
+    expect(left).toBeGreaterThan(4); expect(left).toBeLessThan(14);
+  }));
 
   it('mind the body of a friend who has dropped off without spending or wandering', () => seeded(5, () => {
     const r = new TestRoom({ seed: 5, mates: 1 }), { state, brains, crew } = r.room, a = r.join('a'); r.join('b'); r.step();

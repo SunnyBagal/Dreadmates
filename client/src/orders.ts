@@ -1,12 +1,14 @@
 import * as THREE from 'three';
-import { BODIES, HERO, ORDERS, clamp, wrapAngle } from '@dreadmates/shared';
+import { BODIES, CHARGE, HERO, MOVES, ORDER, ORDERS, charges, clamp, waiting, wrapAngle } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
 import type { Controls } from './controls.ts';
 import { icon, type Icon } from './look.ts';
 import type { Net } from './net.ts';
 import { C, S } from './timeline.ts';
 
-const PICTURES: Icon[] = ['bucket', 'mend', 'guns', 'loot', 'follow', 'fight', 'fetch', 'hold', 'free'];
+const PICTURES: Icon[] = ['bucket', 'mend', 'guns', 'loot', 'follow', 'fight', 'fetch', 'hold', 'free', 'grapple', 'choir'];
+/** The key for each, while G is down. The powers have the letters they always have. */
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Q', 'X'];
 /** Dots the mouse must travel from the middle to mean anything, and the most it is let stray. */
 const DEAD = 34, REACH = 110;
 /** Seconds a few words stay up, and how far off they can be read over a head. */
@@ -14,10 +16,10 @@ const SPOKEN = 3.4, EARSHOT = 32;
 
 interface Bubble { box: HTMLElement; left: number; aside: boolean; text: string; x: number; y: number }
 
-/** Telling the mates what to do, and hearing what they say to it. Hold G, lean toward an order or press its number, and let go. */
+/** Telling the mates what to do, and hearing what they say to it. Hold G, lean toward an order or press its key, and let go. Tab goes from one mate to the next. */
 export class Orders {
   private box: HTMLElement;
-  private says: HTMLElement; private name: HTMLElement;
+  private says: HTMLElement; private name: HTMLElement; private ready: HTMLElement;
   private spots: HTMLElement[] = [];
   private bubbles: Bubble[] = [];
   private x = 0; private y = 0;
@@ -36,13 +38,14 @@ export class Orders {
     this.box.id = 'orders'; this.box.hidden = true;
     ORDERS.forEach((o, i) => {
       const e = document.createElement('span'), g = i / ORDERS.length * Math.PI * 2;
-      e.style.transform = `translate(${(Math.sin(g) * 172).toFixed(1)}px, ${(-Math.cos(g) * 172).toFixed(1)}px)`;
-      e.append(icon(PICTURES[i]), Object.assign(document.createElement('kbd'), { textContent: `${i + 1}` }), o.name);
+      e.style.transform = `translate(${(Math.sin(g) * 186).toFixed(1)}px, ${(-Math.cos(g) * 186).toFixed(1)}px)`;
+      e.append(icon(PICTURES[i]), Object.assign(document.createElement('kbd'), { textContent: KEYS[i] }), o.name);
       this.spots.push(e); this.box.append(e);
     });
     const p = document.createElement('p');
     this.name = document.createElement('b'); this.says = document.createElement('span');
-    p.append(this.name, this.says); this.box.append(p);
+    this.ready = document.createElement('i'); this.ready.className = 'ready';
+    p.append(this.name, this.ready, this.says); this.box.append(p);
     hud.append(this.box);
     for (let i = 0; i < BODIES; i++) {
       const b = document.createElement('div'); b.className = 'speech'; b.hidden = true; b.setAttribute('role', 'status');
@@ -73,11 +76,29 @@ export class Orders {
     if (!bots) return;
     if (bots === 1) this.who = only;
     this.open = true; this.x = this.y = 0; this.at = -1;
-    this.name.textContent = this.who < 0 ? 'All mates' : n.nameOf(this.who) || 'Mate';
-    this.mark();
+    this.whom();
     this.box.hidden = false; this.box.parentElement!.classList.add('ordering');
     this.controls.lean = (dx, dy) => this.lean(dx, dy);
     this.controls.pick = (k) => this.pick(k);
+  }
+  private whom(): void {
+    this.name.textContent = this.who < 0 ? 'All mates' : this.net!.nameOf(this.who) || 'Mate';
+    this.mark();
+  }
+  /** Is there a mate of the server's in this place? */
+  private mate(i: number): boolean { const n = this.net!; return i !== n.slot && n.timeline.now[S.crew + i * C.size + C.on] === 1 && n.isBot(i); }
+  /** The next mate round, and after the last of them all of them again. */
+  private next(): void {
+    let i = this.who + 1;
+    while (i < BODIES && !this.mate(i)) i++;
+    this.who = i < BODIES ? i : -1; this.whom();
+  }
+  /** How a mate's powers stand: by name, and ready or how much there is to go. */
+  private power(slot: number, ult: boolean): { text: string; ready: boolean } | undefined {
+    const n = this.net!, o = MOVES[n.heroOf(slot)], a = n.mateAt(slot);
+    if (!o || !a) return undefined;
+    const full = n.voyage.ults[slot] ?? 0, ready = ult ? full >= CHARGE.full : charges(a) > 0;
+    return { ready, text: `${(ult ? o.ult : o.q).name}: ${ready ? 'ready' : ult ? `${full}%` : `${Math.ceil(waiting(a) * o.q.wait / 60)} s`}` };
   }
   private lean(dx: number, dy: number): void {
     this.x += dx; this.y += dy;
@@ -87,20 +108,31 @@ export class Orders {
     if (at !== this.at) { this.at = at; this.mark(); }
   }
   private pick(code: string): boolean {
-    const k = code.startsWith('Digit') ? Number(code.slice(5)) - 1 : -1;
+    if (code === 'Tab') { this.next(); return true; }
+    const k = KEYS.indexOf(code.replace(/^(Digit|Key)/, ''));
     if (k < 0 || k >= ORDERS.length) return false;
     this.at = k; this.mark(); this.close(true);
     return true;
   }
   private mark(): void {
     this.spots.forEach((e, i) => e.classList.toggle('on', i === this.at));
-    this.says.textContent = this.at < 0 ? 'Lean the mouse, or press a number' : ORDERS[this.at].hint;
+    const o = this.at < 0 ? undefined : ORDERS[this.at], ult = o?.id === ORDER.ULTIMATE, asks = ult || o?.id === ORDER.ABILITY;
+    this.says.textContent = o ? o.hint : 'Lean, or press a key. Tab: next mate';
+    let text = '';
+    if (this.who >= 0) { const q = this.power(this.who, false), x = this.power(this.who, true); text = !q || !x ? (asks ? 'No powers' : '') : asks ? (ult ? x : q).text : `${q.text}\n${x.text}`; }
+    // Of all of them, who has it ready.
+    else if (asks) {
+      const who: string[] = [];
+      for (let i = 0; i < BODIES; i++) if (this.mate(i) && this.power(i, ult)?.ready) who.push(this.net!.nameOf(i));
+      text = who.length ? `Ready: ${who.join(', ')}` : 'Nobody is ready yet';
+    }
+    this.ready.textContent = text;
   }
   private close(give: boolean): void {
     if (!this.open) return;
     this.open = false; this.box.hidden = true; this.box.parentElement!.classList.remove('ordering');
     this.controls.lean = undefined; this.controls.pick = undefined;
-    if (give && this.at >= 0) this.net?.tell(ORDERS[this.at].id, this.who);
+    if (give && this.at >= 0) this.net?.tell(ORDERS[this.at].id, this.who, this.controls.aimYaw, this.controls.aimPitch);
   }
 
   /** Once a frame: words over heads. Someone out of sight is heard all the same, with their name. */
