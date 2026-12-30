@@ -199,6 +199,13 @@ const SHOTS = {
   wardenasleep: guard(0, ACT.ASLEEP, 5, 7, 0.5, 2.2), wardenawake: guard(0, ACT.HUNTING, 5, 6, 0.3, 1.7, 2.2), wardensmash: guard(0, ACT.SMASH, 0.85, 6.5, 0.4, 1.7, 2.6), wardenhit: guard(0, ACT.SMASH, 1.3, 6.5, 0.8, 2, 1.6), wardenwind: guard(0, ACT.THROW, 0.8, 6.5, 0.4, 1.7, 2.2), wardenthrow: guard(0, ACT.THROW, 1.32, 11, 1.1, 3, 1.4), wardenside: guard(0, ACT.HUNTING, 5, 6, 1.6, 1.8, 2), wardendead: guard(0, ACT.DEAD, 3, 6.5, 0.5, 2.4),
   // What it is like to stand there with all of them up.
   brawl: { at: 'lair', storm: 0, wait: 1200, land: [LAIR.x + 3, LAIR.z], yaw: Math.PI / 2, pitch: -0.05, after2: { guards: 'wake' }, then: 3300 },
+  // The Galleon, all round and below, from the wheel, at a gun, at a pier, and hurt.
+  galleonside: { level: 3, storm: 0, sail: 1, wait: 5000, cam: ship([-32, 7, 19], [0, 7, 0]) }, galleonstern: { level: 3, storm: 0, sail: 1, wait: 5000, cam: ship([17, 9, -38], [0, 6, 4]) },
+  galleondeck: { level: 3, storm: 0, wait: 2000, cam: ship([-2.2, 7, -13.4], [0.4, 3.2, 6]) }, galleonbow: { level: 3, storm: 0, wait: 2000, cam: ship([1.8, 5.6, 14.6], [0, 3, 0]) },
+  galleonhold: { level: 3, storm: 0, wait: 2000, cam: ship([0.1, 1.7, 3], [-0.1, 0.8, -6]) }, galleoncabin: { level: 3, storm: 0, wait: 1500, cam: ship([0.8, 2, -6.4], [-0.2, 0.3, -14]) },
+  galleonhelm: { level: 3, storm: 0, sail: 1, wait: 4000, station: 1 }, galleongun: { level: 3, storm: 0, wait: 2600, station: 14, yaw: 1.5, pitch: 0.03, foe: { far: 65, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  galleonhome: { level: 3, at: 'home', storm: 0, wait: 2500, cam: ship([-30, 11, -30], [2, 4, 2]) }, galleonscars: { level: 3, storm: 0, sail: 1, wait: 4000, test: { hull: 0.2 }, cam: ship([-30, 6, 16], [0, 6, 0]) },
+  galleonsea: { level: 3, storm: 1, sail: 1, wait: 4000, cam: ship([26, 10, 22], [0, 5, 0]) },
   brighome: { level: 2, at: 'home', storm: 0, wait: 2500, cam: ship([-24, 9, -24], [2, 3, 2]) },
   // Night and the hours between. Everything above is shot in the golden evening; HOUR=23 takes any of them at another hour, STORM=1 in bad weather, and TAG=night- goes before the names of the files.
   nightdeck: { hour: 23, storm: 0, wait: 2500, cam: ship([-1, 4.4, -6.2], [0.1, 1.9, 2.5]) },
