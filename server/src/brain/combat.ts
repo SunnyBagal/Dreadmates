@@ -1,0 +1,117 @@
+import { ACT, BLOWS, BTN, EYE, FRAME, GUARDS, HERO, ITEM, LAIR, ORDER, PISTOL, RAIDERS, RIFLE, SWORD, groundHeight, onShip } from '@dreadmates/shared';
+import type { Brains } from './brains.ts';
+import { DONE, FAIL, GOING, flat, vec, type Mind } from './mind.ts';
+import { go, railBy } from './travel.ts';
+
+/** Raiders on foot are numbered after the guardians. */
+const MEN = 100;
+/** Seconds to settle an aim, and how far off it is, in radians. */
+const SETTLE = { rifle: 0.45, pistol: 0.2 } as const, UNSTEADY = 0.03;
+const w = vec(), t = vec(), l = vec();
+const best = { id: -1, score: 0 };
+
+/** Where the thing numbered `id` stands, at about the height of its middle. False if it is dead or gone. */
+function mark(b: Brains, id: number): boolean {
+  if (id >= MEN) { if (!b.foe || !b.world.raiders.stands(id - MEN, b.world.battle.foePose, t)) return false; t.y += RAIDERS.tall * 0.55; return true; }
+  const g = b.world.st.guards[id];
+  if (!g || g.act === ACT.DEAD) return false;
+  t.x = g.x; t.z = g.z; t.y = groundHeight(g.x, g.z) + 0.9;
+  return true;
+}
+const shake = (b: Brains): number => (b.random() + b.random() + b.random() - 1.5) * 2 * UNSTEADY;
+
+export const combat = {
+  /** Whom to fight: whatever is awake and nearest ashore, or a raider with a musket. */
+  pick(b: Brains, m: Mind): typeof best | undefined {
+    const { p } = m, { st } = b.world, told = m.order === ORDER.FIGHT;
+    best.id = -1; best.score = 0;
+    if (p.frame === FRAME.LAND && Math.hypot(p.x - LAIR.x, p.z - LAIR.z) < LAIR.r + 10) {
+      let near = Infinity;
+      for (let i = 0; i < st.guards.length; i++) {
+        const g = st.guards[i], up = g.act >= ACT.WAKING && g.act !== ACT.SEARCHING && g.act !== ACT.HOMING;
+        // He lets sleeping monsters lie, unless he is told to go for them.
+        if (g.act === ACT.DEAD || (!up && !told)) continue;
+        const far = flat(g, p) + (up ? 0 : 60 + (g.kind ? 30 : 0));
+        if (up && far > 38) continue;
+        if (far < near) { near = far; best.id = i; best.score = up ? 72 : 30; }
+      }
+      return best.id < 0 ? undefined : best;
+    }
+    if (onShip(p.frame) && b.foe && b.world.sim.flood < 1) {
+      b.at(p, w);
+      let near = RIFLE.range * 0.45;
+      for (let i = 0; i < 3; i++) if (mark(b, MEN + i)) { const far = Math.hypot(t.x - w.x, t.z - w.z); if (far < near) { near = far; best.id = MEN + i; best.score = 47 + (p.hero === HERO.ROOK ? 3 : 0); } }
+    }
+    return best.id < 0 ? undefined : best;
+  },
+  act(b: Brains, m: Mind, dt: number): number {
+    if (!mark(b, m.at)) return DONE;
+    return m.at >= MEN ? musket(b, m, dt) : monster(b, m, dt);
+  },
+};
+
+/** Point and pull. `ready` is false while he should hold his fire. */
+function shoot(b: Brains, m: Mind, item: number, ready: boolean, dt: number): void {
+  const { p, body } = m, i = body.input, me = b.at(p, w), heading = b.heading(p);
+  const dx = t.x - me.x, dz = t.z - me.z, far = Math.hypot(dx, dz);
+  body.aim(Math.atan2(dx, dz) + m.shakeX, Math.atan2(t.y - me.y - EYE, Math.max(far, 0.5)) + m.shakeY, heading);
+  if (p.item !== item || p.wait > 0 || !body.facing(Math.atan2(dx, dz) - heading, 0.3)) { m.timer = 0; i.item = item; return; }
+  m.timer += dt;
+  if (ready && m.timer > (item === ITEM.RIFLE ? SETTLE.rifle : SETTLE.pistol) && body.press(BTN.FIRE)) { m.shakeX = shake(b); m.shakeY = shake(b); m.timer = 0; }
+}
+
+/** At the rail with a rifle, at the men on her deck. */
+function musket(b: Brains, m: Mind, dt: number): number {
+  const { p, body } = m, { def } = b.world;
+  if (!onShip(p.frame) || p.load) return FAIL;
+  b.toShip(t.x, 0, t.z, l);
+  const r = railBy(def, l.x, Math.max(def.stern + 3, Math.min(def.bow - 4, l.z * 0.4)));
+  const there = go(b, m, FRAME.SHIP, r.x, r.y, r.z, 0.8, dt);
+  body.input.item = ITEM.RIFLE;
+  if (!there) return GOING;
+  if (p.rifle > 0) shoot(b, m, ITEM.RIFLE, true, dt);
+  else { body.face(body.toward(l.x, l.z), -0.2); if (!p.charge && p.wait === 0 && p.item === ITEM.RIFLE) body.press(BTN.LOAD); }
+  return GOING;
+}
+
+/** Against a guardian: keep off, shoot, strike while it stands open after a blow, load when there is room. Stepping out of a blow is a reflex, and comes before this. */
+function monster(b: Brains, m: Mind, dt: number): number {
+  const { p, body } = m, { st, def } = b.world, g = st.guards[m.at], k = GUARDS[g.kind], i = body.input;
+  if (p.frame !== FRAME.LAND) return DONE;
+  const up = g.act >= ACT.WAKING, dx = g.x - p.x, dz = g.z - p.z, far = Math.hypot(dx, dz) || 0.01, reach = far - k.r, balls = p.rifle + p.pistol, yaw = Math.atan2(dx, dz);
+  const w = BLOWS[g.act], open = !!w && b.now - b.began[m.at] > w.wind + w.strike + 0.1, weak = st.hp[p.slot] < 35;
+  if (!m.step) m.step = b.random() < 0.5 ? 1 : -1;
+  if (b.random() < dt * 0.35) m.step = -m.step;
+  body.face(yaw);
+  if (!up) {
+    // Everything loaded before he starts on a sleeper, and from as far as he can.
+    if (p.rifle < RIFLE.holds || p.pistol < PISTOL.holds) { i.item = p.rifle < RIFLE.holds ? ITEM.RIFLE : ITEM.PISTOL; if (!p.charge && p.wait === 0 && p.item === i.item) body.press(BTN.LOAD); return GOING; }
+    if (far > 14) { body.walk(def, b.ways, g.x, groundHeight(g.x, g.z), g.z, 13, 1, dt); return GOING; }
+    shoot(b, m, ITEM.RIFLE, true, dt);
+    return GOING;
+  }
+  // A chance: in, and hack at it.
+  if (open && reach < 3.8 && !weak) {
+    i.item = ITEM.SWORD;
+    if (reach > 1.1) body.drift(dx, dz);
+    body.aim(yaw, Math.atan2(t.y - p.y - EYE, far), 0);
+    if (p.item === ITEM.SWORD && reach < SWORD.reach - 0.2 && p.wait === 0) body.hold(BTN.FIRE);
+    return GOING;
+  }
+  const like = weak ? 13 : balls ? 8 : 10.5;
+  let gx = 0, gz = 0;
+  if (far < like) { gx = -dx / far + dz / far * m.step * 0.6; gz = -dz / far - dx / far * m.step * 0.6; }
+  else if (far > like + 6 && !p.charge) { gx = dx / far; gz = dz / far; }
+  if (gx || gz) {
+    // Never back into the sea or a corner.
+    const n = Math.hypot(gx, gz);
+    if (groundHeight(p.x + gx / n * 2.5, p.z + gz / n * 2.5) < 0.6 || LAIR.posts.some((o) => Math.hypot(o.x - p.x - gx / n * 1.4, o.z - p.z - gz / n * 1.4) < o.r + 0.4)) {
+      const c = Math.atan2(LAIR.x - p.x, LAIR.z - p.z) + m.step * 0.9; gx = Math.sin(c); gz = Math.cos(c);
+    }
+    body.drift(gx, gz, 1);
+  }
+  if (p.charge > 0) return GOING;
+  if (balls && far < 24) shoot(b, m, p.rifle > 0 && far > 4 ? ITEM.RIFLE : p.pistol > 0 ? ITEM.PISTOL : ITEM.RIFLE, true, dt);
+  else if (!balls && far > 4) { i.item = p.item === ITEM.RIFLE ? ITEM.RIFLE : ITEM.PISTOL; if (p.item === i.item && p.wait === 0) body.press(BTN.LOAD); }
+  return GOING;
+}

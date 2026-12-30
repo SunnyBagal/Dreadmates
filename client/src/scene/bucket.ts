@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LOAD, MAX_CREW, bucketHook, isBucket, type ShipDef } from '@dreadmates/shared';
+import { LOAD, BODIES, bucketHook, isBucket, type ShipDef } from '@dreadmates/shared';
 import { bucket, bucketWater, itemMaterial } from './models/index.ts';
 
 const m = new THREE.Matrix4(), hung = new THREE.Matrix4(), inHand = new THREE.Matrix4().makeTranslation(-0.38, 0.7, 0.36);
@@ -11,14 +11,14 @@ export class BucketView {
   poured = 0;
   private pails: THREE.InstancedMesh; private water: THREE.InstancedMesh;
   private mine = new THREE.Group(); private brim: THREE.Mesh;
-  private loads = new Uint8Array(MAX_CREW);
-  private where: (THREE.Object3D | undefined)[] = Array(MAX_CREW).fill(undefined);
+  private loads = new Uint8Array(BODIES);
+  private where: (THREE.Object3D | undefined)[] = Array(BODIES).fill(undefined);
   private raised = 0; private dip = 0; private was = 0; private sway = 0;
 
   constructor(d: ShipDef) {
     const wood = itemMaterial(), wet = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.15 });
     const pail = bucket(), top = bucketWater();
-    this.pails = new THREE.InstancedMesh(pail, wood, MAX_CREW + 1); this.water = new THREE.InstancedMesh(top, wet, MAX_CREW);
+    this.pails = new THREE.InstancedMesh(pail, wood, BODIES + 1); this.water = new THREE.InstancedMesh(top, wet, BODIES);
     for (const o of [this.pails, this.water]) { o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; this.group.add(o); }
     this.pails.castShadow = true;
     this.brim = new THREE.Mesh(top, wet);
@@ -27,6 +27,8 @@ export class BucketView {
     hung.makeTranslation(h.x, h.y, h.z);
   }
 
+  /** Take it out of our own hands for good. */
+  stow(): void { this.mine.removeFromParent(); }
   /** What to show ourselves carrying, given what the server last said. */
   load(real: number): number { return this.poured > 0 && real === LOAD.BUCKET_FULL ? LOAD.BUCKET : real; }
   /** What a crew member has in hand. */
@@ -36,7 +38,7 @@ export class BucketView {
   update(ship: THREE.Object3D, camera: THREE.Camera, me: number, eyes: boolean, dt: number): void {
     this.poured = Math.max(0, this.poured - dt);
     let n = 0, full = 0, free = true;
-    for (let i = 0; i < MAX_CREW; i++) {
+    for (let i = 0; i < BODIES; i++) {
       if (!isBucket(this.loads[i])) continue;
       free = false;
       if (i === me && eyes) continue;

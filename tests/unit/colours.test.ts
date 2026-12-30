@@ -22,16 +22,25 @@ test('a ship sets out under the flag she was given, or a plain default', () => {
 test('only the captain changes the flag, and only to a flag', () => {
   const { r, send } = room(), st = r.room.state;
   r.join('a'); r.join('b'); r.run(1);
-  // Nobody is captain yet: the first aboard speaks for the crew.
+  // The first aboard is the captain.
   send('b', A); expect(st.flag).toBe(DEFAULT_FLAG);
   send('nobody', A); expect(st.flag).toBe(DEFAULT_FLAG);
   send('a', A); expect(st.flag).toBe(A);
   for (const bad of [undefined, null, '', 4, [], {}, `${B} `, B.replace(':', ':<script>')]) { send('a', bad); expect(st.flag).toBe(A); }
-  st.captain = 2;
+  r.room.crew.handOver('a', 1);
   send('a', B); expect(st.flag).toBe(A);
   send('b', B); expect(st.flag).toBe(B);
-  st.captain = 0; r.leave('a');
-  send('b', A); expect(st.flag).toBe(A);
+  r.leave('b');
+  send('b', A); expect(st.flag).toBe(B);
+  send('a', A); expect(st.flag).toBe(A);
+});
+
+test('another ship flies the same flag', () => {
+  const { r, send } = room(), st = r.room.state;
+  r.join('a'); r.run(1);
+  send('a', A);
+  r.room.refit(2);
+  expect(st.level).toBe(2); expect(st.flag).toBe(A);
 });
 
 test('a flood of flags changes it once', () => {

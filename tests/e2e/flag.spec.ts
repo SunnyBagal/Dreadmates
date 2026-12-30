@@ -38,10 +38,13 @@ test('the captain makes a flag, everyone sees it, and it is still theirs after a
   const kept = await b.evaluate(() => localStorage.getItem('dm-flag'));
   expect(readFlag(kept)).toBeDefined();
 
-  // Both leave. Coming back alone, the old room is gone and the new ship sets out under the same flag.
+  // Both leave. Whoever comes back finds the flag still up, and a ship of their own sets out under it.
   expect(faults).toEqual([]);
   await b.context().close();
   await a.reload();
+  await a.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 });
+  expect(await flying(a)).toBe(text);
+  await a.goto('/?test=1&dpr=0.5&seed=5&port=2568');
   await a.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 });
   expect(await flying(a)).toBe(text);
   // The browser itself notes that the old room turned us away. Nothing else may be wrong.
@@ -60,6 +63,24 @@ test('Esc closes the flag maker and nothing behind it', async ({ browser }) => {
   await expect(a.locator('#pause')).toBeVisible();
   // Nothing was flown.
   expect(await synced(a)).toBe(DEFAULT_FLAG);
+  expect(faults).toEqual([]);
+});
+
+test('a flag can be made before going aboard, and moves to the masthead of another ship', async ({ browser }) => {
+  const faults: string[] = [], a = await open(browser, 'seed=5&port=2568', faults);
+  await a.evaluate(() => window.__dm.choose());
+  await a.getByRole('button', { name: 'Flag', exact: true }).click();
+  await a.getByRole('radio', { name: 'Badge: Crab' }).check({ force: true });
+  await a.getByRole('button', { name: 'Fly it' }).click();
+  // The ships are shown next, so that the new flag is seen flying.
+  await expect(a.getByRole('button', { name: 'Ships', exact: true })).toHaveAttribute('aria-current', 'true');
+  await expect.poll(async () => readFlag(await flying(a))?.badge).toBe(10);
+  const text = await flying(a), old = await a.evaluate(() => { const d = window.__dm; d.oldShip = d.ship(); return d.def().level; });
+  expect(old).toBe(1);
+  await a.evaluate(() => window.__dm.net().pickShip(2));
+  await expect.poll(() => a.evaluate(() => window.__dm.def().level)).toBe(2);
+  await expect.poll(() => a.evaluate(() => window.__dm.ship() !== window.__dm.oldShip)).toBe(true);
+  await expect.poll(() => flying(a)).toBe(text);
   expect(faults).toEqual([]);
 });
 

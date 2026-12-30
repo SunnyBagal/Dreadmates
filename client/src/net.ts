@@ -1,13 +1,31 @@
 import { Client, Predict, type Reconciler, type Room } from '@colyseus/sdk';
-import { FRAME, MAX_CREW, PORT, ROOM, shipOfLevel, stepPlayer, type Arms, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState } from '@dreadmates/shared';
+import { FRAME, BODIES, PORT, ROOM, shipOfLevel, stepPlayer, type Arms, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState } from '@dreadmates/shared';
 import { C, S, Timeline } from './timeline.ts';
 
-type Crew = PlayerState & { slot: number };
+export type Mate = PlayerState & { slot: number; hero: number; name: string; bot: boolean };
+type Crew = Mate;
 export interface Hole { x: number; y: number; z: number; open: boolean; mend: number }
-interface Voyage { t: number; storm: number; level: number; ship: ShipState; foe: number; enemy: ShipState; men: number; holes: ArrayLike<Hole>; hull: number; hp: ArrayLike<number>; mate: number; bo: { x: number; y: number; z: number; yaw: number; station: number; ctl: number; ctl2: number }; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; gold: number; food: number; planks: number; voyage: number; site: number; lair: boolean; flag: string; captain: number; players: Map<string, Crew> }
+interface Voyage { t: number; storm: number; level: number; captain: number; brig?: boolean; ship: ShipState; foe: number; enemy: ShipState; men: number; holes: ArrayLike<Hole>; hull: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; gold: number; food: number; planks: number; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
 type Input = { data: PlayerInput; send(): number };
 
-export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number; /** Our own flag, for a ship that is only just setting out. */ flag?: string }
+export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number; mates?: number; hero?: number; name?: string; team?: number[]; brig?: boolean; /** Our own flag, for a ship that is only just setting out. */ flag?: string }
+
+/**
+ * The place we hold aboard, so that a reload or a lost connection brings us back to it. This tab remembers its own. A tab that is closed
+ * leaves its place where the next one can find it: only then, so that two tabs open together are two players.
+ */
+const SEAT = 'dm-seat';
+interface Seat { room: string; token: string }
+const seat = {
+  read(room: string): Seat | undefined {
+    for (const s of [sessionStorage, localStorage]) try { const v = JSON.parse(s.getItem(SEAT) ?? 'null') as Seat | null; if (v?.room === room) return v; } catch { /* Private windows may refuse. */ }
+    return undefined;
+  },
+  keep(v: Seat, closing = false): void { try { (closing ? localStorage : sessionStorage).setItem(SEAT, JSON.stringify(v)); } catch { /* As above. */ } },
+  forget(): void { for (const s of [sessionStorage, localStorage]) try { s.removeItem(SEAT); } catch { /* As above. */ } },
+};
+/** Keep trying for as long as the server holds our place. */
+const TRIES = 28;
 
 /** The connection: sends inputs, predicts our own player, and feeds everyone else to the timeline. */
 export class Net {
@@ -18,6 +36,12 @@ export class Net {
   readonly slot: number;
   readonly ship: ShipDef;
   onLost: () => void = () => {};
+  /** The connection dropped and we are trying to get back, or it is back again. */
+  onHold: (waiting: boolean) => void = () => {};
+  /** We came back to a place we already held. */
+  returned = false;
+  /** The crew have another ship. `ship` already describes her. */
+  onRefit: () => void = () => {};
   /** What the ships do to a swimmer, which the shared step cannot know. The server does the same after its own step. */
   adrift: (p: Crew) => void = () => {};
   /** Shots, hits and news, as they arrive. Draw them when the timeline reaches their moment. */
@@ -26,7 +50,7 @@ export class Net {
   private me: Reconciler<Crew, PlayerInput>;
   private input: Input;
   private seenReconcile = 0;
-  private bySlot: (Crew | undefined)[] = Array(MAX_CREW).fill(undefined);
+  private bySlot: (Crew | undefined)[] = Array(BODIES).fill(undefined);
   /** Largest recent correction to our own position, in metres. Fades over a few seconds. */
   correction = 0;
 
@@ -36,7 +60,7 @@ export class Net {
     const self = state.players.get(room.sessionId);
     if (!self) throw new Error('Joined, but the server did not give us a place on the ship');
     this.slot = self.slot;
-    const ship = (this.ship = shipOfLevel(state.level));
+    const ship = (this.ship = { ...shipOfLevel(state.level) });
     const input = room.input({ mode: 'reliable' });
     this.input = input as unknown as Input;
     this.predict = Predict.get(room);
@@ -51,35 +75,47 @@ export class Net {
       warnOnDivergence: 1e6,
     }) as unknown as Reconciler<Crew, PlayerInput>;
     room.onStateChange(() => this.record());
-    for (const type of ['fire', 'hit', 'news', 'sold', 'bail', 'blast', 'shot', 'cut']) room.onMessage(type, (m: any) => this.onBattle(type, m));
-    room.onLeave(() => this.onLost());
+    for (const type of ['fire', 'hit', 'news', 'sold', 'bail', 'blast', 'shot', 'cut', 'say']) room.onMessage(type, (m: any) => this.onBattle(type, m));
+    room.reconnection.maxRetries = TRIES; room.reconnection.minUptime = 1000;
+    room.onDrop(() => { this.hold = this.keepSeat(); this.onHold(true); });
+    room.onReconnect(() => { this.keepSeat(); this.timeline.resync(); this.onHold(false); });
+    room.onLeave(() => { seat.forget(); this.onLost(); });
+    seat.forget(); this.keepSeat();
+    addEventListener('pagehide', () => { if (!this.left) seat.keep(this.hold, true); });
     this.record();
   }
+
+  private hold: Seat = { room: '', token: '' };
+  private left = false;
+  private keepSeat(): Seat { this.hold = { room: this.room.roomId, token: this.room.reconnectionToken }; seat.keep(this.hold); return this.hold; }
 
   static async join(o: JoinOptions): Promise<Net> {
     const secure = location.protocol === 'https:';
     const client = new Client(`${secure ? 'https' : 'http'}://${location.hostname}:${o.port ?? PORT}`);
-    const options = { seed: o.seed, storm: o.storm, level: o.level, foe: o.foe, hour: o.hour, flag: o.flag };
-    const room = o.roomId ? await client.joinById(o.roomId, options) : await client.create(ROOM, options);
+    const options = { seed: o.seed, storm: o.storm, level: o.level, foe: o.foe, hour: o.hour, mates: o.mates, hero: o.hero, name: o.name, team: o.team, brig: o.brig, flag: o.flag };
+    const held = o.roomId ? seat.read(o.roomId) : undefined;
+    const old = held && await client.reconnect(held.token).catch(() => undefined);
+    const room = old ?? (o.roomId ? await client.joinById(o.roomId, options) : await client.create(ROOM, options));
     await new Promise<void>((resolve) => {
       const ready = () => (room.state as Voyage)?.players?.get(room.sessionId);
       if (ready()) return resolve();
       room.onStateChange(() => { if (ready()) resolve(); });
     });
-    return new Net(room);
+    const net = new Net(room);
+    net.returned = old !== undefined;
+    return net;
   }
 
   private record(): void {
     const v = this.room.state as Voyage, o = this.timeline.next, s = v.ship;
+    if (v.level !== this.ship.level) { Object.assign(this.ship, shipOfLevel(v.level)); this.onRefit(); }
     o[S.t] = v.t; o[S.storm] = v.storm;
     o[S.x] = s.x; o[S.z] = s.z; o[S.heading] = s.heading; o[S.speed] = s.speed; o[S.flood] = s.flood;
     o[S.wheel] = s.wheel; o[S.sail] = s.sail; o[S.trim] = s.trim; o[S.anchor] = s.anchor; o[S.pace] = s.pace;
     const e = v.enemy;
     o[S.foe] = v.foe ?? 0;
     if (v.foe) { o[S.fx] = e.x; o[S.fz] = e.z; o[S.fheading] = e.heading; o[S.fspeed] = e.speed; o[S.fflood] = e.flood; o[S.fwheel] = e.wheel; o[S.fsail] = e.sail; o[S.ftrim] = e.trim; }
-    const m = v.bo;
-    o[S.bx] = m.x; o[S.by] = m.y; o[S.bz] = m.z; o[S.byaw] = m.yaw; o[S.bstation] = m.station; o[S.bctl] = m.ctl; o[S.bctl2] = m.ctl2;
-    for (let i = 0; i < MAX_CREW; i++) o[S.crew + i * C.size] = 0;
+    for (let i = 0; i < BODIES; i++) o[S.crew + i * C.size] = 0;
     this.bySlot.fill(undefined);
     v.players.forEach((p) => {
       this.bySlot[p.slot] = p;
@@ -124,21 +160,30 @@ export class Net {
   get holes(): ArrayLike<Hole> { return (this.room.state as Voyage).holes; }
   /** Everything about the voyage that needs no smoothing: loot, the purse, the larder and the map. */
   get voyage(): Voyage { return this.room.state as Voyage; }
+  /** Whoever has a crew slot. */
+  mateAt(slot: number): Mate | undefined { return this.bySlot[slot]; }
+  /** Are we the captain? */
+  get captain(): boolean { return this.voyage.captain === this.slot + 1; }
+  pickHero(hero: number): void { this.room.send('hero', hero); }
+  rename(name: string): void { this.room.send('name', name); }
+  /** The captain's choices: which free heroes come along, the ship, and who is captain next. */
+  hire(team: number[]): void { this.room.send('team', team); }
+  pickShip(level: number): void { this.room.send('ship', level); }
+  handOver(slot: number): void { this.room.send('captain', slot); }
   /** Someone's weapons, by crew slot: no smoothing needed. */
   armsOf(slot: number): Partial<Arms> | undefined { return this.bySlot[slot]; }
   /** The flag this crew flies, as text for `readFlag`. */
   get flag(): string { return this.voyage.flag ?? ''; }
   /** Ask for another flag. Only the captain's word counts, and the server decides. */
   hoist(flag: string): void { this.room.send('flag', flag); }
-  /** May we change the crew's flag? The captain may, or whoever has been aboard longest while there is none. */
-  get commands(): boolean {
-    const v = this.voyage;
-    if (v.captain) return v.captain === this.slot + 1;
-    for (const first of v.players.keys()) return first === this.room.sessionId;
-    return false;
-  }
-  get crewSize(): number { return (this.room.state as Voyage).players.size; }
+  /** How many people are aboard, not counting those the server plays. */
+  get crewSize(): number { let n = 0; for (const p of this.bySlot) if (p && !p.bot) n++; return n; }
+  /** Does the server play whoever has this slot? And what are they called? */
+  isBot(slot: number): boolean { return this.bySlot[slot]?.bot === true; }
+  nameOf(slot: number): string { return this.bySlot[slot]?.name || ''; }
+  /** Tell the mates to do something: one of ORDER, to one slot or to all of them (-1). */
+  tell(order: number, who = -1): void { this.room.send('crew', { order, who }); }
   /** Step off for good. Not the same as losing the connection. */
-  async leave(): Promise<void> { this.onLost = () => {}; await this.room.leave(); }
+  async leave(): Promise<void> { this.left = true; seat.forget(); this.onLost = () => {}; await this.room.leave(); }
   weather(v: number): void { this.room.send('weather', v); }
 }

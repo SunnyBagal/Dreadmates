@@ -9,7 +9,7 @@ test('two friends join by link and sail the ship together', async ({ browser }) 
   await outToSea(a);
   const room = new URL(a.url()).searchParams.get('room');
   const b = await open(browser, `room=${room}&port=2568`, faults);
-  await expect.poll(() => a.evaluate(() => window.__dm.net().room.state.players.size)).toBe(2);
+  await expect.poll(() => a.evaluate(() => window.__dm.net().crewSize)).toBe(2);
   // Everyone aboard is drawn whole: one bad number in a joint would make a head or arm vanish.
   await a.waitForTimeout(500);
   expect(await a.evaluate(() => window.__dm.crew.filter((c: any) => c.group.visible).map((c: any) =>

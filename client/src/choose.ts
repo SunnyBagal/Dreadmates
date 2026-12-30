@@ -1,0 +1,167 @@
+import type * as THREE from 'three';
+import { HEROES, KNOTS, NAME_LONG, SHIPS, cleanName, heroOf } from '@dreadmates/shared';
+import type { Net } from './net.ts';
+import type { Env } from './scene/env.ts';
+import { Stage } from './scene/stage.ts';
+
+const read = (k: string): string => { try { return localStorage.getItem(`dm-${k}`) ?? ''; } catch { return ''; } };
+const write = (k: string, v: string): void => { try { localStorage.setItem(`dm-${k}`, v); } catch { /* Private windows may refuse. */ } };
+/** What this player chose last time, for the next voyage. */
+export function lastChoice(): { hero?: number; name?: string; team?: number[]; brig?: boolean; level?: number } {
+  const hero = Number(read('hero')), brig = read('brig') === '1';
+  return {
+    hero: heroOf(hero) ? hero : undefined, name: cleanName(read('name')) || undefined,
+    team: read('team').split(',').map(Number).filter((h) => heroOf(h)), brig: brig || undefined,
+    level: read('ship') === '2' ? 2 : undefined,
+  };
+}
+
+/** Something of a kind with a class and words of its own. */
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+
+const SHIP_LINES: Record<number, string> = {
+  1: 'Small, quick and handy. One pirate can sail her.',
+  2: 'Taller and longer, with room to fight. She is slower to answer, so bring a crew.',
+};
+
+interface Card { box: HTMLElement; take: HTMLButtonElement; who: HTMLElement; mate: HTMLLabelElement; along: HTMLInputElement; crown: HTMLButtonElement }
+
+/**
+ * Picking a pirate, a crew and a ship, with everybody's picks shown as they make them. The server holds the truth: a press asks,
+ * and the cards are drawn from what comes back.
+ */
+export class Chooser {
+  readonly root = el('section', 'choose');
+  /** They are ready to go on deck. */
+  onReady: () => void = () => {};
+  /** More pages can be put here, such as the flag. */
+  readonly tabs = el('nav', 'choose-tabs');
+  private stage: Stage | undefined;
+  private env: Env;
+  private net: Net | undefined;
+  private cards: Card[] = [];
+  private hulls: { box: HTMLElement; take: HTMLButtonElement; note: HTMLElement }[] = [];
+  private pages: Record<string, HTMLElement> = {};
+  private name = el('input');
+  private go = el('button', 'main', 'Go aboard');
+  private say = el('p', 'choose-say');
+  private foot = el('div', 'choose-foot');
+  private last = '';
+  private share = 0.5; private wide = 0.8;
+
+  constructor(env: Env, hats: string) {
+    this.env = env;
+    this.root.hidden = true;
+    this.root.setAttribute('aria-label', 'Choose your pirate and your ship');
+    const heroes = (this.pages.heroes = el('div', 'cards'));
+    for (const h of HEROES) {
+      const box = el('article', 'card'), take = el('button', 'take'), who = el('p', 'who'), mate = el('label', 'along'), along = el('input', 'switch'), crown = el('button', 'crown', 'Make captain');
+      along.type = 'checkbox';
+      mate.append(el('span', '', `${h.name} comes along`), along);
+      const key = el('kbd', '', 'Q'), able = el('b', '', h.ability), line = el('p', 'line');
+      line.append(key, able, ` ${h.line}`);
+      take.append(el('h3', '', h.name), el('span', 'trade', h.trade));
+      box.append(take, line, who, mate, crown);
+      take.onclick = () => { this.net?.pickHero(h.id); write('hero', String(h.id)); };
+      along.onchange = () => this.hire(h.id, along.checked);
+      crown.onclick = () => { const p = this.who(h.id); if (p) this.net?.handOver(p.slot); };
+      heroes.append(box);
+      this.cards.push({ box, take, who, mate, along, crown });
+    }
+    const ships = (this.pages.ships = el('div', 'cards two'));
+    for (const d of SHIPS) {
+      const box = el('article', 'card'), take = el('button', 'take'), note = el('p', 'who');
+      take.append(el('h3', '', d.name), el('span', 'trade', `${Math.round(d.bow - d.stern)} metres, ${d.cannons.length} guns, ${Math.round(d.handling.top * KNOTS)} knots`));
+      box.append(take, el('p', 'line', SHIP_LINES[d.level] ?? ''), note);
+      take.onclick = () => { this.net?.pickShip(d.level); if (this.net?.captain) write('ship', String(d.level)); };
+      ships.append(box);
+      this.hulls.push({ box, take, note });
+    }
+    this.name.maxLength = NAME_LONG; this.name.spellcheck = false; this.name.autocomplete = 'off'; this.name.value = read('name');
+    this.name.oninput = () => { const n = cleanName(this.name.value); write('name', n); this.net?.rename(n); };
+    this.name.onkeydown = (e) => { if (e.key === 'Enter') { this.name.blur(); this.go.focus(); } };
+    const label = el('label', 'called', 'Your name');
+    label.append(this.name);
+    const invite = document.querySelector('#extras .invite')!.cloneNode(true) as HTMLButtonElement;
+    invite.onclick = () => (document.querySelector('#extras .invite') as HTMLButtonElement).click();
+    this.go.onclick = () => this.onReady();
+    const bar = el('div', 'choose-bar');
+    bar.append(label, this.say, invite, this.go);
+    this.foot.append(heroes, ships, bar);
+    this.root.append(this.tabs, this.foot);
+    this.tab('heroes', 'Pirates'); this.tab('ships', 'Ships');
+    this.root.style.setProperty('--hat', hats);
+    document.body.append(this.root);
+    this.show('heroes');
+  }
+  private tab(page: string, text: string): void { const b = el('button', '', text); b.dataset.page = page; b.onclick = () => this.show(page); this.tabs.append(b); }
+  show(page: string): void {
+    for (const [k, e] of Object.entries(this.pages)) e.hidden = k !== page;
+    for (const b of this.tabs.querySelectorAll('button')) b.setAttribute('aria-current', String(b.dataset.page === page));
+    if (this.stage) this.stage.showing = page === 'ships' ? 'ships' : 'heroes';
+    this.page = page;
+  }
+  private page = 'heroes';
+
+  open(net: Net): void {
+    this.net = net; this.last = '';
+    this.stage ??= new Stage(this.env);
+    this.show('heroes');
+    this.root.hidden = false;
+    this.name.placeholder = heroOf(net.self.hero)?.name ?? '';
+    this.go.focus({ preventScroll: true });
+  }
+  close(): void { this.root.hidden = true; }
+  get opened(): boolean { return !this.root.hidden; }
+
+  private who(hero: number) { for (const p of this.net?.voyage.players.values() ?? []) if (p.hero === hero) return p; return undefined; }
+  private hire(hero: number, on: boolean): void {
+    // What was chosen before stands for heroes a friend plays just now: they come back when the friend leaves.
+    const team = new Set(lastChoice().team);
+    if (on) team.add(hero); else team.delete(hero);
+    write('team', [...team].join(','));
+    this.net?.hire([...team]);
+  }
+
+  /** In place of the sea, once a frame. */
+  frame(renderer: THREE.WebGLRenderer, dt: number): void {
+    const n = this.net!, v = n.voyage;
+    this.stage!.flag = v.flag;
+    let id = `${v.level} ${v.captain} ${v.brig} ${n.timeline.now[10] > 0.6}`;
+    v.players.forEach((p) => { id += `|${p.slot} ${p.hero} ${p.name} ${p.bot}`; });
+    if (id !== this.last) { this.last = id; this.write(n); }
+    if (this.measured !== innerWidth * 1e5 + innerHeight + (this.page === 'ships' ? 0.5 : 0)) this.measure();
+    this.stage!.draw(renderer, innerWidth, innerHeight, this.share, this.wide, dt);
+  }
+  private measured = 0;
+  private measure(): void {
+    this.measured = innerWidth * 1e5 + innerHeight + (this.page === 'ships' ? 0.5 : 0);
+    const f = this.foot.getBoundingClientRect(), c = this.pages[this.page].getBoundingClientRect();
+    this.share = 1 - f.top / innerHeight; this.wide = c.width / innerWidth;
+  }
+  private write(n: Net): void {
+    const v = n.voyage, me = n.self.hero, lead = n.captain;
+    HEROES.forEach((h, i) => {
+      const c = this.cards[i], p = this.who(h.id), mine = h.id === me, hired = !!p?.bot && p.name === h.name, friend = p && !mine && !hired;
+      c.box.classList.toggle('mine', mine); c.box.classList.toggle('taken', !!friend);
+      c.box.classList.toggle('captain', !!p && !p.bot && v.captain === p.slot + 1);
+      c.take.disabled = !!friend;
+      c.take.setAttribute('aria-pressed', String(mine));
+      c.who.textContent = mine ? 'You' : friend ? (p.bot ? `${p.name}, back soon` : p.name) : hired && !lead ? 'Sails with you' : '';
+      c.mate.hidden = !lead || mine || !!friend;
+      c.along.checked = hired;
+      c.crown.hidden = !lead || !friend || p.bot;
+      if (mine) this.stage!.pick(i);
+    });
+    const moored = n.timeline.now[10] > 0.6;
+    SHIPS.forEach((d, i) => {
+      const c = this.hulls[i], here = v.level === d.level, locked = d.level > 1 && v.brig === false;
+      c.box.classList.toggle('mine', here); c.box.classList.toggle('locked', locked);
+      c.take.disabled = here || locked || !lead || !moored;
+      c.note.textContent = here ? 'Your ship' : locked ? 'Buy her from the trader on Penny Cay' : !lead ? 'The captain picks the ship' : !moored ? 'Change ships when tied up at a pier' : '';
+    });
+    const mates = [...v.players.values()].filter((p) => p.bot && p.name === heroOf(p.hero)?.name).length, friends = v.players.size - mates;
+    this.say.textContent = `${friends === 1 ? 'You sail alone' : `${friends} friends aboard`}${mates ? `, with ${mates} hired ${mates === 1 ? 'mate' : 'mates'}` : ''}. ${lead ? 'You are the captain.' : ''}`;
+    this.name.placeholder = heroOf(me)?.name ?? '';
+  }
+}
