@@ -22,7 +22,7 @@ export function crew(kind, seed, voyages = 10) {
   const p = new PlayerSchema(); Object.assign(p, { slot: 0, frame: FRAME.LAND, x: COUNTER_AT.x, z: COUNTER_AT.z, y: landFloor(COUNTER_AT.x, COUNTER_AT.z, 9, 9), vx: 0, vy: 0, vz: 0, station: 0, load: 0, yaw: 0, grounded: true, held: 0 });
   st.players.set('a', p);
   const ship = freshShip(), sea = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 }, pier = { ...sea, ...berthOf(TRADER, CUTTER.beam) }, lines = [];
-  let hull = 1, hurt = 0, spent = 0, brig = 0, day;
+  let hull = 1, hurt = 0, spent = 0, great = 0, day;
   const between = ([a, b]) => a + r() * (b - a);
   /** Bring what floats aboard, or as much of it as this crew manages. */
   const gather = () => {
@@ -83,11 +83,11 @@ export function crew(kind, seed, voyages = 10) {
     tend();
     while (st.planks < 4 && buy(WARE.PLANKS)); while (st.food < 3 && buy(WARE.FRUIT));
     if (hull < WORN) day.worn = true;
-    if (!brig && buy(WARE.BRIG)) brig = v;
+    if (!great && buy(WARE.SHIP)) great = v;
     pass(40, 0);
-    lines.push({ ...day, spent, gold: st.gold, food: st.food, planks: st.planks, hull: Math.max(0, hull), hurt: Math.min(99, hurt), brig });
+    lines.push({ ...day, spent, gold: st.gold, food: st.food, planks: st.planks, hull: Math.max(0, hull), hurt: Math.min(99, hurt), great });
   }
-  return { lines, brig };
+  return { lines, great };
 }
 
 const mid = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
@@ -95,7 +95,7 @@ const mean = (a) => a.reduce((n, x) => n + x, 0) / a.length;
 /** Many crews of one kind, voyage by voyage. */
 export function runs(kind, n = 200) {
   const all = Array.from({ length: n }, (_, i) => crew(kind, i + 1));
-  return { brig: all.map((c) => c.brig), voyages: all[0].lines.map((_, v) => all.map((c) => c.lines[v])) };
+  return { great: all.map((c) => c.great), voyages: all[0].lines.map((_, v) => all.map((c) => c.lines[v])) };
 }
 
 if (process.argv[1]?.endsWith('voyages.mjs')) {
@@ -103,9 +103,9 @@ if (process.argv[1]?.endsWith('voyages.mjs')) {
   console.log(`Chest ${chestValue(0)} rising by ${chestValue(1) - chestValue(0)}, hoard ${HOARD_WORTH} chests, barrel ${worth(LOOT.BARREL, 0)}, small chest ${worth(LOOT.COFFER, 0)}, keg ${worth(LOOT.POWDER, 0)}, planks ${worth(LOOT.PLANKS, 0)}`);
   for (const w of WARES) console.log(`Sells ${w.name} for ${w.gold}, keeps ${w.stock}${w.again ? `, one more every ${w.again} s` : ''}`);
   for (const kind of ['good', 'poor']) {
-    const { brig, voyages } = runs(kind, n);
+    const { great, voyages } = runs(kind, n);
     console.log(`\n${kind} crew, ${n} runs. Middle values; planks and fruit bought are averages.\nvoyage  earned  spent  purse  planks  used  bought  fruit  eaten  bought  hull  worn  hurt, no food  ships lost`);
     for (const d of voyages) console.log([String(d[0].v).padStart(6), mid(d.map((x) => x.income)), mid(d.map((x) => x.spent)), mid(d.map((x) => x.gold)), mid(d.map((x) => x.planks)), mean(d.map((x) => x.used)).toFixed(1), (mean(d.map((x) => x.bought[1])) * PLANKS.bundle).toFixed(1), mid(d.map((x) => x.food)), mean(d.map((x) => x.eaten)).toFixed(1), mean(d.map((x) => x.bought[0])).toFixed(1), `${Math.round(mid(d.map((x) => x.hull)) * 100)}%`, `${Math.round(mean(d.map((x) => +x.worn)) * 100)}%`, `${Math.round(mean(d.map((x) => +x.hungry)) * 100)}%`, mean(d.map((x) => x.sunk)).toFixed(2)].map((s, i) => String(s).padStart([6, 7, 6, 6, 7, 5, 7, 6, 6, 7, 5, 5, 14, 11][i])).join(' '));
-    const had = brig.filter(Boolean); console.log(`The Brig: ${Math.round(had.length / n * 100)}% of crews within ten voyages${had.length ? `, the middle one on voyage ${mid(had)}` : ''}`);
+    const had = great.filter(Boolean); console.log(`The Galleon: ${Math.round(had.length / n * 100)}% of crews within ten voyages${had.length ? `, the middle one on voyage ${mid(had)}` : ''}`);
   }
 }

@@ -22,12 +22,12 @@ test('man a cannon and sink a raider with 150 ms of delay, while a mate watches'
   const answer = await a.evaluate(async () => {
     const f = window.__dm.fight(), t0 = performance.now();
     window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); window.dispatchEvent(new MouseEvent('mouseup', { button: 0 }));
-    while (f.since[0][2] > 5 && performance.now() - t0 < 2000) await new Promise(requestAnimationFrame);
+    while (f.since[2] > 5 && performance.now() - t0 < 2000) await new Promise(requestAnimationFrame);
     return performance.now() - t0;
   });
   expect(answer).toBeLessThan(100);
   // The mate sees it fired too.
-  await expect.poll(() => b.evaluate(() => window.__dm.fight().since[0][2])).toBeLessThan(2);
+  await expect.poll(() => b.evaluate(() => window.__dm.fight().since[2])).toBeLessThan(2);
 
   // Keep the gun on her, holding the button to fire as fast as it loads.
   await a.evaluate(() => {
@@ -185,7 +185,8 @@ test('swim out of a sinking ship, then hold F and wake aboard the next one', asy
   await expect(p.locator('#gauge')).toContainText('Give up');
   await expect.poll(async () => (await self(p)).frame, { timeout: 14000 }).toBe(0);
   await p.keyboard.up('f');
-  expect(await flood(p)).toBe(0);
+  // The picture runs a tenth of a second behind our own hands.
+  await expect.poll(() => flood(p)).toBe(0);
   expect(faults).toEqual([]);
 });
 
@@ -193,12 +194,14 @@ test('Bo hauls the anchor and sails where you look, stops when told, and hands o
   const faults: string[] = [];
   const p = await open(browser, 'seed=5&port=2568', faults);
   await outToSea(p);
-  const now = () => p.evaluate(() => { const n = window.__dm.net().timeline.now; return { heading: n[4], speed: n[5], anchor: n[10] }; });
+  const now = () => p.evaluate(() => { const n = window.__dm.net().timeline.now; return { t: n[0], heading: n[4], speed: n[5], anchor: n[10] }; });
   await expect(p.locator('#bo')).toHaveText('waiting for orders');
   await face(p, -0.6);
   await p.keyboard.press('t');
-  await expect(p.locator('#bo')).toContainText('sailing');
-  await expect.poll(async () => (await now()).speed, { timeout: 15000 }).toBeGreaterThan(4);
+  // He walks to the capstan and hauls for himself: 7 seconds to weigh, and 12 or 13 until she makes 4 m/s.
+  await expect(p.locator('#bo')).toContainText('sailing', { timeout: 12000 });
+  const at = (await now()).t, began = Date.now();
+  await expect.poll(async () => (await now()).speed, { timeout: 20000 }).toBeGreaterThan(4).catch(async (e) => { console.log(`the game ran ${((await now()).t - at).toFixed(1)} s in ${((Date.now() - began) / 1000).toFixed(1)} s`); throw e; });
   await expect.poll(async () => Math.abs((await now()).heading + 0.6), { timeout: 12000 }).toBeLessThan(0.06);
   await p.keyboard.down('t'); await p.waitForTimeout(700); await p.keyboard.up('t');
   await expect(p.locator('#bo')).toHaveText('waiting for orders', { timeout: 12000 });

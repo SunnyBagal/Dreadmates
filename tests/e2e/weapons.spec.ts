@@ -11,12 +11,12 @@ const click = (p: Page) => p.evaluate(async () => {
   while (w.since[slot] > 1 && performance.now() - t0 < 1500) await new Promise(requestAnimationFrame);
   return performance.now() - t0;
 });
-/** Keep the crosshair on one of the raider's crew, as drawn on this screen. */
+/** Keep the crosshair on the chest of one of the raider's crew, as drawn on this screen: below the head, which counts double, and above her rail. */
 const track = (p: Page, i: number) => p.evaluate((n) => {
   const d = window.__dm;
   d.sway(0); clearInterval(window.tracking);
   window.tracking = setInterval(() => {
-    const g = d.fight().foes[0].crew[n].group.matrixWorld.elements, f = d.memory[d.net().slot].feet, dx = g[12] - f.x, dy = g[13] + 1.25 - f.y - 1.54, dz = g[14] - f.z;
+    const g = d.fight().foes[0].crew[n].group.matrixWorld.elements, f = d.memory[d.net().slot].feet, dx = g[12] - f.x, dy = g[13] + 1.1 - f.y - 1.54, dz = g[14] - f.z;
     d.controls.yaw = Math.atan2(dx, dz) - d.pose.heading; d.controls.pitch = Math.atan2(dy, Math.hypot(dx, dz));
   }, 4);
 }, i);

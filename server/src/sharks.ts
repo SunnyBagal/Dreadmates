@@ -1,6 +1,6 @@
-import { DEEP, FIN, FRAME, HP, BODIES, SHARK, SHARKS, WRECKS, clamp, seaBed, worldY, wrapAngle, type Vec3 } from '@dreadmates/shared';
+import { DEEP, FIN, FRAME, HP, BODIES, SHARK, SHARKS, VERB, WRECKS, clamp, seaBed, worldY, wrapAngle, type Vec3 } from '@dreadmates/shared';
 import { SharkSchema, type PlayerSchema, type VoyageState } from './schema.ts';
-import type { Targets } from './targets.ts';
+import { KIND, type Targets } from './targets.ts';
 
 /** Steps of their movements kept, for `sweep` to look back on. */
 const PAST = 32;
@@ -28,6 +28,9 @@ export class Sharks implements Targets {
   private random: () => number;
   /** Where somebody is in the world, on a deck or off it. */
   private where: (p: PlayerSchema) => { x: number; z: number };
+  readonly kind = KIND.SHARKS;
+  /** Seconds each is still held. */
+  private held = new Float32Array(SHARKS.most);
   private minds: Mind[] = Array.from({ length: SHARKS.most }, () => ({ age: 0, warn: 0, rushes: 0, prey: -1, hp: 0, way: 1, bitten: false, lost: 0 }));
   private crew: (PlayerSchema | undefined)[] = new Array(BODIES).fill(undefined);
   private was = new Float32Array(BODIES).fill(HP.full);
@@ -98,6 +101,7 @@ export class Sharks implements Targets {
 
   private think(i: number, dt: number): void {
     const s = this.st.sharks[i], m = this.minds[i];
+    if ((this.held[i] -= dt) > 0 && s.act !== SHARK.DEAD) return;
     m.age += dt;
     if (s.act === SHARK.DEAD) {
       // It rolls over and goes down into the dark.
@@ -209,6 +213,19 @@ export class Sharks implements Targets {
       }
     }
     return id < 0 ? undefined : { id, along };
+  }
+  each(fn: (id: number, at: Vec3, radius: number) => void): void {
+    this.st.sharks.forEach((s, i) => { if (s.act === SHARK.GONE || s.act === SHARK.DEAD) return; const at = this.mid; at.x = s.x; at.z = s.z; at.y = worldY(s.y, this.level(s.x, s.z)); fn(i, at, 1); });
+  }
+  private mid: Vec3 = { x: 0, y: 0, z: 0 };
+  /** Only an animal: held it hangs there, and anything else sends it off. */
+  feel(id: number, verb: number, force: number, seconds: number, slot: number): number {
+    const s = this.st.sharks[id];
+    if (!s || s.act === SHARK.GONE || s.act === SHARK.DEAD) return 0;
+    if (verb === VERB.HOLD) this.held[id] = Math.max(this.held[id], seconds);
+    else if (verb === VERB.BURN) this.strike(id, force * seconds * 0.3, 0, 0, slot);
+    else this.begin(id, SHARK.FLEE);
+    return 1;
   }
   strike(id: number, damage: number, _pushX: number, _pushZ: number, slot: number): void {
     const s = this.st.sharks[id], m = this.minds[id];

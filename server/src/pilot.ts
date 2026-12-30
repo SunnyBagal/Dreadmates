@@ -156,7 +156,8 @@ export class Helmsman {
   }
   /** Make for a point off one end of the berth, turn onto its line, and come up it more and more slowly. */
   private approach(d: ShipDef, s: Sim, dt: number): number {
-    const isle = this.bound!, b = berthOf(isle, d.beam), out = isle.side * 5, run = 70;
+    // A ship that turns wider than the brig needs that much more room for all of it, or she circles the point for ever.
+    const isle = this.bound!, b = berthOf(isle, d.beam), out = isle.side * 5, wide = Math.max(1, 0.36 / d.handling.fast), run = 70 * wide;
     let dir = this.lined;
     if (dir) {
       const along = (b.z - s.z) * dir, off = s.x - b.x;
@@ -171,7 +172,7 @@ export class Helmsman {
     }
     dir = s.z < b.z ? 1 : -1;
     const wx = b.x + out, wz = b.z - dir * run, dx = wx - s.x, dz = wz - s.z, far = Math.hypot(dx, dz), along = (b.z - s.z) * dir;
-    if (far < 16 || (along > 30 && along < 110 && Math.abs(s.x - b.x) < 9 && Math.abs(wrapAngle(s.heading - (dir > 0 ? 0 : Math.PI))) < 0.9)) { this.lined = dir; return MATE.MOORING; }
+    if (far < 16 * wide || (along > 30 && along < 110 * wide && Math.abs(s.x - b.x) < 9 && Math.abs(wrapAngle(s.heading - (dir > 0 ? 0 : Math.PI))) < 0.9)) { this.lined = dir; return MATE.MOORING; }
     steer(s, safeHeading(d, s, Math.atan2(dx, dz)), dt);
     s.pace = clamp((clamp(4.5 + far * 0.12, 5, 20) - s.speed) * 0.7, -1, 1);
     return MATE.SAILING;

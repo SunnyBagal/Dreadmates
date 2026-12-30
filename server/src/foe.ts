@@ -1,6 +1,7 @@
 import { FOES, foeFrame, type Pose, type ShipState } from '@dreadmates/shared';
 import { Captain } from './captain.ts';
 import { Hurts } from './hurts.ts';
+import { Plights } from './plights.ts';
 import type { Raiders } from './raiders.ts';
 import { FoeSchema, ManSchema, ShipSchema, type VoyageState } from './schema.ts';
 
@@ -20,6 +21,8 @@ export class Foe implements Sim {
   crew: Raiders | undefined;
   /** Her side, and what is wrong with it. */
   readonly hurts = new Hurts();
+  /** What the heroes are doing to her. */
+  readonly plights = new Plights(1);
   guns = [0, 0, 0, 0];
   /** Which side of us she lies, how many shots she has fired, seconds since she struck, and seconds since she gave us up. */
   side = 1; /** Seconds left in which the rest of a broadside may follow its first gun, and until the next of them. */ salvo = 0; gap = 0; volleys = 0; held = 0; away = 0;
@@ -38,7 +41,7 @@ export class Foe implements Sim {
   /** A new ship, out of the yard. */
   fit(at: Partial<Sim>): void {
     Object.assign(this, freshShip(), at);
-    this.hurts.renew(); this.captain.reset(); this.volleys = this.held = this.away = 0; this.boarded = false;
+    this.hurts.renew(); this.captain.reset(); this.volleys = this.held = this.away = 0; this.boarded = false; this.plights.clear();
     this.guns = [3, 5, 4, 6];
   }
 }
@@ -55,10 +58,10 @@ export function berthFoes(st: VoyageState): void {
 /** What everyone is told of a ship, from the one the server sails. */
 export function copyShip(a: ShipSchema, b: Sim): void {
   a.x = b.x; a.z = b.z; a.heading = b.heading; a.speed = b.speed; a.flood = b.flood;
-  a.wheel = b.wheel; a.sail = b.sail; a.trim = b.trim; a.anchor = b.anchor; a.pace = b.pace;
+  a.wheel = b.wheel; a.sail = b.sail; a.trim = b.trim; a.anchor = b.anchor; a.pace = b.pace; a.plight ??= 0;
 }
 /** Places in the state for her men. */
 export function manFoe(f: FoeSchema, posts: number): void {
   f.fencers.clear();
-  for (let i = 0; i < posts; i++) { const m = new ManSchema(); Object.assign(m, { loose: false, x: 0, y: 0, z: 0, yaw: 0, armed: false, blows: 0, cut: 0, guard: false, work: 0 }); f.fencers.push(m); }
+  for (let i = 0; i < posts; i++) { const m = new ManSchema(); Object.assign(m, { loose: false, x: 0, y: 0, z: 0, yaw: 0, armed: false, blows: 0, cut: 0, guard: false, work: 0, plight: 0 }); f.fencers.push(m); }
 }
