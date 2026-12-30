@@ -3,8 +3,8 @@ import { MAX_CREW, PORT, ROOM, shipOfLevel, stepPlayer, type Arms, type Loot, ty
 import { C, S, Timeline } from './timeline.ts';
 
 type Crew = PlayerState & { slot: number };
-export interface Hole { x: number; y: number; z: number; open: boolean; mend: number }
-interface Voyage { t: number; storm: number; level: number; ship: ShipState; foe: number; enemy: ShipState; men: number; holes: ArrayLike<Hole>; hp: ArrayLike<number>; mate: number; bo: { x: number; y: number; z: number; yaw: number; station: number; ctl: number; ctl2: number }; bound: number; busy: ArrayLike<number>; loot: ArrayLike<Loot>; gold: number; food: number; voyage: number; site: number; lair: boolean; players: Map<string, Crew> }
+export interface Hole { x: number; y: number; z: number; open: boolean; mend: number; size: number }
+interface Voyage { t: number; storm: number; level: number; ship: ShipState; foe: number; enemy: ShipState; men: number; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; planks: number; repair: number; hp: ArrayLike<number>; mate: number; bo: { x: number; y: number; z: number; yaw: number; station: number; ctl: number; ctl2: number }; bound: number; busy: ArrayLike<number>; loot: ArrayLike<Loot>; gold: number; food: number; voyage: number; site: number; lair: boolean; players: Map<string, Crew> }
 type Input = { data: PlayerInput; send(): number };
 
 export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number }
@@ -117,7 +117,7 @@ export class Net {
   order(o: number | 'stop'): void { this.room.send('order', o); }
   get mate(): number { return (this.room.state as Voyage).mate ?? 0; }
   get hp(): number { return (this.room.state as Voyage).hp[this.slot] ?? 100; }
-  get holes(): ArrayLike<Hole> { return (this.room.state as Voyage).holes; }
+  get holes(): ArrayLike<Hole> & Iterable<Hole> { return (this.room.state as Voyage).holes; }
   /** Everything about the voyage that needs no smoothing: loot, the purse, the larder and the map. */
   get voyage(): Voyage { return this.room.state as Voyage; }
   /** Someone's weapons, by crew slot: no smoothing needed. */

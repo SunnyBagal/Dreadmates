@@ -1,6 +1,6 @@
 import { Room, type Client } from '@colyseus/core';
 import {
-  hopAshore,  BAIL, BTN, CUTTER, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LEAK, LOAD, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
+  hopAshore,  BAIL, BTN, HULL, canPlank, CUTTER, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LOAD, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, worldToShip, wrapAngle,
   RAIDER, freshArms, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
@@ -12,7 +12,7 @@ import { Mate } from './mate.ts';
 import { Helmsman, MATE, berthNear, warp } from './pilot.ts';
 import { Powder } from './powder.ts';
 import { Raiders } from './raiders.ts';
-import { InputSchema, MateSchema, PlayerSchema, ShipSchema, VoyageState } from './schema.ts';
+import { InputSchema, type HoleSchema, MateSchema, PlayerSchema, ShipSchema, VoyageState } from './schema.ts';
 import type { Targets } from './targets.ts';
 
 const finite = (v: unknown, lo: number, hi: number, or: number): number =>
@@ -77,13 +77,12 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.mate = new Mate(this.ship);
     this.state.bo = new MateSchema();
     for (let i = 0; i < MAX_CREW; i++) this.state.hp.push(HP.full);
-    this.state.hull = 1;
     this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at));
     this.haul = new Haul(this.state, this.ship, (type, m) => this.tell(type, m));
     this.powder = new Powder({
       st: this.state, def: this.ship, pose: this.pose, sea: this.sea, targets: this.targets,
       foe: () => (this.state.foe === FOE.SAILING ? { def: RAIDER, pose: this.battle.foePose } : undefined),
-      holeOurs: (x, z) => this.battle.breach(x, z), holeFoe: () => this.battle.batter(), hurt: (p, by) => this.hurt(p, by), send: (type, m) => this.tell(type, m),
+      holeOurs: (x, z) => this.battle.breach(x, z, HULL.blast), holeFoe: () => this.battle.batter(), hurt: (p, by) => this.hurt(p, by), send: (type, m) => this.tell(type, m),
     });
     this.targets.push(this.powder);
     this.state.men = 0;
@@ -170,6 +169,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (Array.isArray(m.land)) { p.station = STATION.NONE; p.frame = FRAME.LAND; p.x = Number(m.land[0]); p.z = Number(m.land[1]); p.y = landFloor(p.x, p.z, 9, 9); p.vx = p.vy = p.vz = 0; p.grounded = true; }
     if (m.guards === 'wake') this.guards.rouse();
     if (m.guards === 'sleep') this.guards.revive();
+    if (m.hull !== undefined) this.state.hull = finite(m.hull, 0, 1, 1);
+    if (m.planks !== undefined) this.state.planks = finite(m.planks, 0, 99, 0);
     if (m.food !== undefined) this.state.food = finite(m.food, 0, 9, 3);
     if (m.next !== undefined) { this.raids = true; this.battle.next = finite(m.next, 0, 1e6, 0); }
     if (m.breach) for (let i = 0; i < finite(m.breach, 0, 8, 1); i++) this.battle.breach(i % 2 ? -1 : 1, -3 + i * 1.4);
@@ -208,6 +209,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
         this.wish.set([s * input.mz - c * input.mx, c * input.mz + s * input.mx, input.buttons & BTN.JUMP], p.slot * 3);
         const hole = p.station === STATION.NONE && p.frame === FRAME.SHIP && input.buttons & BTN.MEND ? holeInReach(st.holes, p) : undefined;
         if (hole) this.mend(hole, dt);
+        else if (input.buttons & BTN.MEND && canPlank(this.ship, p, st.hull, st.planks) && this.battle.timbers.plank(p.x, p.z, dt)) this.tell('news', st.hull < 1 ? 'planked' : 'sound');
         if ((fresh || (pressed & BTN.FIRE && p.load === LOAD.BUCKET_FULL)) && was === STATION.NONE) this.use(p);
         this.haul.work(p, input.buttons, pressed, this.pose, this.sea, dt);
         const gun = p.station - STATION.CANNON;
@@ -231,8 +233,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.arsenal.record(this.pose, this.battle.foePose, st.foe !== FOE.NONE);
     this.haul.step(this.sim, this.pose, dt);
     this.powder.step(dt);
-    // Half-finished repairs work loose once nobody is at them.
-    for (const h of st.holes) if (h.open && h.mend > 0) h.mend = Math.max(0, h.mend - dt * 0.25);
+    this.battle.timbers.step(dt);
     this.watch(dt);
     this.recover(dt);
     if (this.sim.flood >= 1) this.goDown();
@@ -254,11 +255,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (m === 'foe-sighted') this.raiders.muster();
     this.broadcast(type, type === 'news' ? { t: this.state.t, id: m } : m);
   }
-  private mend(h: { open: boolean; mend: number }, dt: number): void {
-    h.mend += dt * (1 / LEAK.mend + 0.25);
-    if (h.mend < 1) return;
-    h.open = false; h.mend = 0;
-    if (this.battle.openHoles === 0) this.tell('news', this.sim.flood < BAIL.tide ? 'tight' : 'tight-full');
+  private mend(h: HoleSchema, dt: number): void {
+    if (this.battle.timbers.patch(h, dt) && this.battle.timbers.open === 0) this.tell('news', this.sim.flood < BAIL.tide ? 'tight' : 'tight-full');
   }
 
   /** A ball has come aboard. Anyone close to it is hurt and thrown. */

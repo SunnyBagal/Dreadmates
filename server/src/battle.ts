@@ -1,11 +1,12 @@
 import {
-  GUN, HAVEN, HOLES, ISLANDS, RAIDER, ROCKS, WORLD_RADIUS, ballAt, clamp, holeFor, inRock, launch, reloadOf, shipPose, shipsApart, stepFlood, stepShip, sweepShip,
+  GUN, HAVEN, ISLANDS, RAIDER, ROCKS, WORLD_RADIUS, ballAt, clamp, inRock, launch, reloadOf, shipPose, shipsApart, stepFlood, stepShip, sweepShip,
   type Pose, type Sea, type ShipDef, type ShipState, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import { solve, type Lay } from './mate.ts';
 import { alongside, safeHeading, steer } from './pilot.ts';
-import { HoleSchema, type VoyageState } from './schema.ts';
+import type { VoyageState } from './schema.ts';
 import type { Targets } from './targets.ts';
+import { Timbers } from './timbers.ts';
 
 export type Sim = ShipState & { turn: number };
 export const freshShip = (): Sim => ({ x: 0, z: 0, heading: 0, speed: 0, flood: 0, wheel: 0, sail: 0, trim: 0, anchor: 1, pace: 0, turn: 0 });
@@ -44,7 +45,7 @@ export class Battle {
   private random: () => number;
   private volleys = 0;
   private loaded: number[];
-  private p = vec(); private q = vec(); private l = vec(); private o = vec();
+  private p = vec(); private q = vec(); private o = vec();
   private aim: Lay = { traverse: 0, lift: 0, range: 0 };
   private st: VoyageState;
   private def: ShipDef;
@@ -56,10 +57,11 @@ export class Battle {
     this.random = random;
     this.st = st; this.def = def; this.send = send; this.onBlast = onBlast;
     this.loaded = def.cannons.map(() => 0);
-    for (let i = 0; i < HOLES; i++) st.holes.push(new HoleSchema());
+    this.timbers = new Timbers(st, def, random);
   }
-
-  get openHoles(): number { let n = 0; for (const h of this.st.holes) if (h.open) n++; return n; }
+  /** Our own ship's side, and what is wrong with it. */
+  readonly timbers: Timbers;
+  get openHoles(): number { return this.timbers.open; }
 
   /** Fire one of the crew's guns, if it is loaded and the ship still floats. `lay` is as `layOf` gives it. True if it went off. */
   fire(gun: number, traverse: number, lay: number, pose: Pose, ship: Sim): boolean {
@@ -80,22 +82,14 @@ export class Battle {
   batter(): void { if (this.foe.flood >= 1) return; this.foeHoles += 4; this.foe.flood = Math.min(1, this.foe.flood + 0.4); }
 
   /** Open a hole in our own ship. */
-  breach(x: number, z: number): void {
-    const hole = this.st.holes.find((h) => !h.open);
-    // Nowhere left to hit: it just lets more sea in.
-    if (!hole) { this.extra += 0.06; return; }
-    holeFor(this.def, x, z, this.random(), this.l);
-    hole.x = this.l.x; hole.y = this.l.y; hole.z = this.l.z; hole.mend = 0; hole.open = true;
-  }
-  private extra = 0;
-
-  patchAll(): void { for (const h of this.st.holes) { h.open = false; h.mend = h.x = h.y = h.z = 0; } this.extra = 0; }
+  breach(x: number, z: number, size?: number): void { this.timbers.breach(x, z, size); }
+  patchAll(): void { this.timbers.renew(); }
 
   step(ours: Sim, pose: Pose, sea: Sea, dt: number): void {
     const st = this.st, foe = this.foe;
     for (let i = 0; i < this.loaded.length; i++) this.loaded[i] = Math.max(0, this.loaded[i] - dt);
-    ours.flood = stepFlood(ours.flood + (ours.flood < 1 ? this.extra : 0), this.openHoles, dt);
-    this.extra = 0;
+    ours.flood = stepFlood(ours.flood + (ours.flood < 1 ? this.timbers.gush : 0), this.timbers.leaking, dt);
+    this.timbers.gush = 0;
 
     if (st.foe === FOE.NONE) {
       // She only comes for a ship that is out sailing.

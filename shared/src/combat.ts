@@ -17,7 +17,7 @@ export const MORTAR = { lob: 0.56, reload: 2.8, traverse: 0.95, near: 14, far: 1
 const LOOK = { down: -0.5, up: 0.6 } as const;
 export const HOLES = 8;
 /** Water in the hold: per second per hole, pumped out per second once she is tight, and seconds of work to patch one. */
-export const LEAK = { rate: 0.0065, pump: 0.022, mend: 1.5, reach: 1.9 } as const;
+export const LEAK = { rate: 0.0054, pump: 0.022, mend: 1.5, reach: 1.9 } as const;
 /** Past `tide` the pumps cannot cope and someone must bail. Each bucket over the side takes out `bucket`, so three empty her from any level. */
 export const BAIL = { tide: 0.34, bucket: 0.34 } as const;
 /** `flood` runs 0 to 1 as the hold fills, then on to 2 as she goes down. */

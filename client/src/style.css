@@ -30,7 +30,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 .bar i b { position: absolute; left: 0; top: 0; height: 100%; overflow: hidden; transition: width .25s; background: linear-gradient(#0000 55%, #0005), linear-gradient(90deg, var(--deep), var(--hue)); }
 /* The light gathers at the living end. */
 .bar i b::after { content: ""; position: absolute; right: 0; top: 0; width: 46px; height: 100%; background: linear-gradient(90deg, #fff0, #ffffff3d 80%, #fff 95%); }
-.ship { --deep: #16456f; --hue: #2f7fb8; } .me { --deep: #7d1216; --hue: #bd2429; } .mate-hp { --deep: #17532f; --hue: #2c8a4e; }
+.ship { --deep: #6b3f1d; --hue: #b9783c; } #flood { position: absolute; left: 0; bottom: 0; width: 0; height: 6px; background: linear-gradient(#8fdcf2, #2f8fc4); transition: width .25s; } .me { --deep: #7d1216; --hue: #bd2429; } .mate-hp { --deep: #17532f; --hue: #2c8a4e; }
 .name { position: absolute; z-index: 2; left: 22px; font: 800 14px/1 var(--carved); }
 .pct { margin-left: 12px; min-width: 2.7em; font: 800 19px/1 var(--carved); font-variant-numeric: lining-nums tabular-nums; }
 .bar.low .pct { color: #ff8d78; } .note { margin-left: 8px; font-size: 14px; } .note[hidden] { display: none; } #water { color: #ffb9a8; }
