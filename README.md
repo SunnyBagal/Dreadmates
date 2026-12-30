@@ -25,7 +25,7 @@ Open http://localhost:5173 and use **Copy invite link**. A friend on the same ne
 | E | Eat fruit to heal. At the trader, open or close his price list, and buy with 1 to 4 |
 | W A S D at the wheel | Hold to speed up, steer, brake and reverse |
 | Mouse and click at a cannon | Point the gun and fire. The marks show the distance, and the line ends where the ball meets the sea. Hold to keep firing as it loads |
-| T | Tell Bo, your helmsman, to sail the way you are looking. Look at an island and he docks there. Ashore, T calls the ship to you. Hold T to stop the ship. On a raider, T marks her for every gun |
+| T | Tell Bo, your helmsman, to sail the way you are looking. Look at an island and he docks there. Ashore, T calls the ship to you. Hold T to stop the ship. On a raider, T marks her for every gun and Bo goes after her |
 | Hold G | Orders for Bo and the mates: bail, mend, guns, loot, follow, fight, fetch, hold. Lean the mouse and let go, or press a number. Tab goes to the next mate, Q calls a mate's ability and X the ultimate. **Fight** lays you alongside a raider so you can leap across, **Guns** keeps her at cannon range |
 | Hold R below deck | Patch holes, then nail planks over the damage. Planks bring the hull back, patches only stop the leak |
 | F with the bucket | Take it from the front of the mast, fill it below, throw it over the side (or click). The prompt counts how many are left |
