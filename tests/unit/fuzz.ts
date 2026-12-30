@@ -1,5 +1,5 @@
 // Random hands on the real room, and what must stay true whatever they do. Used by room.test.ts, and by `node tests/unit/fuzz.ts <first seed> <seeds> <minutes>`.
-import { BTN, FRAME, ISLANDS, LOOT, LOOT_SLOTS, STATION, WORLD_RADIUS, berthOf, digSite, groundHeight, isBucket, isClimbing, landFloor, rng, type PlayerInput } from '@dreadmates/shared';
+import { BTN, FRAME, ISLANDS, LOOT, LOOT_SLOTS, STATION, WORLD_RADIUS, berthOf, digSite, groundHeight, holdHalfWidth, isBucket, isClimbing, landFloor, rng, type PlayerInput } from '@dreadmates/shared';
 import { TestRoom, idle } from './room.ts';
 
 const KEYS = [BTN.USE, BTN.USE, BTN.USE, BTN.JUMP, BTN.FIRE, BTN.FIRE, BTN.MEND, BTN.LOAD, BTN.EAT];
@@ -40,6 +40,11 @@ export function fuzz(seed: number, minutes: number, level = 1): { faults: Fault[
       // The captain may well ask for the other ship. Everyone is then put on her deck.
       if (type === 'ship') cheated = true;
       seen[`odd ${type}`] = (seen[`odd ${type}`] ?? 0) + 1;
+    }
+    // Left behind in the sea, where F held gives up, or below by a worn hull with planks to nail on.
+    if (wild() < 1 / 1500 && people().length) {
+      const id = people()[Math.floor(wild() * people().length)], d = room.room.ship; cheated = true;
+      if (!st.players.get(id).load) { if (wild() < 0.5) room.cheat(id, { water: [wild() * 400 - 200, -wild() * 5, wild() * 400 - 200] }); else { st.hull = 0.2 + wild() * 0.6; room.cheat(id, { planks: Math.floor(wild() * 4), place: [holdHalfWidth(d, 0, d.hold.floor + 0.25) - 0.4, d.hold.floor, 0] }); } }
     }
     const go: Record<string, PlayerInput> = {};
     for (const id of st.players.keys() as Iterable<string>) {

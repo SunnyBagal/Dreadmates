@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BTN, CUTTER, FRAME, STATION } from '@dreadmates/shared';
+import { BTN, CUTTER, FRAME, STATION, holdHalfWidth } from '@dreadmates/shared';
 import { TestRoom, idle } from './room.ts';
 
 /** A room whose players' inputs arrive just as we say: any number of them in any step, or none. */
@@ -102,4 +102,39 @@ it('someone who stops walking is soon quite still, so there is nothing more to s
   const w = new TestRoom(), p = w.join('a');
   w.run(1, { a: idle({ mz: 1, yaw: 0.4 }) }); w.run(2);
   expect([p.vx, p.vz]).toEqual([0, 0]);
+});
+
+describe('holding a button on a bad line', () => {
+  const holdF = idle({ buttons: BTN.USE }), mend = idle({ buttons: BTN.MEND });
+  /** Down in the hold, up against her side, where planks go. */
+  const below = (w: Line): void => { const d = w.room.ship, y = d.hold.floor; w.cheat('a', { place: [holdHalfWidth(d, 0, y + 0.25) - 0.4, y, 0] }); };
+  /** Someone left behind in the open sea, with F just pressed. */
+  const adrift = (): [Line, any] => { const [w, p] = ashore(); w.cheat('a', { water: [120, -1, 0] }); for (let i = 0; i < 30; i++) w.tick(1); w.tick(1, holdF); return [w, p]; };
+  it('gives up after two seconds of F, and sending more hardly hurries it', () => {
+    const steps = (each: number): number => { const [w, p] = adrift(); let n = 0; while (p.frame !== FRAME.SHIP && n < 600) { w.tick(each, holdF); n++; } return n; };
+    const honest = steps(1);
+    expect(honest).toBeGreaterThan(110); expect(honest).toBeLessThan(130);
+    expect(steps(4)).toBeGreaterThan(honest * 0.8);
+  });
+  it('a line that dies with F held gives nobody up', () => {
+    const [w, p] = adrift();
+    for (let i = 0; i < 30; i++) w.tick(1, holdF);
+    for (let i = 0; i < 420; i++) w.tick(0);
+    expect(p.frame).toBe(FRAME.WATER);
+    for (let i = 0; i < 5; i++) w.tick(1);
+    expect(p.frame).toBe(FRAME.WATER);
+  });
+  it('planks go on no faster for sending more, and never below none', () => {
+    const planked = (each: number): number => {
+      const [w] = ashore(), st = w.room.state; st.hull = 0.05; st.planks = 9; below(w);
+      for (let i = 0; i < 1500; i++) { w.tick(each, mend); if (st.hull > 0.5) st.hull = 0.05; }
+      return 9 - st.planks + st.repair;
+    };
+    const honest = planked(1);
+    expect(honest).toBeGreaterThan(1);
+    expect(planked(4) / honest).toBeLessThan(1.16);
+    const [w] = ashore(), st = w.room.state; st.hull = 0.05; st.planks = 1; below(w);
+    for (let i = 0; i < 2400; i++) { w.tick(4, mend); expect(st.planks).toBeLessThanOrEqual(1); }
+    expect(st.planks).toBe(0);
+  });
 });
