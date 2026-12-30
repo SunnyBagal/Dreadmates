@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ROCKS, clamp, lerp, rng, smoothstep } from '@dreadmates/shared';
+import { DEEP, ROCKS, clamp, lerp, reefHeight, rng, smoothstep } from '@dreadmates/shared';
 import type { Env } from './env.ts';
 import { lattice } from './textures.ts';
 import { submerge } from './water.ts';
@@ -94,11 +94,12 @@ function build(): Cluster[] {
   };
   /** Pale sand and weed sloping away into the deep. */
   const reef = (x: number, z: number, rad: number) => {
-    const base = pos.length / 3, seg = 36, rows = 9;
+    const base = pos.length / 3, seg = 44, rows = 14;
     for (let j = 0; j <= rows; j++) for (let i = 0; i < seg; i++) {
       const g = (i / seg) * 6.2832, t = j / rows, a = (i / seg) * 8, bump = n2(a * 2, t * 6 + rad);
-      const w = rad * lerp(0.7, 2.7, t) * (0.86 + n1(a, rad) * 0.34);
-      pos.push(x + Math.cos(g) * w, -2.9 - t * t * 38 + (bump - 0.5) * 2.2 * (1 - t), z + Math.sin(g) * w);
+      // The very heights a diver touches, out to where it meets the floor of the open sea and goes just under it.
+      const h = Math.atan2(Math.cos(g), Math.sin(g)), w = rad * lerp(0.7, 2.7, t) * (1 + 0.1 * Math.sin(3 * h + x) + 0.05 * Math.sin(7 * h + z)), px = x + Math.cos(g) * w, pz = z + Math.sin(g) * w;
+      pos.push(px, j === rows ? DEEP - 1 : reefHeight({ x, z, r: rad } as (typeof ROCKS)[number], px, pz), pz);
       c.setHex(SAND).lerp(d.setHex(WEED), smoothstep(0.45, 0.6, bump)).multiplyScalar(0.8 + n3(a * 4, t * 12) * 0.35);
       paint(pos.length / 3 - 1);
     }

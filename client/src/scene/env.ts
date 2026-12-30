@@ -36,6 +36,8 @@ export class Env {
     uWind: { value: new THREE.Vector2() }, uFlash: { value: 0 },
     /** Sea level near the ship, and whether the camera is under water. */
     uSeaY: { value: 0 }, uUnder: { value: 0 },
+    /** For looking about under water: how deep the eye is, the way sunlight falls there once the surface has bent it, its colour, and how murky it is (1 is a clear day). */
+    uEyeDeep: { value: 0 }, uSunIn: { value: new THREE.Vector3(0, 1, 0) }, uGlow: { value: new THREE.Color() }, uMurk: { value: 1 },
   };
   readonly sun = new THREE.DirectionalLight(0xffffff, 3);
   readonly fill = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
@@ -86,6 +88,22 @@ export class Env {
     // With neither sun nor moon there are no shadows to draw. The strength fades first, so none is ever seen to go.
     this.sun.shadow.intensity = smoothstep(0.02, 0.25, h.lit) * (1 - k * dark);
   }
+  private under = new THREE.Color();
+  /** The eye is under water, this deep. Sets what `drown` in water.ts reads, and the plain fog of whatever is not drawn through it, to match. */
+  dive(deep: number): void {
+    const u = this.u, d = u.uSunDir.value, k = smoothstep(0.1, 0.8, u.uStorm.value), side = 0.75;
+    u.uEyeDeep.value = Math.max(0, deep);
+    u.uSunIn.value.set(d.x * side, Math.sqrt(Math.max(0.05, 1 - side * side * (d.x * d.x + d.z * d.z))), d.z * side).normalize();
+    // A low sun mostly glances off, but less light must not mean none: evenings are when people play.
+    u.uGlow.value.copy(u.uSun.value).multiplyScalar((0.45 + 0.55 * smoothstep(0.05, 0.6, d.y)) * (1 - k * 0.85) * lerp(1, 0.3, this.dark));
+    u.uMurk.value = 1 + k * 0.7 + this.dark * 0.5;
+    const f = this.under.copy(u.uShallow.value).multiplyScalar(0.5).lerp(this.night.copy(u.uDeep.value).multiplyScalar(0.8), 1 - Math.exp(-deep * 0.065));
+    f.r *= Math.exp(-deep * 0.07); f.g *= Math.exp(-deep * 0.038); f.b *= Math.exp(-deep * 0.026);
+    this.fog.color.copy(film(f, EXPOSURE));
+    this.fog.density = 0.032 * u.uMurk.value;
+  }
+  /** How far a diver sees before the water has swallowed everything, in metres. */
+  get murkSight(): number { return 62 / this.u.uMurk.value; }
   /** How far off the haze hides everything, in metres. What lies beyond need not be drawn. */
   get sight(): number { return 2.05 / this.hours.haze; }
   /**
