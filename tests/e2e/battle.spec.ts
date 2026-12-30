@@ -194,13 +194,14 @@ test('Bo hauls the anchor and sails where you look, stops when told, and hands o
   const faults: string[] = [];
   const p = await open(browser, 'seed=5&port=2568', faults);
   await outToSea(p);
-  const now = () => p.evaluate(() => { const n = window.__dm.net().timeline.now; return { heading: n[4], speed: n[5], anchor: n[10] }; });
+  const now = () => p.evaluate(() => { const n = window.__dm.net().timeline.now; return { t: n[0], heading: n[4], speed: n[5], anchor: n[10] }; });
   await expect(p.locator('#bo')).toHaveText('waiting for orders');
   await face(p, -0.6);
   await p.keyboard.press('t');
   // He walks to the capstan and hauls for himself: 7 seconds to weigh, and 12 or 13 until she makes 4 m/s.
   await expect(p.locator('#bo')).toContainText('sailing', { timeout: 12000 });
-  await expect.poll(async () => (await now()).speed, { timeout: 20000 }).toBeGreaterThan(4);
+  const at = (await now()).t, began = Date.now();
+  await expect.poll(async () => (await now()).speed, { timeout: 20000 }).toBeGreaterThan(4).catch(async (e) => { console.log(`the game ran ${((await now()).t - at).toFixed(1)} s in ${((Date.now() - began) / 1000).toFixed(1)} s`); throw e; });
   await expect.poll(async () => Math.abs((await now()).heading + 0.6), { timeout: 12000 }).toBeLessThan(0.06);
   await p.keyboard.down('t'); await p.waitForTimeout(700); await p.keyboard.up('t');
   await expect(p.locator('#bo')).toHaveText('waiting for orders', { timeout: 12000 });
