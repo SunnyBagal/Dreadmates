@@ -731,7 +731,9 @@ async function start(): Promise<void> {
   mark('joined');
   params.set('room', joined.room.roomId);
   history.replaceState(null, '', `?${params}`);
+  joined.onHold = (waiting) => { $('cut-off').hidden = !waiting; };
   joined.onLost = () => {
+    $('cut-off').hidden = true;
     document.exitPointerLock?.();
     setMode('title');
     status.textContent = 'Lost the connection to the ship. Reload the page to sail again.';
