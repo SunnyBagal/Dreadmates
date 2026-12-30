@@ -21,7 +21,7 @@ export function lastChoice(): { hero?: number; name?: string; team?: number[]; b
 /** The pictures of each hero's two moves: on Q, and on X. */
 export const ABLE: Record<number, [Icon, Icon]> = {
   [HERO.ROOK]: ['grapple', 'aboard'], [HERO.EMBER]: ['keg', 'choir'], [HERO.NIX]: ['stream', 'chain'], [HERO.TULLY]: ['bulwark', 'spared'],
-  [HERO.GALE]: ['gale', 'gale'], [HERO.SILK]: ['straw', 'straw'], [HERO.SAFFRON]: ['pot', 'pot'], [HERO.JUNO]: ['figs', 'figs'],
+  [HERO.GALE]: ['gale', 'wave'], [HERO.SILK]: ['straw', 'fleet'], [HERO.SAFFRON]: ['pot', 'supper'], [HERO.JUNO]: ['figs', 'family'],
 };
 
 /** Something of a kind with a class and words of its own. */
