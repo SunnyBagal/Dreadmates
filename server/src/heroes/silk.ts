@@ -89,6 +89,7 @@ export class Silk implements HeroPart {
     a.x = x; a.y = y; a.z = z; return a;
   }
 
+  may(p: PlayerSchema): string | undefined { return p.frame === FRAME.LAND ? 'Only at sea' : undefined; }
   ult(_p: PlayerSchema): void {
     const { kit, from } = this, { sim, st } = kit;
     from.x = sim.x; from.z = sim.z; from.yaw = sim.heading; from.speed = sim.speed;
