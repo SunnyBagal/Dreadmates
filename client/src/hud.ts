@@ -138,7 +138,8 @@ export class Hud {
   /** How long F has been held to give up and wake aboard. */
   private giving = 0;
   /** What it was that felled us and what to do about it, if somebody has said. Read while we lie there. */
-  felled = '';
+  private felled = ''; private felledAt = 0;
+  fell(why: string): void { this.felled = why; this.felledAt = performance.now(); }
   private bailing = false;
   private gunned = 0; private low = false;
   /** Words lie lower while someone works a station, clear of what they are looking at. */
@@ -199,8 +200,8 @@ export class Hud {
   /** The next thing to do, the gold mark on the compass, and what is in the purse and the larder. */
   private voyage(net: Net, view: number, me: Vec3, ours: Pose, dt: number): void {
     const v = net.voyage, g = nextGoal(v.loot, v.site, v.bound, net.slot, net.self.frame, me, ours, this.goal);
-    // Ashore with something to do close by, that comes first.
-    if (net.self.frame !== FRAME.LAND || !g.title || Math.hypot(g.x - me.x, g.z - me.z) > 120) astray(net.self.frame, me, ours, net.timeline.now[S.flood], g);
+    // Ashore with something to do close by, that comes first. And nobody who has been felled can swim after her.
+    if (v.hp[net.slot] > 0 && (net.self.frame !== FRAME.LAND || !g.title || Math.hypot(g.x - me.x, g.z - me.z) > 120)) astray(net.self.frame, me, ours, net.timeline.now[S.flood], g);
     if (this.task !== g.title + g.text) {
       this.task = g.title + g.text;
       const box = $('task');
@@ -321,7 +322,8 @@ export class Hud {
     this.warn(open, wet, leakage(net.holes, net.voyage.hull, shutSide(net.voyage.works)));
     this.mate(net, now, p.station);
     if (p.station === STATION.DOWN) { this.quiet(); return this.say('', wet >= 1 ? 'Knocked out. You will wake on the next ship.' : `${this.felled || 'Knocked out.'}${this.felled ? '\n' : ' '}You will be back on your feet in a moment.`); }
-    this.felled = '';
+    // The word of it may come a moment before we are seen to fall.
+    if (this.felled && performance.now() - this.felledAt > 1000) this.felled = '';
     if (p.frame !== FRAME.SHIP) this.manning(false);
     if (wet >= 1 && p.frame === FRAME.SHIP) { this.quiet(); this.manning(false); return wet < 1.8 ? this.say('Space', 'Swim for it, or stay with her to the end') : this.say('', ''); }
     if (p.frame === FRAME.WATER) {
@@ -397,7 +399,8 @@ export class Hud {
     if (this.offer(net, handy, ours, me)) return;
     if (open && p.y > d.deck - 0.6) this.say('', 'Water is coming in. Go down the hatch and patch the holes.');
     else if (there) this.say('T', there);
-    else if (now[S.anchor] > 0.6 && this.started > 2 && !fight.foes.some((f) => f.is(now) === 1 && Math.hypot(now[S.fx + f.o] - me.x, now[S.fz + f.o] - me.z) < CLOSE)) this.say('', 'Find the gold mark on the compass, look that way and press T. Bo will take her there.');
+    // Not when she lies at the island the mark is on: the task says what to do there. Nor at the lair, in the middle of that fight, nor with a raider close.
+    else if (now[S.anchor] > 0.6 && this.started > 2 && !fight.foes.some((f) => f.is(now) === 1 && Math.hypot(now[S.fx + f.o] - me.x, now[S.fz + f.o] - me.z) < CLOSE) && !(this.goal.title && islandAt(this.goal.x, this.goal.z, 0) === islandAt(now[S.x], now[S.z], 20)) && islandAt(now[S.x], now[S.z], 20) !== LAIR) this.say('', 'Find the gold mark on the compass, look that way and press T. Bo will take her there.');
     else if (now[S.anchor] < 0.6 && now[S.sail] < 0.05 && now[S.speed] < 0.5) this.say('', 'Anchor is up. Take the wheel and hold W.');
     else this.say('', '');
   }
