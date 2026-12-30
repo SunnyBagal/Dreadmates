@@ -260,7 +260,7 @@ const SHOTS = {
   namesfar: { storm: 0, wait: 1500, crew: 3, cam: ship([-26, 7, 34], [0, 2.4, 0]) },
   // The world under water.
   seareef: sea(off(1, 1.72, 15, 2), off(1, 1.5, 13, 0.4)), seaberth: sea(off(1, 1.57, 25, 5), off(1, 1.6, 9, 0)), seaslope: sea(off(1, 2.2, 12, 2), off(1, 2.0, 40, 3)), seashore: sea(off(0, 1.6, 30, 3), off(0, 1.4, 6, 2)), seakelp: sea(off(2, 0.4, 24, 3), off(2, 0.9, 22, 5)), seablack: sea(off(3, 1.8, 16, 2), off(3, 2.3, 16, 1.5)),
-  seahull: { storm: 0, wait: 2500, cam: ship([9, -5.5, -9], [0, -0.6, 0]) }, seakeel: { storm: 0, wait: 2500, sail: 1, cam: ship([2.5, -8, 6], [0, 0, -1]) },
+  seahull: { storm: 0, wait: 2500, cam: ship([9, -5.5, -9], [0, -0.6, 0]) }, seakeel: { storm: 0, wait: 2500, sail: 1, cam: ship([2.5, -8, 6], [0, 0, -1]) }, seabrig: { level: 2, storm: 0, wait: 2500, cam: ship([7, -7, 4], [0, 0, -1]) },
   seaopen: sea(v(40, -12, -40), v(80, -10, -90)), seaup: sea(v(40, -7, -40), v(42, 2, -36)), seafloor: sea(v(70, seaBed(70, 60) + 2.5, 60), v(90, seaBed(70, 60) + 0.5, 80)), seadeep: sea(v(40, -36.5, -40), v(70, -38, -70)), seadown: sea(v(40, -3, -40), v(50, -20, -46)),
   seawreck: sea(byWreck(0, 11, 5, -9), byWreck(0, 0, 1.6, -1)), seawreckbow: sea(byWreck(0, -8, 3, 13), byWreck(0, 0, 1.2, 3)), seawreckin: sea(byWreck(0, 0.3, 1.7, -0.6), byWreck(0, 0.2, 0.8, -7)), seawreckover: sea(byWreck(1, 3, 9, 3), byWreck(1, 0, 1, -3)),
   seapier: sea(byPier(9, -1.6, 13), byPier(-3, -1.1, 0)), seaunderpier: sea(byPier(2.4, -1.9, 0.3), byPier(-8, -1.3, 0)),
