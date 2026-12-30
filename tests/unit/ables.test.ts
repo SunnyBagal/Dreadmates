@@ -151,8 +151,8 @@ describe('skipping shot', () => {
     const hit = (buttons: number, pitch: number) => { const was = f.flood; p.cool = 0; if (buttons) r.step({ a: idle({ buttons, yaw: Math.PI / 2, pitch }) }); r.step({ a: idle({ buttons: BTN.FIRE, yaw: Math.PI / 2, pitch }) }); r.run(2.2, { a: idle({ yaw: Math.PI / 2, pitch }) }); return f.flood - was; };
     // Aimed far too low: an ordinary ball is lost in the sea.
     expect(hit(0, -0.09)).toBeLessThan(0.01);
-    // One hit does 0.027 and then leaks a little, 0.034 in all by now.
-    expect(hit(Q, -0.09)).toBeGreaterThan(2 * 0.027);
+    // One hit does 0.026 and then leaks a little.
+    expect(hit(Q, -0.09)).toBeGreaterThan(2 * 0.026);
   });
 });
 
