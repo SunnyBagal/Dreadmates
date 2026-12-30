@@ -139,6 +139,8 @@ test('sell: with all three finds on deck, the chest is carried to the stall and 
   await send(a, { raised: true, place: [0.9, SHIPS[0].deck, -1.2] });
   await expect.poll(async () => (await voyage(a)).chest).toMatchObject({ by: 0, frame: 0, deep: false });
   const lies = (await voyage(a)).chest;
+  // Our own page has us there too, or the way to look would be worked out from the old spot.
+  await expect.poll(async () => { const s = await self(a); return Math.hypot(s.x - 0.9, s.z + 1.2); }).toBeLessThan(0.5);
   await a.evaluate((c) => { const d = window.__dm, s = d.self(); d.controls.yaw = Math.atan2(c.x - s.x, c.z - s.z); }, lies);
   await expect(a.locator('#prompt')).toContainText('Lift the chest');
   await a.keyboard.press('f');
