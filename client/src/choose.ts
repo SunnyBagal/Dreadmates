@@ -130,7 +130,7 @@ export class Chooser {
   frame(renderer: THREE.WebGLRenderer, dt: number): void {
     const n = this.net!, v = n.voyage;
     this.stage!.flag = v.flag;
-    let id = `${v.level} ${v.captain} ${v.brig} ${n.timeline.now[10] > 0.6}`;
+    let id = `${n.self.hero} ${v.level} ${v.captain} ${v.brig} ${n.timeline.now[10] > 0.6}`;
     v.players.forEach((p) => { id += `|${p.slot} ${p.hero} ${p.name} ${p.bot}`; });
     if (id !== this.last) { this.last = id; this.write(n); }
     if (this.measured !== innerWidth * 1e5 + innerHeight + (this.page === 'ships' ? 0.5 : 0)) this.measure();
