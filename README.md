@@ -37,7 +37,7 @@ Open http://localhost:5173 and use **Copy invite link**. A friend on the same ne
 | B | Calm or storm (prototype only, takes about 25 seconds to build) |
 | ` or F3 | Frame times, draw calls, ping and correction size |
 
-There are three ships: the Cutter and the Brig are free, and the trader sells the Galleon. While you steer with a raider about, a mate keeps the guns; F at his gun gives it to you. Later raiders may come in pairs, hide in smoke, heat their shot or throw a hook over your rail: shoot the man at it, or cut the line with your sword. Cut down a raider's crew and her cargo is yours, but get off before she sinks. On the black island your mates fight as long as you do. The captain's flag flies from the mast: make it under **Your flag**, on the choosing screen or in the Esc panel. On a clear night, look up and hold your gaze on the stars.
+There are four ships: the Sloop, the Cutter and the Brig are free, and the trader sells the Galleon. While you steer with a raider about, a mate keeps the guns; F at his gun gives it to you. Later raiders may come in pairs, hide in smoke, heat their shot or throw a hook over your rail: shoot the man at it, or cut the line with your sword. Cut down a raider's crew and her cargo is yours, but get off before she sinks. On the black island your mates fight as long as you do. The captain's flag flies from the mast: make it under **Your flag**, on the choosing screen or in the Esc panel. On a clear night, look up and hold your gaze on the stars.
 
 Try a bad connection with `COLYSEUS_LATENCY=150 pnpm dev`.
 
