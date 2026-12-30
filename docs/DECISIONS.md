@@ -122,4 +122,10 @@
 
 **The kit's paint is baked into its corners.** Kenney's models share one small colour sheet. Reading it once and warming the colours toward our sunset lets a whole island's props draw in one call each for large and small, with no texture. The reader is forty lines instead of a loader.
 
+**The server conducts the band.** It says which tune begins when, and every client plays it from the shared clock, so a crew hears the same bar together and a late joiner drops into it. Changes are told half a second ahead and fall on a beat. The one exception is a raider coming into sight, which silences the band at once.
+
+**Music is made in a worker, a few seconds at a time, from code** (`client/src/music`). Each part rings on over the next, so no join is a cut. The same code runs in Node, so a tune can be rendered and measured without the game.
+
+**Music goes round the effects' compressor.** Through it, every cannon would make the band gasp.
+
 **Pinned versions:** see each `package.json`. The dev start uses pnpm and Node's own TypeScript support, so there is no extra runner.
