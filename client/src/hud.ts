@@ -5,7 +5,7 @@ import { glimpse, islandLabel, nextGoal, type Goal } from './goal.ts';
 import { Bar, bar } from './look.ts';
 import type { Net } from './net.ts';
 import { C, S } from './timeline.ts';
-import { BODIES, HELM, HELM_SAYS } from '@dreadmates/shared';
+import { BODIES, LOST, HELM, HELM_SAYS } from '@dreadmates/shared';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -88,6 +88,8 @@ export class Hud {
   private alarm = '';
   private last = '';
   private started = 0;
+  /** Seconds F has been held to give up, by the server's word. */
+  private leaving = 0;
 
   private say(key: string, text: string, key2 = '', text2 = ''): void {
     const id = key + text + key2 + text2;
@@ -214,7 +216,10 @@ export class Hud {
       case 'throw': this.say('F', `or click      Throw the water over the side      ${throws(now[S.flood])} to go`); return true;
       case 'hang': this.say('F', 'Hang the bucket back up'); return true;
       case 'climb': this.say('F', load ? `Carry ${thing} aboard` : 'Climb aboard'); return true;
-      case 'rescue': this.say('F', 'Get hauled back to the ship'); return true;
+      case 'rescue':
+        if (this.leaving > 0) this.one.show('Give up', 0, Math.min(1, this.leaving / LOST.give), 'keep holding');
+        this.say('F', now[S.flood] >= 1 ? 'Hold to wake on the next ship' : 'Hold to give up and wake aboard');
+        return true;
       case 'ashore': this.say('F', load ? `Carry ${thing} ashore` : 'Step ashore'); return true;
       case 'stow': this.say('F', `Stow the planks below      ${v.planks} of ${PLANKS.most} in the store`); return true;
       case 'drop': this.say('F', net.self.frame === FRAME.WATER ? `Let go of ${thing}${sinks ? '. It will sink' : ''}` : `Put ${thing} down`); return true;
@@ -243,6 +248,7 @@ export class Hud {
   update(net: Net, handy: Handy, me: Vec3, view: number, fight: Fight, ours: Pose, eye: Vec3, sight: number, dt: number): void {
     const p = net.self, now = net.timeline.now, d = net.ship;
     this.started += dt;
+    this.leaving = net.voyage.busy[net.slot] === 4 ? this.leaving + dt : 0;
     this.dial.update(view, now);
     this.voyage(net, view, me, ours, dt);
     const v = net.voyage;
