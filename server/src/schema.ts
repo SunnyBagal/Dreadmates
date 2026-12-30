@@ -115,6 +115,8 @@ export const FoeSchema = schema({
   hull: t.float32().view(SEEN.FOE),
   /** Her crew on deck. See `MEN` in the shared rules. */
   men: t.uint8(),
+  /** What her captain is up to. See `packTrick` in the shared rules. */
+  trick: t.uint8(),
   fencers: t.array(ManSchema).view(SEEN.FOE),
 }, 'Foe');
 export type FoeSchema = SchemaType<typeof FoeSchema>;

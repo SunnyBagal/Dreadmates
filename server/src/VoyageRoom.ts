@@ -2,7 +2,7 @@ import { Room, type Client } from '@colyseus/core';
 import {
   DT, hopAshore, rng,  AWAY, ORDER, BAIL, BO, BODIES, BTN, HULL, canPlank, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LOAD, LOOT, MEN, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, FOR_SALE, maySail, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
-  CHARGE, FOE_MEN, HANDS, PISTOL, RIFLE, RAIDER, foeFrame, foeOf, SPY, bursting, freshAble, freshArms, hears, leftBehind, mayAble, onDeck, onFoe, onShip, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
+  CHARGE, FOE_MEN, HOTSHOT, HANDS, PISTOL, RIFLE, RAIDER, foeFrame, foeOf, SPY, bursting, freshAble, freshArms, hears, leftBehind, mayAble, onDeck, onFoe, onShip, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { Ables } from './ables.ts';
 import { Arsenal } from './arsenal.ts';
@@ -29,6 +29,7 @@ import { Sharks } from './sharks.ts';
 import { Ships } from './ships.ts';
 import type { Targets } from './targets.ts';
 import { Till } from './till.ts';
+import { Grapnels } from './tricks.ts';
 
 const finite = (v: unknown, lo: number, hi: number, or: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : or;
@@ -131,8 +132,10 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     });
     this.targets.push(this.powder);
     for (const f of this.battle.foes) this.targets.push((f.crew = new Raiders(this.state, this.ship, f, this.battle.foes, (type, m) => this.tell(type, m), (p, by) => this.hurt(p, by), this.dice, (p, b) => this.blows.add(p, b, this.state.t))));
+    this.targets.push(new Grapnels(this.battle.foes, this.pose, (type, m) => this.tell(type, m)));
+    this.battle.singe = (at) => { for (const p of this.state.players.values()) if (p.frame === FRAME.SHIP && Math.hypot(p.x - at.x, p.y + 0.9 - at.y, p.z - at.z) < HOTSHOT.reach) this.hurt(p, HOTSHOT.singe); };
     this.battle.targets = this.targets;
-    this.guards = new Guards(this.state, (p, by) => this.hurt(p as PlayerSchema, by), (type, m) => this.tell(type, m), this.dice, (p, b) => this.blows.add(p, b, this.state.t));
+    this.guards = new Guards(this.state, (p, by) => this.hurt(p as PlayerSchema, by), (type, m) => this.tell(type, m), this.dice, (p, b, ago) => this.blows.add(p, b, this.state.t - ago / 60));
     this.guards.ruses = this.battle.ruses;
     this.targets.push(this.guards);
     this.state.lair = false;
@@ -266,8 +269,9 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     // `foe` is the first raider, `foe2` the second.
     for (const [id, o] of [m.foe, m.foe2].entries()) if (o) {
       const f = o as Record<string, unknown>, foe = this.battle.foes[id];
-      this.battle.arrive(s, finite(f.far, 20, 600, 210), s.heading + finite(f.bearing, -4, 4, 0), id); foe.heading = s.heading + finite(f.heading, -4, 4, Math.PI); foe.flood = finite(f.flood, 0, 2, 0); this.syncShip();
+      this.battle.arrive(s, finite(f.far, 20, 600, 210), s.heading + finite(f.bearing, -4, 4, 0), id); foe.heading = s.heading + finite(f.heading, -4, 4, Math.PI); foe.flood = finite(f.flood, 0, 2, 0); if (f.trick !== undefined) foe.tricks.deal(finite(f.trick, 0, 3, 0)); this.syncShip();
     }
+    if (m.trick) { const { tricks } = this.battle.foes[0]; tricks.deal(finite(m.trick, 1, 3, 1)); tricks.now = true; }
     if (m.site !== undefined) this.haul.bury(finite(m.site, 0, 20, 0));
     if (m.hands) { const c = this.haul.chest; if (m.hands === 1) { this.haul.drop(p); c.by = p.slot + 1; c.deep = false; p.load = LOOT.CHEST; } else this.haul.give(p, Number(m.hands)); }
     if (Array.isArray(m.stow)) this.haul.stow(m.stow.map(Number), ...(Array.isArray(m.under) ? m.under.map(Number) : []));
@@ -280,6 +284,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (Array.isArray(m.land)) { p.station = STATION.NONE; p.frame = FRAME.LAND; p.x = Number(m.land[0]); p.z = Number(m.land[1]); p.y = landFloor(p.x, p.z, 9, 9); p.vx = p.vy = p.vz = 0; p.grounded = true; }
     if (m.guards === 'wake') this.guards.rouse();
     if (m.shark !== undefined) { this.sharks.calm = m.shark === false; if (m.shark) this.sharks.come(p, Number(m.shark)); }
+    if (m.guards && typeof m.guards === 'object') this.guards.demand(p, m.guards);
     if (m.guards === 'sleep') this.guards.revive();
     if (m.hull !== undefined) this.state.hull = finite(m.hull, 0, 1, 1);
     if (m.food !== undefined) this.state.food = finite(m.food, 0, FOOD.most, FOOD.start);
@@ -397,7 +402,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     const was = p.station, blows = p.blows, heard = pressed & BTN.ABILITY && st.hp[p.slot] > 0 && hears(p), ready = heard && mayAble(p);
     this.castaways.hear(p.slot, input, dt);
     if (pressed & (BTN.JUMP | BTN.DIVE) && this.sim.flood >= 1 && st.hp[p.slot] > 0) this.swimOut(p);
-    this.guards.drag(p, dt);
+    this.guards.saw(p.slot, input.seen); this.guards.drag(p, dt);
     stepPlayer(this.ship, p, input, dt);
     if (ready) this.ables.press(p, input); else if (heard) this.ables.again(p, input);
     this.ables.hear(p, input, ((input.hands ?? 0) & HANDS.ULT) !== 0);

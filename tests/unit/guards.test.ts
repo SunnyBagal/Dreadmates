@@ -271,11 +271,11 @@ describe('the Bellwarden', () => {
   });
   it('draws people in with the whirl, but not from behind a rock', () => {
     const { guards, g, p, ...w } = duel(4, 8), rock = LAIR.posts.find((o) => o.r > 1 && Math.hypot(o.x - LAIR.x, o.z - LAIR.z) < LAIR.r - 12)!;
-    void w; g.wind = 255; p.x = g.x + 7; p.z = g.z; guards.drag(p, DT);
+    void w; g.wind = 255; p.x = g.x + 7; p.z = g.z; (guards as any).remember(); guards.drag(p, DT);
     expect(p.x).toBeLessThan(g.x + 7);
     g.x = rock.x - rock.r - 2; g.z = rock.z; p.x = rock.x + rock.r + 1; p.z = rock.z;
     expect(hidden(g.x, g.z, p.x, p.z)).toBe(true);
-    const x = p.x; guards.drag(p, DT); expect(p.x).toBe(x);
+    const x = p.x; (guards as any).remember(); guards.drag(p, DT); expect(p.x).toBe(x);
   });
   it('says what felled you', () => {
     const w = duel(5, 3);

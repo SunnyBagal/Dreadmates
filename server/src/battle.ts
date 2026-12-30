@@ -1,5 +1,5 @@
 import {
-  GUN, HAVEN, MEN, ISLANDS, RAIDER, ROCKS, SKIP, VERB, WORLD_RADIUS, ballAt, clamp, heelOver, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip, worldToShip,
+  GUN, HAVEN, HOTSHOT, MEN, ISLANDS, PLAY, RAIDER, ROCKS, SKIP, TRICK, VERB, WORLD_RADIUS, ballAt, clamp, heelOver, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip, worldToShip,
   FOES, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import { FOE, Foe, berthFoes, freshShip, type Sim } from './foe.ts';
@@ -9,13 +9,14 @@ import { safeHeading, steer } from './pilot.ts';
 import type { VoyageState } from './schema.ts';
 import { Ruses } from './ruses.ts';
 import type { Targets } from './targets.ts';
+import { veiled } from './tricks.ts';
 import { Timbers } from './timbers.ts';
 
 export { FOE, Foe, freshShip, type Sim };
 
 /** How the enemy fights: seconds between shots from one gun, how unsteady her gunners are sideways and up and down, in radians, once they have the range (the first shots go wide), and how long a loaded gun waits for its neighbour. */
 export const RAID = { reload: 4.8, hands: [0.2, 0.6, 1], alone: 2.2, side: 0.08, up: 0.033, patience: 4, reach: 85, traverse: 0.5, damage: 0.0086, leak: 0.00095, wait: 75, again: 75, /** chests sold before they come in pairs, and how often they then do */ pair: 3, two: 0.45, lost: 230, /** and seconds she may take over it */ linger: 90,
-  /** How hard she is, 1 being a fair match for one good hand and a mate: before the first chest is sold, so much more for each one, at most, so much less for the first of each voyage, and each of a pair as a share of one alone. */ green: 0.8, chest: 0.1, hardest: 1.3, first: 0.1, each: 0.8, /** and how sound we may still be when she lets a crew go who have never sold a chest */ mercy: 0.2 };
+  /** How hard she is, 1 being a fair match for one good hand and a mate: before the first chest is sold, so much more for each one, at most, so much less for the first of each voyage, and each of a pair as a share of one alone. */ green: 0.8, chest: 0.1, hardest: 1.3, first: 0.1, /** chests sold before a captain may have a trick of his own, and how many of them then do */ wily: 2, trick: 0.6, each: 0.8, /** and how sound we may still be when she lets a crew go who have never sold a chest */ mercy: 0.2 };
 
 /** A click this many seconds before a gun is loaded still counts, and the wait is added to the next. The crew's own clocks run a little apart from ours. */
 const EARLY = 0.12;
@@ -57,6 +58,8 @@ export class Battle {
   readonly wards: ((s: Flying, from: Vec3, to: Vec3) => 'spent' | 'bent' | undefined)[] = [];
   /** What the raiders are being fooled by. */
   readonly ruses: Ruses;
+  /** A red-hot ball has come through our side here, in our ship's space. */
+  singe: (at: Vec3) => void = () => {};
   private shots: Flying[] = [];
   private ids = 0;
   /** Tests pass a seeded one, so a fight is the same every time. */
@@ -119,7 +122,7 @@ export class Battle {
   private shot(ship: number, gun: number): Flying { return { id: ++this.ids, ship, gun, t: this.st.t, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, skips: 0, hopped: false, by: -1, heat: 0 }; }
   private loose(s: Flying): void {
     this.shots.push(s);
-    this.send('fire', shotOf(s));
+    this.send('fire', s.ship && s.heat ? { ...shotOf(s), hot: 1 } : shotOf(s));
   }
 
   /** So much more water in her, 1 being all she can take. */
@@ -167,6 +170,7 @@ export class Battle {
   private sail(f: Foe, ours: Sim, pose: Pose, sea: Sea, dt: number): void {
     const { st } = this;
     this.command(f, ours, pose, dt);
+    f.tricks.step(ours, this.def, pose, this.spared || ours.flood >= 1, this.send, dt);
     this.withdraw(f, ours, dt);
     this.suffer(f, dt);
     f.flood = f.flood < 1 ? Math.min(1, f.flood + f.hurts.leaking * RAID.leak * dt) : stepFlood(f.flood, 1, dt);
@@ -236,6 +240,8 @@ export class Battle {
     this.next = Infinity;
     if (id === 0) { this.met = this.voyage === (this.st.voyage ?? 0) ? this.met + 1 : 1; this.voyage = this.st.voyage ?? 0; }
     f.hard = this.hardness(this.voyage, this.met <= 1);
+    // Never the first of a voyage, and never both of a pair.
+    f.tricks.deal(id === 0 && this.voyage >= RAID.wily && this.met > 1 && this.random() < RAID.trick ? 1 + Math.floor(this.random() * 3) : 0);
     if (!quiet) this.send('news', 'foe-sighted');
   }
 
@@ -252,8 +258,8 @@ export class Battle {
     const hands = f.crew ? RAID.hands[f.crew.hands] : 1, { cannons } = RAIDER;
     f.salvo = Math.max(0, f.salvo - dt); f.gap = Math.max(0, f.gap - dt);
     for (let g = 0; g < f.guns.length; g++) f.guns[g] -= dt * hands;
-    // A ship she means to board she wants afloat: her guns are quiet till that is settled.
-    if (far >= RAID.reach || ours.flood >= 1 || this.holdFire || this.spared || f.gag || f.gap > 0 || f.captain.mood === MOOD.BOARD) return;
+    // A ship she means to board she wants afloat: her guns are quiet till that is settled. He with the hook fires until his line holds us.
+    if (far >= RAID.reach || ours.flood >= 1 || this.holdFire || this.spared || f.gag || f.tricks.heating || f.gap > 0 || f.captain.mood === MOOD.BOARD && (f.tricks.kind !== TRICK.HOOK || f.tricks.play !== PLAY.READY)) return;
     for (let g = 0; g < f.guns.length; g++) {
       if (f.guns[g] > 0 || !this.bears(f, g, ours, pose)) continue;
       // They wait for one another and go off together, one just behind the next. Nobody waits for ever.
@@ -278,9 +284,10 @@ export class Battle {
     if (!this.bears(f, gun, ours, pose)) return;
     const a = this.aim;
     // A captain with nobody left to serve the guns has to do it all, and it shows.
-    const wild = (f.crew && !f.crew.hands ? RAID.alone : 1) + 2.8 * Math.exp(-f.volleys++ / 5) + 5 * f.plights.on(0, VERB.BLIND);
+    const wild = veiled(f) - 1 + (f.crew && !f.crew.hands ? RAID.alone : 1) + 2.8 * Math.exp(-f.volleys++ / 5) + 5 * f.plights.on(0, VERB.BLIND);
     const shake = () => (this.random() + this.random() + this.random() - 1.5) * wild;
     const s = this.shot(f.id + 1, gun);
+    if (f.tricks.ball()) s.heat = 1;
     launch(RAIDER, f.pose, gun, a.traverse + shake() / f.hard * RAID.side, clamp(a.lift + shake() / f.hard * RAID.up, GUN.low, GUN.high), f.speed, s);
     this.loose(s);
   }
@@ -323,7 +330,7 @@ export class Battle {
       if (!k && to < 9) continue;
       this.shots.splice(i, 1);
       this.send('hit', { id: s.id, t: s.t + t, k: k || 'sea', ship, x: at.x, y: at.y, z: at.z });
-      if (ship === 0) { this.breach(at.x, at.z); this.onBlast(at); }
+      if (ship === 0) { this.breach(at.x, at.z); this.onBlast(at); if (s.ship && s.heat) { this.breach(at.x, at.z + 0.9, HOTSHOT.hole); this.singe(at); } }
       // A ball that came skipping strikes at the waterline, where it hurts.
       const f = this.foes[ship - 1], n = (s.hopped ? 2 : 1) / (f?.hard ?? 1);
       if (f && f.flood < 1) { worldToShip(f.pose, at.x, at.y, at.z, this.o); f.flood = Math.min(1, f.flood + RAID.damage * n + f.hurts.strike(this.o.x, this.o.z, n)); if (s.by >= 0) this.home(s.by, f); if (s.heat) f.plights.lay(0, VERB.BURN, s.heat, 4, at); }

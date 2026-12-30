@@ -1,6 +1,6 @@
 // Whole raids fought by people who play their heroes, to see what a crew is worth: `node tests/unit/crews.ts [seeds] [charge at the start] [alone|pairs]`.
 // As it stands: Bo aboard to sail, patch and work a gun, the raider of the second chest, four minutes and twenty seconds, and hands that have done this before.
-// BO=0, VOYAGE=0, LIMIT=150 and RAW=1 (hands on their first evening) change that. HEROES=1,4 takes only those, and the pairs they are in.
+// BO=0, VOYAGE=0, LIMIT=150 and RAW=1 (hands on their first evening) change that. HEROES=1,4 takes only those, and the pairs they are in. TRICK=1, 2 or 3 gives her captain smoke, red-hot shot or the boarding hook.
 // Nobody here is clever. They press Q when it is plainly the moment, and call an ultimate once it is full.
 import { BTN, DT, EYE, GUN, HANDS, HERO, RAIDER, STATION, WORK, heroOf, onShip, rng } from '@dreadmates/shared';
 import { solve } from '../../server/src/mate.ts';
@@ -15,7 +15,7 @@ export function fight(heroes: readonly number[], seed: number, charge = 0, limit
     const ids = heroes.map((_, i) => 'abcd'[i]), ps = ids.map((id, i) => { const p = r.join(id, { hero: heroes[i] }); p.hero = heroes[i]; return p; });
     room.state.voyage = Number(process.env.VOYAGE ?? 2);
     const raw = !!process.env.RAW, wide = raw ? 0.4 : 0.2, high = raw ? 0.14 : 0.075, again = raw ? 2.4 : 1.8;
-    r.cheat('a', { at: [0, 0, seed], anchor: 0, sail: 1, speed: 6, foe: { far: 170, bearing: (seed % 5 - 2) * 0.7, heading: Math.PI } });
+    r.cheat('a', { at: [0, 0, seed], anchor: 0, sail: 1, speed: 6, foe: { far: 170, bearing: (seed % 5 - 2) * 0.7, heading: Math.PI, trick: Number(process.env.TRICK ?? 0) } });
     ids.forEach((id) => r.cheat(id, { ult: charge }));
     const f = room.battle.foes[0], lay = { traverse: 0, lift: 0, range: 0 }, wait = ids.map(() => 1), at = ids.map(() => -1), o: Fight = { won: false, lost: false, seconds: 0, hurt: 0, ults: 0, qs: 0, pairs: 0 };
     let n = 0;

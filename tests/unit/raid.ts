@@ -22,7 +22,7 @@ export function raid(seed: number, owner: 'idle' | 'guns' = 'idle', level = 1, s
     const r = new TestRoom({ seed, level, storm, ...options }), room = r.room, d = room.ship, hand = rng(seed + 99), shake = () => hand() + hand() + hand() - 1.5;
     r.join('a', { hero: 3, team: (options as { team?: number[] }).team });
     room.state.voyage = (options as { voyage?: number }).voyage ?? room.state.voyage;
-    r.cheat('a', { at: [0, 0, seed], anchor: 0, sail: 1, speed: 6, foe: { far: 190, bearing: (seed % 5 - 2) * 0.7, heading: Math.PI } });
+    r.cheat('a', { at: [0, 0, seed], anchor: 0, sail: 1, speed: 6, foe: { far: 190, bearing: (seed % 5 - 2) * 0.7, heading: Math.PI, trick: (options as { trick?: number }).trick } });
     const o: Raid = { seconds: 0, sunkHer: 0, lostUs: false, bears: 0, range: 0, stray: 0, circles: 0, turning: 0, shots: 0, hits: 0, theirs: 0, hurt: 0, flood: 0, hull: 1, doing: {} };
     let n = 0, sum = 0, square = 0, wait = 0, gun = -1; const lay = { traverse: 0, lift: 0, range: 0 };
     for (let i = 0; i < limit * 60; i++) {

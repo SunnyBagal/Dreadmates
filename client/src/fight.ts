@@ -15,6 +15,7 @@ import type { Spray } from './scene/spray.ts';
 import type { Wake } from './scene/wake.ts';
 import { FoeView } from './foe.ts';
 import { kick } from './kick.ts';
+import { TrickView } from './tricks.ts';
 import { islandName } from './goal.ts';
 import { dugUp } from './goods.ts';
 import { Sight } from './sight.ts';
@@ -29,6 +30,9 @@ const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const NEWS: Record<string, string> = {
   'foe-sunk': 'She is going down!', cargo: 'She is going down! Her cargo is afloat: sail close, look at it and press F.', sunk: 'She is lost! Go down with her, or swim for it.', 'new-ship': 'A new ship, and a fresh start.', tight: 'All patched. The pumps will clear the water.', 'tight-full': 'All patched, but there is too much water for the pumps. Fetch a bucket from the mast!',
   planked: 'A new plank. She is sounder for it.', sound: 'Sound as the day she was launched.',
+  'trick-smoke': 'Her captain is lighting a smoke pot! Shoot him before she is hidden.', 'trick-hot': 'They are heating shot! Hit the man at the brazier, or keep clear of that rail.',
+  'trick-hook': 'He is swinging a boarding hook! Shoot him before he throws.', 'trick-hooked': 'A hook on our rail! Cut the line with your sword.',
+  'trick-cut': 'The line is cut!', 'trick-spoilt': 'That put a stop to it!',
   boarders: 'Boarders! Swords out!',
   'foe-taken': 'She strikes her colours! Her cargo is ours.',
   'foe-spares': 'They have had their sport, and let you go. Mend her, and try the next one.',
@@ -42,6 +46,8 @@ const POINTS = ['ahead', 'off the left bow', 'to the left', 'off the left quarte
 export class Fight {
   readonly fx: BattleFx;
   readonly sight = new Sight();
+  /** What some of their captains get up to. */
+  readonly tricks: TrickView;
   /** The raiders, by number. Most of the time neither is there: ask `is`. */
   readonly foes: FoeView[];
   hold: HoldDamage;
@@ -80,7 +86,7 @@ export class Fight {
 
   constructor(env: Env, def: ShipDef, spray: Spray, wake: Wake, audio: Audio, foeLights: readonly THREE.IUniform[] = []) {
     this.def = def; this.spray = spray; this.wake = wake; this.audio = audio;
-    this.fx = new BattleFx(env);
+    this.fx = new BattleFx(env); this.tricks = new TrickView(env);
     this.foes = Array.from({ length: FOES }, (_, i) => new FoeView(i, env, foeLights[i]));
     this.hold = new HoldDamage(env, def);
     this.loading = def.cannons.map(() => 0);
@@ -125,7 +131,8 @@ export class Fight {
     for (let i = 0; i < this.loading.length; i++) this.loading[i] = Math.max(0, this.loading[i] - dt);
     for (let i = 0; i < this.since.length; i++) this.since[i] += dt;
 
-    for (const f of this.foes) { f.hull = net.voyage.foes[f.id].hull ?? 1; f.update(T, t, net.voyage.voyage ?? 0, ours, this.wake, this, dt); if (f.seen && T[S.fflood + f.o] >= 1) this.founder(f.pose, RAIDER, sea, dt); }
+    for (const f of this.foes) { f.hull = net.voyage.foes[f.id].hull ?? 1; f.update(T, t, net.voyage.voyage ?? 0, ours, this.wake, this, dt); if (f.seen && T[S.fflood + f.o] >= 1) this.founder(f.pose, RAIDER, sea, dt); this.tricks.draw(f, net.voyage.foes[f.id].trick ?? 0, this.def, ours, this.fx, this.audio, this.ear, T[S.fspeed + f.o], t, dt); }
+    this.tricks.flush();
 
     // Guns point where their gunners look; an untended one settles level.
     shipMesh.guns.forEach((g, i) => {
@@ -284,6 +291,7 @@ export class Fight {
       const s = m as Shot;
       const f = this.foes[s.ship - 1];
       if (f) f.flashed = 0;
+      if (m.hot) this.fx.heat(s.id);
       if (s.ship === 0 && this.shown[s.gun] > 0) {
         this.shown[s.gun] = 0;
         this.mine.add(s.id);

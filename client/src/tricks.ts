@@ -1,0 +1,115 @@
+import * as THREE from 'three';
+import { FOES, PLAY, RAIDER, TRICK, clamp, deckHeight, hullHalfWidth, playOf, railSpot, shipToWorld, spotOf, trickMan, trickOf, worldToShip, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import type { Audio } from './audio.ts';
+import type { FoeView } from './foe.ts';
+import type { BattleFx } from './scene/battle.ts';
+import { Builder } from './scene/build.ts';
+import type { Env } from './scene/env.ts';
+import { surface } from './scene/water.ts';
+
+/** Straight pieces in her line, seconds the hook flies, and seconds a cut line takes to fall. */
+const PIECES = 10, FLIES = 0.4, FALLS = 0.8;
+const GONE = new THREE.Matrix4().makeScale(0, 0, 0);
+/** What a man's hands are at while he does it. See `busy` in the crew's mesh. */
+const HANDS_AT = { [TRICK.NONE]: 0, [TRICK.SMOKE]: 5, [TRICK.HOT]: 6, [TRICK.HOOK]: 4 } as Record<number, number>;
+
+/** The raider captains' tricks as they are seen and heard: the pot or the brazier at a man's feet, the smoke and the glow, and the line with a hook on it. */
+export class TrickView {
+  readonly group = new THREE.Group();
+  private rope: THREE.InstancedMesh; private claw: THREE.InstancedMesh; private pot: THREE.InstancedMesh;
+  /** For each raider: what we last saw her at, seconds since that began, seconds since her line was cut, and its two ends. */
+  private each = Array.from({ length: FOES }, () => ({ kind: 0, play: 0, age: 0, cut: 9, due: 0, a: new THREE.Vector3(), b: new THREE.Vector3() }));
+  private p: Vec3 = { x: 0, y: 0, z: 0 }; private u = new THREE.Vector3(); private v = new THREE.Vector3(); private s = new THREE.Vector3(); private up = new THREE.Vector3(0, 1, 0);
+  private vx = 0; private vz = 0;
+  private m = new THREE.Matrix4(); private q = new THREE.Quaternion();
+
+  constructor(env: Env) {
+    const rope = new Builder(); rope.color(0xa8804c); rope.bar([0, 0, 0], [0, 0, 1], 0.05, 0.05, 6, false);
+    const claw = new Builder(); claw.color(0x34353a); claw.bar([0, 0, -0.3], [0, 0, 0.3], 0.05, 0.05, 6);
+    for (let i = 0; i < 4; i++) { const x = Math.sin(i * 1.571), y = Math.cos(i * 1.571); claw.bar([0, 0, 0.3], [x * 0.3, y * 0.3, 0.22], 0.05, 0.04, 5); claw.bar([x * 0.3, y * 0.3, 0.22], [x * 0.38, y * 0.38, -0.08], 0.04, 0.008, 5); }
+    const pot = new Builder(); pot.color(0x2c2b2e); pot.spin([0, 0.28, 0], [0, 1, 0], [[0, 0], [0.24, 0.02], [0.33, 0.2], [0.31, 0.36], [0.36, 0.4], [0.27, 0.38], [0.2, 0.3]], 12);
+    for (let i = 0; i < 3; i++) { const x = Math.sin(i * 2.094) * 0.3, z = Math.cos(i * 2.094) * 0.3; pot.bar([x, 0, z], [x * 0.75, 0.36, z * 0.75], 0.03, 0.03, 5); }
+    pot.color(0xff7a2a, 1.6); pot.disc([0, 0.6, 0], [0, 1, 0], 0, 0.24, 10);
+    const make = (g: THREE.BufferGeometry, rough: number, n: number) => { const o = new THREE.InstancedMesh(g, surface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough }), env), n); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; o.visible = false; o.castShadow = true; this.group.add(o); return o; };
+    this.rope = make(rope.build(false), 0.95, FOES * PIECES); this.claw = make(claw.build(false), 0.6, FOES); this.pot = make(pot.build(false), 0.7, FOES);
+  }
+
+  /** `byte` is what the server says of her captain. After she and her men have been placed. */
+  draw(f: FoeView, byte: number, def: ShipDef, ours: Pose, fx: BattleFx, audio: Audio, ear: THREE.Vector3, speed: number, t: number, dt: number): void {
+    const e = this.each[f.id], kind = f.seen ? trickOf(byte) : 0, play = kind ? playOf(byte) : 0, man = trickMan(byte), at = f.men.place(man), far = Math.hypot(f.pose.x - ear.x, f.pose.z - ear.z);
+    if (kind !== e.kind || play !== e.play) { if (e.kind === TRICK.HOOK && e.play === PLAY.ON && f.seen) e.cut = 0; this.heard(kind, play, far, audio); e.kind = kind; e.play = play; e.age = 0; }
+    e.age += dt; e.cut += dt;
+    // What rises from her deck has her own way on it.
+    this.vx = Math.sin(f.pose.heading) * speed * 0.9; this.vz = Math.cos(f.pose.heading) * speed * 0.9;
+    const warns = play === PLAY.WARNING;
+    f.men.trick = warns ? man : -1; f.men.pose = HANDS_AT[kind];
+    this.brazier(f, e, warns && kind !== TRICK.HOOK, kind, at, fx, dt);
+    if (kind === TRICK.SMOKE && play === PLAY.ON) this.smoke(f, e, fx, dt);
+    this.line(f, e, warns, kind, at, spotOf(byte), def, ours, t);
+  }
+  /** After every raider has been seen to. */
+  flush(): void {
+    let line = false, pot = false;
+    for (const e of this.each) { line ||= e.cut < FALLS || e.kind === TRICK.HOOK && e.play > 0; pot ||= e.play === PLAY.WARNING && e.kind !== TRICK.HOOK; }
+    this.rope.visible = this.claw.visible = line; this.pot.visible = pot;
+    if (line) this.rope.instanceMatrix.needsUpdate = this.claw.instanceMatrix.needsUpdate = true;
+    if (pot) this.pot.instanceMatrix.needsUpdate = true;
+  }
+
+  private heard(kind: number, play: number, far: number, audio: Audio): void {
+    if (play === PLAY.WARNING) {
+      if (kind === TRICK.SMOKE) audio.play(far, 90, (n, a) => { a.hiss(0.5 * n, 900, 300, 1.8, 0, 'bandpass'); a.tone(0.3 * n, 180, 120, 0.5); });
+      else if (kind === TRICK.HOT) audio.play(far, 90, (n, a) => { for (let i = 0; i < 4; i++) { a.hiss(0.45 * n, 420, 1500, 0.6, i * 0.95, 'bandpass'); a.tone(0.3 * n, 520, 480, 0.12, i * 0.95 + 0.6, 'triangle'); } });
+      else audio.play(far, 70, (n, a) => { for (let i = 0; i < 7; i++) a.hiss(0.45 * n, 500, 1900, 0.2, i * 0.28, 'bandpass'); });
+    } else if (play === PLAY.ON) {
+      if (kind === TRICK.SMOKE) audio.play(far, 110, (n, a) => { a.tone(0.6 * n, 90, 40, 0.5); a.hiss(0.6 * n, 700, 200, 1.4); });
+      else if (kind === TRICK.HOOK) audio.play(Math.min(far, 6), 60, (n, a) => { a.hiss(0.5 * n, 500, 2600, 0.35, 0, 'bandpass'); a.tone(0.7 * n, 210, 70, 0.22, FLIES, 'triangle'); a.hiss(0.5 * n, 3000, 900, 0.08, FLIES); a.tone(0.22 * n, 62, 95, 0.9, FLIES + 0.2, 'sawtooth'); });
+    }
+  }
+  /** A pot of coals or of pitch at his feet. */
+  private brazier(f: FoeView, e: { age: number; due: number }, on: boolean, kind: number, at: { x: number; y: number; z: number }, fx: BattleFx, dt: number): void {
+    if (!on) { this.pot.setMatrixAt(f.id, GONE); return; }
+    const r = Math.random, p = shipToWorld(f.pose, at.x + (at.x > 0.3 ? 0.35 : -0.35), at.y, at.z + 0.75, this.p), k = clamp(e.age / 0.3, 0, 1);
+    this.pot.setMatrixAt(f.id, this.m.compose(this.u.set(p.x, p.y, p.z), f.tilt, this.s.setScalar(k)));
+    for (e.due += dt * 26; e.due > 1; e.due--) {
+      const hot = kind === TRICK.HOT;
+      if (r() < (hot ? 0.55 : 0.2)) fx.puffAt(p.x + (r() - 0.5) * 0.3, p.y + 0.7, p.z + (r() - 0.5) * 0.3, this.vx + (r() - 0.5) * 0.6, 1.8 + r() * 1.4, this.vz + (r() - 0.5) * 0.6, 0.24, 0.45, 1, 1);
+      else if (hot && r() < 0.6) fx.sparkAt(p.x, p.y + 0.75, p.z, this.vx + (r() - 0.5) * 2.4, 3 + r() * 3, this.vz + (r() - 0.5) * 2.4, 0.07, 0.8);
+      else fx.puffAt(p.x, p.y + 0.85, p.z, this.vx * 0.8 + (r() - 0.5) * 0.8, 2.6 + r() * 1.4, this.vz * 0.8 + (r() - 0.5) * 0.8, 0.4, 1.7, hot ? 0.3 : -0.65, hot ? 0.45 : 0.75);
+    }
+  }
+  /** A bank of it all along her, low at the rail and thinning at the top. */
+  private smoke(f: FoeView, e: { age: number; due: number }, fx: BattleFx, dt: number): void {
+    // The air stops it soon, and she sails on: it is made far enough ahead for her to be in the middle of it.
+    const r = Math.random, ahead = Math.hypot(this.vx, this.vz) * 0.8;
+    for (e.due += dt * (e.age < 0.8 ? 75 : 50); e.due > 1; e.due--) {
+      const z = RAIDER.stern + r() * (RAIDER.bow - RAIDER.stern), side = r() < 0.5 ? 1 : -1, p = shipToWorld(f.pose, side * (hullHalfWidth(RAIDER, z) * (0.6 + r() * 0.7)), RAIDER.deck + r() * 2.2, z + ahead, this.p);
+      fx.puffAt(p.x, p.y, p.z, this.vx + (r() - 0.5) * 1.8, 0.5 + r() * 0.9, this.vz + (r() - 0.5) * 1.8, 1.7 + r() * 0.8, 1.5 + r() * 0.8, -0.65, 0.95);
+    }
+  }
+  /** Round and round over his head, then through the air, then taut from her rail to ours; and down into the sea when it is cut. */
+  private line(f: FoeView, e: { age: number; cut: number; play: number; a: THREE.Vector3; b: THREE.Vector3 }, warns: boolean, kind: number, at: { x: number; y: number; z: number }, spot: number, def: ShipDef, ours: Pose, t: number): void {
+    const hook = kind === TRICK.HOOK && e.play > 0, { a, b, p } = this.at(e);
+    if (!hook && e.cut >= FALLS) { for (let n = 0; n < PIECES; n++) this.rope.setMatrixAt(f.id * PIECES + n, GONE); this.claw.setMatrixAt(f.id, GONE); return; }
+    let k = 1, sag = 0, fallen = 0;
+    if (hook && warns) {
+      const g = t * 9, wide = 0.7 + Math.min(1, e.age) * 0.7;
+      shipToWorld(f.pose, at.x, at.y + 2, at.z, p); a.set(p.x, p.y, p.z); b.set(p.x + Math.sin(g) * wide, p.y + 0.55, p.z + Math.cos(g) * wide); sag = -0.05;
+    } else if (hook) {
+      railSpot(def, spot, p); shipToWorld(ours, p.x, p.y + 0.1, p.z, p); b.set(p.x, p.y, p.z);
+      const l = worldToShip(f.pose, p.x, p.y, p.z, p), z = clamp(l.z, RAIDER.stern + 1.5, RAIDER.bow - 2.5), side = l.x < 0 ? -1 : 1;
+      shipToWorld(f.pose, side * hullHalfWidth(RAIDER, z), deckHeight(RAIDER, z) + RAIDER.rail, z, p); a.set(p.x, p.y, p.z);
+      k = clamp(e.age / FLIES, 0, 1); sag = k < 1 ? -0.1 * a.distanceTo(b) * (1 - k) : 0.15 + Math.sin(t * 29) * 0.02;
+    } else { fallen = e.cut / FALLS; sag = fallen * fallen * 3; }
+    const { u, v } = this, spotAt = (s: number, out: THREE.Vector3): THREE.Vector3 => { out.lerpVectors(a, b, s * k); out.y -= sag * 4 * s * (1 - s) + fallen * fallen * 6 * s; return out; };
+    spotAt(0, u);
+    for (let n = 0; n < PIECES; n++) {
+      spotAt((n + 1) / PIECES, v); this.q.setFromRotationMatrix(this.m.lookAt(v, u, this.up));
+      this.rope.setMatrixAt(f.id * PIECES + n, this.m.compose(u, this.q, this.s.set(1, 1, u.distanceTo(v) * 1.03)));
+      u.copy(v);
+    }
+    this.claw.setMatrixAt(f.id, this.m.compose(u, this.q, this.s.setScalar(0.7)));
+  }
+  private ends = { a: new THREE.Vector3(), b: new THREE.Vector3(), p: this.p };
+  private at(e: { a: THREE.Vector3; b: THREE.Vector3 }): { a: THREE.Vector3; b: THREE.Vector3; p: Vec3 } { this.ends.a = e.a; this.ends.b = e.b; return this.ends; }
+}

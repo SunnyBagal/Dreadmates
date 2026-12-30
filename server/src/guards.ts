@@ -1,5 +1,5 @@
 import {
-  ACT, BODIES, FRAME, GUARD, GUARDS, GUARD_POSTS, HASTE, HP, LAIR, MET, PARTS, SWEEP, VERB, TUG, bearing, blowOf, carried, clamp, drag, footing, groundHeight, headAt, hidden, hitsHead, touches, within, wrapAngle,
+  ACT, BODIES, FRAME, GUARD, GUARDS, GUARD_POSTS, HASTE, HP, LAIR, MET, PARTS, STATION, SWEEP, VERB, TUG, bearing, blowOf, carried, clamp, drag, footing, groundHeight, headAt, hidden, hitsHead, touches, within, wrapAngle,
   type Blow as Move, type Head, type Vec3,
 } from '@dreadmates/shared';
 import { land, type Blow } from './blows.ts';
@@ -9,7 +9,7 @@ import { GuardSchema, type PlayerSchema, type VoyageState } from './schema.ts';
 import { KIND, type Hit, type Targets } from './targets.ts';
 
 /** Steps of their movements kept, for `sweep` to look back on. */
-const PAST = 32;
+const PAST = 32, KEPT = 9;
 /** The gap they leave between themselves and somebody's middle, in metres. The skull reaches a hand's breadth past its own width, so less than this and it is all you see. */
 const ROOM = 1.4;
 /** Knocked back by a blow: never more than 10 cm a step, like everything that moves a player. */
@@ -65,7 +65,7 @@ interface Mind {
   /** Seconds before he can be held again, what he takes for one of us, and in which parts he has already been fooled, as bits. */ loose: number; doll: Doll | undefined; duped: number;
   age: number; wary: number; heard: number; idle: number; gap: number; hp: number;
   /** Seconds more it stands open, its blow turned. */ reel: number;
-  /** Crew already hit by this swing, as bits, and which swing it is. */ hit: number; swing: number;
+  /** What this swing has met already, as bits, which swing it is, and how far into its strike it stands, or -1. */ hit: number; swing: number; struck: number;
   prey: number; /** Seconds on the same one. */ fixed: number; grudge: Float32Array;
   poise: number; by: number; when: number; firm: number;
   /** Blows that may still follow from this one, and seconds before each may be tried again. */
@@ -85,7 +85,7 @@ export class Guards implements Targets {
   readonly wall: { x: number; z: number; r: number }[] = [];
   onWall: () => void = () => {};
   private st: VoyageState;
-  private land: (p: PlayerSchema, b: Blow) => void;
+  private land: (p: PlayerSchema, b: Blow, ago: number) => void;
   private send: (type: string, m: unknown) => void;
   private random: () => number;
   private minds: Mind[];
@@ -103,18 +103,18 @@ export class Guards implements Targets {
   private last = Array.from({ length: BODIES }, () => ({ act: 0, kind: 0, t: -9, up: true }));
   private crown: Head = { y: 0, out: 0, r: 0, trunk: 0, neck: 0 };
 
-  /** `strike` takes a blow that has reached somebody. Without one it lands at once. */
-  constructor(st: VoyageState, hurt: (p: PlayerSchema, by: number) => void, send: (type: string, m: unknown) => void = () => {}, random: () => number = Math.random, strike?: (p: PlayerSchema, b: Blow) => void) {
+  /** `strike` takes a blow that has reached somebody, and how many steps ago it was struck, as they saw it. Without one it lands at once. */
+  constructor(st: VoyageState, hurt: (p: PlayerSchema, by: number) => void, send: (type: string, m: unknown) => void = () => {}, random: () => number = Math.random, strike?: (p: PlayerSchema, b: Blow, ago: number) => void) {
     this.st = st; this.send = send; this.random = random;
     this.land = strike ?? ((p, b) => { if (b.still?.() !== false) land(p, b, 0, hurt); });
-    this.minds = GUARD_POSTS.map(() => ({ age: 0, wary: 0, heard: 0, idle: 0, gap: 0, hp: 0, reel: 0, hit: 0, swing: 0, prey: -1, fixed: 0, grudge: new Float32Array(BODIES), poise: 0, by: -1, when: -9, firm: 0, chain: 0, cool: new Float32Array(32), stuck: 0, lost: 0, loose: 0, doll: undefined, duped: 0, shot: -99, caught: -1, tugged: 0 }));
+    this.minds = GUARD_POSTS.map(() => ({ age: 0, wary: 0, heard: 0, idle: 0, gap: 0, hp: 0, reel: 0, hit: 0, swing: 0, struck: -1, prey: -1, fixed: 0, grudge: new Float32Array(BODIES), poise: 0, by: -1, when: -9, firm: 0, chain: 0, cool: new Float32Array(32), stuck: 0, lost: 0, loose: 0, doll: undefined, duped: 0, shot: -99, caught: -1, tugged: 0 }));
     for (const g of GUARD_POSTS) { const s = new GuardSchema(); Object.assign(s, { kind: g.kind, x: g.x, z: g.z, yaw: g.yaw, act: ACT.ASLEEP, hp: 1, nth: 0, part: 0, hold: 0, out: 0, wind: 0, plight: 0 }); st.guards.push(s); }
     this.revive();
   }
 
   /** All of them back at their posts, whole and asleep. */
   revive(): void {
-    this.quiet = false; this.kept = 0; this.came.fill(0); this.crowd = 1; this.plights.clear();
+    this.quiet = false; this.kept = 0; this.met.fill(-1); this.came.fill(0); this.crowd = 1; this.plights.clear();
     GUARD_POSTS.forEach((o, i) => {
       const g = this.st.guards[i];
       g.x = o.x; g.z = o.z; g.yaw = o.yaw;
@@ -131,6 +131,15 @@ export class Guards implements Targets {
   }
   /** Everything wakes: someone has laid hands on the hoard. */
   rouse(): void { this.st.guards.forEach((g, i) => { if (g.act <= ACT.STIRRING || g.act === ACT.HOMING || g.act === ACT.COVER) this.begin(i, ACT.WAKING); }); }
+  /** For tests and pictures: the great one alone, or guardian `who`, `far` metres off and facing this one, begins this blow. */
+  demand(p: PlayerSchema, o: { act?: number; part?: number; far?: number; who?: number }): void {
+    const i = GUARD_POSTS[Number(o.who)] ? Number(o.who) : this.master, g = this.st.guards[i], m = this.minds[i], post = GUARD_POSTS[i], far = Number(o.far) || 3, act = Number(o.act);
+    if (!blowOf(act)) return;
+    this.st.guards.forEach((o, k) => { if (k !== i && o.act !== ACT.DEAD) this.begin(k, ACT.DEAD); });
+    this.whole(i); g.part = clamp(Math.floor(Number(o.part) || 0), 0, 2); g.x = post.x; g.z = post.z; g.yaw = post.yaw;
+    p.x = g.x + Math.sin(g.yaw) * far; p.z = g.z + Math.cos(g.yaw) * far; p.y = groundHeight(p.x, p.z); p.frame = FRAME.LAND; p.vx = p.vy = p.vz = 0; p.grounded = true; this.st.hp[p.slot] = HP.full; if (p.station === STATION.DOWN) p.station = STATION.NONE;
+    m.prey = p.slot; m.cool.fill(30); this.launch(i, act, p, 0); m.chain = 0;
+  }
   get awake(): number { let n = 0; for (const g of this.st.guards) if (g.act !== ACT.ASLEEP && g.act !== ACT.STIRRING && g.act !== ACT.DEAD) n++; return n; }
   get alive(): number { let n = 0; for (const g of this.st.guards) if (g.act !== ACT.DEAD) n++; return n; }
   health(i: number): number { return this.minds[i].hp; }
@@ -162,6 +171,7 @@ export class Guards implements Targets {
     for (let i = 0; i < this.minds.length; i++) { if (!this.suffer(i, dt)) this.think(i, dt); this.slide(i); }
     this.spread();
     this.remember();
+    for (const q of this.crew) if (q) this.judge(q);
   }
   private held = true;
 
@@ -224,7 +234,7 @@ export class Guards implements Targets {
     const g = this.st.guards[i], m = this.minds[i], b = blowOf(act, g.part), was = g.act;
     if (g.act !== act || b) g.nth = (g.nth + 1) & 255;
     g.act = act; g.hold = Math.round(hold * 100); if (g.wind) g.wind = 0;
-    m.age = 0; m.hit = 0; m.swing = 0; m.reel = 0; m.caught = -1; m.lost = 0; m.stuck = 0;
+    m.age = 0; m.hit = 0; m.swing = 0; m.struck = -1; m.reel = 0; m.caught = -1; m.lost = 0; m.stuck = 0;
     if (act === ACT.HUNTING && !blowOf(was, g.part)) m.idle = 0;
     if (b) { m.idle = 0; if (RARE[act]) m.cool[act] = RARE[act].cool; if (g.kind === GUARD.SKULLBACK) this.paired = this.now; }
     if (act === ACT.WAKING) {
@@ -287,7 +297,7 @@ export class Guards implements Targets {
   private think(i: number, dt: number): void {
     const g = this.st.guards[i], m = this.minds[i], k = GUARDS[g.kind], post = GUARD_POSTS[i];
     if (g.act === ACT.DEAD) return;
-    m.age += dt;
+    m.age += dt; m.struck = -1;
     m.gap = Math.max(0, m.gap - dt); m.firm = Math.max(0, m.firm - dt); m.poise = Math.max(0, m.poise - POISE.fade * dt);
     for (let s = 0; s < BODIES; s++) m.grudge[s] *= 1 - dt * 0.12;
     for (let s = 0; s < m.cool.length; s++) if (m.cool[s] > 0) m.cool[s] -= dt / this.busy;
@@ -422,7 +432,9 @@ export class Guards implements Targets {
       if (many) this.chase(i, p, live, dt); else this.carry(i, carried(g.act, t, b.strike, g.out / 10) - carried(g.act, t - dt, b.strike, g.out / 10));
       const swing = many ? Math.floor(t / b.beat!) : 0;
       if (swing !== m.swing) { m.swing = swing; m.hit = 0; }
-      if (b.hurt) for (const q of this.crew) if (q && !(m.hit >> q.slot & 1) && this.st.hp[q.slot] > 0 && this.meets(g.act, b, Math.min(t, b.strike), g.x, g.z, g.yaw, footing(g.kind, g.x, g.z), q)) this.hit(i, b, q, Math.min(t, b.strike));
+      m.struck = Math.min(t, b.strike);
+      // A pounce goes no further than whoever it comes down on.
+      if (act === ACT.POUNCE) for (const q of this.crew) if (q && this.st.hp[q.slot] > 0 && this.meets(act, b, m.struck, g.x, g.z, g.yaw, footing(g.kind, g.x, g.z), q)) m.hit |= 1 << q.slot;
       if (b.hurt && m.doll && !(m.hit >> DOLL & 1) && this.meets(g.act, b, Math.min(t, b.strike), g.x, g.z, g.yaw, footing(g.kind, g.x, g.z), m.doll)) { m.hit |= 1 << DOLL; m.doll.hit(); }
       // Stopped in the middle of it.
       if (g.act !== act) return;
@@ -485,20 +497,45 @@ export class Guards implements Targets {
     const dx = q.x - x, dz = q.z - z, sin = Math.sin(yaw), cos = Math.cos(yaw);
     return touches(act, b, t, dx * sin + dz * cos, dx * cos - dz * sin, q.frame === FRAME.WATER ? 0 : act === ACT.RING || act === ACT.REAP || act === ACT.FLING ? q.y - groundHeight(q.x, q.z) : q.y - foot);
   }
-  private hit(i: number, b: Move, q: PlayerSchema, t: number): void {
-    const g = this.st.guards[i], m = this.minds[i], act = g.act, { x, z, yaw, kind } = g, foot = footing(kind, x, z), dx = q.x - x, dz = q.z - z, far = Math.hypot(dx, dz) || 1, nth = g.nth;
-    m.hit |= 1 << q.slot;
+  /** The moment one of us was looking at, with each of their inputs. */
+  saw(slot: number, seen: number | undefined): void { this.eyes[slot] = seen ?? -1; }
+  private eyes = new Int32Array(BODIES).fill(-1);
+  /** Up to which step each of us has been judged, and the last swing of each guardian to reach each of us. */
+  private judged = new Float64Array(BODIES); private met = new Int32Array(GUARD_POSTS.length * BODIES).fill(-1);
+  /** Steps between what this one was looking at and now: nothing for a mate, and no more than we remember. */
+  private late(slot: number, now: number): number {
+    const seen = this.eyes[slot], ago = seen < 0 ? 0 : (now - seen) & 0xffff;
+    return ago > 0x7fff ? 0 : Math.max(0, Math.min(ago, this.kept - 1));
+  }
+  /**
+   * Every blow is judged for each of us at the moment they see it: the guardian as he stood then, against where they have got to by then.
+   * So what goes through you on your own screen hits you, and what you got out of the way of does not, however far off you play.
+   */
+  private judge(q: PlayerSchema): void {
+    const now = this.steps, last = now - this.late(q.slot, Math.round(this.st.t * 60)), many = GUARD_POSTS.length, T = this.trail;
+    const from = Math.max(now - this.kept + 1, this.judged[q.slot] + 1);
+    for (let n = from; n <= last; n++) for (let i = 0; i < many; i++) {
+      const at = this.place(now - n, i), t = T[at + 8];
+      if (t < 0 || this.st.hp[q.slot] <= 0) continue;
+      const act = T[at + 4], b = blowOf(act, T[at + 5])!, id = T[at + 6] * 64 + T[at + 7], who = i * BODIES + q.slot;
+      if (!b.hurt || this.met[who] === id || !this.meets(act, b, t, T[at], T[at + 1], T[at + 2], footing(this.st.guards[i].kind, T[at], T[at + 1]), q)) continue;
+      this.met[who] = id;
+      this.hit(i, b, q, act, T[at + 6], T[at], T[at + 1], now - n);
+    }
+    this.judged[q.slot] = Math.max(this.judged[q.slot], last);
+  }
+  private hit(i: number, b: Move, q: PlayerSchema, act: number, nth: number, x: number, z: number, ago: number): void {
+    const g = this.st.guards[i], m = this.minds[i], { kind } = g, dx = q.x - x, dz = q.z - z, far = Math.hypot(dx, dz) || 1;
     // The wall takes it, unless it comes from above, along the ground or on all sides. A heavy one is felt in the wood.
     if (!b.crush && this.behind(x, z, q)) { if (b.heavy) this.onWall(); return; }
-    if (act === ACT.PULL && m.caught < 0) { m.caught = q.slot; m.tugged = 0; }
+    if (act === ACT.PULL && g.nth === nth && m.caught < 0) { m.caught = q.slot; m.tugged = 0; }
+    const l = this.last[q.slot]; l.act = act; l.kind = kind; l.t = this.now;
     this.land(q, {
       by: Math.min(WORST, b.hurt * (1 + FURY * Math.max(0, this.crowd - 2))), dx: -dx / far, dz: -dz / far, out: b.out ?? THROWN.out, up: b.up ?? THROWN.up, heavy: b.heavy, crush: b.crush,
       met: (how) => {
         if (how === MET.CLEAN && g.nth === nth) { m.reel = REEL; if (act === ACT.PULL) this.loose(i); if (act === ACT.RAMPAGE) this.shake(i, 70, q.slot); }
       },
-      // They are judged once they have seen it: had they got out of its way by then?
-      still: () => { const in_ = this.meets(act, b, t, x, z, yaw, foot, q); if (in_) { const l = this.last[q.slot]; l.act = act; l.kind = kind; l.t = this.now; } else if (act === ACT.PULL && m.caught === q.slot) this.loose(i); return in_; },
-    });
+    }, ago);
   }
   /** Somebody is on the end of the chain. In they come, and then the anchor goes up. */
   private reel(i: number, t: number): void {
@@ -552,15 +589,17 @@ export class Guards implements Targets {
   private was(i: number, ago: number): readonly [number, number, number] {
     const g = this.st.guards[i], n = Math.min(Math.round(ago), PAST - 1, this.kept - 1);
     if (!(n > 0)) return [g.x, g.z, g.yaw];
-    const at = (((this.head - n + PAST) % PAST) * GUARD_POSTS.length + i) * 3;
+    const at = this.place(n, i);
     return [this.trail[at], this.trail[at + 1], this.trail[at + 2]];
   }
-  private trail = new Float64Array(PAST * GUARD_POSTS.length * 3);
+  /** Of every step kept and every guardian: place, heading, wind, act, part, which act and swing it was, and how far into the strike. */
+  private trail = new Float64Array(PAST * GUARD_POSTS.length * KEPT);
+  private place(ago: number, i: number): number { return (((this.head - ago + PAST) % PAST) * GUARD_POSTS.length + i) * KEPT; }
   private head = 0;
-  private kept = 0;
+  private kept = 0; private steps = 0;
   private remember(): void {
-    this.head = (this.head + 1) % PAST; this.kept = Math.min(PAST, this.kept + 1);
-    this.st.guards.forEach((g, i) => { const at = (this.head * GUARD_POSTS.length + i) * 3; this.trail[at] = g.x; this.trail[at + 1] = g.z; this.trail[at + 2] = g.yaw; });
+    this.steps++; this.head = (this.head + 1) % PAST; this.kept = Math.min(PAST, this.kept + 1);
+    this.st.guards.forEach((g, i) => { const at = this.place(0, i), T = this.trail, m = this.minds[i]; T[at] = g.x; T[at + 1] = g.z; T[at + 2] = g.yaw; T[at + 3] = g.wind; T[at + 4] = g.act; T[at + 5] = g.part; T[at + 6] = g.nth; T[at + 7] = m.swing; T[at + 8] = m.struck; });
   }
   /** They do not stand in one another, nor so close to you that there is nothing to see but skull. It is they who give way. */
   private spread(): void {
@@ -587,8 +626,15 @@ export class Guards implements Targets {
     }
   }
 
-  /** Being dragged, by the wind of him or by his chain. Call before each of a player's own steps, as their own page does. */
-  drag(p: PlayerSchema, dt: number): void { if (this.st.hp[p.slot] > 0) drag(this.st.guards, p, dt); }
+  /** Being dragged, by the wind of him or by his chain, as it was when they saw it. Call before each of a player's own steps, as their own page does with the same moment. */
+  drag(p: PlayerSchema, dt: number): void {
+    if (this.st.hp[p.slot] <= 0 || !this.kept) return;
+    // The clock has moved on, and they have not yet.
+    const ago = this.late(p.slot, Math.round(this.st.t * 60) - 1);
+    this.pulls.forEach((o, i) => { const at = this.place(ago, i), T = this.trail; o.x = T[at]; o.z = T[at + 1]; o.wind = T[at + 3]; });
+    drag(this.pulls, p, dt);
+  }
+  private pulls = GUARD_POSTS.map(() => ({ x: 0, z: 0, wind: 0 }));
 
   // What a blade or a ball can do to them.
 
