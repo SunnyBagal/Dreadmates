@@ -9,6 +9,7 @@ import { RAIDER_SIZE } from './goal.ts';
 import { Audio } from './audio.ts';
 import { Controls } from './controls.ts';
 import { Fight } from './fight.ts';
+import { Underworld } from './scene/deep.ts';
 import { CLIMB_GLIDE, close as closeGap } from './glide.ts';
 import { GuardsView } from './guards.ts';
 import { Hud } from './hud.ts';
@@ -74,6 +75,8 @@ trader.group.rotation.y = TRADER_AT.yaw;
 scene.add(trader.group);
 const guards = new GuardsView(env);
 scene.add(guards.group);
+const depths = new Underworld(env);
+scene.add(depths.group);
 const audio = new Audio(), controls = new Controls();
 const bo = new CrewMesh(6, env), gunView = new GunView();
 /** Built once we know which ship this crew sails. */
@@ -200,18 +203,20 @@ function frame(now: number): void {
   if (nowUnder !== under) { under = nowUnder; $('under').style.opacity = under ? '1' : '0'; }
   env.u.uUnder.value = under ? 1 : 0;
   const mine = memory[net.slot].feet, away = Math.hypot(mine.x - pose.x, mine.z - pose.z);
-  env.u.uSeaY.value = away > 30 ? sea.height(mine.x, mine.z) : sea.height(pose.x, pose.z);
+  env.u.uSeaY.value = under ? level : away > 30 ? sea.height(mine.x, mine.z) : sea.height(pose.x, pose.z);
   ocean.update(sea, camera.position, ship.group.matrix, env, lost);
-  if (under) { env.fog.color.setHex(0x0b4a56).multiply(env.u.uAir.value); env.fog.density = 0.05; }
+  if (under) env.dive(level - camera.position.y);
   // Distant lightning, timed by the shared clock so everyone sees the same flash.
   const beat = t % 11.3;
   env.u.uFlash.value = storm > 0.7 && beat < 0.5 ? Math.exp(-beat * 9) + (beat > 0.18 ? Math.exp(-(beat - 0.18) * 14) * 0.7 : 0) : 0;
   spray.update(dt, storm);
   const ashore = net.self.frame === FRAME.LAND && away > 14;
-  env.follow(ashore ? mine : shipAt, ashore ? undefined : ship.group.matrix, easing ? pace.shadows : 1);
+  env.follow(ashore ? mine : shipAt, ashore ? undefined : ship.group.matrix, under ? 4 : easing ? pace.shadows : 1);
   // What the haze or the dark hides is not drawn. It has faded out by then, so nothing is seen to go.
-  const sight = env.sight;
-  islands.update(camera.position, sight);
+  const sight = under ? env.murkSight : env.sight;
+  sky.visible = !under;
+  depths.update(camera.position, under, level, sight, t, dt);
+  islands.update(camera.position, sight, under);
   rocks.update(camera.position, sight);
   const seaEnds = ocean.look(camera, sight);
   env.u.uDip.value = Math.max(0.004, seaEnds < 1500 ? (camera.position.y + 2) / (seaEnds - 25) : 0);
@@ -691,9 +696,9 @@ async function start(): Promise<void> {
   // Draw every material and effect once before play, so nothing compiles mid-voyage.
   for (const c of crew) { c.group.visible = c.mesh.visible = true; c.soak(c === crew[0]); }
   spray.group.children.forEach((c) => { c.visible = true; });
-  islands.all(); rocks.all(); loot.all(); tools.all(); weapons.view.all(); guards.all();
+  depths.all(); islands.all(); rocks.all(); loot.all(); tools.all(); weapons.view.all(); guards.all();
   // The enemy and the islands too, wherever the camera points, so they never hitch the game when they come into view.
-  const cull = (on: boolean) => [fight.ship.group, islands.group, rocks.group, guards.group, trader.group, ...crew.map((c) => c.group)].forEach((g) => g.traverse((o) => { if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) o.frustumCulled = on; }));
+  const cull = (on: boolean) => [depths.group, fight.ship.group, islands.group, rocks.group, guards.group, trader.group, ...crew.map((c) => c.group)].forEach((g) => g.traverse((o) => { if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) o.frustumCulled = on; }));
   cull(false);
   env.follow(shipAt);
   mark('built');
@@ -722,7 +727,7 @@ if (testing) {
   Object.assign(window, {
     __dm: {
       ready: () => !!net && !board.disabled,
-      net: () => net, draw: () => renderer.render(scene, camera), parts: () => ({ sky, ocean: ocean.mesh, ship: ship.group, enemy: fight.ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group, guards: guards.group }), env, pace: () => ({ sharp: pace.sharp, shadows: pace.shadows }), def: () => def, stats, controls, renderer, fight: () => fight, weapons: () => weapons, hud, sea, pose, memory, handy: () => reachable,
+      net: () => net, draw: () => renderer.render(scene, camera), parts: () => ({ sky, ocean: ocean.mesh, ship: ship.group, enemy: fight.ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group, below: depths.group, guards: guards.group }), env, pace: () => ({ sharp: pace.sharp, shadows: pace.shadows }), def: () => def, stats, controls, renderer, fight: () => fight, weapons: () => weapons, hud, sea, pose, memory, handy: () => reachable,
       invite: inviteLink, crew, guards,
       loadMs: () => loadMs,
       board: () => setMode('playing'), pause: () => setMode('paused'),

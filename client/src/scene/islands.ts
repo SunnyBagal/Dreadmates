@@ -15,7 +15,7 @@ const DRY = 0xf4d79a, DAMP = 0xb98f5c, PALE = 0xffe9b8, GRASS = [0x74a83e, 0x4f8
 /** The same places on a bleak island: black sand, ash and scorched earth. */
 const BLACK = { dry: 0x5a4f55, pale: 0x857a7c, damp: 0x2b252b, grass: [0x4b4440, 0x3a3335, 0x5b5348], earth: 0x2f282e, weed: 0x2c3a3c };
 /** Corners round an island, and rows from its middle to the waterline and on down under the sea. */
-const SEG = 160, LAND = 36, SEA = 14;
+const SEG = 160, LAND = 36, SEA = 18;
 /** Beyond this the ground is drawn with a quarter of the triangles, and the small things not at all. */
 const FAR = 230;
 
@@ -79,7 +79,8 @@ export class Islands {
       const g = (i / SEG) * Math.PI * 2, dx = Math.sin(g), dz = Math.cos(g), edge = inland(isle, isle.x + dx, isle.z + dz) + 1;
       const out = j <= LAND ? edge * Math.pow(j / LAND, 0.85) : edge + 1.4 * (j - LAND) + 0.16 * (j - LAND) ** 2;
       const x = isle.x + dx * out, z = isle.z + dz * out, y = groundHeight(x, z), s = edge - out;
-      pos.push(x, y, z);
+      // It ends just under the floor of the open sea.
+      pos.push(x, j === rows ? y - 1 : y, z);
       const a = n1(x * 0.16 + 40, z * 0.16 + 40), b = n2(x * 0.5 + 90, z * 0.5 + 90), slope = Math.hypot(groundHeight(x + 0.6, z) - groundHeight(x - 0.6, z), groundHeight(x, z + 0.6) - groundHeight(x, z - 0.6)) / 1.2;
       c.setHex(B ? BLACK.dry : DRY).lerp(d.setHex(B ? BLACK.pale : PALE), a * 0.6);
       // Green inland, thinning to sand at the edges and on levelled ground.
@@ -168,8 +169,8 @@ export class Islands {
     h.add({ pos: a('position'), nor: a('normal'), col: a('color') }, new THREE.Matrix4().makeTranslation(x, y, z), (cr, cg, cb, _y, out) => { out[0] = cr; out[1] = cg; out[2] = cb; });
   }
 
-  /** Far islands lose their small things and most of their triangles; only a near one casts shadows. */
-  update(eye: THREE.Vector3, sight: number): void {
+  /** `under`: from below the surface nothing that stands on land can be seen. Far islands lose their small things and most of their triangles; only a near one casts shadows. */
+  update(eye: THREE.Vector3, sight: number, under = false): void {
     this.smoke.update(eye, sight);
     this.shop.update(eye, sight);
     for (const p of this.parts) {
@@ -178,7 +179,8 @@ export class Islands {
       p.ground.visible = p.props.visible = seen;
       if (!seen) { p.small.visible = false; if (p.pier) p.pier.visible = false; continue; }
       p.ground.geometry = far > FAR ? p.far : p.near;
-      p.small.visible = far < FAR;
+      p.small.visible = far < FAR && !under;
+      p.props.visible = !under;
       p.props.castShadow = far < 95;
       if (p.pier) { p.pier.castShadow = far < 95; p.pier.visible = far < 600; }
     }
