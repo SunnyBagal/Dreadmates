@@ -69,6 +69,21 @@ const S = {
     const p = await sea(1, 30), q = await open(`room=${new URL(p.url()).searchParams.get('room')}&hero=4`); await send(p, { place: [1, 1.5, 0.6], ult: 100 }); await send(q, { place: [0.5, 1.5, 2] }); await aim(p); await look(q, 1.57, 0); await cam(q, [-4, 8, -12], [3, 1.5, 2]); await wait(p, 500);
     await p.keyboard.press('x'); await wait(p, 3200); await q.keyboard.press('q'); for (let i = 0; i < 5; i++) { await wait(q, 260); await shot(q, `gangway-${i}`); }
   },
+  /** Gale's wall by day and by night, and a fair wind in the sail. */
+  async wind() {
+    for (const hour of [11, 23]) {
+      const p = await open(`seed=7&storm=0&hour=${hour}&hero=5`); await send(p, { at: [0, 0, 0], anchor: 1, hour, place: [1, 1.5, 0.6] }); await look(p, 1.57, 0); await wait(p, 700); await p.keyboard.press('q'); await wait(p, 900); await shot(p, `wind-eyes-${hour}`);
+      await cam(p, [-4, 9, -14], [2, 2, 3]); await wait(p, 300); await shot(p, `wind-wall-${hour}`); await p.context().close();
+    }
+    const p = await sea(5, 0); await send(p, { place: [0, 1.5, -1] }); await look(p, 0, 0.2); await wait(p, 500); await p.keyboard.press('q'); await cam(p, [-12, 7, -10], [0, 4, 1]); await wait(p, 900); await shot(p, 'wind-sail');
+  },
+  async stew() {
+    const p = await sea(7, 0); await send(p, { place: [0, 1.5, -1.5] }); await look(p, 0, -0.4); await wait(p, 500); await p.keyboard.press('q'); await wait(p, 900); await shot(p, 'stew-pot'); await p.keyboard.press('q'); await wait(p, 1200); await shot(p, 'stew-spilt');
+    await cam(p, [-5, 6, -4], [0, 1.5, 1]); await wait(p, 200); await shot(p, 'stew-above'); log('stew', await works(p));
+  },
+  async cousins() {
+    const p = await sea(8, 22); await send(p, { place: [1, 1.5, 0.6], ult: 100 }); await aim(p); await wait(p, 500); await p.keyboard.press('x'); await wait(p, 3200); await her(p, -8, 6, -4); await wait(p, 400); await shot(p, 'cousins'); log('cousins', await works(p));
+  },
 };
 await Promise.all((process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(S)).map((n) => S[n]().catch((e) => log(n, 'FAILED', e.message.slice(0, 300)))));
 await browser.close(); if (bad.size) console.log([...bad].slice(0, 8).join('\n'));

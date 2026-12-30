@@ -28,7 +28,7 @@ export class JunoView implements HeroView {
     this.musket = new THREE.Mesh(b.build(), surface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), env)); this.figs.hold.add(this.musket);
     this.kin = new THREE.InstancedMesh(cousin(), surface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }), env), FAMILY.many);
     this.kin.castShadow = true; this.kin.frustumCulled = false;
-    const tint = new THREE.Color(); for (let i = 0; i < FAMILY.many; i++) { this.kin.setMatrixAt(i, GONE); this.kin.setColorAt(i, tint.setHSL(0.07 + (i % 3) * 0.015, 0.3, 0.75 + (i % 5) * 0.11)); }
+    for (let i = 0; i < FAMILY.many; i++) this.kin.setMatrixAt(i, GONE);
     const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), x = c.getContext('2d')!;
     // A small paw.
     for (const [ink, more] of [['#1c0f08cc', 3], ['#ffd27a', 0]] as const) { x.fillStyle = ink; for (const [px, py, pr] of [[32, 40, 11], [17, 27, 5.5], [27, 18, 5.5], [38, 18, 5.5], [48, 27, 5.5]]) { x.beginPath(); x.arc(px, py, pr + more, 0, 7); x.fill(); } }

@@ -33,7 +33,8 @@ export class RookView implements HeroView {
     g.setAttribute('position', new THREE.BufferAttribute(this.spots, 3).setUsage(THREE.DynamicDrawUsage));
     for (let r = 0; r < BODIES; r++) for (let i = 0; i < BEADS - 1; i++) { const o = (r * BEADS + i) * 2; index.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); }
     g.setIndex(index);
-    this.line = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x9a7a4e, side: THREE.DoubleSide }));
+    // The same shader as the marks for bailing.
+    this.line = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x9a7a4e, transparent: true, fog: false, toneMapped: false, side: THREE.DoubleSide }));
     const b = new Builder();
     b.color(0x3c3d42); b.bar([0, 0, -0.1], [0, 0, 0.16], 0.022, 0.022, 6);
     for (let i = 0; i < 3; i++) { const t = i * 2.094, x = Math.sin(t), y = Math.cos(t); b.bar([0, 0, 0.16], [x * 0.13, y * 0.13, 0.12], 0.022, 0.018, 5); b.bar([x * 0.13, y * 0.13, 0.12], [x * 0.17, y * 0.17, 0], 0.018, 0.004, 5); }
