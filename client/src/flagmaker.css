@@ -1,12 +1,12 @@
 /* The flag maker. Its frame, buttons and letters are the display's own (look.css); this only lays the page out. */
-#flagmaker { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; outline: 0; background: #07141a8c; }
+#flagmaker { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; outline: 0; background: #090402bc; }
 #flagmaker[hidden] { display: none; }
-.loft { width: min(1160px, 96vw); max-height: 95vh; display: grid; grid-template-columns: minmax(270px, 42%) 1fr; font-size: 18px; }
+.loft { width: min(1160px, 96vw); max-height: 95vh; display: grid; grid-template-columns: minmax(270px, 42%) 1fr; padding: 5px; font-size: 18px; }
 /* Each side scrolls by itself when the window is too short for it. */
-.loft > * { max-height: calc(95vh - 28px); }
+.loft > * { max-height: calc(95vh - 12px); }
 .loft h2 { margin: 0; font: 700 38px/1 var(--carved); color: var(--sun); }
 .loft .show { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px 12px; background: #0705033d; min-width: 0; overflow: auto; }
-.loft .show > canvas { width: 100%; height: auto; max-height: 46vh; object-fit: contain; background: linear-gradient(#5d8ea3, #a9c0b9 62%, #d8c9a2); box-shadow: inset 0 0 0 2px #1d0f09, 0 2px 8px #000a; }
+.loft .show > canvas { width: 100%; height: auto; max-height: 46vh; object-fit: contain; background: radial-gradient(ellipse at 45% 75%, #ffd690, #bc7143 50%, #36232a); box-shadow: inset 0 0 0 2px #1d0f09, 0 2px 8px #000a; }
 .loft .called { display: grid; gap: 4px; margin-bottom: 6px; }
 .loft .called input { width: 100%; font: 700 23px/1.2 var(--carved); color: var(--cream); background: #0b0806; border: 0; border-radius: 0; box-shadow: inset 0 2px 5px #000, 0 0 0 1px #6b4a2a; padding: 8px 12px; } .loft .called input::placeholder { color: #fff3dc88; }
 .loft .acts { display: flex; gap: 6px; } .loft .acts button { flex: 1; } .loft .acts .plate { flex: 1.7; font-size: 1.4em; }
@@ -23,12 +23,12 @@
 .loft .dye span { width: 28px; height: 28px; }
 .loft .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
 .loft .seg input { position: absolute; opacity: 0; pointer-events: none; }
-.loft .seg span { display: block; border: 12px solid transparent; border-image: url("/ui/slab.webp") 48 fill / 14px; font: 700 1.1em/1 var(--carved); text-align: center; cursor: pointer; } .loft .seg span:hover { filter: brightness(1.28); }
-.loft .seg input:checked + span { border-image-source: url("/ui/plate.webp"); color: #2a1408; text-shadow: 0 1px 0 #ffdca866; } .loft .seg input:focus-visible + span { outline: 3px solid var(--cream); }
-.loft .seg { gap: 0; } .loft .words .seg span { padding: 0 3px; white-space: nowrap; }
+.loft .seg span { display: block; border: 1px solid var(--thread); padding: 10px 4px; font: 700 1.1em/1 var(--carved); text-align: center; cursor: pointer; } .loft .seg span:hover { filter: brightness(1.28); }
+.loft .seg input:checked + span { background: var(--gilt); color: #2a1408; text-shadow: 0 1px 0 #ffdca866; } .loft .seg input:focus-visible + span { outline: 3px solid var(--cream); }
+.loft .seg { gap: 0; } .loft .words .seg span { padding: 10px 3px; white-space: nowrap; }
 #flagmaker input:focus-visible + span, #flagmaker :focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; } #flagmaker:focus-visible { outline: 0; }
 /* A short window: the flag gives way first. */
 @media (max-height: 640px) { .loft .show { padding: 8px 12px; gap: 6px; } .loft .show > canvas { max-height: 34vh; } .loft { font-size: 16px; } .loft h2 { font-size: 26px; } .loft form { padding: 10px 14px; gap: 9px; } .loft .called input { font-size: 19px; padding: 4px 10px; } }
 @media (max-width: 1100px) { .loft .dye span { width: 23px; height: 23px; } .loft .dye > div { gap: 5px !important; } .loft .dye, .loft .words { grid-template-columns: 6.6em 1fr !important; } .loft .words .seg { display: flex; } }
 /* A big screen: as much larger as the rest of the display (style.css). */
-@media (min-height: 1150px) and (min-width: 1900px) { .loft { zoom: 1.35; max-height: calc(95vh / 1.35); } .loft > * { max-height: calc(95vh / 1.35 - 28px); } }
+@media (min-height: 1150px) and (min-width: 1900px) { .loft { zoom: 1.35; max-height: calc(95vh / 1.35); } .loft > * { max-height: calc(95vh / 1.35 - 12px); } }

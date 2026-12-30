@@ -1,10 +1,15 @@
-/* The look every screen shares: frames, bars, papers, plates, keys and small pictures, all baked by tools/ui/bake.mjs.
+/* The look every screen shares: flag cloth and gilt, with bars, keys and small pictures baked by tools/ui/bake.mjs.
    See them all together at /look.html. look.ts makes the ones with moving parts.
    .bar ship|me|mate-hp|tube  a reading in a forged frame      .ico ico-fruit ...  a small picture, sized by --s
-   .board   black sacking with a gold hem, for a whole screen         .paper  a scrap of map     .signal  a red flag, for danger
+   .board   a panel of flag cloth, for a whole screen         .paper  a scrap of cloth     .signal  a red flag, for danger
    .plate   the button that matters    .slab  any other        kbd     a key              .port    a round of brass that fills up again */
 @import "./sheet.css";
-:root { --edged: 0 0 2px #000, 0 0 3px #000c, 0 1px 2px #000d, 0 0 5px #000a, 0 0 12px #0008; }
+/* A swatch cut from the shadowed end of our flag. */
+:root {
+  --sailcloth: #0c0806 url("/ui/black-flag.webp") right center / 250% auto;
+  --gilt: linear-gradient(#ffefa9, #d99136 84%, #b26922);
+  --thread: #d8a65a77;
+  --edged: 0 0 2px #000, 0 0 3px #000c, 0 1px 2px #000d, 0 0 5px #000a, 0 0 12px #0008; }
 
 /* Bars. --long and --tall are the window; the frame hangs 21 dots out to the left, 17 right, 11 above and 12 below it. */
 .bar { --long: 250px; --tall: 19px; --deep: var(--tall); position: relative; display: flex; align-items: center; height: var(--deep); margin-left: 18px; white-space: nowrap; }
@@ -28,14 +33,15 @@
 /* A small picture. Set --s for its size. */
 .ico { --s: 34px; display: inline-block; flex: none; width: var(--s); height: var(--s); }
 
-.paper { padding: 17px 26px 21px 24px; color: #37200f; text-shadow: none; background: url("/ui/paper.webp") center / 100% 100% no-repeat; }
+.paper { padding: 17px 26px 21px 24px; color: var(--cream); text-shadow: none; background: var(--sailcloth); border-left: 3px solid var(--brass); box-shadow: 0 2px 9px #0007; }
 .signal { padding: 17px 26px 22px 24px; color: #ffe9d2; text-shadow: 0 1px 2px #2a0503; background: url("/ui/signal.webp") center / 100% 100% no-repeat; }
-.board { border: 14px solid transparent; border-image: url("/ui/edge.webp") 90 / 30px round; background: url("/ui/sacking.webp") padding-box 0 0 / 128px; color: var(--cream); text-shadow: 0 1px 2px #000c; }
-
-.plate, .slab { border: 16px solid transparent; border-width: 12px 16px 14px; background: none; font: 700 1.1em/1.1 var(--carved); cursor: pointer; }
-.plate { border-image: url("/ui/plate.webp") 48 fill / 16px; color: #2a1408; text-shadow: 0 1px 0 #ffdca866; }
-.slab { border-image: url("/ui/slab.webp") 48 fill / 16px; color: var(--cream); text-shadow: 0 1px 2px #000; }
-.plate:hover, .slab:hover, .slab[aria-current="true"] { filter: brightness(1.28); } .plate:active, .slab:active { transform: translateY(1px); }
+.board { border: 1px solid var(--thread); background: var(--sailcloth); color: var(--cream);
+  box-shadow: inset 0 0 0 4px #120a06, inset 0 0 0 5px #ae773748, 0 12px 50px #000a; text-shadow: 0 1px 2px #000; }
+.plate, .slab { padding: .48em .85em; font: 700 1.1em/1.1 var(--plain); cursor: pointer; }
+.plate { border: 1px solid #ffe098; background: var(--gilt); color: var(--ink); text-shadow: 0 1px #fff6; }
+.slab { border: 1px solid var(--thread); background: #bf793311; color: var(--cream); text-shadow: 0 1px 2px #000; }
+.plate:hover, .slab:hover, .slab[aria-current="true"] { filter: brightness(1.15); border-color: #ffe098; }
+.plate:active, .slab:active { transform: translateY(1px); }
 .plate:disabled, .slab:disabled { opacity: .5; cursor: default; }
 
 /* Sliders and switches: a bronze knob in an iron groove. */

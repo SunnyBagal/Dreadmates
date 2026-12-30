@@ -1,5 +1,5 @@
 /* The trader's price list: a board of the shared kind, hung to the left of the view. */
-#stall { position: absolute; left: 24px; top: 46%; transform: translateY(-50%); width: 372px; box-sizing: border-box; padding: 4px 10px 6px; font-size: 18px; line-height: 1.15; }
+#stall { position: absolute; left: 24px; top: 46%; transform: translateY(-50%); width: 372px; box-sizing: border-box; padding: 14px 20px 16px; font-size: 18px; line-height: 1.15; }
 #stall[hidden] { display: none; }
 #stall header { display: flex; justify-content: space-between; align-items: center; }
 #stall h2 { margin: 0; font: 700 26px/1.1 var(--carved); color: var(--sun); }

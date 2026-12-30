@@ -321,6 +321,7 @@ function frame(now: number): void {
   drawNames(dt);
 
   renderer.info.reset();
+  if (mode === 'title' && warm.done) return;
   if (warm.shown) wake.render(renderer, camera.position.x, camera.position.z, dt);
   if (mode === 'choosing') chooser.frame(renderer, dt); else warm.render();
   if (!warm.done) return;
@@ -850,7 +851,7 @@ async function start(): Promise<void> {
   chooser.prepare(renderer);
   mark('drawn');
   joined.timeline.resync();
-  status.textContent = `${note}Send the invite link to a mate, then meet them on deck.`;
+  status.textContent = `${note}Sail solo or invite up to three friends.`;
   board.disabled = false;
   $('extras').hidden = false;
   loadMs = performance.now() - began;

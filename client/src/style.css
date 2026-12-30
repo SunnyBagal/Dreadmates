@@ -26,9 +26,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #vitals { display: grid; gap: 21px; margin: 12px 0 6px; } .mate-hp + .mate-hp { margin-top: -3px; }
 #water { position: absolute; left: calc(var(--long) + 21px); top: 21px; line-height: 1; color: #d6f4ff; } .bar.ship .pct { align-self: flex-start; margin-top: -4px; }
 #eat { margin-left: 6px; } #notes { position: absolute; left: 18px; top: 14px; width: 350px; display: grid; gap: 4px; }
-/* The next thing to do is a scrap of the same map as the logo. */
+/* The next task is on a scrap of the black flag. */
 #task, #alarm { text-wrap: pretty; } #task { font-size: 18px; line-height: 1.2; }
-#task { transition: opacity .4s; } #task.off { opacity: 0; } #task[hidden] { display: none; } #task b { display: block; font: 700 26px/1.1 var(--carved); color: #7d2112; }
+#task { transition: opacity .4s; } #task.off { opacity: 0; } #task[hidden] { display: none; } #task b { display: block; font: 700 26px/1.1 var(--carved); color: var(--sun); }
 /* The hero's ability, and how soon it is ready. */
 #able { position: absolute; right: 34px; bottom: 58px; display: flex; align-items: flex-end; gap: 26px; } #able[hidden] { display: none; }
 /* Throws left, as beads under the dial. */
@@ -88,14 +88,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 @media (max-width: 1400px) { #able { bottom: 172px; } }
 @media (max-width: 1180px) { #gauges { left: auto; right: 0; bottom: 24px; transform: none; } .gauge { grid-template-columns: 3.6em 258px 8em; font-size: 17px; } #water { font-size: 16px; } #keys { left: 340px; } #able { bottom: 118px; } #gauges:has(.gauge:not([hidden])) ~ #keys { display: none; } #prompt.low { bottom: 37vh; } }
 #stats { position: fixed; left: 12px; top: 12px; margin: 0; padding: 8px 12px; border-radius: 6px; background: #0b1a20c8; color: #d9efe8; font: 12px/1.5 ui-monospace, Menlo, monospace; pointer-events: none; }
-#menu { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 14px; padding: 7vh 7vw; background: linear-gradient(75deg, #0c2731d9 0, #0c273166 38%, #0c273100 62%); }
-#menu[hidden] { display: none; }
-#menu h1 { margin: 0 0 1vh -1.5vw; line-height: 0; } #menu h1 img { width: min(50vw, 100vh, 1120px); height: auto; }
-#menu p { margin: 0; max-width: 34em; font-size: 22px; text-shadow: var(--edged); }
-#menu #board { padding: 5px 22px 7px; font-size: 34px; }
-#menu :focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }
-#extras { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; font-size: 15px; } #extras[hidden] { display: none; }
-
 #dot.hit { width: 17px; height: 17px; margin: -8.5px; border-radius: 0; box-shadow: none; background: linear-gradient(45deg, transparent 45%, #fff 45% 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, #fff 45% 55%, transparent 55%); }
 /* The spyglass: a round view with a soft edge and a line of brass, what it is on, and the marks the crew leave. */
 #glass { position: absolute; inset: 0; --r: 45vmin; background: radial-gradient(circle at center, #0000 calc(var(--r) * .82), #06040366 calc(var(--r) * .92), #060403 var(--r), #060403 calc(var(--r) + 1px), #7d5524 calc(var(--r) + 2px), #d2a04e calc(var(--r) + 5px), #5a3a17 calc(var(--r) + 10px), #0a0705 calc(var(--r) + 14px)); }

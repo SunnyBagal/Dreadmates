@@ -10,7 +10,7 @@
 #orders > p b { display: block; font: 700 25px/1.1 var(--carved); color: var(--sun); }
 #orders .ready { display: block; margin: 2px 0 5px; font-style: normal; font-size: 15px; white-space: pre-line; color: #f3e3c0; }
 /* Held a little above the head, so the name there can still be read. */
-.speech { position: absolute; left: 0; top: 0; margin-top: -26px; text-shadow: none; padding: 0 5px 2px; border: 9px solid transparent; border-image: url("/ui/paper.webp") 27 fill / 9px; color: #37200f; font-size: 18px; line-height: 1.15; white-space: nowrap; filter: drop-shadow(0 2px 3px #0008); will-change: transform; }
+.speech { position: absolute; left: 0; top: 0; margin-top: -26px; text-shadow: none; padding: 8px 13px; background: var(--sailcloth); border: 1px solid var(--thread); color: var(--cream); font-size: 18px; line-height: 1.15; white-space: nowrap; filter: drop-shadow(0 2px 3px #0008); will-change: transform; }
 .speech[hidden] { display: none; } .speech.aside { margin-top: 30px; }
 @media (min-height: 1150px) and (min-width: 1900px) { #orders { zoom: 1.4; } .speech { font-size: 25px; } }
 @media (max-height: 620px) { #orders { zoom: .75; } }
