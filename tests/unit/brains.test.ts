@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACT, BTN, FRAME, HOARD_AT, HP, HELM, LAIR, ORDER, SHARK, STATION, TRADER, berthOf, rng } from '@dreadmates/shared';
+import { ACT, BTN, COUNTER_AT, FRAME, HOARD_AT, HP, HELM, LAIR, LOOT, ORDER, SHARK, STATION, TRADER, berthOf, landFloor, rng } from '@dreadmates/shared';
 import { TestRoom, idle } from './room.ts';
 
 const seeded = (seed: number, work: () => void): void => { const real = Math.random; Math.random = rng(seed); try { work(); } finally { Math.random = real; } };
@@ -85,4 +85,14 @@ it('a mate does not boast of guardians he has only run away from, nor say he wai
   for (let i = 0; i < 60 * 60; i++) { r.step(); const boast = r.sent.some((o) => o.type === 'say' && /them done/.test(o.m.text)); if (boast) { expect(state.guards.every((g: any) => g.act === ACT.DEAD)).toBe(true); break; } }
   const q = new TestRoom({ seed: 3, mates: 1 }); q.join('a'); q.cheat('a', { at: [0, 0, 0], anchor: 0, sail: 1, speed: 6, foe: { far: 60, bearing: 1.4, heading: 0 } }); q.run(1);
   for (let i = 0; i < 60 * 30 && q.room.state.foe === 1; i++) { q.step(); expect(q.room.state.mate).not.toBe(HELM.WAITING); }
+}));
+
+it('what the trader sold them a mate carries aboard, and does not stand at the counter trying to sell it back', () => seeded(3, () => {
+  const r = new TestRoom({ seed: 3, mates: 1 }), { state, haul, brains } = r.room, a = r.join('a'), bo = state.players.get('bo');
+  at(r, TRADER); r.step(); brains.order(a, ORDER.LOOT, -1);
+  Object.assign(bo, { frame: FRAME.LAND, x: COUNTER_AT.x + 0.5, z: COUNTER_AT.z, y: landFloor(COUNTER_AT.x + 0.5, COUNTER_AT.z, 9, 9), station: STATION.NONE });
+  expect(haul.hand(bo, LOOT.POWDER)).toBe(true);
+  for (let i = 0; i < 60 * 40 && !(bo.load === 0); i++) r.step();
+  const keg = state.loot.find((l: any) => l.kept);
+  expect(keg.frame).toBe(FRAME.SHIP); expect(keg.by).toBe(0); expect(state.gold).toBe(0);
 }));
