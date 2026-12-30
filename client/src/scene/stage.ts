@@ -74,7 +74,7 @@ export class Stage {
     if (this.still.matches) dt = 0;
     this.time += dt;
     this.studio.visible = heroes; this.fleet.visible = !heroes;
-    const units = heroes ? Math.max(2.44 / box.height, 1.6 / box.width) : Math.max(32 / box.height, 126 / box.width);
+    const units = heroes ? Math.max(2.44 / box.height, 1.6 / box.width) : Math.max(36 / box.height, 132 / box.width);
     const far = units * h / (2 * Math.tan(cam.fov * Math.PI / 360));
     if (this.lastBox !== box) {
       this.lastBox = box;
@@ -82,7 +82,7 @@ export class Stage {
       cam.setViewOffset(w, h, w / 2 - x, h / 2 - y, w, h);
       this.lightBackdrop(x, y, units);
     }
-    cam.position.set(0, HIGH + (heroes ? 1.08 : 12), far);
+    cam.position.set(0, HIGH + (heroes ? 1.08 : 13.5), far);
     if (heroes) {
       const c = this.crew[this.hero];
       for (const model of this.crew) model.group.visible = model === c;
@@ -99,7 +99,7 @@ export class Stage {
       this.rig.wind = Math.sin(this.time * 0.4) * 0.3 + 0.6;
       this.ships.forEach((s, i) => {
         s.turn.position.set((i - (LINEUP.length - 1) / 2) * gap, 1.6 + Math.sin(this.time * 0.8 + i * 2) * 0.12, 0);
-        s.turn.rotation.set(0, 0.95 + this.time * 0.16 + i * 0.3, Math.sin(this.time * 0.7 + i) * 0.02);
+        s.turn.rotation.set(0, 1.04 + Math.sin(this.time * 0.35 + i * .15) * .24, Math.sin(this.time * 0.7 + i) * 0.02);
         s.mesh.fly(this.flag); s.mesh.update(this.rig, 0);
       });
       this.sun.position.set(-20, HIGH + 30, 34); this.sun.target.position.set(0, HIGH + 6, 0);

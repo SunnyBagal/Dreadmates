@@ -50,7 +50,7 @@
   }
 }
 @media (min-aspect-ratio: 2/1) {
-  #menu::before { background-size: 200vh 100%; mask-image: linear-gradient(90deg, transparent, black calc(26% - 44vh), black 66%, transparent); }
+  #menu::before { background-size: 200vh 100%; mask-image: linear-gradient(90deg, transparent calc(26% - 52vh), black calc(26% - 44vh), black calc(26% + 75vh), transparent calc(26% + 148vh)); }
   .title { padding-right: 8vw; }
 }
 @media (max-aspect-ratio: 6/5) {

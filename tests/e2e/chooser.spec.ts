@@ -9,6 +9,8 @@ test('previewing a pirate keeps every target still and leaving keeps the preview
   await p.evaluate(() => window.__dm.choose());
   await p.setViewportSize({ width: 1280, height: 720 });
   await expect(p.locator('.row .mine')).toBeVisible();
+  await expect(p.locator('.mine .along')).toBeHidden();
+  await expect(p.locator('.crown:visible')).toHaveCount(0);
   const cards = p.locator('.card:visible');
   const positions = () => cards.evaluateAll((els) => els.map((el) => {
     const { x, y, width, height } = el.getBoundingClientRect();
