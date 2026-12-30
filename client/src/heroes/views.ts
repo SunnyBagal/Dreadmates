@@ -11,4 +11,4 @@ import { SilkView } from './silk.ts';
 import { TullyView } from './tully.ts';
 
 /** Every hero as they are seen, made once. */
-export const HERO_VIEWS = (env: Env): Partial<Record<number, HeroView>> => ({ [HERO.ROOK]: new RookView(), [HERO.EMBER]: new EmberView(), [HERO.NIX]: new NixView(), [HERO.TULLY]: new TullyView(), [HERO.GALE]: new GaleView(), [HERO.SILK]: new SilkView(env), [HERO.SAFFRON]: new SaffronView(env), [HERO.JUNO]: new JunoView(env) });
+export const HERO_VIEWS = (env: Env): Partial<Record<number, HeroView>> => ({ [HERO.ROOK]: new RookView(), [HERO.EMBER]: new EmberView(), [HERO.NIX]: new NixView(), [HERO.TULLY]: new TullyView(), [HERO.GALE]: new GaleView(env), [HERO.SILK]: new SilkView(env), [HERO.SAFFRON]: new SaffronView(env), [HERO.JUNO]: new JunoView(env) });

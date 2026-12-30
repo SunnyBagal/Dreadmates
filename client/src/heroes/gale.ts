@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BLOWS_ON, FRAME, HERO, MEETS, SWELL, WIND, WORK, aheadOf, crestAt, meetsWave, noCrest, onDeck, onFoe, onShip, windOn, windSide, type Crest } from '@dreadmates/shared';
+import type { Env } from '../scene/env.ts';
 import type { HeroView, View } from './part.ts';
 import { inWorld, workOf } from './place.ts';
 
@@ -10,32 +11,32 @@ const DOES = ['', 'Fill the sail', 'Wall of wind', 'Blow them back'];
 
 /** One streak of wind: a thin ribbon with a curl to it, a metre long, tapering to nothing at both ends. */
 function ribbon(): THREE.BufferGeometry {
-  const pos: number[] = [], idx: number[] = [], rows = 12;
+  const pos: number[] = [], col: number[] = [], idx: number[] = [], rows = 12;
   for (let i = 0; i <= rows; i++) {
     const k = i / rows, wide = Math.sin(k * Math.PI) ** 0.8 * 0.5, x = Math.sin(k * 5.2) * 0.9;
-    for (const s of [-1, 1]) { pos.push(x + s * wide, Math.sin(k * 4 + 1) * 0.8, k - 0.5); }
+    for (const s of [-1, 1]) { pos.push(x + s * wide, Math.sin(k * 4 + 1) * 0.8, k - 0.5); col.push(1, 1, 1); }
     if (i < rows) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
   return g;
 }
 
 /** Gale: her wind, whichever of the three it is, and the great wave coming. The wave itself is the sea's. */
 export class GaleView implements HeroView {
   readonly group = new THREE.Group();
-  private streaks: THREE.InstancedMesh; private air: THREE.MeshBasicMaterial;
+  private streaks: THREE.InstancedMesh; private air = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, fog: false, toneMapped: false }); private dark: THREE.IUniform;
   /** What we sent off ourselves a moment ago, by the page's own clock. */
   private sent = { at: -9, n: 0, yaw: 0, x: 0, y: 0, z: 0, frame: 0 };
   private blew = 0; private sighs = 0; private roars = 0; private crest: Crest = noCrest();
   private at = new THREE.Vector3(); private to = new THREE.Vector3(); private s = new THREE.Vector3(); private q = new THREE.Quaternion(); private roll = new THREE.Quaternion(); private m = new THREE.Matrix4();
   private ahead = new THREE.Vector3(0, 0, 1);
 
-  constructor() {
-    // The same kind of paint as the ring round Ember's keg, so it costs no shader of its own.
-    const air = this.air = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
-    this.streaks = new THREE.InstancedMesh(ribbon(), air, MANY);
-    this.streaks.frustumCulled = false; this.streaks.visible = false; this.streaks.renderOrder = 7; // After the sea, which would else be painted over them.
+  constructor(env: Env) {
+    // The same shader as the glow round a leak. It knows nothing of the light, so it is told when it is dark.
+    this.dark = env.u.uDark;
+    this.streaks = new THREE.InstancedMesh(ribbon(), this.air, MANY);
+    this.streaks.frustumCulled = false; this.streaks.visible = false; this.streaks.renderOrder = 6;
     for (let i = 0; i < MANY; i++) this.streaks.setMatrixAt(i, GONE);
     this.group.add(this.streaks);
   }
@@ -74,7 +75,7 @@ export class GaleView implements HeroView {
     this.streaks.visible = !!on;
     if (!on) return;
     // As pale as cloud by day, and hardly lit by night.
-    this.air.color.setHex(0xe6f0f8).multiplyScalar(1 - 0.72 * v.env.u.uDark.value);
+    this.air.color.setHex(0xe6f0f8).multiplyScalar(1 - 0.72 * this.dark.value);
     const age = w && !(trust && w.slot === v.net.slot) ? v.t - w.from : v.clock - sent.at, left = w ? w.until - v.t : 9;
     if (on.n !== BLOWS_ON.GUST && (this.sighs -= v.dt) < 0) { this.sighs = 0.9; v.audio.play(on.n === BLOWS_ON.WALL ? 8 : 4, 14, (g, a) => a.hiss(0.22 * g, 350 + r() * 250, 900 + r() * 500, 1.5, 0, 'bandpass')); }
     const full = Math.min(1, age * 3, Math.max(0, left * 2)), { def } = v, n = on.n;
