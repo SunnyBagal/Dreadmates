@@ -1,5 +1,5 @@
 import {
-  GUN, HAVEN, HOTSHOT, MEN, ISLANDS, RAIDER, ROCKS, SKIP, VERB, WORLD_RADIUS, ballAt, clamp, heelOver, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip, worldToShip,
+  GUN, HAVEN, HOTSHOT, MEN, ISLANDS, PLAY, RAIDER, ROCKS, SKIP, TRICK, VERB, WORLD_RADIUS, ballAt, clamp, heelOver, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip, worldToShip,
   FOES, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import { FOE, Foe, berthFoes, freshShip, type Sim } from './foe.ts';
@@ -258,8 +258,8 @@ export class Battle {
     const hands = f.crew ? RAID.hands[f.crew.hands] : 1, { cannons } = RAIDER;
     f.salvo = Math.max(0, f.salvo - dt); f.gap = Math.max(0, f.gap - dt);
     for (let g = 0; g < f.guns.length; g++) f.guns[g] -= dt * hands;
-    // A ship she means to board she wants afloat: her guns are quiet till that is settled.
-    if (far >= RAID.reach || ours.flood >= 1 || this.holdFire || this.spared || f.gag || f.tricks.heating || f.gap > 0 || f.captain.mood === MOOD.BOARD) return;
+    // A ship she means to board she wants afloat: her guns are quiet till that is settled. He with the hook fires until his line holds us.
+    if (far >= RAID.reach || ours.flood >= 1 || this.holdFire || this.spared || f.gag || f.tricks.heating || f.gap > 0 || f.captain.mood === MOOD.BOARD && (f.tricks.kind !== TRICK.HOOK || f.tricks.play !== PLAY.READY)) return;
     for (let g = 0; g < f.guns.length; g++) {
       if (f.guns[g] > 0 || !this.bears(f, g, ours, pose)) continue;
       // They wait for one another and go off together, one just behind the next. Nobody waits for ever.
