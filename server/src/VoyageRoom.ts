@@ -113,7 +113,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     for (let i = 0; i < BODIES; i++) this.state.hp.push(HP.full);
     const colours = new Colours(this.state, this.crew, options.flag);
     this.onMessage('flag', (c, v: unknown) => colours.hoist(c.sessionId, v));
-    this.state.tune = this.state.tuneAt = this.state.danger = 0;
+    this.state.tune = this.state.tuneAt = this.state.take = this.state.danger = 0;
     this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at));
     this.haul = new Haul(this.state, this.ship, (type, m) => this.tell(type, m));
     this.ours = { frame: FRAME.SHIP, def: this.ship, pose: this.pose, sim: this.sim }; this.hers = { frame: FRAME.FOE, def: RAIDER, pose: this.battle.foePose, sim: this.battle.foe };

@@ -8,7 +8,7 @@ interface Fencer { loose: boolean; x: number; y: number; z: number; yaw: number;
 export interface Hole { x: number; y: number; z: number; open: boolean; mend: number; size: number }
 interface Voyage { t: number; storm: number; level: number; captain: number; ship: ShipState; foe: number; /** She and her crew are missing while she is too far off, or too well hidden by the dark, for us to be told of her. */ enemy?: ShipState; men: number; fencers?: ArrayLike<Fencer>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; brig: boolean; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
 /** What the band plays. See `server/src/conductor.ts`. */
-interface Voyage { tune: number; tuneAt: number; danger: number }
+interface Voyage { tune: number; tuneAt: number; take: number; danger: number }
 type Input = { data: PlayerInput; send(): number };
 
 export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number; mates?: number; hero?: number; name?: string; team?: number[]; brig?: boolean; /** Our own flag, for a ship that is only just setting out. */ flag?: string }

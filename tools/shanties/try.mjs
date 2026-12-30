@@ -8,9 +8,8 @@ import { wav } from '../music.mjs';
 import { aboard, apart, faults, shiftOf, tapeOf } from '../tape.mjs';
 const [web, port, folder, out, only = 'pair,crew'] = process.argv.slice(2), wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
 mkdirSync(out, { recursive: true });
-/** `how`: 'here', 'late', when nothing comes for 14 seconds,, or 'gone'. The song is marked as sung on its way to the page, so that nothing in the game need change to try it. */
+/** `how`: 'here', 'late', when nothing comes for 14 seconds, or 'gone'. */
 const files = (how) => async (p) => {
-  await p.route('**/shared/src/music.ts*', async (r) => { const a = await r.fetch(), body = (await a.text()).replace(/(name:\s*["']Drunken Sailor["'])(?![^}]*sung)/, "$1, sung: 'drunken-sailor'"); if (!body.includes("sung: 'drunken-sailor'")) faults.push('could not mark the song'); await r.fulfill({ response: a, body }); });
   await p.route('**/songs/*.mp3', async (r) => { if (how === 'gone') return r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html>' }); if (how === 'late') { p.since ??= Date.now(); await wait(Math.max(0, 14 - (Date.now() - p.since) / 1000)); } await r.fulfill({ contentType: 'audio/mpeg', body: readFileSync(`${folder}/${r.request().url().split('/').pop().split('?')[0]}`) }).catch(() => {}); });
   await p.addInitScript(() => { window.unpacked = []; const was = BaseAudioContext.prototype.decodeAudioData; BaseAudioContext.prototype.decodeAudioData = async function (b, ...a) { const t = performance.now(), size = b.byteLength, x = await was.call(this, b, ...a); window.unpacked.push([+this.currentTime.toFixed(2), Math.round(performance.now() - t), size]); return x; }; });
 };
