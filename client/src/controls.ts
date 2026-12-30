@@ -19,6 +19,8 @@ export class Controls {
   item: number = ITEM.HANDS;
   /** R has a hole to mend here, so it does not also reload. */
   mending = false;
+  /** The trader's list is open, so the number keys buy. */
+  trading = false;
   /** Where the crosshair points in the world, and the moment on screen, for judging shots. Set each frame. */
   aimYaw = 0; aimPitch = 0; saw = 0;
   /** The right button is down: with empty hands, that is the spyglass. */
@@ -28,6 +30,9 @@ export class Controls {
   /** Slows the mouse while things are seen close up. */
   fine = 1;
   private rolled = 0;
+  /** While something else has the mouse and the numbers: the orders wheel. `pick` says whether it took the key. */
+  lean: ((dx: number, dy: number) => void) | undefined;
+  pick: ((code: string) => boolean) | undefined;
   onKey: (code: string) => void = () => {};
   /** Cmd went down: the system wants the mouse, for a screenshot or another app. */
   onCommand: () => void = () => {};
@@ -43,7 +48,7 @@ export class Controls {
       if (e.key === 'Meta') { this.release(); this.onCommand(); return; }
       if (e.metaKey) return;
       this.onKey(e.code);
-      if (!this.active) return;
+      if (!this.active || this.pick?.(e.code)) return;
       if (['Space', 'Tab', 'F3'].includes(e.code) || e.code.startsWith('Arrow')) e.preventDefault();
       this.down.add(e.code); this.fresh.add(e.code);
       if (e.code === 'Space') this.taps |= BTN.JUMP;
@@ -53,7 +58,7 @@ export class Controls {
       if (e.code === 'KeyR' && !this.mending) this.taps |= BTN.LOAD;
       const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code);
       // The same key again puts the spyglass away.
-      if (n >= 0) this.item = n === ITEM.GLASS && this.item === n ? ITEM.HANDS : n;
+      if (n >= 0 && !this.trading) this.item = n === ITEM.GLASS && this.item === n ? ITEM.HANDS : n;
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
     addEventListener('contextmenu', (e) => { if (this.active) e.preventDefault(); });
@@ -74,6 +79,7 @@ export class Controls {
     }, { passive: true });
     addEventListener('blur', () => this.release());
     addEventListener('mousemove', (e) => {
+      if (this.lean && this.active) return this.lean(e.movementX, e.movementY);
       if (!this.active || !document.pointerLockElement) return;
       // Some browsers report one huge jump when the pointer is first captured.
       if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;

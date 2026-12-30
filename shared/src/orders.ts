@@ -15,10 +15,13 @@ export const ORDERS: readonly { id: number; name: string; hint: string }[] = [
 export const HELM = {
   WAITING: 0, SAILING: 1, FIGHTING: 2, STOPPING: 3, MOORING: 4, GUNNING: 5,
   CLOSING: 6, BROADSIDE: 7, STERN: 8, EASING: 9, RUNNING: 10, FINISHING: 11, FETCHING: 12, SALVAGE: 13, CASTING: 14,
+  /** What Bo is about when he is not at the wheel. */
+  PATCHING: 15, BAILING: 16, HANDLING: 17, DIGGING: 18, ON_FOOT: 19, FOLLOWING: 20, POSTED: 21, RESCUING: 22,
 } as const;
 /** How the display says it. */
 export const HELM_SAYS: Record<number, string> = {
   [HELM.WAITING]: 'waiting for orders', [HELM.FIGHTING]: 'bringing the guns to bear', [HELM.STOPPING]: 'stopping the ship', [HELM.MOORING]: 'coming alongside',
   [HELM.CLOSING]: 'closing on her', [HELM.BROADSIDE]: 'holding her broadside on', [HELM.STERN]: 'crossing her stern', [HELM.EASING]: 'easing off to bail and patch',
-  [HELM.RUNNING]: 'running from her', [HELM.FINISHING]: 'turning in to finish her', [HELM.FETCHING]: 'going back for a swimmer', [HELM.SALVAGE]: 'making for the loot', [HELM.CASTING]: 'casting off',
+  [HELM.RUNNING]: 'running from her', [HELM.FINISHING]: 'turning in to finish her', [HELM.FETCHING]: 'going back for a swimmer', [HELM.SALVAGE]: 'making for the loot', [HELM.CASTING]: 'casting off', [HELM.GUNNING]: 'at the guns',
+  [HELM.PATCHING]: 'patching below', [HELM.BAILING]: 'bailing', [HELM.HANDLING]: 'seeing to the loot', [HELM.DIGGING]: 'digging', [HELM.ON_FOOT]: 'fighting', [HELM.FOLLOWING]: 'going with you', [HELM.POSTED]: 'staying where he was told', [HELM.RESCUING]: 'fetching a swimmer',
 };

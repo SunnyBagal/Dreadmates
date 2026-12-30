@@ -6,6 +6,8 @@ import { JOB } from './kinds.ts';
 import { DONE, GOING, flat, vec, type Job, type Mind } from './mind.ts';
 import { go } from './travel.ts';
 
+/** How little health sends a mate running from a guardian. */
+const BEATEN = 34;
 const w = vec(), o = vec();
 /** Whom a mate should be with: whoever told him to follow, or somebody who has gone ashore from a ship lying still. */
 function leader(b: Brains, m: Mind): PlayerSchema | undefined {
@@ -47,7 +49,12 @@ const FOLLOW: Job = {
 /** Back to the ship, when there is nothing left to be ashore for. */
 const HOME: Job = {
   id: JOB.HOME, name: 'come aboard', shared: true, laden: true,
-  seek(b, m, offer) { if (!onShip(m.p.frame) && b.world.sim.flood < 1) offer(0, b.world.helm.bent || m.p.frame === FRAME.WATER ? 68 : 26); },
+  seek(b, m, offer) {
+    if (onShip(m.p.frame) || b.world.sim.flood >= 1) return;
+    // Beaten: away from them and back to her, whatever he was told.
+    if (m.p.frame === FRAME.LAND && b.world.st.hp[m.p.slot] < BEATEN && b.hunted(m.p)) return offer(0, 130);
+    offer(0, b.world.helm.bent || m.p.frame === FRAME.WATER ? 68 : b.foe && b.folk.some((p) => !p.bot && onShip(p.frame)) ? 60 : 26);
+  },
   act(b, m, dt) { if (onShip(m.p.frame)) return DONE; go(b, m, FRAME.SHIP, 0, 0, 0, 1, dt); return GOING; },
 };
 const HOLD: Job = {
@@ -94,12 +101,16 @@ const IDLE: Job = {
   act(b, m, dt) {
     const s = m.idle, { def: d, sim } = b.world, { p } = m;
     if (!onShip(p.frame)) { glance(b, m, dt); return GOING; }
+    // Somebody has come to stand where he is: he finds another place soon.
+    if (s.left > 1.5 && m.p.slot !== 4 && b.nearest(p).far < 1.3) s.left = 1.5;
     if ((s.left -= dt) <= 0 || (Math.hypot(s.x, s.z) < 0.01)) {
       s.left = 18 + b.random() * 30;
       // Bo keeps by the wheel. The others drift between the rails, the guns and the bow.
       const spots: [number, number][] = p.slot === 4 ? (b.free && sim.anchor > 0.6 ? [[1.15, d.helmZ - 0.9], [-1.15, d.helmZ - 0.4], [1.3, d.helmZ + 0.5], [-0.8, d.stairs.z1 + 1]] : [[1.15, d.helmZ - 0.9]])
         : [[d.beam - 1.1, d.stairs.z1 + 0.7], [-(d.beam - 1.1), d.stairs.z1 + 0.7], [d.beam - 1.2, d.mast.z + 2.2], [-(d.beam - 1.2), d.mast.z + 2.2], [0.8, d.capstanZ - 1.2], [-0.8, d.capstanZ - 1.2], [0.9, d.mast.z - 1.2]];
-      const [x, z] = spots[Math.floor(b.random() * spots.length)];
+      // Not in anybody's face, nor where another mate means to stand.
+      const roomy = spots.filter(([x, z]) => !b.folk.some((q) => q !== p && onShip(q.frame) && Math.hypot(q.x - x, q.z - z) < 1.8) && !b.minds.some((o) => o !== m && Math.hypot(o.idle.x - x, o.idle.z - z) < 1.3));
+      const from = roomy.length ? roomy : spots, [x, z] = from[Math.floor(b.random() * from.length)];
       s.x = x; s.z = z; s.y = deckHeight(d, z);
     }
     if (go(b, m, FRAME.SHIP, s.x, s.y, s.z, 0.45, dt, 0.55)) glance(b, m, dt);

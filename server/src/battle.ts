@@ -94,6 +94,8 @@ export class Battle {
   /** Open a hole in our own ship. */
   breach(x: number, z: number, size?: number): void { this.timbers.breach(x, z, size); }
   patchAll(): void { this.timbers.renew(); }
+  /** Another ship for the crew, with the old one's hurts. */
+  carry(was: ShipDef['hold']): void { this.timbers.carry(was); }
 
   step(ours: Sim, pose: Pose, sea: Sea, dt: number): void {
     const st = this.st, foe = this.foe;

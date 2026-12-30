@@ -92,6 +92,15 @@ export class Audio {
   click(): void { if (!this.near(0, 1)) return; this.tone(0.06, 1700, 1300, 0.03, 0, 'triangle'); this.hiss(0.06, 4200, 2600, 0.04, 0, 'bandpass'); }
   /** Something has been pointed out: two small bells. */
   spied(): void { if (!this.near(0, 1)) return; this.tone(0.09, 988, 984, 0.35); this.tone(0.09, 1318, 1312, 0.6, 0.11); }
+  /** A mate calls out: two rough syllables, pitched by who it is. */
+  call(far: number, who: number, loud: boolean): void {
+    const v = this.near(far, 14) * (loud ? 1 : 0.65); if (v < 0.03) return;
+    const f = [118, 128, 196, 178, 98][who] ?? 118;
+    this.voiced(() => {
+      this.tone(0.16 * v, f * 1.15, f * 1.4, 0.11, 0, 'sawtooth'); this.hiss(0.1 * v, 900, 1500, 0.1, 0, 'bandpass');
+      this.tone(0.2 * v, f * 1.5, f * 0.9, 0.24, 0.1, 'sawtooth'); this.hiss(0.12 * v, 1300, 500, 0.2, 0.1, 'bandpass');
+    });
+  }
   swish(): void { if (!this.near(0, 1)) return; this.hiss(0.26, 900, 3200, 0.16, 0, 'bandpass'); }
   /** A blade or a ball striking home. */
   smack(far: number): void { const v = this.near(far, 14); if (v < 0.03) return; this.hiss(0.45 * v, 2100, 300, 0.09); this.tone(0.4 * v, 190, 70, 0.12, 0, 'triangle'); }
