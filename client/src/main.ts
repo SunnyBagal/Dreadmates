@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FOR_SALE,
   DRAWN, GLASS, walledAt,
-  foeOf, onDeck, onFoe, onShip, seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, STATION, Sea, clamp, lerp, deckHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
+  foeOf, onDeck, onFoe, onShip, seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, STATION, Sea, clamp, lerp, deckHeight, handy, holdCeiling, inHouse, captainsRoom, roomHalfWidth, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
   TRADER, TRADER_AT, WARE, BUCKETS, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { GunView } from './aim.ts';
@@ -464,7 +464,7 @@ function drawRig(t: number, storm: number, dt: number): void {
   rig.wheel = me.station === STATION.HELM ? n.value('ctl') : T[S.wheel];
   rig.sail = me.station === STATION.SAIL ? n.value('ctl') : T[S.sail];
   rig.trim = me.station === STATION.SAIL ? n.value('ctl2') : T[S.trim];
-  rig.anchor = me.station === STATION.CAPSTAN ? n.value('ctl') : T[S.anchor];
+  rig.anchor = T[S.anchor];
   const fill = 0.2 + sailEfficiency(T[S.heading], rig.trim, t) * 0.8;
   rig.heading = T[S.heading];
   rig.wind = windDirection(t);
@@ -495,9 +495,19 @@ const cam: Vec3 = { x: 0, y: 0, z: 0 }, behind = new THREE.Vector3();
 let reach = 4.4, dipped = 0, sunk = 0, chase = 0, close = false;
 /** Third-person camera inside the hold or cabin: as far back as fits, slid along the walls instead of squashed into your head. */
 function indoors(def: ShipDef, e: Vec3, back: Vec3, dt: number): void {
-  const h = def.hold, c = def.cabin, aft = e.z < c.z, k = room.live ? 1 - Math.exp(-dt * 7) : 1;
+  const h = def.hold, c = def.cabin, aft = !def.house && e.z < c.z, k = room.live ? 1 - Math.exp(-dt * 7) : 1;
+  if (inHouse(def, e.y - 1.5, e.z)) {
+    // The room under the quarterdeck.
+    const R = captainsRoom(def); room.live = false;
+    room.z0 = R.z0 + 0.3; room.z1 = R.z1 - 0.35; room.top = R.ceiling - 0.2;
+    cam.z = clamp(e.z + back.z * 3, room.z0, room.z1);
+    cam.y = clamp(e.y + back.y * 3 + 0.1, R.floor + 0.3, room.top);
+    const lim = Math.max(0, roomHalfWidth(def, cam.z, cam.y) - 0.3);
+    cam.x = clamp(e.x + back.x * 3, -lim, lim);
+    return;
+  }
   room.live = true;
-  room.z0 += ((aft ? h.z0 + 0.3 : c.z + 0.2) - room.z0) * k;
+  room.z0 += ((aft || def.house ? h.z0 + 0.3 : c.z + 0.2) - room.z0) * k;
   room.z1 += ((aft ? c.z - 0.2 : h.z1 - 0.3) - room.z1) * k;
   cam.z = clamp(e.z + back.z * 3, room.z0, room.z1);
   cam.x = e.x + back.x * 3;
@@ -512,9 +522,6 @@ function indoors(def: ShipDef, e: Vec3, back: Vec3, dt: number): void {
   }
   const lim = Math.max(0, holdHalfWidth(def, cam.z, cam.y) - 0.3);
   cam.x = clamp(cam.x, -lim, lim);
-  // The mast comes down through the hold.
-  const mx = cam.x - def.mast.x, mz = cam.z - def.mast.z, near = Math.hypot(mx, mz), keep = def.mast.r + 0.25;
-  if (near < keep && near > 1e-3) { cam.x = def.mast.x + (mx / near) * keep; cam.z = def.mast.z + (mz / near) * keep; }
 }
 /** The view from behind a gun, with everything that would hang in the way cleared. */
 function aimView(c: ShipDef['cannons'][number] | undefined, gun: number, dt: number): void {
@@ -574,7 +581,7 @@ function placeCamera(dt: number): void {
   if (Math.abs(camera.fov - fov) > 0.02) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-dt * (camera.fov < baseFov - 3 || glass.up > 0 ? 14 : 3))); camera.updateProjectionMatrix(); }
   if (first) { camera.position.copy(eye); chase = sunk = 0; close = false; }
   else {
-    const helm = n.self.station === STATION.HELM, below = aboard && local.y < on.deck - 0.5 && !(local.y + 1.5 > on.deck + 0.2 && overOpening(on, local.x, local.z, 0.1));
+    const helm = n.self.station === STATION.HELM, below = aboard && (inHouse(on, local.y, local.z) || (local.y < on.deck - 0.5 && !(local.y + 1.5 > on.deck + 0.2 && overOpening(on, local.x, local.z, 0.1))));
     chase += ((helm ? 1 : 0) - chase) * (1 - Math.exp(-dt * 3));
     if (chase < 0.002) chase = 0;
     // At the wheel the camera draws back to show the whole ship, riding high enough to see over the sail.

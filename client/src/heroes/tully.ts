@@ -128,12 +128,12 @@ export class TullyView implements HeroView {
   private build(d: ShipDef, side: number, from: number): void {
     this.n = 0; this.aboard = true; this.side = side;
     for (let z = d.stern + 0.5; z < d.bow - 0.7 && this.n < PLANKS; z += WIDE + 0.02) {
-      const gun = d.cannons.some((c) => c.side === side && c.kind !== 'mortar' && Math.abs(c.z - z) < 0.72 * d.fit + WIDE / 2), w = hullHalfWidth(d, z), deck = railTop(d, z) - d.rail;
+      const gun = d.cannons.some((c) => c.side === side && c.kind !== 'mortar' && c.y >= d.deck && Math.abs(c.z - z) < 0.72 * d.fit + WIDE / 2), w = hullHalfWidth(d, z), deck = railTop(d, z) - d.rail;
       // It stands a hand's breadth outside the rail, and follows the curve of her side.
       const o = this.add(side * (w + 0.13), deck - 0.55, z, side * Math.atan2(hullHalfWidth(d, z - 0.25) - hullHalfWidth(d, z + 0.25), 0.5) + Math.PI / 2, OAK.high + 0.55 + Math.sin(z * 7.3) * 0.09, Math.abs(z - from));
       if (gun) { o.y = deck + 1.95; o.high = OAK.high - 1.95 + 0.2; }
     }
-    for (const c of d.cannons) if (c.side === side && c.kind !== 'mortar' && this.n < PLANKS) {
+    for (const c of d.cannons) if (c.side === side && c.kind !== 'mortar' && c.y >= d.deck && this.n < PLANKS) {
       const o = this.add(side * (hullHalfWidth(d, c.z) + 0.2), railTop(d, c.z) - d.rail + 1.98, c.z, Math.PI / 2, 1.44 * d.fit + WIDE * 2.4, Math.abs(c.z - from));
       o.lie = true;
     }

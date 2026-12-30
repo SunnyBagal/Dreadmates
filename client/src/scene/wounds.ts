@@ -34,7 +34,7 @@ export class Wounds {
     for (let k = 0; this.spots.length < SCARS && k < 4000; k++) {
       const s = this.spots.length % 2 ? -1 : 1, z = def.stern + 1.2 + r() * (def.bow - def.stern - 1.2 - 2.6 * fit), y = 0.3 + r() * (top(z) - 0.75);
       const gap = (k < 2000 ? 1.5 : 0.85) * fit;
-      if (def.cannons.some((c) => c.side === s && Math.abs(c.z - z) < 1.15 * fit && y > def.deck - 0.55)) continue;
+      if (def.cannons.some((c) => c.side === s && Math.abs(c.z - z) < 1.15 * fit && y > c.y - 0.55)) continue;
       if (took.some(([a, b, c]) => a === s && Math.hypot(b - z, (c - y) * 1.3) < gap)) continue;
       took.push([s, z, y]);
       this.spots.push(this.lie(new THREE.Matrix4(), s, z, y, (0.8 + r() * 0.5) * Math.min(1.4, fit)));

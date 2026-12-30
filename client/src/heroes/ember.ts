@@ -72,7 +72,7 @@ export class EmberView implements HeroView {
     }, true);
     const c = v.def.cannons[gun];
     if (!c) return;
-    shipToWorld(pose, c.x + c.side * 1.4, v.def.deck + 0.68, c.z, this.a);
+    shipToWorld(pose, c.x + c.side * 1.4, c.y + 0.68, c.z, this.a);
     for (let i = 0; i < 7; i++) v.fight.fx.sparkAt(this.a.x, this.a.y, this.a.z, (Math.random() - 0.5) * 3, 2 + Math.random() * 5, (Math.random() - 0.5) * 3, 0.1, 0.5 + Math.random() * 0.4);
   }
 
@@ -165,7 +165,7 @@ export class EmberView implements HeroView {
     const r = Math.random;
     for (const c of v.def.cannons) {
       if (c.side !== w.yaw || c.kind === 'mortar' || r() > v.dt * 26) continue;
-      shipToWorld(v.pose, c.x + c.side * 1.5, v.def.deck + 0.68, c.z, this.a);
+      shipToWorld(v.pose, c.x + c.side * 1.5, c.y + 0.68, c.z, this.a);
       v.fight.fx.sparkAt(this.a.x, this.a.y, this.a.z, (r() - 0.5) * 0.8, 1.2 + r() * 2.2, (r() - 0.5) * 0.8, 0.06 + r() * 0.06, 0.4 + r() * 0.4);
     }
   }

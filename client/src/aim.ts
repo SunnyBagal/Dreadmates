@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GUN, MORTAR, clamp, hullHalfWidth, pitchFor, rangeOf, shipToWorld, traverseOf, type CannonSpot, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import { GUN, MORTAR, clamp, pitchFor, rangeOf, shipToWorld, traverseOf, type CannonSpot, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
 import type { Controls } from './controls.ts';
 
 const a: Vec3 = { x: 0, y: 0, z: 0 };
@@ -29,15 +29,16 @@ export class GunView {
       const yaw = pose.heading + controls.yaw, sin = Math.sin(yaw), cos = Math.cos(yaw);
       if (c.kind === 'mortar') {
         const range = rangeOf(controls.pitch), back = 1.2 + range * 0.02;
-        shipToWorld(pose, c.side * hullHalfWidth(def, c.z), 0, c.z, a);
-        at.set(a.x - sin * back, def.deck + 6.5 + range * 0.13, a.z - cos * back);
+        shipToWorld(pose, c.x, 0, c.z, a);
+        at.set(a.x - sin * back, c.y + 5.5 + range * 0.13, a.z - cos * back);
         to.set(a.x + sin * range * 0.86, 0, a.z + cos * range * 0.86);
         q.setFromRotationMatrix(m.lookAt(at, to, up));
       } else {
         // The gun swings about its port, so the eye does too. The view stays level: the ship rolls under you, not the horizon.
-        shipToWorld(pose, c.side * hullHalfWidth(def, c.z), def.deck + 0.68 * def.fit, c.z, a);
-        const back = 1.55 + 0.5 * def.fit;
-        at.set(a.x - sin * back, a.y + EYE, a.z - cos * back);
+        shipToWorld(pose, c.side * c.wall, c.y + 0.68 * def.fit, c.z, a);
+        // On the lower deck the ship's side would be in the way, so the eye is at the port itself.
+        const low = c.y < def.deck, back = low ? -0.3 : 1.55 + 0.5 * def.fit;
+        at.set(a.x - sin * back, a.y + (low ? 0.55 : EYE), a.z - cos * back);
         q.setFromEuler(e.set(controls.pitch, yaw + Math.PI, 0));
       }
     }

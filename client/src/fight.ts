@@ -203,10 +203,10 @@ export class Fight {
   mark(dt: number): void { if (this.gunCamera) this.sight.draw(this.gunOn, this.gunReady, this.gunCamera, dt); }
 
   private ringed = true;
-  /** How a gun aimed this way lies in the ship as we draw her. A mortar has no barrel to tip toward the sea: it only shows its range. */
+  /** How a gun aimed this way lies in the ship as we draw her. A mortar turns on its bed, and lies flatter the further it is to throw. */
   private point(ours: Pose, gun: number, traverse: number, lay: number): void {
     const c = this.def.cannons[gun];
-    if (c.kind === 'mortar') { this.rests.traverse = traverse * 0.55; this.rests.lift = 0.04 + 0.24 * (lay / MORTAR.far); } else barrel(ours, c, traverse, lay, this.rests);
+    if (c.kind === 'mortar') { this.rests.traverse = traverse; this.rests.lift = 1.15 - 0.35 * (lay / MORTAR.far); } else barrel(ours, c, traverse, lay, this.rests);
   }
 
   /** Where the raiders lie this frame. Before anyone is drawn: some may be standing on one. */
