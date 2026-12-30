@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  HEADSHOT, MAN_HEAD, hitsHead,
   BTN, COUNTER_AT, CUTTER, DRAW, DT, EYE, FRAME, HP, ITEM, KEG, LOAD, MEN, PLAYER, SHOP, TRADER, groundHeight, PISTOL, RAIDER, RAIDERS, RAIDER_POSTS, RIFLE, STATION, STROKES, Sea, flyBall, freshArms, passes, rng, shipToWorld, stepPlayer, wields,
   type PlayerInput, type PlayerState, type Pose, type Vec3,
 } from '@dreadmates/shared';
@@ -138,6 +139,35 @@ describe('what a blow strikes', () => {
       expect(news).toHaveLength(shots); expect(news[0].k).toBe('flesh'); expect(news[0].slot).toBe(0);
       expect(Math.hypot(news[0].b[0] - to.x, news[0].b[2] - to.z)).toBeLessThan(0.8);
     }
+  });
+  it('a ball to the head does double and says so, and one to the chest beside it does not', () => {
+    const face = POSTS[1].y + MAN_HEAD.y, chest = POSTS[1].y + 0.9;
+    const shoot = (y: number, balls: number) => {
+      const w = meet(), p = player({ item: ITEM.PISTOL }), at = { x: 0, y: 0, z: 0 };
+      w.step(60);
+      for (let n = 0; n < balls; n++) { shipToWorld(w.foe, w.men.fencers.men[1].p.x, y, POSTS[1].z, at); w.arsenal.blow(p, input(aim(p, w.ours, at)), w.st.t, w.sea); }
+      return { up: (w.st.men & 2) !== 0, news: w.log.filter((l) => l.type === 'shot').map((l) => l.m as ShotNews) };
+    };
+    const balls = Math.ceil(RAIDERS.health / (PISTOL.damage * HEADSHOT.times));
+    expect(shoot(face, balls).up).toBe(false); expect(shoot(face, balls - 1).up).toBe(true); expect(shoot(chest, balls).up).toBe(true);
+    expect(shoot(face, 1).news[0]).toMatchObject({ k: 'flesh', head: true }); expect(shoot(chest, 1).news[0].head).toBeUndefined();
+  });
+  it('the head moves with the body: it is where she had rolled to when the shooter looked', () => {
+    const w = meet(), p = player({ item: ITEM.PISTOL }), at = { x: 0, y: 0, z: 0 };
+    w.foe.roll = 0.12; w.step(60);
+    const m = w.men.fencers.men[0].p, seen = Math.round(w.st.t * 60) & 0xffff;
+    shipToWorld(w.foe, m.x, m.y + MAN_HEAD.y, m.z, at);
+    w.step(12, true, () => { w.foe.roll -= 0.03; });
+    w.arsenal.blow(p, input({ ...aim(p, w.ours, at), seen }), w.st.t, w.sea);
+    expect((w.log[0].m as ShotNews).head).toBe(true);
+  });
+  it('a ball that must go through the body first is no head shot, nor is one that passes over the hat', () => {
+    const foot = { x: 0, y: 0, z: 0 }, hit = (a: Vec3, b: Vec3) => hitsHead(a, b, foot.x, foot.y, foot.z, 0, MAN_HEAD, 0.04);
+    expect(hit({ x: -5, y: MAN_HEAD.y, z: 0 }, { x: 5, y: MAN_HEAD.y, z: 0 })).toBeGreaterThan(0.4);
+    expect(hit({ x: -0.8, y: 0.1, z: 0 }, { x: 0.3, y: 2, z: 0 })).toBe(-1);
+    expect(hit({ x: -5, y: 1.95, z: 0 }, { x: 5, y: 1.95, z: 0 })).toBe(-1);
+    // From the crow's nest it is the hat that is met first.
+    expect(hit({ x: 0.1, y: 12, z: 0 }, { x: 0, y: 0, z: 0 })).toBeGreaterThan(0);
   });
   it('a pistol does about a third of a cut, and any wound spoils a musketeer\'s aim', () => {
     expect(PISTOL.damage * PISTOL.holds).toBeLessThanOrEqual(STROKES[0].damage);
