@@ -238,7 +238,7 @@ function frame(now: number): void {
   stall.update(net, pose, mode === 'playing', dt);
   controls.trading = hud.trading = stall.open;
   drawRig(t, storm, dt);
-  if (orderAt && now - orderAt > 450) order(true);
+  if (held >= 0 && (held += dt) > 0.45) order(true);
   glass.raise(net, controls, mode === 'playing' && !fixedCamera, dt);
   weapons.view.raise = glass.up;
   // The glass is held to our own eye, whichever view we play in.
@@ -663,7 +663,7 @@ addEventListener('mousedown', regrab);
  * The reminder to click waits until the mouse moves over the page again, which keeps it out of the picture.
  */
 controls.onCommand = () => {
-  orderAt = 0;
+  held = -1;
   if (!document.pointerLockElement || mode !== 'playing') return;
   lent = true;
   lentAt = performance.now();
@@ -729,14 +729,15 @@ form.onreset = (e) => { e.preventDefault(); for (const k of Object.keys(DEFAULTS
 form.onsubmit = (e) => e.preventDefault();
 
 /** Tap T to have Bo sail the way you are looking. Hold it and he stops the ship. */
-let orderAt = 0;
+/** Seconds T has been held, by the frames drawn meanwhile, or -1. A page that stalls during a tap is not a long press. */
+let held = -1;
 function order(stop: boolean): void {
-  if (!orderAt || !net || mode !== 'playing') return;
-  orderAt = 0;
+  if (held < 0 || !net || mode !== 'playing') return;
+  held = -1;
   net.order(stop ? 'stop' : wrapAngle(controls.yaw + (deckPose(net.self.frame)?.heading ?? 0)));
 }
 addEventListener('keyup', (e) => { if (e.code === 'KeyT') order(false); });
-addEventListener('blur', () => { orderAt = 0; });
+addEventListener('blur', () => { held = -1; });
 let stormy = (num('storm') ?? 0) > 0.5;
 controls.onKey = (code) => {
   if (mode === 'choosing') return;
@@ -752,7 +753,7 @@ controls.onKey = (code) => {
   if (code === 'Escape') return setMode('paused');
   if (code === 'KeyV') first = !first;
   if (code === 'KeyG') orders.show(controls.yaw + (net!.self.frame === FRAME.SHIP ? pose.heading : 0), feetOf);
-  if (code === 'KeyT') orderAt = performance.now();
+  if (code === 'KeyT') held = 0;
   if (code === 'KeyB') { stormy = !stormy; net?.weather(stormy ? 1 : 0); }
 };
 if (testing) stats.toggle();
