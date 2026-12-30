@@ -136,7 +136,8 @@ describe('a wreck', () => {
 describe('in the room', () => {
   let r: TestRoom, p: any;
   const dive = (x: number, y: number, z: number) => r.cheat('a', { water: [x, y, z] });
-  beforeEach(() => { r = new TestRoom(); p = r.join('a'); });
+  // A shark comes by chance on a long dive, and has tests of its own.
+  beforeEach(() => { r = new TestRoom(); p = r.join('a'); r.cheat('a', { shark: false }); });
 
   /** How deep inside the hull somebody is, in metres to the nearest way out. */
   const stuck = (): number => {

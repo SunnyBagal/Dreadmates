@@ -124,7 +124,7 @@ export class Hud {
     let held = mine === STATION.HELM ? 'you have the wheel' : '';
     for (let i = 0; i < BODIES; i++) { const at = S.crew + i * C.size; if (i !== net.slot && now[at + C.on] && now[at + C.station] === STATION.HELM && !net.isBot(i)) held = 'a mate has the wheel'; }
     if (net.mate === HELM.GUNNING || net.mate >= HELM.PATCHING) held = '';
-    const text = held || (net.mate !== HELM.SAILING ? HELM_SAYS[net.mate] : net.voyage.bound ? `bound for ${islandLabel(net.voyage.bound - 1, net.voyage.lair)}` : `sailing ${pointName(now[S.heading])}`);
+    const text = held || (net.mate !== HELM.SAILING && !(net.voyage.bound && (net.mate === HELM.WAITING || net.mate === HELM.CASTING)) ? HELM_SAYS[net.mate] : net.voyage.bound ? `bound for ${islandLabel(net.voyage.bound - 1, net.voyage.lair)}` : `sailing ${pointName(now[S.heading])}`);
     if (text !== this.bo) { this.bo = text; $('bo').textContent = text; }
   }
   private bo = '';
