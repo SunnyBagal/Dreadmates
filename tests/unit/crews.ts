@@ -52,9 +52,9 @@ export function many(heroes: readonly number[], seeds: number, charge = 0): { wo
 if (process.argv[1]?.endsWith('crews.ts')) {
   const seeds = Number(process.argv[2] ?? 6), charge = Number(process.argv[3] ?? 0), all = [HERO.ROOK, HERO.EMBER, HERO.NIX, HERO.TULLY];
   const say = (h: number[]) => { const m = many(h, seeds, charge); console.log(h.map((x) => heroOf(x)?.name ?? 'nobody').join(' + ').padEnd(16), JSON.stringify(m)); };
-  say([0]);
-  for (const a of all) say([a]);
-  for (const a of all) say([a, a]);
-  all.forEach((a, i) => all.slice(i + 1).forEach((b) => say([a, b])));
+  // A third word does one part of it, so that two can run at the same time: `alone` or `pairs`.
+  const part = process.argv[4];
+  if (part !== 'pairs') { say([0]); for (const a of all) say([a]); for (const a of all) say([a, a]); }
+  if (part !== 'alone') all.forEach((a, i) => all.slice(i + 1).forEach((b) => say([a, b])));
   process.exit(0);
 }
