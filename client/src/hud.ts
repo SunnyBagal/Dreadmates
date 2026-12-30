@@ -5,7 +5,7 @@ import { glimpse, islandLabel, nearestAfloat, nextGoal, type Goal } from './goal
 import { Bar, bar } from './look.ts';
 import type { Net } from './net.ts';
 import { C, S } from './timeline.ts';
-import { BODIES, HELM, HELM_SAYS } from '@dreadmates/shared';
+import { BODIES, HELM, HOOK, HELM_SAYS } from '@dreadmates/shared';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -316,6 +316,7 @@ export class Hud {
       if (isle && Math.hypot(now[S.x] - me.x, now[S.z] - me.z) > 110 && net.voyage.bound !== isle.id + 1) return this.say('T', 'Call Bo to bring the ship here');
       return this.say('', '');
     }
+    if (p.station === STATION.ROPE) { this.quiet(); return this.say('Space', 'Let go', p.hook === HOOK.SWING ? 'Q' : '', 'Hold to reel in      W A S D  swing'); }
     const s = stationById(d, p.station);
     if (!s) this.manning(false);
     if (s?.id === STATION.CLIMB_MAST) { this.quiet(); return this.say('F', `Let go      ${s.hint}`); }

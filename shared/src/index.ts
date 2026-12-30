@@ -9,6 +9,7 @@ export * from './ship.ts';
 export * from './sailing.ts';
 export * from './deep.ts';
 export * from './player.ts';
+export * from './able.ts';
 export * from './combat.ts';
 export * from './bail.ts';
 export * from './hull.ts';
