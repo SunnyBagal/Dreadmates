@@ -115,6 +115,12 @@ export class Haul {
     kinds.forEach((kind, i) => { const slot = this.free(); if (slot >= 0) this.lay(this.st.loot[slot], kind, FRAME.SHIP, (i % 3 - 1) * 0.8, y, z + Math.floor(i / 3) * 0.8, i); });
   }
 
+  /** Another ship: what lay loose aboard is stacked on her deck. */
+  reload(): void {
+    let i = 0;
+    for (const a of this.st.loot) if (a.kind && !a.by && a.frame === FRAME.SHIP) { a.x = (i % 3 - 1) * 0.8; a.y = this.def.deck; a.z = this.def.mast.z - 1.9 - Math.floor(i / 3) * 0.8; i++; }
+  }
+
   private bail = { flood: 0, free: true, thrown: false };
   /** When each slot last threw a bucketful. */
   readonly threw = new Float64Array(MAX_CREW).fill(-9);
