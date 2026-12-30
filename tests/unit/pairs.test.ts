@@ -51,6 +51,20 @@ describe('pairs', () => {
       w.r.step({ b: idle({ buttons: Q, yaw: LEFT, aimYaw: LEFT }) }); w.r.run(1); expect(w.pairs()).toEqual(said);
     }
   });
+  test('Smoked out comes off in a real fight: her own guns burst the double, and Gale blows as soon as the soot is seen', () => {
+    let ok = 0; const all = 12;
+    for (let k = 0; k < all; k++) {
+      const w = sea([HERO.SILK, HERO.GALE], [14, 20, 28][k % 3]); let seed = 1000 + k * 7919; w.crew.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+      w.r.cheat('a', { place: [1.6, w.r.room.ship.deck, 0], holdFire: false }); w.r.cheat('b', { place: [1, w.r.room.ship.deck, 3] }); w.r.run(1 + k * 0.4);
+      w.r.step({ a: idle({ buttons: Q, aimPitch: 1.2 }) });
+      for (let t = 0, soot = 0; t < 15 && !w.pairs().length; t += 1 / 60) {
+        w.st.hp[0] = w.st.hp[1] = 100; if (w.told('soot').length) soot++;
+        w.r.step({ a: idle({ aimPitch: 1.2, mz: t < 0.8 ? -1 : 0 }), b: idle({ yaw: LEFT, aimYaw: LEFT, buttons: soot === 48 ? Q : 0 }) });
+      }
+      if (w.pairs().includes('smoked')) ok++;
+    }
+    expect(ok).toBeGreaterThanOrEqual(all / 2);
+  });
   test("Picked clean: while they gape at Silk's double Figs goes through two pockets", () => {
     const w = sea([HERO.JUNO, HERO.SILK], 20), at = V(); w.r.cheat('a', { place: [1, 1.5, 0] }); w.r.step({ b: idle({ buttons: Q }) });
     w.crew.stands(1, at); w.r.step({ a: idle({ buttons: Q, ...look(w, w.p, at.x, at.y + 0.9, at.z) }) }); w.r.run(3);
