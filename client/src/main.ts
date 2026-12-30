@@ -283,7 +283,8 @@ function frame(now: number): void {
   if (nowUnder !== under) { under = nowUnder; $('under').style.opacity = under ? '1' : '0'; }
   env.u.uUnder.value = under ? 1 : 0;
   // The band keeps the server's own time. What we see is held back a little, by more on a worse connection, and mates would hear one another late.
-  audio.band(net.timeline.clock(now / 1000), net.voyage.tune, net.voyage.tuneAt, net.voyage.take, net.voyage.danger);
+  // Its word takes half a ping to get here, so on a slow line the band would come in late by that much: reckon it in, and mates singing along keep together.
+  audio.band(net.timeline.clock(now / 1000) + Math.min(0.4, net.ping / 2000), net.voyage.tune, net.voyage.tuneAt, net.voyage.take, net.voyage.danger);
   audio.sink(under);
   const mine = memory[net.slot].feet, away = Math.hypot(mine.x - pose.x, mine.z - pose.z);
   env.u.uSeaY.value = under ? level : away > 30 ? sea.height(mine.x, mine.z) : sea.height(pose.x, pose.z);
@@ -843,7 +844,8 @@ async function start(): Promise<void> {
   chooser.prepare(renderer);
   mark('drawn');
   joined.timeline.resync();
-  status.textContent = `${note}Send the invite link to a mate, then meet them on deck.`;
+  const waiting = [0, 1, 2, 3].filter((i) => i !== joined.slot && !joined.isBot(i)).map((i) => joined.nameOf(i)).filter(Boolean);
+  status.textContent = note + (waiting.length ? `${new Intl.ListFormat('en').format(waiting)} ${waiting.length > 1 ? 'are' : 'is'} aboard already. Meet them on deck.` : 'Send the invite link to a mate, then meet them on deck.');
   board.disabled = false;
   $('extras').hidden = false;
   loadMs = performance.now() - began;
