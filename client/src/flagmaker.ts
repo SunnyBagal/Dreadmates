@@ -1,6 +1,6 @@
 import { DEFAULT_FLAG, FLAG_BADGES, FLAG_COLOURS, FLAG_CUTS, FLAG_NAME, FLAG_PATTERNS, FLAG_PLACES, FLAG_SIZES, flagName, randomFlag, readFlag, writeFlag, type Flag } from '@dreadmates/shared';
 import { drawBadge } from './badges.ts';
-import { clothEdge, paintFlag } from './scene/flag.ts';
+import { LETTERS, clothEdge, paintFlag } from './scene/flag.ts';
 import './flagmaker.css';
 
 type Choice = Exclude<keyof Flag, 'name'>;
@@ -23,7 +23,7 @@ export function savedFlag(): string | undefined {
 function saveFlag(text: string): void { try { localStorage.setItem(KEY, text); } catch { /* Private windows may refuse. */ } }
 
 const hex = (c: number): string => `#${FLAG_COLOURS[c].hex.toString(16).padStart(6, '0')}`;
-const swatch = (k: Choice, title: string, labels: readonly string[], kind: string): string => `<fieldset class="${kind}"><legend>${title}</legend><div>${labels.map((l, i) => `<label title="${l}"><input type="radio" name="${k}" value="${i}" aria-label="${title}: ${l}"><span>${kind === 'words' ? l : kind === 'dye' ? '' : '<canvas></canvas>'}</span></label>`).join('')}</div></fieldset>`;
+const swatch = (k: Choice, title: string, labels: readonly string[], kind: string): string => `<fieldset class="${kind}"><legend>${title}</legend><div${kind === 'words' ? ' class="seg"' : ''}>${labels.map((l, i) => `<label title="${l}"><input type="radio" name="${k}" value="${i}" aria-label="${title}: ${l}"><span>${kind === 'words' ? l : kind === 'dye' ? '' : '<canvas></canvas>'}</span></label>`).join('')}</div></fieldset>`;
 
 /** The flag maker: a page of its own over whatever is open. Everything in it is a choice from a list, but for the name. */
 export class FlagMaker {
@@ -46,13 +46,13 @@ export class FlagMaker {
     const r = this.root, names = FLAG_COLOURS.map((c) => c.name);
     r.id = 'flagmaker'; r.hidden = true; r.tabIndex = -1;
     r.setAttribute('role', 'dialog'); r.setAttribute('aria-modal', 'true'); r.setAttribute('aria-labelledby', 'flagmaker-title');
-    r.innerHTML = `<div class="loft">
+    r.innerHTML = `<div class="loft board">
       <div class="show">
         <h2 id="flagmaker-title">Your flag</h2>
         <canvas width="960" height="700" role="img" aria-label="Your flag in the wind"></canvas>
-        <label class="called"><span>Name on it</span><input type="text" name="name" maxlength="${FLAG_NAME}" autocomplete="off" spellcheck="false" placeholder="No name"></label>
-        <div class="acts"><button type="button" data-do="random">Surprise me</button><button type="button" data-do="undo">Undo</button></div>
-        <div class="acts"><button type="button" class="main" data-do="fly"></button><button type="button" data-do="close">Close</button></div>
+        <label class="called"><span>Name on it</span><input type="text" name="name" class="writes" maxlength="${FLAG_NAME}" autocomplete="off" spellcheck="false" placeholder="No name"></label>
+        <div class="acts"><button type="button" class="slab" data-do="random">Surprise me</button><button type="button" class="slab" data-do="undo">Undo</button></div>
+        <div class="acts"><button type="button" class="plate" data-do="fly"></button><button type="button" class="slab" data-do="close">Close</button></div>
         <p role="status"></p>
       </div>
       <form>
@@ -101,7 +101,7 @@ export class FlagMaker {
     this.say(mine ? '' : 'The captain chooses the flag here. Yours is kept for a ship of your own.');
     this.fill();
     this.root.focus();
-    document.fonts.load('800 64px "Alegreya SC"').then(() => { this.stale = true; }, () => {});
+    document.fonts.load(LETTERS).then(() => { this.stale = true; }, () => {});
     requestAnimationFrame(this.wave);
   }
   close(flown: boolean): void {

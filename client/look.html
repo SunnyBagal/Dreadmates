@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Dreadmates display</title>
+<link rel="stylesheet" href="/src/style.css">
+<link rel="stylesheet" href="/src/look.css">
+<style>
+  html, body { height: auto; overflow: auto; } body { background: linear-gradient(90deg, #a5d6ee 0 33.3%, #5d747c 33.3% 66.6%, #070b16 66.6%); text-shadow: var(--edged); }
+  section { display: grid; grid-template-columns: repeat(3, 1fr); } section > div { padding: 22px 26px; display: flex; flex-direction: column; gap: 24px; align-items: flex-start; }
+  .row1 { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; } .big .ico { --s: 72px; }
+</style>
+<section id="all"></section>
+<script type="module">
+  import { bar, icon, NAMES, port } from '/src/look.ts';
+  for (const n of [0.82, 0.55, 0.22]) {
+    const e = document.createElement('div'), row = (c, ...k) => { const r = document.createElement('div'); r.className = `row1 ${c}`; r.append(...k); return r; };
+    for (const [kind, name] of [['ship', 'Ship'], ['me', 'You'], ['mate-hp', 'Ember'], ['tube', ''], ['tube air', '']]) { const b = bar(kind, name); b.set(n); if (kind === 'ship') b.water(1 - n); e.append(b.box); }
+    e.append(row('', ...NAMES.map((i) => icon(i))), row('big', ...NAMES.slice(0, 5).map((i) => icon(i))), row('', ...['grapple', 'skip', 'stream', 'patch'].map((i, k) => { const p = port(i, 'Q'); p.wait(k * 0.3); return p.box; })));
+    e.insertAdjacentHTML('beforeend', `<div class="paper" style="width:350px"><b style="font:700 26px/1.1 var(--carved);color:#7d2112">Find the treasure</b><br>Turn to the gold mark on the compass, then press T.</div><div class="signal" style="width:350px"><b style="font:700 26px/1.1 var(--carved)">Repairs needed</b><br>2 holes below. Patch them or she sinks in 1 min 20 s.</div><div class="row1"><button class="plate">Come aboard</button><button class="slab">Settings</button><span><kbd>F</kbd> <kbd>Esc</kbd> <kbd>Space</kbd></span></div><div class="board" style="width:380px;padding:16px 20px">Planks, in an iron edge.<br>For a whole screen of words.<br>1 2 3 4 5 6 7 8 9 0<br><br></div>`);
+    document.getElementById('all').append(e);
+  }
+</script>

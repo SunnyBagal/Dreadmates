@@ -4,7 +4,8 @@ import { drawBadge } from '../badges.ts';
 import type { Env } from './env.ts';
 
 const css = (c: number): string => `#${FLAG_COLOURS[c].hex.toString(16).padStart(6, '0')}`;
-const LETTERS = '800 64px "Alegreya SC", Georgia, serif';
+/** What a flag's name is painted in. */
+export const LETTERS = '700 64px "Grenze Gotisch", Georgia, serif';
 
 const TORN = Array.from({ length: 17 }, ((r) => (_, i) => (i % 5 === 2 ? 0.1 : 0.02) + r() * 0.1)(rng(31)));
 /** How far the cloth reaches at a height (0 the foot, 1 the head), as a share of its length. Drawing and mesh both ask. */
@@ -65,8 +66,8 @@ export function paintFlag(g: CanvasRenderingContext2D, f: Flag, w: number, h: nu
     // The letters keep clear of whatever is cut from the loose end.
     const room = Math.min(clothEdge(f.cut, 0.05), clothEdge(f.cut, 0.2)) - 0.12;
     g.font = LETTERS; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
-    const k = Math.min(h * 0.155 / 46, room * w / Math.max(1, g.measureText(f.name).width));
-    g.save(); g.translate(across(0.07 + room / 2), h * 0.93); g.scale(k, k);
+    const k = Math.min(h * 0.225 / 64, room * w / Math.max(1, g.measureText(f.name).width));
+    g.save(); g.translate(across(0.07 + room / 2), h * 0.925); g.scale(k, k);
     if (edge) { g.lineWidth = 9; g.strokeStyle = edge; g.strokeText(f.name, 0, 0); }
     g.fillStyle = css(f.ink); g.fillText(f.name, 0, 0);
     g.restore();

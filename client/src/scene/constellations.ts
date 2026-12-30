@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FLAG_BADGES, clamp, rng, smoothstep } from '@dreadmates/shared';
 import { drawBadge } from '../badges.ts';
+import { LETTERS } from './flag.ts';
 import { CLOUD_GLSL, POLE, SKY_GLSL, type Env } from './env.ts';
 
 type Star = readonly [x: number, y: number, /** How bright, 0 to 1. */ size: number];
@@ -132,7 +133,7 @@ export class Constellations {
     // Straight after the sky, before the sea and everything see-through.
     this.mesh.renderOrder = 1;
     this.paint();
-    document.fonts.load('800 40px "Alegreya SC"').then(() => this.paint(), () => {});
+    document.fonts.load(LETTERS).then(() => this.paint(), () => {});
   }
 
   private build(): THREE.BufferGeometry {
@@ -175,8 +176,8 @@ export class Constellations {
     g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
     FIGURES.forEach((f, i) => {
       drawBadge(g, FLAG_BADGES.indexOf(f.badge), (i % 4 + 0.5) * SHEET.pic, (Math.floor(i / 4) + 0.5) * SHEET.pic, SHEET.pic / 1.1, '#fff');
-      g.font = '800 38px "Alegreya SC", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
-      if ('letterSpacing' in g) g.letterSpacing = '5px';
+      g.font = LETTERS.replace('64', '46'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
+      if ('letterSpacing' in g) g.letterSpacing = '3px';
       g.fillText(f.name, (i % 2 + 0.5) * SHEET.name[0], 2 * SHEET.pic + (Math.floor(i / 2) + 0.5) * SHEET.name[1]);
     });
     const t = new THREE.CanvasTexture(c);
