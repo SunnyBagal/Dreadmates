@@ -28,8 +28,9 @@ test('shoot the raider\'s crew from a moving deck with 150 ms of delay: your han
   const b = await open(browser, `room=${new URL(a.url()).searchParams.get('room')}&port=2569`, faults);
   await send(a, { anchor: 0, sail: 1, speed: 7, holdFire: true, place: [1.2, 1.5, -0.4], foe: { far: 26, bearing: 1.5, heading: 0 } });
   await expect.poll(() => men(a)).toBe(7);
-  // A person at the wheel: Bo would sheer off to where the guns like it, out of a pistol's reach.
+  // The mate has the wheel and holds her course. Left to Bo she would sheer off to where the cannons like it, which is as far as a pistol carries.
   await send(b, { station: 1 });
+  await expect.poll(async () => (await self(b)).station).toBe(1);
   await a.keyboard.press('4');
   await expect(a.locator('#arms')).toContainText('Rifle');
   await track(a, 0);
