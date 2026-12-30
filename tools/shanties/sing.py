@@ -38,8 +38,8 @@ def singer():
     return m
 
 def say(vae, z):
-    """From the model's shorthand to sound, five seconds at a time: each piece hears a little of its neighbours, and only its middle is kept."""
-    parts, core, over = [], 64, 32
+    """From the model's shorthand to sound, two seconds at a time: each piece hears a little of its neighbours, and only its middle is kept."""
+    parts, core, over = [], 24, 16
     for at in range(0, z.shape[1], core):
         a, b = max(0, at - over), min(z.shape[1], at + core + over); x = vae.decode(z[:, a:b, :]); hop = x.shape[1] // (b - a); x = x[:, (at - a) * hop:(min(at + core, z.shape[1]) - a) * hop, :]
         mx.eval(x); parts.append(np.array(x)); mx.clear_cache()
@@ -49,8 +49,8 @@ if __name__ == "__main__":
     dit = singer(); print(f"singer ready in {time.time() - start:.0f} s, {mx.get_active_memory() / 1e9:.1f} GB", flush=True)
     pt = AutoencoderOobleck.from_pretrained("checkpoints/vae"); vae = MLXAutoEncoderOobleck.from_pytorch_config(pt); convert_and_load(pt, vae); del pt
     for a in sys.argv[3:]:
-        t = time.time(); seed, how = a.split("@")
+        mx.reset_peak_memory(); t = time.time(); seed, how = a.split("@")
         got = mlx_generate_diffusion(dit, **arrays, src_latents_shape=tuple(int(x) for x in z["shape"]), **{**rest, "seed": int(seed), "audio_cover_strength": float(how), "disable_tqdm": False})
-        sound = say(vae, mx.array(got["target_latents"]))
+        thought = mx.get_peak_memory() / 1e9; mx.reset_peak_memory(); sound = say(vae, mx.array(got["target_latents"]))
         to = f"{out}/{os.path.basename(src)[:-4]}-{how}-{seed}.wav"; soundfile.write(to, sound / max(1, abs(sound).max()), 48000)
-        print(f"{to} in {time.time() - t:.0f} s ({got['time_costs']['diffusion_per_step_time_cost']:.1f} s a step), most memory {mx.get_peak_memory() / 1e9:.1f} GB", flush=True)
+        print(f"{to} in {time.time() - t:.0f} s ({got['time_costs']['diffusion_per_step_time_cost']:.1f} s a step), most memory {thought:.1f} GB singing, {mx.get_peak_memory() / 1e9:.1f} GB making it sound", flush=True)

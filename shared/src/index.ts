@@ -1,5 +1,6 @@
 export * from './constants.ts';
 export * from './heroes.ts';
+export * from './moves.ts';
 export * from './orders.ts';
 export * from './islands.ts';
 export * from './shop.ts';
@@ -12,6 +13,7 @@ export * from './sailing.ts';
 export * from './deep.ts';
 export * from './player.ts';
 export * from './able.ts';
+export * from './heroes/steps.ts';
 export * from './combat.ts';
 export * from './bail.ts';
 export * from './hull.ts';

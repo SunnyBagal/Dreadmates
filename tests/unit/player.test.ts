@@ -19,13 +19,13 @@ class Bench { onmessage: ((e: unknown) => void) | undefined; postMessage(o: { id
 const song = TUNES[TUNE.DRUNKEN] as TuneDef, was = song.sung, long = partOf(TUNE.DRUNKEN);
 /** Files come `after` seconds after they are asked for, by the sound card's clock, or never. */
 let card: Card, after = 0, there = true;
-async function play(seconds: number, from: number, tuneAt: number): Promise<Player> {
+async function play(seconds: number, from: number, tuneAt: number, take = 0): Promise<Player> {
   const p = new Player(card as unknown as AudioContext, node() as unknown as AudioNode), zero = card.currentTime;
-  for (let i = 0; i <= seconds * 20; i++) { card.currentTime = zero + i / 20; p.update(from + i / 20, TUNE.DRUNKEN, tuneAt, 0); await new Promise((r) => setImmediate(r)); }
+  for (let i = 0; i <= seconds * 20; i++) { card.currentTime = zero + i / 20; p.update(from + i / 20, TUNE.DRUNKEN, tuneAt, take, 0); await new Promise((r) => setImmediate(r)); }
   return p;
 }
 beforeEach(() => {
-  card = new Card(); laid = []; orders = []; after = 0; there = true; song.sung = `a-song-${++n}`;
+  card = new Card(); laid = []; orders = []; after = 0; there = true; song.sung = [`a-song-${++n}`, `another-${n}`];
   vi.stubGlobal('Worker', Bench);
   vi.stubGlobal('fetch', async () => { const due = card.currentTime + after; while (card.currentTime < due) await new Promise((r) => setImmediate(r)); if (!there) throw new Error('gone'); return { ok: true, headers: new Headers({ 'content-type': 'audio/mpeg' }), arrayBuffer: async () => new ArrayBuffer(8) }; });
 });
@@ -46,8 +46,13 @@ describe('sung songs', () => {
     after = 4; await play(long + 2, 50, 51);
     expect(laid.map((x) => x.sung)).toEqual([false, true]); expect(laid[0].at).toBeCloseTo(101 - LEAD, 3);
   });
+  it('sings the take the server named', async () => {
+    const asked: string[] = [], bring = globalThis.fetch; vi.stubGlobal('fetch', (u: string) => { asked.push(u); return bring(u); });
+    // Among the first two asked for: the other is the shelf being stocked, one file at a time.
+    await play(1, 50, 51, 3); expect(asked.slice(0, 2)).toContain(`/songs/another-${n}-0.mp3`); expect(laid.length).toBe(1);
+  });
   it('comes in at the right place in the file when joining halfway', async () => {
-    await play(1, 50, 50 - long - 5);
+    await play(3, 50, 50 - long - 5);
     expect(laid[0].sung).toBe(true); expect(laid[0].from - (laid[0].at - 100)).toBeCloseTo(5 + LEAD, 3);
   });
 });

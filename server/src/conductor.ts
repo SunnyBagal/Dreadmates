@@ -6,7 +6,7 @@ export interface Stage {
   t: number; storm: number;
   ship: { x: number; z: number; speed: number; flood: number; anchor: number }; /** The raiders. */ foes: ArrayLike<{ is: number; ship: { x: number; z: number; flood: number } }>;
   hull: number; hp: ArrayLike<number>; guards: ArrayLike<{ act: number }>;
-  tune: number; tuneAt: number; danger: number;
+  tune: number; tuneAt: number; take: number; danger: number;
 }
 
 /** Seconds of nothing but sea: after a raider is sighted, and before the band starts again after a fight, a lost ship, or a tune. */
@@ -32,6 +32,8 @@ export class Conductor {
   private next = 0;
   /** The last time we looked, for a clock that has been moved. */
   private seen = 0;
+  /** How often each tune has begun. */
+  private played: number[] = TUNES.map(() => 0);
 
   step(s: Stage, dt: number): void {
     this.wait -= dt;
@@ -43,6 +45,7 @@ export class Conductor {
   private set(s: Stage, tune: number, at: number): void {
     if (s.tune === tune && tune === TUNE.NONE) return;
     s.tune = tune; s.tuneAt = at;
+    if (tune !== TUNE.NONE) { s.take = this.played[tune] % 256; this.played[tune]++; }
     if (isShanty(tune)) { this.sungAt = at; this.still = 0; }
   }
   /** Stop on the next beat `every` this many, counted from the start of the tune: a bar, or a whole part. */

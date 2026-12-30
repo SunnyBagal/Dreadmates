@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { BO, HERO, HEROES, KNOTS, NAME_LONG, SHIPS, WARE, WARES, cleanName, heroOf } from '@dreadmates/shared';
+import { BO, HERO, HEROES, KNOTS, MOVES, NAME_LONG, SHIPS, maySail, WARE, WARES, cleanName, heroOf } from '@dreadmates/shared';
 import type { Net } from './net.ts';
 import type { Env } from './scene/env.ts';
 import { icon, type Icon } from './look.ts';
@@ -8,17 +8,17 @@ import { Stage } from './scene/stage.ts';
 const read = (k: string): string => { try { return localStorage.getItem(`dm-${k}`) ?? ''; } catch { return ''; } };
 const write = (k: string, v: string): void => { try { localStorage.setItem(`dm-${k}`, v); } catch { /* Private windows may refuse. */ } };
 /** What this player chose last time, for the next voyage. */
-export function lastChoice(): { hero?: number; name?: string; team?: number[]; brig?: boolean; level?: number } {
-  const hero = Number(read('hero')), brig = read('brig') === '1';
+export function lastChoice(): { hero?: number; name?: string; team?: number[]; fleet?: number; level?: number } {
+  const hero = Number(read('hero')), fleet = Number(read('fleet')) & 255, level = Number(read('ship'));
   return {
     hero: heroOf(hero) ? hero : undefined, name: cleanName(read('name')) || undefined,
-    team: read('team').split(',').map(Number).filter((h) => heroOf(h)), brig: brig || undefined,
-    level: read('ship') === '2' ? 2 : undefined,
+    team: read('team').split(',').map(Number).filter((h) => heroOf(h)), fleet: fleet || undefined,
+    level: maySail(fleet, level) ? level : undefined,
   };
 }
 
-/** The picture of each hero's ability. */
-export const ABLE: Record<number, Icon> = { [HERO.ROOK]: 'grapple', [HERO.EMBER]: 'skip', [HERO.NIX]: 'stream', [HERO.TULLY]: 'patch' };
+/** The pictures of each hero's two moves: on Q, and on X. */
+export const ABLE: Record<number, [Icon, Icon]> = { [HERO.ROOK]: ['grapple', 'aboard'], [HERO.EMBER]: ['keg', 'choir'], [HERO.NIX]: ['stream', 'chain'], [HERO.TULLY]: ['bulwark', 'spared'] };
 
 /** Something of a kind with a class and words of its own. */
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
@@ -26,6 +26,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''):
 const SHIP_LINES: Record<number, string> = {
   1: 'Small, quick and handy. One pirate can sail her.',
   2: 'Taller and longer, with room to fight. She is slower to answer, so bring a crew.',
+  3: 'Eight guns behind thick oak. She turns slowly, and wants all hands.',
 };
 
 interface Card { box: HTMLElement; take: HTMLButtonElement; who: HTMLElement; mate: HTMLLabelElement; along: HTMLInputElement; crown: HTMLButtonElement }
@@ -62,17 +63,21 @@ export class Chooser {
       const box = el('article', 'card board'), take = el('button', 'take'), who = el('p', 'who'), mate = el('label', 'along'), along = el('input', 'switch'), crown = el('button', 'crown slab', 'Make captain');
       along.type = 'checkbox'; along.setAttribute('aria-label', `${h.name} comes along`);
       mate.append(el('span', '', 'Comes along'), along);
-      const key = el('kbd', '', 'Q'), able = el('b', '', h.ability), line = el('p', 'line');
-      line.append(key, able, ` ${h.line}`);
+      const moves = el('div', 'moves');
+      for (const [key, m, pic] of [['Q', MOVES[h.id].q, ABLE[h.id][0]], ['X', MOVES[h.id].ult, ABLE[h.id][1]]] as const) {
+        const line = el('p', 'line');
+        line.append(icon(pic, 30), el('kbd', '', key), el('b', '', m.name), ` ${m.line}`);
+        moves.append(line);
+      }
       take.append(el('h3', '', h.name), el('span', 'trade', h.trade));
-      box.append(icon(ABLE[h.id]), take, line, who, mate, crown);
+      box.append(take, moves, who, mate, crown);
       take.onclick = () => { this.net?.pickHero(h.id); write('hero', String(h.id)); };
       along.onchange = () => this.hire(h.id, along.checked);
       crown.onclick = () => { const p = this.who(h.id); if (p) this.net?.handOver(p.slot); };
       heroes.append(box);
       this.cards.push({ box, take, who, mate, along, crown });
     }
-    const ships = (this.pages.ships = el('div', 'cards two'));
+    const ships = (this.pages.ships = el('div', 'cards three'));
     for (const d of SHIPS) {
       const box = el('article', 'card board'), take = el('button', 'take'), note = el('p', 'who');
       take.append(el('h3', '', d.name), el('span', 'trade', `${Math.round(d.bow - d.stern)} metres, ${d.cannons.length} guns, ${Math.round(d.handling.top * KNOTS)} knots`));
@@ -139,7 +144,7 @@ export class Chooser {
   frame(renderer: THREE.WebGLRenderer, dt: number): void {
     const n = this.net!, v = n.voyage;
     this.stage!.flag = v.flag;
-    let id = `${n.self.hero} ${v.level} ${v.captain} ${v.brig} ${n.timeline.now[10] > 0.6}`;
+    let id = `${n.self.hero} ${v.level} ${v.captain} ${v.fleet} ${n.timeline.now[10] > 0.6}`;
     v.players.forEach((p) => { id += `|${p.slot} ${p.hero} ${p.name} ${p.bot}`; });
     if (id !== this.last) { this.last = id; this.write(n); }
     if (this.measured !== innerWidth * 1e5 + innerHeight + (this.page === 'ships' ? 0.5 : 0)) this.measure();
@@ -167,10 +172,10 @@ export class Chooser {
     });
     const moored = n.timeline.now[10] > 0.6;
     SHIPS.forEach((d, i) => {
-      const c = this.hulls[i], here = v.level === d.level, locked = d.level > 1 && v.brig === false;
+      const c = this.hulls[i], here = v.level === d.level, locked = !maySail(v.fleet, d.level);
       c.box.classList.toggle('mine', here); c.box.classList.toggle('locked', locked);
       c.take.disabled = here || locked || !lead || !moored;
-      c.note.textContent = here ? 'Your ship' : locked ? `Buy her from the trader on Penny Cay for ${WARES[WARE.BRIG].gold} gold` : !lead ? 'The captain picks the ship' : !moored ? 'Change ships when tied up at a pier' : 'Yours too. Press to sail her';
+      c.note.textContent = here ? 'Your ship' : locked ? `Buy her from the trader on Penny Cay for ${WARES[WARE.SHIP].gold} gold` : !lead ? 'The captain picks the ship' : !moored ? 'Change ships when tied up at a pier' : 'Press to sail her';
     });
     const mates = [...v.players.values()].filter((p) => p.bot && p.name === heroOf(p.hero)?.name).length, friends = [...v.players.values()].filter((p) => p.slot !== BO).length - mates;
     this.say.textContent = `${friends === 1 ? 'You sail alone' : `${friends} friends aboard`}${mates ? `, with ${mates} hired ${mates === 1 ? 'mate' : 'mates'}` : ''}. ${lead ? 'You are the captain.' : ''}`;
