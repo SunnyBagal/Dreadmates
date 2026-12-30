@@ -86,7 +86,7 @@ export class Arsenal {
         outward(from, yaw, pitch, [hx + dx * far, hy + dy * far, hz + dz * far], to);
       } else outward(from, yaw, pitch, [0, 0, REACH], to);
       for (const g of this.targets) {
-        const h = g.sweep(chest, to, EDGE.near, ago);
+        const h = g.things ? undefined : g.sweep(chest, to, EDGE.near, ago);
         if (!h) continue;
         let had = mine.had.get(g);
         if (!had) mine.had.set(g, (had = new Set()));
