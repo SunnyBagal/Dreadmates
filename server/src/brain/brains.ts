@@ -8,6 +8,7 @@ import type { LootSchema, PlayerSchema } from '../schema.ts';
 import { GUNNER, PRIZED } from './kinds.ts';
 import { JOB, JOBS, ORDERED, SHOWN, needs } from './jobs.ts';
 import { DONE, FAIL, Mind, flat, vec, type Job, type World } from './mind.ts';
+import { hiding, quick } from './quick.ts';
 import { reflex } from './reflex.ts';
 import { line, type Line } from './talk.ts';
 import { Ways, chart } from './way.ts';
@@ -390,12 +391,14 @@ export class Brains {
       // He has it. Now to carry it, before he thinks of the next.
       else if (job?.fills && p.load && !isBucket(p.load)) { m.begin(undefined, -1); m.think = 0; }
       else if (job && p.load && !job.laden && !m.kept && !isBucket(p.load) && this.putDown(m)) { /* setting it down */ }
+      else if (quick(this, m)) { /* a hero's own trick, over in a moment */ }
       else if (job) {
         const how = job.act(this, m, dt);
         if (how === FAIL || body.hopeless) { m.sulk(job, m.at, this.now + SULK * (0.8 + this.random() * 0.5)); m.begin(undefined, -1); }
         else if (how === DONE) m.begin(undefined, -1);
       }
     }
+    if (hiding(this, m)) body.input.buttons &= ~BTN.FIRE;
     return body.finish(heading, this.now, dt);
   }
   /** Let go of what he carries, facing inboard so it does not go over the side. True while he is at it. */

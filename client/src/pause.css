@@ -36,6 +36,7 @@
 #pause .flip:checked { background: #3d8bff; } #pause .flip:checked::after { transform: translateX(16px); }
 #pause [type="reset"] { align-self: flex-start; margin-top: 4px; font-size: 14px; }
 #pause h3 { margin: 10px 0 0; font-size: 13px; font-weight: 600; color: var(--dim); } #pause h3:first-child { margin-top: 0; }
+#pause dd > div + div { margin-top: 3px; } #pause dd b { font-weight: 600; color: #fff; }
 #pause dl { display: grid; grid-template-columns: 7em 1fr; gap: 7px 14px; margin: 0; } #pause dt { font-weight: 600; } #pause dd { margin: 0; color: #ffffffd9; } #pause [data-page] p { margin: 0; color: #ffffffd9; }
 @media (max-width: 560px) { #pause .acts { grid-template-columns: 1fr 1fr; } }
 

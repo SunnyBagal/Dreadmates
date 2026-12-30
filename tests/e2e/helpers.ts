@@ -11,7 +11,8 @@ export async function open(browser: Browser, query: string, faults: string[]): P
   const p = await ctx.newPage();
   p.on('console', (m) => { if (m.type() === 'error') faults.push(m.text()); });
   p.on('pageerror', (e) => faults.push(e.message));
-  p.on('requestfailed', (r) => faults.push(`failed: ${r.url()}`));
+  // A reload drops the tab's icon if it is still on its way. That is the browser's doing, not a fault.
+  p.on('requestfailed', (r) => { const why = r.failure()?.errorText; if (!(why === 'net::ERR_ABORTED' && r.url().endsWith('/icon.svg'))) faults.push(`failed: ${r.url()} ${why}`); });
   const began = Date.now();
   await p.goto(`${BASE}/?test=1&dpr=0.5&${here(query)}`);
   const opened = Date.now() - began;
