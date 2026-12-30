@@ -35,6 +35,8 @@ const SCENES = {
   // Gale's great wave going under us beside a raider, and Silk's two false ships drawing off from ours.
   wave: { hour: 18, storm: 0, ...fight, holdFire: true, swell: 0 },
   fleet: { hour: 12, storm: 0, ...fight, holdFire: true, acts: [[1, 'x', 6]] },
+  // Two doubles beside the crew they are copied from.
+  doubles: { hour: 18, storm: 1, ...fight, holdFire: true, acts: [[1, 'q', 6]], again: [1, 'q'] },
   dive: { hour: 12, storm: 0, ...fight, foe: undefined, sail: 0, speed: 0, anchor: 1, flood: 0, water: [14, -5, 4] },
   // Last, for the guardians knock you out, and after the sinking there is no ship.
   lair: { hour: 18, storm: 0, at: berth(3), anchor: 1, land: land(3), guards: 'wake' },
@@ -69,7 +71,7 @@ const links = await page.evaluate(() => window.links), rows = {}, bad = [];
 for (const name of names) {
   const s = SCENES[name], load = loadavg()[0];
   await page.waitForFunction(() => window.__dm.net().hp > 0, null, { timeout: 30000 });
-  await page.evaluate((s) => { const d = window.__dm, { third, hands, then, mauled, acts, ...m } = s; d.net().room.send('test', { foe: undefined, ...m }); d.thirdPerson(!!third);
+  await page.evaluate((s) => { const d = window.__dm, { third, hands, then, mauled, acts, again, ...m } = s; d.net().room.send('test', { foe: undefined, ...m }); d.thirdPerson(!!third);
     d.controls.zoomed = 0; d.controls.item = hands?.item ?? 0;
     setTimeout(() => { if (then) d.net().room.send('test', then); if (hands?.zoom) { const up = setInterval(() => { if (d.controls.zooming) { d.controls.zoomed = hands.zoom; clearInterval(up); } }, 50); } }, 900); }, s);
   // Out from behind the guns, eyes on the raider, and each calls their own.
@@ -78,6 +80,7 @@ for (const name of names) {
     await Promise.all(crew.map((p, n) => p.evaluate(([n, y]) => { const d = window.__dm; d.net().room.send('test', { ult: 100, place: [0.6, y, 2.4 - n * 1.3] }); d.controls.yaw = 1.5; d.controls.pitch = 0.12; }, [n, DECK[1]])));
     await page.waitForTimeout(700);
     for (const [who, key] of s.acts) await crew[who - 1].keyboard.press(key);
+    if (s.again) { await page.waitForTimeout(700); await crew[s.again[0] - 1].keyboard.press(s.again[1]); }
   }
   await page.waitForTimeout(2200);
   const r = await page.evaluate(async () => {
