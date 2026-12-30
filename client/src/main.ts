@@ -240,6 +240,9 @@ function frame(now: number): void {
   const nowUnder = camera.position.y < level - 0.02 && !inside;
   if (nowUnder !== under) { under = nowUnder; $('under').style.opacity = under ? '1' : '0'; }
   env.u.uUnder.value = under ? 1 : 0;
+  // The band keeps the server's own time. What we see is held back a little, by more on a worse connection, and mates would hear one another late.
+  audio.band(net.timeline.clock(now / 1000), net.voyage.tune, net.voyage.tuneAt, net.voyage.danger);
+  audio.sink(under);
   const mine = memory[net.slot].feet, away = Math.hypot(mine.x - pose.x, mine.z - pose.z);
   env.u.uSeaY.value = under ? level : away > 30 ? sea.height(mine.x, mine.z) : sea.height(pose.x, pose.z);
   ocean.update(sea, camera.position, ship.group.matrix, env, lost);
@@ -784,6 +787,7 @@ if (testing) {
       ready: () => !!net && !board.disabled,
       net: () => net, draw: () => renderer.render(scene, camera), parts: () => ({ sky, ocean: ocean.mesh, ship: ship.group, enemy: fight.ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group, below: depths.group, guards: guards.group }), env, pace: () => ({ sharp: pace.sharp, shadows: pace.shadows }), def: () => def, stats, controls, renderer, fight: () => fight, weapons: () => weapons, hud, sea, pose, memory, handy: () => reachable,
       invite: inviteLink, crew, guards, sharks, depths, names,
+      audio,
       loadMs: () => loadMs,
       board: () => setMode('playing'), pause: () => setMode('paused'), choose: () => setMode('choosing'),
       thirdPerson: (on: boolean) => { first = !on; },

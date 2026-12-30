@@ -6,6 +6,7 @@ import {
 } from '@dreadmates/shared';
 import { Arsenal } from './arsenal.ts';
 import { Battle, FOE, freshShip, type Sim } from './battle.ts';
+import { Conductor } from './conductor.ts';
 import { Crew, type Wants } from './crew.ts';
 import { Diving } from './diving.ts';
 import { Guards } from './guards.ts';
@@ -68,6 +69,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private loose = new Float32Array(BODIES);
   /** Seconds a line thrown to each swimmer still holds. */
   private lines = new Float32Array(BODIES);
+  private band = new Conductor();
   private stormTarget = 0;
   /** Set by tests to sail on with nobody at the wheel, keeping the wheel where it is. */
   private testPace = 0;
@@ -89,6 +91,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.enemy = new ShipSchema();
     for (let i = 0; i < BODIES; i++) this.state.hp.push(HP.full);
     this.state.hull = 1;
+    this.state.tune = this.state.tuneAt = this.state.danger = 0;
     this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at));
     this.haul = new Haul(this.state, this.ship, (type, m) => this.tell(type, m));
     this.powder = new Powder({
@@ -281,6 +284,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.recover(dt);
     if (this.sim.flood >= 1) this.goDown();
     this.syncShip();
+    this.band.step(st, dt);
     for (const p of st.players.values()) { this.haulIn(p, dt); this.changeFrame(p, dt); if (p.frame !== FRAME.SHIP && isBucket(p.load)) p.load = LOAD.NONE; }
   }
 
