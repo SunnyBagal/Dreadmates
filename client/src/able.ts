@@ -8,6 +8,7 @@ import type { GuardsView } from './guards.ts';
 import { HERO_VIEWS } from './heroes/views.ts';
 import type { View } from './heroes/part.ts';
 import type { SilkView } from './heroes/silk.ts';
+import { woes } from './heroes/woes.ts';
 import type { Net } from './net.ts';
 import type { ArmsView } from './scene/arms.ts';
 import type { CrewMesh } from './scene/crew.ts';
@@ -73,6 +74,7 @@ export class Abilities {
     this.calls.update(v);
     v.hint = '';
     for (const k in this.views) this.views[k]!.draw?.(v);
+    woes(v);
     this.calls.hint(v.hint);
   }
 }
