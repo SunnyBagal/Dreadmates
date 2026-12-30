@@ -76,6 +76,8 @@ export class Mind {
   yield = -2; yx = 0; yz = 0;
   /** The person who wanted the gun he was at, and when. */
   bumped = -1; bumpedAt = -9;
+  /** Until when he waits for the anchor to answer his press. */
+  tugged = -9;
   /** Until when his own hook is bringing something in. */
   towing = -9;
   /** Not before then does she look again for somewhere to throw a keg. */

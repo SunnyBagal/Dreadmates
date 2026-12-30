@@ -255,7 +255,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     s.sail = finite(m.sail, 0, 1, s.sail);
     if (m.pace !== undefined) this.testPace = finite(m.pace, -1, 1, 0);
     s.speed = finite(m.speed, 0, 12, s.speed);
-    s.anchor = finite(m.anchor, 0, 1, s.anchor);
+    if (m.anchor !== undefined) { s.anchor = finite(m.anchor, 0, 1, s.anchor); this.haulTo = undefined; }
     s.trim = finite(m.trim, -1, 1, s.trim);
     s.wheel = finite(m.wheel, -1, 1, s.wheel);
     if (typeof m.hour === 'number') this.state.t = whenHour(finite(m.hour, 0, 24, 8), this.state.t);
@@ -293,12 +293,12 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (Array.isArray(m.stock)) m.stock.forEach((n, i) => { if (i < this.state.stock.length) this.state.stock[i] = finite(n, 0, 9, 0); });
     if (m.planks !== undefined) this.state.planks = finite(m.planks, 0, PLANKS.most, PLANKS.start);
     if (m.next !== undefined) { this.raids = true; this.battle.next = finite(m.next, 0, 1e6, 0); }
-    if (m.breach) for (let i = 0; i < finite(m.breach, 0, 8, 1); i++) this.battle.breach(i % 2 ? -1 : 1, -3 + i * 1.4);
+    if (m.breach) for (let i = 0; i < finite(m.breach, 0, 12, 1); i++) this.battle.breach(i % 2 ? -1 : 1, -3 + i * 1.4);
     if (m.mates !== undefined) this.brains.free = !!m.mates;
     if (m.loaded) { p.pistol = PISTOL.holds; p.rifle = RIFLE.holds; p.charge = p.wait = 0; }
     if (m.hurt) this.hurt(p, finite(m.hurt, 0, 100, 0));
-    const station = finite(m.station, 0, 17, 0);
-    if (station) { p.station = station; p.ctl = station === STATION.HELM ? s.wheel : station === STATION.SAIL ? s.sail : station === STATION.CAPSTAN ? s.anchor : 0; p.ctl2 = station === STATION.HELM ? s.pace : s.trim; }
+    const station = finite(m.station, 0, 30, 0);
+    if (station) { p.station = station; p.ctl = station === STATION.HELM ? s.wheel : station === STATION.SAIL ? s.sail : 0; p.ctl2 = station === STATION.HELM ? s.pace : s.trim; }
     if (Array.isArray(m.place)) { const load = isBucket(p.load) ? p.load : LOAD.NONE; this.placeOnDeck(p); p.load = load; p.x = Number(m.place[0]); p.y = Number(m.place[1]); p.z = Number(m.place[2]); }
     if (Array.isArray(m.water)) { const [x, y, z] = m.water.map(Number); p.station = STATION.NONE; p.frame = FRAME.WATER; p.x = x; p.z = z; p.y = Math.max(y, seaBed(x, z)); p.vx = p.vy = p.vz = 0; p.grounded = false; this.diving.fresh(p.slot); }
     if (Array.isArray(m.aboard) && this.battle.foes[m.aboard[2] ? 1 : 0].is) { p.station = STATION.NONE; p.frame = foeFrame(m.aboard[2] ? 1 : 0); p.x = Number(m.aboard[0]); p.z = Number(m.aboard[1]); p.y = deckHeight(RAIDER, p.z); p.vx = p.vy = p.vz = 0; p.grounded = true; }
@@ -504,6 +504,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.haul.founder(this.pose);
     const at = stay.map((p) => (onFoe(p.frame) ? this.battle.foes[foeOf(p.frame)] : { x: p.x, z: p.z }));
     Object.assign(s, freshShip(), nextBerth(s, at, this.battle.foes.filter((f) => f.is !== FOE.NONE), Math.random), { anchor: 0 });
+    this.haulTo = undefined;
     this.battle.patchAll();
     this.haul.fitOut();
     this.bo.rest(s);
@@ -552,6 +553,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (h.act === 'bucket' || h.act === 'fill' || h.act === 'throw' || h.act === 'hang') return this.bail(p, h.act);
     if (h.act !== 'station') return this.haul.use(p, h, this.pose);
     const s = h.station!;
+    // The anchor is one press, up or down, and nobody stays at it.
+    if (s.id === STATION.CAPSTAN) { this.weigh((this.haulTo ?? this.sim.anchor) > 0.5 ? 0 : 1); return; }
     if (!isClimbing(s.id)) for (const o of this.state.players.values()) if (o.station === s.id && o !== p) {
       // A mate makes room for a person.
       if (!o.bot || p.bot) return;
@@ -561,7 +564,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (isBucket(p.load)) p.load = LOAD.NONE;
     p.station = s.id;
     const ship = this.sim;
-    p.ctl = s.id === STATION.HELM ? ship.wheel : s.id === STATION.SAIL ? ship.sail : ship.anchor;
+    p.ctl = s.id === STATION.HELM ? ship.wheel : ship.sail;
     p.ctl2 = s.id === STATION.HELM ? 0 : ship.trim;
   }
 
@@ -572,7 +575,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.haul.threw[p.slot] = this.state.t;
     // Bailing a dry ship is no help to anybody.
     if (this.sim.flood > 0.05 && this.sim.flood < 1) this.ables.ults.charge(p.slot, CHARGE.bucket);
-    if (this.sim.flood < 1) this.sim.flood = Math.max(0, this.sim.flood - BAIL.bucket);
+    if (this.sim.flood < 1) this.sim.flood = Math.max(0, this.sim.flood - BAIL.bucket / this.ship.roomy);
     this.broadcast('bail', { t: this.state.t, slot: p.slot, x: p.x, y: p.y, z: p.z, yaw: p.yaw });
   }
 
@@ -582,15 +585,29 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     else if (p.station === STATION.SAIL) {
       s.sail = p.ctl; s.trim = p.ctl2;
     }
-    else if (p.station === STATION.CAPSTAN) s.anchor = p.ctl;
+  }
+
+  /** Where the anchor is on its way to, 0 up or 1 down, or undefined when it is there. */
+  private haulTo: number | undefined;
+  private weigh(to: number): void { if (this.sim.flood < 1) this.haulTo = to; }
+  /** Up or down in the blink of an eye. */
+  private anchor(dt: number): void {
+    if (this.haulTo === undefined) return;
+    this.sim.anchor = approach(this.sim.anchor, this.haulTo, 4 * dt);
+    if (this.sim.anchor === this.haulTo) this.haulTo = undefined;
   }
 
   /** Speeding up lets the sail out and braking takes it in, unless a mate has the sail. With nobody at the wheel, Bo takes it. */
   private helm(dt: number): void {
     const s = this.sim;
+    this.anchor(dt);
     let steered = false, person = false, trimmed = false;
     for (const p of this.state.players.values()) {
-      if (p.station === STATION.HELM) { steered = true; person ||= !p.bot; }
+      if (p.station === STATION.HELM) {
+        steered = true; person ||= !p.bot;
+        // Asked to sail with the anchor down, up it comes by itself.
+        if (!p.bot && s.pace > 0.5 && s.anchor > 0.5 && this.haulTo === undefined) this.weigh(0);
+      }
       else if (p.station === STATION.SAIL) trimmed = true;
     }
     this.state.mate = this.brains.doing >= 0 && s.flood < 1 ? this.brains.doing : s.flood < 1 ? this.brains.shown() : MATE.WAITING;

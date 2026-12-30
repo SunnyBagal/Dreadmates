@@ -77,7 +77,7 @@ class Dial {
 }
 
 /** Bucketfuls left in her, in words. */
-const throws = (wet: number): string => { const n = throwsLeft(Math.min(1, wet)); return `${n} ${n === 1 ? 'bucketful' : 'bucketfuls'}`; };
+const throws = (wet: number, roomy: number): string => { const n = throwsLeft(Math.min(1, wet), roomy); return `${n} ${n === 1 ? 'bucketful' : 'bucketfuls'}`; };
 
 const ARMS = ['', 'Cutlass', 'Pistol', 'Rifle', 'Spyglass'];
 /** Seconds the next thing to do stays up. */
@@ -114,13 +114,14 @@ export class Hud {
     this.prompt.replaceChildren(...key.split(' ').flatMap(cap), ...words(text), ...(key2 ? [GAP, ...cap(key2), ...words(text2)] : []));
   }
   /** Top left while she is leaking: what to do about it, and how long there is to do it. */
+  private roomy = 1;
   private warn(open: number, wet: number, leak: number): void {
     let text = '', left = 0;
     if (open && wet < 1) {
-      left = Math.ceil((1 - wet) / (leak * LEAK.rate) / 5) * 5;
+      left = Math.ceil((1 - wet) * this.roomy / (leak * LEAK.rate) / 5) * 5;
       text = `${open} ${open === 1 ? 'hole' : 'holes'} below. Patch ${open === 1 ? 'it' : 'them'} or she sinks in ${left >= 60 ? `${Math.floor(left / 60)} min${left % 60 ? ` ${left % 60} s` : ''}` : `${left} s`}.`;
     }
-    if (!open && wet >= BAIL.tide && wet < 1) text = `Too much water for the pumps, and she is slow. ${this.bailing ? 'Fill the bucket below, throw it over the side.' : 'The buckets hang on the mast.'} ${throws(wet)} would empty her.`;
+    if (!open && wet >= BAIL.tide && wet < 1) text = `Too much water for the pumps, and she is slow. ${this.bailing ? 'Fill the bucket below, throw it over the side.' : 'The buckets hang on the mast.'} ${throws(wet, this.roomy)} would empty her.`;
     if (text === this.alarm) return;
     this.alarm = text;
     const box = $('alarm');
@@ -229,15 +230,15 @@ export class Hud {
   /** What F, or E, would do here. True if there was something to say. */
   private offer(net: Net, h: Handy, ours: Pose, at: Vec3): boolean {
     const now = net.timeline.now;
-    if (!h.act && net.self.load === LOAD.BUCKET && now[S.flood] > 0.02) { this.say('', `Fill the bucket below, in the hold      ${throws(now[S.flood])} to go`); return true; }
+    if (!h.act && net.self.load === LOAD.BUCKET && now[S.flood] > 0.02) { this.say('', `Fill the bucket below, in the hold      ${throws(now[S.flood], net.ship.roomy)} to go`); return true; }
     if (net.self.load === LOAD.BUCKET_FULL && h.act !== 'throw') { this.say('', net.self.y > net.ship.deck - 0.6 ? 'Face the side of the ship to throw it over' : 'Take it up on deck and throw it over the side'); return true; }
     if (this.giving > 0) this.one.show('Give up', 0, Math.min(1, this.giving / LOST.give), 'keep holding');
     const v = net.voyage, a = v.loot[h.item], load = net.self.load, thing = goods(load).the, sinks = load === LOOT.CHEST || load === LOOT.COFFER || load === LOOT.HOARD;
     const list = this.trading ? 'Close his list' : 'See what he sells';
     switch (h.act) {
-      case 'bucket': this.say('F', now[S.flood] > 0.02 && now[S.flood] < 1 ? `Take a bucket      ${throws(now[S.flood])} to empty her` : 'Take a bucket'); return true;
-      case 'fill': this.say('F', `Fill the bucket      ${throws(now[S.flood])} to go`); return true;
-      case 'throw': this.say('F', `or click      Throw the water over the side      ${throws(now[S.flood])} to go`); return true;
+      case 'bucket': this.say('F', now[S.flood] > 0.02 && now[S.flood] < 1 ? `Take a bucket      ${throws(now[S.flood], net.ship.roomy)} to empty her` : 'Take a bucket'); return true;
+      case 'fill': this.say('F', `Fill the bucket      ${throws(now[S.flood], net.ship.roomy)} to go`); return true;
+      case 'throw': this.say('F', `or click      Throw the water over the side      ${throws(now[S.flood], net.ship.roomy)} to go`); return true;
       case 'hang': this.say('F', 'Hang the bucket back up'); return true;
       case 'climb': this.say('F', load ? `Carry ${thing} aboard` : 'Climb aboard'); return true;
       case 'rescue':
@@ -316,6 +317,7 @@ export class Hud {
     }
     for (let i = 0; i < this.mates.length; i++) if (i >= crew) this.mates[i].show(false);
     this.bailing = isBucket(p.load);
+    this.roomy = net.ship.roomy;
     this.warn(open, wet, leakage(net.holes, net.voyage.hull, shutSide(net.voyage.works)));
     this.mate(net, now, p.station);
     if (p.station === STATION.DOWN) { this.quiet(); return this.say('', wet >= 1 ? 'Knocked out. You will wake on the next ship.' : `${this.felled || 'Knocked out.'}${this.felled ? '\n' : ' '}You will be back on your feet in a moment.`); }
@@ -356,7 +358,7 @@ export class Hud {
       }
       if (s.id >= STATION.CANNON) {
         // How far she carries as she is laid, over a flat sea.
-        const c = d.cannons[s.id - STATION.CANNON], left = fight.loading[s.id - STATION.CANNON], mortar = c.kind === 'mortar', far = mortar ? c2 : reachOf(d, c2);
+        const c = d.cannons[s.id - STATION.CANNON], left = fight.loading[s.id - STATION.CANNON], mortar = c.kind === 'mortar', far = mortar ? c2 : reachOf(d, c2, c.y);
         this.two.show('Range', 0, clamp(far / (mortar ? MORTAR.far : GUN.far), 0, 1), `${Math.round(far / 5) * 5} m`);
         this.one.show(mortar ? 'Mortar' : 'Cannon', 0, clamp(1 - left / reloadOf(c), 0, 1), left > 0 ? 'loading' : 'ready');
       }
@@ -365,7 +367,7 @@ export class Hud {
         this.two.hide();
         const off = wrapAngle(windDirection(now[S.t]) - now[S.heading] - c2 * TRIM_MAX);
         this.one.show('Sail', 0, c, c < 0.05 ? 'furled' : Math.abs(off) < 0.3 ? 'catching the wind' : off > 0 ? 'swing it left (A)' : 'swing it right (D)');
-      } else { this.two.hide(); this.one.show('Anchor', 0, 1 - c, c < 0.03 ? 'up' : c > 0.97 ? 'on the bottom' : c > 0.6 ? 'holding' : 'coming up'); }
+      }
       // At a gun the words would lie right across the target, so they soon go.
       // At the wheel they come to rest under the ship's own compass, and go once they have been read.
       this.gunned += dt; this.manning(true);
@@ -390,7 +392,7 @@ export class Hud {
         const at = S.crew + i * C.size;
         if (i !== net.slot && now[at + C.on] && now[at + C.station] === near.id && !net.isBot(i)) return this.say('', 'A mate has this');
       }
-      return this.say('F', near.name, there && 'T', there);
+      return this.say('F', near.id === STATION.CAPSTAN ? (now[S.anchor] > 0.5 ? 'Raise the anchor' : 'Drop the anchor') : near.name, there && 'T', there);
     }
     if (this.offer(net, handy, ours, me)) return;
     if (open && p.y > d.deck - 0.6) this.say('', 'Water is coming in. Go down the hatch and patch the holes.');

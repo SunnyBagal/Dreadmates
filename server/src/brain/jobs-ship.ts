@@ -93,9 +93,7 @@ const WEIGH: Job = {
   },
   act(b, m, dt) {
     if (b.world.sim.anchor < 0.02) return DONE;
-    if (!take(b, m, STATION.CAPSTAN, dt)) return GOING;
-    b.doing = HELM.CASTING;
-    m.body.work(0, 1); m.body.face(0, -0.1);
+    if (take(b, m, STATION.CAPSTAN, dt)) b.doing = HELM.CASTING;
     return GOING;
   },
 };
@@ -104,8 +102,7 @@ const MOOR: Job = {
   seek(b, m, offer) { if (onShip(m.p.frame) && b.world.helm.landing(b.world.def, b.world.sim) && !b.theirs(m, STATION.CAPSTAN)) offer(0, 115); },
   act(b, m, dt) {
     if (b.world.sim.anchor >= 1) return DONE;
-    if (!take(b, m, STATION.CAPSTAN, dt)) return GOING;
-    m.body.work(0, -1); m.body.face(0, -0.1);
+    take(b, m, STATION.CAPSTAN, dt);
     return GOING;
   },
 };

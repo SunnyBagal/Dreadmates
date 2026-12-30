@@ -150,7 +150,7 @@ export class Battle {
 
   step(ours: Sim, pose: Pose, sea: Sea, dt: number): void {
     for (let i = 0; i < this.loaded.length; i++) this.loaded[i] = Math.max(0, this.loaded[i] - dt);
-    ours.flood = stepFlood(ours.flood + (ours.flood < 1 ? this.timbers.gush : 0), this.timbers.leaking, dt);
+    ours.flood = stepFlood(ours.flood + (ours.flood < 1 ? this.timbers.gush : 0), this.timbers.leaking, dt, this.def.roomy);
     this.timbers.gush = 0;
 
     if (!this.any) {
@@ -210,7 +210,7 @@ export class Battle {
   gone(f: Foe, wait: number): void { f.is = FOE.NONE; if (!this.any) this.next = wait; }
 
   /** Whether they hunt in a pair: only after a crew that has sold a few chests, or one chest and sails a Galleon. Never in anybody's first fight. */
-  get pairs(): boolean { return (this.st.voyage ?? 0) >= (this.def.level > 2 ? 1 : RAID.pair); }
+  get pairs(): boolean { return (this.st.voyage ?? 0) >= (this.def.cannons.length > 8 ? 1 : RAID.pair); }
   /** A raid begins: one of them, or two from either side. */
   private raid(ours: Sim): void {
     const two = this.pairs && this.random() < RAID.two, bearing = ours.heading + (this.random() - 0.5) * 2.4;

@@ -106,7 +106,7 @@ const IDLE: Job = {
       s.left = 18 + b.random() * 30;
       // Bo keeps by the wheel. The others drift between the rails, the guns and the bow.
       const spots: [number, number][] = p.slot === 4 ? (b.free && sim.anchor > 0.6 ? [[1.15, d.helmZ - 0.9], [-1.15, d.helmZ - 0.4], [1.3, d.helmZ + 0.5], [-0.8, d.stairs.z1 + 1]] : [[1.15, d.helmZ - 0.9]])
-        : [[d.beam - 1.1, d.stairs.z1 + 0.7], [-(d.beam - 1.1), d.stairs.z1 + 0.7], [d.beam - 1.2, d.mast.z + 2.2], [-(d.beam - 1.2), d.mast.z + 2.2], [0.8, d.capstanZ - 1.2], [-0.8, d.capstanZ - 1.2], [0.9, d.mast.z - 1.2]];
+        : [[d.beam - 1.1, d.stairs.z1 + 0.7], [-(d.beam - 1.1), d.stairs.z1 + 0.7], [d.beam - 1.2, d.mast.z + 2.2], [-(d.beam - 1.2), d.mast.z + 2.2], [0.8, d.anchorZ - 1.2], [-0.8, d.anchorZ - 1.2], [0.9, d.mast.z - 1.2]];
       // Not in anybody's face, nor where another mate means to stand.
       const roomy = spots.filter(([x, z]) => !b.folk.some((q) => q !== p && onShip(q.frame) && Math.hypot(q.x - x, q.z - z) < 1.8) && !b.minds.some((o) => o !== m && Math.hypot(o.idle.x - x, o.idle.z - z) < 1.3));
       const from = roomy.length ? roomy : spots, [x, z] = from[Math.floor(b.random() * from.length)];

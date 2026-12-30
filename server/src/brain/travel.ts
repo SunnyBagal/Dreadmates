@@ -1,4 +1,4 @@
-import { BTN, FRAME, LOAD, bucketHook, hullHalfWidth, foeOf, isBucket, islandAt, landFloor, onDeck, onFoe, onShip, RAIDER, shipToWorld, stationById, worldToShip, type ShipDef } from '@dreadmates/shared';
+import { STATION, BTN, FRAME, LOAD, bucketHook, hullHalfWidth, foeOf, isBucket, islandAt, landFloor, onDeck, onFoe, onShip, RAIDER, shipToWorld, stationById, worldToShip, type ShipDef } from '@dreadmates/shared';
 import { dash } from './quick.ts';
 import type { Brains } from './brains.ts';
 import { flat, vec, type Mind } from './mind.ts';
@@ -105,6 +105,8 @@ function board(b: Brains, m: Mind, dt: number): void {
 
 /** Walk to a station and take hold of it. True once his hands are on it. */
 export function take(b: Brains, m: Mind, id: number, dt: number): boolean {
+  // The anchor is not held: one press, and then he waits a little for it to answer.
+  if (id === STATION.CAPSTAN && b.now < m.tugged) return true;
   const { p, body } = m, { def: d } = b.world;
   if (p.station === id) return true;
   const s = stationById(d, id)!;
@@ -113,7 +115,7 @@ export function take(b: Brains, m: Mind, id: number, dt: number): boolean {
   // Something lying about may be what F would pick up instead: look past it.
   const askew = m.timer > 0.8 ? [0.7, -0.7, 1.2, -1.2][Math.floor(m.timer * 1.6) % 4] : 0, yaw = body.toward(s.prop.x, s.prop.z) + askew;
   body.face(yaw);
-  if (body.facing(yaw)) { const h = m.handy(b); if (h.act === 'station' && h.station?.id === id) body.press(BTN.USE); }
+  if (body.facing(yaw)) { const h = m.handy(b); if (h.act === 'station' && h.station?.id === id) { body.press(BTN.USE); if (id === STATION.CAPSTAN) m.tugged = b.now + 0.7; } }
   return false;
 }
 /** Get rid of the bucket before other work: back on its hook, unless it goes there by itself. True while he is at it. */

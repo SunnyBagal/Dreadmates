@@ -167,7 +167,7 @@ export class Brains {
     return this.world.st.mark === e.id + 1 && this.minds.every((m) => m.order !== ORDER.FIGHT || m.told < this.markedAt);
   }
   /** Seconds until she goes down if nobody does anything. */
-  get doom(): number { const { sim, st } = this.world; return this.holes ? (1 - sim.flood) / (leakage(st.holes, st.hull, shutSide(st.works)) * LEAK.rate) : 999; }
+  get doom(): number { const { sim, st } = this.world; return this.holes ? (1 - sim.flood) / (leakage(st.holes, st.hull, shutSide(st.works)) * LEAK.rate) * this.world.def.roomy : 999; }
   private crying = 999;
   /** Who stays on the guns. It keeps to one mate for as long as it can. */
   private post(): void {
