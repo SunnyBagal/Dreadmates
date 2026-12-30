@@ -1,0 +1,43 @@
+/* Written by tools/ui/bake.mjs: where each baked piece lies on its sheet. Do not edit. */
+:root { --bars: url("/ui/bars.webp"); --bars-wide: 346.667px; }
+.ico { background: url("/ui/icons.webp") calc(var(--s) * -1 * var(--x)) calc(var(--s) * -1 * var(--y)) / calc(var(--s) * 5) auto no-repeat; }
+.ico-fruit { --x: 0; --y: 0; }
+.ico-planks { --x: 1; --y: 0; }
+.ico-gold { --x: 2; --y: 0; }
+.ico-powder { --x: 3; --y: 0; }
+.ico-barrel { --x: 4; --y: 0; }
+.ico-bucket { --x: 0; --y: 1; }
+.ico-mend { --x: 1; --y: 1; }
+.ico-guns { --x: 2; --y: 1; }
+.ico-loot { --x: 3; --y: 1; }
+.ico-follow { --x: 4; --y: 1; }
+.ico-fight { --x: 0; --y: 2; }
+.ico-fetch { --x: 1; --y: 2; }
+.ico-hold { --x: 2; --y: 2; }
+.ico-free { --x: 3; --y: 2; }
+.ico-grapple { --x: 4; --y: 2; }
+.ico-skip { --x: 0; --y: 3; }
+.ico-stream { --x: 1; --y: 3; }
+.ico-patch { --x: 2; --y: 3; }
+.ico-breath { --x: 3; --y: 3; }
+.ico-glass { --x: 4; --y: 3; }
+.bar.ship > i::after { background-position: 0px 0px; }
+.bar.me > i::after { background-position: 0px -54px; }
+.bar.mate-hp > i::after { background-position: 0px -95px; }
+.bar.tube > i::after { background-position: 0px -132px; }
+.bar.ship > i > b { background-position: 0px -166px; }
+.bar.ship > .wet > b { background-position: 0px -185px; }
+.bar.me > i > b { background-position: 0px -194px; }
+.bar.mate-hp > i > b { background-position: 0px -212px; }
+.bar.tube > i > b { background-position: 0px -226px; }
+.bar.tube.air > i > b { background-position: 0px -237px; }
+.bar.ship > i > b::after { background-position: -222px -237px; }
+.bar.ship > .wet > b::after { background-position: -232px -237px; }
+.bar.me > i > b::after { background-position: -242px -237px; }
+.bar.mate-hp > i > b::after { background-position: -252px -237px; }
+.bar.tube > i > b::after { background-position: -262px -237px; }
+.bar.tube.air > i > b::after { background-position: -272px -237px; }
+.port { background-position: -282px -237px; }
+.switch::after { background-position: 0px -303px; }
+input[type="range"]::-moz-range-thumb { background-position: 0px -303px; }
+input[type="range"]::-webkit-slider-thumb { background-position: 0px -303px; }
