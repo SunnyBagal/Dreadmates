@@ -175,10 +175,11 @@ export class Fight {
     if (c.kind === 'mortar') { this.lie.traverse = traverse * 0.55; this.lie.lift = 0.04 + 0.24 * (lay / MORTAR.far); } else barrel(ours, c, traverse, lay, this.lie);
   }
 
+  private battered = 0;
   private enemy(T: Float64Array, t: number, sea: Sea, ours: Pose, dt: number): void {
     const on = T[S.foe] > 0 && T[S.fflood] < 1.97, d = RAIDER;
     this.ship.group.visible = on;
-    if (!on) return;
+    if (!on) { this.battered = 0; return; }
     const swing = clamp(wrapAngle(T[S.fheading] - this.lastHeading) / dt, -0.5, 0.5);
     this.lastHeading = T[S.fheading];
     this.turn += (swing - this.turn) * (1 - Math.exp(-dt * 5));
@@ -195,6 +196,9 @@ export class Fight {
       g.traverse += (aim - g.traverse) * (1 - Math.exp(-dt * 2)); g.lift += ((Math.abs(off) < 1 ? 0.12 : GUN.rest) - g.lift) * (1 - Math.exp(-dt * 2)); g.kick = kick(this.since[1][i], GUN.reload);
     });
     this.ship.update(r, T[S.storm]);
+    // Hers is told by the water in her. She pumps it out, but her scars stay.
+    this.battered = Math.max(this.battered, Math.min(1, T[S.fflood]));
+    this.ship.hurt(1 - this.battered);
     this.wake.ship(this.pose.x, this.pose.z, this.pose.heading, T[S.fspeed], dt, d, 1);
     const v = this.view;
     this.men.update(this.crew, v, r.wheel, to, t, dt);

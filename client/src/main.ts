@@ -419,6 +419,7 @@ function drawRig(t: number, storm: number, dt: number): void {
   rig.wind = windDirection(t);
   rig.fill += (fill - rig.fill) * (1 - Math.exp(-dt * 2.5));
   ship.update(rig, storm);
+  ship.hurt(n.voyage.hull, n.holes);
   wake.ship(pose.x, pose.z, pose.heading, T[S.speed], dt);
 
   // Spray when the bow drops into a wave.
