@@ -10,7 +10,7 @@
 
 **The ship syncs its controls too** (wheel, sail, trim, anchor), beyond the five fields in the brief, because everyone must see them move. Height, pitch, roll and turning are still worked out from the waves and heading.
 
-**Every ship comes from one definition** (`shared/src/ship.ts`). The crew starts on the Cutter (level 1, 14.5 m). The first ship built is kept as the Brig (level 2, 24.5 m) and is bought from the trader. `?ship=2` still opens it for tests. The rules, the mesh and the sea's cut-out all take a definition, so the enemy ship can use them too.
+**Every ship comes from one definition** (`shared/src/ship.ts`). The crew starts on the Cutter (level 1, 14.5 m). The Brig (level 2, 24.5 m) is free from the start. The Galleon (level 3, 32 m, 8 guns, thick oak, slow to turn) is what gold is for. `?ship=2` and `?ship=3` open them for tests. The rules, the mesh and the sea's cut-out all take a definition, so the enemy ship can use them too.
 
 **The ship drives like a car, with Black Flag's rules on top.** W gathers speed while held, S brakes and then goes astern, A and D steer only while held. W lets the sail out and S takes it in, unless a mate is on the sail. Let go and she runs on at a cruise, and Bo takes the wheel. She turns tightest at about half speed. Wind helps or hinders by about a third and never stops her. In third person the wheel gives a wide chase view of the whole ship.
 
@@ -92,7 +92,7 @@
 
 **The trader keeps a small open-fronted stall of weathered timber and sailcloth,** in keeping with about 1800. The owner chose the size and ruled out fairground colours. He fetches everything but the great chest and the hoard, so a full hold takes one press to sell.
 
-**The black island is on no chart.** It is marked once the crew has been near it. Its guardians are tuned by simulated fights with the real weapons: one careful player usually loses, two usually win. Rerun `tests/unit/guards.test.ts` after any weapon change. Every blow has a fixed warning and they stop turning before it lands, so stepping aside always works. From the ship or the shallows they take a fifth of the damage, so guns alone cannot clear the island.
+**The black island is on no chart.** It is marked once the crew has been near it. The Bellwarden is meant to beat most crews: about 1 in 20 excellent players win alone, 1 in 4 good pairs, half of threes, 7 in 10 fours, checked by simulation. Rerun `tests/unit/guards*.test.ts` after any change to weapons, health or healing. Two Skullbacks fight beside him as a pair. Every blow has a warning, though some are feints and some hang. Out of reach, guardians fold up and heal, so shooting from safety never wins.
 
 **Never spread a room input.** `{ ...input }` loses its fields and gave a knocked-out player a position that was not a number.
 
@@ -100,7 +100,7 @@
 
 **The full chest sinks, everything else floats.** Let go of it in deep water, or lose the ship, and it lies on the bottom under gulls and bubbles until it is hauled up from a ship or a swimmer above. Losing the ship therefore costs time, not the chest.
 
-**Each sale gives the next map.** The X moves to another of five spots, and each chest is worth 50 gold more. Gold buys fruit, planks, powder and, once, the Brig. She is earned, and the browser remembers it.
+**Each sale gives the next map.** The X moves to another of five spots, and each chest is worth 50 gold more. Gold buys fruit, planks, powder and, once, the Galleon, for 3900. She is earned, and the browser remembers it. The guardians' hoard is worth eight chests: a crew that beats him may have her early.
 
 **A day is 720 seconds of the shared clock,** half a minute an hour, full dark from 22:00 to 04:00. Nothing extra is sent. The sun hands over to the moon while neither lights anything, so one shadow light is enough. Two lamps are real lights; other lamplight is worked out once per corner when a mesh is built.
 
@@ -130,7 +130,7 @@
 
 **Orders at the counter are taken one at a time,** so nobody pays for nothing. He never buys back what he sold.
 
-**Changing ships takes the damage along.** Otherwise swapping at a pier was a free repair. Only a Brig fresh from the trader is sound.
+**Changing ships takes the damage along.** Otherwise swapping at a pier was a free repair. Only a Galleon fresh from the trader is sound.
 
 **F goes to what you look at most squarely.** What drifts past loses a near tie, so a barrel cannot steal the key from a gun or a lever.
 
@@ -175,3 +175,39 @@
 **The sound card is opened before play and stays silent until the first click or key.** Opening it on that click stopped the page for a quarter of a second.
 
 **Pinned versions:** see each `package.json`. The dev start uses pnpm and Node's own TypeScript support, so there is no extra runner.
+
+**With a person at the wheel and a raider about, one mate keeps the guns even while she leaks.** The owner asked for it. Bo alone may lose the ship that way.
+
+**The newest order counts.** T always calls Bo to the wheel, whatever he was told before. One mate always minds the ship while she is under way. Patching takes two in peace, one in a fight, two if she is about to sink.
+
+**Mates carry and sell one thing at a time.** Only a person sells the lot in one press.
+
+**Mates use their Q by themselves, but an ultimate only when told.** They fill one as people do. Hold G, then Q or X.
+
+**On the black island hurt mates fight on only while a person there is fighting too,** so they cannot win it for someone who watches. One who is knocked down rests 6 s aboard. A good player with three mates wins about 1 in 6, an excellent one about 1 in 3.
+
+**A head hit does double harm and turns the dot red,** on the server's word. Far off, a person's trunk is drawn stouter, never arms or height, so sight and hits stay together. Whoever fires shows through dark and haze.
+
+**A cut that meets wood goes through its swing.** Only enemies stop a blade.
+
+**Sponsor slots are empty boxes,** outlined only with `?ads=1`, and left out where the window is too small.
+
+**There may be two raiders, never more.** Pairs come only to a crew that has sold a few chests or sails a bigger ship; a free Brig does not count. The first raider of a voyage is gentle. They mend, pump, duck and board, and a sunk one leaves one barrel for certain, the rest by luck.
+
+**Some captains have one trick:** smoke, red-hot shot or a boarding hook. Each is seen coming and stopped by hurting the man at it. Hot shot opens a second hole and singes those near it, but sets nothing on fire.
+
+**Raid balance is judged on 100 raids or more, on fresh seeds** (`tests/unit/crews.ts`): sets of 24 to 40 were off by 15 points. At the second chest, with Bo aboard, one player without a hero wins about half, one with a hero up to about three quarters.
+
+**Every hero has a Q with charges and an ultimate that fills by helping.** Both act on enemies through a few plain verbs (hold, blind, pull, burn, push), and each enemy says how much of each it feels. The great monster shrugs most off, and a straw man fools him once per part.
+
+**Any pair the manual names can be done by its two heroes alone.** The choosing screen names the pairs, the manual says how. Friends whose heroes make a pair are told once, in a calm moment, as is what Q and X do.
+
+**How raiders answer the heroes:** they cut Rook's lines one at a time, and nobody on a ship held by Nix's chain can cut his hook's rope. A side held under cannot be mended. A shot from a ship they are not watching counts double. They cannot ride the great wave.
+
+**Whoever of ours steers keeps her stern to Gale's great wave,** or her bow if there is no time to come round. A person at the wheel is never overruled. On our own deck her Q is a gust only when a raider aboard is before her.
+
+**A guardian's blow is judged against the moment the player was looking at,** up to half a second back, and the pull of wind and chain uses the same moment on both sides. Our own screen shows the sting at once, but not for a blow Tully's oak takes; health changes only when the server says so. Felled near a guardian, you are seen from outside.
+
+**The band's clock counts half a ping,** so a crew hears the shanties together. All three are sung; the owner chose every take.
+
+**Browser tests close their pages and run one at a time.** Left open, the ships of earlier tests sailed on in the same browser, and a start took up to 27 s.
