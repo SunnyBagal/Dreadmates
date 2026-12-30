@@ -103,3 +103,33 @@ test('a new captain can add a mate without losing the existing crew', async ({ b
   await expect(a.locator('.crew-size')).toContainText('4 / 4');
   expect(faults).toEqual([]);
 });
+
+test('the light behind the pirate is painted anew when the window changes size', async ({ browser }) => {
+  const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults);
+  await p.evaluate(() => window.__dm.choose());
+  // The share of the open middle of the screen that glows like the late sun.
+  const sun = async () => {
+    await p.evaluate(async () => { for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); });
+    const png = (await p.screenshot()).toString('base64');
+    return p.evaluate(async (data) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+      const g = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+      g.drawImage(image, 0, 0);
+      const { data: c } = g.getImageData(image.width * 0.36, image.height * 0.2, image.width * 0.3, image.height * 0.4);
+      let lit = 0;
+      for (let i = 0; i < c.length; i += 4) if (c[i] > 200 && c[i + 1] > 90 && c[i + 1] < 215 && c[i + 2] < 140) lit++;
+      return lit / (c.length / 4);
+    }, png);
+  };
+  const first = await sun();
+  expect(first).toBeGreaterThan(0.15);
+  for (const [width, height] of [[1440, 900], [1000, 600]]) {
+    // The ships have a plain blue light. It must not stay behind the pirates.
+    await p.getByRole('button', { name: 'Ships', exact: true }).click();
+    expect(await sun()).toBeLessThan(0.05);
+    await p.setViewportSize({ width, height });
+    await p.getByRole('button', { name: 'Pirates', exact: true }).click();
+    expect(await sun(), `${width}x${height}`).toBeGreaterThan(first * 0.7);
+  }
+  expect(faults).toEqual([]);
+});
