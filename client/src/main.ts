@@ -765,6 +765,7 @@ if (testing) stats.toggle();
 
 async function start(): Promise<void> {
   const began = performance.now();
+  void audio.ready();
   const roomId = params.get('room');
   let note = '';
   const choice = lastChoice();
