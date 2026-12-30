@@ -545,7 +545,7 @@ function placeCamera(dt: number): void {
     return;
   }
   if (lying) {
-    lieWay = lookOn(m.feet, guards.hulks, lieWay, lieAt);
+    lieWay = lookOn(m.feet, guards.hulks, lieWay, lieAt, lieCut);
     look.set(m.feet.x, m.feet.y + 0.5, m.feet.z);
     let near = 9; for (const h of guards.hulks) { const far = Math.hypot(h.x - m.feet.x, h.z - m.feet.z); if (far < near) { near = far; a.x = h.x; a.y = h.y + 1.4; a.z = h.z; } }
     if (near < 9) look.lerp(behind.set(a.x, a.y, a.z), 0.4 * (1 - near / 9));

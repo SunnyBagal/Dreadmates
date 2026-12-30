@@ -28,3 +28,7 @@ it('keeps to the side it is on while they shuffle about', () => {
 it('puts an eye that something has walked into back outside it', () => {
   const h = crab(0, 0), e = { x: 0.3, y: h.y + 1, z: 0.2 }; outOf(e, [h]); expect(Math.hypot(e.x, e.z)).toBeCloseTo(2.05, 5); expect(CLEAR).toBeGreaterThan(0.5);
 });
+it('looks from the open side when one of them stands half over the fallen', () => {
+  const g = GUARD_POSTS[0], body = { x: g.x, y: groundHeight(g.x, g.z), z: g.z }, eye = { x: 0, y: 0, z: 0 };
+  for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, sin = Math.sin(a), cos = Math.cos(a); lookOn(body, [crab(g.x + sin * 1.3, g.z + cos * 1.3)], a, eye, true); expect((eye.x - g.x) * sin + (eye.z - g.z) * cos, `${k}`).toBeLessThan(1); }
+});
