@@ -1,4 +1,4 @@
-import { BLOWS_ON, BTN, EYE, FRAME, GRAPPLE, HERO, HOOK, RAIDER, STATION, STICKY, WORK, aimHook, flyBall, hullHalfWidth, leakage, lob, lobbed, mayAble, noCatch, onShip, shipToWorld, worldToShip, wrapAngle, type Catch, type Pose, type Vec3 } from '@dreadmates/shared';
+import { BLOWS_ON, BOON, BTN, EYE, FRAME, GRAPPLE, HERO, HOOK, HP, RAIDER, STATION, STICKY, WORK, aimHook, flyBall, hullHalfWidth, leakage, lob, lobbed, mayAble, noCatch, onShip, shipToWorld, worldToShip, wrapAngle, type Catch, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Foe } from '../foe.ts';
 import type { Brains } from './brains.ts';
 import { flat, vec, type Mind } from './mind.ts';
@@ -63,6 +63,16 @@ function wall(b: Brains, m: Mind): boolean {
   return true;
 }
 
+/** Silk leaves a straw man when somebody has just hurt them and less than half their health is left. */
+function straw(b: Brains, m: Mind): boolean {
+  const { p, body } = m;
+  return b.world.st.hp[p.slot] < HP.full / 2 && m.hurt < HURT && p.frame !== FRAME.WATER && p.grounded && p.station === STATION.NONE && !p.load && body.press(BTN.ABILITY);
+}
+/** Seconds after a wound in which whoever did it is still about. */
+const HURT = 3;
+/** Unseen, and with nothing to gain by a shot or a cut, which would show them at once. */
+export const hiding = (b: Brains, m: Mind): boolean => m.p.hero === HERO.SILK && m.p.station === STATION.NONE && (b.world.st.boons[m.p.slot] & BOON.UNSEEN) !== 0;
+
 /** Metres clear of the blast that every friend must be, for the ships do not stand still while it burns. */
 const CLEAR = STICKY.reach + 5;
 const from = vec(), v = vec(), at = vec(), last = vec(), spot = vec(), l = vec();
@@ -116,7 +126,7 @@ function keg(b: Brains, m: Mind): boolean {
 /** Metres off at which it is worth working out whether a keg would reach. */
 const LOB = 48;
 
-const QUICK: Readonly<Partial<Record<number, (b: Brains, m: Mind) => boolean>>> = { [HERO.EMBER]: keg, [HERO.TULLY]: shut, [HERO.GALE]: wall };
+const QUICK: Readonly<Partial<Record<number, (b: Brains, m: Mind) => boolean>>> = { [HERO.EMBER]: keg, [HERO.TULLY]: shut, [HERO.GALE]: wall, [HERO.SILK]: straw };
 
 /** Could Rook's hook fetch something this far off, by the look of it? Not with a raider near: it might take hold of her instead. */
 export const throws = (b: Brains, m: Mind, a: { x: number; z: number }): boolean =>
