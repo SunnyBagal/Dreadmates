@@ -2,7 +2,7 @@ import { Room, type Client } from '@colyseus/core';
 import {
   hopAshore,  BAIL, BTN, CUTTER, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LEAK, LOAD, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, worldToShip, wrapAngle,
-  RAIDER, freshArms, type Pose, type ShipDef, type Vec3,
+  HANDS, RAIDER, freshArms, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { Arsenal } from './arsenal.ts';
 import { Battle, FOE, freshShip, type Sim } from './battle.ts';
@@ -27,7 +27,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   state = new VoyageState();
   inputs = this.defineInput(InputSchema, {
     bufferMaxSize: 64,
-    sanitize: { mx: [-1, 1], mz: [-1, 1] },
+    sanitize: { mx: [-1, 1], mz: [-1, 1], hands: [0, HANDS.all] },
   });
 
   private ship: ShipDef = CUTTER;
