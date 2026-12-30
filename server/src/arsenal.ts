@@ -61,7 +61,7 @@ export class Arsenal {
     if (best) {
       to.x = from.x + (to.x - from.x) * along; to.y = from.y + (to.y - from.y) * along; to.z = from.z + (to.z - from.z) * along;
       k = 'flesh';
-      best.strike(id, gun.damage, dir.x * gun.push, dir.z * gun.push, p.slot);
+      best.strike(id, gun.damage, dir.x * gun.push, dir.z * gun.push, p.slot, true);
     }
     this.send('shot', { t, slot: p.slot, item, a: [from.x, from.y, from.z], b: [to.x, to.y, to.z], k } satisfies ShotNews);
   }

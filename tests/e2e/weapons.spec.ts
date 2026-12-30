@@ -45,7 +45,8 @@ test('shoot the raider\'s crew from a moving deck with 150 ms of delay: your han
   expect((await self(a)).rifle).toBe(0);
   await expect.poll(async () => (await self(a)).rifle, { timeout: 5000 }).toBe(1);
 
-  // Two pistol balls for one of the others. The wheel changes weapon too.
+  // Two pistol balls hurt one of the others and no more. The wheel changes weapon too.
+  await a.evaluate(() => { const n = window.__dm.net(), on = n.onBattle; window.flesh = 0; n.onBattle = (k: string, m: any) => { on(k, m); if (k === 'shot' && m.slot === n.slot && m.k === 'flesh') window.flesh++; }; });
   await a.evaluate(() => window.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 })));
   await expect(a.locator('#arms')).toContainText('Pistol');
   await track(a, 1);
@@ -53,7 +54,8 @@ test('shoot the raider\'s crew from a moving deck with 150 ms of delay: your han
   expect(await click(a)).toBeLessThan(100);
   await a.waitForTimeout(400);
   expect(await click(a)).toBeLessThan(100);
-  await expect.poll(() => men(a)).toBe(4);
+  await expect.poll(() => a.evaluate(() => window.flesh)).toBe(2);
+  expect(await men(a)).toBe(6);
   expect((await self(a)).pistol).toBe(0);
   expect(await a.evaluate(() => window.__dm.net().correction)).toBeLessThan(0.01);
   expect(faults).toEqual([]);

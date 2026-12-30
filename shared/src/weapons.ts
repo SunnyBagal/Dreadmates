@@ -7,7 +7,7 @@ import { STATION, type ShipDef } from './ship.ts';
 
 /** Times are in steps of a sixtieth, whole numbers, so both ends always agree on which step a gun was ready. */
 export interface Gun { holds: number; again: number; load: number; range: number; damage: number; push: number; /** How near a ball need pass. */ ball: number }
-export const PISTOL: Gun = { holds: 2, again: 16, load: 75, range: 45, damage: 45, push: 2.5, ball: 0.16 };
+export const PISTOL: Gun = { holds: 2, again: 16, load: 75, range: 45, damage: 15, push: 2.5, ball: 0.16 };
 export const RIFLE: Gun = { holds: 1, again: 24, load: 160, range: 120, damage: 95, push: 4, ball: 0.12 };
 /** One swing: steps between swings, how far it reaches, how wide each of its three passes is, and how far to each side they go. */
 export const SWORD = { again: 24, reach: 2.5, wide: 0.75, sweep: 0.6, damage: 35, push: 5 } as const;
@@ -137,8 +137,8 @@ export function passes(a: Vec3, b: Vec3, x: number, z: number, y0: number, y1: n
   return s0 <= s1 ? s0 : -1;
 }
 
-/** Raiders on foot: how tough, how often each musket speaks (seconds, and how much that varies), how long he takes aim, how far he will try, how badly he shoots, and what it costs you. */
-export const RAIDERS = { health: 60, every: 5.5, vary: 4, aim: 1, range: 48, spread: 0.045, damage: 8, walk: 2.4, girth: 0.42, tall: 1.6 } as const;
+/** Raiders on foot: how tough, how often each musket speaks (seconds, and how much that varies), how long he takes aim, how far he will try, how badly he shoots, and what it costs you. `flinch` is how long a wound keeps him from taking aim again. */
+export const RAIDERS = { health: 60, flinch: 1.2, every: 5.5, vary: 4, aim: 1, range: 48, spread: 0.045, damage: 8, walk: 2.4, girth: 0.42, tall: 1.6 } as const;
 /** Where they stand on her deck: the captain at his wheel, and two who cross to whichever side you are on. */
 export const RAIDER_POSTS = (d: ShipDef): { x: number; y: number; z: number; crosses: boolean }[] => {
   const helm = d.stations[0];

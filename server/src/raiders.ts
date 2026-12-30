@@ -109,7 +109,12 @@ export class Raiders implements Targets {
   strike(id: number, damage: number): void {
     if (this.hp[id] <= 0) return;
     this.hp[id] -= damage;
-    if (this.hp[id] > 0) return;
+    if (this.hp[id] > 0) {
+      // Any wound spoils his aim, and he must begin it again.
+      this.wait[id] = Math.max(this.wait[id], RAIDERS.aim + RAIDERS.flinch);
+      if (id > 0) this.bit(MEN.aim << (id - 1), false);
+      return;
+    }
     this.bit(1 << id, false);
     if (id > 0) this.bit(MEN.aim << (id - 1), false);
   }

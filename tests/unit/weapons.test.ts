@@ -121,8 +121,8 @@ const aim = (p: PlayerState, ours: Pose, to: Vec3) => {
 const POSTS = RAIDER_POSTS(RAIDER);
 
 describe('what a blow strikes', () => {
-  it('a rifle ball fells the captain, and two pistol balls do', () => {
-    for (const [item, shots] of [[ITEM.RIFLE, 1], [ITEM.PISTOL, 2]]) {
+  it('a rifle ball fells the captain, and a pistol only finishes a hurt one', () => {
+    for (const [item, shots] of [[ITEM.RIFLE, 1], [ITEM.PISTOL, 4]]) {
       const w = meet(), p = player({ item });
       w.step(5);
       const to = shipToWorld(w.foe, POSTS[0].x, POSTS[0].y + 1.2, POSTS[0].z, { x: 0, y: 0, z: 0 });
@@ -132,6 +132,19 @@ describe('what a blow strikes', () => {
       expect(news).toHaveLength(shots); expect(news[0].k).toBe('flesh'); expect(news[0].slot).toBe(0);
       expect(Math.hypot(news[0].b[0] - to.x, news[0].b[2] - to.z)).toBeLessThan(0.8);
     }
+  });
+  it('a pistol does about a third of a cut, and any wound spoils a musketeer\'s aim', () => {
+    expect(PISTOL.damage * PISTOL.holds).toBeLessThan(SWORD.damage);
+    expect(RIFLE.damage).toBeGreaterThan(PISTOL.damage * 5);
+    const w = meet(2);
+    w.join({ slot: 0 });
+    for (let i = 0; i < 60 * 30 && !(w.st.men & MEN.aim); i++) w.step(1, false);
+    expect(w.st.men & MEN.aim).toBe(MEN.aim);
+    w.men.strike(1, PISTOL.damage);
+    expect(w.st.men & MEN.aim).toBe(0); expect(w.st.men & 2).toBe(2);
+    const shots = w.log.filter((l) => l.type === 'shot' && (l.m as ShotNews).slot === -2).length;
+    w.step(60 * 2, false);
+    expect(w.log.filter((l) => l.type === 'shot' && (l.m as ShotNews).slot === -2).length).toBe(shots);
   });
   it('is judged against what the shooter saw, though she has sailed on since', () => {
     const w = meet(), p = player({ item: ITEM.RIFLE });
@@ -236,6 +249,12 @@ describe('shots ashore', () => {
   });
   it('set off a powder keg, which a cutlass does not', () => {
     expect(SWORD.damage).toBeLessThan(KEG.tough);
-    expect(Math.min(PISTOL.damage, RIFLE.damage)).toBeGreaterThanOrEqual(KEG.tough);
+    for (const item of [ITEM.PISTOL, ITEM.RIFLE]) {
+      const w = meet(), hot: boolean[] = [], p = player({ item });
+      w.step(2);
+      w.list.push({ sweep: () => ({ id: 0, along: 0.5 }), strike: (_i, _d, _x, _z, _s, shot) => { hot.push(shot === true); } });
+      w.arsenal.blow(p, input(), w.st.t, w.sea);
+      expect(hot).toEqual([true]);
+    }
   });
 });
