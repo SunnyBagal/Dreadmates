@@ -9,6 +9,7 @@ import { RAIDER_SIZE } from './goal.ts';
 import { Audio } from './audio.ts';
 import { Controls } from './controls.ts';
 import { Fight } from './fight.ts';
+import { FlagMaker, savedFlag } from './flagmaker.ts';
 import { CLIMB_GLIDE, close as closeGap } from './glide.ts';
 import { GuardsView } from './guards.ts';
 import { Hud } from './hud.ts';
@@ -20,6 +21,7 @@ import { Weapons } from './weapons.ts';
 import { BucketView } from './scene/bucket.ts';
 import { CrewMesh, type CrewView } from './scene/crew.ts';
 import { EXPOSURE, Env, createSky } from './scene/env.ts';
+import { Constellations } from './scene/constellations.ts';
 import { Islands } from './scene/islands.ts';
 import { loadKit } from './scene/kit.ts';
 import { Lamps } from './scene/lamps.ts';
@@ -55,8 +57,8 @@ const camera = new THREE.PerspectiveCamera(74, 1, 0.08, 4000);
 const env = new Env(scene);
 const spray = new Spray(env);
 const crew = Array.from({ length: MAX_CREW }, (_, i) => new CrewMesh(i, env));
-const sky = createSky(env), rocks = new Rocks(env), lamps = new Lamps(env);
-scene.add(camera, sky, rocks.group, lamps.group, spray.group, ...crew.map((c) => c.group));
+const sky = createSky(env), constellations = new Constellations(env), rocks = new Rocks(env), lamps = new Lamps(env);
+scene.add(camera, sky, constellations.mesh, rocks.group, lamps.group, spray.group, ...crew.map((c) => c.group));
 /** The islands and everything on them. Their models arrive while we are connecting. */
 let islands: Islands, loot: LootView, tools: Tools;
 const kitReady = loadKit().then((kit) => {
@@ -191,6 +193,7 @@ function frame(now: number): void {
   env.u.uSeaY.value = away > 30 ? sea.height(mine.x, mine.z) : sea.height(pose.x, pose.z);
   ocean.update(sea, camera.position, ship.group.matrix, env, lost);
   if (under) { env.fog.color.setHex(0x0b4a56).multiply(env.u.uAir.value); env.fog.density = 0.05; }
+  constellations.update(camera, canvas.height, under, dt);
   // Distant lightning, timed by the shared clock so everyone sees the same flash.
   const beat = t % 11.3;
   env.u.uFlash.value = storm > 0.7 && beat < 0.5 ? Math.exp(-beat * 9) + (beat > 0.18 ? Math.exp(-(beat - 0.18) * 14) * 0.7 : 0) : 0;
@@ -350,6 +353,7 @@ function drawRig(t: number, storm: number, dt: number): void {
   rig.heading = T[S.heading];
   rig.wind = windDirection(t);
   rig.fill += (fill - rig.fill) * (1 - Math.exp(-dt * 2.5));
+  ship.fly(n.flag);
   ship.update(rig, storm);
   wake.ship(pose.x, pose.z, pose.heading, T[S.speed], dt);
 
@@ -510,6 +514,10 @@ function page(name: string): void {
 }
 for (const b of pause.querySelectorAll<HTMLElement>('[data-go]')) b.onclick = () => page(b.dataset.go!);
 
+/** The flag maker. It can be opened from any page: `flagMaker.show()`. */
+const flagMaker = new FlagMaker({ flying: () => net?.flag ?? '', commands: () => net?.commands ?? false, hoist: (text) => net?.hoist(text), closed: (flown) => { if (flown) hint.textContent = 'Your flag is going up'; } });
+$('make-flag').onclick = () => flagMaker.show();
+
 /** Without a captured mouse you could not look around, so play starts once we have it. */
 async function grabMouse(say: HTMLElement): Promise<void> {
   if (loose) return setMode('playing');
@@ -639,7 +647,7 @@ async function start(): Promise<void> {
   const began = performance.now();
   const roomId = params.get('room');
   let note = '';
-  const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour') };
+  const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour'), flag: savedFlag() };
   let joined: Net;
   try { joined = await Net.join({ roomId, ...options }); }
   catch (e) {
@@ -669,7 +677,7 @@ async function start(): Promise<void> {
   // Draw every material and effect once before play, so nothing compiles mid-voyage.
   for (const c of crew) { c.group.visible = c.mesh.visible = true; c.soak(c === crew[0]); }
   spray.group.children.forEach((c) => { c.visible = true; });
-  islands.all(); rocks.all(); loot.all(); tools.all(); weapons.view.all(); guards.all();
+  islands.all(); rocks.all(); loot.all(); tools.all(); weapons.view.all(); guards.all(); constellations.all();
   // The enemy and the islands too, wherever the camera points, so they never hitch the game when they come into view.
   const cull = (on: boolean) => [fight.ship.group, islands.group, rocks.group, guards.group, trader.group, ...crew.map((c) => c.group)].forEach((g) => g.traverse((o) => { if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) o.frustumCulled = on; }));
   cull(false);
@@ -700,8 +708,8 @@ if (testing) {
   Object.assign(window, {
     __dm: {
       ready: () => !!net && !board.disabled,
-      net: () => net, draw: () => renderer.render(scene, camera), parts: () => ({ sky, ocean: ocean.mesh, ship: ship.group, enemy: fight.ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group, guards: guards.group }), env, pace: () => ({ sharp: pace.sharp, shadows: pace.shadows }), def: () => def, stats, controls, renderer, fight: () => fight, weapons: () => weapons, hud, sea, pose, memory, handy: () => reachable,
-      invite: inviteLink, crew, guards,
+      net: () => net, draw: () => renderer.render(scene, camera), constellations, parts: () => ({ sky, stars: constellations.mesh, ocean: ocean.mesh, ship: ship.group, enemy: fight.ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group, guards: guards.group }), env, pace: () => ({ sharp: pace.sharp, shadows: pace.shadows }), def: () => def, stats, controls, renderer, fight: () => fight, weapons: () => weapons, hud, sea, pose, memory, handy: () => reachable,
+      invite: inviteLink, crew, guards, flagMaker, ship: () => ship,
       loadMs: () => loadMs,
       board: () => setMode('playing'), pause: () => setMode('paused'),
       thirdPerson: (on: boolean) => { first = !on; },

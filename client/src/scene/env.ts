@@ -13,6 +13,11 @@ const WARM = new THREE.Color().setRGB(1, 0.5, 0.17);
 /** How many lights the sea reflects at once. */
 export const SEA_LAMPS = 4;
 
+/** How high the still point of the night sky stands over true north, in degrees, and how far the stars go round it in an hour of the game. */
+export const POLE = 46;
+const WHEELING = 9;
+const pole = new THREE.Vector3(0, Math.sin(POLE * Math.PI / 180), Math.cos(POLE * Math.PI / 180)), turning = new THREE.Matrix4();
+
 /** Weather and light. Every shader shares these uniform objects, so sky, sea and fog always agree. */
 export class Env {
   readonly hours = new Hours();
@@ -33,6 +38,8 @@ export class Env {
     /** How far below level the sky's own haze must reach, where the sea is not drawn out to the horizon. */
     uDip: { value: 0.004 },
     uNoise: { value: noiseTexture() }, uRipple: { value: rippleNormals() },
+    /** Turns the stars from where they stand at one in the morning to where they are now. */
+    uTurn: { value: new THREE.Matrix3() },
     uWind: { value: new THREE.Vector2() }, uFlash: { value: 0 },
     /** Sea level near the ship, and whether the camera is under water. */
     uSeaY: { value: 0 }, uUnder: { value: 0 },
@@ -63,7 +70,10 @@ export class Env {
 
   update(t: number, storm: number): void {
     const u = this.u, k = smoothstep(0.05, 0.85, storm), h = this.hours;
-    h.set(hourAt(t), storm);
+    const hour = hourAt(t);
+    h.set(hour, storm);
+    // East to west about the pole. It starts over at noon, when nobody can see, so every night has the same sky.
+    u.uTurn.value.setFromMatrix4(turning.makeRotationAxis(pole, -((hour < 12 ? hour + 24 : hour) - 25) * WHEELING * Math.PI / 180));
     const dark = h.dark, flash = u.uFlash.value;
     u.uTime.value = t % 3600;
     u.uStorm.value = storm;
@@ -128,6 +138,17 @@ vec3 skyBase(vec3 d) {
   return c;
 }`;
 
+/** How much cloud lies in a direction, 0 to 1, and the workings the sky needs to light it. Needs SKY_GLSL. */
+export const CLOUD_GLSL = /* glsl */ `
+float cloudiness(vec3 d, out vec2 q, out float warp, out float n, out float cover) {
+  q = d.xz / (d.y + 0.16) * 0.085 + uWind * uTime * 0.0016;
+  warp = texture2D(uNoise, q * 0.7).a;
+  n = texture2D(uNoise, q + warp * 0.13).g * 0.72 + texture2D(uNoise, q * 3.1 + warp * 0.3).g * 0.28;
+  cover = mix(0.545 + 0.035 * uDark, 0.30, smoothstep(0.0, 0.8, uStorm));
+  n += (texture2D(uNoise, q * 7.3 + warp * 0.5).b - 0.5) * 0.075;
+  return smoothstep(cover, cover + mix(0.075, 0.24, uStorm), n);
+}`;
+
 export function createSky(env: Env): THREE.Mesh {
   const m = new THREE.ShaderMaterial({
     uniforms: env.u, side: THREE.BackSide, depthWrite: false, fog: false,
@@ -139,7 +160,8 @@ export function createSky(env: Env): THREE.Mesh {
       }`,
     fragmentShader: /* glsl */ `
       ${SKY_GLSL}
-      uniform vec3 uDeep, uShallow; uniform float uDip;
+      ${CLOUD_GLSL}
+      uniform vec3 uDeep, uShallow; uniform float uDip; uniform mat3 uTurn;
       ${DEPTHS_GLSL}
       varying vec3 vDir;
       vec3 hash3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
@@ -162,7 +184,8 @@ export function createSky(env: Env): THREE.Mesh {
           float moon = smoothstep(0.99925, 0.99938, s) * uDark * uLit * clear;
           if (uDark > 0.02) {
             // Haze hides the lowest stars, so a dark island never seems to blot them out as it fades.
-            c += (stars(d, 85.0) + stars(d.zxy, 46.0) * 1.3) * uDark * uDark * clear * smoothstep(0.1, 0.42, d.y) * (1.0 - moon);
+            vec3 e = d * uTurn;
+            c += (stars(e, 85.0) + stars(e.zxy, 46.0) * 1.3) * uDark * uDark * clear * smoothstep(0.1, 0.42, d.y) * (1.0 - moon);
             // The moon: a pale disc with seas on it, and a ring of light in the damp air.
             vec3 side = normalize(cross(uSunDir, vec3(0.0, 1.0, 0.0))), over = cross(side, uSunDir);
             vec2 face = vec2(dot(d, side), dot(d, over)) * 25.8;
@@ -170,16 +193,9 @@ export function createSky(env: Env): THREE.Mesh {
             c = mix(c, vec3(1.0, 0.95, 0.82) * (1.5 - 0.95 * smoothstep(0.38, 0.62, seas)) * (1.0 - 0.35 * dot(face, face)), moon);
           }
           // Two sheets of brushed cloud, lit from the sun's side.
-          vec2 p = d.xz / (d.y + 0.16);
-          vec2 drift = uWind * uTime * 0.0016;
-          vec2 q = p * 0.085 + drift;
-          float warp = texture2D(uNoise, q * 0.7).a;
-          float n = texture2D(uNoise, q + warp * 0.13).g * 0.72 + texture2D(uNoise, q * 3.1 + warp * 0.3).g * 0.28;
+          vec2 q; float warp, n, cover, a = cloudiness(d, q, warp, n, cover);
           vec2 toSun = normalize(uSunDir.xz) * 0.028;
           float n2 = texture2D(uNoise, q + toSun + warp * 0.13).g * 0.72 + texture2D(uNoise, (q + toSun) * 3.1 + warp * 0.3).g * 0.28;
-          float cover = mix(0.545 + 0.035 * uDark, 0.30, smoothstep(0.0, 0.8, uStorm));
-          n += (texture2D(uNoise, q * 7.3 + warp * 0.5).b - 0.5) * 0.075;
-          float a = smoothstep(cover, cover + mix(0.075, 0.24, uStorm), n);
           float lit = clamp(mix(0.6, 0.42, uStorm) + (n - n2) * 6.5 - max(0.0, n - cover - 0.12) * 1.1, 0.0, 1.0);
           vec3 cc = mix(uCloudShade, uCloud, lit);
           cc += uSun * (pow(s, 10.0) * mix(0.55, 0.05, uDark) + pow(s, 90.0) * 0.35 * uDark) * (1.0 - a * 0.5) * clear;
