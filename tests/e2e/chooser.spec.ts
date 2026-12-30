@@ -57,3 +57,79 @@ test('previewing a pirate keeps every target still and leaving keeps the preview
   }
   expect(faults).toEqual([]);
 });
+
+test('crew seats fill separately from playing a pirate and stay put when a mate leaves', async ({ browser }) => {
+  const faults: string[] = [], p = await open(browser, 'seed=5&port=2569&choose=1', faults);
+  await p.evaluate(() => window.__dm.choose());
+  const button = (name: string) => p.getByRole('button', { name, exact: true });
+  const add = (name: string) => button(`Add ${name} to crew`), remove = (name: string) => button(`Remove ${name} from crew`);
+  await expect(p.locator('.lineup li')).toHaveCount(4);
+  await expect(p.locator('.lineup .open-seat')).toHaveCount(3);
+  await expect(p.locator('.pirates input[type=checkbox]')).toHaveCount(0);
+  await expect(add('Rook')).toBeHidden();
+  for (const name of ['Ember', 'Saffron', 'Tully']) {
+    await add(name).click();
+    await expect(remove(name)).toBeVisible();
+    await expect(add(name)).toBeHidden();
+    await expect(button('Play as Rook')).toHaveAttribute('aria-pressed', 'true');
+  }
+  await expect(add('Nix')).toBeDisabled();
+  const last = await remove('Tully').boundingBox();
+  await remove('Saffron').click();
+  await expect(add('Nix')).toBeEnabled();
+  expect(await remove('Tully').boundingBox()).toEqual(last);
+  await add('Nix').focus();
+  await p.keyboard.press('Enter');
+  await expect(remove('Nix')).toBeVisible();
+  await button('Play as Gale').click();
+  await expect(button('Play as Gale')).toHaveAttribute('aria-pressed', 'true');
+  await expect(p.locator('.lineup')).toContainText('Gale');
+  await expect(p.locator('.lineup .remove')).toHaveCount(3);
+  expect(faults).toEqual([]);
+});
+
+test('a new captain can add a mate without losing the existing crew', async ({ browser }) => {
+  const faults: string[] = [], a = await open(browser, 'seed=5&port=2568', faults);
+  const room = new URL(a.url()).searchParams.get('room');
+  const b = await open(browser, `room=${room}&port=2568&hero=2`, faults);
+  for (const p of [a, b]) await p.evaluate(() => window.__dm.choose());
+  await a.getByRole('button', { name: 'Add Nix to crew' }).click();
+  await expect(b.locator('.lineup')).toContainText('Nix');
+  await a.getByRole('button', { name: 'Make captain' }).click();
+  await expect(a.locator('.lineup .remove')).toHaveCount(0);
+  await b.getByRole('button', { name: 'Add Tully to crew' }).click();
+  await expect(b.getByRole('button', { name: 'Remove Tully from crew' })).toBeVisible();
+  await expect(b.getByRole('button', { name: 'Remove Nix from crew' })).toBeVisible();
+  await expect(a.locator('.crew-size')).toContainText('4 / 4');
+  expect(faults).toEqual([]);
+});
+
+test('the light behind the pirate is painted anew when the window changes size', async ({ browser }) => {
+  const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults);
+  await p.evaluate(() => window.__dm.choose());
+  // The share of the open middle of the screen that glows like the late sun.
+  const sun = async () => {
+    await p.evaluate(async () => { for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); });
+    const png = (await p.screenshot()).toString('base64');
+    return p.evaluate(async (data) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+      const g = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+      g.drawImage(image, 0, 0);
+      const { data: c } = g.getImageData(image.width * 0.36, image.height * 0.2, image.width * 0.3, image.height * 0.4);
+      let lit = 0;
+      for (let i = 0; i < c.length; i += 4) if (c[i] > 200 && c[i + 1] > 90 && c[i + 1] < 215 && c[i + 2] < 140) lit++;
+      return lit / (c.length / 4);
+    }, png);
+  };
+  const first = await sun();
+  expect(first).toBeGreaterThan(0.15);
+  for (const [width, height] of [[1440, 900], [1000, 600]]) {
+    // The ships have a plain blue light. It must not stay behind the pirates.
+    await p.getByRole('button', { name: 'Ships', exact: true }).click();
+    expect(await sun()).toBeLessThan(0.05);
+    await p.setViewportSize({ width, height });
+    await p.getByRole('button', { name: 'Pirates', exact: true }).click();
+    expect(await sun(), `${width}x${height}`).toBeGreaterThan(first * 0.7);
+  }
+  expect(faults).toEqual([]);
+});

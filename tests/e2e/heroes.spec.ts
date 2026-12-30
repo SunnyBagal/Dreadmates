@@ -25,8 +25,10 @@ test('two friends join by link, pick different heroes, use an ability and sail, 
   await expect(card(b, 'Rook').locator('.who')).toHaveText('Anne');
   await expect(card(b, 'Rook').locator('.take')).toBeDisabled();
   // Only the captain fills the empty places, and picks the ship.
-  await expect(b.getByLabel('Nix comes along')).toBeHidden();
-  await card(a, 'Nix').locator('.along').click();
+  await expect(b.getByRole('button', { name: 'Add Nix to crew' })).toBeHidden();
+  await expect(b.locator('.along:visible')).toHaveCount(0);
+  await card(a, 'Nix').getByRole('button', { name: 'Add Nix to crew' }).click();
+  await expect(a.getByRole('button', { name: 'Remove Nix from crew' })).toBeVisible();
   await expect(card(b, 'Nix').locator('.who')).toHaveText('Sails with you');
   await b.getByRole('button', { name: 'Ships', exact: true }).click();
   await expect(card(b, 'Cutter').locator('.who')).toHaveText('Your ship');

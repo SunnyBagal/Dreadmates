@@ -14,7 +14,7 @@
 /* What cannot be had now stays readable: only the price, the key and the picture step back. */
 #stall li.no > kbd, #stall li.no > i, #stall li.no b { opacity: .5; } #stall li.no .left { color: #ffb09c; }
 #stall li.asked { background: #ffe2a822; } #stall li.done { animation: stall-done .6s; } #stall li.shake { animation: stall-no .3s; }
-@keyframes stall-done { 0%, 40% { background: #c98f35; } }
+@keyframes stall-done { 0%, 40% { background: #86290d; } }
 @keyframes stall-no { 25% { translate: -5px; } 60% { translate: 4px; } }
 #stall dl { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 20px; margin: 3px 0 0; } #stall dl div { display: flex; justify-content: space-between; align-items: baseline; } #stall dt { font-weight: 500; font-size: 16px; } #stall dd { margin: 0; } #stall dd b { font-size: 19px; }
 @media (min-height: 1150px) and (min-width: 1900px) { #stall { zoom: 1.35; } }
