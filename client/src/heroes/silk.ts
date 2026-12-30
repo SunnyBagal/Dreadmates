@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BODIES, BOON, FLEET, HERO, SHIPS, STRAW, WORK, falseShip, shipPose, strawOut, type Pose } from '@dreadmates/shared';
 import { Builder, type V } from '../scene/build.ts';
 import type { Env } from '../scene/env.ts';
-import { farShip } from '../scene/shipmesh.ts';
+import { farShip, type ShipMesh } from '../scene/shipmesh.ts';
 import { submerge, surface } from '../scene/water.ts';
 import type { HeroView, View } from './part.ts';
 import { inWorld, stand, workOf } from './place.ts';
@@ -35,7 +35,7 @@ function likeness(): THREE.BufferGeometry {
 /** Silk: the straw man, the soot he bursts into, and the ships that are not there. */
 export class SilkView implements HeroView {
   readonly group = new THREE.Group();
-  private straw: THREE.Mesh; private ships: THREE.Mesh[]; private hulls: THREE.BufferGeometry[];
+  private straw: THREE.Mesh; private ships: THREE.Mesh[]; private hulls: THREE.BufferGeometry[]; private ours: ShipMesh | undefined;
   /** Where he was drawn last, to see him put down and change places; which way he faces; and how hard he was just hit. */
   private was = { on: false, x: 0, z: 0, n: 0 }; private yaw = 0; private jolt = 0;
   private at = new THREE.Vector3(); private to = { x: 0, z: 0, heading: 0 }; private pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
@@ -51,6 +51,9 @@ export class SilkView implements HeroView {
     this.ships = Array.from({ length: FLEET.ships }, () => new THREE.Mesh(this.hulls[0], wood));
     for (const o of [this.straw, ...this.ships]) { o.visible = false; this.group.add(o); }
   }
+
+  /** The false ones wear what she wears. */
+  fit(ship: ShipMesh): void { this.ours = ship; for (const o of this.ships) { o.clear(); o.add(ship.twin()); } }
 
   told(k: string, m: any, v: View): void {
     if (k === 'soot') this.soot(v, m);
@@ -74,7 +77,7 @@ export class SilkView implements HeroView {
     if (own) v.hint = `Swap ${Math.ceil(me.knack! / 60)}`;
     if (!straw.visible) { was.on = false; return; }
     if (!was.on) { this.yaw = own ? me.yaw : w!.yaw; was.n = STRAW.hits; this.jolt = 0.5; this.pop(v, inWorld(v, frame, x, y, z, this.at)); }
-    else if (Math.hypot(x - was.x, z - was.z) > 0.3) { this.yaw = own ? me.yaw : w!.yaw; this.jolt = 0.5; if (own) { this.pop(v, inWorld(v, frame, x, y, z, this.at)); this.pop(v, v.feet); } }
+    else if (Math.hypot(x - was.x, z - was.z) > 0.3) { this.yaw = own ? me.yaw : w!.yaw; this.jolt = 0.5; if (own) { this.pop(v, inWorld(v, frame, x, y, z, this.at)); this.pop(v, v.feet, v.first); } }
     if (w && w.n < was.n) { was.n = w.n; this.jolt = 1; inWorld(v, frame, x, y + 1.1, z, this.at); v.fight.fx.splinters(this.at, off(1), off(1), 9); }
     was.on = true; was.x = x; was.z = z;
     stand(v, straw, frame, x, y, z, this.yaw);
@@ -82,8 +85,9 @@ export class SilkView implements HeroView {
     straw.rotateZ(Math.sin(v.clock * 2.1) * 0.025 + Math.sin(v.clock * 19) * 0.22 * this.jolt); straw.rotateX(Math.sin(v.clock * 1.6 + 1) * 0.02);
   }
   /** A cough of smoke, and somebody is not where you thought. */
-  private pop(v: View, at: THREE.Vector3): void {
-    for (let i = 0; i < 9; i++) v.fight.fx.puffAt(at.x + off(0.6), at.y + 0.2 + r() * 1.5, at.z + off(0.6), off(1.8), 0.4 + r() * 0.8, off(1.8), 0.3 + r() * 0.3, 0.7 + r() * 0.5, -0.25, 0.75);
+  private pop(v: View, at: THREE.Vector3, mine = false): void {
+    // Out of our own eyes it stays about the knees, or we would arrive blind.
+    for (let i = 0; i < (mine ? 4 : 9); i++) v.fight.fx.puffAt(at.x + off(0.6), at.y + 0.2 + r() * (mine ? 0.2 : 1.5), at.z + off(0.6), off(1.8), mine ? 0 : 0.4 + r() * 0.8, off(1.8), 0.3 + r() * (mine ? 0.1 : 0.3), 0.7 + r() * 0.5, -0.25, 0.75);
     v.audio.play(at.distanceTo(v.camera.position), 14, (g, a) => { a.tone(0.3 * g, 520, 130, 0.09, 0, 'triangle'); a.hiss(0.35 * g, 2600, 500, 0.24, 0.01, 'bandpass'); });
   }
   private soot(v: View, m: { x: number; y: number; z: number; wide: number }): void {
@@ -111,6 +115,7 @@ export class SilkView implements HeroView {
       o.visible = (n & bit) !== 0 && age >= 0;
       if (!o.visible) continue;
       o.geometry = this.hulls[Math.max(0, SHIPS.indexOf(v.def))];
+      this.ours?.trim(o.children[0] as THREE.Group);
       falseShip({ x: w.x, z: w.z, yaw: w.yaw, speed: w.y }, i, age, this.to);
       shipPose(v.def, { x: this.to.x, z: this.to.z, heading: this.to.heading, speed: w.y, flood: 0 }, 0, v.sea, pose);
       o.position.set(pose.x, pose.y, pose.z); o.quaternion.setFromEuler(this.e.set(pose.pitch, pose.heading, pose.roll));

@@ -219,6 +219,16 @@ export class ShipMesh {
     sailTexture(true, tint, this.canvas);
   }
 
+  /** Her yards, sails and flag over again, for a ship that is to be taken for her. They share her shapes and her cloth, so they fill, tear and wave as hers do. */
+  twin(): THREE.Group {
+    const g = new THREE.Group();
+    for (const o of [this.rig, this.foreRig, this.jib, this.flag.group]) if (o) g.add(o.clone());
+    g.traverse((o) => { o.visible = true; o.castShadow = o.receiveShadow = false; });
+    return g;
+  }
+  /** Swing a twin's yards the way hers are trimmed. */
+  trim(twin: THREE.Group): void { twin.children[0].rotation.y = this.rig.rotation.y; if (this.foreRig) twin.children[1].rotation.y = this.rig.rotation.y; }
+
   /** Mainsail and jib. The cloth is bent in the vertex shader: `uSet` lowers it, `uFill` is the wind in it. */
   private sails(): void {
     // Her measurements are handed over as numbers, so that every ship's sails share one shader.
@@ -941,23 +951,11 @@ function yardParts(b: Builder, sail: { yard: number; half: number } = D.sail, r 
   for (const s of [1, -1]) b.bar([s * (H - 0.2), Y, z], [0, top - 0.4, 0], 0.022, 0.022, 4, false);
 }
 
-/** The same ship in one plain piece with her sails set, for one that is only ever seen from far off: no guns, hold, ropes or clutter. */
+/** The same ship in one plain piece without her sails, which are `ShipMesh.twin`, for one that is only ever seen from far off: no guns, hold, ropes or clutter. */
 export function farShip(def: ShipDef): THREE.BufferGeometry {
-  const was = D, b = new Builder(), S = def.sail;
+  const was = D, b = new Builder();
   D = def;
-  hull(b, b); transom(b, b, b); decks(b); rails(b); mast(b, b);
-  b.color(PINE); for (const s of [1, -1]) b.bar([0, S.yard + 0.05, def.mast.z + def.mast.r], [s * (S.half + 0.1), S.yard - 0.05, def.mast.z + def.mast.r], 0.17 * def.fit, 0.08 * def.fit, 6);
-  const z0 = def.mast.z + def.mast.r + 0.1, across = 12, down = 10, foot = S.drop / 8.6;
-  const at = (u: number, d: number, off: number): V => [(u * 2 - 1) * S.half * (0.85 + 0.15 * d), S.yard - 0.1 - d * S.drop + (1 - (u * 2 - 1) ** 2) * 0.7 * foot * d, z0 + off + Math.sin(Math.min(1, d * 0.92 + 0.06) * Math.PI) * (1 - (u * 2 - 1) ** 2 * 0.75) * 1.7 * foot];
-  for (let i = 0; i < across; i++) for (let j = 0; j < down; j++) {
-    // The mark on it is only a disc from there.
-    const u = (i + 0.5) / across, d = (j + 0.5) / down, mark = Math.hypot((u - 0.5) * 2 * S.half, (d - 0.5) * S.drop) < 0.26 * S.drop;
-    b.color(mark ? 0xa8322a : 0xe6d6b2, i % 2 ? 1 : 0.95);
-    for (const [off, out] of [[0.02, 1], [-0.02, -1]]) b.quad(at(i / across, j / down, off), at((i + 1) / across, j / down, off), at((i + 1) / across, (j + 1) / down, off), at(i / across, (j + 1) / down, off), [0, 0, out]);
-  }
-  b.color(0xe6d6b2);
-  const a: V = [0, def.deck + def.rail + 0.9 * def.fit, def.bow + 3 * def.fit], top: V = [0, S.yard - 1.6, def.mast.z + 0.6], c: V = [0.9 * foot, def.deck + 2.25, def.mast.z + 1.6];
-  for (const s of [1, -1]) b.quad(a, c, top, top, [s, 0, 0]);
+  hull(b, b); transom(b, b, b); decks(b); rails(b); mast(b, b); if (D.fore) foreMast(b, b, D.fore);
   D = was;
   return b.build();
 }

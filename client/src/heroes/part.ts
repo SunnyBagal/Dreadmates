@@ -7,6 +7,7 @@ import type { Net } from '../net.ts';
 import type { CrewMesh } from '../scene/crew.ts';
 import type { Underworld } from '../scene/deep.ts';
 import type { Env } from '../scene/env.ts';
+import type { ShipMesh } from '../scene/shipmesh.ts';
 import type { Spray } from '../scene/spray.ts';
 import type { Wake } from '../scene/wake.ts';
 
@@ -38,6 +39,8 @@ export interface HeroView {
   told?(k: string, m: any, v: View): void;
   /** Somebody's ultimate: `call`, `on`, `over` or `lost`. The shout and the light are already seen to. */
   ult?(k: string, m: { slot: number; x: number; y: number; z: number; t: number }, v: View): void;
+  /** We have another ship under us, and this is how she looks. */
+  fit?(ship: ShipMesh): void;
   /** Every frame. */
   draw?(v: View): void;
 }

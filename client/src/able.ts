@@ -10,6 +10,7 @@ import type { Net } from './net.ts';
 import type { CrewMesh } from './scene/crew.ts';
 import type { Underworld } from './scene/deep.ts';
 import type { Env } from './scene/env.ts';
+import type { ShipMesh } from './scene/shipmesh.ts';
 import type { Spray } from './scene/spray.ts';
 import type { Wake } from './scene/wake.ts';
 
@@ -40,6 +41,9 @@ export class Abilities {
     else if (type === 'pair') this.calls.pair(m, v);
     else if (type === 'not-yet') this.calls.no(m.why);
   }
+
+  /** Another ship under us. */
+  fit(ship: ShipMesh): void { for (const k in this.views) this.views[k]!.fit?.(ship); }
 
   /** `feet` is where our own were drawn. `playing` is false behind a panel. */
   update(net: Net, d: ShipDef, pose: Pose, fight: Fight, sea: Sea, controls: Controls, camera: THREE.PerspectiveCamera, wake: Wake, crew: CrewMesh[], feet: THREE.Vector3, first: boolean, playing: boolean, dt: number): void {
