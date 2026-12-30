@@ -7,6 +7,7 @@ import {
 import { GunView } from './aim.ts';
 import { RAIDER_SIZE } from './goal.ts';
 import { Audio, type Group } from './audio.ts';
+import { Chooser, lastChoice } from './choose.ts';
 import { Controls } from './controls.ts';
 import { Fight } from './fight.ts';
 import { Underworld } from './scene/deep.ts';
@@ -24,9 +25,11 @@ import { Weapons } from './weapons.ts';
 import { BucketView } from './scene/bucket.ts';
 import { CrewMesh, type CrewView } from './scene/crew.ts';
 import { EXPOSURE, Env, createSky } from './scene/env.ts';
+import { HoldDamage } from './scene/hold.ts';
 import { Islands } from './scene/islands.ts';
 import { loadKit } from './scene/kit.ts';
 import { Lamps } from './scene/lamps.ts';
+import { HAT, Names } from './scene/names.ts';
 import { LootView, type Holder } from './scene/loot.ts';
 import { Ocean } from './scene/ocean.ts';
 import { Tools } from './scene/tools.ts';
@@ -78,6 +81,9 @@ trader.group.rotation.y = TRADER_AT.yaw;
 scene.add(trader.group);
 const guards = new GuardsView(env);
 scene.add(guards.group);
+/** Everybody's name, Bo's too. */
+const names = new Names(BODIES);
+scene.add(names.mesh);
 const depths = new Underworld(env);
 scene.add(depths.group);
 const sharks = new SharksView(env), diver = new Diver(), feetOf = (i: number): THREE.Vector3 => memory[i].feet;
@@ -90,16 +96,34 @@ let def: ShipDef, wake: Wake, ocean: Ocean, ship: ShipMesh, fight: Fight, weapon
 function launch(d: ShipDef, slot: number): void {
   def = d;
   wake = new Wake(env, d);
-  ocean = new Ocean(env, wake, d);
-  ship = new ShipMesh(env, d);
-  ship.group.matrixAutoUpdate = false;
   fight = new Fight(env, d, spray, wake, audio, lamps.foeLight);
-  ourLamps = lanternsOf(d); foeLamps = lanternsOf(RAIDER);
-  ship.group.add(fight.hold.group);
-  bucket = new BucketView(d);
-  scene.add(bucket.group, ocean.mesh, ship.group, fight.ship.group, fight.fx.group, fight.ladder.mesh);
+  foeLamps = lanternsOf(RAIDER);
+  fitOut(fight.hold);
+  scene.add(fight.ship.group, fight.fx.group, fight.ladder.mesh);
   weapons = new Weapons(camera, slot, d, pose, crew, fight, spray, wake, audio);
   scene.add(weapons.view.streaks);
+}
+
+/** Everything shaped to the ship we sail. */
+function fitOut(hold: HoldDamage): void {
+  ocean = new Ocean(env, wake, def);
+  ship = new ShipMesh(env, def);
+  ship.group.matrixAutoUpdate = false;
+  ourLamps = lanternsOf(def);
+  fight.hold = hold;
+  ship.group.add(hold.group);
+  bucket = new BucketView(def);
+  scene.add(bucket.group, ocean.mesh, ship.group);
+}
+/** Another ship under us. `def` already describes her. */
+function refit(): void {
+  bucket.stow();
+  for (const g of [bucket.group, ocean.mesh, ship.group]) {
+    scene.remove(g);
+    g.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+  }
+  fitOut(new HoldDamage(env, def));
+  for (const m of memory) m.seen = false;
 }
 
 /** Eases off by itself on a slow machine. `?pace=0` holds full quality. */
@@ -111,6 +135,7 @@ function resize(): void {
   const w = innerWidth, h = innerHeight;
   renderer.setPixelRatio(num('dpr') ?? Math.min(devicePixelRatio, Math.sqrt(MAX_PIXELS / (w * h))) * picture * (easing ? pace.sharp : 1));
   renderer.setSize(w, h, false);
+  names.page(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
@@ -135,8 +160,13 @@ const holders: Holder[] = crew.map((c) => ({ group: c.group, mine: false, within
 const memory = Array.from({ length: BODIES }, () => ({ seen: false, frame: 0, feet: new THREE.Vector3(), glide: new THREE.Vector3(), /** Height last frame, and how fast it changes. */ tall: 0, rise: 0, /** How fast that glide closes: a share per second, and metres a second at most. */ ease: 9, most: Infinity }));
 
 let net: Net | undefined;
-/** `title` drifts round the ship; `paused` keeps your own view behind the panel. */
-let mode: 'title' | 'playing' | 'paused' = 'title';
+/** The crew have changed ships since the last frame. */
+let stale = false;
+/** `title` drifts round the ship; `choosing` shows the heroes and ships instead of the sea; `paused` keeps your own view behind the panel. */
+let mode: 'title' | 'choosing' | 'playing' | 'paused' = 'title';
+const chooser = new Chooser(env, HAT);
+/** Not on deck yet: the picture is of the ship, or of the heroes. */
+const notYet = (): boolean => mode === 'title' || mode === 'choosing';
 let first = !testing || params.get('view') !== '3';
 let turn = 0, lastHeading = 0, sway = 0.5, bowWas = 0, tall = 0, low = 0, under = false;
 let fixedCamera: { from: Vec3; to: Vec3; ship: boolean } | undefined;
@@ -172,6 +202,7 @@ function frame(now: number): void {
   if (raw > 150) net.timeline.resync();
   net.update(now, dt, fill);
 
+  if (stale) { stale = false; refit(); }
   const T = net.timeline.now, t = T[S.t], storm = T[S.storm];
   sea.set(t, storm);
   env.update(t, storm);
@@ -197,9 +228,10 @@ function frame(now: number): void {
   if (orderAt && now - orderAt > 450) order(true);
   placeCamera(dt);
   weapons.busy = busyFor > 0;
-  weapons.update(net, controls, sea, camera, memory[net.slot].feet, first && !fixedCamera && mode !== 'title', dt);
+  weapons.update(net, controls, sea, camera, memory[net.slot].feet, first && !fixedCamera && !notYet(), dt);
   weapons.aim(controls, net, camera, memory[net.slot].feet);
   weapons.show(hud, net.self);
+  weapons.view.dress((net.self.hero || 1) - 1);
   hud.update(net, reachable, memory[net.slot].feet, controls.yaw + (net.self.frame === FRAME.SHIP ? pose.heading : 0), fight, pose, camera.position, env.sight, dt);
 
   const level = sea.height(camera.position.x, camera.position.z);
@@ -241,16 +273,27 @@ function frame(now: number): void {
     if (i !== net.slot && (within || hidden(f.x, f.z, 1))) crew[i].mesh.visible = false;
   }
   ship.peek(camera.position);
+  drawNames(dt);
 
   renderer.info.reset();
   wake.render(renderer, camera.position.x, camera.position.z, dt);
-  renderer.render(scene, camera);
+  if (mode === 'choosing') chooser.frame(renderer, dt); else renderer.render(scene, camera);
   stats.calls = renderer.info.render.calls;
   stats.triangles = renderer.info.render.triangles;
   const script = performance.now() - start;
   stats.frame(raw, script);
   if (pace.frame(raw, script) && easing) resize();
   stats.show(now, net, renderer.info, `${canvas.width}x${canvas.height}`);
+}
+
+/** A name over every head but the one we look out of. */
+function drawNames(dt: number): void {
+  const n = net!, title = notYet();
+  for (let i = 0; i < BODIES; i++) {
+    const f = memory[i].feet, p = memory[i].seen && !title ? n.mateAt(i) : undefined, down = p?.station === STATION.DOWN;
+    names.put(i, p && !(i === n.slot && (first || close) && !fixedCamera) ? p.name : '', n.voyage.captain === i + 1, f.x, f.y + (down ? 0.9 : 2.12), f.z);
+  }
+  names.update(camera.position, def, pose, dt);
 }
 
 /** Too far off to be seen through the haze or the dark. */
@@ -264,6 +307,8 @@ function drawCrew(t: number, dt: number): void {
     const at = S.crew + i * C.size, m = memory[i], g = crew[i].group, mine = i === n.slot;
     g.visible = mine || T[at + C.on] === 1;
     if (!g.visible) { m.seen = false; continue; }
+    const who = n.mateAt(i);
+    if (who?.hero) crew[i].wear(who.hero - 1);
     const me = n.self;
     const f = mine ? me.frame : T[at + C.frame];
     const x = mine ? n.value('x') : T[at + C.x], y = mine ? n.value('y') : T[at + C.y], z = mine ? n.value('z') : T[at + C.z];
@@ -312,7 +357,7 @@ function drawCrew(t: number, dt: number): void {
     qLook.setFromEuler(euler.set(0, face, 0));
     g.quaternion.copy(f === FRAME.SHIP ? qShip : qFrame.identity()).multiply(qLook);
     crew[i].animate(view, dt);
-    crew[i].mesh.visible = !(mine && (first || close) && !fixedCamera && mode !== 'title');
+    crew[i].mesh.visible = !(mine && (first || close) && !fixedCamera && !notYet());
   }
 }
 
@@ -338,7 +383,7 @@ function drawVoyage(t: number, dt: number): void {
   ISLANDS.forEach((i, k) => { const far = Math.hypot(at.x - i.x, at.z - i.z); if (far < best) { best = far; near = k; } });
   loot.sight = env.sight; loot.dark = env.dark;
   loot.roost(ISLANDS[near].x, ISLANDS[near].z);
-  loot.update(v.loot, v.site, holders, ship.group.matrix, sea, camera.position, (first || close) && !fixedCamera && mode !== 'title', (x, y, z) => { if (under) return depths.bubble(x, y, z, 0.015 + Math.random() * 0.05); spray.splash(x, sea.height(x, z), z, 1.3, 3); wake.puck(x, z, 0, 0, 0.7, 0.8, 1.4); }, dt);
+  loot.update(v.loot, v.site, holders, ship.group.matrix, sea, camera.position, (first || close) && !fixedCamera && !notYet(), (x, y, z) => { if (under) return depths.bubble(x, y, z, 0.015 + Math.random() * 0.05); spray.splash(x, sea.height(x, z), z, 1.3, 3); wake.puck(x, z, 0, 0, 0.7, 0.8, 1.4); }, dt);
   const shop = Math.hypot(camera.position.x - TRADER.x, camera.position.z - TRADER.z) < Math.min(260, env.sight + TRADER.r);
   trader.group.visible = shop;
   if (!shop) return;
@@ -354,7 +399,7 @@ function bucketWork(n: Net, dt: number): void {
   const me = n.self, T = n.timeline.now;
   if (mode === 'playing' && reachable.act === 'throw' && !bucket.poured && (controls.clicked || controls.tapped('KeyF'))) { bucket.poured = 0.7; fight.slosh(pose, me.x, me.y, me.z, controls.yaw); }
   for (let i = 0; i < BODIES; i++) bucket.hold(i, i === n.slot ? bucket.load(me.load) : T[S.crew + i * C.size + C.on] ? T[S.crew + i * C.size + C.load] : 0, crew[i].group);
-  bucket.update(ship.group, camera, n.slot, (first || close) && !fixedCamera && mode !== 'title', dt);
+  bucket.update(ship.group, camera, n.slot, (first || close) && !fixedCamera && !notYet(), dt);
 }
 
 function drawRig(t: number, storm: number, dt: number): void {
@@ -432,7 +477,7 @@ function placeCamera(dt: number): void {
     camera.lookAt(look);
     return;
   }
-  if (mode === 'title') {
+  if (notYet()) {
     // Slow drift round the ship behind the menu, from the seaward side so the harbour is behind her.
     const g = pose.heading - 2.2 + Math.sin(performance.now() * 0.00006) * 0.35, long = def.bow - def.stern, r = long * 0.78 + 8;
     camera.position.set(pose.x + Math.sin(g) * r, 0, pose.z + Math.cos(g) * r);
@@ -512,6 +557,7 @@ function setMode(to: typeof mode): void {
   controls.active = on;
   if (!on) { controls.release(); lent = false; }
   $('menu').hidden = to !== 'title';
+  if (to === 'choosing') chooser.open(net!); else chooser.close();
   $('hud').hidden = !on;
   pause.hidden = to !== 'paused';
   hint.textContent = '';
@@ -544,7 +590,10 @@ async function grabMouse(say: HTMLElement): Promise<void> {
   }
   say.textContent = 'Your browser is still holding the mouse. Click again.';
 }
-board.onclick = () => grabMouse(status);
+// A test goes straight on deck, and so does whoever comes back to a place they already had.
+board.onclick = () => { if ((testing && params.get('choose') !== '1') || net?.returned) void grabMouse(status); else setMode('choosing'); };
+chooser.onReady = () => void grabMouse(status);
+$('crewing').onclick = () => setMode('choosing');
 $('resume').onclick = () => grabMouse(hint);
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement === canvas) { lent = false; setMode('playing'); }
@@ -614,7 +663,7 @@ function apply(k: string, v: string): void {
   if (k === 'motion') sway = Number(v);
   else if (k === 'picture') { if (picture !== Number(v)) { picture = Number(v); resize(); } }
   else if (k === 'sens') controls.sensitivity = Number(v);
-  else if (k === 'fov') { baseFov = Number(v); if (mode !== 'title') { camera.fov = baseFov; camera.updateProjectionMatrix(); } }
+  else if (k === 'fov') { baseFov = Number(v); if (!notYet()) { camera.fov = baseFov; camera.updateProjectionMatrix(); } }
   else if (k in LOUD) audio.volume(LOUD[k], Number(v) ** 2);
   else if (k === 'invert') controls.invert = v === '1';
   else if (k === 'hints') $('keys').hidden = v !== '1';
@@ -646,6 +695,7 @@ addEventListener('keyup', (e) => { if (e.code === 'KeyT') order(false); });
 addEventListener('blur', () => { orderAt = 0; });
 let stormy = (num('storm') ?? 0) > 0.5;
 controls.onKey = (code) => {
+  if (mode === 'choosing') return;
   if (code === 'F3' || code === 'Backquote') stats.toggle();
   // The same Esc that opened the panel must not close it again.
   if (mode === 'paused' && code === 'Escape') {
@@ -666,7 +716,10 @@ async function start(): Promise<void> {
   const began = performance.now();
   const roomId = params.get('room');
   let note = '';
-  const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour') };
+  const choice = lastChoice();
+  // She is only ours to start with if we have earned her.
+  if (!choice.brig || num('ship') !== undefined) delete choice.level;
+  const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour'), ...(testing && params.get('choose') !== '1' ? {} : choice) };
   let joined: Net;
   try { joined = await Net.join({ roomId, ...options }); }
   catch (e) {
@@ -685,6 +738,7 @@ async function start(): Promise<void> {
   };
   joined.timeline.update(performance.now() / 1000, 0.001);
   launch(joined.ship, joined.slot);
+  joined.onRefit = () => { stale = true; };
   joined.onBattle = (type, m) => (type === 'refused' ? stall.refused(m.ware, m.no) : (type === 'shot' || type === 'cut' ? weapons : fight).receive(type, m));
   fight.onBought = (m) => { stall.bought(m.ware); if (m.ware === WARE.BRIG) save('brig', '1'); };
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
@@ -731,9 +785,9 @@ if (testing) {
     __dm: {
       ready: () => !!net && !board.disabled,
       net: () => net, draw: () => renderer.render(scene, camera), parts: () => ({ sky, ocean: ocean.mesh, ship: ship.group, enemy: fight.ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group, below: depths.group, guards: guards.group }), env, pace: () => ({ sharp: pace.sharp, shadows: pace.shadows }), def: () => def, stats, controls, renderer, fight: () => fight, weapons: () => weapons, hud, sea, pose, memory, handy: () => reachable,
-      invite: inviteLink, crew, guards, sharks, depths,
+      invite: inviteLink, crew, guards, sharks, depths, names,
       loadMs: () => loadMs,
-      board: () => setMode('playing'), pause: () => setMode('paused'),
+      board: () => setMode('playing'), pause: () => setMode('paused'), choose: () => setMode('choosing'),
       thirdPerson: (on: boolean) => { first = !on; },
       sway: (v: number) => { sway = v; },
       cam: (c: typeof fixedCamera) => { fixedCamera = c; },

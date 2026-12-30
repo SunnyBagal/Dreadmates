@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { COUNTER_AT, FRAME, PLANKS, TRADER_AT, WARE, WARES } from '../../shared/src/index.ts';
+import { COUNTER_AT, CUTTER, FRAME, PLANKS, TRADER, TRADER_AT, WARE, WARES, berthOf } from '../../shared/src/index.ts';
 import { open, self, send } from './helpers.ts';
 
 declare const window: any;
@@ -45,5 +45,21 @@ test('two friends buy at the counter with keys alone, over a slow line, and only
   await expect(b.locator('#stall')).toBeHidden(); await b.keyboard.up('s');
   await b.keyboard.press('2');
   expect(await b.evaluate(() => window.__dm.controls.item)).toBe(1);
+  expect(faults).toEqual([]);
+});
+
+test('the Brig is bought with one key, comes round to the pier, and is remembered for the next voyage', async ({ browser }) => {
+  const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults), berth = berthOf(TRADER, CUTTER.beam);
+  await send(p, { at: [berth.x, berth.z, 0], anchor: 1, speed: 0, gold: WARES[WARE.BRIG].gold + 5 });
+  await toCounter(p, 0);
+  const now = () => p.evaluate(() => { const n = window.__dm.net(); return { gold: n.voyage.gold, brig: n.voyage.brig, level: n.voyage.level, ship: n.ship.level }; });
+  expect(await now()).toMatchObject({ brig: false, level: 1 });
+  await p.keyboard.press('f');
+  await expect(p.locator('#stall li').nth(WARE.BRIG)).toContainText('a bigger ship');
+  await p.keyboard.press('4');
+  await expect.poll(now).toEqual({ gold: 5, brig: true, level: 2, ship: 2 });
+  await expect(p.locator('#news')).toContainText('The Brig is yours');
+  await expect(p.locator('#stall li').nth(WARE.BRIG)).toBeHidden();
+  expect(await p.evaluate(() => localStorage.getItem('dm-brig'))).toBe('1');
   expect(faults).toEqual([]);
 });

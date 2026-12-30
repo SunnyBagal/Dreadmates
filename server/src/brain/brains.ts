@@ -141,7 +141,7 @@ export class Brains {
       if (!m) { m = new Mind(); this.minds.push(m); }
       m.p = p; n++;
     }
-    if (this.minds.length > n) for (let i = this.minds.length - 1; i >= 0; i--) if (!this.folk.includes(this.minds[i].p) || st.players.size === 0) this.minds.splice(i, 1);
+    if (this.minds.length > n) for (let i = this.minds.length - 1; i >= 0; i--) if (!this.folk.includes(this.minds[i].p) || !this.minds[i].p.bot || st.players.size === 0) this.minds.splice(i, 1);
     this.foe = st.foe === FOE.SAILING && !w.battle.haven ? w.battle.foe : undefined;
     this.holes = w.battle.openHoles;
     const war = w.helm.war;
@@ -165,6 +165,9 @@ export class Brains {
       break;
     }
   }
+
+  /** The deck under them is not the one they knew: everyone looks about afresh. */
+  moved(): void { for (const m of this.minds) { m.begin(undefined, -1); m.think = 0; } }
 
   /** How long somebody has been in the water. */
   afloat(p: PlayerSchema): number { return this.asea.get(p.slot) ?? 0; }

@@ -141,6 +141,17 @@ describe('the Brig', () => {
     const was = books(); expect(buy('b', WARE.BRIG)).toEqual({ no: 'owned' }); expect(books()).toEqual(was);
     open(2); expect(st.brig).toBe(true);
   });
+  it('comes round to the pier at once if the ship lies there, with everything aboard, and otherwise waits to be chosen', () => {
+    st.planks = 3; t.room.haul.deliver(LOOT.BARREL);
+    buy('a', WARE.BRIG);
+    expect(st.level).toBe(2); expect(st.planks).toBe(3);
+    const aboard = st.loot.filter((a: any) => a.kind === LOOT.BARREL && a.frame === FRAME.SHIP);
+    expect(aboard).toHaveLength(1); expect(aboard[0].kept).toBe(true);
+    expect(floorAt(BRIG, aboard[0].x, aboard[0].z, aboard[0].y + 0.3)).toBeCloseTo(aboard[0].y, 1);
+    expect(t.player('a').frame).toBe(FRAME.LAND);
+    open(); away(); buy('a', WARE.BRIG);
+    expect(st.level).toBe(1); expect(st.brig).toBe(true);
+  });
   it('is remembered from an earlier voyage only when the room is told so plainly', () => {
     for (const [brig, owned] of [[true, true], [false, false], ['1', false], [undefined, false]]) expect((new TestRoom({ brig }).room.state as any).brig).toBe(owned);
   });

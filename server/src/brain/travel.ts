@@ -6,9 +6,9 @@ import { deckOf, shoreAt } from './way.ts';
 const w = vec(), l = vec();
 /** Places along the rail where you can stand close to the side, on each deck. */
 interface Rail { x: number; y: number; z: number; side: 1 | -1 }
-const rails = new WeakMap<ShipDef, Rail[]>();
+const rails = new Map<number, Rail[]>();
 export function railOf(d: ShipDef): Rail[] {
-  let list = rails.get(d);
+  let list = rails.get(d.level);
   if (list) return list;
   const net = deckOf(d), best = new Map<string, Rail>();
   for (let i = 0; i < net.size; i++) {
@@ -17,7 +17,7 @@ export function railOf(d: ShipDef): Rail[] {
     const key = `${side} ${z}`, was = best.get(key);
     if (!was || Math.abs(x) > Math.abs(was.x)) best.set(key, { x, y, z, side });
   }
-  rails.set(d, (list = [...best.values()]));
+  rails.set(d.level, (list = [...best.values()]));
   return list;
 }
 /** The best place at the rail to reach something at `x`, `z` in the ship's space. */

@@ -35,7 +35,7 @@ export class Fight {
   readonly fx: BattleFx;
   readonly ladder = new Ladder();
   readonly ship: ShipMesh;
-  readonly hold: HoldDamage;
+  hold: HoldDamage;
   readonly crew: CrewMesh[];
   readonly men = new RaiderCrew();
   readonly pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
