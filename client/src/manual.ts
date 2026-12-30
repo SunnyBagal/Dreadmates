@@ -8,6 +8,6 @@ export function heroKeys(list: HTMLElement): void {
     if (!m) continue;
     add('dt', h.name);
     const d = add('dd', '');
-    for (const [key, move] of [['Q', m.q], ['X', m.ult]] as const) { const p = add('div', '', d); add('b', `${key}  ${move.name}. `, p); p.append(move.line); }
+    for (const [key, move] of [['Q', m.q], ['X', m.ult]] as const) { const p = add('div', '', d); add('b', `${key}  ${move.name}${/[!?]$/.test(move.name) ? '' : '.'} `, p); p.append(move.line); }
   }
 }
