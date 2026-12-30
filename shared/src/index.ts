@@ -4,6 +4,7 @@ export * from './orders.ts';
 export * from './islands.ts';
 export * from './shop.ts';
 export * from './trade.ts';
+export * from './swell.ts';
 export * from './waves.ts';
 export * from './ship.ts';
 export * from './sight.ts';
