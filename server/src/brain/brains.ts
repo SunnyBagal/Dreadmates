@@ -9,6 +9,7 @@ import { GUNNER, PRIZED } from './kinds.ts';
 import { JOB, JOBS, ORDERED, SHOWN, needs } from './jobs.ts';
 import { DONE, FAIL, Mind, flat, vec, type Job, type World } from './mind.ts';
 import { Trail, apart, within } from './company.ts';
+import { calling, calls } from './powers.ts';
 import { hiding, quick } from './quick.ts';
 import { reflex } from './reflex.ts';
 import { line, type Line } from './talk.ts';
@@ -147,6 +148,9 @@ export class Brains {
     this.world.tell('say', { t: this.now, slot: m.p.slot, text: text.replace('{n}', `${n}`) });
   }
 
+  /** Say just this, now. */
+  tells(m: Mind, text: string): void { m.said = this.now; this.world.tell('say', { t: this.now, slot: m.p.slot, text }); }
+
   /** T on an enemy: every mate's gun that can bear goes for her, until she is gone or another is marked. */
   mark(id: number): void {
     const { st } = this.world;
@@ -187,7 +191,8 @@ export class Brains {
   }
 
   /** An order from somebody to one mate, or to all of them (-1). */
-  order(from: PlayerSchema, order: number, who: number): void {
+  order(from: PlayerSchema, order: number, who: number, yaw = from.yaw + this.heading(from), pitch = 0): void {
+    if (order === ORDER.ABILITY || order === ORDER.ULTIMATE) return calls(this, from, order, who, yaw, pitch);
     if (!(order > ORDER.NONE && order <= ORDER.FREE)) return;
     let n = 0;
     const all = who < 0 && this.minds.length > 1, few = all ? this.pick(order) : undefined, bring = (order === ORDER.FOLLOW || order === ORDER.FIGHT) && from.frame === FRAME.LAND && !within(this, from);
@@ -464,6 +469,7 @@ export class Brains {
       const { job } = m, holds = p.station !== STATION.NONE && !isClimbing(p.station);
       if (isClimbing(p.station)) { if (p.station === STATION.CLIMB_MAST) body.work(0, -1); }
       else if (reflex(this, m, dt)) { if (holds) body.press(BTN.USE); }
+      else if (calling(this, m, dt)) { /* what somebody has asked him for */ }
       // A person wants what he is holding: it is theirs, and he finds something else.
       else if (holds && (who = this.wanted(p.station))) { body.press(BTN.USE); this.bumped(p, who); }
       // Hands off the last thing before the next.

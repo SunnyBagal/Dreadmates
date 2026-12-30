@@ -1,4 +1,4 @@
-import { FRAME, ORDER, STATION, type Handy, type Pose, type Sea, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import { FRAME, ORDER, STATION, type Handy, type PlayerInput, type Pose, type Sea, type ShipDef, type Vec3 } from '@dreadmates/shared';
 import type { Battle, Sim } from '../battle.ts';
 import type { Haul } from '../haul.ts';
 import type { Helmsman } from '../pilot.ts';
@@ -15,6 +15,8 @@ export interface World {
   tell(type: string, m: unknown): void;
   /** Hold a line to a swimmer this step: they are drawn to the ship, and up her side. */
   line(p: PlayerSchema): void;
+  /** Why this one's ultimate cannot be called now, if it cannot. */
+  why(p: PlayerSchema, i: PlayerInput): string | undefined;
   /** Get somebody who was knocked down on their feet where they lie. */
   raise(p: PlayerSchema): void;
 }
@@ -80,6 +82,8 @@ export class Mind {
   lobbing = -9;
   /** The shark he has his eye on, and whether he saw this rush coming. */
   shark = -1; brave = 0;
+  /** A power somebody has called for: which, where they were looking, who, and until when he will try. */
+  readonly call = { what: 0, x: 0, y: 0, z: 0, by: -1, until: 0 };
   private sulks = new Map<number, number>();
   private h: Handy | undefined;
   stale = true;
