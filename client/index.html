@@ -7,6 +7,7 @@
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="preload" as="image" href="/logo.webp">
 <link rel="stylesheet" href="/src/style.css">
+<link rel="stylesheet" href="/src/look.css">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -14,27 +15,27 @@
 <div id="hud" hidden>
   <div id="dot"></div>
   <div id="notes">
-    <div id="task" role="status" hidden><b></b><span></span></div>
-    <div id="alarm" role="alert" hidden><b></b><span></span></div>
+    <div id="task" class="paper" role="status" hidden><b></b><span></span></div>
+    <div id="alarm" class="signal" role="alert" hidden><b></b><span></span></div>
   </div>
   <div id="news" role="status"></div>
   <div id="prompt"></div>
   <div id="hold-all">
     <div id="arms" hidden><b id="arms-name"></b><span id="shots" role="img"></span><i id="reload" hidden><b></b></i></div>
     <div id="vitals">
-      <div class="bar ship" id="ship"><span class="name">Ship</span><i><b></b></i><span class="pct"></span><span class="note" id="water" hidden></span></div>
+      <div class="bar ship" id="ship"><span class="name">Ship</span><i><b></b></i><i class="wet"><b id="flood"></b></i><span class="pct"></span><span class="note" id="water" hidden></span></div>
       <div class="bar me" id="health"><span class="name">You</span><i><b></b></i><span class="pct"></span><span class="note" id="eat" hidden><kbd>E</kbd>Eat to heal</span></div>
     </div>
     <div id="purse">
-      <span class="store"><b id="gold">0</b>gold</span>
-      <span class="store"><b id="food">0</b>fruit</span>
-      <span class="store"><b id="planks">0</b>planks</span>
-      <span class="store"><b id="barrels">0</b>barrels aboard</span>
+      <span class="store"><i class="ico ico-gold"></i><b id="gold">0</b><span class="sr">gold</span></span>
+      <span class="store"><i class="ico ico-fruit"></i><b id="food">0</b><span class="sr">fruit</span></span>
+      <span class="store"><i class="ico ico-planks"></i><b id="planks">0</b><span class="sr">planks</span></span>
+      <span class="store"><i class="ico ico-barrel"></i><b id="barrels">0</b><span class="sr">barrels aboard</span></span>
     </div>
   </div>
   <div id="gauges">
-    <div class="gauge" id="gauge" hidden><span></span><i><b></b></i><span></span></div>
-    <div class="gauge" id="gauge2" hidden><span></span><i><b></b></i><span></span></div>
+    <div class="gauge" id="gauge" hidden><span></span><div class="bar tube"><i><b></b></i></div><span></span></div>
+    <div class="gauge" id="gauge2" hidden><span></span><div class="bar tube"><i><b></b></i></div><span></span></div>
   </div>
   <div id="compass">
     <div class="dial">
@@ -81,19 +82,19 @@
 <main id="menu">
   <h1><img src="/logo.webp" width="2240" height="864" alt="Dreadmates"></h1>
   <p id="status">Getting the ship ready</p>
-  <button id="board" disabled>Come aboard</button>
-  <div id="extras" hidden><button class="invite" data-label="Copy invite link">Copy invite link</button></div>
+  <button id="board" class="plate" disabled>Come aboard</button>
+  <div id="extras" hidden><button class="invite slab" data-label="Copy invite link">Copy invite link</button></div>
 </main>
 <section id="pause" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
-  <div class="panel">
+  <div class="panel board">
     <nav>
       <h2 id="pause-title"><img src="/logo.webp" width="2240" height="864" alt="Dreadmates"></h2>
       <p id="pause-crew"></p>
-      <button id="resume" class="main">Resume <kbd>Esc</kbd></button>
-      <button data-go="settings">Settings</button>
-      <button data-go="controls">Controls</button>
-      <button class="invite" data-label="Invite a mate">Invite a mate</button>
-      <button id="exit">Exit to title</button>
+      <button id="resume" class="plate main">Resume <kbd>Esc</kbd></button>
+      <button data-go="settings" class="slab">Settings</button>
+      <button data-go="controls" class="slab">Controls</button>
+      <button class="invite slab" data-label="Invite a mate">Invite a mate</button>
+      <button id="exit" class="slab">Exit to title</button>
       <p id="pause-hint" role="status"></p>
     </nav>
     <form data-page="settings">
@@ -102,11 +103,14 @@
       <fieldset><legend>Picture</legend><small>Choose Fast if the game stutters</small>
         <div class="seg"><label><input type="radio" name="picture" value="0.6"><span>Fast</span></label><label><input type="radio" name="picture" value="0.8"><span>Balanced</span></label><label><input type="radio" name="picture" value="1"><span>Sharp</span></label></div></fieldset>
       <label class="row"><span>Volume</span><input name="volume" type="range" min="0" max="1" step="0.05"><output></output></label>
+      <label class="row"><span>Music</span><input name="music" type="range" min="0" max="1" step="0.05"><output></output></label>
+      <label class="row"><span>Effects</span><input name="effects" type="range" min="0" max="1" step="0.05"><output></output></label>
+      <label class="row"><span>Voices</span><input name="voices" type="range" min="0" max="1" step="0.05"><output></output></label>
       <label class="row"><span>Mouse speed</span><input name="sens" type="range" min="0.3" max="2.5" step="0.1"><output></output></label>
       <label class="row"><span>Field of view</span><input name="fov" type="range" min="60" max="100" step="1"><output></output></label>
       <label class="row"><span>Invert up and down</span><input name="invert" type="checkbox" class="switch"></label>
       <label class="row"><span>Show key hints</span><input name="hints" type="checkbox" class="switch"></label>
-      <button type="reset">Reset to defaults</button>
+      <button type="reset" class="slab">Reset to defaults</button>
     </form>
     <div data-page="controls" hidden>
       <h3>On foot</h3>

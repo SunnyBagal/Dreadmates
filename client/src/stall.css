@@ -1,23 +1,23 @@
-/* The trader's price list: a sheet of the same paper as the map note, pinned to the left of the view. */
-#stall { position: absolute; left: 24px; top: 46%; transform: translateY(-50%); width: 372px; padding: 16px 20px 12px; color: #37200f; text-shadow: none; font-size: 15px; font-weight: 600; background: radial-gradient(circle at 80% 15%, #fff3 0, #fff0 40%), linear-gradient(100deg, #f1dcac, #dfbf83 70%, #cda667); filter: drop-shadow(0 4px 8px #0009); clip-path: polygon(0 1%, 9% 0, 23% 1.2%, 41% 0, 58% .8%, 77% 0, 91% 1.2%, 100% 0, 99.2% 24%, 100% 49%, 98.9% 72%, 100% 99%, 88% 100%, 71% 98.8%, 55% 99.8%, 38% 98.8%, 21% 100%, 8% 99%, .6% 100%, 1.2% 71%, 0 46%, .9% 21%); }
+/* The trader's price list: a board of the shared kind, hung to the left of the view. */
+#stall { position: absolute; left: 24px; top: 46%; transform: translateY(-50%); width: 372px; box-sizing: border-box; padding: 4px 10px 6px; font-size: 18px; line-height: 1.15; }
 #stall[hidden] { display: none; }
-#stall header { display: flex; justify-content: space-between; align-items: baseline; }
-#stall h2 { margin: 0; font: 800 22px/1.15 var(--carved); color: #7d2112; }
-#stall ul { list-style: none; margin: 6px 0 12px; padding: 0; }
-#stall li { display: grid; grid-template-columns: 30px 1fr auto; grid-template-rows: auto auto; column-gap: 10px; align-items: center; margin: 0 -8px; padding: 5px 8px 6px; border-top: 1px solid #7a4e2238; border-radius: 4px; }
+#stall header { display: flex; justify-content: space-between; align-items: center; }
+#stall h2 { margin: 0; font: 700 26px/1.1 var(--carved); color: var(--sun); }
+#stall .purse { display: flex; align-items: center; gap: 6px; }
+#stall ul { list-style: none; margin: 4px 0 10px; padding: 0; }
+#stall li { display: grid; grid-template-columns: 30px 34px 1fr auto; grid-template-rows: auto auto; column-gap: 9px; align-items: center; margin: 0 -4px; padding: 5px 4px 6px; border-top: 1px solid #ffe2a826; border-radius: 4px; }
 #stall li[hidden] { display: none; }
-#stall kbd { display: inline-block; min-width: 1.7em; padding: .1em .35em; text-align: center; border-radius: 5px; background: #37200f; color: #fbe9c0; font: inherit; }
-#stall li kbd { grid-row: 1 / 3; }
-#stall .left { grid-column: 2; font-size: 13px; font-weight: 500; }
-#stall b { font: 800 22px/1 var(--carved); font-variant-numeric: lining-nums tabular-nums; color: #5d2a10; }
-#stall li b { grid-column: 3; grid-row: 1 / 3; }
-/* What cannot be had now stays readable: only the price and the key step back. */
-#stall li.no kbd { background: #37200f55; } #stall li.no b { opacity: .5; } #stall li.no .left { color: #8a1f10; }
-#stall li.asked { background: #7a4e2226; } #stall li.done { animation: stall-done .6s; } #stall li.shake { animation: stall-no .3s; }
-@keyframes stall-done { 0%, 40% { background: #f7b93b; } }
+#stall li > kbd, #stall li > i { grid-row: 1 / 3; } #stall li > i { --s: 34px; }
+#stall .what { grid-column: 3; grid-row: 1; } #stall .left { grid-column: 3; grid-row: 2; font-size: 16px; font-weight: 500; color: #ecd9b4; }
+#stall b { font: 700 25px/1 var(--carved); font-variant-numeric: lining-nums tabular-nums; color: var(--sun); }
+#stall li b { grid-column: 4; grid-row: 1 / 3; }
+/* What cannot be had now stays readable: only the price, the key and the picture step back. */
+#stall li.no > kbd, #stall li.no > i, #stall li.no b { opacity: .5; } #stall li.no .left { color: #ffb09c; }
+#stall li.asked { background: #ffe2a822; } #stall li.done { animation: stall-done .6s; } #stall li.shake { animation: stall-no .3s; }
+@keyframes stall-done { 0%, 40% { background: #c98f35; } }
 @keyframes stall-no { 25% { translate: -5px; } 60% { translate: 4px; } }
-#stall dl { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 22px; margin: 5px 0 9px; } #stall dl div { display: flex; justify-content: space-between; align-items: baseline; } #stall dt { font-weight: 500; font-size: 14px; } #stall dd { margin: 0; } #stall dd b { font-size: 17px; }
+#stall dl { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 20px; margin: 3px 0 0; } #stall dl div { display: flex; justify-content: space-between; align-items: baseline; } #stall dt { font-weight: 500; font-size: 16px; } #stall dd { margin: 0; } #stall dd b { font-size: 19px; }
 @media (min-height: 1150px) and (min-width: 1900px) { #stall { zoom: 1.35; } }
 @media (max-height: 760px) { #stall { zoom: .84; } }
-@media (max-height: 620px) { #stall { zoom: .7; } }
+@media (max-height: 620px) { #stall { zoom: .72; } }
 @media (prefers-reduced-motion: reduce) { #stall li.done, #stall li.shake { animation: none; } }

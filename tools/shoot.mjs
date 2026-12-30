@@ -135,6 +135,8 @@ const SHOTS = {
   plankshand: { storm: 0, wait: 2000, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.2, test: { hands: 10 } },
   planksthird: { storm: 0, wait: 2000, place: [0, 1.5, 0.95], yaw: 0.3, pitch: 0, test: { hands: 10 }, cam: ship([1.6, 3, 3.4], [0, 2.2, 0.95]) },
   plankswreck: { at: 'treasure', storm: 0, wait: 2500, cam: { from: { x: TREASURE.x + 6.6, y: 3.2, z: TREASURE.z + 45.5 }, to: { x: TREASURE.x + 3, y: 1.4, z: TREASURE.z + 41 } } },
+  // A raider gone down, and the marks to her cargo.
+  cargo: { storm: 0, sail: 0, wait: 3500, place: [1.6, 1.62, 3.2], foe: { far: 24, bearing: 1.2, heading: 0, flood: 1 }, yaw: 1.2, pitch: -0.12, test: { holdFire: true } },
   // Let go of in deep water: gulls, bubbles, and a rope to haul it up.
   sunk: { storm: 0, wait: 3000, swim: true, hands: true, key: 'KeyF', hold: 200, after: 2500, third: true, yaw: 0.6, pitch: -0.25 },
   chestdeck: { storm: 0, wait: 3000, place: [0, 2.2, 1], pitch: -0.3, test: { hands: 1 }, third: true },

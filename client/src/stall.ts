@@ -1,5 +1,6 @@
 import './stall.css';
 import { FOOD, FRAME, LOOT, PLANKS, STATION, WARE, WARES, atPier, atTrader, deal, worth, type Bought, type Buyer, type Pose, type Refusal } from '@dreadmates/shared';
+import { icon, type Icon } from './look.ts';
 import type { Net } from './net.ts';
 
 const make = (tag: string, name = '', text = ''): HTMLElement => { const e = document.createElement(tag); if (name) e.className = name; e.textContent = text; return e; };
@@ -11,12 +12,16 @@ const NO: Record<Refusal, string> = {
 /** What he buys, dearest first. */
 const WANTS: [string, number][] = [['Treasure chest', LOOT.CHEST], ['Keg of gunpowder', LOOT.POWDER], ['Small chest', LOOT.COFFER], ['Barrel', LOOT.BARREL], ['Planks', LOOT.PLANKS]];
 
+/** Their pictures. The Brig has none, only her name. */
+const PICTURE: (Icon | undefined)[] = ['fruit', 'planks', 'powder', undefined];
+
 /** One line of what he sells. The page is only touched when something changes. */
 class Row {
   readonly box = make('li'); private note = make('span', 'left'); private last = ''; private said = 0;
   constructor(i: number) {
     const w = WARES[i], name = make('span', 'what', i === WARE.PLANKS ? `${w.name}, a pair` : w.name);
-    this.box.append(make('kbd', '', `${i + 1}`), name, this.note, make('b', '', `${w.gold}`));
+    const pic = PICTURE[i];
+    this.box.append(make('kbd', '', `${i + 1}`), pic ? icon(pic) : make('i'), name, this.note, make('b', '', `${w.gold}`));
   }
   /** `can` is whether pressing the key would buy it. */
   show(can: boolean, text: string): void {
@@ -46,9 +51,9 @@ export class Stall {
   private buyer: Buyer = { gold: 0, food: 0, planks: 0, stock: [], brig: false, moored: false, full: false };
 
   constructor(parent: HTMLElement) {
-    this.box.id = 'stall'; this.box.hidden = true; this.box.setAttribute('aria-label', "The trader's prices");
-    const head = make('header'), mine = make('span', 'purse', 'Your gold '), sells = make('ul'), buys = make('dl');
-    mine.append(this.purse); head.append(make('h2', '', 'He sells'), mine);
+    this.box.id = 'stall'; this.box.className = 'board'; this.box.hidden = true; this.box.setAttribute('aria-label', "The trader's prices");
+    const head = make('header'), mine = make('span', 'purse'), sells = make('ul'), buys = make('dl');
+    mine.append(icon('gold', 26), this.purse); head.append(make('h2', '', 'He sells'), mine);
     sells.setAttribute('role', 'status'); sells.append(...this.rows.map((r) => r.box));
     WANTS.forEach(([name], i) => { const line = make('div'), dd = make('dd'); dd.append(this.wants[i]); line.append(make('dt', '', name), dd); buys.append(line); });
     this.box.append(head, sells, make('h2', '', 'He buys'), buys);
