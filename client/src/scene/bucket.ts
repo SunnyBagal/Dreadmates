@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { LOAD, MAX_CREW, bucketHook, isBucket, type ShipDef } from '@dreadmates/shared';
+import { BUCKETS, LOAD, MAX_CREW, bucketHook, isBucket, type ShipDef } from '@dreadmates/shared';
 import { bucket, bucketWater, itemMaterial } from './models/index.ts';
 
-const m = new THREE.Matrix4(), hung = new THREE.Matrix4(), inHand = new THREE.Matrix4().makeTranslation(-0.38, 0.7, 0.36);
+const m = new THREE.Matrix4(), hung = [new THREE.Matrix4(), new THREE.Matrix4()], inHand = new THREE.Matrix4().makeTranslation(-0.38, 0.7, 0.36);
 
-/** The bailing bucket: on its hook, in a mate's hand, or in front of our own eyes. */
+/** The bailing buckets: on their hook, in a mate's hand, or in front of our own eyes. */
 export class BucketView {
   readonly group = new THREE.Group();
   /** Seconds left of the throw we have made but not yet heard back about. */
@@ -18,13 +18,14 @@ export class BucketView {
   constructor(d: ShipDef) {
     const wood = itemMaterial(), wet = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.15 });
     const pail = bucket(), top = bucketWater();
-    this.pails = new THREE.InstancedMesh(pail, wood, MAX_CREW + 1); this.water = new THREE.InstancedMesh(top, wet, MAX_CREW);
+    this.pails = new THREE.InstancedMesh(pail, wood, MAX_CREW + BUCKETS); this.water = new THREE.InstancedMesh(top, wet, MAX_CREW);
     for (const o of [this.pails, this.water]) { o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; this.group.add(o); }
     this.pails.castShadow = true;
     this.brim = new THREE.Mesh(top, wet);
     this.mine.add(new THREE.Mesh(pail, wood), this.brim);
     const h = bucketHook(d);
-    hung.makeTranslation(h.x, h.y, h.z);
+    // The second hangs a little behind and to the side of the first, and swung round, so it can be seen that there are two.
+    hung[0].makeTranslation(h.x, h.y, h.z); hung[1].makeRotationY(0.7).setPosition(h.x + 0.2, h.y - 0.07, h.z - 0.13);
   }
 
   /** What to show ourselves carrying, given what the server last said. */
@@ -35,17 +36,17 @@ export class BucketView {
   /** `eyes` is true when we see through our own eyes, and so see only our hands. */
   update(ship: THREE.Object3D, camera: THREE.Camera, me: number, eyes: boolean, dt: number): void {
     this.poured = Math.max(0, this.poured - dt);
-    let n = 0, full = 0, free = true;
+    let n = 0, full = 0, left = BUCKETS;
     for (let i = 0; i < MAX_CREW; i++) {
       if (!isBucket(this.loads[i])) continue;
-      free = false;
+      left--;
       if (i === me && eyes) continue;
       const b = this.where[i]!;
       m.compose(b.position, b.quaternion, b.scale).multiply(inHand);
       this.pails.setMatrixAt(n++, m);
       if (this.loads[i] === LOAD.BUCKET_FULL) this.water.setMatrixAt(full++, m);
     }
-    if (free) this.pails.setMatrixAt(n++, m.multiplyMatrices(ship.matrix, hung));
+    for (let i = 0; i < left; i++) this.pails.setMatrixAt(n++, m.multiplyMatrices(ship.matrix, hung[i]));
     this.pails.count = n; this.water.count = full;
     this.pails.visible = n > 0 && ship.visible; this.water.visible = full > 0;
     this.pails.instanceMatrix.needsUpdate = this.water.instanceMatrix.needsUpdate = true;

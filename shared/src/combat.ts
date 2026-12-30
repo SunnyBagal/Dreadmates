@@ -18,8 +18,8 @@ const LOOK = { down: -0.5, up: 0.6 } as const;
 export const HOLES = 8;
 /** Water in the hold: per second per hole, pumped out per second once she is tight, and seconds of work to patch one. */
 export const LEAK = { rate: 0.0054, pump: 0.022, mend: 1.5, reach: 1.9 } as const;
-/** Past `tide` the pumps cannot cope and someone must bail. Each bucket over the side takes out `bucket`, so three empty her from any level. */
-export const BAIL = { tide: 0.34, bucket: 0.34 } as const;
+/** Past `tide` the pumps cannot cope and someone must bail. Each bucket over the side takes out `bucket`, whatever the level: a little water is one throw, a full hold eight. */
+export const BAIL = { tide: 0.25, bucket: 0.125 } as const;
 /** `flood` runs 0 to 1 as the hold fills, then on to 2 as she goes down. */
 export const SINK_SECONDS = 9;
 export const HP = { full: 100, blast: 35, radius: 2.4, down: 4 } as const;

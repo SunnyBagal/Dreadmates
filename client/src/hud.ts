@@ -1,4 +1,4 @@
-import { BAIL, FOOD, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, canPlank, leakage, TRADER_AT, atTrader, carry, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, offer, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
+import { BAIL, throwsLeft, FOOD, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, canPlank, leakage, TRADER_AT, atTrader, carry, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, offer, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import { goods } from './goods.ts';
 import { glimpse, islandLabel, nextGoal, type Goal } from './goal.ts';
@@ -89,6 +89,9 @@ class Dial {
   }
 }
 
+/** Bucketfuls left in her, in words. */
+const throws = (wet: number): string => { const n = throwsLeft(Math.min(1, wet)); return `${n} ${n === 1 ? 'bucketful' : 'bucketfuls'}`; };
+
 const ARMS = ['', 'Cutlass', 'Pistol', 'Rifle'];
 /** Seconds the next thing to do stays up. */
 const TOLD = 4;
@@ -124,7 +127,7 @@ export class Hud {
       left = Math.ceil((1 - wet) / (leak * LEAK.rate) / 5) * 5;
       text = `${open} ${open === 1 ? 'hole' : 'holes'} below. Patch ${open === 1 ? 'it' : 'them'} or she sinks in ${left >= 60 ? `${Math.floor(left / 60)} min ${left % 60 ? `${left % 60} s` : ''}`.trim() : `${left} s`}.`;
     }
-    if (!open && wet >= BAIL.tide && wet < 1) text = `Too much water for the pumps, and she is slow. ${this.bailing ? 'Fill the bucket below, throw it over the side.' : 'The bucket hangs on the mast.'}`;
+    if (!open && wet >= BAIL.tide && wet < 1) text = `Too much water for the pumps, and she is slow. ${this.bailing ? 'Fill the bucket below, throw it over the side.' : 'The buckets hang on the mast.'} ${throws(wet)} would empty her.`;
     if (text === this.alarm) return;
     this.alarm = text;
     const box = $('alarm');
@@ -225,13 +228,13 @@ export class Hud {
   /** What F, or E, would do here. True if there was something to say. */
   private offer(net: Net, h: Handy, ours: Pose): boolean {
     const now = net.timeline.now;
-    if (!h.act && net.self.load === LOAD.BUCKET && now[S.flood] > 0.02) { this.say('', 'Fill the bucket below, in the hold'); return true; }
+    if (!h.act && net.self.load === LOAD.BUCKET && now[S.flood] > 0.02) { this.say('', `Fill the bucket below, in the hold      ${throws(now[S.flood])} to go`); return true; }
     if (net.self.load === LOAD.BUCKET_FULL && h.act !== 'throw') { this.say('', net.self.y > net.ship.deck - 0.6 ? 'Face the side of the ship to throw it over' : 'Take it up on deck and throw it over the side'); return true; }
     const v = net.voyage, a = v.loot[h.item], load = net.self.load, thing = goods(load).the, sinks = load === LOOT.CHEST || load === LOOT.COFFER || load === LOOT.HOARD;
     switch (h.act) {
-      case 'bucket': this.say('F', 'Take the bucket'); return true;
-      case 'fill': this.say('F', 'Fill the bucket'); return true;
-      case 'throw': this.say('F', 'or click      Throw the water over the side'); return true;
+      case 'bucket': this.say('F', now[S.flood] > 0.02 && now[S.flood] < 1 ? `Take a bucket      ${throws(now[S.flood])} to empty her` : 'Take a bucket'); return true;
+      case 'fill': this.say('F', `Fill the bucket      ${throws(now[S.flood])} to go`); return true;
+      case 'throw': this.say('F', `or click      Throw the water over the side      ${throws(now[S.flood])} to go`); return true;
       case 'hang': this.say('F', 'Hang the bucket back up'); return true;
       case 'climb': this.say('F', load ? `Carry ${thing} aboard` : 'Climb aboard'); return true;
       case 'rescue': this.say('F', 'Get hauled back to the ship'); return true;

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {
   walledAt,
   FOOD, FRAME, ISLANDS, MAX_CREW, PLAYER, RAIDER, STATION, Sea, clamp, lerp, deckHeight, groundHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
-  TRADER, TRADER_AT, isBucket, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
+  TRADER, TRADER_AT, BUCKETS, isBucket, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { GunView } from './aim.ts';
 import { RAIDER_SIZE } from './goal.ts';
@@ -292,8 +292,9 @@ function drawCrew(t: number, dt: number): void {
 /** Loot, tools, the trader, and what our own hands are doing. */
 function drawVoyage(t: number, dt: number): void {
   const n = net!, v = n.voyage, me = n.self, at = memory[n.slot].feet, playing = mode === 'playing';
-  bail.flood = n.timeline.now[S.flood]; bail.thrown = bucket.poured > 0; bail.free = !isBucket(me.load);
-  for (let i = 0; i < MAX_CREW; i++) if (i !== n.slot && isBucket(n.timeline.now[S.crew + i * C.size + C.load])) bail.free = false;
+  bail.flood = n.timeline.now[S.flood]; bail.thrown = bucket.poured > 0; let out = isBucket(me.load) ? 1 : 0;
+  for (let i = 0; i < MAX_CREW; i++) if (i !== n.slot && isBucket(n.timeline.now[S.crew + i * C.size + C.load])) out++;
+  bail.free = out < BUCKETS;
   handy(def, pose, me.frame === FRAME.WATER ? sea.height(me.x, me.z) : 0, me, controls.yaw, v.loot, reachable, bail, digging && controls.holding('KeyF'));
   // Our own hands start at once; the server decides when the work is done.
   eating = Math.max(0, eating - dt);
