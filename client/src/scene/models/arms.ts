@@ -81,3 +81,11 @@ export function rifle(): THREE.BufferGeometry {
   plain.color(LEATHER); loft(plain, Array.from({ length: 11 }, (_, i) => { const t = i / 10; return section(-0.013 + 0.0225 * t, -0.075 + 0.085 * t, 14 * deg, (i % 2 ? 0.044 : 0.039), (i % 2 ? 0.054 : 0.049), 8, 0.9); }), { shade: (r) => (r % 2 ? 0.85 : 1.3), crease: 0.3 });
   return build();
 }
+
+/** A ramrod, held a little below its brass head, with the rest of it running back along -z into the barrel. */
+export function ramrod(): THREE.BufferGeometry {
+  const { wood, metal, build } = open();
+  wood.color(0xb07b48); wood.bar([0, 0, -0.24], [0, 0, 0.055], 0.0055, 0.0055, 7);
+  metal.color(BRASS); metal.bar([0, 0, 0.05], [0, 0, 0.068], 0.0075, 0.0085, 8);
+  return build();
+}

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BLADE, CUT, FRAME, HAND, ITEM, STATION, isBucket, isClimbing, type Grip } from '@dreadmates/shared';
 import { Builder } from './build.ts';
 import type { Env } from './env.ts';
+import { mitt } from './models/hand.ts';
 import { Fencer, layBlade, reachTo } from './fencer.ts';
 import { submerge } from './water.ts';
 
@@ -53,7 +54,7 @@ function model(who: number): THREE.BufferGeometry {
   for (const s of [1, -1]) {
     b.currentBone = s > 0 ? B.armL : B.armR; b.color(L.coat, 0.93); b.ball([s * 0.31, 1.12, 0], 0.115, 0.115, 0.115, 8, 5); b.bar([s * 0.31, 1.13, 0], [s * 0.36, 0.86, 0], 0.1, 0.085, 8);
     b.currentBone = s > 0 ? B.handL : B.handR; b.color(slot === 0 ? L.trim : L.coat, slot === 0 ? 1 : 0.8); b.bar([s * 0.36, 0.88, 0], [s * 0.38, 0.68, 0], 0.09, 0.1, 8);
-    b.color(L.skin); b.ball([s * 0.385, 0.61, 0.01], 0.085, 0.095, 0.085, 8, 5);
+    b.color(L.skin); mitt(b, s as 1 | -1, [s * 0.385, 0.6, 0.012]);
   }
   // Head: big and friendly.
   b.currentBone = B.head;
@@ -174,7 +175,7 @@ export class CrewMesh {
       set(B.armR, -0.75, 0.35); set(B.handR, -1.75); set(B.armL, -1.15 - ram * 0.45, -0.5); set(B.handL, -0.8 + ram * 0.3);
       w[B.head * 3] += 0.25;
     } else if (v.item === ITEM.PISTOL) { set(B.armR, level + 0.12 - kick * 0.7, 0.12); set(B.handR, -0.12 - kick * 0.35); }
-    else if (v.aim === false) { set(B.armR, -0.45, 0.25); set(B.handR, -0.55); set(B.armL, -0.85, -0.7); set(B.handL, -0.75); }
+    else if (v.aim === false) { set(B.armR, -0.45, 0.25); set(B.handR, -0.55); set(B.armL, 0.05, 0, 0.1); set(B.handL, -0.25); }
     else { set(B.armR, level + 0.75 - kick * 0.12, 0.05, -0.12); set(B.handR, -0.75); set(B.armL, level + 0.2, -0.55); set(B.handL, -0.2); w[B.torso * 3] -= kick * 0.12; }
   }
 
@@ -261,8 +262,43 @@ export class CrewMesh {
     for (let i = 0; i < 11; i++) this.bones[i].rotation.set(this.rot[i * 3], this.rot[i * 3 + 1], this.rot[i * 3 + 2]);
     this.bones[0].position.y += (0.7 + bob - this.bones[0].position.y) * k;
     this.bones[0].rotation.x += tip;
-    if (armed || this.fencer.out > 0) this.fence(v);
+    // A gun hangs in the fist along the arm, unless it is a rifle brought up to the shoulder.
+    if (v.item === ITEM.PISTOL || v.item === ITEM.RIFLE) { this.hand.position.copy(HANG); this.hand.quaternion.copy(HANGS); } else { this.hand.position.set(0, 0, 0); this.hand.quaternion.identity(); }
+    const levelled = v.item === ITEM.RIFLE && v.station === STATION.NONE && !v.busy && !v.load && !v.charge && v.aim !== false && v.frame !== FRAME.WATER;
+    this.raised += ((levelled ? 1 : 0) - this.raised) * (1 - Math.exp(-dt * 12));
+    if (armed || this.fencer.out > 0) this.fence(v); else if (v.item === ITEM.RIFLE && this.raised > 0.01) this.shoulder(v);
   }
+  /** How far a rifle is up at the shoulder. */
+  private raised = 0;
+  /** Lay both arms on a levelled rifle: the right fist at its wrist, close in, and the left under the fore-end. */
+  private shoulder(v: CrewView): void {
+    const { hips, torso, armL, handL, armR, handR } = B, b = this.bones, kick = Math.exp(-(v.blow ?? 9) * 9), up = this.raised, pitch = v.pitch + kick * 0.12, c = Math.cos(pitch), s = Math.sin(pitch);
+    // The left shoulder comes round toward the gun, and the face stays on whatever is aimed at.
+    b[torso].rotation.y -= 0.62 * up; b[B.head].rotation.y += 0.55 * up; b[B.head].rotation.z -= 0.1 * up;
+    b[hips].updateMatrix(); b[torso].updateMatrix();
+    trunk.multiplyMatrices(b[hips].matrix, b[torso].matrix); back.copy(trunk).invert();
+    steel.set(0, s, c); keen.set(0, -c, s);
+    // In at the right breast, with the butt just before the shoulder.
+    gun.set(-0.2, 1.17 + s * 0.3, c * 0.42 - kick * 0.05);
+    this.reach(b[armR], b[handR], -1, palm.copy(gun).applyMatrix4(back), up);
+    // The gun is square to the aim whatever the arm does.
+    turn.multiplyQuaternions(b[armR].quaternion, b[handR].quaternion).invert();
+    layBlade(steel.transformDirection(back).applyQuaternion(turn), keen.transformDirection(back).applyQuaternion(turn), held);
+    this.hand.position.lerp(LOW, up); this.hand.quaternion.slerp(held, up);
+    palm.copy(gun); palm.y += s * 0.3 + c * 0.03; palm.z += c * 0.3 - s * 0.03;
+    this.reach(b[armL], b[handL], 1, palm.applyMatrix4(back), up);
+  }
+  /** Bring one fist to a point beside the trunk, `by` of the way from where it was. */
+  private reach(arm: THREE.Bone, fore: THREE.Bone, side: 1 | -1, to: THREE.Vector3, by: number): void {
+    const high = away.copy(HIGH), a = this.was.copy(arm.quaternion), f = this.wasFore.copy(fore.quaternion);
+    high.x *= -side; joint.copy(arm.position);
+    reachTo(joint, to, HIGH.length(), LOW.length(), bend.set(side * 0.45, -1, -0.25), knee);
+    upper.subVectors(knee, joint).normalize(); lower.subVectors(to, knee).normalize();
+    arm.quaternion.setFromUnitVectors(high.normalize(), upper); turn.copy(arm.quaternion).invert();
+    fore.quaternion.setFromUnitVectors(high.set(LOW.x * -side, LOW.y, LOW.z).normalize(), lower.applyQuaternion(turn));
+    a.slerp(arm.quaternion, by); f.slerp(fore.quaternion, by); arm.quaternion.copy(a); fore.quaternion.copy(f);
+  }
+  private was = new THREE.Quaternion(); private wasFore = new THREE.Quaternion();
 
   /** Where the eyes' [right, up, forward] is on this body, from its feet: the arms are short, so everything is drawn in toward the shoulder. */
   private onBody(h: readonly number[], pitch: number, out: THREE.Vector3): THREE.Vector3 {
@@ -300,5 +336,7 @@ export class CrewMesh {
 }
 /** Shoulder to elbow and elbow to palm, as the model hangs, the reach of both, and the right shoulder from the feet. */
 const HIGH = new THREE.Vector3(-0.05, -0.27, 0), LOW = new THREE.Vector3(-0.025, -0.25, 0.01), ARM = 0.5, HOME = new THREE.Vector3(-0.31, 1.13, 0);
+/** How a gun lies in a fist whose arm it carries on from. */
+const HANG = new THREE.Vector3(-0.025, -0.25, 0.02), HANGS = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2), held = new THREE.Quaternion(), gun = new THREE.Vector3();
 const trunk = new THREE.Matrix4(), back = new THREE.Matrix4(), turn = new THREE.Quaternion();
 const palm = new THREE.Vector3(), steel = new THREE.Vector3(), keen = new THREE.Vector3(), joint = new THREE.Vector3(), knee = new THREE.Vector3(), bend = new THREE.Vector3(), upper = new THREE.Vector3(), lower = new THREE.Vector3(), away = new THREE.Vector3();
