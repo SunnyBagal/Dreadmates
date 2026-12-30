@@ -1,4 +1,4 @@
-// Draws the frames, bars, papers and small pictures of the interface, and bakes them: node tools/ui/bake.mjs
+// Draws the frames, bars, cloths and small pictures of the interface, and the art of the title, and bakes them: node tools/ui/bake.mjs
 // Writes client/public/ui/*.webp, and client/src/sheet.css, which says where each piece lies.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, statSync, writeFileSync } from 'node:fs';
@@ -8,7 +8,8 @@ import { CELL, engrave } from './engrave.mjs';
 import { paste, png, sheet } from './grain.mjs';
 import { ICONS } from './icons.mjs';
 import { S } from './metal.mjs';
-import { edging, key, knob, planking, plate, port, scrap, wear } from './panels.mjs';
+import { hem, key, knob, plate, port, scrap, wear } from './panels.mjs';
+import { folds, opening, sacking, storm } from './poster.mjs';
 
 const root = new URL('../../', import.meta.url).pathname, to = `${root}client/public/ui/`, tmp = mkdtempSync(`${tmpdir()}/ui-`), css = [];
 mkdirSync(to, { recursive: true });
@@ -44,10 +45,13 @@ const bars = sheet(wide, y + row);
 for (const [name, s, a, b] of put) { paste(bars, s, a, b); for (const on of WHERE[name].split(', ')) css.push(`${on} { background-position: ${-a / S}px ${-b / S}px; }`); }
 save('bars', bars);
 
-save('edge', edging(), 50); save('planks', planking(128, 5), 70);
+save('edge', hem(), 50); save('sacking', sacking(), 50); save('folds', folds(), 40);
 save('plate', plate(96, 48, 4, true), 60); save('slab', plate(96, 48, 6, false), 60); save('key', key(), 70);
 save('wear', wear(), 45);
 save('paper', half(scrap(340, 120, 3)), 66); save('signal', half(scrap(340, 110, 9, true)), 62);
+
+// The title.
+const { mask, rim } = opening(); save('skull', mask, 40); save('rim', rim, 45); save('storm', storm(), 62);
 
 writeFileSync(`${root}client/src/sheet.css`, `/* Written by tools/ui/bake.mjs: where each baked piece lies on its sheet. Do not edit. */
 :root { --bars: url("/ui/bars.webp"); --bars-wide: ${(wide / S).toFixed(3)}px; }

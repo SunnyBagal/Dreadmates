@@ -5,10 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dreadmates</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="preload" as="image" href="/logo.webp">
+<link rel="preload" as="image" href="/ui/black-flag.webp">
+<link rel="preload" as="image" href="/ui/dreadmates.webp">
 <link rel="stylesheet" href="/src/style.css">
-<link rel="stylesheet" href="/src/choose.css">
+<link rel="stylesheet" href="/src/title.css">
 <link rel="stylesheet" href="/src/look.css">
+<link rel="stylesheet" href="/src/choose.css">
 <link rel="stylesheet" href="/src/orders.css">
 <link rel="stylesheet" href="/src/pause.css">
 <link rel="stylesheet" href="/src/master.css">
@@ -94,10 +96,21 @@
 <div id="cut-off" class="signal" role="alert" hidden><b>Lost the connection</b><span>Finding the way back. A mate minds your post until then.</span></div>
 <pre id="stats" hidden></pre>
 <main id="menu">
-  <h1><img src="/logo.webp" width="2240" height="864" alt="Dreadmates"></h1>
-  <p id="status">Getting the ship ready</p>
-  <button id="board" class="plate" disabled>Come aboard</button>
-  <div id="extras" hidden><button class="invite slab" data-label="Copy invite link">Copy invite link</button></div>
+  <div class="sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="title">
+    <h1><img src="/ui/dreadmates.webp" width="1440" height="480" alt="Dreadmates"></h1>
+    <div class="rose" aria-hidden="true">
+      <svg viewBox="-24 -24 48 48" width="44" height="44" fill="currentColor">
+        <circle r="13" fill="none" stroke="currentColor"/>
+        <path d="M-13-13 0-4 13-13 4 0 13 13 0 4-13 13-4 0Z"/>
+        <path d="M0-24 4-4 21 0 4 4 0 24-4 4-21 0-4-4Z" stroke="#241007"/>
+        <path d="M0-21V0L-3-4ZM18 0H0L4-3ZM0 21V0L3 4ZM-18 0H0L-4 3Z" fill="#5c2e0a"/>
+      </svg>
+    </div>
+    <p id="status" role="status">Getting the ship ready</p>
+    <button id="board" disabled>Come aboard</button>
+    <div id="extras" hidden><button class="invite" data-label="Copy invite link">Copy invite link</button></div>
+  </div>
 </main>
 <section id="pause" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
   <!-- Room for sponsors, and nothing in it. They take no clicks. `?ads=1` draws their outlines. Sizes and when each fits: src/pause.css -->

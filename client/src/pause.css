@@ -1,43 +1,44 @@
-/* The Esc panel: plain and modern on purpose, unlike the rest of the display. A compact column, with room beside and above it for sponsors. */
-#pause { --line: #ffffff24; --soft: #ffffff14; --dim: #ffffffb3; --blue: #7cb4ff; --gap: 16px;
+/* The Esc panel: a dark panel cut from the flag. A compact column, with room beside and above it for sponsors. */
+#pause { --line: #d8a65a55; --soft: #cf8a3714; --dim: #d4c7b5; --gap: 16px;
   position: fixed; inset: 0; display: grid; grid: "main" minmax(0, 1fr) / minmax(0, 520px); place-content: center; justify-items: center; align-items: center; gap: var(--gap); padding: var(--gap);
-  outline: 0; background: #06090d59; color: #fff; font: 400 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-shadow: none; letter-spacing: 0; }
+  outline: 0; background: linear-gradient(90deg, #080402a8, #10090484, #080402a8); color: var(--cream); font: 400 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-shadow: none; letter-spacing: 0; }
 #pause[hidden], #pause [hidden] { display: none !important; }
-#pause .sheet { grid-area: main; width: 100%; height: min(100%, 680px); min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 20px 22px 0; background: #14181fd1; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+#pause .sheet { grid-area: main; width: 100%; height: min(100%, 680px); min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px 22px 8px; background: linear-gradient(#1009064d, #100906cf), var(--sailcloth); border: 1px solid var(--thread);
+  box-shadow: inset 0 0 0 4px #100804, inset 0 0 0 5px #c48a343d, 0 12px 48px #000b; overflow: hidden; }
 #pause header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-#pause h2 { margin: 0; font-size: 21px; font-weight: 600; line-height: 1.2; }
+#pause h2 { margin: 0; font: 700 36px/1 var(--carved); color: #ffd689; }
 #pause header p, #pause-hint { margin: 2px 0 0; color: var(--dim); font-size: 14px; } #pause-hint { margin: 0; } #pause-hint:empty { display: none; }
-#pause button { padding: 9px 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--soft); color: inherit; font: inherit; font-weight: 500; line-height: 1.2; cursor: pointer; transition: background .1s; }
-#pause button:hover { background: #ffffff29; } #pause button:active { background: #ffffff1a; }
-#pause #resume { background: #fff; color: #14181f; border-color: #fff; font-weight: 600; } #pause #resume:hover { background: #dfe5ec; }
-#pause :focus-visible, #pause .seg input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+#pause button { padding: 9px 12px; border: 1px solid var(--line); border-radius: 2px; background: var(--soft); color: inherit; font: inherit; font-weight: 500; line-height: 1.2; cursor: pointer; transition: background .1s; }
+#pause button:hover { background: #f3b15230; } #pause button:active { background: #ffffff1a; }
+#pause #resume { background: var(--gilt); color: var(--ink); border-color: #ffdc86; font-weight: 600; } #pause #resume:hover { filter: brightness(1.12); }
+#pause :focus-visible, #pause .seg input:focus-visible + span { outline: 2px solid var(--sun); outline-offset: 2px; }
 #pause kbd { display: inline; min-width: 0; height: auto; margin-left: 8px; padding: 1px 6px; border: 1px solid #14181f59; border-radius: 4px; color: inherit; font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1.4; text-shadow: none; }
 #pause .acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } #pause .acts button { padding: 9px 4px; font-size: 14px; white-space: nowrap; }
 #pause nav { display: flex; gap: 20px; margin: 4px -22px 0; padding: 0 22px; border-bottom: 1px solid var(--line); }
 #pause nav button { padding: 8px 0 9px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; margin-bottom: -1px; background: none; color: var(--dim); } #pause nav button:hover { color: #fff; }
-#pause nav button[aria-current="true"] { border-color: #fff; color: #fff; }
+#pause nav button[aria-current="true"] { border-color: var(--sun); color: #ffd88e; }
 
-#pause [data-page] { flex: 1; min-height: 0; margin: -12px -22px 0; padding: 14px 22px 20px; overflow: auto; scrollbar-width: thin; scrollbar-color: #ffffff4d transparent; display: flex; flex-direction: column; gap: 10px; }
+#pause [data-page] { flex: 1; min-height: 0; margin: -12px -22px 0; padding: 10px 22px 8px; overflow: auto; scrollbar-width: thin; scrollbar-color: #b78542 transparent; display: flex; flex-direction: column; gap: 7px; }
 #pause [data-page] > * { flex: none; }
 #pause fieldset { border: 0; margin: 0 0 4px; padding: 0; } #pause legend { padding: 0; float: left; margin-right: 10px; } #pause small { display: block; margin: 0 0 6px; color: var(--dim); font-size: 13px; line-height: 21px; }
-#pause .seg { clear: both; display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 7px; }
+#pause .seg { clear: both; display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 2px; }
 #pause .seg input { position: absolute; opacity: 0; pointer-events: none; }
-#pause .seg span { display: block; padding: 7px 0; border-radius: 6px; color: var(--dim); text-align: center; cursor: pointer; } #pause .seg span:hover { color: #fff; }
-#pause .seg input:checked + span { background: #ffffff2e; color: #fff; }
-#pause .row { display: grid; grid-template-columns: 10em 1fr 3em; gap: 14px; align-items: center; min-height: 28px; }
+#pause .seg span { display: block; padding: 7px 0; border-radius: 1px; color: var(--dim); text-align: center; cursor: pointer; } #pause .seg span:hover { color: #fff; }
+#pause .seg input:checked + span { background: #aa621652; color: #ffdb95; box-shadow: inset 0 0 0 1px var(--thread); }
+#pause .row { display: grid; grid-template-columns: 10em 1fr 3em; gap: 14px; align-items: center; min-height: 26px; }
 #pause output { color: var(--dim); text-align: right; font-variant-numeric: tabular-nums; }
 #pause input[type="range"] { width: 100%; height: 20px; margin: 0; }
 #pause input[type="range"]::-webkit-slider-runnable-track { height: 4px; border: 0; border-image: none; border-radius: 2px; background: #ffffff40; }
 #pause input[type="range"]::-moz-range-track { height: 4px; border: 0; border-image: none; border-radius: 2px; background: #ffffff40; }
-#pause input[type="range"]::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: #fff; }
-#pause input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+#pause input[type="range"]::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: #ffce76; }
+#pause input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #ffce76; }
 #pause .flip { appearance: none; position: relative; justify-self: end; grid-column: 2 / -1; width: 38px; height: 22px; margin: 0; border-radius: 11px; background: #ffffff40; cursor: pointer; transition: background .12s; }
-#pause .flip::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .12s; }
-#pause .flip:checked { background: #3d8bff; } #pause .flip:checked::after { transform: translateX(16px); }
+#pause .flip::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #ffce76; transition: transform .12s; }
+#pause .flip:checked { background: #a9691a; } #pause .flip:checked::after { transform: translateX(16px); }
 #pause [type="reset"] { align-self: flex-start; margin-top: 4px; font-size: 14px; }
-#pause h3 { margin: 10px 0 0; font-size: 13px; font-weight: 600; color: var(--dim); } #pause h3:first-child { margin-top: 0; }
-#pause dd > div + div { margin-top: 3px; } #pause dd b { font-weight: 600; color: #fff; }
-#pause dl { display: grid; grid-template-columns: 7em 1fr; gap: 7px 14px; margin: 0; } #pause dt { font-weight: 600; } #pause dd { margin: 0; color: #ffffffd9; } #pause [data-page] p { margin: 0; color: #ffffffd9; }
+#pause h3 { margin: 10px 0 0; font: 700 23px/1.2 var(--plain); color: #ffd388; } #pause h3:first-child { margin-top: 0; }
+#pause dd > div + div { margin-top: 3px; } #pause dd b { font-weight: 600; color: #ffe4ac; }
+#pause dl { display: grid; grid-template-columns: 7em 1fr; gap: 7px 14px; margin: 0; } #pause dt { font-weight: 600; } #pause dd { margin: 0; color: #e9dece; } #pause [data-page] p { margin: 0; color: #e9dece; }
 @media (max-width: 560px) { #pause .acts { grid-template-columns: 1fr 1fr; } }
 
 /*

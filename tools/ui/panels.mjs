@@ -1,9 +1,9 @@
-// Paper, signal cloth, planking, plates and key caps: what words are written on.
+// Black cloth, signal cloth, gilt plates and key caps: what words are written on.
 import { blur, clamp, fbm, mix, noise, over, sheet, step } from './grain.mjs';
 import { MATERIAL, S, ball, box, forge, rivets } from './metal.mjs';
 const { BRONZE } = MATERIAL;
 
-/** A torn scrap, `w` by `h`, with 8 dots of room round it. `cloth` is a red signal flag, otherwise it is the map the logo is painted on. */
+/** A torn scrap, `w` by `h`, with 8 dots of room round it. It is black sacking with a scorched edge, or with `cloth` a red signal flag. */
 export function scrap(w, h, seed, cloth = false) {
   const W = w * S, H = h * S, out = sheet(W, H), cover = new Float32Array(W * H), deep = new Float32Array(W * H);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
@@ -21,51 +21,49 @@ export function scrap(w, h, seed, cloth = false) {
       const weave = 0.5 * Math.sin(x * 4.4 + 1.5 * noise(x * 0.2, y * 0.2, seed)) + 0.5 * Math.sin(y * 4.4), sag = fbm(x * 0.018 + y * 0.012, y * 0.05, seed + 9);
       const l = 0.62 + sag * 0.62 + weave * 0.075 + grain * 0.16; c = [0.56 * l, 0.085 * l, 0.06 * l].map((v, q) => mix(v, [0.21, 0.04, 0.03][q], stain * 0.55));
     } else {
-      const fibre = noise(x * 0.35, y * 2.6, seed + 10) - 0.5, fold = Math.exp(-(((x - w * 0.5 + (y - h / 2) * 0.05) * 0.9) ** 2)) + Math.exp(-(((y - h * 0.52) * 0.9) ** 2)), l = 0.92 + (soft - 0.5) * 0.4 + grain * 0.13 + fibre * 0.07 - fold * 0.09;
-      c = [0.91 * l, 0.77 * l, 0.52 * l].map((v, q) => mix(v, [0.62, 0.42, 0.2][q] * l, stain * 0.5));
+      const weave = Math.max(0, Math.sin(x * 2.6 + noise(x * 0.2, y * 0.2, seed))) * Math.max(0, Math.sin(y * 2.6)), l = 0.7 + (soft - 0.5) * 0.9 + weave * 0.55 + grain * 0.25;
+      c = [0.082 * l, 0.066 * l, 0.056 * l];
     }
-    c = c.map((v, q) => mix(mix(v, (cloth ? [0.22, 0.03, 0.025] : [0.47, 0.26, 0.1])[q], burn * 0.72), (cloth ? [0.1, 0.015, 0.01] : [0.16, 0.075, 0.03])[q], char));
-    over(out.d, o, ...c.map((v) => clamp(v)), cover[k]);
+    c = c.map((v, q) => mix(mix(v, (cloth ? [0.22, 0.03, 0.025] : [0.15, 0.065, 0.025])[q], burn * 0.72), (cloth ? [0.1, 0.015, 0.01] : [0.03, 0.015, 0.01])[q], char));
+    over(out.d, o, ...c.map((v) => clamp(v)), cover[k] * (cloth ? 1 : 0.93));
+    // Here and there the edge still burns.
+    if (!cloth) { const live = step(2, 0.4, Math.abs(d - 0.7)) * step(0.5, 0.72, fbm(x * 0.045, y * 0.07, seed + 12)) * (0.4 + noise(x * 0.9, y * 0.9, seed + 13)); over(out.d, o, 1, 0.42 + 0.35 * live, 0.1 + 0.2 * live, clamp(live) * cover[k]); }
   }
   return out;
 }
-/** Tarred deck planks that repeat without a seam, `n` page dots square. Dark enough for pale words. */
-export function planking(n, seed) {
-  const N = n * 2, out = sheet(N, N), rows = 4, tall = n / rows, wrap = (f, x) => { const t = x / n; return mix(f(x), f(x - n), step(0.8, 1, t)); };
+/** Gold leaf rubbed on by hand: how much of it is left at a spot, and its colour there. */
+const leaf = (x, y, seed) => ({ left: step(0.3, 0.52, fbm(x * 0.09, y * 0.09, seed) * 0.7 + noise(x * 0.8, y * 0.8, seed + 1) * 0.3), hue: [0.93, 0.68, 0.3].map((v, q) => v * (0.62 + 0.62 * fbm(x * 0.16, y * 0.4, seed + 2 )) + [0.06, 0.05, 0.03][q] * noise(x * 2, y * 2, seed + 3)) });
+/** The hem of a hanging, in nine pieces with ends of 30 dots: loose threads, scorched cloth and a worn line of gold. The middle is open. */
+export function hem(n = 150, seed = 21) {
+  const N = n * S, out = sheet(N, N), a = 9;
+  // The sides repeat, so what frays along them comes round again.
+  const rag = (q, t, k) => { const w = n - 60, u = ((q - 30) % w + w) % w, f = (v) => noise(v * 0.5, t * 0.35, seed + k) * 0.6 + noise(v * 2.1, t * 0.8, seed + k + 1) * 0.4, m = step(0.8, 1, u / w); return q < 30 || q > n - 30 ? f(q + 200) : mix(f(u), f(u - w), m); };
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const x = i / 2, y = j / 2, row = Math.floor(y / tall), v = y - row * tall, joint = (row * 67 + 23) % n, dx = Math.abs(((x - joint + n * 1.5) % n) - n / 2), hue = noise(row * 7.3, 2, seed);
-    const g = wrap((q) => fbm(q * 0.03 + row * 11, v * 0.55 + noise(q * 0.03, v * 0.06, seed + row) * 4, seed + row, 5), x), fine = wrap((q) => noise(q * 0.16, v * 2.6, seed + 20 + row), x), speck = noise(i * 0.7, j * 0.7, seed + 30);
-    let l = 0.46 + g * 0.8 + (fine - 0.5) * 0.3 + (speck - 0.5) * 0.26 + (hue - 0.5) * 0.24; l *= 1 - 0.78 * step(1.5, 0.3, Math.min(v, tall - v)) - 0.62 * step(1.2, 0.2, dx); l += 0.22 * step(1.3, 1.9, v) * step(3, 2.2, v);
-    const nail = Math.min(...[-5, 5].flatMap((a) => [0.25, 0.75].map((b) => Math.hypot(((x - joint + n * 1.5) % n) - n / 2 - a, v - b * tall))));
-    l = mix(l, 0.3 + 0.5 * step(0.3, -1, nail - 1.4), step(1.9, 1.3, nail));
-    out.d.set([clamp(0.215 * l), clamp(0.13 * l), clamp(0.08 * l), 1], (j * N + i) * 4);
+    const x = (i + 0.5) / S, y = (j + 0.5) / S, d = box(x, y, a, a, n - a, n - a, 2), side = Math.abs(x - n / 2) > Math.abs(y - n / 2), along = side ? y : x, k = (j * N + i) * 4, meet = step(0, 6, Math.abs(Math.abs(x - n / 2) - Math.abs(y - n / 2))), fray = mix(0.5, rag(along, d, side ? 3 : 7), meet) * 7 - 2.4;
+    if (d > -11) over(out.d, k, 0.012, 0.007, 0.005, clamp(1 - (d + 11) / 11) * 0 + step(-22, -2, d) * 0.62 * step(3, -1, d));
+    const on = clamp((fray - d) * 1.4); if (d > -4) over(out.d, k, 0.045, 0.036, 0.03, on * (0.75 + 0.25 * noise(x * 2, y * 2, seed)));
+    const g = leaf(x + (side ? 90 : 0), y, seed + 4), line = step(0.85, 0.35, Math.abs(d + 7)) * (0.3 + 0.7 * g.left), thin = step(0.55, 0.2, Math.abs(d + 9.6)) * 0.45 * g.left;
+    over(out.d, k, ...g.hue.map((v) => clamp(v)), Math.max(line, thin));
   }
   return out;
 }
-/** The iron edge of a board, in nine pieces: corners of 30 dots strapped with bronze, sides that repeat. The middle is open. */
-export function edging(n = 150, seed = 21) {
-  const a = 8, z = n - 10, t = 10, parts = [{ at: (x, y) => Math.max(box(x, y, a, a, z, z, 3), -box(x, y, a + t, a + t, z - t, z - t, 1)), high: 2.4, edge: 2 }, { at: (x, y) => Math.max(box(x, y, a + t - 2.4, a + t - 2.4, z - t + 2.4, z - t + 2.4, 1.5), -box(x, y, a + t, a + t, z - t, z - t, 1)), high: 0.9, edge: 0.7, base: 1.6 }];
-  const spots = [];
-  for (const [cx, sx] of [[a, 1], [z, -1]]) for (const [cy, sy] of [[a, 1], [z, -1]]) {
-    parts.push({ at: (x, y) => { const p = (x - cx) * sx, q = (y - cy) * sy; return Math.max(Math.min(box(p, q, -2, -2, 24, t + 1.5, 2.5), box(p, q, -2, -2, t + 1.5, 24, 2.5), Math.max((p + q - 27) * 0.707, -p, -q)), -Math.min(p, q) - 2); }, high: 2.4, edge: 1.8, base: 2, of: BRONZE });
-    spots.push([cx + 4.6 * sx, cy + 4.6 * sy], [cx + 19 * sx, cy + 4.6 * sy], [cx + 4.6 * sx, cy + 19 * sy]);
-  }
-  for (const m of [0.36, 0.64]) for (const c of [a + t / 2 - 0.8, z - t / 2 + 0.8]) { spots.push([mix(a, z, m), c], [c, mix(a, z, m)]); }
-  return forge(n, n, [...parts, ...rivets(spots, 2.1, 0, 1.8, 3.8)], { seed, rust: 0.6 });
-}
-/** A plate to press, in nine pieces with ends of 16 dots. Bronze for the one that matters, tarred wood in an iron band for the rest. */
-export function plate(w, h, seed, bronze) {
-  const x0 = 5, y0 = 4, x1 = w - 5, y1 = h - 7, face = (x, y) => box(x, y, x0, y0, x1, y1, 3.5), nails = rivets([[x0 + 5.5, y0 + 5.5], [x1 - 5.5, y0 + 5.5], [x0 + 5.5, y1 - 5.5], [x1 - 5.5, y1 - 5.5]], 1.7, 0, 1.5, 3);
-  if (bronze) { const o = forge(w, h, [{ at: face, high: 2.6, edge: 2.4, of: BRONZE }, { at: (x, y) => box(x, y, x0 + 3.2, y0 + 3.2, x1 - 3.2, y1 - 3.2, 2), cut: false, high: -0.9, edge: 1.4, base: 2.6, of: BRONZE }, ...nails], { seed, rust: 0.3, chip: 0.7 });
-    // Rubbed bright by hands, so dark letters stand out on it.
-    for (let k = 0; k < o.d.length; k++) if (k % 4 < 3) o.d[k] = clamp(o.d[k] * 1.28 + (k % 4 === 0 ? 0.06 : k % 4 === 1 ? 0.045 : 0.01) * (o.d[k - (k % 4)] > 0.35 ? 1 : 0));
-    return o; }
-  const out = forge(w, h, [{ at: (x, y) => Math.max(face(x, y), -box(x, y, x0 + 4, y0 + 4, x1 - 4, y1 - 4, 1.5)), high: 2, edge: 1.6 }], { seed, rust: 0.62, chip: 0.7 }), wood = planking(128, seed + 3);
-  // The wood lies under the band.
-  for (let j = 0; j < out.h; j++) for (let i = 0; i < out.w; i++) {
-    const x = i / S, y = j / S, d = box(x, y, x0 + 2, y0 + 2, x1 - 2, y1 - 2, 2), k = (j * out.w + i) * 4; if (d > 0) continue;
-    const q = ((8 + Math.floor((y / h) * 48)) * wood.w + (Math.floor(x * 2) % wood.w)) * 4, was = [...out.d.subarray(k, k + 4)], l = 1.25 - 0.5 * step(-6, -1, box(x, y, x0 + 4, y0 + 4, x1 - 4, y1 - 4)), inner = step(0.4, -0.6, box(x, y, x0 + 4, y0 + 4, x1 - 4, y1 - 4, 1.5));
-    out.d.set([wood.d[q] * l, wood.d[q + 1] * l, wood.d[q + 2] * l, 0.95], k); over(out.d, k, was[0], was[1], was[2], was[3] * (1 - inner));
+/** Something to press, in nine pieces with ends of 16 dots. Rubbed gold for the one that matters, black cloth inside a worn gold line for the rest. */
+export function plate(w, h, seed, gold) {
+  const W = w * S, H = h * S, out = sheet(W, H), cover = new Float32Array(W * H);
+  const torn = (x, y) => { const ends = step(18, 4, Math.min(x, w - x)); return box(x, y, 5, 4, w - 5, h - 7, 1.5) + (noise(x * 0.25, y * 0.9, seed) - 0.5) * (gold ? 1.6 + ends * 5 : 1.4) + (noise(x * 1.2, y * 2.4, seed + 1) - 0.5) * 1.3 + (gold ? ends * 0.8 : 0); };
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) cover[j * W + i] = clamp(0.5 - torn((i + 0.5) / S, (j + 0.5) / S) * S * 0.7);
+  const under = blur(cover, W, H, 1.6 * S);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const x = (i + 0.5) / S, y = (j + 0.5) / S, k = j * W + i, o = k * 4, v = (y - 4) / (h - 11), d = torn(x, y);
+    over(out.d, o, 0.02, 0.01, 0.006, clamp(under[Math.max(0, j - S) * W + i] * 0.95));
+    if (cover[k] <= 0) continue;
+    if (gold) {
+      const brush = fbm(x * 0.035, y * 1.5, seed + 2, 5), fine = noise(x * 0.3, y * 4, seed + 3), l = 0.62 + brush * 0.62 + (fine - 0.5) * 0.16, shine = Math.exp(-(((v - 0.26) / 0.2) ** 2)) * 0.2, grime = step(0.62, 0.8, fbm(x * 0.1, y * 0.35, seed + 4)) * 0.4, rim = step(-2.4, 0, d) * 0.5;
+      over(out.d, o, ...[mix(1.02, 0.8, v), mix(0.77, 0.5, v), mix(0.38, 0.17, v)].map((c, q) => clamp((c * l + shine * [1, 0.9, 0.6][q]) * (1 - grime * 0.6) * (1 - rim))), cover[k]);
+    } else {
+      const weave = Math.max(0, Math.sin(x * 2.4)) * Math.max(0, Math.sin(y * 2.4)), l = 0.75 + weave * 0.5 + (fbm(x * 0.06, y * 0.12, seed + 5) - 0.5) * 0.8, g = leaf(x, y, seed + 6), line = step(0.8, 0.3, Math.abs(box(x, y, 8, 7, w - 8, h - 10, 1))) * (0.35 + 0.65 * g.left);
+      over(out.d, o, 0.085 * l, 0.066 * l, 0.055 * l, cover[k] * 0.93); over(out.d, o, ...g.hue.map((c) => clamp(c * 0.92)), line);
+    }
   }
   return out;
 }

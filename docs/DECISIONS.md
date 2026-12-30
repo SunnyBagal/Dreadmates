@@ -116,7 +116,9 @@
 
 **Cmd lends the mouse back.** While the page holds the mouse, the Mac's screenshot crosshair cannot move. Cmd lets go without pausing, and only a click takes it back. The Mac does not report keys released while Cmd is held, so all are forgotten.
 
-**The logo is baked from code** (`tools/logo`). Browsers draw paper grain differently, so it ships as one picture at twice its shown size.
+**The title is a black flag.** Its illustration and gold wordmark are separate local images so the layout can stack on narrow screens. The action pennant is an SVG. See [assets](ASSETS.md) for their source.
+
+**The chooser keeps each target still.** The roster, 3D portrait and details each have their own space. Keyboard focus and pointer entry preview a hero until the next preview, while the server confirms who is picked.
 
 **Crews stay in separate rooms for now.** A shared sea of 100 costs 105 KB/s a player if everyone hears everything. Sending only what is near brings that to about 8 while ships are spread out, but saves nothing when they all meet. Cheap distant ships must come first. See [HUNDRED_PLAYERS.md](HUNDRED_PLAYERS.md).
 
@@ -156,7 +158,7 @@
 
 **Every night has the same sky.** The stars turn about true north, and constellations name themselves above the figure, because the prompts sit below.
 
-**The display is baked from code.** `node tools/ui/bake.mjs` writes `client/public/ui` and `client/src/sheet.css`; neither is edited by hand. New screens use the classes listed at the top of `client/src/look.css`, and `client/look.html` shows them all. The line at the bottom names only the most used keys.
+**The HUD sprites are baked from code.** `node tools/ui/bake.mjs` writes the sheets in `client/public/ui` and the rules in `client/src/sheet.css`. New screens use the classes listed at the top of `client/src/look.css`, and `client/look.html` shows them all. The line at the bottom names only the most used keys.
 
 **The buckets carry no highlight,** at the owner's request. The red note and the F prompt point to them.
 
@@ -172,7 +174,7 @@
 
 **Late inputs are caught up gently,** at most four a step and only after a long wait, so nobody sees a mate dart.
 
-**The title shows as soon as its own shaders are ready;** the rest are made behind it. All common surfaces share one shader and differ only in numbers, because each new shader costs a first visitor 0.05 to 0.1 seconds. New surfaces go through `surface()` or `submerge()` in `client/src/scene/water.ts`.
+**The flag is visible while shaders warm up.** Once ready, the game skips drawing the hidden sea until the player leaves the title. All common surfaces share one shader and differ only in numbers, because each new shader costs a first visitor 0.05 to 0.1 seconds. New surfaces go through `surface()` or `submerge()` in `client/src/scene/water.ts`.
 
 **The sound card is opened before play and stays silent until the first click or key.** Opening it on that click stopped the page for a quarter of a second.
 
