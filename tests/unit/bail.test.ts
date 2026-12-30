@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BAIL, CUTTER, DT, FRAME, LEAK, LOAD, SHIPS, STATION, bucketFree, bucketHook, floorAt, handy, isBucket, stationInReach, stepFlood, stepShip, wallow, type Handy, type PlayerState } from '@dreadmates/shared';
+import { TestRoom, idle } from './room.ts';
+import { BAIL, BTN, throwsLeft, CUTTER, DT, FRAME, LEAK, LOAD, SHIPS, STATION, bucketFree, bucketHook, floorAt, handy, isBucket, stationInReach, stepFlood, stepShip, wallow, type Handy, type PlayerState } from '@dreadmates/shared';
 
 const pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
 const crew = (x: number, y: number, z: number, load = 0): PlayerState => ({ frame: FRAME.SHIP, x, y, z, vx: 0, vy: 0, vz: 0, grounded: true, station: 0, ctl: 0, ctl2: 0, held: 0, load, yaw: 0, pitch: 0 });
@@ -37,21 +38,37 @@ describe.each(SHIPS)('the bucket: $name', (d) => {
     }
   });
 });
-it('there is one bucket', () => {
+it('there are two buckets, so two can bail and a third must wait', () => {
   expect(bucketFree([{ load: 0 }, { load: LOAD.CHEST }])).toBe(true);
-  expect(bucketFree([{ load: 0 }, { load: LOAD.BUCKET_FULL }])).toBe(false);
+  expect(bucketFree([{ load: 0 }, { load: LOAD.BUCKET_FULL }])).toBe(true);
+  expect(bucketFree([{ load: LOAD.BUCKET }, { load: LOAD.BUCKET_FULL }])).toBe(false);
 });
 
 describe('a flooded ship', () => {
-  it('is empty after three throws from any level, and the pumps are no help above a third', () => {
+  it('takes as many throws as there is water: one for a little, eight for a full hold, and the pumps are no help above a quarter', () => {
     for (let f = 0.05; f < 1; f += 0.05) {
       let left = f, n = 0;
-      while (left > 0) { left = Math.max(0, left - BAIL.bucket); n++; }
-      expect(n).toBeLessThanOrEqual(3);
+      while (left > 1e-9) { left = Math.max(0, left - BAIL.bucket); n++; }
+      expect(throwsLeft(f)).toBe(n);
     }
-    expect(1 - 3 * BAIL.bucket).toBeLessThanOrEqual(0);
+    expect([0, 0.05, 0.5, 1].map(throwsLeft)).toEqual([0, 1, 4, 8]);
     expect(stepFlood(0.6, 0, DT)).toBe(0.6);
-    expect(stepFlood(0.3, 0, DT)).toBeCloseTo(0.3 - LEAK.pump * DT, 9);
+    expect(stepFlood(0.2, 0, DT)).toBeCloseTo(0.2 - LEAK.pump * DT, 9);
+  });
+  it('is emptied by two in half the throws each', () => {
+    const empty = (hands: number): number => {
+      const r = new TestRoom(), ids = ['a', 'b'].slice(0, hands); ids.forEach((id) => r.join(id));
+      r.cheat('a', { at: [0, 0, 0], anchor: 1, flood: 0.99 });
+      let n = 0;
+      for (; r.room.sim.flood > 0 && n < 20; n++) for (const [i, id] of ids.entries()) {
+        r.cheat(id, { bucket: 2, place: [1.3 * (i ? -1 : 1), 1.5, 2.4] });
+        r.step({ [id]: idle({ yaw: (i ? -1 : 1) * Math.PI / 2, buttons: BTN.USE }) }); r.step({ [id]: idle({ yaw: (i ? -1 : 1) * Math.PI / 2 }) });
+      }
+      return n;
+    };
+    const alone = empty(1), two = empty(2);
+    // The pumps finish off the last quarter between throws.
+    expect(alone).toBeGreaterThanOrEqual(7); expect(alone).toBeLessThanOrEqual(8); expect(two).toBe(Math.ceil(alone / 2));
   });
   it('sails slowly: hardly at all for a little water, about half speed when nearly full', () => {
     const run = (flood: number) => { const s = { x: 0, z: 0, heading: 0.5, speed: 0, flood, wheel: 0, sail: 1, trim: 0, anchor: 0, pace: 1, turn: 0 }; for (let i = 0; i < 14 * 60; i++) stepShip(CUTTER, s, 0, 0, DT); return s.speed; };
