@@ -28,7 +28,7 @@ function pot(): THREE.BufferGeometry {
 /** Saffron: the pot and its smell, the stew underfoot, hot hands, and breath that burns. */
 export class SaffronView implements HeroView {
   readonly group = new THREE.Group();
-  private pot: THREE.Mesh; private stew: THREE.Mesh; private flat: THREE.BufferAttribute; private up: THREE.BufferAttribute;
+  private pot: THREE.Mesh; private stew: THREE.Mesh; private flat: THREE.BufferAttribute;
   /** Set down or kicked by us a moment ago, by the page's own clock. */
   private sent = { at: -9, frame: 0, x: 0, y: 0, z: 0, yaw: 0 }; private kicked = -9;
   private was = { from: -1, on: false, spilt: -1 }; private bubbling = 0; private roar = 0; private wobble = 0;
@@ -40,12 +40,12 @@ export class SaffronView implements HeroView {
     const g = new THREE.BufferGeometry(), idx: number[] = [], col: number[] = [], c = new THREE.Color();
     for (let i = 0; i < ROWS; i++) for (let j = 0; j < COLS; j++) {
       // Darker and thicker at its edges, with lumps in it.
-      const rim = Math.abs(j / (COLS - 1) - 0.5) * 2; c.setHex((i * 7 + j * 3) % 11 === 0 ? 0xf0c050 : 0xe05a18).multiplyScalar(1.15 - rim * rim * 0.5 + ((i * 5 + j) % 3) * 0.06); col.push(c.r, c.g, c.b);
+      const rim = Math.abs(j / (COLS - 1) - 0.5) * 2; c.setHex((i * 7 + j * 3) % 11 === 0 ? 0xe0a83c : (i * 5 + j * 11) % 13 === 0 ? 0x8a3414 : 0xc4601a).multiplyScalar(1.05 - rim * rim * 0.55 + ((i * 5 + j) % 3) * 0.06); col.push(c.r, c.g, c.b);
       if (i + 1 < ROWS && j + 1 < COLS) { const a = i * COLS + j; idx.push(a, a + COLS, a + 1, a + 1, a + COLS, a + COLS + 1); }
     }
-    this.flat = new THREE.BufferAttribute(new Float32Array(ROWS * COLS * 3), 3); this.up = new THREE.BufferAttribute(new Float32Array(ROWS * COLS * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3);
-    g.setAttribute('position', this.flat); g.setAttribute('normal', this.up); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-    this.stew = new THREE.Mesh(g, surface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), env));
+    this.flat = new THREE.BufferAttribute(new Float32Array(ROWS * COLS * 3), 3); const up = new THREE.BufferAttribute(new Float32Array(ROWS * COLS * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3);
+    g.setAttribute('position', this.flat); g.setAttribute('normal', up); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+    this.stew = new THREE.Mesh(g, surface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), env));
     this.stew.receiveShadow = true; this.stew.frustumCulled = false;
     for (const o of [this.pot, this.stew]) { o.visible = false; this.group.add(o); }
   }
@@ -53,7 +53,7 @@ export class SaffronView implements HeroView {
   told(k: string, m: any, v: View): void {
     if (k === 'kick' || k === 'tip') { if (!(k === 'kick' && m.slot === v.net.slot)) this.clang(v, inWorld(v, m.frame, m.x, m.y, m.z, this.a)); }
     else if (k === 'ring') {
-      for (let i = 0; i < 26; i++) { const g = (i / 26) * 6.283; v.fight.fx.puffAt(m.x + Math.cos(g) * 0.6, m.y + 0.25, m.z + Math.sin(g) * 0.6, Math.cos(g) * 7, 0.5 + r(), Math.sin(g) * 7, 0.4, 0.4 + r() * 0.2, 1, 0.95); }
+      for (let i = 0; i < 26; i++) { const g = (i / 26) * 6.283; v.fight.fx.flameAt(m.x + Math.cos(g) * 0.6, m.y + 0.25, m.z + Math.sin(g) * 0.6, Math.cos(g) * 10, 1.5 + r(), Math.sin(g) * 10, 0.2 + r() * 0.12, 0.42 + r() * 0.15); }
       v.audio.play(Math.hypot(m.x - v.eye.x, m.y - v.eye.y, m.z - v.eye.z), 40, (g, a) => { a.hiss(0.9 * g, 500, 1800, 0.6, 0, 'bandpass'); a.tone(0.5 * g, 130, 50, 0.4); });
     }
   }
@@ -64,7 +64,7 @@ export class SaffronView implements HeroView {
   }
   private clang(v: View, at: THREE.Vector3): void {
     v.audio.play(at.distanceTo(v.camera.position), 30, (g, a) => { for (const [n, by] of [[311, 0.4], [467, 0.28], [741, 0.2], [1190, 0.1]]) a.tone(by * g, n, n * 0.985, 0.55, 0, 'triangle'); a.hiss(0.6 * g, 3800, 900, 1.5, 0.12); });
-    for (let i = 0; i < 12; i++) v.fight.fx.puffAt(at.x + off(1), at.y + 0.3, at.z + off(1), off(4), 1 + r() * 2, off(4), 0.4, 0.8 + r() * 0.6, 0, 0.5);
+    for (let i = 0; i < 5; i++) v.fight.fx.puffAt(at.x + off(0.8), at.y + 0.15, at.z + off(0.8), off(3), 0.4 + r(), off(3), 0.15, 0.5 + r() * 0.4, 0, 0.3);
   }
 
   draw(v: View): void { this.stove(v); this.hot(v); this.breath(v); }
@@ -89,8 +89,8 @@ export class SaffronView implements HeroView {
     inWorld(v, at.frame, at.x, at.y, at.z, this.a);
     if (!over) {
       // The smell of it, going up where anyone can see, and a lick of flame under it.
-      if (r() < v.dt * 9) v.fight.fx.puffAt(this.a.x + off(0.35), this.a.y + 0.95, this.a.z + off(0.35), off(0.3), 1.1 + r() * 0.6, off(0.3), 0.16, 1.7 + r() * 1.1, 0, 0.42);
-      if (r() < v.dt * 12) v.fight.fx.puffAt(this.a.x + off(0.5), this.a.y + 0.14, this.a.z + off(0.5), off(0.4), 0.7 + r() * 0.5, off(0.4), 0.07, 0.24, 1, 0.9);
+      if (r() < v.dt * 5) v.fight.fx.puffAt(this.a.x + off(0.35), this.a.y + 0.95, this.a.z + off(0.35), off(0.3), 1.5 + r() * 0.8, off(0.3), 0.06, 0.9 + r() * 0.5, 0, 0.26);
+      if (r() < v.dt * 14) v.fight.fx.flameAt(this.a.x + off(0.6), this.a.y + 0.12, this.a.z + off(0.6), off(0.3), 0.5 + r() * 0.5, off(0.3), 0.07 + r() * 0.05, 0.3);
       if ((this.bubbling -= v.dt) < 0) { this.bubbling = 0.12 + r() * 0.22; v.audio.play(this.a.distanceTo(v.camera.position), 5, (g, a) => { const n = 170 + r() * 220; a.tone(0.12 * g, n, n * 1.8, 0.06, 0, 'triangle'); }); }
       return;
     }
@@ -101,7 +101,7 @@ export class SaffronView implements HeroView {
     stand(v, stew, onDeck(w.frame) ? w.frame : FRAME.LAND, 0, 0, 0, 0);
     // In its last second it is only a stain, sinking into the planks.
     stew.position.y -= Math.max(0, 1 - (w.until - v.t)) * 0.09;
-    if (r() < v.dt * 16) { const d = r() * spillOut(age); inWorld(v, w.frame, w.x + Math.sin(w.yaw) * d + off(1.6), w.y + 0.1, w.z + Math.cos(w.yaw) * d + off(1.6), this.a); v.fight.fx.puffAt(this.a.x, this.a.y, this.a.z, off(0.3), 0.7 + r() * 0.5, off(0.3), 0.2, 0.9 + r() * 0.5, 0, 0.35); }
+    if (r() < v.dt * 8) { const d = r() * spillOut(age); inWorld(v, w.frame, w.x + Math.sin(w.yaw) * d + off(1.6), w.y + 0.1, w.z + Math.cos(w.yaw) * d + off(1.6), this.a); v.fight.fx.puffAt(this.a.x, this.a.y, this.a.z, off(0.3), 0.6 + r() * 0.4, off(0.3), 0.08, 0.7 + r() * 0.4, 0, 0.2); }
   }
   private hull(v: View, frame: number): ShipDef | undefined { return onShip(frame) ? v.def : onFoe(frame) ? RAIDER : undefined; }
   private set(v: View, at: THREE.Vector3): void { this.wobble = 1; v.audio.play(at.distanceTo(v.camera.position), 18, (g, a) => { a.tone(0.45 * g, 190, 120, 0.16, 0, 'triangle'); a.tone(0.2 * g, 520, 505, 0.35, 0.02, 'triangle'); a.hiss(0.25 * g, 2600, 700, 0.5, 0.06); }); }
@@ -112,10 +112,11 @@ export class SaffronView implements HeroView {
     for (let i = 0; i < ROWS; i++) {
       const on = (i / (ROWS - 1)) * SPILL.far, tip = 1 - Math.max(0, i - (ROWS - 6)) ** 2 / 34, wide = (0.32 + (SPILL.wide - 0.32) * Math.min(1, on / 4)) * tip;
       for (let j = 0; j < COLS; j++) {
-        const u = (j / (COLS - 1)) * 2 - 1, side = u * wide * (1 + 0.16 * Math.sin(i * 1.9 + (u > 0 ? 2 : 0))), z0 = w.z + c * on - s * side, rim = def ? Math.max(0, hullHalfWidth(def, z0) - 0.2) : Infinity;
+        const u = (j / (COLS - 1)) * 2 - 1, side = u * wide * (1 + 0.2 * Math.sin(i * 1.3 + (u > 0 ? 2 : 0)) + 0.1 * Math.sin(i * 2.9 + (u > 0 ? 0 : 4))), z0 = w.z + c * on - s * side, rim = def ? Math.max(0, hullHalfWidth(def, z0) - 0.2) : Infinity;
         const x = Math.max(-rim, Math.min(rim, w.x + s * on + c * side));
-        const floor = def ? floorAt(def, x, z0, y + 0.1) : groundHeight(x, z0);
-        if (Math.abs(floor - w.y) < 0.8) y = floor;
+        // Over the edge of a hatch it pours down. It runs under a gun, not over it.
+        const floor = def ? floorAt(def, x, z0, w.y + 0.3) : groundHeight(x, z0);
+        if (floor > w.y - 4 && floor < w.y + 0.35) y = floor;
         this.flat.setXYZ(i * COLS + j, x, y + 0.035 - Math.abs(u) ** 6 * 0.025, z0);
       }
     }
@@ -127,9 +128,9 @@ export class SaffronView implements HeroView {
     for (let i = 0; i < BODIES; i++) {
       if (!((v.net.voyage.boons?.[i] ?? 0) & BOON.HOT) || r() > v.dt * 11) continue;
       const mine = i === v.net.slot;
-      if (mine && v.first) { const { eye, look } = v, flat = Math.hypot(look.x, look.z) || 1; v.fight.fx.puffAt(eye.x + look.x * 0.75 - (look.z / flat) * 0.34 + off(0.1), eye.y + look.y * 0.75 - 0.36, eye.z + look.z * 0.75 + (look.x / flat) * 0.34 + off(0.1), off(0.2), 0.5, off(0.2), 0.02, 0.28, 1, 0.8); continue; }
+      if (mine && v.first) { const { eye, look } = v, flat = Math.hypot(look.x, look.z) || 1; v.fight.fx.flameAt(eye.x + look.x * 0.75 - (look.z / flat) * 0.34 + off(0.1), eye.y + look.y * 0.75 - 0.36, eye.z + look.z * 0.75 + (look.x / flat) * 0.34 + off(0.1), off(0.2), 0.3, off(0.2), 0.02 + r() * 0.015, 0.3); continue; }
       v.crew[i].grip(this.a);
-      v.fight.fx.puffAt(this.a.x + off(0.12), this.a.y + off(0.1), this.a.z + off(0.12), off(0.3), 0.8, off(0.3), 0.06, 0.3, 1, 0.85);
+      v.fight.fx.flameAt(this.a.x + off(0.12), this.a.y + off(0.1), this.a.z + off(0.12), off(0.4), 1.2, off(0.4), 0.06 + r() * 0.04, 0.35);
     }
   }
   private breath(v: View): void {
@@ -141,10 +142,11 @@ export class SaffronView implements HeroView {
       if (mine) { at.set(v.eye.x, v.eye.y, v.eye.z); this.look.x = v.look.x; this.look.y = v.look.y; this.look.z = v.look.z; }
       else { at.copy(v.crew[i].group.position); at.y += 1.5; aimAt(p.yaw + (onShip(p.frame) ? v.pose.heading : onFoe(p.frame) ? v.fight.foes[foeOf(p.frame)]?.pose.heading ?? 0 : 0), p.pitch, this.look); }
       nearest = Math.min(nearest, at.distanceTo(v.camera.position));
-      const { look } = this, from = mine && v.first ? 0.9 : 0.35, low = mine && v.first ? 0.3 : 0.05;
-      for (let n = Math.floor(v.dt * 34 + r()); n > 0; n--) {
-        const fast = 13 + r() * 4;
-        v.fight.fx.puffAt(at.x + look.x * from, at.y - low + look.y * from, at.z + look.z * from, look.x * fast + off(3.2), look.y * fast + off(2.4) + 0.8, look.z * fast + off(3.2), 0.1, 0.36 + r() * 0.16, 1, 0.85);
+      const { look } = this, from = mine && v.first ? 1.1 : 0.35, low = mine && v.first ? 0.38 : 0.05;
+      for (let n = Math.floor(v.dt * 75 + r()); n > 0; n--) {
+        // Carried as far as it burns, small at the lips and broad at the end. Begun anywhere in the frame's own way, so that it never comes in lumps.
+        const wide = r(), fast = 17 - wide * 4, on = from + r() * v.dt * fast;
+        v.fight.fx.flameAt(at.x + look.x * on, at.y - low + look.y * on, at.z + look.z * on, look.x * fast + off(1.6 + wide * 3), look.y * fast + off(1.2 + wide * 2), look.z * fast + off(1.6 + wide * 3), 0.13 + wide * 0.1, 0.4 + r() * 0.16, mine && v.first ? 0.6 : 0.9);
       }
     }
     if (nearest < 90 && (this.roar -= v.dt) < 0) { this.roar = 0.22; v.audio.play(nearest, 24, (g, a) => { a.hiss(0.42 * g, 700 + r() * 500, 260, 0.42, 0, 'bandpass'); a.hiss(0.2 * g, 180, 90, 0.4); }); }

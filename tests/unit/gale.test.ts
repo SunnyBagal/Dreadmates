@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { BLOWS_ON, BTN, CHARGE, FRAME, HANDS, HERO, MOVES, PLIGHT, RAIDER, RIDE, SWELL, VERB, WORK, foeFrame } from '@dreadmates/shared';
+import { BLOWS_ON, BTN, CHARGE, FRAME, GUST, HANDS, HERO, HOOK, MOVES, PLIGHT, RAIDER, RIDE, STATION, SWELL, VERB, WORK, foeFrame } from '@dreadmates/shared';
 import { TestRoom, idle } from './room.ts';
 
 /** Gale on our deck with a raider lying off our left side. `more` is what else the room is told. */
@@ -88,5 +88,28 @@ describe('the great wave', () => {
     for (let i = 0; i < SWELL.lasts * 60; i++) { o.r.step(); ready &&= o.battle.ready(0); }
     expect(o.told('rolled').filter((m) => m.m.ship === 0)).toHaveLength(1);
     expect(ready).toBe(false); expect(o.sim.flood).toBe(0); expect(o.st.hp[o.p.slot]).toBeGreaterThan(80);
+  });
+});
+
+describe('Flung!', () => {
+  /** Rook lets go of a fast swing towards the bow. Gives how far along he comes down, and the words shown. */
+  const let_go = (wind: boolean) => {
+    const { r, mates: [rook], q } = sea(200, { bearing: 1 }, [HERO.ROOK]), d = r.room.ship;
+    if (wind) q(0.1);
+    r.run(0.1);
+    const z = d.stern + 4;
+    Object.assign(rook, { x: 0.8, y: d.deck + 3, z, vx: 0, vy: 1, vz: 5, station: STATION.ROPE, hook: HOOK.SWING, ax: 0.8, ay: d.deck + 9, az: z, rope: 5, knack: 0, grounded: false });
+    r.step({ m0: idle({ buttons: BTN.JUMP, yaw: 0 }) });
+    const from = rook.z; let steps = 0;
+    while (rook.hook === HOOK.FLUNG && steps++ < 200) r.run(1 / 60);
+    r.run(0.1);
+    return { far: rook.z - from, steps, gust: rook.gust, said: r.sent.filter((m) => m.type === 'pair' && m.m.id === 'flung').length };
+  };
+  test('with her wind up he flies half as far again, once, and everyone is told', () => {
+    const plain = let_go(false), blown = let_go(true);
+    expect(plain.said).toBe(0); expect(blown.said).toBe(1);
+    expect(blown.far / plain.far).toBeGreaterThan(1.35); expect(blown.far / plain.far).toBeLessThan(1.65);
+    // Down again, he is ready to be thrown again as long as it blows.
+    expect(blown.gust).toBe(GUST.UP); expect(plain.gust).toBe(GUST.NONE);
   });
 });

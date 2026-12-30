@@ -32,6 +32,9 @@ const SCENES = {
   // Everybody's move at once: a keg on her, the oak up, water running under us, and Rook's lines or the guns singing.
   moves: { hour: 18, storm: 1, ...fight, acts: [[2, 'q'], [4, 'q'], [3, 'q'], [1, 'x']] },
   choir: { hour: 18, storm: 1, ...fight, acts: [[1, 'q'], [4, 'q'], [3, 'q'], [2, 'x']] },
+  // Gale's great wave going under us beside a raider, and Silk's two false ships drawing off from ours.
+  wave: { hour: 18, storm: 0, ...fight, holdFire: true, swell: 0 },
+  fleet: { hour: 12, storm: 0, ...fight, holdFire: true, acts: [[1, 'x', 6]] },
   dive: { hour: 12, storm: 0, ...fight, foe: undefined, sail: 0, speed: 0, anchor: 1, flood: 0, water: [14, -5, 4] },
   // Last, for the guardians knock you out, and after the sinking there is no ship.
   lair: { hour: 18, storm: 0, at: berth(3), anchor: 1, land: land(3), guards: 'wake' },
@@ -71,6 +74,7 @@ for (const name of names) {
     setTimeout(() => { if (then) d.net().room.send('test', then); if (hands?.zoom) { const up = setInterval(() => { if (d.controls.zooming) { d.controls.zoomed = hands.zoom; clearInterval(up); } }, 50); } }, 900); }, s);
   // Out from behind the guns, eyes on the raider, and each calls their own.
   if (s.acts) {
+    for (const [who, , hero] of s.acts) if (hero) await crew[who - 1].evaluate((hero) => window.__dm.net().room.send('test', { hero }), hero);
     await Promise.all(crew.map((p, n) => p.evaluate(([n, y]) => { const d = window.__dm; d.net().room.send('test', { ult: 100, place: [0.6, y, 2.4 - n * 1.3] }); d.controls.yaw = 1.5; d.controls.pitch = 0.12; }, [n, DECK[1]])));
     await page.waitForTimeout(700);
     for (const [who, key] of s.acts) await crew[who - 1].keyboard.press(key);
