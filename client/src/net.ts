@@ -78,7 +78,7 @@ export class Net {
     }) as unknown as Reconciler<Crew, PlayerInput>;
     room.onStateChange(() => this.record());
     for (const type of ['fire', 'hit', 'news', 'sold', 'bought', 'refused', 'bail', 'blast', 'shot', 'cut', 'say', 'skip', 'hook', 'patch']) room.onMessage(type, (m: any) => this.onBattle(type, m));
-    room.reconnection.maxRetries = TRIES; room.reconnection.minUptime = 1000;
+    room.reconnection.maxRetries = TRIES; room.reconnection.minUptime = 0; // A line that flickers drops again right after coming back.
     room.onDrop(() => { this.hold = this.keepSeat(); this.onHold(true); });
     room.onReconnect(() => { this.keepSeat(); this.timeline.resync(); this.onHold(false); });
     room.onLeave(() => { seat.forget(); this.onLost(); });
