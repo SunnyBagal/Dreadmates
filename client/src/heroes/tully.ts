@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FRAME, HERO, OAK, STATION, WORK, hullHalfWidth, onShip, railTop, type ShipDef, type Vec3 } from '@dreadmates/shared';
 import { Builder } from '../scene/build.ts';
+import { surface } from '../scene/water.ts';
 import { woodTextures } from '../scene/textures.ts';
 import type { HeroView, View } from './part.ts';
 
@@ -39,7 +40,7 @@ export class TullyView implements HeroView {
     // Gold where she meets the water, dying away over the sea and up her side, so that it has no edge anywhere.
     for (let i = 0; i <= ROUND; i++) for (let k = 0; k < GLOW.length; k++) {
       const o = i * GLOW.length + k, on = o + GLOW.length, l = GLOW[k][2];
-      shade.set([l, l * 0.55, l * 0.14], o * 3);
+      shade.set([l, l * 0.38, l * 0.03], o * 3);
       if (i < ROUND && k < GLOW.length - 1) index.push(o, o + 1, on, on, o + 1, on + 1);
     }
     g.setAttribute('color', new THREE.BufferAttribute(shade, 3)); g.setIndex(index);
@@ -47,6 +48,9 @@ export class TullyView implements HeroView {
     this.light.frustumCulled = false; this.light.visible = false; this.light.matrixAutoUpdate = false; this.light.renderOrder = 6;
     this.group.add(this.light);
   }
+
+  /** Before play: the oak is lit like the rest of the ship. */
+  make(env: View['env']): void { surface(this.wood.material as THREE.MeshStandardMaterial, env); }
 
   // Not today.
 
