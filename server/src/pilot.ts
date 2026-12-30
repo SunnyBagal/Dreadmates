@@ -74,7 +74,7 @@ export class Helmsman {
   sail(course: number, raid: boolean): void { this.order = 'sail'; this.bound = undefined; this.course = course; this.leave = raid; }
   stop(): void { this.order = 'stop'; this.way = 0; this.bound = undefined; }
   /** Someone else has the wheel. When they let go he carries on the way they were heading. */
-  rest(s: Sim): void { this.order = 'keep'; this.bound = undefined; this.course = s.heading; this.leave = false; this.way = 0; }
+  rest(s: Sim): void { this.order = 'keep'; this.bound = undefined; this.course = s.heading; this.leave = false; this.way = 0; this.duel.reset(); }
 
   step(d: ShipDef, s: Sim, foe: Sim | undefined, hands: { sail: boolean; anchor: boolean }, t: number, dt: number): number {
     s.pace = 0;

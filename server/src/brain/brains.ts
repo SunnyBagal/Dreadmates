@@ -246,7 +246,13 @@ export class Brains {
     if (goods && here !== TRADER) { this.idleFor = 0; return helm.go(TRADER, false); }
   }
   /** What Bo is about, for the display: one of HELM. */
-  shown(): number { return SHOWN[this.mindOf(BO)?.job?.id ?? 0] ?? HELM.WAITING; }
+  shown(): number {
+    const what = SHOWN[this.mindOf(BO)?.job?.id ?? 0], { helm, sim, def } = this.world;
+    if (what !== undefined) return what;
+    // Between the wheel and the capstan he is still about the voyage he was sent on.
+    if (helm.bent) return helm.arriving(def, sim) ? HELM.MOORING : sim.anchor > 0.02 ? HELM.CASTING : HELM.SAILING;
+    return HELM.WAITING;
+  }
   get full(): boolean { return this.world.st.food >= FOOD.most; }
 
   /** Weigh up everything there is to do. */

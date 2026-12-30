@@ -9,6 +9,8 @@ import { go, hang, take } from './travel.ts';
 const GUNNER = { fire: 95, ready: 135, reload: 3, side: 0.19, up: 0.058 } as const;
 /** With the wheel to mind as well he is slower and wilder: a raid is a crew's work. Ember has the steadiest hand aboard. */
 const HURRIED = { reload: 1.6, aim: 1.4 } as const, EMBER = 0.7;
+/** Steps he keeps the wheel at the least before he leaves it for a gun. */
+const SETTLED = 150;
 const lay: Lay = { traverse: 0, lift: 0, range: 0 };
 const shake = (b: Brains): number => b.random() + b.random() + b.random() - 1.5;
 
@@ -42,8 +44,10 @@ const STEER: Job = {
   },
   act(b, m, dt) {
     const { sim, helm, def, st } = b.world;
-    if (b.spoken(STATION.HELM) || helm.frozen) return FAIL;
+    // Making way for a person is no failure: he will want it again the moment it is free.
+    if (b.spoken(STATION.HELM) || helm.frozen) return DONE;
     if (!take(b, m, STATION.HELM, dt)) return GOING;
+    m.step++;
     const trimmed = b.folk.some((p) => p.station === STATION.SAIL);
     b.doing = helm.step(def, sim, b.foe, { sail: !trimmed, anchor: false }, st.t, dt);
     m.body.work(clamp(sim.wheel, -1, 1), clamp(sim.pace, -1, 1));
@@ -97,7 +101,8 @@ const CANNON: Job = {
     const to = Math.atan2(f.x - sim.x, f.z - sim.z) - sim.heading, alone = !helmsman(b, m), far = flat(f, sim);
     // With nobody else to steer he only leaves the wheel once she lies steady on the beam and the sea ahead is clear.
     // Nor while a person has a gun: one steers for the other.
-    const steady = !b.manned && helm.duelling && helm.steady(sim) && Math.abs(sim.turn) < 0.12 && far < 76 && b.clearAhead(m.p.station >= STATION.CANNON ? 7 : 11);
+    // And not the moment he has taken hold of it.
+    const steady = !(m.job === STEER && m.step < SETTLED) && !b.manned && helm.duelling && helm.steady(sim) && Math.abs(sim.turn) < 0.12 && far < 76 && b.clearAhead(m.p.station >= STATION.CANNON ? 7 : 11);
     def.cannons.forEach((c, i) => {
       if (!free(i)) return;
       const off = Math.abs(wrapAngle(to - c.side * Math.PI / 2));
@@ -108,7 +113,7 @@ const CANNON: Job = {
   },
   act(b, m, dt) {
     const g = m.at, { def, sim, battle } = b.world, c = def.cannons[g], f = b.foe;
-    if (!take(b, m, STATION.CANNON + g, dt)) return b.spoken(STATION.CANNON + g) ? FAIL : GOING;
+    if (!take(b, m, STATION.CANNON + g, dt)) return b.spoken(STATION.CANNON + g) ? DONE : GOING;
     if (!f) { m.body.face(c.side * Math.PI / 2 + Math.sin(b.now * 0.3 + g) * 0.3, GUN.rest); return m.order === ORDER.GUNS ? GOING : DONE; }
     const alone = !helmsman(b, m), wild = (alone ? HURRIED.aim : 1) * (m.p.hero === HERO.EMBER ? EMBER : 1);
     if (m.step === 0) { m.step = 1; m.wait = Math.max(m.wait, 0.5); m.shakeX = shake(b) * GUNNER.side * wild; m.shakeY = shake(b) * GUNNER.up * wild; }

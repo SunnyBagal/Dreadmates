@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACT, BTN, FRAME, HOARD_AT, HP, LAIR, ORDER, SHARK, STATION, berthOf, rng } from '@dreadmates/shared';
+import { ACT, BTN, FRAME, HOARD_AT, HP, HELM, LAIR, ORDER, SHARK, STATION, TRADER, berthOf, rng } from '@dreadmates/shared';
 import { TestRoom, idle } from './room.ts';
 
 const seeded = (seed: number, work: () => void): void => { const real = Math.random; Math.random = rng(seed); try { work(); } finally { Math.random = real; } };
@@ -60,11 +60,21 @@ it('Bo takes the wheel back from somebody who lets go of it and stays standing t
   // As the browser tests run it, with his wits off, and as it is played.
   for (const mates of [0, 1]) {
     const r = new TestRoom({ seed: 5, mates }), { state } = r.room; r.join('a');
-    r.cheat('a', { at: [0, 0, 0], anchor: 0, sail: 1, speed: 5, station: STATION.HELM, holdFire: true, foe: { far: 40, bearing: -1.5, heading: 0 } });
-    r.run(8);
+    r.cheat('a', { at: [0, 0, 0], anchor: 0, sail: 1, speed: 5, trim: 0.25, holdFire: true, foe: { far: 40, bearing: 1.5, heading: 0 } });
+    // He has begun to fight her before the wheel is taken from him.
+    r.run(1); r.cheat('a', { station: STATION.HELM }); r.run(5);
     const bo = state.players.get('bo'); expect(bo.station).toBeGreaterThanOrEqual(STATION.CANNON);
+    r.cheat('a', { foe: { far: 40, bearing: -1.5, heading: 0 } }); r.run(4); expect(bo.station).toBeGreaterThanOrEqual(STATION.CANNON);
     r.step({ a: idle({ buttons: BTN.USE }) }); expect(r.player('a').station).toBe(STATION.NONE);
-    let back = false; for (let i = 0; i < 9 * 60 && !back; i++) { r.step(); back = bo.station === STATION.HELM; }
-    expect(back).toBe(true);
+    // And keeps it long enough for anyone to see that he has.
+    let held = 0, most = 0; for (let i = 0; i < 9 * 60; i++) { r.step(); held = bo.station === STATION.HELM ? held + 1 : 0; most = Math.max(most, held); }
+    expect(most).toBeGreaterThan(120);
   }
+}));
+
+it('Bo never says he waits for orders while he has some, all the way into a berth', () => seeded(5, () => {
+  const r = new TestRoom({ seed: 5 }), { state, bo, ship } = r.room, q = berthOf(TRADER, ship.beam); r.join('a'); r.run(1);
+  r.cheat('a', { at: [q.x + 4, q.z + 42, Math.PI], speed: 5 }); r.run(0.4); bo.go(TRADER, false);
+  let i = 0; for (; i < 45 * 60 && bo.told === 'go'; i++) { r.step(); if (bo.told === 'go') expect(state.mate).not.toBe(HELM.WAITING); }
+  r.run(1); expect(i).toBeLessThan(40 * 60); expect(state.mate).toBe(HELM.WAITING);
 }));
