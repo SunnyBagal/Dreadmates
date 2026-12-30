@@ -127,7 +127,7 @@ for (const [ship, name] of [[1, 'cutter'], [2, 'brig']] as const) test(`swim at 
       }
       key('keyup');
       const s = d.self();
-      return { took: performance.now() - t0, climbed, worst, worstAt, load: s.load, y: s.y, x: s.x, station: s.station, frame: s.frame, correction: n.correction, ping: n.ping };
+      return { took: performance.now() - t0, climbed, worst, worstAt, load: s.load, y: s.y, x: s.x, station: s.station, frame: s.frame, correction: n.correction, ping: n.ping, starved: n.timeline.starved };
     });
     console.log(name, JSON.stringify(r));
     expect(r.ping).toBeGreaterThan(120);

@@ -8,6 +8,8 @@ export const S = { t: 0, storm: 1, x: 2, z: 3, heading: 4, speed: 5, flood: 6, w
 export const C = { on: 0, frame: 1, x: 2, y: 3, z: 4, yaw: 5, pitch: 6, station: 7, ctl: 8, ctl2: 9, grounded: 10, vx: 11, vz: 12, load: 13, size: 14 } as const;
 export const SNAPSHOT_SIZE = S.crew + BODIES * C.size;
 const RING = 32;
+/** Longest gap in the snapshots that a ship sails on through by herself, in seconds. */
+const BLIND = 0.5;
 /** Crew fields copied from the newer side instead of blended. */
 const STEPPED = new Set<number>([C.on, C.frame, C.station, C.grounded, C.load]);
 
@@ -70,8 +72,21 @@ export class Timeline {
     const span = b[S.t] - a[S.t];
     if (i === newest && this.time > a[S.t]) this.starved++;
     this.blend(a, b, span > 0 ? clamp((this.time - a[S.t]) / span, 0, 1) : 0);
-    // Keep the sea moving through a gap in the data.
+    // Ships keep their course and way through a gap in the data. Held still, they would leap when it ended, and leave whoever swims at their side behind.
+    if (i === newest && newest > oldest && this.time > a[S.t]) {
+      const over = Math.min(this.time - a[S.t], BLIND), before = this.ring[(newest - 1) % RING];
+      this.sailOn(a, before, over, S.x, S.z, S.heading, S.speed);
+      if (a[S.foe] === 1 && before[S.foe] === 1) this.sailOn(a, before, over, S.fx, S.fz, S.fheading, S.fspeed);
+    }
+    // The sea keeps moving too.
     this.now[S.t] = this.time;
+  }
+
+  private sailOn(a: Float64Array, before: Float64Array, over: number, x: number, z: number, heading: number, speed: number): void {
+    const o = this.now, turn = clamp(wrapAngle(a[heading] - before[heading]) / Math.max(0.01, a[S.t] - before[S.t]), -1, 1) * over;
+    o[heading] = a[heading] + turn;
+    o[x] = a[x] + Math.sin(a[heading] + turn / 2) * a[speed] * over;
+    o[z] = a[z] + Math.cos(a[heading] + turn / 2) * a[speed] * over;
   }
 
   private blend(a: Float64Array, b: Float64Array, k: number): void {
