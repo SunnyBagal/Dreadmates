@@ -108,6 +108,14 @@ const S = {
     const p = await sea(7, 0); await send(p, { place: [0, 1.5, -1.5] }); await look(p, 0, -0.4); await wait(p, 500); await p.keyboard.press('q'); await wait(p, 900); await shot(p, 'stew-pot'); await p.keyboard.press('q'); await wait(p, 1200); await shot(p, 'stew-spilt');
     await cam(p, [-5, 6, -4], [0, 1.5, 1]); await wait(p, 200); await shot(p, 'stew-above'); log('stew', await works(p));
   },
+  /** Face to face with one of her men while the supper burns: from her own eyes, from beside, and from a friend's. */
+  async supper() {
+    const p = await sea(7, 14); await send(p, { aboard: [0, 1.5], ult: 100 }); await wait(p, 500);
+    await p.evaluate(() => { const d = window.__dm, on = () => { const o = d.net().voyage.foes[0].fencers?.[1], me = d.net().self; if (o) { d.controls.yaw = Math.atan2(o.x - me.x, o.z - me.z); d.controls.pitch = -0.08; } requestAnimationFrame(on); }; on(); });
+    await p.keyboard.press('x'); await wait(p, 1500);
+    for (let i = 0; i < 4; i++) { await wait(p, 200); await shot(p, `supper-eyes-${i}`); log('supper', await p.evaluate(() => [...window.__dm.net().voyage.foes[0].fencers].map((m) => m.plight))); }
+    await p.evaluate(() => window.__dm.thirdPerson(true)); await wait(p, 300); await shot(p, 'supper-behind'); await her(p, -6, 5, 5); await wait(p, 300); await shot(p, 'supper-beside');
+  },
   async cousins() {
     const p = await sea(8, 22); await send(p, { place: [1, 1.5, 0.6], ult: 100 }); await aim(p); await wait(p, 500); await p.keyboard.press('x'); await wait(p, 3200); await her(p, -8, 6, -4); await wait(p, 400); await shot(p, 'cousins'); log('cousins', await works(p));
   },
