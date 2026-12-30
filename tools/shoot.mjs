@@ -259,6 +259,10 @@ const SHOTS = {
   names: { storm: 0, wait: 1500, crew: 2, cam: ship([-1.4, 3.6, -4.6], [0.2, 2.6, 0.6]) },
   heroesfar: { at: 'home', storm: 0, wait: 1800, crew: 3, row: [ISLANDS[0].x - 31, ISLANDS[0].z + 9, 2.4], cam: { from: { x: ISLANDS[0].x - 71, y: 3, z: ISLANDS[0].z + 12.6 }, to: { x: ISLANDS[0].x - 31, y: 2, z: ISLANDS[0].z + 12.6 } } },
   namesfar: { storm: 0, wait: 1500, crew: 3, cam: ship([-26, 7, 34], [0, 2.4, 0]) },
+  // Names over people who are swimming, climbing and lying down, and one close by.
+  namesswim: { storm: 0, wait: 2500, crew: 1, matey: { swim: true }, third: true, place: [2, 1.5, -0.4], yaw: 1.57, pitch: -0.35 },
+  namesdown: { storm: 0, wait: 1500, crew: 1, matey: { place: [0.6, 1.5, 0.6], hurt: 100 }, cam: ship([-1.6, 3.4, -2.6], [0.5, 1.8, 0.6]) },
+  namesclose: { storm: 0, wait: 1500, crew: 1, matey: { place: [0.4, 1.5, 0.2] }, cam: ship([-0.6, 3.1, -2.4], [0.3, 2.9, 0.2]) },
   // The world under water.
   seareef: sea(off(1, 1.72, 15, 2), off(1, 1.5, 13, 0.4)), seaberth: sea(off(1, 1.57, 25, 5), off(1, 1.6, 9, 0)), seaslope: sea(off(1, 2.2, 12, 2), off(1, 2.0, 40, 3)), seashore: sea(off(0, 1.6, 30, 3), off(0, 1.4, 6, 2)), seakelp: sea(off(2, 0.4, 24, 3), off(2, 0.9, 22, 5)), seablack: sea(off(3, 1.8, 16, 2), off(3, 2.3, 16, 1.5)),
   seahull: { storm: 0, wait: 2500, cam: ship([9, -5.5, -9], [0, -0.6, 0]) }, seakeel: { storm: 0, wait: 2500, sail: 1, cam: ship([2.5, -8, 6], [0, 0, -1]) }, seabrig: { level: 2, storm: 0, wait: 2500, cam: ship([7, -7, 4], [0, 0, -1]) },
@@ -313,6 +317,7 @@ async function one(name) {
   if (s.dive) await p.evaluate((q) => window.__dm.net().room.send('test', { water: [q.x, q.y, q.z] }), s.dive);
   if (s.shark) await p.evaluate((h) => { window.__dm.sharks.hold = h; }, s.shark);
   if (s.swim) await p.evaluate(() => window.__dm.net().room.send('test', { swim: true }));
+  if (s.matey) await pages[1].evaluate((m) => window.__dm.net().room.send('test', m), s.matey);
   if (s.third) await p.evaluate(() => { window.__dm.thirdPerson(true); });
   if (s.third && s.yaw === undefined) await p.evaluate(() => { window.__dm.controls.yaw = 0.35; window.__dm.controls.pitch = -0.12; });
   else if (s.yaw !== undefined) await p.evaluate(([y, q]) => { window.__dm.controls.yaw = y; window.__dm.controls.pitch = q; }, [s.yaw, s.pitch]);

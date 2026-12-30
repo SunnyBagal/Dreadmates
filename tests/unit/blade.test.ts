@@ -113,11 +113,12 @@ it('all of it replays to the identical result', () => {
 });
 
 /** One player on level ground and posts to cut at. */
-function yard(posts: [string, number, number][], p = player({ frame: FRAME.LAND, x: LAIR.x - 30, z: LAIR.z })) {
+function yard(posts: [string, number, number][], p = player({ frame: FRAME.LAND, x: LAIR.x - 30, z: LAIR.z }), things = false) {
   if (p.frame === FRAME.LAND) p.y = landFloor(p.x, p.z, 9, 9);
   const struck: { name: string; by: number; step: number; px: number; pz: number }[] = [], log: CutNews[] = [], sea = new Sea().set(0, 0); let n = 0;
   const foot = p.frame === FRAME.WATER ? worldY(p.y, sea.height(p.x, p.z)) : p.y;
   const list: Targets[] = posts.map(([name, x, z]) => ({
+    things,
     sweep: (a, b, r) => { const s = passes(a, b, p0.x + x, p0.z + z, foot, foot + 1.7, 0.35 + r); return s < 0 ? undefined : { id: 1, along: s }; },
     strike: (_id, by, px, pz) => { struck.push({ name, by, step: n, px, pz }); },
   }));
@@ -149,6 +150,9 @@ describe('what the steel goes through', () => {
   });
   it('cuts nothing if the blade is dropped before it gets there', () => {
     const w = yard([['ahead', 0, 1.4]]); w.go(FIRE, 1); w.go({ item: ITEM.PISTOL }, 30); expect(w.struck).toHaveLength(0);
+  });
+  it('goes by things: a keg stops no blade, is not cut, and is no hit to tell of', () => {
+    const w = yard([['keg', 0, 1.4]], undefined, true); w.go(FIRE, 1); w.go({}, 40); expect(w.struck).toHaveLength(0); expect(w.log).toHaveLength(0);
   });
   it('works for a swimmer too, against somebody else in the water', () => {
     const w = yard([['x', 0, 1.6]], player({ frame: FRAME.WATER, x: 600, y: -1.22, z: 0, grounded: false }));

@@ -109,6 +109,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #dot.hit { width: 17px; height: 17px; margin: -8.5px; border-radius: 0; box-shadow: none; background: linear-gradient(45deg, transparent 45%, #fff 45% 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, #fff 45% 55%, transparent 55%); }
 /* The spyglass: a round view with a soft edge and a line of brass, what it is on, and the marks the crew leave. */
 #glass { position: absolute; inset: 0; --r: 45vmin; background: radial-gradient(circle at center, #0000 calc(var(--r) * .82), #06040366 calc(var(--r) * .92), #060403 var(--r), #060403 calc(var(--r) + 1px), #7d5524 calc(var(--r) + 2px), #d2a04e calc(var(--r) + 5px), #5a3a17 calc(var(--r) + 10px), #0a0705 calc(var(--r) + 14px)); }
+/* A ball to the head: the dot itself, red and a little larger. */
+#dot.head { width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: #ff2a1c; box-shadow: 0 0 0 1.5px #2a0503cc, 0 0 7px #ff2a1ccc; }
 #glass[hidden] { display: none; } #glass:not([hidden]) ~ :is(#prompt, #dot) { opacity: 0; }
 #glass > div { position: absolute; left: 50%; bottom: calc(50% - 36vmin); translate: -50% 0; display: grid; justify-items: center; gap: clamp(8px, 1.2vmin, 18px); text-shadow: var(--edged); }
 #glass-tag { margin: 0; font: 700 clamp(19px, 2.6vmin, 38px)/1.2 var(--plain); min-height: 1.2em; white-space: nowrap; } #glass-power { font-size: clamp(16px, 2vmin, 29px); line-height: 1; }

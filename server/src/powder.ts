@@ -20,6 +20,7 @@ export interface Surroundings {
 
 /** Kegs of gunpowder: struck by anything, or left on a fire, they go up, and set off others near them. A target's id is its place in the loot. */
 export class Powder implements Targets {
+  readonly things = true;
   /** Seconds until each goes up. 0 is safe. */
   private fuse = new Float32Array(LOOT_SLOTS);
   private at: Vec3 = { x: 0, y: 0, z: 0 };

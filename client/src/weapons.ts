@@ -16,8 +16,10 @@ import type { Spray } from './scene/spray.ts';
 import type { Wake } from './scene/wake.ts';
 import { S } from './timeline.ts';
 
+/** Seconds the dot stays red after a ball to the head. */
+const HEADED = 0.34;
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
-interface Shot { t: number; slot: number; item: number; a: number[]; b: number[]; k: string }
+interface Shot { t: number; slot: number; item: number; a: number[]; b: number[]; k: string; head?: true }
 interface Cut { t: number; slot: number; cut: number; at: number[][] }
 /** A blow met by a raised blade. */
 interface Met { t: number; slot: number; how: number }
@@ -27,6 +29,8 @@ export class Weapons {
   readonly view: ArmsView;
   /** Seconds since our last hit landed, for the crosshair. */
   struck = 9;
+  /** The same for the last ball that found a head. */
+  headed = 9;
   /** Seconds since each crew slot's last blow. */
   private since = new Float32Array(BODIES).fill(9);
   private seen = new Int16Array(BODIES).fill(-1);
@@ -96,18 +100,20 @@ export class Weapons {
   }
 
   private firstPerson = true;
-  private marked = false;
+  private marked = false; private reddened = false;
   /** What is in hand, for the corner of the screen, and a mark on the crosshair when a blow lands. */
   show(hud: Hud, me: PlayerState): void {
     const item = wields(me);
     hud.arms(item, loaded(me, item), gunOf(item)?.holds ?? 0, loading(item, me.charge ?? 0));
     const hit = this.struck < 0.16 || this.fight.sight.home;
     if (hit !== this.marked) { this.marked = hit; document.getElementById('dot')!.classList.toggle('hit', hit); }
+    const head = this.headed < HEADED;
+    if (head !== this.reddened) { this.reddened = head; document.getElementById('dot')!.classList.toggle('head', head); }
   }
 
   update(net: Net, controls: Controls, sea: Sea, camera: THREE.PerspectiveCamera, feet: THREE.Vector3, eyes: boolean, dt: number): void {
     const T = net.timeline.now, t = T[S.t], me = net.self, slot = net.slot, item = wields(me);
-    this.struck += dt; this.firstPerson = eyes;
+    this.struck += dt; this.headed += dt; this.firstPerson = eyes;
     for (const f of this.fight.foes) { const { men } = f; men.bits = net.voyage.foes[f.id].men; f.crew.forEach((c, i) => {
       const it = men.item(i), n = f.id * FOE_MEN + i, far = f.seen ? c.group.getWorldPosition(this.look).distanceTo(this.eye) : 99;
       this.view.give(c, it);
@@ -194,7 +200,7 @@ export class Weapons {
       this.audio.shot(Math.hypot(a.x - camera.position.x, a.y - camera.position.y, a.z - camera.position.z), big);
       // Hit: a jolt, sharper than a near miss.
       if (s.slot < 0 && s.k === 'flesh' && Math.hypot(b.x - feet.x, b.z - feet.z) < 1.2) this.fight.shake = Math.max(this.fight.shake, 0.6);
-    } else if (s.k === 'flesh') this.struck = 0;
+    } else if (s.head) { this.headed = 0; this.audio.head(); } else if (s.k === 'flesh') this.struck = 0;
     this.land(s.k, b, sea, camera);
   }
   /** The raider's man behind a slot below zero. */

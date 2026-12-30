@@ -11,10 +11,12 @@ const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 interface Mark { x: number; z: number; y0: number; y1: number; r: number; of: Stuff; who: number }
 type Stuff = 'flesh' | 'shell' | 'wood' | 'steel';
 const MOST = 16;
+/** How loud a blade is on a mast, a wall or a crate, against how loud it is on an enemy. */
+const KNOCK = 0.3;
 
 /**
- * What a blade meets, felt at once. Our own steel stops, sparks and rings on the frame it touches something on our screen, without
- * waiting for the server. Whether it hurt is the server's word, and that comes as a mark on the crosshair.
+ * What a blade meets, felt at once. Our own steel stops, sparks and rings on the frame it touches an enemy on our screen, without
+ * waiting for the server. Things do not stop it: only somebody who can be hurt does. Whether it hurt is the server's word, and that comes as a mark on the crosshair.
  */
 export class Steel {
   guards: GuardsView | undefined;
@@ -67,11 +69,12 @@ export class Steel {
       this.touch(f, outward(eye, yaw, pitch, [h[0] + d[0] * far, h[1] + d[1] * far, h[2] + d[2] * far], end));
       if (u > SIGHT.from && u < SIGHT.to) {
         this.touch(f, outward(eye, yaw, pitch, [0, 0, REACH], end));
-        // Timber straight ahead stops a cut as well, if nothing softer did.
+        // A thing straight ahead, if nothing alive was there first: only a quiet knock. The cut goes on through its full swing, with no sparks and no shake.
         if (u > 0.55 && !this.met && !this.wood && !wet) {
           this.wood = true;
           aimAt(yaw, pitch, this.dir);
-          if (flyBall(eye, this.dir, 1.75, () => -99, wood, end) === 'wood') { f.meet(HOLD.light); this.felt = 0; this.burst(end, 'wood', false, 0); }
+          const met = flyBall(eye, this.dir, 1.75, () => -99, wood, end);
+          if (met === 'wood' || met === 'ground') this.audio.blade('wood', 0, KNOCK);
         }
       }
     }

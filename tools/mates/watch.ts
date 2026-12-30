@@ -15,7 +15,7 @@ if (scene === 'trip') tell(ORDER.LOOT);
 let was = '', last = 0, shots = 0;
 for (let i = 0; i < limit * 60; i++) {
   r.step();
-  const s = room.sim, f = room.battle.foe, b = room.brains, raid = room.state.foe === 1;
+  const s = room.sim, f = room.battle.foes[0], b = room.brains, raid = room.state.foes[0].is === 1;
   while (last < r.sent.length) { const o = r.sent[last++]; if (o.type === 'fire' && !o.m.ship) shots++; if (o.type === 'say') console.log('        says', o.m.text); if (o.type === 'news') console.log('        news', o.m.id); if (o.type === 'sold') console.log('        sold', o.m.n ?? o.m.kind, o.m.gold); }
   const now = b.minds.map((m: any) => `${m.p.name || m.p.slot} ${m.job?.name ?? '-'} ${m.at} @${m.p.station}`).join(' | ');
   if (now === was && !(every && i % (every * 60) === 0)) continue;

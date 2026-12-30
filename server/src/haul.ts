@@ -185,6 +185,12 @@ export class Haul {
     kinds.forEach((kind, i) => { const slot = this.free(); if (slot >= 0) this.lay(this.st.loot[slot], kind, FRAME.SHIP, (i % 3 - 1) * 0.8, y, z + Math.floor(i / 3) * 0.8, i); });
   }
 
+  /** For tests: all the map's finds are dug up and stand on deck, a step apart, the chest first. */
+  raise(z = -2.2): void {
+    const x = [0.9, 0, -0.9];
+    for (let i = 0; i < PIT; i++) { const a = this.st.loot[i]; if (a.kind && !a.by) this.lay(a, a.kind, FRAME.SHIP, x[i], this.def.deck, z, 0); }
+  }
+
   /** Another ship: what lay loose aboard is stacked on her deck. */
   reload(): void {
     let i = 0;

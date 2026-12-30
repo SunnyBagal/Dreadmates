@@ -1,0 +1,64 @@
+// Can you see them, and can you hit them, at rifle range?  URL=http://localhost:<client> PORT=<server> node tools/range.mjs [see] [hit]
+// `see` puts one sheet of pictures in .shots/range.png: 20, 40, 60, 80 and 120 metres across; noon, dusk, night and storm down.
+// `hit` aims the rifle at each of the raider's crew where he is drawn, at each distance, and counts what the server says.
+import { chromium } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+const OUT = process.env.OUT ?? new URL('../.shots/', import.meta.url).pathname, base = process.env.URL, port = process.env.PORT, tag = process.env.TAG ?? '';
+if (!base || !port) { console.error('Say which game: URL=http://localhost:<client port> PORT=<server port>'); process.exit(1); }
+mkdirSync(OUT, { recursive: true });
+const want = process.argv.slice(2), FAR = [20, 40, 60, 80, 120], LIGHT = [['noon', 11, 0], ['dusk', 20.6, 0], ['night', 1, 0], ['storm', 15, 1]];
+const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const aboard = async (query, item) => {
+  const p = await (await browser.newContext({ viewport: { width: 1600, height: 900 } })).newPage();
+  p.on('pageerror', (e) => console.log('FAULT', e.message));
+  await p.goto(`${base}/?test=1&dpr=1&port=${port}&seed=7&${query}`);
+  await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 });
+  await p.evaluate((n) => {
+    const d = window.__dm; d.board(); d.stats.toggle(); d.sway(0); d.controls.item = n;
+    window.say = (m) => d.net().room.send('test', m);
+    // Eyes on one of them as he is drawn, `up` metres above his feet.
+    window.mark = { i: 0, up: 1.1 };
+    setInterval(() => { const g = d.fight().crew[window.mark.i].group.matrixWorld.elements, f = d.memory[d.net().slot].feet, dx = g[12] - f.x, dy = g[13] + window.mark.up - f.y - 1.54, dz = g[14] - f.z; d.controls.yaw = Math.atan2(dx, dz) - d.pose.heading; d.controls.pitch = Math.atan2(dy, Math.hypot(dx, dz)); }, 4);
+    window.say({ at: [0, 0, 0], anchor: 1, sail: 0, speed: 0, holdFire: true });
+  }, item);
+  await p.waitForTimeout(500);
+  await p.evaluate(() => window.say({ place: [1.3, 1.5, -0.4] }));
+  return p;
+};
+const put = (p, far) => p.evaluate((f) => window.say({ holdFire: true, loaded: true, foe: { far: f, bearing: 1.5, heading: 0 } }), far);
+async function see([name, hour, storm]) {
+  const p = await aboard(`storm=${storm}&hour=${hour}`, 0), shots = [];
+  for (const far of FAR) {
+    await put(p, far);
+    await p.waitForTimeout(1100);
+    shots.push((await p.screenshot({ clip: { x: 600, y: 325, width: 400, height: 250 } })).toString('base64'));
+  }
+  await p.context().close();
+  return [name, shots];
+}
+async function hit(up) {
+  const p = await aboard('storm=0&hour=11', 3), rows = [];
+  await p.evaluate(() => { const n = window.__dm.net(), on = n.onBattle; n.onBattle = (k, m) => { on(k, m); if (k === 'shot' && m.slot === n.slot) window.last = m; }; });
+  for (const far of FAR) {
+    const got = [];
+    for (let i = 0; i < 3; i++) for (let n = 0; n < 2; n++) {
+      await put(p, far); await p.evaluate((i) => { window.mark.i = i; window.last = undefined; }, i);
+      await p.waitForTimeout(650);
+      await p.evaluate(() => { dispatchEvent(new MouseEvent('mousedown', { button: 0 })); dispatchEvent(new MouseEvent('mouseup', { button: 0 })); });
+      await p.waitForFunction(() => window.last, null, { timeout: 2000 }).catch(() => {});
+      got.push(await p.evaluate(() => window.last ? window.last.k + (window.last.head ? '!' : '') : 'no shot'));
+    }
+    rows.push(`${far} m: ${got.join(' ')}`);
+  }
+  await p.context().close();
+  return `aimed ${up} m up\n  ${rows.join('\n  ')}`;
+}
+const both = !want.length;
+if (both || want.includes('see')) {
+  const sheet = await Promise.all(LIGHT.map(see)), p = await browser.newPage({ viewport: { width: 2000, height: 1000 } });
+  await p.setContent(`<style>body{margin:0;display:grid;grid-template-columns:repeat(5,400px)}div{position:relative;height:250px}b{position:absolute;left:6px;top:4px;color:#fff;font:14px sans-serif;text-shadow:0 0 3px #000}</style>${sheet.map(([n, s]) => s.map((x, i) => `<div><img src="data:image/png;base64,${x}"><b>${n} ${FAR[i]} m</b></div>`).join('')).join('')}`);
+  writeFileSync(`${OUT}${tag}range.png`, await p.screenshot());
+  console.log(`${OUT}${tag}range.png`);
+}
+if (both || want.includes('hit')) for (const up of [1.1]) console.log(await hit(up));
+await browser.close();
