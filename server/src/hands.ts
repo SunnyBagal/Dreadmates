@@ -36,6 +36,8 @@ export class Hands {
   private still: PlayerInput = { mx: 0, mz: 0, yaw: 0, pitch: 0, buttons: 0, item: 0 };
 
   fresh(slot: number): void { this.saved[slot] = RUSH; this.quiet[slot] = 0; this.least[slot] = SPARE; this.seen[slot] = 0; }
+  /** The server stood still for so many steps. The players did not: their inputs of that time are owed to them, or all they do would stay late. */
+  missed(steps: number): void { for (let i = 0; i < this.saved.length; i++) this.saved[i] = Math.min(KEPT, this.saved[i] + steps); }
   /** How many of the `waiting` inputs this slot may use this step, 0 to 4. Ask once a step. */
   most(slot: number, waiting: number): number {
     const saved = this.saved[slot] = Math.min(KEPT, this.saved[slot] + SHARE);

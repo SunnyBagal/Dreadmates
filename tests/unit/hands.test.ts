@@ -8,6 +8,8 @@ class Line extends TestRoom {
   constructor() { super(); this.room.inputs = { get: () => { const w = this.wait; return { *[Symbol.iterator]() { while (w.length) yield w.shift(); }, size: w.length }; } }; }
   /** One step, with these inputs arriving just before it. */
   tick(n: number, hand = idle()): void { for (let i = 0; i < n; i++) this.wait.push(hand); while (this.wait.length > 64) this.wait.shift(); this.room.step(1 / 60); }
+  /** The server does nothing for so many seconds. */
+  stand(seconds: number): void { this.lost += seconds * 1000; }
   get backlog(): number { return this.wait.length; }
 }
 const ashore = (): [Line, any] => { const w = new Line(); const p = w.join('a'); w.cheat('a', { at: [0, 0, 0] }); return [w, p]; };
@@ -145,4 +147,14 @@ it('an input with its numbers missing spoils nothing for the crew', () => {
     w.run(0.2, { a: { ...idle({ mz: 1, buttons: BTN.FIRE }), [k]: undefined } }); w.run(0.2);
     for (const v of [...Object.values(w.room.sim), p.x, p.y, p.z, p.yaw, p.pitch, p.ctl, p.ctl2]) if (typeof v === 'number') expect(Number.isFinite(v), `${k} at ${station}`).toBe(true);
   }
+});
+
+it('when the server itself stands still, everyone soon catches up, also just after coming aboard', () => {
+  const [w] = ashore(); w.cheat('a', { swim: 1 });
+  for (let i = 0; i < 90; i++) w.tick(1, run);
+  // A second in which nothing runs, while the players' own clocks go on. The framework makes up five steps and drops the rest.
+  w.stand(1); w.tick(60, run);
+  for (let i = 0; i < 60; i++) w.tick(1, run);
+  // It used to be 52, and 36 of them still there ten seconds on: that much later than they were made, everything they did.
+  expect(w.backlog).toBeLessThan(9);
 });

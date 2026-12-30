@@ -292,8 +292,23 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     p.station = STATION.NONE;
   }
 
+  /** The real clock, in milliseconds. */
+  private wall = (): number => performance.now();
+  /** Seconds stepped, or skipped, since the room opened, and when that was by the real clock. */
+  private ran = 0;
+  private opened = NaN;
+  /** After a hold-up the framework makes up five steps and drops the rest. */
+  private keepTime(dt: number): void {
+    const now = this.wall() / 1000;
+    if (Number.isNaN(this.opened)) this.opened = now - this.ran;
+    this.ran += dt;
+    const behind = now - this.opened - this.ran;
+    if (behind > 0.1) { this.hands.missed(Math.ceil(behind / dt)); this.opened += behind; }
+  }
+
   private step(dt: number): void {
     const st = this.state;
+    this.keepTime(dt);
     // Nobody is here, though somebody may be on their way back. The voyage waits for them.
     if (!this.crew.manned) return;
     st.t += dt;
