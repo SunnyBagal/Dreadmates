@@ -175,3 +175,11 @@
 **The sound card is opened before play and stays silent until the first click or key.** Opening it on that click stopped the page for a quarter of a second.
 
 **Pinned versions:** see each `package.json`. The dev start uses pnpm and Node's own TypeScript support, so there is no extra runner.
+
+**The ships of round 5, asked for by the owner.** In order: the Sloop (2 guns, a crew's first ship), the Cutter (4), the Brig (6, evenly spaced) and the Galleon (6 on deck, 4 below, and a mortar behind the wheel). `LINEUP` is the order they are shown in; `level` is only a number, so the Sloop is 4 and saved games keep their ship. Bigger ships take more shot (`stout`), carry more water (`roomy`) and can have more holes open at once (`holes`).
+
+**The decks are kept clear.** No barrels, coils, posts round the hatch, mast in the hold or jib. What stands on deck is there to be used.
+
+**The anchor is one press.** A lever at the rail lets it go or brings it up in a quarter of a second, and nobody stays at it. Holding W at the wheel also brings it up. The old capstan is kept in `client/src/scene/capstan.ts`, which nothing imports.
+
+**There is a room under the quarterdeck of the Brig and the Galleon.** The step up is a real wall with a doorway, and the stairs are solid and reach the ship's side. Before, a player could walk through beside them.

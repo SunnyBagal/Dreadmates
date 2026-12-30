@@ -58,6 +58,6 @@ pnpm test:e2e      # real browsers, including 150 ms of delay
 
 `node tools/load.mjs --players 100` fills a server with players and times both ends. See [a hundred players](docs/HUNDRED_PLAYERS.md).
 
-Page options: `?test=1` exposes a test hook, `?seed=5` fixes the starting wind and waves, `?storm=1` starts in a storm, `?ship=2` sails the Brig instead of the Cutter, `?foe=0` sails without raiders, `?hour=23` sets the hour, `?pace=0` holds full quality on a slow machine. A raider turns up about 9 seconds after you leave an island's waters with a chest aboard, and about 75 seconds after without one.
+Page options: `?test=1` exposes a test hook, `?seed=5` fixes the starting wind and waves, `?storm=1` starts in a storm, `?ship=2` sails the Brig instead of the Cutter (3 the Galleon, 4 the Sloop), `?foe=0` sails without raiders, `?hour=23` sets the hour, `?pace=0` holds full quality on a slow machine. A raider turns up about 9 seconds after you leave an island's waters with a chest aboard, and about 75 seconds after without one.
 
 Read next: [game plan](docs/GAME_PLAN.md), [decisions](docs/DECISIONS.md), [assets](docs/ASSETS.md), [later](docs/LATER.md).
