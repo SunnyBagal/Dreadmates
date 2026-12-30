@@ -24,7 +24,7 @@ const TOLD = 40;
 /** Seconds after a person's last blow on the black island in which the mates still take it that they are fighting: long enough to get clear, load and eat. */
 const LED = 20;
 /** Seconds a mate who was knocked down on the black island stays aboard after he wakes. The Bellwarden is not to be worn down by mates who never stop coming. */
-const BREATH = 20;
+const BREATH = 6;
 
 /** The heads of Bo and every hero the server plays. The room asks once a step for what their hands do, and moves them by the ordinary rules. */
 export class Brains {

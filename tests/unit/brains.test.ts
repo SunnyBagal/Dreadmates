@@ -83,7 +83,7 @@ describe('mates in trouble', () => {
     r.room.hurt(p, HP.full); r.run(HP.down + 1); expect(p.frame).toBe(FRAME.SHIP);
     let left = -1;
     for (let i = 0; i < 60 * 40 && left < 0; i++) { state.hp[a.slot] = HP.full; r.step({ a: idle({ item: ITEM.PISTOL, buttons: i % 60 === 30 ? BTN.FIRE : 0 }) }); if (p.frame !== FRAME.SHIP) left = i / 60; }
-    expect(left).toBeGreaterThan(17); expect(left).toBeLessThan(30);
+    expect(left).toBeGreaterThan(4); expect(left).toBeLessThan(14);
   }));
 
   it('mind the body of a friend who has dropped off without spending or wandering', () => seeded(5, () => {
