@@ -112,8 +112,9 @@ export class Net {
   private keepSeat(): Seat { this.hold = { room: this.room.roomId, token: this.room.reconnectionToken }; seat.keep(this.hold); return this.hold; }
 
   static async join(o: JoinOptions): Promise<Net> {
-    const secure = location.protocol === 'https:';
-    const client = new Client(`${secure ? 'https' : 'http'}://${location.hostname}:${o.port ?? PORT}`);
+    // A built page is handed out by the game server itself, so the voyage is where the page came from. While developing they are two.
+    const at = o.port ? `${location.hostname}:${o.port}` : import.meta.env.DEV ? `${location.hostname}:${PORT}` : location.host;
+    const client = new Client(`${location.protocol}//${at}`);
     const options = { seed: o.seed, storm: o.storm, level: o.level, foe: o.foe, hour: o.hour, mates: o.mates, hero: o.hero, name: o.name, team: o.team, fleet: o.fleet, flag: o.flag };
     const held = o.roomId ? seat.read(o.roomId) : undefined;
     const old = held && await client.reconnect(held.token).catch(() => undefined);
