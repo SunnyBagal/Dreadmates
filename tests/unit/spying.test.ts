@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CUTTER, FRAME, GLASS, ISLANDS, ITEM, LOOT, ROCKS, SPY, STATION, freshArms, spot, stepArms, wields, type PlayerInput, type PlayerState, type Spied } from '@dreadmates/shared';
-import { FOE } from '../../server/src/battle.ts';
+import { FOE, berthFoes } from '../../server/src/foe.ts';
 import { Lookout } from '../../server/src/lookout.ts';
-import { LootSchema, PlayerSchema, ShipSchema, VoyageState } from '../../server/src/schema.ts';
+import { LootSchema, PlayerSchema, VoyageState } from '../../server/src/schema.ts';
 
 const thing = (what: number, id: number, x: number, z: number, r: number, y = 3): Spied => ({ what, id, x, y, z, r });
 const east = { x: 1, y: 0, z: 0 }, eye = { x: 0, y: 3, z: 0 };
@@ -38,7 +38,7 @@ describe('the spyglass in hand', () => {
 describe('pointing things out', () => {
   function crew() {
     const st = new VoyageState(), told: object[] = [], pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
-    st.t = 10; st.foe = FOE.SAILING; st.enemy = new ShipSchema(); st.enemy.x = 100; st.enemy.z = 0;
+    st.t = 10; berthFoes(st); st.foes[0].is = FOE.SAILING; st.foes[0].ship.x = 100; st.foes[0].ship.z = 0;
     const add = (id: string, slot: number, o: object) => { const p = new PlayerSchema(); Object.assign(p, { slot, frame: FRAME.SHIP, x: 0, y: CUTTER.deck, z: 0, station: 0, load: 0, held: 0, ...freshArms(), ...o }); st.players.set(id, p); st.hp[slot] = 100; return p; };
     const a = add('a', 0, { item: ITEM.GLASS }), b = add('b', 1, { frame: FRAME.WATER, x: 30 });
     for (const l of [{ kind: LOOT.BARREL, frame: FRAME.WATER, x: 40 }, { kind: LOOT.CHEST, frame: FRAME.LAND, deep: true }, { kind: LOOT.NONE }, { kind: LOOT.BARREL, frame: FRAME.SHIP }]) { const s = new LootSchema(); Object.assign(s, { frame: 0, x: 0, y: 0, z: 0, yaw: 0, by: 0, deep: false, work: 0, ...l }); st.loot.push(s); }
@@ -57,9 +57,9 @@ describe('pointing things out', () => {
   it('gives nothing away that cannot be seen, and takes no nonsense', () => {
     const { st, a, b, told, look } = crew();
     for (const m of [{ what: SPY.LOOT, id: 1 }, { what: SPY.LOOT, id: 2 }, { what: SPY.LOOT, id: 3 }, { what: SPY.LOOT, id: 99 }, { what: SPY.ISLAND, id: 77 }, { what: SPY.SWIMMER, id: 0 }, { what: SPY.SHARK, id: 0 }, { what: SPY.ROCK, id: 0 }, { what: 'x', id: 0 }, { what: 1, id: -1 }, { what: 1, id: 0.5 }, null, 7]) expect(look.spy(a, m)).toBe(false);
-    st.foe = FOE.NONE;
+    st.foes[0].is = FOE.NONE;
     expect(look.spy(a, { what: SPY.RAIDER, id: 0 })).toBe(false);
-    st.foe = FOE.SAILING;
+    st.foes[0].is = FOE.SAILING;
     // Only with the glass up, and not by someone swimming.
     b.item = ITEM.GLASS; expect(look.spy(b, { what: SPY.RAIDER, id: 0 })).toBe(false);
     a.item = ITEM.HANDS; expect(look.spy(a, { what: SPY.RAIDER, id: 0 })).toBe(false);

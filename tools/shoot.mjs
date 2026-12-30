@@ -108,6 +108,7 @@ const SHOTS = {
   gunthird: { storm: 0, wait: 2600, station: 12, yaw: 1.6, pitch: -0.05, third: true, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true }, click: 60 },
   volley: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: 0.05, foe: { far: 40, bearing: 1.5, heading: 0 }, test: { holdFire: true }, click: 120, cam: ship([8, 3.4, 3], [3, 1.6, -2]) },
   enemy: { storm: 0, wait: 3000, foe: { far: 26, bearing: 1.5, heading: 0 }, test: { holdFire: true }, cam: ship([10, 3.5, 8], [24, 3, 2]) },
+  enemypair: { storm: 0, hour: 11, wait: 3000, foe: { far: 34, bearing: 0.5, heading: 0 }, test: { holdFire: true, foe2: { far: 44, bearing: -0.3, heading: 0.4 } }, cam: ship([-4, 9, -20], [4, 2, 20]) },
   enemyhurt: { storm: 0, wait: 3500, foe: { far: 30, bearing: 1.5, heading: 0, flood: 0.8 }, test: { holdFire: true }, cam: ship([10, 3.5, 6], [30, 3, 2]) },
   holed: { storm: 0, wait: 1500, test: { breach: 3 }, cam: ship([-0.3, 1.0, 1.2], [0.8, 0.1, -3]) },
   flooded: { storm: 0, wait: 1500, test: { breach: 2, flood: 0.45 }, cam: ship([-0.1, 1.15, 1.6], [0.2, 0.2, -3]) },
@@ -283,6 +284,13 @@ const SHOTS = {
   swordcrab: { ...byCrab, item: 1, swing: [0, 11] }, swordcrabheavy: { ...byCrab, item: 1, swing: [2, 19] }, swordswim: { storm: 0, wait: 1500, swim: true, yaw: 0.6, pitch: -0.1, item: 1, swing: [0, 11] }, tswordswim: { storm: 0, wait: 1500, swim: true, yaw: 0.6, pitch: -0.1, third: true, item: 1, swing: [0, 11] },
   brigcannon: { level: 2, storm: 0, wait: 1500, cam: ship([0.2, 4.4, -0.6], [2.9, 2.8, 2.6]) },
 };
+// The great wave: coming up astern, seen from the wheel and from the side; and taking her side-on.
+Object.assign(SHOTS, {
+  wavehelm: { storm: 0, hour: 15, wait: 4300, station: 1, third: true, yaw: 3.14, pitch: 0.02, test: { swell: 0 } },
+  waveride: { storm: 0, hour: 15, wait: 5000, test: { swell: 0 }, cam: ship([34, 7, 16], [0, 4, 0]) },
+  wavefar: { storm: 0, hour: 18, wait: 4600, test: { swell: 0 }, cam: { from: { x: 120, y: 26, z: 60 }, to: { x: 0, y: 2, z: -10 } } },
+  waveside: { storm: 0, hour: 11, wait: 4600, test: { swell: 1.57 }, cam: ship([3, 7, 38], [0, 4, 0]) },
+});
 const want = process.argv.slice(2);
 // No defaults: 5173 and 2567 are the game people play on.
 const base = process.env.URL, port = process.env.PORT;

@@ -62,7 +62,7 @@ class Bot {
   }
   /** The nearest ship this gun can swing to. */
   target(st, own, crew, gun) {
-    if (!st.ships) return st.foe === 1 ? st.enemy : undefined;
+    if (!st.ships) return st.foes[0].is === 1 ? st.foes[0].ship : undefined;
     let best, near = 170;
     st.ships.forEach((s) => { if (s.id === crew) return; const d = Math.hypot(s.ship.x - own.x, s.ship.z - own.z); if (d < near && Math.abs(wrapAngle(Math.atan2(s.ship.x - own.x, s.ship.z - own.z) - own.heading - gun.side * Math.PI / 2)) < 0.9) { near = d; best = s.ship; } });
     return best;
@@ -73,7 +73,7 @@ class Bot {
     const say = (m) => this.room.send('test', m), foe = { far: 38, bearing: 1.5, heading: 0 };
     if (this.slot === 0) {
       if (first) say({ at: [0, 0, 0], sail: 1, anchor: 0, speed: 9, foe, station: STATION.HELM });
-      else say({ flood: 0.3, station: STATION.HELM, ...(this.room.state.foe === 1 ? {} : { foe }) });
+      else say({ flood: 0.3, station: STATION.HELM, ...(this.room.state.foes[0].is === 1 ? {} : { foe }) });
     }
     if (this.slot === 1) say({ station: STATION.CANNON });
     if (this.slot === 3) { const n = this.sites++ % siteCount, at = digSite(n); say({ site: n, land: [at.x + 0.8, at.z] }); }

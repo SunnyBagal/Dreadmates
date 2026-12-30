@@ -1,12 +1,14 @@
 import { Client, CloseCode, Predict, type Reconciler, type Room } from '@colyseus/sdk';
-import { FRAME, BODIES, ride, PORT, ROOM, shipOfLevel, stepPlayer, type Arms, type Flow, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState } from '@dreadmates/shared';
-import { C, M, S, Timeline } from './timeline.ts';
+import { FOES, FOE_MEN, FRAME, BODIES, ride, PORT, ROOM, shipOfLevel, stepPlayer, type Arms, type Flow, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState, type Swell } from '@dreadmates/shared';
+import { C, M, RAID, S, Timeline } from './timeline.ts';
 
 export type Mate = PlayerState & { slot: number; hero: number; name: string; bot: boolean };
 type Crew = Mate;
 interface Fencer { loose: boolean; x: number; y: number; z: number; yaw: number; armed: boolean; blows: number; cut: number; guard: boolean }
 export interface Hole { x: number; y: number; z: number; open: boolean; mend: number; size: number }
-interface Voyage { t: number; storm: number; level: number; captain: number; ship: ShipState; foe: number; /** She and her crew are missing while she is too far off, or too well hidden by the dark, for us to be told of her. */ enemy?: ShipState; men: number; fencers?: ArrayLike<Fencer>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; brig: boolean; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
+/** `ship` and `fencers` are missing while she is too far off, or too well hidden by the dark, for us to be told of her. */
+interface Raider { is: number; ship?: ShipState; men: number; fencers?: ArrayLike<Fencer> }
+interface Voyage { t: number; storm: number; swell?: Swell; level: number; captain: number; ship: ShipState; foes: ArrayLike<Raider>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; brig: boolean; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
 /** What the band plays. See `server/src/conductor.ts`. */
 interface Voyage { tune: number; tuneAt: number; take: number; danger: number }
 type Input = { data: PlayerInput; send(): number };
@@ -125,12 +127,14 @@ export class Net {
     o[S.t] = v.t; o[S.storm] = v.storm;
     o[S.x] = s.x; o[S.z] = s.z; o[S.heading] = s.heading; o[S.speed] = s.speed; o[S.flood] = s.flood;
     o[S.wheel] = s.wheel; o[S.sail] = s.sail; o[S.trim] = s.trim; o[S.anchor] = s.anchor; o[S.pace] = s.pace;
-    // Before we were ever told of her she is there, but with nothing filled in.
-    const e = v.enemy?.x === undefined ? undefined : v.enemy;
-    o[S.foe] = e ? v.foe ?? 0 : 0;
-    if (e && v.foe) { o[S.fx] = e.x; o[S.fz] = e.z; o[S.fheading] = e.heading; o[S.fspeed] = e.speed; o[S.fflood] = e.flood; o[S.fwheel] = e.wheel; o[S.fsail] = e.sail; o[S.ftrim] = e.trim; }
+    for (let i = 0; i < FOES; i++) {
+      // Before we were ever told of her she is there, but with nothing filled in.
+      const f = v.foes?.[i], e = f?.ship?.x === undefined ? undefined : f.ship, n = i * RAID;
+      o[S.foe + n] = e ? f!.is ?? 0 : 0;
+      if (e && f!.is) { o[S.fx + n] = e.x; o[S.fz + n] = e.z; o[S.fheading + n] = e.heading; o[S.fspeed + n] = e.speed; o[S.fflood + n] = e.flood; o[S.fwheel + n] = e.wheel; o[S.fsail + n] = e.sail; o[S.ftrim + n] = e.trim; }
+    }
     for (let i = 0; i < M.count; i++) {
-      const f = v.fencers?.[i], at = M.at + i * M.size;
+      const f = v.foes?.[Math.floor(i / FOE_MEN)]?.fencers?.[i % FOE_MEN], at = M.at + i * M.size;
       if (!f) { o[at] = 0; continue; }
       o[at + M.loose] = f.loose ? 1 : 0; o[at + M.x] = f.x; o[at + M.y] = f.y; o[at + M.z] = f.z; o[at + M.yaw] = f.yaw;
       o[at + M.armed] = f.armed ? 1 : 0; o[at + M.blows] = f.blows; o[at + M.cut] = f.cut; o[at + M.guard] = f.guard ? 1 : 0;

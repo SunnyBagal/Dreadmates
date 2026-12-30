@@ -9,7 +9,7 @@ function raid(seed: number, order: number): { r: TestRoom; far: () => number } {
   const r = new TestRoom({ seed, mates: 1 }), { sim, battle } = r.room, a = r.join('a');
   r.cheat('a', { at: [0, 0, seed], anchor: 0, sail: 1, speed: 6, foe: { far: 190, bearing: 0.5, heading: Math.PI } });
   r.step(); if (order) r.room.brains.order(a, order, -1);
-  return { r, far: () => Math.hypot(battle.foe.x - sim.x, battle.foe.z - sim.z) };
+  return { r, far: () => Math.hypot(battle.foes[0].x - sim.x, battle.foes[0].z - sim.z) };
 }
 
 describe('told to fight, with a raider about', () => {
@@ -61,12 +61,12 @@ describe('told to fight, with a raider about', () => {
   }));
 
   it('he stays beside her while a friend is on her deck, also once she has struck', () => seeded(4, () => {
-    const { r, far } = raid(4, ORDER.FIGHT), { state } = r.room, a = r.player('a'), gap = () => gapOf(r.room.ship, r.room.pose, r.room.battle.foePose).gap;
+    const { r, far } = raid(4, ORDER.FIGHT), { state } = r.room, a = r.player('a'), gap = () => gapOf(r.room.ship, r.room.pose, r.room.battle.foes[0].pose).gap;
     for (let i = 0; i < 80 * 60 && gap() > 1.5; i++) r.step();
     expect(gap()).toBeLessThanOrEqual(1.5);
     Object.assign(a, { frame: FRAME.FOE, x: 0.5, y: RAIDER.deck, z: -1.2, station: STATION.NONE, grounded: true });
-    for (let i = 0; i < 3; i++) r.room.raiders.strike(i, 999);
-    r.run(2); expect(state.foe).toBe(3);
+    for (let i = 0; i < 3; i++) r.room.battle.foes[0].crew.strike(i, 999);
+    r.run(2); expect(state.foes[0].is).toBe(3);
     for (let i = 0; i < 20 * 60; i++) { r.step(); if (a.frame === FRAME.FOE) expect(far()).toBeLessThan(14); }
     expect(a.frame).toBe(FRAME.FOE);
   }));

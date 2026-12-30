@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { BLADE, CUT, FRAME, HAND, ITEM, STATION, isBucket, isClimbing, type Grip } from '@dreadmates/shared';
+import { B, type Look } from './bones.ts';
 import { Builder } from './build.ts';
 import type { Env } from './env.ts';
 import { mitt } from './models/hand.ts';
 import { Fencer, layBlade, reachTo } from './fencer.ts';
+import { BUILDS, LOOKS as NEW, NEWCOMERS, chest, crown, manner, pack } from './newcomers.ts';
 import { submerge, surface } from './water.ts';
 
-const B = { hips: 0, torso: 1, head: 2, armL: 3, handL: 4, armR: 5, handR: 6, legL: 7, footL: 8, legR: 9, footR: 10 } as const;
 /** Joint positions in the standing pose, and each joint's parent. */
 const JOINTS: [number, number, number, number][] = [
   [0, 0.7, 0, -1], [0, 0.78, 0, 0], [0, 1.2, 0, 1],
@@ -14,7 +15,6 @@ const JOINTS: [number, number, number, number][] = [
   [0.13, 0.68, 0, 0], [0.13, 0.37, 0, 7], [-0.13, 0.68, 0, 0], [-0.13, 0.37, 0, 9],
 ];
 
-interface Look { skin: number; coat: number; trim: number; legs: number; hair: number; belly: number }
 const LOOKS: Look[] = [
   { skin: 0xd99a6c, coat: 0xa52e2b, trim: 0xe8b04a, legs: 0x2d3040, hair: 0x2a1a14, belly: 1 }, // Rook: long coat, wide hat
   { skin: 0x8d5534, coat: 0xe07b2a, trim: 0x3b2a22, legs: 0x5b4030, hair: 0xd8481f, belly: 0.95 }, // Ember: apron, goggles, wild hair
@@ -24,11 +24,12 @@ const LOOKS: Look[] = [
   { skin: 0x9a6a4a, coat: 0x6e2a26, trim: 0x2a2220, legs: 0x2e2826, hair: 0x201612, belly: 1.1 }, // A raider gunner
   { skin: 0xb9794f, coat: 0x2f5f8a, trim: 0xe9d3a4, legs: 0x3b3026, hair: 0xd8d2c4, belly: 1.12 }, // Bo, the helmsman
   { skin: 0xa8653f, coat: 0x6b3f7a, trim: 0xf0c35a, legs: 0x3a2b3f, hair: 0xf0e8da, belly: 1.35 }, // The trader of Penny Cay
+  ...NEW,
 ];
 
-/** Slots 0 to 3 are the crew. 4 and 5 are raiders, who borrow the wide hat and the scarf. 6 is Bo, in goggles, and 7 the trader. */
+/** Slots 0 to 3 are the crew. 4 and 5 are raiders, who borrow the wide hat and the scarf. 6 is Bo, in goggles, and 7 the trader. From 8 on see newcomers.ts. */
 function model(who: number): THREE.BufferGeometry {
-  const L = LOOKS[who % LOOKS.length], b = new Builder(), slot = [0, 1, 2, 3, 0, 2, 1, 3][who];
+  const L = LOOKS[who % LOOKS.length], b = new Builder(), slot = [0, 1, 2, 3, 0, 2, 1, 3][who], fresh = who - NEWCOMERS;
   const w = L.belly;
   // Legs and boots.
   for (const s of [1, -1]) {
@@ -42,7 +43,8 @@ function model(who: number): THREE.BufferGeometry {
   b.color(L.coat); b.spin([0, 0.66, 0], [0, 1, 0], [[0, 0.24 * w], [0.12, 0.27 * w], [0.3, 0.27 * w], [0.46, 0.25], [0.55, 0.13]], 10);
   b.color(0x33231a); b.bar([0, 0.74, 0], [0, 0.82, 0], 0.285 * w, 0.285 * w, 10);
   b.color(0xe8b04a); b.boxAt(0.12, 0.1, 0.04, 0, 0.78, 0.285 * w, 0, 0.01);
-  if (slot === 0) {
+  if (fresh >= 0) chest(b, fresh, L);
+  else if (slot === 0) {
     b.currentBone = B.hips; b.color(L.coat, 0.85); b.spin([0, 0.76, -0.02], [0, -1, 0], [[0, 0.27], [0.36, 0.36]], 10);
     b.currentBone = B.torso; b.color(L.trim); for (const s of [1, -1]) { b.boxAt(0.05, 0.36, 0.03, s * 0.09, 1, 0.262); b.ball([s * 0.31, 1.18, 0], 0.13, 0.05, 0.13, 8, 4); }
   } else if (slot === 1) { b.color(L.trim); b.boxAt(0.32, 0.5, 0.05, 0, 0.9, 0.25, 0, 0.02); }
@@ -66,7 +68,8 @@ function model(who: number): THREE.BufferGeometry {
     b.color(L.hair); b.boxAt(0.11, 0.03, 0.04, s * 0.09, 1.54, 0.2, 0, 0.005);
   }
   b.color(L.hair);
-  if (slot === 0) {
+  if (fresh >= 0) { crown(b, fresh, L); pack(b, fresh, L); }
+  else if (slot === 0) {
     b.ball([0, 1.43, -0.05], 0.245, 0.24, 0.215, 10, 6); b.color(0x2b2028); b.disc([0, 1.585, 0], [0, 1, 0], 0, 0.43, 14); b.disc([0, 1.575, 0], [0, -1, 0], 0, 0.43, 14); b.bar([0, 1.56, 0], [0, 1.6, 0], 0.43, 0.43, 14, false);
     b.spin([0, 1.59, 0], [0, 1, 0], [[0, 0.25], [0.17, 0.21], [0.2, 0.14], [0.2, 0]], 12); b.color(L.trim); b.bar([0, 1.6, 0], [0, 1.65, 0], 0.255, 0.25, 12, false);
     b.color(0xf3ead6); b.bar([-0.24, 1.66, 0], [-0.42, 1.95, -0.2], 0.05, 0.015, 5);
@@ -190,7 +193,7 @@ export class CrewMesh {
 
   /** Look like someone else. */
   wear(who: number): void { const g = modelOf(who); if (this.mesh.geometry !== g) { this.mesh.geometry = g; this.stand(who); } }
-  private stand(who: number): void { const [wide, tall] = BUILD[who] ?? [1, 1]; this.mesh.scale.set(wide, tall, wide); }
+  private stand(who: number): void { const [wide, tall] = BUILD[who] ?? BUILDS[who - NEWCOMERS] ?? [1, 1]; this.mesh.scale.set(wide, tall, wide); }
   /** The top of the head as it is posed now, hat and all, in the world: standing, lying in the water, or flat on the deck. Call after `animate`. */
   crest(out: THREE.Vector3): THREE.Vector3 {
     const h = this.bones[B.head], tall = crownOf(this.mesh.geometry) - NECK;
@@ -299,6 +302,7 @@ export class CrewMesh {
       set(B.torso, 0.03 + walk * 0.12 + breathe * 0.015, -s * 0.12 * walk, s * 0.04 * walk);
       bob = Math.abs(c) * 0.05 * walk;
     }
+    bob += manner(v, w, this.stride);
     if (v.busy === 1 && v.station === STATION.NONE) {
       // Digging: bend to it, drive the blade in, and throw the sand over a shoulder.
       const k = Math.sin(t * 5.2), up = Math.max(0, k);

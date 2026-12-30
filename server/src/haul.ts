@@ -1,7 +1,7 @@
 import {
   PIT, fetchable, haulage, toilOf,
   CARGO, deckHeight, holdHalfWidth, DRIFT, PLANKS, TIMBER, roomForPlanks,
-  BASKETS, BTN, FOOD, FRAME, HP, LOOT, seaBed, LOOT_SLOTS, BODIES, STATION, TOIL, WADE, atTrader, bucketFree, canHold, digSite, floorAt, groundHeight, handy, hullHalfWidth, inHaven, inRock, landFloor, setDown, solidTop, worth, shipToWorld, siteCount,
+  BASKETS, BTN, FOOD, FRAME, HP, LOOT, seaBed, LOOT_SLOTS, BODIES, STATION, TOIL, WADE, atTrader, bucketFree, canHold, digSite, floorAt, groundHeight, handy, hullHalfWidth, inHaven, foeOf, inRock, landFloor, setDown, solidTop, worth, shipToWorld, siteCount,
   type Handy, type Pose, type Sea, type ShipDef, type ShipState, type Vec3,
 } from '@dreadmates/shared';
 import { LootSchema, type PlayerSchema, type VoyageState } from './schema.ts';
@@ -38,8 +38,8 @@ export class Haul {
   private worked = 0;
   /** Has the chest been aboard on this voyage yet? The first time it leaves harbour, raiders hear of it. */
   aboard = false;
-  /** The raider, while there is one: what is let go of aboard her goes over her side. */
-  hers?: { def: ShipDef; pose: Pose };
+  /** The raiders' decks, by number: what is let go of aboard one goes over her side. */
+  hers: readonly { def: ShipDef; pose: Pose }[] = [];
   private reach: Handy = { act: '', item: -1 };
   private w: Vec3 = { x: 0, y: 0, z: 0 };
 
@@ -256,9 +256,10 @@ export class Haul {
       this.rest(a, FRAME.SHIP, x, Math.max(d.hold.floor, floorAt(d, x, at.z, p.y)), at.z, yaw);
       return;
     }
-    if (p.frame === FRAME.FOE && this.hers) {
-      const side = p.x < 0 ? -1 : 1, w = shipToWorld(this.hers.pose, side * (hullHalfWidth(this.hers.def, p.z) + 0.9), 0, p.z, this.w);
-      return this.into(a, w.x, w.z, 0, yaw + this.hers.pose.heading);
+    const hers = this.hers[foeOf(p.frame)];
+    if (hers) {
+      const side = p.x < 0 ? -1 : 1, w = shipToWorld(hers.pose, side * (hullHalfWidth(hers.def, p.z) + 0.9), 0, p.z, this.w);
+      return this.into(a, w.x, w.z, 0, yaw + hers.pose.heading);
     }
     const at = setDown(p, yaw, (x, z) => { const f = landFloor(x, z, p.y); return p.frame === FRAME.LAND && f > WADE.float && Math.abs(f - p.y) < 0.6; });
     this.into(a, at.x, at.z, p.frame === FRAME.LAND ? p.y : 0, yaw);

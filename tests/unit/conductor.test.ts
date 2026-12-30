@@ -5,7 +5,7 @@ import { TestRoom } from './room.ts';
 
 /** A voyage the conductor watches, and a note of every change he makes. */
 class Voyage {
-  readonly s: Stage = { t: whenHour(10), storm: 0, foe: 0, ship: { x: 0, z: 0, speed: 0, flood: 0, anchor: 1 }, enemy: { x: 0, z: 0, flood: 0 }, hull: 1, hp: [100, 100, 100, 100], guards: [], tune: 0, tuneAt: 0, take: 0, danger: 0 };
+  readonly s: Stage = { t: whenHour(10), storm: 0, ship: { x: 0, z: 0, speed: 0, flood: 0, anchor: 1 }, foes: [{ is: 0, ship: { x: 0, z: 0, flood: 0 } }, { is: 0, ship: { x: 0, z: 0, flood: 0 } }], hull: 1, hp: [100, 100, 100, 100], guards: [], tune: 0, tuneAt: 0, take: 0, danger: 0 };
   readonly log: { said: number; tune: number; at: number }[] = [];
   private c = new Conductor();
   run(seconds: number, each: (s: Stage) => void = () => {}): this {
@@ -15,7 +15,7 @@ class Voyage {
   get tunes(): number[] { return this.log.map((l) => l.tune).filter((t) => t !== TUNE.NONE); }
 }
 const sail = (v: Voyage) => { v.s.ship.anchor = 0; v.s.ship.speed = 7; return v; };
-const raider = (v: Voyage, far: number) => { v.s.foe = 1; v.s.enemy.x = v.s.ship.x + far; v.s.enemy.z = v.s.ship.z; v.s.enemy.flood = 0; };
+const raider = (v: Voyage, far: number) => { v.s.foes[0].is = 1; v.s.foes[0].ship.x = v.s.ship.x + far; v.s.foes[0].ship.z = v.s.ship.z; v.s.foes[0].ship.flood = 0; };
 
 describe('the conductor', () => {
   it('takes the singings of a shanty in turn', () => {
@@ -57,15 +57,15 @@ describe('the conductor', () => {
   });
   it('turns on the bar into a victory, then a shanty', () => {
     const v = sail(new Voyage().run(10)); raider(v, 40); v.run(30); const began = v.s.tuneAt;
-    v.s.foe = 2; v.run(1);
+    v.s.foes[0].is = 2; v.run(1);
     expect(v.s.tune).toBe(TUNE.WON);
     const bars = (v.s.tuneAt - began) / (TUNES[TUNE.BATTLE].beat * 4);
     expect(bars).toBeCloseTo(Math.round(bars), 6);
-    v.s.foe = 0; v.run(20);
+    v.s.foes[0].is = 0; v.run(20);
     expect(v.s.tune).toBe(TUNE.BLOW);
   });
   it('ends the fight when she is gone, and says nothing when we sink', () => {
-    const v = sail(new Voyage().run(10)); raider(v, 40); v.run(30); v.s.foe = 0; v.run(8); expect(v.s.tune).toBe(TUNE.NONE); v.run(6); expect(v.s.tune).toBe(TUNE.BLOW);
+    const v = sail(new Voyage().run(10)); raider(v, 40); v.run(30); v.s.foes[0].is = 0; v.run(8); expect(v.s.tune).toBe(TUNE.NONE); v.run(6); expect(v.s.tune).toBe(TUNE.BLOW);
     raider(v, 40); v.run(30); expect(v.s.tune).toBe(TUNE.BATTLE); v.s.ship.flood = 1.1; v.run(20); expect(v.s.tune).toBe(TUNE.NONE);
   });
   it('changes to the black island\'s own music, and to battle when its guardians wake', () => {
