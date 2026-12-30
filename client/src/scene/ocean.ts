@@ -73,7 +73,7 @@ export class Ocean {
     this.u = {
       ...env.u, ...underUniforms(env), ...wake.u,
       uAmpW: { value: new Float32Array(WAVE_COUNT) }, uPhase: { value: new Float32Array(WAVE_COUNT) },
-      uLength: { value: WAVES.map((w) => w.length) },
+      uLength: { value: WAVES.map((w) => w.length) }, uSwell: { value: new THREE.Vector4() }, uSwellHigh: { value: 0 },
       uOrigin: { value: new THREE.Vector2() }, uShipInv: { value: this.inverse }, uFog: { value: 0 }, uSunk: { value: 0 },
     };
     const m = new THREE.ShaderMaterial({
@@ -81,7 +81,7 @@ export class Ocean {
       // See-through, but it still hides what is behind the nearest wave.
       transparent: true, depthWrite: true,
       vertexShader: /* glsl */ `
-        uniform float uAmpW[${WAVE_COUNT}]; uniform float uPhase[${WAVE_COUNT}]; uniform float uLength[${WAVE_COUNT}];
+        uniform float uAmpW[${WAVE_COUNT}]; uniform float uPhase[${WAVE_COUNT}]; uniform float uLength[${WAVE_COUNT}]; uniform vec4 uSwell; uniform float uSwellHigh;
         uniform vec2 uOrigin;
         varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold, vSurf;
         void main() {
@@ -93,8 +93,10 @@ export class Ocean {
           ${waveBodyGLSL()}
           vec3 dx = vec3(1.0, 0.0, 0.0), dz = vec3(0.0, 0.0, 1.0);
           ${slopes()}
+          dx.y += swx * lee; dz.y += swz * lee;
           vN = normalize(cross(dz, dx));
-          vFold = dx.x * dz.z - dx.z * dz.x;
+          // The great wave breaks along its crest.
+          vFold = dx.x * dz.z - dx.z * dz.x - 0.55 * smoothstep(5.2, 6.9, swell * lee);
           ${surfGLSL()}
           vSurf = surf;
           vRest = vec2(px, pz);
@@ -268,6 +270,8 @@ export class Ocean {
     this.u.uSunk.value = sunk ? 1 : 0;
     (this.u.uAmpW.value as Float32Array).set(sea.amp);
     (this.u.uPhase.value as Float32Array).set(sea.phase);
+    this.u.uSwellHigh.value = sea.crest.high;
+    (this.u.uSwell.value as THREE.Vector4).set(sea.crest.x, sea.crest.z, sea.crest.dx, sea.crest.dz);
     (this.u.uOrigin.value as THREE.Vector2).set(Math.round(camera.x / SNAP) * SNAP, Math.round(camera.z / SNAP) * SNAP);
     this.inverse.copy(ship).invert();
     // The same haze as on everything else, in the form this shader has it.
