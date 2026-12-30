@@ -597,7 +597,7 @@ for (const b of pause.querySelectorAll<HTMLElement>('[data-go]')) b.onclick = ()
 const flagMaker = new FlagMaker({ flying: () => net?.flag ?? '', commands: () => net?.captain ?? false, hoist: (text) => net?.hoist(text), closed: (flown) => { if (flown) hint.textContent = 'Your flag is going up'; if (flown && chooser.opened) chooser.show('ships'); } });
 $('make-flag').onclick = () => flagMaker.show();
 // It is one of the choices before a voyage too, and once it is made, the ships there are seen flying it.
-chooser.tabs.append(Object.assign(document.createElement('button'), { textContent: 'Flag', onclick: () => flagMaker.show() }));
+chooser.tabs.append(Object.assign(document.createElement('button'), { className: 'slab', textContent: 'Flag', onclick: () => flagMaker.show() }));
 
 /** Without a captured mouse you could not look around, so play starts once we have it. */
 async function grabMouse(say: HTMLElement): Promise<void> {
