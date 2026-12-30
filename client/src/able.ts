@@ -32,6 +32,9 @@ export class Abilities {
     for (const k in this.views) { this.views[k]!.make?.(env); const g = this.views[k]!.group; if (g) this.group.add(g); }
   }
 
+  /** Is anything of this hero's to be seen now? For the tests. */
+  drawn(hero: number): boolean { return this.views[hero]?.group?.children.some((o) => o.visible) ?? false; }
+
   /** The server's word on something, at the moment it is about. */
   told(type: string, m: any): void {
     const v = this.v;
