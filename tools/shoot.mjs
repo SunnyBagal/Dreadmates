@@ -93,7 +93,8 @@ const SHOTS = {
   scarsclose: { storm: 0, wait: 2000, test: { hull: 0.4 }, cam: ship([-5, 1.6, 0.5], [0, 1.1, -1.2]) },
   scarsbad: { storm: 0, sail: 1, wait: 4000, test: { hull: 0.08 }, cam: ship([13, 4, 9], [0, 4, 0]) },
   scarsbrig: { level: 2, storm: 0, sail: 1, wait: 4000, test: { hull: 0.2 }, cam: ship([-22, 5, 12], [0, 5, 0]) },
-  scarsfoe: { storm: 0, wait: 3500, foe: { far: 24, bearing: 1.5, heading: 0, flood: 0.7 }, test: { holdFire: true }, cam: ship([10, 3.5, 4], [24, 3, 1]) },
+  scarsfoe: { storm: 0, wait: 3500, foe: { far: 24, bearing: 1.5, heading: 0, flood: 0.7 }, test: { holdFire: true }, cam: ship([10, 3.5, 8], [24, 3, 0]) },
+  mended: { storm: 0, wait: 1500, test: { hull: 0.2 }, then: { hull: 0.75 }, cam: ship([-5, 1.6, 0.5], [0, 1.1, -1.2]) },
   // Going down with her, through your own eyes and from behind; swimming clear; and the next ship a long way off.
   ride1: { storm: 0, wait: 2600, test: { flood: 1.01 }, place: [0, 2.2, 1], yaw: 0, pitch: 0 },
   ride2: { storm: 0, wait: 2600, test: { flood: 1.3 }, place: [0, 2.2, 1], yaw: 0, pitch: 0.25 },
@@ -254,6 +255,7 @@ async function one(name) {
   if (s.third && s.yaw === undefined) await p.evaluate(() => { window.__dm.controls.yaw = 0.35; window.__dm.controls.pitch = -0.12; });
   else if (s.yaw !== undefined) await p.evaluate(([y, q]) => { window.__dm.controls.yaw = y; window.__dm.controls.pitch = q; }, [s.yaw, s.pitch]);
   if (s.foe || s.test) await p.evaluate((m) => window.__dm.net().room.send('test', m), { ...s.test, ...(s.foe ? { foe: s.foe } : {}) });
+  if (s.then) { await p.waitForTimeout(1500); await p.evaluate((m) => window.__dm.net().room.send('test', m), s.then); }
   if (s.hands) { await p.waitForTimeout(400); await p.evaluate(() => window.__dm.net().room.send('test', { hands: 1 })); }
   for (const f of s.afloat ?? []) await p.evaluate((f) => window.__dm.net().room.send('test', { afloat: f }), f);
   if (s.ashore) {
