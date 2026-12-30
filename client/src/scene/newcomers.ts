@@ -17,7 +17,7 @@ export const LOOKS: readonly Look[] = [
   { skin: 0xd8996c, coat: 0xc93f7c, trim: 0x5ec0a5, legs: 0x4a3b63, hair: 0x5a2c17, belly: 0.9 }, // Juno: two great buns, short waistcoat, a pack to steal into
 ];
 /** How wide and how tall each stands. */
-export const BUILDS: readonly (readonly [number, number])[] = [[0.98, 1.12], [0.93, 1.06], [1.16, 0.95], [0.9, 0.86]];
+export const BUILDS: readonly (readonly [number, number])[] = [[0.98, 1.12], [0.93, 1.06], [1.18, 0.95], [0.9, 0.82]];
 
 const GALE = 0, SILK = 1, SAFFRON = 2;
 const ring = (n: number, i: number, r: number): [number, number] => [Math.cos((i / n) * Math.PI * 2) * r, Math.sin((i / n) * Math.PI * 2) * r];
@@ -117,20 +117,22 @@ export function pack(b: Builder, n: number, L: Look): void {
     // Swallow tails that swing with the legs, a short cape off one shoulder, and a cane across the back.
     for (const s of [1, -1]) { b.currentBone = s > 0 ? B.legL : B.legR; b.color(L.coat, s > 0 ? 1 : 0.85); b.bar([s * 0.12, 0.76, -0.2], [s * 0.15, 0.12, -0.36], 0.12, 0.012, 5); }
     b.currentBone = B.torso;
-    cloth(b, round(5, 0.27, 0.23, 1.18, 0, 1.35, 2.1), round(5, 0.5, 0.45, 0.62, 0.03, 1.35, 2.1), 0x2b1f36, 0xb5304a);
+    cloth(b, round(5, 0.27, 0.23, 1.18, 0, 1.35, 2.1), round(5, 0.66, 0.46, 0.6, 0.04, 1.35, 2.1), 0x2b1f36, 0xb5304a);
     b.color(L.trim); for (const s of [1, -1]) b.ball([s * 0.3, 1.19, 0], 0.125, 0.04, 0.12, 8, 4);
-    b.color(0x1b1512); b.bar([0.38, 0.48, -0.32], [-0.4, 1.5, -0.32], 0.022, 0.026, 5); b.color(0xe8e2d2); b.ball([-0.43, 1.54, -0.32], 0.06, 0.06, 0.06, 7, 5);
+    b.color(0x1b1512); b.bar([0.44, 0.42, -0.32], [-0.5, 1.54, -0.32], 0.024, 0.028, 5); b.color(0xe8e2d2); b.ball([-0.53, 1.58, -0.32], 0.07, 0.07, 0.07, 7, 5);
   } else if (n === SAFFRON) {
     // The cauldron, mouth outward like a shell, her ladle over it, and a string of onions.
-    b.color(0x34343a); b.spin([0, 0.98, -0.2], [0, 0.08, -1], [[0, 0.2], [0.1, 0.36], [0.26, 0.42], [0.36, 0.36], [0.4, 0.4], [0.44, 0.4], [0.44, 0.34]], 14);
-    b.color(0x15151a); b.disc([0, 1.01, -0.6], [0, 0.08, -1], 0, 0.35, 14);
-    b.color(0x4b4b53); for (const s of [1, -1]) b.bar([s * 0.38, 1.0, -0.42], [s * 0.5, 1.0, -0.42], 0.04, 0.04, 6);
+    b.color(0x34343a); b.spin([0, 0.98, -0.2], [0, 0.08, -1], [[0, 0.24], [0.1, 0.42], [0.26, 0.5], [0.36, 0.43], [0.4, 0.48], [0.44, 0.48], [0.44, 0.41]], 14);
+    b.color(0x15151a); b.disc([0, 1.01, -0.6], [0, 0.08, -1], 0, 0.42, 14);
+    b.color(0x4b4b53); for (const s of [1, -1]) b.bar([s * 0.46, 1.0, -0.42], [s * 0.6, 1.0, -0.42], 0.045, 0.045, 6);
     b.color(0xc9ccd0); b.bar([0.36, 0.7, -0.68], [-0.32, 1.62, -0.5], 0.022, 0.026, 6); b.ball([-0.38, 1.71, -0.48], 0.12, 0.1, 0.12, 9, 6);
     b.color(0xc9ab72); b.bar([0.3, 0.8, 0.12], [0.36, 0.5, 0.16], 0.012, 0.012, 4); for (let i = 0; i < 3; i++) { b.color(i & 1 ? 0xc98aa8 : 0xe0b060); b.ball([0.34 + (i & 1) * 0.03, 0.72 - i * 0.1, 0.16], 0.055, 0.05, 0.055, 6, 4); }
   } else {
     // A pack nearly as big as she is, stuffed with other people's things, and a perch for Figs on the shoulder.
     b.color(0x8a6038); b.ball([0, 0.98, -0.34], 0.3, 0.31, 0.21, 10, 7); b.color(0x6d4727); b.boxAt(0.4, 0.09, 0.32, 0, 1.23, -0.34, 0, 0.03);
-    b.color(0xb8854c); b.bar([0, 1.32, -0.34], [0, 1.4, -0.34], 0.2, 0.2, 10); // A rolled blanket stood on end is not the shape; it is a drum she never paid for.
+    // Somebody's carpet, rolled up and carried crosswise: it is what you see of her from far off.
+    b.color(0xb5304a); b.bar([-0.66, 0.74, -0.42], [0.66, 0.74, -0.42], 0.135, 0.135, 10); b.color(0xf0c35a); for (const s of [1, -1]) { b.bar([s * 0.6, 0.74, -0.42], [s * 0.67, 0.74, -0.42], 0.14, 0.14, 10); b.bar([s * 0.24, 0.74, -0.42], [s * 0.29, 0.74, -0.42], 0.142, 0.142, 10, false); }
+    b.color(0xb8854c); b.bar([0, 1.32, -0.34], [0, 1.4, -0.34], 0.2, 0.2, 10);
     b.color(0xc9ccd0); b.bar([0.2, 1.2, -0.38], [0.36, 1.56, -0.42], 0.02, 0.028, 6); b.color(0xe8c24a); b.ball([-0.17, 1.33, -0.42], 0.08, 0.1, 0.08, 7, 5); b.color(0xb5304a); b.bar([-0.05, 1.3, -0.5], [-0.14, 1.52, -0.54], 0.05, 0.015, 5);
     b.color(0x4a2f1c); for (const s of [1, -1]) b.bar([s * 0.17, 1.2, 0.16], [s * 0.2, 0.84, 0.22], 0.03, 0.03, 4);
     b.color(0x8a5a34); b.ball([0.33, 1.21, 0], 0.13, 0.045, 0.13, 8, 4);
