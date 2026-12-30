@@ -4,10 +4,10 @@ import { C, S, Timeline } from './timeline.ts';
 
 type Crew = PlayerState & { slot: number };
 export interface Hole { x: number; y: number; z: number; open: boolean; mend: number }
-interface Voyage { t: number; storm: number; level: number; ship: ShipState; foe: number; enemy: ShipState; men: number; holes: ArrayLike<Hole>; hp: ArrayLike<number>; mate: number; bo: { x: number; y: number; z: number; yaw: number; station: number; ctl: number; ctl2: number }; bound: number; busy: ArrayLike<number>; loot: ArrayLike<Loot>; gold: number; food: number; voyage: number; site: number; lair: boolean; players: Map<string, Crew> }
+interface Voyage { t: number; storm: number; level: number; ship: ShipState; foe: number; enemy: ShipState; men: number; holes: ArrayLike<Hole>; hp: ArrayLike<number>; mate: number; bo: { x: number; y: number; z: number; yaw: number; station: number; ctl: number; ctl2: number }; bound: number; busy: ArrayLike<number>; loot: ArrayLike<Loot>; gold: number; food: number; voyage: number; site: number; lair: boolean; flag: string; captain: number; players: Map<string, Crew> }
 type Input = { data: PlayerInput; send(): number };
 
-export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number }
+export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number; /** Our own flag, for a ship that is only just setting out. */ flag?: string }
 
 /** The connection: sends inputs, predicts our own player, and feeds everyone else to the timeline. */
 export class Net {
@@ -57,7 +57,7 @@ export class Net {
   static async join(o: JoinOptions): Promise<Net> {
     const secure = location.protocol === 'https:';
     const client = new Client(`${secure ? 'https' : 'http'}://${location.hostname}:${o.port ?? PORT}`);
-    const options = { seed: o.seed, storm: o.storm, level: o.level, foe: o.foe, hour: o.hour };
+    const options = { seed: o.seed, storm: o.storm, level: o.level, foe: o.foe, hour: o.hour, flag: o.flag };
     const room = o.roomId ? await client.joinById(o.roomId, options) : await client.create(ROOM, options);
     await new Promise<void>((resolve) => {
       const ready = () => (room.state as Voyage)?.players?.get(room.sessionId);
@@ -122,6 +122,17 @@ export class Net {
   get voyage(): Voyage { return this.room.state as Voyage; }
   /** Someone's weapons, by crew slot: no smoothing needed. */
   armsOf(slot: number): Partial<Arms> | undefined { return this.bySlot[slot]; }
+  /** The flag this crew flies, as text for `readFlag`. */
+  get flag(): string { return this.voyage.flag ?? ''; }
+  /** Ask for another flag. Only the captain's word counts, and the server decides. */
+  hoist(flag: string): void { this.room.send('flag', flag); }
+  /** May we change the crew's flag? The captain may, or whoever has been aboard longest while there is none. */
+  get commands(): boolean {
+    const v = this.voyage;
+    if (v.captain) return v.captain === this.slot + 1;
+    for (const first of v.players.keys()) return first === this.room.sessionId;
+    return false;
+  }
   get crewSize(): number { return (this.room.state as Voyage).players.size; }
   /** Step off for good. Not the same as losing the connection. */
   async leave(): Promise<void> { this.onLost = () => {}; await this.room.leave(); }

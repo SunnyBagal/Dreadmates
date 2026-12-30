@@ -5,6 +5,7 @@ import {
   RAIDER, freshArms, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { Arsenal } from './arsenal.ts';
+import { Colours } from './colours.ts';
 import { Battle, FOE, freshShip, type Sim } from './battle.ts';
 import { Guards } from './guards.ts';
 import { Haul } from './haul.ts';
@@ -61,7 +62,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private v: Vec3 = { x: 0, y: 0, z: 0 };
   private w: Vec3 = { x: 0, y: 0, z: 0 };
 
-  onCreate(options: { t?: number; storm?: number; seed?: number; level?: number; foe?: number; hour?: number } = {}): void {
+  onCreate(options: { t?: number; storm?: number; seed?: number; level?: number; foe?: number; hour?: number; flag?: string } = {}): void {
     // Seed only shifts where in the wind and wave pattern a voyage starts.
     // Left to itself, every voyage sets out in the morning.
     this.state.t = finite(options.t, 0, 1e6, options.seed === undefined ? Math.floor(Math.random() * 5) * DAY + Math.random() * 40 : (finite(options.seed, 0, 1e6, 0) * 7.3) % 3600);
@@ -78,6 +79,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.bo = new MateSchema();
     for (let i = 0; i < MAX_CREW; i++) this.state.hp.push(HP.full);
     this.state.hull = 1;
+    const colours = new Colours(this.state, options.flag);
+    this.onMessage('flag', (c, v: unknown) => colours.hoist(c.sessionId, v));
     this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at));
     this.haul = new Haul(this.state, this.ship, (type, m) => this.tell(type, m));
     this.powder = new Powder({
