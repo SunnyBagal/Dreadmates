@@ -23,7 +23,7 @@ export const onDeck = (frame: number): boolean => frame === FRAME.SHIP || frame 
 export const BTN = { JUMP: 1, USE: 2, FIRE: 4, MEND: 8, EAT: 16, /** Reload the gun in hand. */ LOAD: 32, /** The hero's own ability. */ ABILITY: 64, /** Go under while swimming. */ DIVE: 128 } as const;
 
 /** More buttons, sent as `hands`: `buttons` is full. */
-export const HANDS = { /** The blade is up to turn a blow. */ GUARD: 1, /** Every bit in use. The server ignores the rest. */ all: 1 } as const;
+export const HANDS = { /** The blade is up to turn a blow. */ GUARD: 1, /** The hero's ultimate, on X. */ ULT: 2, /** Every bit in use. The server ignores the rest. */ all: 3 } as const;
 
 /** What a player has out. Number keys choose it, starting from 1 for empty hands. */
 export const ITEM = { HANDS: 0, SWORD: 1, PISTOL: 2, RIFLE: 3, /** The spyglass. */ GLASS: 4 } as const;
