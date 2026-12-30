@@ -2,7 +2,7 @@ import { Room, type Client } from '@colyseus/core';
 import {
   hopAshore, rng,  AWAY, ORDER, BAIL, BO, BODIES, BTN, HULL, canPlank, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LOAD, LOOT, MEN, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, FOR_SALE, maySail, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
-  CHARGE, FOE_MEN, HANDS, PISTOL, RIFLE, RAIDER, foeFrame, foeOf, bursting, freshAble, freshArms, hears, leftBehind, mayAble, onDeck, onFoe, onShip, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
+  CHARGE, FOE_MEN, HANDS, PISTOL, RIFLE, RAIDER, foeFrame, foeOf, SPY, bursting, freshAble, freshArms, hears, leftBehind, mayAble, onDeck, onFoe, onShip, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { Ables } from './ables.ts';
 import { Arsenal } from './arsenal.ts';
@@ -111,6 +111,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.ship = new ShipSchema();
     this.stormTarget = finite(options.storm, 0, 1, 0);
     this.state.storm = this.stormTarget;
+    this.state.mark = 0;
     this.state.swell = this.sea.swell = Object.assign(new SwellSchema(), { from: 0, x: 0, z: 0, dir: 0 });
     this.state.mate = MATE.WAITING;
     for (let i = 0; i < BODIES; i++) this.state.hp.push(HP.full);
@@ -163,6 +164,10 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.onMessage('crew', (c, m: unknown) => {
       const p = this.state.players.get(c.sessionId), o = (m ?? {}) as Record<string, unknown>;
       if (p) this.brains.order(p, Math.floor(finite(o.order, 0, ORDER.FREE, 0)), Math.floor(finite(o.who, -1, BO, -1)));
+    });
+    this.onMessage('mark', (c, id: unknown) => {
+      const p = this.state.players.get(c.sessionId);
+      if (p && this.state.hp[p.slot] > 0 && typeof id === 'number' && this.veil.knows(c, { what: SPY.RAIDER, id })) this.brains.mark(id);
     });
     this.onMessage('order', (c, v: unknown) => {
       const p = this.state.players.get(c.sessionId);
@@ -537,6 +542,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       // A mate makes room for a person.
       if (!o.bot || p.bot) return;
       o.station = STATION.NONE;
+      this.brains.bumped(o, p);
     }
     if (isBucket(p.load)) p.load = LOAD.NONE;
     p.station = s.id;

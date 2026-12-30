@@ -145,7 +145,7 @@ export class Haul {
     return true;
   }
   /** A clear patch of the main deck or of the hold: level, nothing standing on it, and no work done beside it. */
-  private clearing(y: number): Vec3 | undefined {
+  clearing(y: number): Vec3 | undefined {
     const d = this.def, R = 0.4, open = y === d.deck, near = (a: { y: number }): boolean => Math.abs(a.y - y) < 0.8;
     for (let z = d.stern + 1.5; z < d.bow - 1.5; z += 0.4) for (const x of [-0.8, 0.8, 0, -1.6, 1.6]) {
       if (open ? Math.abs(deckHeight(d, z) - y) > 0.02 || Math.abs(x) > hullHalfWidth(d, z) - 0.8 : z < d.hold.z0 + 0.8 || z > d.hold.z1 - 0.8 || Math.abs(x) > holdHalfWidth(d, z, y + 0.1) - 0.5) continue;

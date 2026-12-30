@@ -9,6 +9,8 @@ export interface Hole { x: number; y: number; z: number; open: boolean; mend: nu
 /** `ship` and `fencers` are missing while she is too far off, or too well hidden by the dark, for us to be told of her. */
 interface Raider { is: number; ship?: ShipState; men: number; fencers?: ArrayLike<Fencer> }
 interface Voyage { t: number; storm: number; swell?: Swell; level: number; captain: number; ship: ShipState; foes: ArrayLike<Raider>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; fleet: number; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
+/** The enemy marked for the guns, plus one. */
+interface Voyage { mark?: number }
 /** What the band plays. See `server/src/conductor.ts`. */
 interface Voyage { tune: number; tuneAt: number; take: number; danger: number }
 /** What the abilities have set up in the world and laid on the crew, and the ultimates. See `moves.ts` in the shared rules. */
@@ -183,6 +185,8 @@ export class Net {
   get ping(): number { return this.room.clock.smoothedRtt(); }
   /** Tell the helmsman where to go, or to stop. */
   order(o: number | 'stop'): void { this.room.send('order', o); }
+  /** Mark an enemy for every gun the mates have. */
+  markFoe(id: number): void { this.room.send('mark', id); }
   /** Ask the trader for one of WARES. He answers with 'bought' or 'refused'. */
   buy(ware: number): void { this.room.send('buy', ware); }
   get mate(): number { return (this.room.state as Voyage).mate ?? 0; }

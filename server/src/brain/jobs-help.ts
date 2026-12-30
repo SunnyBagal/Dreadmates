@@ -3,6 +3,7 @@ import type { PlayerSchema } from '../schema.ts';
 import type { Brains } from './brains.ts';
 import { JOB } from './kinds.ts';
 import { DONE, FAIL, GOING, flat, vec, type Job, type Mind } from './mind.ts';
+import { dash, haulIn, throws } from './quick.ts';
 import { go, railBy } from './travel.ts';
 
 /** How far a thrown line reaches from the rail, how far off the ship a mate will jump in after somebody, and seconds of kneeling to get someone up. */
@@ -21,7 +22,7 @@ const RESCUE: Job = {
     if (b.world.sim.flood >= 1) return;
     for (const p of b.folk) {
       if (!wants(b, m, p)) continue;
-      const far = flat(b.at(m.p, l), p), beside = onShip(m.p.frame) && flat(p, b.world.sim) < LINE + 6;
+      const far = flat(b.at(m.p, l), p), beside = onShip(m.p.frame) && (flat(p, b.world.sim) < LINE + 6 || throws(b, m, p));
       if (beside) offer(p.slot, 78 - far * 0.1);
       // Someone who cannot help themselves, near by, and somebody left aboard to mind her.
       else if (b.limp(p) && far < SWIM && b.world.sim.speed < 5 && (m.p.frame === FRAME.WATER || b.minds.some((o) => o !== m && onShip(o.p.frame) && !o.down))) offer(p.slot, 71 - far * 0.1);
@@ -31,7 +32,8 @@ const RESCUE: Job = {
     const p = b.person(m.at), { body } = m, { def, sim } = b.world;
     if (!p || p.frame !== FRAME.WATER) return DONE;
     if (!m.step) { m.step = 1; b.say(m, 'man', 12); }
-    if (onShip(m.p.frame) && flat(p, sim) < LINE + 6) {
+    if (haulIn(b, m, p, -1, p.slot)) return GOING;
+    if (onShip(m.p.frame) && (throws(b, m, p) || flat(p, sim) < LINE + 6)) {
       b.toShip(p.x, 0, p.z, l);
       const r = railBy(def, l.x, l.z);
       if (!go(b, m, FRAME.SHIP, r.x, r.y, r.z, 0.6, dt)) return GOING;
@@ -42,7 +44,7 @@ const RESCUE: Job = {
       return GOING;
     }
     if (m.p.frame === FRAME.WATER) {
-      if (flat(m.p, p) > 1.4) { body.drift(p.x - m.p.x, p.z - m.p.z); return GOING; }
+      if (flat(m.p, p) > 1.4) { body.drift(p.x - m.p.x, p.z - m.p.z); dash(m, p.x, p.z); return GOING; }
       // An arm round them, and back toward her.
       body.drift(sim.x - m.p.x, sim.z - m.p.z, 0.7);
       b.world.line(p);
