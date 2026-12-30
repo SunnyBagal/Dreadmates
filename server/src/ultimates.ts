@@ -22,10 +22,10 @@ export class Ultimates {
     c.hero = c.slot = c.at = c.until = 0;
     for (let i = 0; i < BODIES; i++) o.st.ults.push(0);
   }
-  /** So much nearer to it. Mates have none, and nobody fills while their own is being used or for a while after. */
+  /** So much nearer to it. Mates fill theirs too, and call it when they are told to. Nobody fills while their own is being used or for a while after. */
   charge(slot: number, points: number): void {
     const p = this.o.who(slot);
-    if (!p || p.bot || !MOVES[p.hero] || this.rest[slot] > 0 || (this.o.st.calling.hero && this.o.st.calling.slot === slot)) return;
+    if (!p || !MOVES[p.hero] || this.rest[slot] > 0 || (this.o.st.calling.hero && this.o.st.calling.slot === slot)) return;
     this.set(slot, this.full[slot] + points);
   }
   /** Somebody new, or another hero. */
@@ -36,10 +36,12 @@ export class Ultimates {
     if (this.o.st.ults[slot] !== shown) this.o.st.ults[slot] = shown;
   }
 
+  /** Why it cannot be called here and now, if it cannot. */
+  why(p: PlayerSchema, i: PlayerInput): string | undefined { return this.o.st.calling.hero ? 'One at a time' : this.o.part(p.hero)?.may?.(p, i); }
   press(p: PlayerSchema, i: PlayerInput): void {
     const { st } = this.o, part = this.o.part(p.hero), u = MOVES[p.hero]?.ult, c = st.calling;
-    if (!u || !part || p.bot || this.full[p.slot] < CHARGE.full || st.hp[p.slot] <= 0 || p.station === STATION.DOWN) return;
-    const no = c.hero ? 'One at a time' : part.may?.(p, i);
+    if (!u || !part || this.full[p.slot] < CHARGE.full || st.hp[p.slot] <= 0 || p.station === STATION.DOWN) return;
+    const no = this.why(p, i);
     if (no) return this.o.refuse(p, no);
     c.hero = p.hero; c.slot = p.slot; c.at = st.t + u.warn; c.until = c.at + u.lasts;
     this.on = false;

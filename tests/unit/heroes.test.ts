@@ -104,13 +104,13 @@ describe('an ultimate', () => {
     r.room.crew.pick('a', HERO.TULLY);
     expect(st.ults[p.slot]).toBe(0);
   });
-  test('fills from a ball that goes home and a hole that is patched, but not for a mate', () => {
+  test('fills from a ball that goes home and a hole that is patched, and for a mate as for anybody', () => {
     const { r, p, st } = sea(HERO.ROOK, 30);
     r.room.battle.home(p.slot); expect(st.ults[p.slot]).toBe(CHARGE.ball);
     const m = new TestRoom(), q = m.join('a', { hero: HERO.ROOK, team: [HERO.NIX] }), mate = [...m.room.state.players.values()].find((o: any) => o.bot && o.hero === HERO.NIX) as any;
     expect(mate).toBeDefined();
     m.room.battle.home(mate.slot); m.run(30);
-    expect([m.room.state.ults[mate.slot], m.room.state.ults[q.slot] > 0]).toEqual([0, true]);
+    expect([m.room.state.ults[mate.slot], m.room.state.ults[q.slot] > 0]).toEqual([CHARGE.ball + 4, true]);
   });
 });
 

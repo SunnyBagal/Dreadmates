@@ -1,5 +1,5 @@
 /** What a mate can be told to do, in the order they stand round the wheel under G. */
-export const ORDER = { NONE: 0, BAIL: 1, MEND: 2, GUNS: 3, LOOT: 4, FOLLOW: 5, FIGHT: 6, FETCH: 7, HOLD: 8, FREE: 9 } as const;
+export const ORDER = { NONE: 0, BAIL: 1, MEND: 2, GUNS: 3, LOOT: 4, FOLLOW: 5, FIGHT: 6, FETCH: 7, HOLD: 8, FREE: 9, /** Not a job but a thing to do now: their own Q, or their ultimate. */ ABILITY: 10, ULTIMATE: 11 } as const;
 export const ORDERS: readonly { id: number; name: string; hint: string }[] = [
   { id: ORDER.BAIL, name: 'Bail', hint: 'empty the hold' },
   { id: ORDER.MEND, name: 'Mend', hint: 'patch every hole' },
@@ -10,6 +10,8 @@ export const ORDERS: readonly { id: number; name: string; hint: string }[] = [
   { id: ORDER.FETCH, name: 'Fetch me', hint: 'bring the ship to me' },
   { id: ORDER.HOLD, name: 'Hold here', hint: 'stay where you are' },
   { id: ORDER.FREE, name: 'As you see fit', hint: 'use your own heads' },
+  { id: ORDER.ABILITY, name: 'Ability', hint: 'use yours where I look' },
+  { id: ORDER.ULTIMATE, name: 'Ultimate', hint: 'call yours now' },
 ];
 /** What the helm is about. The first six are older than the rest and keep their numbers. */
 export const HELM = {

@@ -59,6 +59,12 @@ export class Body {
   /** Move this way at up to `pace`, 1 being a run. No thought about what is in the way. */
   drift(dx: number, dz: number, pace = 1): void { const n = Math.hypot(dx, dz); if (n > 1e-4) { this.wx += dx / n * pace; this.wz += dz / n * pace; } }
 
+  /** Which way he means to go this step. */
+  get wishX(): number { return this.wx; }
+  get wishZ(): number { return this.wz; }
+  /** Others are in the way: slower, and a little to the side. */
+  crowd(slow: number, x: number, z: number): void { this.wx = this.wx * slow + x; this.wz = this.wz * slow + z; }
+
   /** Walk to a spot, round whatever is in the way. True once he is within `near` of it. */
   walk(d: ShipDef, ways: Ways, x: number, y: number, z: number, near: number, pace = 1, dt = 1 / 60): boolean {
     const p = this.p, far = Math.hypot(x - p.x, z - p.z);

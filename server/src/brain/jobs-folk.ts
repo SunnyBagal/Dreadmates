@@ -2,6 +2,7 @@ import { FRAME, ISLANDS, ORDER, deckHeight, onShip, wrapAngle } from '@dreadmate
 import type { PlayerSchema } from '../schema.ts';
 import type { Brains } from './brains.ts';
 import { combat } from './combat.ts';
+import { place, within } from './company.ts';
 import { JOB } from './kinds.ts';
 import { DONE, GOING, flat, vec, type Job, type Mind } from './mind.ts';
 import { go } from './travel.ts';
@@ -21,14 +22,15 @@ const FOLLOW: Job = {
   id: JOB.FOLLOW, name: 'go along', shared: true, laden: true,
   seek(b, m, offer) {
     const p = leader(b, m);
-    if (!p) return;
-    if (m.order === ORDER.FOLLOW) return offer(p.slot, 30);
+    if (!p || m === b.keeper || (b.spent(m) && !onShip(p.frame)) || (onShip(m.p.frame) && !within(b, p))) return;
+    // On our own deck nobody stands behind you while she is shot at or holed: there is work, and you are never far.
+    if (m.order === ORDER.FOLLOW) return offer(p.slot, onShip(p.frame) && onShip(m.p.frame) && (b.foe || b.holes) ? -16 : 30);
     // At anchor there is nothing to mind her for, and nobody goes ashore alone.
     if (b.world.sim.anchor > 0.6 && !b.world.helm.bent) offer(p.slot, 33);
   },
   act(b, m, dt) {
-    const p = leader(b, m), { body } = m;
-    if (!p || p.slot !== m.at) return DONE;
+    const p = leader(b, m);
+    if (!p || p.slot !== m.at || (onShip(m.p.frame) && !within(b, p))) return DONE;
     if (m.p.frame !== p.frame) {
       if (!m.step) { m.step = 1; if (p.frame === FRAME.LAND) b.say(m, 'ashore', 40); }
       if (p.frame === FRAME.WATER && m.p.frame === FRAME.SHIP && m.order !== ORDER.FOLLOW) return GOING;
@@ -36,13 +38,10 @@ const FOLLOW: Job = {
       if (onShip(p.frame)) go(b, m, FRAME.SHIP, p.x, p.y, p.z, 2, dt); else go(b, m, p.frame, w.x, p.y, w.z, 2.4, dt);
       return GOING;
     }
-    // A pace or two behind, each on his own side. He starts late and stops early, as people do.
-    const far = flat(p, m.p), side = m.p.slot % 2 ? 1 : -1, x = p.x - Math.sin(p.yaw) * 1.7 + Math.cos(p.yaw) * side * 1.3, z = p.z - Math.cos(p.yaw) * 1.7 - Math.sin(p.yaw) * side * 1.3;
-    if (m.timer > 0 ? far > 2.6 : far > 4.6) {
-      m.timer = 1;
-      go(b, m, p.frame, far > 7 ? p.x : x, p.y, far > 7 ? p.z : z, 0.7, dt, far > 6 ? 1 : 0.75);
-    } else { m.timer = 0; glance(b, m, dt); }
-    void body;
+    // Each has a place of his own behind them. He starts late and stops early, as people do.
+    const s = place(b, m, p), off = flat(s, m.p), far = flat(p, m.p);
+    if (m.timer > 0 ? off > 0.8 : off > 2.2 || far > 5.5) { m.timer = 1; go(b, m, p.frame, s.x, p.y, s.z, 0.6, dt, off > 3.5 ? 1 : 0.75); }
+    else { m.timer = 0; glance(b, m, dt); }
     return GOING;
   },
 };
@@ -59,7 +58,7 @@ const HOME: Job = {
 };
 const HOLD: Job = {
   id: JOB.HOLD, name: 'hold', shared: true, laden: true,
-  seek(_b, m, offer) { if (m.order === ORDER.HOLD) offer(0, 45); },
+  seek(b, m, offer) { if (m.order === ORDER.HOLD && m !== b.keeper) offer(0, 45); },
   act(b, m, dt) {
     const s = m.post;
     if (m.p.frame !== s.frame && !(m.p.frame === FRAME.WATER && s.frame === FRAME.SHIP)) Object.assign(s, { frame: m.p.frame, x: m.p.x, y: m.p.y, z: m.p.z });

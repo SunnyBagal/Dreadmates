@@ -1,4 +1,4 @@
-import { FRAME, ORDER, STATION, type Handy, type Pose, type Sea, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import { FRAME, ORDER, STATION, type Handy, type PlayerInput, type Pose, type Sea, type ShipDef, type Vec3 } from '@dreadmates/shared';
 import type { Battle, Sim } from '../battle.ts';
 import type { Haul } from '../haul.ts';
 import type { Helmsman } from '../pilot.ts';
@@ -15,6 +15,8 @@ export interface World {
   tell(type: string, m: unknown): void;
   /** Hold a line to a swimmer this step: they are drawn to the ship, and up her side. */
   line(p: PlayerSchema): void;
+  /** Why this one's ultimate cannot be called now, if it cannot. */
+  why(p: PlayerSchema, i: PlayerInput): string | undefined;
   /** Get somebody who was knocked down on their feet where they lie. */
   raise(p: PlayerSchema): void;
 }
@@ -50,10 +52,12 @@ export class Mind {
   age = 0; step = 0; timer = 0;
   /** What he told us he was doing last, so he does not say it twice. */
   said = 0;
-  order: number = ORDER.NONE; by = -1; told = 0; /** Where he was told to stay. */ readonly post = { frame: 0, x: 0, y: 0, z: 0 };
+  order: number = ORDER.NONE; by = -1; told = 0; /** He was told by name, and not as one of all. */ named = false; /** Where he was told to stay. */ readonly post = { frame: 0, x: 0, y: 0, z: 0 };
   think = 0;
   /** Seconds since something hit him. */
   hurt = 9; hp = 100;
+  /** When he last lay knocked down. */
+  fell = -99;
   /** Rests between shots, and his unsteady hand. */
   wait = 0; shakeX = 0; shakeY = 0;
   /** What he is looking at while he has nothing to do. */
@@ -78,6 +82,8 @@ export class Mind {
   lobbing = -9;
   /** The shark he has his eye on, and whether he saw this rush coming. */
   shark = -1; brave = 0;
+  /** A power somebody has called for: which, where they were looking, who, and until when he will try. */
+  readonly call = { what: 0, x: 0, y: 0, z: 0, by: -1, until: 0 };
   private sulks = new Map<number, number>();
   private h: Handy | undefined;
   stale = true;

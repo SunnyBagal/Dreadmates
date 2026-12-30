@@ -42,7 +42,7 @@ const STEER: Job = {
     if (helm.frozen) return;
     const down = sim.anchor > 0.6, at = m.p.station === STATION.HELM;
     // The wheel is Bo's, unless he is busy.
-    if (m.p.slot !== BO && b.minds.some((o) => o.p.slot === BO && !o.down && onShip(o.p.frame) && o.job?.id !== JOB.GUN && o.job?.id !== JOB.MEND && o.job?.id !== JOB.BAIL)) return;
+    if (m.p.slot !== BO && m !== b.keeper && b.minds.some((o) => o.p.slot === BO && !o.down && onShip(o.p.frame) && o.job?.id !== JOB.GUN && o.job?.id !== JOB.MEND && o.job?.id !== JOB.BAIL)) return;
     if (!onShip(m.p.frame)) { if (!down) offer(0, 30); return; }
     // Rocks do not wait.
     if (!down && sim.speed > 2 && !b.clearAhead(at ? 9 : 7)) return offer(0, 97);
@@ -52,7 +52,8 @@ const STEER: Job = {
     if (b.foe && b.manned && b.holes && !boarding(b) && m.order === ORDER.NONE && b.count(JOB.MEND, m) === 0 && b.clearAhead(9)) return offer(0, 38);
     // Told to board her, he keeps the wheel for anything less than a ship going down.
     if (helm.fights(sim, b.prey)) return offer(0, boarding(b) ? 84 : 58);
-    if (helm.bent) return offer(0, down ? 34 : 56);
+    // Asked for with T, it comes before the work others can do.
+    if (helm.bent) return offer(0, down ? 34 : b.asked ? 78 : 56);
     if (down) return offer(0, b.free ? 4.5 : 10);
     offer(0, b.world.battle.any ? 44 : sim.speed > 1 || helm.told === 'stop' ? 38 : 12);
   },
@@ -87,8 +88,8 @@ const WEIGH: Job = {
     if (!helm.bent && !helm.errand && !helm.fights(sim, b.foe)) return;
     if (helm.arriving(b.world.def, sim)) return;
     // Nobody is left behind: she waits for any mate still on his way back.
-    if (helm.told === 'go' && b.minds.some((o) => o !== m && !onShip(o.p.frame) && flat(o.p, sim) < 90)) return;
-    offer(0, helm.errand?.doing === HELM.FETCHING ? 76 : 62);
+    if (helm.told === 'go' && b.minds.some((o) => o !== m && !onShip(o.p.frame) && flat(o.p, sim) < 90 && !b.staying(o))) return;
+    offer(0, helm.errand?.doing === HELM.FETCHING ? 76 : b.asked ? 78 : 62);
   },
   act(b, m, dt) {
     if (b.world.sim.anchor < 0.02) return DONE;
@@ -159,11 +160,15 @@ const CANNON: Job = {
   },
 };
 
+/** Seconds from sinking, and water in the hold, at which a second pair of hands is spared in a fight. */
+const DIRE = 30, DEEP = 0.45;
 const MEND: Job = {
   id: JOB.MEND, name: 'patch', laden: true,
   seek(b, m, offer) {
     const { st, sim } = b.world;
     if (!b.holes || sim.flood >= 1 || !onShip(m.p.frame)) return;
+    // Two at it are enough, and one in a fight, unless she is about to go down.
+    if (m.order !== ORDER.MEND && b.working(JOB.MEND, ORDER.MEND, m) >= (b.foe && b.doom > DIRE ? 1 : 2)) return;
     const worst = (b.foe ? 53 : 61) + clamp((150 - b.doom) / 120, 0, 1) * 38 + (m.p.hero === HERO.TULLY ? 5 : 0);
     for (let i = 0; i < st.holes.length; i++) {
       const h = st.holes[i];
@@ -218,6 +223,7 @@ const BAILER: Job = {
     // The pumps see to a little water in a tight ship, but not while she leaks.
     const floor = mine ? 0.06 : told ? 0.02 : b.holes ? 0.2 : BAIL.tide;
     if (sim.flood < floor) return;
+    if (!mine && !told && b.foe && sim.flood < DEEP && b.working(JOB.BAIL, ORDER.BAIL, m) > 0) return;
     // There are two buckets, so two may be at it.
     const score = 44 + sim.flood * 46 + (mine ? 4 : 0) + (m.p.hero === HERO.NIX ? 2 : 0);
     offer(0, score); offer(1, score - 1);

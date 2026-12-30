@@ -54,8 +54,9 @@ export class Controls {
       if (e.key === 'Meta') { this.release(); this.onCommand(); return; }
       if (e.metaKey) return;
       this.onKey(e.code);
-      if (!this.active || this.pick?.(e.code)) return;
+      if (!this.active) return;
       if (['Space', 'Tab', 'F3'].includes(e.code) || e.code.startsWith('Arrow')) e.preventDefault();
+      if (this.pick?.(e.code)) return;
       this.down.add(e.code); this.fresh.add(e.code);
       if (e.code === 'Space') this.taps |= BTN.JUMP;
       if (e.code === 'KeyF') this.taps |= BTN.USE;
