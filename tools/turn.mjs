@@ -1,0 +1,65 @@
+// One queue for everything heavy on this Mac, over every worktree. First come, first served, by weight.
+//   node tools/turn.mjs share|unit|alone <command>     node tools/turn.mjs status
+import { spawn } from 'node:child_process';
+import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+const DIR = process.env.DM_QUEUE ?? '/tmp/dreadmates-queue', LOCK = `${DIR}/lock`;
+/** What fits at once: two browsers, or a browser and two unit runs, or three unit runs. `alone` takes the whole Mac. */
+const ROOM = 10, WEIGHT = { share: 4, unit: 3, alone: ROOM };
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+
+/** One at a time looks at the queue and changes it. A holder that died is swept away after five seconds. */
+async function locked(work) {
+  mkdirSync(DIR, { recursive: true });
+  for (;;) {
+    try { mkdirSync(LOCK); break; } catch { try { if (Date.now() - statSync(LOCK).mtimeMs > 5000) rmSync(LOCK, { recursive: true, force: true }); } catch { /* Just gone. */ } await nap(15); }
+  }
+  try { return work(); } finally { rmSync(LOCK, { recursive: true, force: true }); }
+}
+const write = (t) => { writeFileSync(`${DIR}/.${t.id}`, JSON.stringify(t)); renameSync(`${DIR}/.${t.id}`, `${DIR}/${t.id}.json`); };
+const read = () => readdirSync(DIR).filter((f) => f.endsWith('.json')).sort().flatMap((f) => {
+  try { const t = JSON.parse(readFileSync(`${DIR}/${f}`, 'utf8')); if (alive(t.pid)) return [t]; } catch { /* Half gone. */ }
+  rmSync(`${DIR}/${f}`, { force: true }); return [];
+});
+/** Who may start: in order, and nobody passes the first that does not fit, so a long wait for the whole Mac does end. */
+export function next(list) {
+  let left = ROOM - list.reduce((n, t) => n + (t.running ? WEIGHT[t.how] : 0), 0);
+  const go = [];
+  for (const t of list) { if (t.running) continue; if (WEIGHT[t.how] > left) break; left -= WEIGHT[t.how]; go.push(t.id); }
+  return go;
+}
+/** Waits for a place. `slot` keeps the ports of two browser runs apart. `free` gives the place back; so does dying. */
+export async function take(how, what = '') {
+  const id = `${Date.now()}-${String(process.pid).padStart(6, '0')}`, t = { id, how, pid: process.pid, what: what.slice(0, 120), at: process.cwd(), since: Date.now(), running: false, slot: 0 };
+  await locked(() => write(t));
+  for (let told = 0; ; ) {
+    const ok = await locked(() => {
+      const list = read();
+      if (!next(list).includes(id)) return false;
+      const used = new Set(list.filter((o) => o.running && o.how === 'share').map((o) => o.slot));
+      while (how === 'share' && used.has(t.slot)) t.slot++;
+      t.running = true; t.since = Date.now(); write(t); return true;
+    });
+    if (ok) return { slot: t.slot, free: () => rmSync(`${DIR}/${id}.json`, { force: true }) };
+    if (Date.now() - told > 60_000) { told = Date.now(); console.error(`Waiting for a turn (${how}).`); }
+    await nap(400);
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const [how, ...command] = process.argv.slice(2);
+  if (how === 'status') {
+    mkdirSync(DIR, { recursive: true });
+    for (const t of await locked(read)) console.log(`${t.running ? 'runs ' : 'waits'} ${t.how.padEnd(5)} ${String(Math.round((Date.now() - t.since) / 1000)).padStart(5)} s  ${t.at.split('/').pop()}  ${t.what}`);
+  } else if (!WEIGHT[how] || !command.length) { console.error('Say share, unit or alone, and a command: tools/turn.sh share <command>'); process.exit(2); }
+  else {
+    const place = await take(how, command.join(' '));
+    // Inside a turn, `vitest` must not queue again behind its own parent.
+    const run = spawn(command[0], command.slice(1), { stdio: 'inherit', env: { ...process.env, DM_SLOT: String(place.slot), DM_TURN: how } });
+    for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => run.kill(s));
+    run.on('error', (e) => { console.error(e.message); place.free(); process.exit(127); });
+    run.on('exit', (code, signal) => { place.free(); process.exit(code ?? (signal ? 1 : 0)); });
+  }
+}
