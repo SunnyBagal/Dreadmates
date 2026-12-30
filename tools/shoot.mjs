@@ -139,7 +139,7 @@ const SHOTS = {
   hudstorm: { storm: 1, wait: 2500, yaw: 0.6, pitch: 0.05, place: [0, 2.2, 1], hud: [2, 2, 2, 0] },
   menusmall: { at: 'home', storm: 0, wait: 1500, menu: true, size: [1280, 720] },
   menubig: { at: 'home', storm: 0, wait: 1500, menu: true, size: [2560, 1440] },
-  pauseads: { storm: 0, wait: 1500, pause: true, query: '&ads=1' }, pauselaptop: { storm: 0, wait: 1500, pause: true, query: '&ads=1', size: [1440, 700] }, pauseheroes: { storm: 0, wait: 1500, pause: true, page: 'controls', to: '#hero-keys', size: [1280, 1000] }, pausekeys: { storm: 0, wait: 1500, pause: true, page: 'controls', query: '&ads=1', size: [1280, 680] },
+  pauseads: { storm: 0, wait: 1500, pause: true, query: '&ads=1' }, pauselaptop: { storm: 0, wait: 1500, pause: true, query: '&ads=1', size: [1440, 700] }, pauseheroes: { storm: 0, wait: 1500, pause: true, page: 'controls', to: '#hero-keys', size: [1280, 1000] }, pausepairs: { storm: 0, wait: 1500, pause: true, page: 'controls', to: '#pair-keys', size: [1280, 1000] }, pausekeys: { storm: 0, wait: 1500, pause: true, page: 'controls', query: '&ads=1', size: [1280, 680] },
   pausesmall: { storm: 0, wait: 1500, pause: true, size: [960, 540] },
   brigside: { level: 2, storm: 0, sail: 1, wait: 5000, cam: ship([-24, 5, 14], [0, 5, 0]) },
   brigstern: { level: 2, storm: 0, sail: 1, wait: 5000, cam: ship([13, 7, -30], [0, 5, 4]) },
