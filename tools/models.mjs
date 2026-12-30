@@ -3,7 +3,7 @@ import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 const OUT = new URL('../.shots/', import.meta.url).pathname, base = process.env.URL ?? 'http://localhost:5173';
 mkdirSync(OUT, { recursive: true });
-const want = process.argv.slice(2), names = want.length ? want : ['cutlass', 'pistol', 'rifle', 'forearm', 'barrel', 'powderKeg', 'bucket', 'helmCompass'];
+const want = process.argv.slice(2), names = want.length ? want : ['cutlass', 'pistol', 'rifle', 'hand', 'barrel', 'powderKeg', 'bucket', 'helmCompass'];
 const VIEWS = { helmCompass: [[Math.PI, 0.25], [2.5, 0.35], [0.7, 0.2]], bucket: [[0.5, 0.2], [0.8, 0.8], [0, 0.05]] };
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 620, height: 560 } });
