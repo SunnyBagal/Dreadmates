@@ -110,7 +110,7 @@ export class Hud {
     let text = '', left = 0;
     if (open && wet < 1) {
       left = Math.ceil((1 - wet) / (leak * LEAK.rate) / 5) * 5;
-      text = `${open} ${open === 1 ? 'hole' : 'holes'} below. Patch ${open === 1 ? 'it' : 'them'} or she sinks in ${left >= 60 ? `${Math.floor(left / 60)} min ${left % 60 ? `${left % 60} s` : ''}`.trim() : `${left} s`}.`;
+      text = `${open} ${open === 1 ? 'hole' : 'holes'} below. Patch ${open === 1 ? 'it' : 'them'} or she sinks in ${left >= 60 ? `${Math.floor(left / 60)}\u00a0min${left % 60 ? `\u00a0${left % 60}\u00a0s` : ''}` : `${left}\u00a0s`}.`;
     }
     if (!open && wet >= BAIL.tide && wet < 1) text = `Too much water for the pumps, and she is slow. ${this.bailing ? 'Fill the bucket below, throw it over the side.' : 'The buckets hang on the mast.'} ${throws(wet)} would empty her.`;
     if (text === this.alarm) return;

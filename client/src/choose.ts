@@ -59,8 +59,8 @@ export class Chooser {
     const heroes = (this.pages.heroes = el('div', 'cards'));
     for (const h of HEROES) {
       const box = el('article', 'card board'), take = el('button', 'take'), who = el('p', 'who'), mate = el('label', 'along'), along = el('input', 'switch'), crown = el('button', 'crown slab', 'Make captain');
-      along.type = 'checkbox';
-      mate.append(el('span', '', `${h.name} comes along`), along);
+      along.type = 'checkbox'; along.setAttribute('aria-label', `${h.name} comes along`);
+      mate.append(el('span', '', 'Comes along'), along);
       const key = el('kbd', '', 'Q'), able = el('b', '', h.ability), line = el('p', 'line');
       line.append(key, able, ` ${h.line}`);
       take.append(el('h3', '', h.name), el('span', 'trade', h.trade));
