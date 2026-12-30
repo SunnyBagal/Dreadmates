@@ -1,0 +1,73 @@
+import { expect, test } from 'vitest';
+import { Journal } from '../../server/src/journal.ts';
+// @ts-expect-error A plain script.
+import { gate, read } from '../../tools/evening.mjs';
+import { TestRoom } from './room.ts';
+
+/** A room whose journal writes here. */
+function logged(options: object = {}): { r: TestRoom; lines: string[]; voyage: () => any } {
+  const lines: string[] = [], r = new TestRoom(options);
+  r.room.journal = new Journal((l) => { lines.push(l); });
+  r.room.journal.begin(4);
+  return { r, lines, voyage: () => read(lines.join('\n'))[0] };
+}
+
+test('a voyage is written down without names, addresses or anything typed', () => {
+  const { r, lines, voyage } = logged();
+  r.join('session-one', { hero: 7, name: 'Margaret' }); r.join('session-two', { hero: 1, name: 'Bartholomew' });
+  r.room.crew.rename('session-one', 'Maggie');
+  r.cheat('session-one', { gold: 0, hurt: 100 });
+  r.run(1);
+  r.leave('session-two');
+  r.room.onDispose();
+  const text = lines.join('\n'), v = voyage();
+  expect(text).not.toMatch(/margaret|maggie|barthol|session/i);
+  expect(v).toMatchObject({ ship: 4, ended: true, most: 2 });
+  expect(v.friends.map((p: any) => [p.p, p.heroes, p.down])).toEqual([['A', [7], 1], ['B', [1], 0]]);
+});
+
+test('a power is counted for the friend who used it, and not for a mate', () => {
+  const { r, voyage } = logged({ mates: 1 });
+  r.join('a', { hero: 7, team: [1, 2] });
+  r.room.jot('q', r.player('a').slot);
+  for (const p of r.room.state.players.values()) if (p.bot) r.room.jot('q', p.slot);
+  r.room.tell('ult', { k: 'warn', slot: r.player('a').slot }); r.room.tell('ult', { k: 'on', slot: r.player('a').slot });
+  expect(voyage().friends).toHaveLength(1);
+  expect(voyage().friends[0]).toMatchObject({ q: 1, ult: 1 });
+});
+
+test('sinkings, raids and sales are counted, and a lost line is told from a goodbye', () => {
+  const { r, voyage } = logged();
+  r.join('a'); r.join('b');
+  r.cheat('a', { foe: { far: 200 } }); r.run(0.1);
+  r.room.tell('news', 'tight');
+  r.room.tell('sold', { kind: 1, gold: 250 }); r.room.tell('sold', { kind: 0, n: 3, gold: 90 });
+  r.cheat('a', { flood: 1.95 }); r.run(3);
+  r.room.allowReconnection = () => Promise.resolve();
+  r.room.onDrop({ sessionId: 'b' }); r.back('b');
+  const v = voyage();
+  expect(v.news).toMatchObject({ 'foe-sighted': 1, sunk: 1, 'new-ship': 1 });
+  expect(v.news.tight).toBeUndefined();
+  expect(v).toMatchObject({ chests: 1, sales: 4, gold: 340, ended: false });
+  expect(v.friends[1]).toMatchObject({ drops: 1, returns: 1, here: true });
+});
+
+test('nonsense from a page stays out of the log, and nobody can fill the disk', () => {
+  const lines: string[] = [], j = new Journal((l) => { lines.push(l); });
+  for (const m of [null, 'x', { p95: 'fast' }, { p95: -1, name: 'Margaret' }]) j.feel('a', m);
+  expect(lines).toEqual([]);
+  j.feel('b', { p95: 16.666, name: 'Margaret' }); j.feel('b', { p95: 17 });
+  expect(lines.map((l) => { const { p95, name } = JSON.parse(l); return [p95, name]; })).toEqual([[16.7, undefined]]);
+  for (let i = 0; i < 1e4; i++) j.note('q');
+  expect(lines.length).toBeLessThan(6000);
+});
+
+test('a log cut off in the middle of a line is still read, and the gate is judged only on what was seen', () => {
+  const line = (o: object) => JSON.stringify({ v: 'x', m: 0, ...o });
+  const text = [line({ e: 'begin', at: 'now', ship: 4 }), line({ e: 'join', p: 'A', hero: 1 }), line({ m: 6, e: 'feel', p: 'A', p95: 16.7, storm: 0, start: 14 }), '{"v":"x","m":7,"e":"q'].join('\n');
+  const said = gate(read(text));
+  expect(said[0]).toContain('?');
+  expect(said[1]).toContain('yes');
+  expect(said[2]).toContain('yes');
+  expect(said[3]).toContain('NO');
+});

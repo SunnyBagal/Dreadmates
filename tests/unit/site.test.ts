@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer, request, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -21,7 +21,7 @@ beforeAll(async () => {
   server = createServer((q, s) => serve(q, s, () => { s.statusCode = 404; s.end(); }));
   await new Promise<void>((ok) => { server.listen(0, ok); });
 });
-afterAll(() => { server.close(); rmSync(dir, { recursive: true }); });
+afterAll(() => { server.close(); });
 
 test('the front page is always asked for afresh, whatever follows the question mark', async () => {
   const r = await get('/?room=abc');
