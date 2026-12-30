@@ -21,6 +21,7 @@ export class SharksView {
   /** Cuts the surface with its fin here. */
   onFin: (x: number, z: number) => void = () => {};
 
+  act(i: number): number { return this.began[i].act; }
   constructor(env: Env) { this.meshes = Array.from({ length: SHARKS.most }, () => new SharkMesh(env)); for (const m of this.meshes) this.group.add(m.group); }
   /** Set by tools to show one: x, y, z, which way it faces, its act, and seconds into that. */
   hold: [x: number, y: number, z: number, yaw: number, act: number, age: number] | undefined;

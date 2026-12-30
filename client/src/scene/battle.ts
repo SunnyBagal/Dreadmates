@@ -1,16 +1,20 @@
 import * as THREE from 'three';
-import { GUN, ballAt, type Shot, type Vec3 } from '@dreadmates/shared';
+import { GUN, ballAt, clamp, smoothstep, type Shot, type Vec3 } from '@dreadmates/shared';
 import type { Env } from './env.ts';
 
-const BALLS = 24, PUFFS = 180, CHIPS = 60, DOTS = 34;
+const BALLS = 24, TAIL = 0.1, PUFFS = 180, CHIPS = 60, DOTS = 34;
 const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), at = new THREE.Vector3(), size = new THREE.Vector3(), turn = new THREE.Euler();
+const AHEAD = new THREE.Vector3(0, 0, 1);
 const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0);
 
-/** Balls in flight, fire, splinters and the aiming arc. All pooled: five draw calls, and nothing is created while playing. */
+/** Balls in flight, fire, splinters and the aiming arc. All pooled: six draw calls, and nothing is created while playing. */
 export class BattleFx {
   readonly group = new THREE.Group();
   private balls: THREE.InstancedMesh;
-  private shots = Array.from({ length: BALLS }, () => ({ on: false, end: Infinity, s: null as Shot | null }));
+  private shots = Array.from({ length: BALLS }, () => ({ on: false, end: Infinity, s: null as Shot | null, /** For a ball of our own: when we clicked, how long before the server's shot that was, how long it takes to fall in step with it, and whether that shot has come. */ born: 0, late: 0, ease: 0, sure: true, ox: 0, oy: 0, oz: 0, joined: 0 }));
+  /** What is left behind a ball in the air, so the eye can follow it. */
+  private tails: THREE.InstancedMesh;
+  private look = new THREE.Vector3();
   private puffA = new Float32Array(PUFFS * 4);
   private puffB = new Float32Array(PUFFS * 4);
   private puffV = new Float32Array(PUFFS * 4);
@@ -36,6 +40,10 @@ export class BattleFx {
       return o;
     };
     this.balls = inst(new THREE.IcosahedronGeometry(0.26, 2), new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.45, metalness: 0.5 }), BALLS);
+    // A pale thread, thin at the far end.
+    const tail = new THREE.CylinderGeometry(1, 0.15, 1, 6, 1, true);
+    tail.rotateX(Math.PI / 2); tail.translate(0, 0, -0.5);
+    this.tails = inst(tail, new THREE.MeshBasicMaterial({ color: 0xfff1d6, transparent: true, opacity: 0.42, depthWrite: false, fog: false }), BALLS);
     this.chips = inst(new THREE.BoxGeometry(0.07, 0.05, 0.55), new THREE.MeshStandardMaterial({ color: 0x9a6236, roughness: 0.9 }), CHIPS);
     this.dots = inst(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe2a6, transparent: true, opacity: 0.85, depthWrite: false, depthTest: false, fog: false, toneMapped: false }), DOTS);
     this.dots.renderOrder = 7;
@@ -92,8 +100,33 @@ export class BattleFx {
 
   shoot(s: Shot): void {
     const free = this.shots.find((b) => !b.on);
-    if (free) { free.on = true; free.end = Infinity; free.s = s; }
+    if (free) Object.assign(free, { on: true, end: Infinity, s, born: s.t, late: 0, ease: 1, sure: true, ox: 0, oy: 0, oz: 0, joined: 0 });
   }
+  /**
+   * Our own ball leaves the moment we click. The server's shot will be `late` seconds behind it, so this one starts fast and is let drop back until the two are one.
+   * `fly` is how long it should be in the air. `s` is ours to keep.
+   */
+  shootNow(s: Shot, late: number, fly: number): void {
+    this.shoot(s);
+    const b = this.shots.find((o) => o.on && o.s === s);
+    if (b) { b.sure = false; b.late = late; b.ease = late + clamp(fly * 0.75, 0.1, 0.8); }
+  }
+  /** The server's word on a ball we have already shown. False if there was none waiting. */
+  confirm(s: Shot): boolean {
+    const b = this.shots.find((o) => o.on && !o.sure && o.s!.gun === s.gun);
+    if (!b) return false;
+    // Whatever small way the two paths lie apart is taken up in flight.
+    const t = this.t, age = this.age(b, t);
+    ballAt(b.s!, age, this.p);
+    b.ox = this.p.x; b.oy = this.p.y; b.oz = this.p.z;
+    b.sure = true; b.late = clamp(s.t - b.born, 0, 1); b.s = s;
+    ballAt(s, this.age(b, t), this.p);
+    b.ox -= this.p.x; b.oy -= this.p.y; b.oz -= this.p.z;
+    b.joined = t;
+    return true;
+  }
+  private t = 0;
+  private age(b: { born: number; late: number; ease: number }, t: number): number { return t - b.born - b.late * smoothstep(0, b.ease, t - b.born); }
   /** A ball stops where the server says it did. */
   stop(id: number, t: number): void { for (const b of this.shots) if (b.on && b.s!.id === id) b.end = t; }
 
@@ -109,7 +142,7 @@ export class BattleFx {
   muzzle(p: Vec3, d: Vec3, vx: number, vz: number): void {
     for (let i = 0; i < 4; i++) this.puffAt(p.x + d.x * i * 0.3, p.y + d.y * i * 0.3, p.z + d.z * i * 0.3, vx + d.x * 7, d.y * 7, vz + d.z * 7, 0.42 - i * 0.05, 0.13, 1, 1);
   }
-  splinters(p: Vec3, nx: number, nz: number, n: number): void {
+  splinters(p: Vec3, nx: number, nz: number, n: number, dust = true): void {
     const r = Math.random;
     for (let i = 0; i < n; i++) {
       const c = this.chip[this.nextChip];
@@ -118,7 +151,7 @@ export class BattleFx {
       Object.assign(c, { life: 1.6 + r(), x: p.x, y: p.y, z: p.z, vx: nx * v + (r() - 0.5) * 6, vy: 2 + r() * 6, vz: nz * v + (r() - 0.5) * 6, spin: r() * 20 - 10, size: 0.5 + r() * 1.3 });
     }
     this.flying = 3;
-    for (let i = 0; i < 7; i++) this.puffAt(p.x, p.y, p.z, nx * 3 * r() + (r() - 0.5) * 2, 0.5 + r(), nz * 3 * r() + (r() - 0.5) * 2, 0.3, 0.9 + r(), i < 2 ? 0.8 : 0, 0.5);
+    if (dust) for (let i = 0; i < 7; i++) this.puffAt(p.x, p.y, p.z, nx * 3 * r() + (r() - 0.5) * 2, 0.5 + r(), nz * 3 * r() + (r() - 0.5) * 2, 0.3, 0.9 + r(), i < 2 ? 0.8 : 0, 0.5);
   }
 
   /** The path a shot fired now would take. `end` is the age where it lands, or below zero to hide it. */
@@ -141,20 +174,27 @@ export class BattleFx {
     this.dots.visible = end >= 0;
   }
 
-  update(t: number, dt: number): void {
+  update(t: number, dt: number, eye?: THREE.Vector3): void {
     let any = false;
+    this.t = t;
     this.shots.forEach((b, i) => {
       if (!b.on) return;
       any = true;
-      const age = t - b.s!.t;
-      if (t >= b.end || age > 9) { b.on = false; this.balls.setMatrixAt(i, NOWHERE); return; }
+      const age = this.age(b, t);
+      // One the server never fired is quietly forgotten.
+      if (t >= b.end || age > 9 || (!b.sure && t - b.born > b.late + 0.7)) { b.on = false; this.balls.setMatrixAt(i, NOWHERE); this.tails.setMatrixAt(i, NOWHERE); return; }
       if (age < 0) return;
-      ballAt(b.s!, age, this.p);
-      this.balls.setMatrixAt(i, m4.makeTranslation(this.p.x, this.p.y, this.p.z));
+      const p = ballAt(b.s!, age, this.p), left = Math.exp(-(t - b.joined) * 9), s = b.s!;
+      at.set(p.x + b.ox * left, p.y + b.oy * left, p.z + b.oz * left);
+      // Never less than a few dots across, however far it has gone.
+      const far = eye ? at.distanceTo(eye) : 0, wide = Math.max(1, far * 0.0115);
+      this.balls.setMatrixAt(i, m4.compose(at, q4.identity(), size.setScalar(wide)));
+      this.look.set(s.vx, s.vy - GUN.gravity * age, s.vz).normalize();
+      this.tails.setMatrixAt(i, m4.compose(at, q4.setFromUnitVectors(AHEAD, this.look), size.set(0.17 * wide, 0.17 * wide, GUN.speed * Math.min(age, TAIL))));
     });
-    if (any) this.balls.instanceMatrix.needsUpdate = true;
+    if (any) this.balls.instanceMatrix.needsUpdate = this.tails.instanceMatrix.needsUpdate = true;
     // Nothing in the air, nothing to draw.
-    this.balls.visible = any; this.chips.visible = this.flying > 0; this.smoke.visible = this.smoking > 0;
+    this.balls.visible = this.tails.visible = any; this.chips.visible = this.flying > 0; this.smoke.visible = this.smoking > 0;
 
     if (this.smoking > 0) {
       this.smoking -= dt;
@@ -180,68 +220,5 @@ export class BattleFx {
       });
       this.chips.instanceMatrix.needsUpdate = true;
     }
-  }
-}
-
-const RANGES = [25, 50, 75, 100, 125, 150], FAR = RANGES.length;
-/**
- * Range marks for a cannon: where the ball will be 25, 50, 75 and so on metres out, joined by a line that ends where it meets the sea.
- * Put her on the mark for her distance and she is hit. They are seen from the moving deck, as the ball will be. One draw call.
- */
-export class Ladder {
-  readonly mesh: THREE.Mesh;
-  private pos: THREE.BufferAttribute;
-  private next = 0;
-  private seen = 0;
-  private p: Vec3 = { x: 0, y: 0, z: 0 }; private q: Vec3 = { x: 0, y: 0, z: 0 };
-
-  constructor() {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 64;
-    const x = c.getContext('2d')!;
-    // Pale with a dark edge, so they read against sky, sea and storm alike: a patch for the bars, and one for the line down the middle.
-    x.fillStyle = '#1a1410'; x.fillRect(0, 0, 32, 64); x.fillStyle = '#fff'; x.fillRect(0, 18, 14, 28); x.fillRect(20, 0, 7, 64);
-    x.strokeStyle = '#1a1410'; x.lineWidth = 7; x.lineJoin = 'round';
-    x.font = '600 46px Georgia, serif'; x.textBaseline = 'middle';
-    [50, 100, 150].forEach((n, i) => { const at = 38 + [0, 62, 142][i]; x.strokeText(`${n}`, at, 34); x.fillText(`${n}`, at, 34); });
-    const map = new THREE.CanvasTexture(c);
-    // No smaller copies of it: they would blur the pale and the dark together.
-    map.generateMipmaps = false; map.minFilter = THREE.LinearFilter;
-    const quads = FAR * 2 + 3, uv: number[] = [], idx: number[] = [], g = new THREE.BufferGeometry();
-    const words = [[33, 92], [95, 174], [175, 254]];
-    for (let i = 0; i < quads; i++) {
-      const w = words[i - FAR * 2], [a, b] = w ? [w[0] / 256, w[1] / 256] : i % 2 ? [17 / 256, 30 / 256] : [4 / 256, 10 / 256];
-      uv.push(a, 0, b, 0, b, 1, a, 1); idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
-    }
-    this.pos = new THREE.BufferAttribute(new Float32Array(quads * 12), 3).setUsage(THREE.DynamicDrawUsage);
-    g.setAttribute('position', this.pos); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-    this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map, color: 0xfff0cf, transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false, side: THREE.DoubleSide }));
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 7;
-  }
-  private quad(x: number, y: number, z: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number): void {
-    const p = this.pos, i = this.next;
-    this.next += 4;
-    p.setXYZ(i, x - ax - bx, y - ay - by, z - az - bz); p.setXYZ(i + 1, x + ax - bx, y + ay - by, z + az - bz);
-    p.setXYZ(i + 2, x + ax + bx, y + ay + by, z + az + bz); p.setXYZ(i + 3, x - ax + bx, y - ay + by, z - az + bz);
-  }
-  /** `s` is a shot fired now, without the ship's own way. `on` is false for anyone not at a cannon. */
-  update(s: Shot, on: boolean, dt: number): void {
-    this.seen += ((on ? 1 : 0) - this.seen) * (1 - Math.exp(-dt * 10));
-    this.mesh.visible = this.seen > 0.02;
-    (this.mesh.material as THREE.MeshBasicMaterial).opacity = this.seen * 0.8;
-    if (!on) return;
-    const flat = Math.hypot(s.vx, s.vz), rx = -s.vz / flat, rz = s.vx / flat, end = (s.vy + Math.sqrt(s.vy * s.vy + 2 * GUN.gravity * Math.max(0, s.y))) / GUN.gravity;
-    this.next = 0;
-    for (let i = 0; i < FAR; i++) {
-      const r = RANGES[i], hit = r / flat < end, p = ballAt(s, Math.min(end, r / flat), this.p), k = hit ? 1 : 0, w = (i % 2 ? 1 : 0.55) * (0.5 + r * 0.013) * k, h = r * 0.0042 * k;
-      this.quad(p.x, p.y, p.z, rx * w, 0, rz * w, 0, h, 0);
-      const q = ballAt(s, Math.min(end, (i + 1 < FAR ? RANGES[i + 1] : GUN.far) / flat), this.q), t = r * 0.0028 * k;
-      this.quad((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2, rx * t, 0, rz * t, (q.x - p.x) / 2, (q.y - p.y) / 2, (q.z - p.z) / 2);
-    }
-    for (let i = 0; i < 3; i++) {
-      const r = RANGES[i * 2 + 1], hit = r / flat < end ? 1 : 0, p = ballAt(s, Math.min(end, r / flat), this.p), h = r * 0.02 * hit, w = h * [0.95, 1.25, 1.25][i], out = 0.5 + r * 0.013 + w + r * 0.006;
-      this.quad(p.x + rx * out, p.y, p.z + rz * out, rx * w, 0, rz * w, 0, h, 0);
-    }
-    this.pos.needsUpdate = true;
   }
 }

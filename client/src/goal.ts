@@ -1,4 +1,4 @@
-import { clamp, FRAME, ISLANDS, LAIR, LOOT, PIT, TRADER, TREASURE, COUNTER_AT, digSite, haulage, islandAt, type Loot, type Pose, type Vec3 } from '@dreadmates/shared';
+import { LOST, clamp, leftBehind, FRAME, ISLANDS, LAIR, LOOT, PIT, TRADER, TREASURE, COUNTER_AT, digSite, haulage, islandAt, type Loot, type Pose, type Vec3 } from '@dreadmates/shared';
 
 /** What the crew should do next, in words, and where the gold mark on the compass points. */
 export interface Goal { title: string; text: string; x: number; z: number; place: string }
@@ -60,6 +60,15 @@ export function nearestAfloat(loot: ArrayLike<Loot>, me: { x: number; z: number 
 export const islandName = (id: number): string => ISLANDS[id]?.name ?? '';
 /** What the crew call an island. The black one has no name until they have been close to it. */
 export const islandLabel = (id: number, found: boolean): string => (id === LAIR.id && !found ? 'the black island' : islandName(id));
+
+/** Left behind by the ship, or waiting for the next one: she comes first, before any treasure. False if we are not. */
+export function astray(frame: number, me: Vec3, ship: Pose, flood: number, out: Goal): boolean {
+  const far = Math.hypot(ship.x - me.x, ship.z - me.z);
+  if (flood >= 1 || !leftBehind(frame, far, flood) || (frame !== FRAME.LAND && far < 60)) return false;
+  out.title = 'The ship is a long way off'; out.x = ship.x; out.z = ship.z; out.place = 'the ship';
+  out.text = `${frame === FRAME.LAND ? 'Press T and Bo will bring her to you.' : 'Bo is bringing her to you.'} Or hold F for ${LOST.give} seconds to wake aboard.`;
+  return true;
+}
 
 /** How plainly the raider can be made out, from 0 to 1, `far` metres off when the haze or the dark hides everything beyond `sight`. Her own guns give her away for six seconds. */
 export function glimpse(far: number, sight: number, flashed: number): number {

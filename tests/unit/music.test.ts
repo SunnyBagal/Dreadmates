@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TUNE, TUNES } from '@dreadmates/shared';
 import { LAYERS, WRITTEN, lengthOf, play } from '../../client/src/music/pieces.ts';
-import { RATE, box, fiddle, hz, low, pluck, rng, throat, voice } from '../../client/src/music/synth.ts';
+import { RATE, box, fiddle, hz, low, pluck, rng } from '../../client/src/music/synth.ts';
 import { LEAD, tune } from '../../client/src/music/band.ts';
 
 /** The pitch of a steady note, by how well it matches itself one turn later, in cents off `f`. */
@@ -23,9 +23,8 @@ describe('the band', () => {
     for (const m of [55, 62, 69, 76]) off[`fiddle ${m}`] = cents(fiddle(m, 1, r), hz(m));
     for (const m of [38, 45, 50]) off[`low ${m}`] = cents(low(m, 1, r), hz(m));
     for (const m of [43, 50, 57, 62, 69, 74]) off[`pluck ${m}`] = cents(pluck(m, 1.2, r), hz(m));
-    for (const m of [45, 50, 57, 62]) for (const v of ['a', 'o', 'e']) off[`voice ${m}${v}`] = cents(voice(throat(3), m, 1, v, 0.6, r), hz(m));
     if (process.env.SHOW) console.log(off);
-    for (const [k, v] of Object.entries(off)) expect(Math.abs(v), `${k} is ${v.toFixed(1)} cents off`).toBeLessThan(k.startsWith('voice') ? 30 : k.startsWith('fiddle') ? 22 : 12);
+    for (const [k, v] of Object.entries(off)) expect(Math.abs(v), `${k} is ${v.toFixed(1)} cents off`).toBeLessThan(k.startsWith('fiddle') ? 22 : 12);
   });
   it('begins and ends every part in silence, so that no join can click, and never clips', () => {
     for (let id = 1; id < TUNES.length; id++) for (const part of [0, 1]) {

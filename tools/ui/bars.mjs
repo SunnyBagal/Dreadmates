@@ -36,6 +36,8 @@ export function frame(long, windows, { seed, rust = 0.5, bands = [], lip = 5, co
 const PAINTS = {
   // dark, body, light, what shows where it has worn through
   oak: [[0.23, 0.115, 0.04], [0.62, 0.36, 0.125], [0.88, 0.62, 0.28], [0.13, 0.065, 0.03]],
+  // Bilge boards with nothing on them but old salt.
+  dry: [[0.1, 0.07, 0.05], [0.27, 0.205, 0.15], [0.5, 0.43, 0.34], [0.06, 0.04, 0.03]],
   blood: [[0.26, 0.02, 0.025], [0.62, 0.07, 0.055], [0.93, 0.26, 0.15], [0.14, 0.015, 0.02]],
   weed: [[0.05, 0.17, 0.12], [0.17, 0.43, 0.27], [0.42, 0.7, 0.42], [0.035, 0.1, 0.075]],
   sea: [[0.03, 0.17, 0.26], [0.1, 0.44, 0.56], [0.5, 0.82, 0.84], [0.02, 0.1, 0.17]],
@@ -47,12 +49,12 @@ export function fill(long, tall, paint, seed, wet = false) {
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const x = i / S, y = j / S, v = y / tall, k = (j * W + i) * 4;
     let t, chip = 0, line = 0;
-    if (paint === 'oak') {
-      const row = Math.floor(v * 2), seam = Math.abs(((v * 2) % 1) - 0) * tall / 2, off = row * 37 + 12, joint = Math.abs(((x + off) % 74) - 37);
+    if (paint === 'oak' || paint === 'dry') {
+      const rows = paint === 'dry' ? 1 : 2, row = Math.floor(v * rows), seam = Math.abs((v * rows) % 1) * tall / rows, off = row * 37 + 12, joint = Math.abs(((x + off) % 74) - 37);
       const grain = fbm(x * 0.035 + row * 9, y * 1.5 + noise(x * 0.05, y * 0.2, seed) * 3, seed, 5), streak = noise(x * 0.12, y * 3.2, seed + 3);
       t = 0.24 + grain * 0.62 + (streak - 0.5) * 0.34 + (noise(Math.floor((x + off + 37) / 74) * 7, row * 5, seed + 1) - 0.5) * 0.26;
       line = Math.max(step(0.75, 0.1, seam), step(0.8, 0.15, joint)) * (v > 0.08 ? 1 : 0); chip = step(0.66, 0.8, fbm(x * 0.13, y * 0.32, seed + 5));
-      for (const nx of [-3.4, 3.4]) if (Math.hypot(((x + off) % 74) - 37 - nx, ((v * 2) % 1) * tall / 2 - tall / 4) < 0.75) line = 1;
+      for (const nx of [-3.4, 3.4]) if (Math.hypot(((x + off) % 74) - 37 - nx, ((v * rows) % 1) * tall / rows - tall / rows / 2) < 0.75) line = 1;
     } else {
       const swirl = fbm(x * 0.05 + fbm(x * 0.03, y * 0.1, seed) * 3, y * 0.16 + fbm(x * 0.06, y * 0.12, seed + 2) * 2, seed + 3, 5);
       t = 0.42 + (swirl - 0.5) * 1.5 + (noise(x * 1.7, y * 1.7, seed + 6) - 0.5) * 0.24;

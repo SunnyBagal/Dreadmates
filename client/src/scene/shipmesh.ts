@@ -3,11 +3,32 @@ import { GUN, MAST_LADDER, TRIM_MAX, cabinFurniture, clamp, deckHeight, holdCeil
 import { Builder, type V } from './build.ts';
 import { CARD, cardTexture, compassCard, helmCompass, itemMaterial } from './models/index.ts';
 import type { Env } from './env.ts';
-import { sailTexture, woodTextures } from './textures.ts';
+import { FlagCloth, flagTint } from './flag.ts';
+import { SAIL_MARK, sailTexture, woodTextures } from './textures.ts';
 import { bakeLamps } from './bake.ts';
 import { lamplit, submerge } from './water.ts';
+import { Wounds } from './wounds.ts';
 
 const OAK = 0xa9693a, OAK_DARK = 0x6b3d22, DECK = 0xc79a62, TAR = 0x2f211c, RED = 0x9c2f26, GOLD = 0xe0a43a, ROPE = 0xc9a86a, PINE = 0xd9b27a;
+
+/** Shot holes and rips in a sail, more and wider as `uTorn` rises to 1. `rent` is below zero where the cloth is gone. */
+const TORN = /* glsl */ `
+varying vec2 vCloth; uniform float uTorn;
+float rent(vec2 q) {
+  float far = 1.0;
+  for (int i = 0; i < 9; i++) {
+    float n = float(i), big = smoothstep(n / 9.0, n / 9.0 + 0.3, uTorn);
+    vec2 c = vec2(0.1 + 0.8 * fract(n * 0.618 + 0.21), 0.16 + 0.7 * fract(n * 0.755 + 0.4)), d = (q - c) * vec2(1.0, 0.8);
+    float a = atan(d.y, d.x), r = (0.028 + 0.03 * fract(n * 0.37)) * (1.0 + 0.24 * sin(a * 5.0 + n) + 0.16 * sin(a * 11.0 + n * 2.0));
+    if (big > 0.0) far = min(far, length(d) - r * big);
+    // Every third one has run down to the foot of the sail.
+    if (i % 3 == 1 && big > 0.4 && q.y < c.y) far = min(far, abs(q.x - c.x - sin(q.y * 31.0 + n) * 0.006) - (0.004 + 0.034 * (c.y - q.y)) * big);
+  }
+  return far;
+}`;
+/** Goes where a sail's colour is worked out. Frayed and dirty at the edge. */
+const TEAR = /* glsl */ `
+if (uTorn > 0.0) { float gap = rent(vCloth); if (gap < 0.0) discard; diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.014, gap)); }`;
 
 /** The ship being built. Building happens in one go, so the parts below can all read it. */
 let D: ShipDef;
@@ -41,11 +62,15 @@ export class ShipMesh {
   /** The compass card beside the wheel. */
   private card: THREE.Mesh | undefined;
   private jib: THREE.Mesh | undefined;
-  private pennant = new THREE.Group();
+  /** Her flag, above the lookout's head. `hoisted` strikes it. */
+  readonly flag: FlagCloth;
+  /** The mainsail's cloth, and the colour its mark is painted in. */
+  private canvas: THREE.CanvasTexture | undefined; private mark = SAIL_MARK;
   private rig = new THREE.Group();
   private anchor: THREE.Mesh;
   private cable: THREE.Mesh;
-  private sailU = { uSet: { value: 0 }, uFill: { value: 0.5 }, uFlap: { value: 0 } };
+  private sailU = { uSet: { value: 0 }, uFill: { value: 0.5 }, uFlap: { value: 0 }, uTorn: { value: 0 } };
+  private wounds: Wounds;
   private lamp: THREE.MeshStandardMaterial;
   /** How far her lanterns are opened, 0 to 1. */
   lit = 1;
@@ -99,7 +124,10 @@ export class ShipMesh {
     this.lever.position.set(s0.x, D.deck + 1.02, s0.z);
     // Raiders are never steered from close by, so theirs is left out.
     if (!enemy) this.compass();
-    this.flag();
+    const staff = def.mast.top - 0.25;
+    this.flag = new FlagCloth(env, 4.2 * def.fit, staff + 0.3, 1.5);
+    this.flag.group.position.z = def.mast.z;
+    this.group.add(this.flag.group);
     const cap = new Builder(); capstanParts(cap);
     this.capstan = this.add(cap, wood);
     this.capstan.position.set(0, deckY(D.capstanZ), D.capstanZ);
@@ -138,6 +166,10 @@ export class ShipMesh {
     this.aimGuns();
     this.group.add(this.rig);
     this.sails();
+    // Asked again long after she was built, when another ship may be the one in `D`.
+    const here = <T>(f: () => T): T => { const was = D; D = def; const v = f(); D = was; return v; };
+    this.wounds = new Wounds(def, wetWood, (z, y) => here(() => sideAt(z, y)), (z) => here(() => sheer(z)));
+    this.group.add(this.wounds.group);
   }
 
   /** The hold's own lantern light is painted in its colours already. By night those colours glow by themselves, since no daylight brings them out. */
@@ -175,23 +207,14 @@ export class ShipMesh {
     this.group.add(at);
   }
 
-  /** A long pennant at the masthead that always streams with the wind. */
-  private flag(): void {
-    const g = new THREE.PlaneGeometry(1, 1, 18, 2), len = 2.6 * D.fit;
-    g.translate(0.5, 0, 0);
-    const m = new THREE.MeshStandardMaterial({ color: 0xc23a2c, roughness: 0.9, side: THREE.DoubleSide });
-    m.onBeforeCompile = (s) => {
-      s.uniforms.uTime = this.env.u.uTime; s.uniforms.uStorm = this.env.u.uStorm;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uStorm;')
-        .replace('#include <begin_vertex>', /* glsl */ `
-          float q = position.x, beat = uTime * mix(6.0, 11.0, uStorm);
-          vec3 transformed = vec3(sin(q * 8.0 - beat) * 0.16 * q, position.y * 0.55 * (1.0 - q * 0.86) - q * q * mix(0.45, 0.1, uStorm) + sin(q * 5.0 - beat * 0.7) * 0.05 * q, q * ${len.toFixed(2)});`);
-    };
-    const mesh = new THREE.Mesh(g, m);
-    mesh.frustumCulled = false;
-    this.pennant.add(mesh);
-    this.pennant.position.set(0, D.mast.top - 0.35, D.mast.z);
-    this.group.add(this.pennant);
+  /** Hoist the crew's flag, and paint the mark on their mainsail to match. */
+  fly(text: string): void {
+    if (text === this.flag.text) return;
+    this.flag.fly(text);
+    const tint = flagTint(text);
+    if (!this.canvas || tint === this.mark) return;
+    this.mark = tint;
+    sailTexture(true, tint, this.canvas);
   }
 
   /** Mainsail and jib. The cloth is bent in the vertex shader: `uSet` lowers it, `uFill` is the wind in it. */
@@ -221,11 +244,12 @@ export class ShipMesh {
       }`;
     const patch = (kind: string) => (s: THREE.WebGLProgramParametersWithUniforms) => {
       Object.assign(s.uniforms, u);
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${shape(kind)}`)
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec2 vCloth;\n${shape(kind)}`)
         .replace('#include <beginnormal_vertex>', /* glsl */ `
           vec3 c0 = cloth(position.xy);
           vec3 objectNormal = normalize(cross(cloth(position.xy + vec2(0.01, 0.0)) - c0, cloth(position.xy + vec2(0.0, 0.01)) - c0) + 1e-6);`)
-        .replace('#include <begin_vertex>', 'vec3 transformed = cloth(position.xy);');
+        .replace('#include <begin_vertex>', 'vec3 transformed = cloth(position.xy); vCloth = position.xy;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${TORN}`).replace('#include <map_fragment>', `#include <map_fragment>\n${TEAR}`);
       if (s.fragmentShader.includes('#include <emissivemap_fragment>')) {
         s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunDir, uSun;')
           // Low sun glowing through the cloth from behind.
@@ -238,7 +262,9 @@ export class ShipMesh {
       const g = new THREE.PlaneGeometry(1, 1, 22, 16);
       g.translate(0.5, 0.5, 0);
       const mm = mat.clone();
-      mm.map = sailTexture(kind === 'main' && !D.paint.cloth);
+      const ours = kind === 'main' && !D.paint.cloth, map = sailTexture(ours);
+      mm.map = map;
+      if (ours) this.canvas = map;
       if (D.paint.cloth) mm.color.setHex(D.paint.cloth);
       mm.onBeforeCompile = patch(kind);
       mm.customProgramCacheKey = () => `sail-${kind}-${level}`;
@@ -252,6 +278,12 @@ export class ShipMesh {
       (kind === 'main' ? this.rig : this.group).add(mesh);
       if (kind === 'jib') this.jib = mesh;
     }
+  }
+
+  /** How much of her is left, 0 to 1: broken planking, boards over what has been mended, and sails in ribbons once she is badly hurt. */
+  hurt(sound: number, holes?: Parameters<Wounds['update']>[1]): void {
+    this.wounds.update(sound, holes);
+    this.sailU.uTorn.value = clamp((0.7 - sound) / 0.6, 0, 1);
   }
 
   private aimGuns(): void {
@@ -279,8 +311,14 @@ export class ShipMesh {
     this.clear = Math.min(1, this.clear + dt * 4);
     this.ghosts.forEach((g, i) => { g.visible = gun >= 0; g.matrixWorldNeedsUpdate = true; (g.material as THREE.Material).opacity = lerp(1, i ? 0.3 : 0.14, this.clear); });
   }
+  /** How far down her colours are, 0 at the masthead to 1 gone. Struck, they come down by themselves. */
+  private struck = 0;
+  strike(on: boolean, dt: number): void {
+    this.struck = on ? Math.min(1, this.struck + dt / 2.6) : 0;
+    this.flag.hoisted = 1 - this.struck;
+  }
   /** Take the sails out of the picture for someone aiming a cannon. */
-  furlFor(gunner: boolean): void { this.rig.visible = this.pennant.visible = !gunner; if (this.jib) this.jib.visible = !gunner; }
+  furlFor(gunner: boolean): void { this.rig.visible = !gunner; if (this.jib) this.jib.visible = !gunner; }
 
   update(p: ShipPose, storm: number): void {
     this.aimGuns();
@@ -290,7 +328,7 @@ export class ShipMesh {
     this.lever.rotation.z = -p.trim * 0.75;
     // The mark at the top is the bow: the card turns under it until the heading is there.
     this.card?.rotation.set(CARD.lean, 0, p.heading);
-    this.pennant.rotation.y = p.wind - p.heading;
+    this.flag.update(p.wind - p.heading, storm, this.env.u.uTime.value);
     this.capstan.rotation.y = p.anchor * Math.PI * 4;
     this.rig.rotation.y = p.trim * TRIM_MAX;
     const d = this.def, az = d.capstanZ + 0.5;
@@ -692,6 +730,10 @@ function mast(b: Builder, m: Builder): void {
   const rad = (h: number) => lerp(M.r, thin, clamp((h - y) / (N.y - y), 0, 1));
   b.color(PINE);
   b.bar([0, y, M.z], [0, N.y, M.z], M.r, thin, 14); b.bar([0, N.y, M.z], [0, M.top, M.z], thin, 0.07, 12);
+  // The flag's own staff, tall enough that the cloth clears the lookout's head, with a gilt ball on it.
+  const tip = M.top + 2.8 * D.fit + 0.2;
+  b.bar([0, M.top - 0.5, M.z - 0.06], [0, tip, M.z - 0.06], 0.045, 0.035, 8);
+  m.color(GOLD); m.spin([0, tip - 0.02, M.z - 0.06], [0, 1, 0], [[0, 0.03], [0.04, 0.09], [0.1, 0.11], [0.16, 0.08], [0.2, 0.01]], 8);
   m.color(0x35353a); for (const t of [0.06, 0.2, 0.38, 0.58, 0.78]) { const h = lerp(y, N.y, t); m.bar([0, h, M.z], [0, h + 0.14, M.z], rad(h) + 0.025, rad(h) + 0.025, 14); }
   b.color(OAK_DARK); b.spin([0, y, M.z], [0, 1, 0], [[0, M.r + 0.28], [0.2, M.r + 0.26], [0.28, M.r + 0.06]], 10);
   // Sail winch: a frame square to the mast, its rope running straight up to the yard.

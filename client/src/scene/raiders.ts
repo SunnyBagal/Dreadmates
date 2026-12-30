@@ -1,36 +1,68 @@
 import { FRAME, ITEM, MEN, RAIDER, RAIDERS, RAIDER_POSTS, STATION, approach, clamp, wrapAngle } from '@dreadmates/shared';
+import { M } from '../timeline.ts';
 import type { CrewMesh, CrewView } from './crew.ts';
 
 const POSTS = RAIDER_POSTS(RAIDER);
+/** Someone who has moved further than this in a frame was put there. He does not slide. */
+const LEAP = 2.5;
 
-/** Where the raider's men are and what they are at, worked out from one synced byte. */
+/** Where the raider's men are and what they are at: at their posts from one synced byte, and from the timeline once they draw steel. */
 export class RaiderCrew {
   /** The byte itself. See `MEN` in the shared rules. */
   bits: number = MEN.all;
-  /** Seconds since each last fired. */
+  /** Seconds since each last fired or began a stroke. */
   readonly since = POSTS.map(() => 9);
-  private x = POSTS.map((p) => p.x);
+  /** Struck just now: 1 at the blow, dying away. */
+  readonly flinch = POSTS.map(() => 0);
+  /** Whose blade is up, which stroke each is at, and who has begun one since anybody last looked. */
+  readonly guards = POSTS.map(() => false);
+  readonly cut = POSTS.map(() => 0);
+  readonly began = POSTS.map(() => false);
+  private armed = POSTS.map(() => false);
+  private blows = POSTS.map(() => -1);
+  private at = POSTS.map((p) => ({ x: p.x, y: p.y, z: p.z }));
   private yaw = POSTS.map(() => 0);
-  /** `to` is the direction of our ship from hers, against her own heading. `v` is scratch. */
-  update(crew: CrewMesh[], v: CrewView, wheel: number, to: number, t: number, dt: number): void {
+  private pace = POSTS.map(() => 0);
+  /** `to` is the direction of our ship from hers, against her own heading. `v` is scratch and `T` the moment being shown. */
+  update(crew: CrewMesh[], v: CrewView, wheel: number, to: number, t: number, T: Float64Array, dt: number): void {
     const side = this.bits & MEN.port ? 1 : -1, still = 1 - Math.exp(-dt * 8);
     crew.forEach((c, i) => {
-      const post = POSTS[i], up = (this.bits >> i & 1) === 1, goal = post.crosses ? post.x * side : post.x, off = goal - this.x[i], walking = up && Math.abs(off) > 0.01;
+      const post = POSTS[i], up = (this.bits >> i & 1) === 1, m = M.at + i * M.size, loose = T[m + M.loose] === 1, at = this.at[i];
       this.since[i] += dt;
-      if (up) this.x[i] = approach(this.x[i], goal, RAIDERS.walk * dt);
-      const face = !post.crosses ? 0 : walking ? Math.sign(off) * Math.PI / 2 : to;
-      if (up) this.yaw[i] += wrapAngle(face - this.yaw[i]) * still;
-      c.group.position.set(this.x[i], post.y, post.z); c.group.rotation.y = this.yaw[i];
-      v.frame = FRAME.SHIP; v.grounded = true; v.forward = 1; v.speed = walking ? RAIDERS.walk : 0; v.time = t + i * 2; v.ctl = wheel; v.pitch = 0;
-      v.station = !up ? STATION.DOWN : post.crosses ? STATION.NONE : STATION.HELM;
-      v.item = up && post.crosses ? ITEM.RIFLE : ITEM.HANDS;
+      let walking = false, forward = 1, speed = 0;
+      this.armed[i] = up && loose && T[m + M.armed] === 1; this.guards[i] = up && loose && T[m + M.guard] === 1;
+      if (loose) {
+        const x = T[m + M.x], y = T[m + M.y], z = T[m + M.z], dx = x - at.x, dz = z - at.z, far = Math.hypot(dx, dz);
+        // Where the server has him, with the last of a step out of his post eased away.
+        const k = far > LEAP ? 1 : 1 - Math.exp(-dt * 30);
+        at.x += dx * k; at.y += (y - at.y) * k; at.z += dz * k;
+        if (up) this.yaw[i] += wrapAngle(T[m + M.yaw] - this.yaw[i]) * (1 - Math.exp(-dt * 22));
+        if (far < LEAP) this.pace[i] += (far * k / Math.max(dt, 1e-3) - this.pace[i]) * (1 - Math.exp(-dt * 10));
+        speed = up && this.pace[i] > 0.25 ? this.pace[i] : 0;
+        forward = dx * Math.sin(this.yaw[i]) + dz * Math.cos(this.yaw[i]) < -0.002 ? -1 : 1;
+        const blows = T[m + M.blows];
+        if (up && blows !== this.blows[i] && this.blows[i] >= 0) { this.since[i] = 0; this.cut[i] = T[m + M.cut]; this.began[i] = true; }
+        this.blows[i] = blows;
+      } else {
+        const goal = post.crosses ? post.x * side : post.x, off = goal - at.x;
+        this.blows[i] = -1; walking = up && Math.abs(off) > 0.01;
+        if (up) { at.x = approach(at.x, goal, RAIDERS.walk * dt); at.y = post.y; at.z = approach(at.z, post.z, dt); }
+        speed = walking ? RAIDERS.walk : 0;
+        const face = !post.crosses ? 0 : walking ? Math.sign(off) * Math.PI / 2 : to;
+        if (up) this.yaw[i] += wrapAngle(face - this.yaw[i]) * still;
+      }
+      c.group.position.set(at.x, at.y, at.z); c.group.rotation.y = this.yaw[i];
+      v.frame = FRAME.SHIP; v.grounded = true; v.forward = forward; v.speed = speed; v.time = t + i * 2; v.ctl = wheel; v.pitch = 0;
+      v.station = !up ? STATION.DOWN : post.crosses || loose ? STATION.NONE : STATION.HELM;
+      v.item = this.item(i);
       v.aim = i > 0 && (this.bits & MEN.aim << (i - 1)) !== 0;
-      v.blow = this.since[i];
-      v.charge = v.aim ? 0 : clamp(this.since[i] / 2.5, 0, 1) % 1;
+      v.blow = this.since[i]; v.cut = this.cut[i]; v.guard = this.guards[i] ? 1 : 0; v.raider = true;
+      v.charge = this.armed[i] || v.aim ? 0 : clamp(this.since[i] / 2.5, 0, 1) % 1;
       c.animate(v, dt);
+      const hit = (this.flinch[i] *= Math.exp(-dt * 7));
+      c.recoil(up ? hit : 0);
     });
-    v.item = ITEM.HANDS;
   }
   /** What each has in hand, for the mesh. */
-  item(i: number): number { return POSTS[i].crosses && this.bits >> i & 1 ? ITEM.RIFLE : ITEM.HANDS; }
+  item(i: number): number { return !(this.bits >> i & 1) ? ITEM.HANDS : this.armed[i] ? ITEM.SWORD : POSTS[i].crosses ? ITEM.RIFLE : ITEM.HANDS; }
 }

@@ -22,6 +22,8 @@ export class Stage {
   /** Lit plainly, or standing back in the shade: friends' heroes and hired mates are lit too. */
   readonly bright = new Float32Array(PLACES).fill(1);
   showing: 'heroes' | 'ships' = 'heroes';
+  /** The crew's flag, as text. Both ships fly it. */
+  flag = '';
   private env: Env;
   private crew: CrewMesh[];
   private quay = new THREE.Group();
@@ -41,7 +43,7 @@ export class Stage {
     s.castShadow = true; s.shadow.mapSize.set(1024, 1024); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.05; s.shadow.radius = 3;
     const c = s.shadow.camera; c.left = c.bottom = -9; c.right = c.top = 9; c.near = 1; c.far = 40;
     this.scene.add(s, s.target, new THREE.HemisphereLight(0x9fc0e8, 0x4a3426, 1.7), ...this.lamps, this.quay, this.fleet);
-    this.crew = HEROES.map((h, i) => { const m = new CrewMesh(h.id - 1, env); m.group.rotation.y = i * 1.3; this.quay.add(m.group); return m; });
+    this.crew = HEROES.map((h, i) => { const m = new CrewMesh(h.id - 1, env); m.group.rotation.y = (1.5 - i) * 0.3; this.quay.add(m.group); return m; });
     this.quay.position.y = this.fleet.position.y = HIGH;
     this.quay.add(pier(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 })));
     this.fleet.visible = false;
@@ -83,7 +85,7 @@ export class Stage {
       cam.position.set(0, HIGH + see * (0.5 - foot) - 1, far); cam.lookAt(0, cam.position.y - see * 0.02, 0);
       const gap = (see * cam.aspect * wide) / 2;
       this.rig.wind = Math.sin(this.time * 0.4) * 0.3 + 0.6;
-      this.ships.forEach((s, i) => { s.turn.position.set((i - 0.5) * gap, 1.6 + Math.sin(this.time * 0.8 + i * 2) * 0.12, 0); s.turn.rotation.set(0, 0.9 + this.time * 0.16 + i * 0.5, Math.sin(this.time * 0.7 + i) * 0.02); s.mesh.update(this.rig, 0); });
+      this.ships.forEach((s, i) => { s.turn.position.set((i - 0.5) * gap, 1.6 + Math.sin(this.time * 0.8 + i * 2) * 0.12, 0); s.turn.rotation.set(0, 0.9 + this.time * 0.16 + i * 0.5, Math.sin(this.time * 0.7 + i) * 0.02); s.mesh.fly(this.flag); s.mesh.update(this.rig, 0); });
       this.sun.position.set(-20, HIGH + 30, 34); this.sun.target.position.set(0, HIGH + 6, 0);
     }
     renderer.render(this.scene, cam);

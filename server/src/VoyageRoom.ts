@@ -1,17 +1,22 @@
 import { Room, type Client } from '@colyseus/core';
 import {
-  hopAshore,  AWAY, ORDER, BAIL, BO, BODIES, BTN, HULL, canPlank, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LOAD, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
+  hopAshore,  AWAY, ORDER, BAIL, BO, BODIES, BTN, HULL, canPlank, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LOAD, LOOT, MEN, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
-  HANDS, RAIDER, freshArms, leftBehind, onFoe, onShip, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
+  COOL, HANDS, RAIDER, SKIP, freshAble, freshArms, leftBehind, onDeck, onFoe, onShip, primed, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
+import { Ables } from './ables.ts';
 import { Arsenal } from './arsenal.ts';
+import { Colours } from './colours.ts';
 import { Castaways, nextBerth } from './castaway.ts';
 import { Battle, FOE, freshShip, type Sim } from './battle.ts';
 import { Conductor } from './conductor.ts';
 import { Crew, type Wants } from './crew.ts';
+import { carry, leap, overside, takeHold, type Hull } from './decks.ts';
 import { Diving } from './diving.ts';
 import { Guards } from './guards.ts';
 import { Haul } from './haul.ts';
+import { Lookout } from './lookout.ts';
+import { Blows } from './blows.ts';
 import { Brains } from './brain/brains.ts';
 import { Helmsman, MATE, berthNear, warp } from './pilot.ts';
 import { Powder } from './powder.ts';
@@ -51,6 +56,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private sim: Sim = freshShip();
   private battle!: Battle;
   private haul!: Haul;
+  /** The two decks there are to stand on. */
+  private ours!: Hull; private hers!: Hull;
   private till!: Till;
   private diving!: Diving;
   private sharks!: Sharks;
@@ -66,6 +73,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private bo = new Helmsman();
   /** What Bo and the heroes nobody plays are thinking. */
   private brains!: Brains;
+  private ables!: Ables;
   /** Who is left behind when the ship goes down, and what they are doing about it. */
   private castaways = new Castaways();
   /** Seconds left on the floor, by slot. */
@@ -83,7 +91,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private v: Vec3 = { x: 0, y: 0, z: 0 };
   private w: Vec3 = { x: 0, y: 0, z: 0 };
 
-  onCreate(options: { t?: number; storm?: number; seed?: number; level?: number; foe?: number; hour?: number; brig?: boolean; mates?: number } = {}): void {
+  onCreate(options: { t?: number; storm?: number; seed?: number; level?: number; foe?: number; hour?: number; brig?: boolean; mates?: number; flag?: string } = {}): void {
     // Seed only shifts where in the wind and wave pattern a voyage starts.
     // Left to itself, every voyage sets out in the morning.
     this.state.t = finite(options.t, 0, 1e6, options.seed === undefined ? Math.floor(Math.random() * 5) * DAY + Math.random() * 40 : (finite(options.seed, 0, 1e6, 0) * 7.3) % 3600);
@@ -97,33 +105,41 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.mate = MATE.WAITING;
     this.state.enemy = new ShipSchema();
     for (let i = 0; i < BODIES; i++) this.state.hp.push(HP.full);
+    const colours = new Colours(this.state, this.crew, options.flag);
+    this.onMessage('flag', (c, v: unknown) => colours.hoist(c.sessionId, v));
     this.state.tune = this.state.tuneAt = this.state.danger = 0;
     this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at));
     this.haul = new Haul(this.state, this.ship, (type, m) => this.tell(type, m));
+    this.ours = { frame: FRAME.SHIP, def: this.ship, pose: this.pose, sim: this.sim }; this.hers = { frame: FRAME.FOE, def: RAIDER, pose: this.battle.foePose, sim: this.battle.foe };
+    this.haul.hers = this.hers;
     this.till = new Till(this.state, this.haul, { send: (type, m) => this.tell(type, m), refit: () => { if (this.sim.anchor > 0.6 && berthNear(this.ship, this.sim)) this.refit(2, true); } });
     if (options.brig === true) this.state.brig = true; // Earned on an earlier voyage, by the word of the captain's own browser.
     this.powder = new Powder({
       st: this.state, def: this.ship, pose: this.pose, sea: this.sea, targets: this.targets,
-      foe: () => (this.state.foe === FOE.SAILING ? { def: RAIDER, pose: this.battle.foePose } : undefined),
+      foe: () => (this.state.foe === FOE.SAILING || this.state.foe === FOE.TAKEN ? { def: RAIDER, pose: this.battle.foePose } : undefined),
       holeOurs: (x, z) => this.battle.breach(x, z, HULL.blast), holeFoe: () => this.battle.batter(), hurt: (p, by) => this.hurt(p, by), send: (type, m) => this.tell(type, m),
     });
     this.targets.push(this.powder);
     this.state.men = 0;
-    this.raiders = new Raiders(this.state, this.ship, (type, m) => this.tell(type, m), (p, by) => this.hurt(p, by));
+    this.raiders = new Raiders(this.state, this.ship, (type, m) => this.tell(type, m), (p, by) => this.hurt(p, by), Math.random, (p, b) => this.blows.add(p, b, this.state.t));
     this.targets.push(this.raiders);
     this.battle.targets = this.targets;
-    this.guards = new Guards(this.state, (p, by) => this.hurt(p as PlayerSchema, by), (type, m) => this.tell(type, m));
+    this.guards = new Guards(this.state, (p, by) => this.hurt(p as PlayerSchema, by), (type, m) => this.tell(type, m), Math.random, (p, b) => this.blows.add(p, b, this.state.t));
     this.targets.push(this.guards);
     this.state.lair = false;
     this.layHoard();
     this.diving = new Diving(this.state, this.haul, (p, by) => this.hurt(p, by));
-    this.sharks = new Sharks(this.state, (p, by) => this.hurt(p, by), (x, z) => this.sea.height(x, z), (p) => (p.frame === FRAME.SHIP ? shipToWorld(this.pose, p.x, p.y, p.z, this.w) : p));
+    this.sharks = new Sharks(this.state, (p, by) => this.hurt(p, by), (x, z) => this.sea.height(x, z), (p) => { const h = this.hullOf(p.frame); return h ? shipToWorld(h.pose, p.x, p.y, p.z, this.w) : p; });
     this.targets.push(this.sharks);
     this.arsenal = new Arsenal(this.ship, RAIDER, this.targets, (type, m) => this.tell(type, m));
     this.state.bound = 0;
     this.brains = new Brains({
       st: this.state, def: this.ship, foeDef: RAIDER, sim: this.sim, pose: this.pose, sea: this.sea, battle: this.battle, haul: this.haul, helm: this.bo, raiders: this.raiders, targets: this.targets,
       tell: (type, m) => this.tell(type, m), line: (p) => { this.lines[p.slot] = 0.4; }, raise: (p) => this.raise(p),
+    });
+    this.ables = new Ables({
+      st: this.state, def: this.ship, sim: this.sim, pose: this.pose, sea: this.sea, battle: this.battle, haul: this.haul,
+      tell: (type, m) => this.tell(type, m), seal: (h) => { this.battle.timbers.seal(h); this.dry(); }, line: (p, s) => { this.lines[p.slot] = s; }, carry: (p, way) => (way > 0 ? carry(p, this.ours, undefined) : carry(p, undefined, this.ours)),
     });
     // In tests of other things he keeps to the wheel, the anchor and the guns, unless they ask for the whole of him.
     this.brains.free = options.mates === undefined ? process.env.DM_TEST !== '1' : finite(options.mates, 0, 1, 1) > 0;
@@ -144,6 +160,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       if (v === 'stop') this.bo.stop();
       else if (p && typeof v === 'number' && Number.isFinite(v)) this.order(p, wrapAngle(v));
     });
+    const lookout = new Lookout(this.state, this.pose, (type, m) => this.tell(type, m));
+    this.onMessage('spy', (c, m: unknown) => { const p = this.state.players.get(c.sessionId); if (p) lookout.spy(p, m); });
     this.onMessage('buy', (c, ware: unknown) => { const p = this.state.players.get(c.sessionId), done = p && this.till.buy(p, ware, this.pose); if (done && 'no' in done) c.send('refused', { ware, no: done.no }); });
     this.onMessage('hero', (c, v: unknown) => { this.crew.pick(c.sessionId, v); });
     this.onMessage('name', (c, v: unknown) => this.crew.rename(c.sessionId, v));
@@ -160,7 +178,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     const p = new PlayerSchema();
     p.slot = BO; p.bot = true; p.name = 'Bo'; p.hero = 0;
     p.yaw = p.pitch = p.ctl = p.ctl2 = p.held = p.load = 0;
-    Object.assign(p, freshArms());
+    Object.assign(p, freshArms(), freshAble());
     this.state.players.set('bo', p);
     this.toWheel(p);
   }
@@ -174,7 +192,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   /** Colyseus calls this instead of `onLeave` when nobody said goodbye. It keeps the seat, and calls `onLeave` if they never return. */
   onDrop(client: Client): void { this.crew.drop(client.sessionId); this.allowReconnection(client, AWAY); }
   onReconnect(client: Client): void { this.crew.back(client.sessionId); }
-  onLeave(client: Client): void { this.crew.leave(client.sessionId); }
+  onLeave(client: Client): void { const p = this.state.players.get(client.sessionId); if (p) this.blows.forget(p); this.crew.leave(client.sessionId); }
 
   /** `brig` is the trader's to set: false until this crew has bought her. */
   private mayRefit(level: unknown): boolean { return level === 1 || this.state.brig; }
@@ -196,7 +214,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
 
   /** Bo goes the way he is shown. Shown an island, he takes her there and lays her alongside. Called from ashore, he brings her to you. */
   private order(p: PlayerSchema, yaw: number): void {
-    const raid = this.state.foe === FOE.SAILING, w = p.frame === FRAME.SHIP ? shipToWorld(this.pose, p.x, p.y, p.z, this.w) : p;
+    const raid = this.state.foe === FOE.SAILING, deck = this.hullOf(p.frame), w = deck ? shipToWorld(deck.pose, p.x, p.y, p.z, this.w) : p;
     const isle = p.frame === FRAME.LAND ? islandAt(p.x, p.z) : islandInSight(w.x, w.z, yaw);
     if (!isle) return this.bo.sail(yaw, raid);
     // Already there.
@@ -245,11 +263,14 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (station) { p.station = station; p.ctl = station === STATION.HELM ? s.wheel : station === STATION.SAIL ? s.sail : station === STATION.CAPSTAN ? s.anchor : 0; p.ctl2 = station === STATION.HELM ? s.pace : s.trim; }
     if (Array.isArray(m.place)) { const load = isBucket(p.load) ? p.load : LOAD.NONE; this.placeOnDeck(p); p.load = load; p.x = Number(m.place[0]); p.y = Number(m.place[1]); p.z = Number(m.place[2]); }
     if (Array.isArray(m.water)) { const [x, y, z] = m.water.map(Number); p.station = STATION.NONE; p.frame = FRAME.WATER; p.x = x; p.z = z; p.y = Math.max(y, seaBed(x, z)); p.vx = p.vy = p.vz = 0; p.grounded = false; this.diving.fresh(p.slot); }
+    if (Array.isArray(m.aboard) && this.state.foe) { p.station = STATION.NONE; p.frame = FRAME.FOE; p.x = Number(m.aboard[0]); p.z = Number(m.aboard[1]); p.y = deckHeight(RAIDER, p.z); p.vx = p.vy = p.vz = 0; p.grounded = true; }
+    if (m.fell) for (let i = 0; i < 3; i++) this.raiders.strike(i, 1e3);
     if (m.swim) { const w = shipToWorld(this.pose, m.over === undefined ? 9 : this.ship.beam + 2.4, 0, finite(m.over, -20, 20, 0), this.w); p.frame = FRAME.WATER; p.x = w.x; p.y = PLAYER.float; p.z = w.z; p.station = STATION.NONE; }
   }
 
   private placeOnDeck(p: PlayerSchema): void {
     if (p.load) this.haul.drop(p);
+    this.ables.moved(p);
     const s = this.ship.spawns[p.slot % this.ship.spawns.length];
     p.frame = FRAME.SHIP;
     p.x = s.x; p.y = this.ship.deck; p.z = s.z;
@@ -286,29 +307,44 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.battle.step(this.sim, this.pose, this.sea, dt);
     if (foe === FOE.SAILING && st.foe === FOE.SINKING) this.haul.spill(this.battle.foe.x, this.battle.foe.z);
     this.raiders.step(st.foe !== FOE.NONE, st.foe !== FOE.SAILING || this.battle.spared || this.battle.holdFire || this.sim.flood >= 1, this.battle.foePose, this.pose, this.sea, dt);
+    this.board();
     this.arsenal.record(this.pose, this.battle.foePose, st.foe !== FOE.NONE);
     this.haul.step(this.sim, this.pose, dt);
     this.till.step(dt);
     this.diving.step(dt);
     this.sharks.step(dt);
     this.powder.step(dt);
+    this.blows.step(st.t, (p) => st.hp[p.slot] > 0);
+    this.ables.step(dt);
     this.battle.timbers.step(dt);
     this.watch(dt);
     if (this.sim.flood < 1) this.recover(dt);
     if (this.sim.flood >= 1) this.goDown();
     this.syncShip();
     this.band.step(st, dt);
-    for (const p of st.players.values()) { this.haulIn(p, dt); this.changeFrame(p, dt); if (p.frame !== FRAME.SHIP && isBucket(p.load)) p.load = LOAD.NONE; }
+    for (const p of st.players.values()) { this.haulIn(p, dt); const was = p.frame; this.changeFrame(p, dt); if (p.frame !== was) this.ables.moved(p); if (p.frame !== FRAME.SHIP && isBucket(p.load)) p.load = LOAD.NONE; }
+  }
+
+  /** Is anybody of ours on her deck? Once none of hers is left standing to dispute it, she strikes. */
+  private board(): void {
+    const st = this.state, sailing = st.foe === FOE.SAILING;
+    this.battle.boarded = st.foe !== FOE.NONE && this.raiders.fencers.boarded;
+    if (!sailing || !this.battle.boarded || st.men & MEN.all) return;
+    this.battle.strike();
+    const f = this.battle.foe;
+    this.haul.prize(this.sim.flood < 1 && Math.hypot(f.x - this.sim.x, f.z - this.sim.z) < 90, f.x, f.z);
   }
 
   /** One step of one player's hands and feet, whoever moves them. */
   private act(p: PlayerSchema, input: PlayerInput, dt: number): void {
     const st = this.state, pressed = input.buttons & ~p.held, fresh = (pressed & BTN.USE) !== 0;
-    const was = p.station, blows = p.blows;
+    const was = p.station, blows = p.blows, ready = p.cool <= 1 && pressed & BTN.ABILITY && was !== STATION.ROPE && st.hp[p.slot] > 0;
     this.castaways.hear(p.slot, input, dt);
     if (pressed & (BTN.JUMP | BTN.DIVE) && this.sim.flood >= 1 && st.hp[p.slot] > 0) this.swimOut(p);
     stepPlayer(this.ship, p, input, dt);
-    if (p.blows !== blows && st.hp[p.slot] > 0) this.arsenal.blow(p, input, st.t - dt, this.sea);
+    if (ready) this.ables.press(p, input);
+    if (st.hp[p.slot] > 0) { if (p.blows !== blows) this.arsenal.blow(p, input, st.t - dt, this.sea); this.arsenal.swing(p, input, st.t - dt, this.sea); }
+    this.blows.saw(p, input.seen);
     const s = Math.sin(input.yaw), c = Math.cos(input.yaw), i = p.slot * 3;
     this.wish[i] = s * input.mz - c * input.mx; this.wish[i + 1] = c * input.mz + s * input.mx; this.wish[i + 2] = input.buttons & BTN.DIVE ? -1 : input.buttons & BTN.JUMP;
     const hole = p.station === STATION.NONE && p.frame === FRAME.SHIP && input.buttons & BTN.MEND ? holeInReach(st.holes, p) : undefined;
@@ -317,7 +353,10 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if ((fresh || (pressed & BTN.FIRE && p.load === LOAD.BUCKET_FULL)) && was === STATION.NONE) this.use(p);
     this.haul.work(p, input.buttons, pressed, this.pose, this.sea, dt, this.castaways.giving(p.slot));
     const gun = p.station - STATION.CANNON;
-    if (input.buttons & BTN.FIRE && this.ship.cannons[gun]) this.battle.fire(gun, p.ctl, p.ctl2, this.pose, this.sim);
+    if (input.buttons & BTN.FIRE && this.ship.cannons[gun]) {
+      const skips = primed(p);
+      if (this.battle.fire(gun, p.ctl, p.ctl2, this.pose, this.sim, skips ? SKIP.hops : 0) && skips) { p.knack = 0; p.cool = COOL.skip; }
+    }
   }
 
   /** The black island: what guards it, and whether its hoard still lies there. */
@@ -334,8 +373,10 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (m === 'foe-sighted') this.raiders.muster();
     this.broadcast(type, type === 'news' ? { t: this.state.t, id: m } : m);
   }
-  private mend(h: HoleSchema, dt: number): void {
-    if (this.battle.timbers.patch(h, dt) && this.battle.timbers.open === 0) this.tell('news', this.sim.flood < BAIL.tide ? 'tight' : 'tight-full');
+  private mend(h: HoleSchema, dt: number): void { if (this.battle.timbers.patch(h, dt)) this.dry(); }
+  /** That was one hole closed. Was it the last? */
+  private dry(): void {
+    if (this.battle.timbers.open === 0) this.tell('news', this.sim.flood < BAIL.tide ? 'tight' : 'tight-full');
   }
 
   /** A ball has come aboard. Anyone close to it is hurt and thrown. */
@@ -357,7 +398,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.downed[s] = HP.down; this.castaways.fresh(s);
     // Whatever they carried stays where they fell, and they wake on the ship.
     p.station = STATION.DOWN;
-    if (p.frame === FRAME.SHIP) p.vx = p.vz = 0;
+    if (onDeck(p.frame)) p.vx = p.vz = 0;
   }
   /** Knocked out for a few seconds, then back on deck and fit to fight. So does anyone left behind who has given up. While there is no ship to wake on, everyone waits. */
   private recover(dt: number): void {
@@ -418,10 +459,13 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     p.x = w.x; p.y = waterY(Math.max(w.y, seaBed(w.x, w.z)), level); p.z = w.z;
     p.vx = p.vz = 0; p.vy = 1; p.grounded = false;
     if (isBucket(p.load)) p.load = LOAD.NONE;
-    this.diving.fresh(p.slot);
+    this.diving.fresh(p.slot); this.ables.moved(p);
   }
   private leftBehind(p: PlayerSchema): boolean { return leftBehind(p.frame, Math.hypot(p.x - this.pose.x, p.z - this.pose.z), this.sim.flood); }
   private lost = false;
+  /** Blows aimed at the crew, held until each has seen theirs. */
+  private blows = new Blows((p, by) => this.hurt(p, by), (p) => this.hullOf(p.frame)?.pose.heading ?? 0,
+    (p, b, how) => { if (how) this.broadcast('met', { t: this.state.t, slot: p.slot, how, heavy: !!b.heavy }); });
 
   private use(p: PlayerSchema): void {
     const h = this.haul.handyFor(p, this.pose, this.sea);
@@ -502,15 +546,10 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
 
   /** Anyone in the water, or wading, who comes up against the hull and wants to go up takes hold of it. The climb itself is in the shared step. */
   private grab(p: PlayerSchema): boolean {
-    if (this.loose[p.slot] > 0 || this.wish[p.slot * 3 + 2] < 0 || this.sim.flood >= 1 || (p.frame === FRAME.LAND && p.y > 0.2) || this.state.hp[p.slot] <= 0) return false;
-    const l = this.toShip(p), i = p.slot * 3, sin = Math.sin(this.sim.heading), cos = Math.cos(this.sim.heading), x = this.wish[i], z = this.wish[i + 1];
-    if (!grabsHull(this.ship, l, cos * x - sin * z, sin * x + cos * z, this.wish[i + 2] > 0)) return false;
-    p.frame = FRAME.SHIP;
-    p.x = l.x; p.y = l.y; p.z = l.z;
-    p.vx = p.vy = p.vz = 0;
-    p.station = STATION.CLIMB_HULL;
-    p.grounded = false;
-    return true;
+    const i = p.slot * 3;
+    if (this.loose[p.slot] > 0 || this.wish[i + 2] < 0 || (p.frame === FRAME.LAND && p.y > 0.2) || this.state.hp[p.slot] <= 0) return false;
+    for (const h of [this.ours, this.hers]) if (this.afloat(h) && takeHold(p, h, this.toShip(p, h.pose), this.wish[i], this.wish[i + 1], this.wish[i + 2] > 0)) return true;
+    return false;
   }
   /** A line has been thrown to them: hauled in hand over hand, and then up her side like anybody who takes hold of it. */
   private haulIn(p: PlayerSchema, dt: number): void {
@@ -535,36 +574,33 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     p.station = STATION.NONE;
   }
 
-  private toShip(p: PlayerSchema): Vec3 {
-    return worldToShip(this.pose, p.x, p.frame === FRAME.WATER ? worldY(p.y, this.sea.height(p.x, p.z)) : p.y, p.z, this.v);
+  private toShip(p: PlayerSchema, pose = this.pose): Vec3 {
+    return worldToShip(pose, p.x, p.frame === FRAME.WATER ? worldY(p.y, this.sea.height(p.x, p.z)) : p.y, p.z, this.v);
   }
-  /** Hand someone's own speed over between the deck and the world. `way` is +1 going out of the ship, -1 coming aboard. */
-  private carryOver(p: PlayerSchema, way: 1 | -1): void {
-    const sin = Math.sin(this.sim.heading), cos = Math.cos(this.sim.heading), v = this.sim.speed;
-    if (way < 0) { p.vx -= sin * v; p.vz -= cos * v; }
-    const { vx, vz } = p;
-    p.vx = cos * vx + way * sin * vz; p.vz = -way * sin * vx + cos * vz;
-    if (way > 0) { p.vx += sin * v; p.vz += cos * v; }
-  }
+  private hullOf(frame: number): Hull | undefined { return onShip(frame) ? this.ours : onFoe(frame) ? this.hers : undefined; }
+  /** Is she there, and not going down? */
+  private afloat(h: Hull): boolean { return h.sim.flood < 1 && (h === this.ours || this.state.foe === FOE.SAILING || this.state.foe === FOE.TAKEN); }
 
-  /** Only the server moves someone between the ship, the water and the shore. */
+  /** Only the server moves someone between the two ships, the water and the shore. */
   private changeFrame(p: PlayerSchema, dt: number): void {
-    const d = this.ship;
-    if (p.frame === FRAME.SHIP) {
-      if (isClimbing(p.station)) return;
-      // Below the floor of the hold there is only sea: someone let go of her side, deep down where she is narrow.
-      const out = Math.abs(p.x) > hullHalfWidth(d, p.z) + 0.15 || p.z < d.stern || p.z > d.bow || p.y < d.hold.floor - 0.4;
+    const d = this.ship, from = this.hullOf(p.frame);
+    // On Rook's rope they are nobody's until it lets go, unless what it hangs from goes down.
+    if (p.station === STATION.ROPE && (from !== this.hers || this.afloat(this.hers))) return;
+    if (from) {
+      // The raider goes down, or is gone, from under whoever is aboard her: once they are chest deep they are swimming.
+      const sinks = from === this.hers && !this.afloat(from);
+      if (isClimbing(p.station) && !sinks) return;
+      const out = overside(from.def, p);
+      if (!out && !sinks) return;
+      const w = shipToWorld(from.pose, p.x, p.y, p.z, this.w), y = waterY(w.y, this.sea.height(w.x, w.z));
+      if (sinks && (y < -0.9 || this.state.foe === FOE.NONE)) return this.goSwimming(p, from, w, y);
       if (!out) return;
-      const w = shipToWorld(this.pose, p.x, p.y, p.z, this.w), y = waterY(w.y, this.sea.height(w.x, w.z));
+      const other = from === this.ours ? this.hers : this.ours;
+      if (this.afloat(other) && this.state.hp[p.slot] > 0 && leap(p, from, other, w)) return;
       // Over a pier or the shallows they come down on land. Otherwise they are swimming once they are wet.
       const land = landFloor(w.x, w.z, w.y) > WADE.float;
-      if (!land && (p.y > railTop(d, p.z) || y > 0.1)) return;
-      p.frame = land ? FRAME.LAND : FRAME.WATER;
-      p.x = w.x; p.y = land ? w.y : y; p.z = w.z;
-      this.carryOver(p, 1);
-      this.loose[p.slot] = 0.5;
-      p.station = STATION.NONE;
-      p.grounded = false;
+      if (!land && (p.y > railTop(from.def, p.z) || y > 0.1)) return;
+      this.goSwimming(p, from, w, land ? w.y : y, land);
       return;
     }
     this.loose[p.slot] -= dt;
@@ -576,14 +612,22 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       if (l.z < d.stern + 0.4 || l.z > d.bow - 0.8 || Math.abs(l.x) > hullHalfWidth(d, l.z) - 0.25 || l.y < deckHeight(d, l.z) - 0.6) return;
       p.frame = FRAME.SHIP;
       p.x = l.x; p.y = l.y; p.z = l.z;
-      this.carryOver(p, -1);
+      carry(p, undefined, this.ours);
       return;
     }
     if (groundHeight(p.x, p.z) > WADE.stand) { p.frame = FRAME.LAND; p.y = worldY(p.y, this.sea.height(p.x, p.z)); return; }
     // Nobody is swum through by a hull, ours or hers. A foundering one lets them be.
-    const level = this.sea.height(p.x, p.z), foe = this.battle;
-    if (this.sim.flood < 1) shove(d, this.pose, this.sim.speed, p, level);
-    if (this.state.foe === FOE.SAILING) shove(RAIDER, foe.foePose, foe.foe.speed, p, level);
+    const level = this.sea.height(p.x, p.z);
+    for (const h of [this.ours, this.hers]) if (this.afloat(h)) shove(h.def, h.pose, h.sim.speed, p, level);
+  }
+  /** Off a deck and into the water, or onto the ground under it, with the way they had. */
+  private goSwimming(p: PlayerSchema, from: Hull, w: Vec3, y: number, land = false): void {
+    p.frame = land ? FRAME.LAND : FRAME.WATER;
+    p.x = w.x; p.y = y; p.z = w.z;
+    carry(p, from, undefined);
+    this.loose[p.slot] = 0.5;
+    if (p.station !== STATION.DOWN) p.station = STATION.NONE;
+    p.grounded = false;
   }
 
   private syncShip(): void {

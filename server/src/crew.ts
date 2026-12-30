@@ -1,4 +1,4 @@
-import { HEROES, cleanName, freshArms, heroOf } from '@dreadmates/shared';
+import { HEROES, STATION, cleanName, freshAble, freshArms, heroOf } from '@dreadmates/shared';
 import { PlayerSchema, type VoyageState } from './schema.ts';
 
 /** What a friend asks for as they come aboard. All of it may be missing or nonsense. */
@@ -76,6 +76,9 @@ export class Crew {
     this.dismiss(h.id);
     const own = p.name !== heroOf(p.hero)?.name;
     p.hero = h.id;
+    // A new hero starts afresh, and lets go of whatever the last one was doing.
+    if (p.station === STATION.ROPE) p.station = STATION.NONE;
+    Object.assign(p, freshAble());
     if (!own) p.name = h.name;
     this.muster();
     return true;
@@ -131,7 +134,7 @@ export class Crew {
     p.slot = slot; p.hero = hero; p.bot = bot; p.name = heroOf(hero)?.name ?? '';
     // Unset fields would reach other players as undefined.
     p.yaw = p.pitch = p.ctl = p.ctl2 = p.held = p.load = 0;
-    Object.assign(p, freshArms());
+    Object.assign(p, freshArms(), freshAble());
     this.hooks.board(p);
     this.st.players.set(id, p);
     return p;

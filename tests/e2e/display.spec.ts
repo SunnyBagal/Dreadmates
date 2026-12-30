@@ -16,6 +16,22 @@ test('from the spot where you start, turning to the island offers to sail there'
   expect(faults).toEqual([]);
 });
 
+test('a tap on T while the page stalls still sends her to the island, and is not taken for holding it', async ({ browser }) => {
+  const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults);
+  await p.evaluate(async (t) => {
+    const d = window.__dm, key = (type: string) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyT', key: 't' })), frame = () => new Promise(requestAnimationFrame);
+    d.controls.yaw = Math.atan2(t.x - d.pose.x, t.z - d.pose.z) - d.pose.heading;
+    await frame(); await frame();
+    key('keydown');
+    const from = performance.now(); while (performance.now() - from < 700);
+    // The page draws again before it hears that the key came up.
+    await frame(); await frame();
+    key('keyup');
+  }, { x: TREASURE.x, z: TREASURE.z });
+  await expect(p.locator('#bo')).toContainText('Gullbone Isle');
+  expect(faults).toEqual([]);
+});
+
 test('the longest news keeps clear of the compass and the note', async ({ browser }) => {
   const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults);
   await p.evaluate(() => { document.getElementById('stats')!.hidden = true; });
@@ -56,5 +72,30 @@ test('two who stand on the same spot do not see the inside of each other', async
   await expect.poll(drawn).toBe(false);
   await send(b, { place: [0, 1.5, 4.2] });
   await expect.poll(drawn).toBe(true);
+  expect(faults).toEqual([]);
+});
+
+test('Bo is nobody’s hero and no friend: alone you sail alone, and may change back to Rook', async ({ browser }) => {
+  const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults);
+  await p.evaluate(() => window.__dm.choose());
+  const cards = p.locator('.card'), rook = cards.nth(0).locator('.take'), ember = cards.nth(1).locator('.take');
+  await expect(p.locator('.choose-say')).toContainText('You sail alone');
+  await ember.click();
+  await expect(ember).toHaveAttribute('aria-pressed', 'true');
+  await expect(rook).toBeEnabled();
+  await rook.click();
+  await expect(rook).toHaveAttribute('aria-pressed', 'true');
+  expect(faults).toEqual([]);
+});
+
+test('left behind in the water, F has to be held, and a gauge shows how long', async ({ browser }) => {
+  const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults);
+  await send(p, { at: [0, 0, 0], shark: false, water: [90, 0, 0] });
+  await expect(p.locator('#prompt')).toContainText('Hold to give up and wake aboard');
+  await p.keyboard.down('f');
+  await expect(p.locator('#gauge')).toContainText('keep holding');
+  await expect.poll(() => p.evaluate(() => window.__dm.self().frame)).toBe(0);
+  await p.keyboard.up('f');
+  await expect(p.locator('#gauge')).toBeHidden();
   expect(faults).toEqual([]);
 });

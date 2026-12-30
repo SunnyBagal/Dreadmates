@@ -12,6 +12,8 @@ export const BUSY = { NONE: 0, DIGGING: 1, HAULING: 2, EATING: 3, /** Holding F 
 const AFLOAT = 240, FIND = 45;
 /** Seconds a small chest can be raised from the sea bed before the sand has it. The great chest waits for ever. */
 const SUNK = 900;
+/** Metres from the middle of a prize at which her cargo floats. */
+const RAIDER_CLEAR = 5;
 /** Metres from the pit at which finds are set down. */
 const ASIDE = 1.1;
 const sinks = (kind: number): boolean => kind === LOOT.CHEST || kind === LOOT.COFFER || kind === LOOT.HOARD;
@@ -36,6 +38,8 @@ export class Haul {
   private worked = 0;
   /** Has the chest been aboard on this voyage yet? The first time it leaves harbour, raiders hear of it. */
   aboard = false;
+  /** The raider, while there is one: what is let go of aboard her goes over her side. */
+  hers?: { def: ShipDef; pose: Pose };
   private reach: Handy = { act: '', item: -1 };
   private w: Vec3 = { x: 0, y: 0, z: 0 };
 
@@ -155,6 +159,25 @@ export class Haul {
     return undefined;
   }
 
+  /**
+   * She has struck, and all that was in her is handed across: the whole of the `CARGO` table, not just what would have floated up. It is stacked
+   * on our deck where there is room, clear of everything else, and what there is no room for goes into the water by her.
+   */
+  prize(aboard: boolean, x: number, z: number): void {
+    const d = this.def, st = this.st, taken = (px: number, pz: number): boolean => st.loot.some((o) => o.kind && !o.by && o.frame === FRAME.SHIP && Math.abs(o.y - d.deck) < 0.8 && Math.hypot(o.x - px, o.z - pz) < 0.6);
+    let spot = 0;
+    for (const [kind] of CARGO) {
+      let px = 0, pz = 0, room = false;
+      for (; aboard && !room && spot < 24; spot++) {
+        px = (spot % 3 - 1) * 0.8; pz = d.mast.z - 1.9 - Math.floor(spot / 3) * 0.8;
+        room = Math.abs(floorAt(d, px, pz, d.deck) - d.deck) < 0.05 && !taken(px, pz);
+      }
+      const slot = room ? this.free() : -1;
+      if (slot >= 0) this.lay(st.loot[slot], kind, FRAME.SHIP, px, d.deck, pz, this.random() * 6.28);
+      else { const g = this.random() * 6.28, far = RAIDER_CLEAR + this.random() * 3; this.float(kind, x + Math.sin(g) * far, z + Math.cos(g) * far); }
+    }
+  }
+
   /** For tests: something to carry. */
   give(p: PlayerSchema, kind: number): void { this.drop(p); const slot = this.free(); if (slot < 0) return; const a = this.st.loot[slot]; this.lay(a, kind, p.frame, p.x, p.y, p.z, 0); a.by = p.slot + 1; p.load = kind; }
   /** For tests: put these aboard, along the deck or on a lower floor. */
@@ -194,7 +217,7 @@ export class Haul {
     a.kind = LOOT.NONE; a.by = 0; p.load = 0;
     this.send('news', 'stowed');
   }
-  private take(p: PlayerSchema, slot: number): void {
+  take(p: PlayerSchema, slot: number): void {
     let a = this.st.loot[slot];
     if (a.kind === LOOT.FRUIT) {
       if (this.st.food >= FOOD.most) return this.send('news', 'larder-full');
@@ -226,6 +249,10 @@ export class Haul {
       const x = Math.max(-hullHalfWidth(d, at.z) + 0.6, Math.min(hullHalfWidth(d, at.z) - 0.6, at.x));
       this.rest(a, FRAME.SHIP, x, Math.max(d.hold.floor, floorAt(d, x, at.z, p.y)), at.z, yaw);
       return;
+    }
+    if (p.frame === FRAME.FOE && this.hers) {
+      const side = p.x < 0 ? -1 : 1, w = shipToWorld(this.hers.pose, side * (hullHalfWidth(this.hers.def, p.z) + 0.9), 0, p.z, this.w);
+      return this.into(a, w.x, w.z, 0, yaw + this.hers.pose.heading);
     }
     const at = setDown(p, yaw, (x, z) => { const f = landFloor(x, z, p.y); return p.frame === FRAME.LAND && f > WADE.float && Math.abs(f - p.y) < 0.6; });
     this.into(a, at.x, at.z, p.frame === FRAME.LAND ? p.y : 0, yaw);

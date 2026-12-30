@@ -15,6 +15,8 @@ export const PlayerSchema = schema({
   yaw: t.float32(), pitch: t.float32(),
   /** Weapons. See `Arms` in the shared rules. */
   item: t.uint8(), pistol: t.uint8(), rifle: t.uint8(), wait: t.uint8(), charge: t.uint8(), blows: t.uint8(), guard: t.uint8(), cut: t.uint8(),
+  /** The hero's ability. See `Able` in the shared rules. */
+  cool: t.uint16(), knack: t.uint16(), hook: t.uint8(), ax: t.float32(), ay: t.float32(), az: t.float32(), rope: t.float32(),
   /** Who they are: one of HERO, the name over their head, and whether the server plays them. */
   hero: t.uint8(), name: t.string(), bot: t.boolean(),
 }, 'Player');
@@ -45,6 +47,12 @@ export const LootSchema = schema({
 }, 'Loot');
 export type LootSchema = SchemaType<typeof LootSchema>;
 
+/** One link of a current that Nix leaves. See `Flow` in the shared rules. */
+export const FlowSchema = schema({
+  on: t.uint8(), x: t.float32(), y: t.float32(), z: t.float32(), dx: t.float32(), dy: t.float32(), dz: t.float32(),
+}, 'Flow');
+export type FlowSchema = SchemaType<typeof FlowSchema>;
+
 /** One guardian of the black island. See `GUARD` and `ACT` in the shared rules. Asleep, it sends nothing. */
 export const GuardSchema = schema({
   kind: t.uint8(), act: t.uint8(),
@@ -60,18 +68,28 @@ export const SharkSchema = schema({
   yaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }), pitch: t.quantized({ min: -1.2, max: 1.2, bits: 8 }), hp: t.quantized({ min: 0, max: 1, bits: 8 }),
 }, 'Shark');
 export type SharkSchema = SchemaType<typeof SharkSchema>;
+/** One of the raider's crew once he has left his post to fight, in her own space. At his post `loose` is false, and nothing is sent. */
+export const ManSchema = schema({
+  loose: t.boolean(),
+  x: t.quantized({ min: -6, max: 6, bits: 16 }), y: t.quantized({ min: -4, max: 20, bits: 16 }), z: t.quantized({ min: -16, max: 16, bits: 16 }),
+  yaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }),
+  /** Whether his cutlass is out, how many strokes he has begun and which the last one was, and whether his guard is up. */
+  armed: t.boolean(), blows: t.uint8(), cut: t.uint8(), guard: t.boolean(),
+}, 'Man');
+export type ManSchema = SchemaType<typeof ManSchema>;
 export const VoyageState = schema({
   /** Simulated seconds. Waves, ship and crew are all drawn against this one clock. */
   t: t.float64(),
   storm: t.float32(),
-  /** Which ship this crew sails. Fixed for the voyage. */
+  /** Which ship this crew sails. The captain can change her at a pier. */
   level: t.uint8(),
   ship: ShipSchema,
-  /** 0 no enemy, 1 sailing, 2 going down. */
+  /** 0 no enemy, 1 sailing, 2 going down, 3 she has struck her colours to us. */
   foe: t.uint8(),
   enemy: ShipSchema,
   /** Her crew on deck. See `MEN` in the shared rules. */
   men: t.uint8(),
+  fencers: t.array(ManSchema),
   holes: t.array(HoleSchema),
   /** How sound her timbers are, 0 to 1. Holes wear it down, a patch alone does not bring it back, planks do. */
   hull: t.float32(),
@@ -90,6 +108,7 @@ export const VoyageState = schema({
   /** Breath left by crew slot, in hundredths. Only what is below full matters to anyone. */
   breath: t.array('uint8'),
   loot: t.array(LootSchema),
+  flows: t.array(FlowSchema),
   /** The crew's shared purse and larder, how many chests they have sold, and which spot this map marks. */
   gold: t.uint32(), food: t.uint8(), voyage: t.uint8(), site: t.uint8(),
   /** How many of each thing the trader has left, and whether this crew may sail the Brig. See `WARES`. */

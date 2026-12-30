@@ -1,4 +1,4 @@
-import { BTN, FRAME, LOAD, bucketHook, hullHalfWidth, isBucket, islandAt, landFloor, onShip, shipToWorld, stationById, type ShipDef } from '@dreadmates/shared';
+import { BTN, FRAME, LOAD, bucketHook, hullHalfWidth, isBucket, islandAt, landFloor, onDeck, onFoe, onShip, RAIDER, shipToWorld, stationById, worldToShip, type ShipDef } from '@dreadmates/shared';
 import type { Brains } from './brains.ts';
 import { flat, vec, type Mind } from './mind.ts';
 import { deckOf, shoreAt } from './way.ts';
@@ -32,7 +32,8 @@ export function railBy(d: ShipDef, x: number, z: number, side: number = x < 0 ? 
 export function go(b: Brains, m: Mind, frame: number, x: number, y: number, z: number, near: number, dt: number, pace = 1): boolean {
   const { p, body } = m, d = b.world.def;
   if (onShip(p.frame) && onShip(frame)) return body.walk(d, b.ways, x, y, z, near, pace, dt);
-  if (onShip(p.frame)) { overboard(b, m, x, z, dt); return false; }
+  if (onFoe(p.frame) && onFoe(frame)) return body.walk(RAIDER, b.ways, x, y, z, near, pace, dt);
+  if (onDeck(p.frame)) { if (onShip(frame)) overboard(b, m, b.world.pose.x, b.world.pose.z, dt); else overboard(b, m, x, z, dt); return false; }
   if (onShip(frame)) { board(b, m, dt); return false; }
   const far = Math.hypot(x - p.x, z - p.z);
   if (far < near) return true;
@@ -62,8 +63,8 @@ function beach(m: Mind, net: NonNullable<ReturnType<typeof shoreAt>>, x: number,
 
 /** Off the ship toward a point in the world: across to a pier if there is one, or over the rail. */
 function overboard(b: Brains, m: Mind, x: number, z: number, dt: number): void {
-  const { p, body } = m, { def: d, pose } = b.world;
-  b.toShip(x, 0, z, l);
+  const { p, body } = m, hers = onFoe(p.frame), d = hers ? RAIDER : b.world.def, pose = hers ? b.world.battle.foePose : b.world.pose;
+  worldToShip(pose, x, 0, z, l);
   const side = Math.abs(l.x) < d.beam && Math.abs(l.z) < d.bow ? 1 : l.x < 0 ? -1 : 1;
   const r = railBy(d, l.x, Math.max(d.stern + 1.5, Math.min(d.bow - 2.5, l.z)), side);
   if (p.y > d.deck + d.rail - 0.3 && Math.abs(p.x) > hullHalfWidth(d, p.z) - 0.6 && p.z > d.quarterZ) { body.drift(side, 0); return; }

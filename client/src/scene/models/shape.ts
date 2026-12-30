@@ -15,11 +15,16 @@ const middle = (r: V[]): V => { let s: V = [0, 0, 0]; for (const p of r) s = add
  */
 export function loft(b: Builder, rings: V[][], o: { from?: boolean; to?: boolean; crease?: number; shade?: (ring: number, face: number) => number } = {}): void {
   const { from = true, to = true, crease = 0.55, shade } = o, n = rings[0].length, mid = rings.map(middle);
-  const face = rings.slice(1).map((next, r) => rings[r].map((p, i): V => {
-    const j = (i + 1) % n, q = rings[r][j], c = next[j], d = next[i], f = norm(cross(sub(c, p), sub(d, q)));
-    const out = sub(middle([p, q, c, d]), middle([mid[r], mid[r + 1]]));
-    return dot(f, out) < 0 ? [-f[0], -f[1], -f[2]] : f;
-  }));
+  const face = rings.slice(1).map((next, r) => {
+    // Which way is out is settled once for the whole ring: inside a groove, a face may well look toward the middle.
+    let way = 0;
+    const raw = rings[r].map((p, i): V => {
+      const j = (i + 1) % n, q = rings[r][j], c = next[j], d = next[i], f = cross(sub(c, p), sub(d, q));
+      way += dot(f, sub(middle([p, q, c, d]), middle([mid[r], mid[r + 1]])));
+      return norm(f);
+    });
+    return way < 0 ? raw.map((f): V => [-f[0], -f[1], -f[2]]) : raw;
+  });
   const corner = (r: number, i: number, f: V): V => {
     let s: V = [0, 0, 0];
     for (const q of [r - 1, r]) for (const k of [i - 1, i]) { const g = face[q]?.[(k + n) % n]; if (g && dot(g, f) > crease) s = add(s, g); }

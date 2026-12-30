@@ -1,12 +1,14 @@
-import { BTN, FRAME, GRAVITY, approach, clamp, smoothstep } from './constants.ts';
-import { STATION, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth, mastLadder, overOpening, railTop, solidTop, stationById, type Ladder, type ShipDef, type Station } from './ship.ts';
+import { BTN, FRAME, GRAVITY, approach, clamp, onFoe, smoothstep } from './constants.ts';
+import { RAIDER, STATION, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth, mastLadder, overOpening, railTop, solidTop, stationById, type Ladder, type ShipDef, type Station } from './ship.ts';
 import { PIER, islandAt, landFloor, type Island } from './islands.ts';
 import { ROCKS } from './sailing.ts';
 import { BODY, offWrecks, seaBed, stackWidth } from './deep.ts';
 import { layOf, traverseOf } from './combat.ts';
+import { DASH, WARD, lunging } from './blade.ts';
 import { stepArms, type Arms } from './weapons.ts';
+import { STREAM, bursting, flying, stepAble, stepRope, type Able } from './able.ts';
 
-export interface PlayerState extends Partial<Arms> {
+export interface PlayerState extends Partial<Arms>, Partial<Able> {
   /** Their place in the crew. */
   slot?: number;
   frame: number;
@@ -48,7 +50,7 @@ const WHEEL_RATE = 1.9, SPRING_RATE = 2.6, SAIL_RATE = 0.42, TRIM_RATE = 0.7, HA
 /** What can be in someone's arms, and how much of their speed it leaves them. */
 export const LOAD = { NONE: 0, CHEST: 1, CRATE: 2, /** Never in the arms: it goes straight to the larder. */ FRUIT: 3, /** Goods to sell. */ BARREL: 4, /** Gunpowder: worth a lot, and it goes up. */ POWDER: 5, /** The bailing bucket, empty and full. Never sold. */ BUCKET: 6, BUCKET_FULL: 7, /** A small chest. */ COFFER: 8, /** The guarded hoard of the black island. */ HOARD: 9, /** A bundle of repair planks. */ PLANKS: 10 } as const;
 const PACE: Record<number, number> = { [LOAD.CHEST]: 0.9, [LOAD.CRATE]: 0.9, [LOAD.BARREL]: 0.9, [LOAD.POWDER]: 0.9, [LOAD.COFFER]: 0.95, [LOAD.HOARD]: 0.75, [LOAD.PLANKS]: 0.9, [LOAD.BUCKET_FULL]: 0.95 };
-const ease = (p: PlayerState): number => PACE[p.load] ?? 1;
+const ease = (p: PlayerState): number => (PACE[p.load] ?? 1) * (p.guard ? WARD.pace : 1);
 
 export const isClimbing = (station: number): boolean => station >= STATION.CLIMB_PORT;
 
@@ -57,7 +59,7 @@ const LIMP: PlayerInput = { mx: 0, mz: 0, yaw: 0, pitch: 0, buttons: 0 };
 const limp = (i: PlayerInput): PlayerInput => { LIMP.yaw = i.yaw; LIMP.pitch = i.pitch; return LIMP; };
 /**
  * One fixed step for one player. Depends only on the player's own state and input, and the shape of
- * their ship: never on where the ship is, so the client can replay it and always reach the server's answer.
+ * their ship, or the raider's while they are aboard her: never on where the ship is, so the client can replay it and always reach the server's answer.
  */
 export function stepPlayer(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number): void {
   const pressed = i.buttons & ~p.held;
@@ -65,7 +67,10 @@ export function stepPlayer(d: ShipDef, p: PlayerState, i: PlayerInput, dt: numbe
   p.yaw = i.yaw;
   p.pitch = i.pitch;
   stepArms(p, i, pressed);
+  stepAble(p, pressed);
+  if (p.station === STATION.ROPE) return stepRope(onFoe(p.frame) ? RAIDER : d, p, i, pressed, dt);
   if (p.frame === FRAME.WATER) return stepSwimmer(p, i, pressed, dt);
+  if (p.frame === FRAME.FOE) d = RAIDER;
   if (p.frame === FRAME.LAND) return stepLand(p, p.station === STATION.DOWN ? limp(i) : i, dt);
   if (p.station === STATION.DOWN) return stepDeck(d, p, limp(i), dt);
   if (p.station === STATION.CLIMB_MAST) {
@@ -180,6 +185,12 @@ function stepHull(d: ShipDef, p: PlayerState, dt: number): void {
 
 /** Walk direction from the view angle. The view looks along (sin yaw, cos yaw), and +x is to the left. */
 function wish(p: PlayerState, i: PlayerInput, speed: number, accel: number, dt: number): void {
+  if (p.grounded && lunging(p)) {
+    // The step behind the point. Steering waits until it is over.
+    const k = 1 - Math.exp(-24 * dt);
+    p.vx += (Math.sin(i.yaw) * DASH - p.vx) * k; p.vz += (Math.cos(i.yaw) * DASH - p.vz) * k;
+    return;
+  }
   let f = i.mz, r = i.mx;
   const n = Math.hypot(f, r);
   if (n > 1) { f /= n; r /= n; }
@@ -199,7 +210,7 @@ function stepDeck(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number): void 
     p.grounded = false;
     return;
   }
-  wish(p, i, PLAYER.walk * ease(p), p.grounded ? 16 : 3.5, dt);
+  wish(p, i, PLAYER.walk * ease(p), p.grounded ? 16 : flying(p) ? 0.4 : 3.5, dt);
   if (p.grounded && i.buttons & BTN.JUMP) { p.vy = PLAYER.jump; p.grounded = false; }
   const x = p.x, y = p.y, z = p.z;
   p.vy -= GRAVITY * dt;
@@ -233,7 +244,7 @@ const outboard = (d: ShipDef, x: number, z: number): boolean =>
   Math.abs(x) > hullHalfWidth(d, z) - 0.05 || z < d.stern + 0.12 || z > d.bow - 0.45;
 
 /** `x` and `z` are where this step began. */
-function collide(d: ShipDef, p: PlayerState, x: number, z: number): void {
+export function collide(d: ShipDef, p: PlayerState, x: number, z: number): void {
   const r = PLAYER.radius, out = outboard(d, p.x, p.z);
   if (!out) for (const s of d.solids) {
     if (p.x <= s.x0 - r || p.x >= s.x1 + r || p.z <= s.z0 - r || p.z >= s.z1 + r) continue;
@@ -335,7 +346,8 @@ function stepSwimmer(p: PlayerState, i: PlayerInput, pressed: number, dt: number
   if (p.y > -0.5) {
     wish(p, i, PLAYER.walk * ease(p), 0.8, dt);
     p.vy -= GRAVITY * dt;
-  } else {
+  } else if (!out && bursting(p)) burst(p, i, dt);
+  else {
     const dive = (i.buttons & BTN.DIVE) !== 0, heft = out ? LIFELESS : HEFT[p.load] ?? FREE;
     const free = dive || (i.mz > 0 && i.pitch < PLUNGE) ? 1 : smoothstep(-HOLD.from, -HOLD.to, -p.y);
     // Under water you go the way you look. On the surface only which way you face matters.
@@ -374,6 +386,13 @@ function stepSwimmer(p: PlayerState, i: PlayerInput, pressed: number, dt: number
   // Pressed from several sides at once, you are still only eased.
   const by = Math.hypot(p.x - x, p.y - y, p.z - z);
   if (by > EASE) { const k = EASE / by; p.x = x + (p.x - x) * k; p.y = y + (p.y - y) * k; p.z = z + (p.z - z) * k; }
+}
+/** Nix at full speed, straight the way they look. Along the surface the waves hold them; looking up they leap clear of it. */
+function burst(p: PlayerState, i: PlayerInput, dt: number): void {
+  const k = 1 - Math.exp(-7 * dt), top = p.y > HOLD.from, skim = top && i.pitch > PLUNGE / 2 && i.pitch < 0.3, flat = skim ? 1 : Math.cos(i.pitch);
+  p.vx += (Math.sin(i.yaw) * flat * STREAM.speed - p.vx) * k;
+  p.vz += (Math.cos(i.yaw) * flat * STREAM.speed - p.vz) * k;
+  p.vy += skim ? ((PLAYER.float - p.y) * 9 - p.vy * 3.6) * dt : (Math.sin(i.pitch) * STREAM.speed - p.vy) * k;
 }
 /** Round a pier's posts and under its planks, and off whatever else stands in the shallows. */
 function alongside(p: PlayerState, isle: Island): void {
@@ -415,7 +434,7 @@ function stepLand(p: PlayerState, i: PlayerInput, dt: number): void {
   }
   const still = i.mx === 0 && i.mz === 0, wet = clamp((-p.y - 0.2) / 0.9, 0, 1);
   // A jump carries: only steering in the air takes your way off.
-  wish(p, i, PLAYER.walk * ease(p) * (1 - wet * 0.4), p.grounded ? 16 : still ? 0.3 : 3.5, dt);
+  wish(p, i, PLAYER.walk * ease(p) * (1 - wet * 0.4), p.grounded ? 16 : still || flying(p) ? 0.3 : 3.5, dt);
   if (p.grounded && i.buttons & BTN.JUMP) { p.vy = PLAYER.jump * (1 - wet * 0.35); p.grounded = false; }
   const y = p.y, r = PLAYER.radius;
   p.vy -= GRAVITY * dt;
