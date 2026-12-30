@@ -31,7 +31,7 @@ export class Saffron implements HeroPart {
     const { kit } = this, at = potSpot(kit.hull(p.frame)?.def, p);
     const work = kit.put({ kind: WORK.POT, slot: p.slot, frame: p.frame, ...at, yaw: p.yaw, n: 0, seconds: POT.lasts });
     if (!work) return false;
-    const d = doll({ frame: p.frame, ...at, girth: POT.girth, tall: POT.tall, draws: 0.8, hit: () => this.tip(this.pot?.work.yaw ?? 0, false) });
+    const d = doll({ frame: p.frame, ...at, girth: POT.girth, tall: POT.tall, draws: 0.8, thing: true, hit: () => this.tip(this.pot?.work.yaw ?? 0, false) });
     this.pot = { work, doll: d, spilt: false };
     kit.battle.ruses.dolls.push(d);
     return true;

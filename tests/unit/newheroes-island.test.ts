@@ -40,6 +40,15 @@ describe.each([['a Skullback', GUARD.SKULLBACK], ['the Bellwarden', GUARD.BELLWA
     expect(blind).toBeGreaterThan(big ? 0.3 : 2); expect(blind).toBeLessThan(big ? 1 : 4);
   });
 });
+test("the Bellwarden pays Saffron's pot no heed, and still falls for the straw man after it", () => {
+  const w = isle(HERO.SAFFRON, GUARD.BELLWARDEN, 7), silk = w.r.join('b', { hero: HERO.SILK }); let pot = 0, straw = 0;
+  Object.assign(silk, { frame: w.p.frame, x: w.p.x + 1, y: w.p.y, z: w.p.z, station: w.p.station, grounded: true }); w.press();
+  const { dolls } = w.r.room.battle.ruses; expect(dolls).toHaveLength(1);
+  const look = () => { w.st.hp[silk.slot] = 100; if (w.mind.doll?.thing) pot++; else if (w.mind.doll) straw++; };
+  w.run(5, look); expect(pot).toBe(0); expect(w.mind.duped).toBe(0);
+  w.r.step({ b: idle({ buttons: Q }) }); expect(dolls.some((d: any) => !d.thing)).toBe(true);
+  w.run(8, look); expect(pot).toBe(0); expect(straw).toBeGreaterThan(0); expect(w.mind.duped).toBe(1);
+});
 test('what only works at sea says so ashore, and keeps its charge', () => {
   for (const hero of [HERO.GALE, HERO.SILK, HERO.JUNO]) { const w = isle(hero, GUARD.SKULLBACK, 6); w.ult(); expect(w.st.calling.hero).toBe(0); expect(w.st.ults[w.p.slot]).toBe(100); }
 });

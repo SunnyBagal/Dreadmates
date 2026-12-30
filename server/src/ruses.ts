@@ -11,10 +11,12 @@ export interface Doll {
   girth: number; tall: number;
   /** How much nearer than it is it seems to a gunner, 1 being not at all. The smaller, the more it draws them. */
   draws: number;
+  /** No likeness of anybody, only a thing that draws them. The Bellwarden is not taken in by it. */
+  thing?: boolean;
   /** It has been shot, cut or kicked. */
   hit(): void;
 }
-export const doll = (o: Pick<Doll, 'frame' | 'x' | 'y' | 'z' | 'girth' | 'tall' | 'draws' | 'hit'>): Doll => ({ slot: -1, yaw: 0, item: 0, charge: 0, blows: 0, guard: 0, cut: 0, station: 0, hero: 0, load: 0, ...o });
+export const doll = (o: Pick<Doll, 'frame' | 'x' | 'y' | 'z' | 'girth' | 'tall' | 'draws' | 'thing' | 'hit'>): Doll => ({ slot: -1, yaw: 0, item: 0, charge: 0, blows: 0, guard: 0, cut: 0, station: 0, hero: 0, load: 0, ...o });
 
 /** Whom somebody goes for: one of us, or what he takes for one of us. */
 export type Mark = PlayerSchema | Doll;
