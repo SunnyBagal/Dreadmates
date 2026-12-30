@@ -10,7 +10,7 @@
 
 **The ship syncs its controls too** (wheel, sail, trim, anchor), beyond the five fields in the brief, because everyone must see them move. Height, pitch, roll and turning are still worked out from the waves and heading.
 
-**Every ship comes from one definition** (`shared/src/ship.ts`). The crew starts on the Cutter (level 1, 14.5 m). The first ship built is kept as the Brig (level 2, 24.5 m) and opens with `?ship=2` until there is a way to earn it. The rules, the mesh and the sea's cut-out all take a definition, so the enemy ship can use them too.
+**Every ship comes from one definition** (`shared/src/ship.ts`). The crew starts on the Cutter (level 1, 14.5 m). The first ship built is kept as the Brig (level 2, 24.5 m) and is bought from the trader. `?ship=2` still opens it for tests. The rules, the mesh and the sea's cut-out all take a definition, so the enemy ship can use them too.
 
 **The ship drives like a car, with Black Flag's rules on top.** W gathers speed while held, S brakes and then goes astern, A and D steer only while held. W lets the sail out and S takes it in, unless a mate is on the sail. Let go and she runs on at a cruise, and Bo takes the wheel. She turns tightest at about half speed. Wind helps or hinders by about a third and never stops her. In third person the wheel gives a wide chase view of the whole ship.
 
@@ -26,7 +26,7 @@
 
 **Bo steers whenever nobody else does.** T sends him the way you look, holding T stops the ship. He hauls the anchor, trims the sail, passes rocks and, when a raider is near, lies alongside with the guns bearing. An order during a raid means leave her. He uses the same seamanship as the enemy captain (`server/src/pilot.ts`), and takes no crew slot.
 
-**Bo works the guns when somebody else steers.** He walks to the gun that bears (`server/src/mate.ts`), aims well but not perfectly, and leaves the crew any gun they are on.
+**Bo works the guns when somebody else steers.** He walks to the gun that bears (`server/src/mate.ts`), aims well but not perfectly, and leaves the crew any gun they are on. A person comes first at every station.
 
 **Repairing has its own key (R) and only works from below.** It used to share F and reach through the deck, right beside the cannons.
 
@@ -34,13 +34,13 @@
 
 **The enemy lies alongside a moving ship and circles a stopped one.** She keeps up with a ship at full sail, but slows as she floods, so a hurt raider can be left behind. Her first shots go wide and then she finds the range. She hits about four times in ten. In simulated fights a ship nobody tends stays up for at least 50 seconds.
 
-**The pumps clear a little water, the bucket clears a lot.** Below a third a tight ship pumps herself dry. Above it someone must bail, and three buckets empty her from any level. Water slows her to about half speed, so bailing matters even when nothing leaks.
+**Hull and water are two things.** A hit costs hull by its size, and the damage lasts. Patching stops a leak, only planks bring the hull back. Below a quarter a tight ship pumps herself dry. Above it someone must bail, and each bucket takes out an eighth. The prompt counts what is left.
 
-**Losing the ship costs time, not the evening.** The crew swim for a few seconds and wake on a new ship in the same place. The raider leaves and another comes in under a minute.
+**A lost ship is ridden down, not left by force.** Stay aboard and the water closes over you, or swim out. The view follows less of the tilt as she sinks, for comfort. The next ship lies in open water nearby. Bo and hired mates always wake aboard, or nobody could fetch the rest. Being hauled back is a two-second hold, never a tap, because it costs what you carry. The raider that sinks us sails off.
 
 **Health is kept off the player's predicted state.** Otherwise every wound would look like a correction to the smoothness meter.
 
-**Raiders sail a repainted Cutter without a hold.** Nobody can board her yet, so what cannot be seen is not built. Her captain and two musketeers can be shot, but losing them does not slow her sailing or her cannons. They are synced as one byte. One of her guns fires every 9 seconds.
+**Raiders sail a repainted Cutter without a hold.** Her deck can be boarded. Her captain and two musketeers are synced as one byte. One of her guns fires every 9 seconds and does 0.027 of damage, less than before (0.044), because our own gunners now see where they shoot.
 
 **All sound is made in code** (`client/src/audio.ts`). No files to load or credit.
 
@@ -60,7 +60,7 @@
 
 **The sea is cut out of the hull in its shader, not with a depth-only lid.** A lid would also hide smoke, spray and players behind it. The cut uses the same hull formula as the mesh.
 
-**The crew are modelled and animated in code for now.** The CC0 pirates checked were 11,000 to 12,600 triangles against a budget of 1,500, and had no steering, climbing or swimming. The islands do use a kit.
+**The crew are modelled and animated in code.** The CC0 pirates checked were 11,000 to 12,600 triangles against a budget of 1,500, and had no steering, climbing or swimming. Hands are one skin with one shape for each hold. The islands do use a kit.
 
 **60 steps and inputs a second, 30 state updates a second.** Measured at about 4.6 KB/s down per player with four aboard.
 
@@ -96,11 +96,11 @@
 
 **Never spread a room input.** `{ ...input }` loses its fields and gave a knocked-out player a position that was not a number.
 
-**The purse and the larder belong to the crew.** Four purses would mean four people arguing at one counter. Eating is E, takes 1.3 seconds and heals 40.
+**The purse and the larder belong to the crew.** Four purses would mean four people arguing at one counter. Eating is E, takes 1.3 seconds and heals 15, so food helps after a fight and does not win one.
 
 **The full chest sinks, everything else floats.** Let go of it in deep water, or lose the ship, and it lies on the bottom under gulls and bubbles until it is hauled up from a ship or a swimmer above. Losing the ship therefore costs time, not the chest.
 
-**Each sale gives the next map.** The X moves to another of five spots, and each chest is worth 50 gold more. Gold buys nothing yet.
+**Each sale gives the next map.** The X moves to another of five spots, and each chest is worth 50 gold more. Gold buys fruit, planks, powder and, once, the Brig. She is earned, and the browser remembers it.
 
 **A day is 720 seconds of the shared clock,** half a minute an hour, full dark from 22:00 to 04:00. Nothing extra is sent. The sun hands over to the moon while neither lights anything, so one shadow light is enough. Two lamps are real lights; other lamplight is worked out once per corner when a mesh is built.
 
@@ -110,7 +110,7 @@
 
 **On a slow machine the game gives up sharpness or shadow refresh,** whichever is the brake.
 
-**The display uses plain words, a bronze compass and health bars with percentages, with no cartoon pictures.** The task note shows for 4 seconds, warnings for as long as they matter. A raider leaves the display when dark or haze hides her, except for 6 seconds after she fires.
+**The display uses plain words, a bronze compass and carved health bars with percentages.** The task note shows for 4 seconds, warnings for as long as they matter. A raider leaves the display when dark or haze hides her, except for 6 seconds after she fires.
 
 **The compass by the wheel turns its card, not a needle.** The letter at the top is where you are heading. No hands are drawn on the wheel: the owner's picture was for the compass only.
 
@@ -127,5 +127,37 @@
 **Music is made in a worker, a few seconds at a time, from code** (`client/src/music`). Each part rings on over the next, so no join is a cut. The same code runs in Node, so a tune can be rendered and measured without the game.
 
 **Music goes round the effects' compressor.** Through it, every cannon would make the band gasp.
+
+**Orders at the counter are taken one at a time,** so nobody pays for nothing. He never buys back what he sold.
+
+**Changing ships takes the damage along.** Otherwise swapping at a pier was a free repair. Only a Brig fresh from the trader is sound.
+
+**F goes to what you look at most squarely.** What drifts past loses a near tie, so a barrel cannot steal the key from a gun or a lever.
+
+**One of each hero to a crew.** The rest can be hired as mates. A mate minds a dropped friend's body for two minutes, and the captaincy returns with its owner. The captain may change ship during a voyage.
+
+**Abilities run in the shared step, or by the server's word.** A hook flies for at least 14 steps, so on a slow line the word still arrives before the pull. A grapple or a burst is faster than walking on purpose.
+
+**Mates play through the same inputs as people.** They walk, aim and carry like us, so whatever holds for a player holds for them. Alone, Bo wins about half his raids in 150 seconds and seldom loses the ship. A player on a gun makes the clear difference. Mates never wake the guardians by lifting the hoard.
+
+**Fight means board, Guns means stand off.** On Fight, Bo lays us alongside, the mates leave her captain to the boarders and their cannons fall silent near her, so there is still a ship to take. Bo never sheers off while a friend is on her deck.
+
+**Killing her crew takes the raider.** She strikes her colours, the cargo is ours, and she sinks.
+
+**Each stroke of the blade has one path, shared by server and client.** The server's hit is where you saw the steel. The pistol does 15 and finishes or spoils an aim, but steel wins. Under water only steel works. Q is the ability, so the guard is on the right button only.
+
+**A gunner's tilt means a distance.** The gun holds that range as the ship heaves, and the ring glows only when the shot would strike, allowing for the raider's course and the waves. A shot is asked for until the server confirms it, and never so long that one click fires twice.
+
+**What the spyglass marks is checked by the server.** Marks are pale blue, last 20 seconds, and must be there and in range.
+
+**A flag is a line of numbers and a name.** It is valid only if writing it out again gives the same text, and the lists only grow at the end, so old flags stay good. It is never markup. Raiders change theirs with each voyage.
+
+**Every night has the same sky.** The stars turn about true north, and constellations name themselves above the figure, because the prompts sit below.
+
+**The display is baked from code.** `node tools/ui/bake.mjs` writes `client/public/ui` and `client/src/sheet.css`; neither is edited by hand. New screens use the classes listed at the top of `client/src/look.css`, and `client/look.html` shows them all. The line at the bottom names only the most used keys.
+
+**The buckets carry no highlight,** at the owner's request. The red note and the F prompt point to them.
+
+**How long a key is held is counted in drawn frames.** By the clock, a page that stalled during a tap on T told Bo to stop.
 
 **Pinned versions:** see each `package.json`. The dev start uses pnpm and Node's own TypeScript support, so there is no extra runner.
