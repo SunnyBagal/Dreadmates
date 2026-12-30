@@ -36,7 +36,7 @@ export class GaleView implements HeroView {
     // The same shader as the glow round a leak. It knows nothing of the light, so it is told when it is dark.
     this.dark = env.u.uDark;
     this.streaks = new THREE.InstancedMesh(ribbon(), this.air, MANY);
-    this.streaks.frustumCulled = false; this.streaks.visible = false; this.streaks.renderOrder = 4;
+    this.streaks.frustumCulled = false; this.streaks.visible = false; this.streaks.renderOrder = 6;
     for (let i = 0; i < MANY; i++) this.streaks.setMatrixAt(i, GONE);
     this.group.add(this.streaks);
   }
