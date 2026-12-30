@@ -83,6 +83,22 @@ const SHOTS = {
   hits: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: -0.17, foe: { far: 38, bearing: 1.55, heading: 0 }, test: { holdFire: true }, click: 1150 },
   gunfar: { storm: 0, wait: 2600, station: 12, yaw: 1.1, pitch: 0.4, foe: { far: 130, bearing: 1.1, heading: 0 }, test: { holdFire: true } },
   // No ship carries a mortar yet, so this lends her one, on our screen only.
+
+  // As a gunner who has put the ring on the diamond: held on her, loading, and as the ball goes home.
+  g_on: { storm: 0, sail: 1, wait: 3000, station: 12, yaw: 1.3, pitch: 0.1, foe: { far: 75, bearing: 1.3, heading: 0 }, test: { holdFire: true }, chase: true },
+  g_onstorm: { storm: 1, sail: 1, wait: 3000, station: 12, yaw: 1.3, pitch: 0.1, foe: { far: 60, bearing: 1.3, heading: 0 }, test: { holdFire: true }, chase: true },
+  g_loading: { storm: 0, sail: 1, wait: 3000, station: 12, yaw: 1.3, pitch: 0.1, foe: { far: 60, bearing: 1.3, heading: 0 }, test: { holdFire: true }, chase: true, click: 420 },
+  g_struck: { storm: 0, sail: 1, wait: 3000, station: 12, yaw: 1.3, pitch: 0.1, foe: { far: 60, bearing: 1.3, heading: 0 }, test: { holdFire: true }, chase: true, struck: true },
+  g_splash: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: 0.1, click: 60, after: 1500 },
+  g_near: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: -0.02, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  g_mid: { storm: 0, sail: 1, wait: 3000, station: 12, yaw: 1.3, pitch: 0.1, foe: { far: 95, bearing: 1.3, heading: 0 }, test: { holdFire: true } },
+  g_storm: { storm: 1, sail: 1, wait: 3000, station: 12, yaw: 1.3, pitch: 0.08, foe: { far: 80, bearing: 1.3, heading: 0 }, test: { holdFire: true } },
+  g_right: { storm: 0, wait: 2600, station: 11, yaw: -1.4, pitch: 0.05, foe: { far: 60, bearing: -1.4, heading: 0 }, test: { holdFire: true } },
+  g_night: { hour: 23, storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: 0.04, foe: { far: 60, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  g_brig: { level: 2, storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: 0.03, foe: { far: 65, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  g_brigright: { level: 2, storm: 0, wait: 2600, station: 13, yaw: -1.7, pitch: 0.2, foe: { far: 130, bearing: -1.7, heading: 0 }, test: { holdFire: true } },
+  g_empty: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: 0.12 },
+  g_far: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: 0.3 },
   mortar: { storm: 0, wait: 2600, station: 10, yaw: 1.5, pitch: -0.25, foe: { far: 60, bearing: 1.5, heading: 0 }, test: { holdFire: true }, mortar: true },
   bo: { storm: 0, wait: 2500, cam: ship([1.9, 4.6, -3.2], [0, 3.1, -5.9]) },
   gunthird: { storm: 0, wait: 2600, station: 12, yaw: 1.6, pitch: -0.05, third: true, foe: { far: 45, bearing: 1.5, heading: 0 }, test: { holdFire: true }, click: 60 },
@@ -197,6 +213,15 @@ const SHOTS = {
   noon: { hour: 12, storm: 0, sail: 1, wait: 5000, cam: ship([-15, 4, 9], [0, 3.4, 0]) },
   dusk: { hour: 20.4, storm: 0, wait: 2500, cam: ship([-10, 4, -12], [2, 4, 0]) },
   // Weapons, in the hand and in a mate's. `click` is how long after the trigger the picture is taken.
+  // The spyglass: on its way up, at the eye at each zoom, in a storm, at night, and in a mate's hand. `wheel` is notches of zoom.
+  glassup: { storm: 0, wait: 1800, item: 4, raise: 90, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.05 },
+  glass: { storm: 0, wait: 1800, item: 4, place: [1.4, 1.5, -0.4], track: true, after: 1500, foe: { far: 120, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  glassfar: { storm: 0, wait: 1800, item: 4, wheel: 2, place: [1.4, 1.5, -0.4], track: true, after: 1500, foe: { far: 200, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  glassstorm: { storm: 1, wait: 1800, item: 4, wheel: 1, place: [1.4, 1.5, -0.4], track: true, after: 1500, foe: { far: 90, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  glassnight: { hour: 23, storm: 0, wait: 1800, item: 4, wheel: 1, place: [1.4, 1.5, -0.4], track: true, after: 1500, foe: { far: 80, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  glassmark: { storm: 0, wait: 1800, item: 4, place: [1.4, 1.5, -0.4], track: true, away: 1700, foe: { far: 120, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
+  glassthird: { storm: 0, wait: 1800, item: 4, place: [0, 1.5, -1.3], yaw: 0.3, pitch: 0, cam: ship([1.7, 3.3, 1], [0, 2.8, -1.2]) },
+  glassside: { storm: 0, wait: 1800, item: 4, place: [0, 1.5, -1.3], yaw: 0.3, pitch: 0.2, cam: ship([1.6, 3.2, -0.9], [0, 2.9, -1.2]) },
   sword: { storm: 0, wait: 1800, item: 1, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.1 },
   swing: { storm: 0, wait: 1800, item: 1, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.1, click: 60 },
   pistol: { storm: 0, wait: 1800, item: 2, place: [0, 1.5, -1.3], yaw: 0.6, pitch: -0.05 },
@@ -303,9 +328,14 @@ async function one(name) {
   if (s.cam) await p.evaluate((c) => window.__dm.cam(c), { ship: false, ...s.cam });
   await p.waitForTimeout(s.wait ?? 1000);
   // Catch the lightning, which comes round every 11.3 seconds of the shared clock.
+  if (s.chase) { await p.evaluate(() => { const d = window.__dm, f = d.fight().sight, w = (a) => Math.atan2(Math.sin(a), Math.cos(a)); setInterval(() => { if (!f.leads) return; const at = Math.atan2(f.leadAt.x - f.from.x, f.leadAt.z - f.from.z), now = Math.atan2(f.aim.vx, f.aim.vz); d.controls.yaw += w(at - now) * 0.5; d.controls.pitch += Math.max(-0.02, Math.min(0.02, (f.leadRange + 3 - Math.max(f.range, f.strikes ? f.leadRange : 0)) * 0.001)); }, 16); }); await p.waitForTimeout(1500); }
+  if (s.struck) { await p.evaluate(() => { const d = window.__dm; dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }); await p.waitForFunction(() => window.__dm.fight().sight.hit > 0.8, null, { polling: 'raf', timeout: 9000 }); }
   if (s.flash) await p.waitForFunction(() => window.__dm.net().timeline.now[0] % 11.3 < 0.12, null, { polling: 'raf', timeout: 20000 });
   if (s.after2) { await p.evaluate((m) => window.__dm.net().room.send('test', m), s.after2); await p.waitForTimeout(s.then); }
-  if (s.item) { await p.evaluate((n) => { window.__dm.controls.item = n; }, s.item); await p.waitForTimeout(600); }
+  if (s.track) await p.evaluate(() => { setInterval(() => { const d = window.__dm, f = d.fight().pose, m = d.memory[d.net().slot].feet; d.controls.yaw = Math.atan2(f.x - m.x, f.z - m.z) - d.pose.heading; d.controls.pitch = 0.01; }, 8); });
+  if (s.item) { await p.evaluate((n) => { window.__dm.controls.item = n; }, s.item); await p.waitForTimeout(s.raise ?? 600); }
+  for (let i = 0; i < (s.wheel ?? 0); i++) { await p.mouse.move(800, 450); await p.mouse.wheel(0, -100); await p.waitForTimeout(200); }
+  if (s.away) { await p.waitForTimeout(s.away); await p.evaluate(() => { window.__dm.controls.item = 0; }); await p.waitForTimeout(500); }
   if (s.climb) { await p.evaluate(() => { const d = window.__dm; d.net().room.send('test', { swim: true, over: 1 }); d.controls.yaw = d.pose.heading - Math.PI / 2; }); await p.keyboard.down('w'); await p.waitForTimeout(s.climb); }
   if (s.click) { await p.mouse.move(800, 450); await p.mouse.down(); await p.waitForTimeout(s.click); await p.mouse.up(); }
   if (s.ward) { await p.evaluate(() => { window.__dm.controls.warding = true; }); await p.waitForTimeout(500); }
@@ -315,7 +345,7 @@ async function one(name) {
     f.update = (...a) => { if (f.cut === cut && f.step >= step) { d.controls.firing = false; a[a.length - 1] = 0; f.update = () => {}; return done(); } was(...a); };
   }), s.swing);
   if (s.key) { await p.keyboard.down(s.key); await p.waitForTimeout(s.hold); }
-  if (s.after) { await p.keyboard.up(s.key); await p.waitForTimeout(s.after); }
+  if (s.after) { if (s.key) await p.keyboard.up(s.key); await p.waitForTimeout(s.after); }
   if (s.pause) await p.evaluate(() => window.__dm.pause());
   // Turn to a constellation and look at it long enough for it to answer.
   if (s.gaze !== undefined) { await p.evaluate((i) => { const d = window.__dm, c = d.constellations, v = c.middles[i].clone().applyMatrix3(d.env.u.uTurn.value); d.controls.yaw = Math.atan2(v.x, v.z) - d.pose.heading; d.controls.pitch = Math.asin(v.y) - 0.05; }, s.gaze); await p.waitForTimeout(3500); }

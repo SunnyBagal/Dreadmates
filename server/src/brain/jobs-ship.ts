@@ -13,7 +13,7 @@ const HURRIED = { reload: 1.6, aim: 1.4 } as const, EMBER = 0.7;
 const PRIZED = 45;
 /** Steps he keeps the wheel at the least before he leaves it for a gun. */
 const SETTLED = 150;
-const lay: Lay = { traverse: 0, lift: 0, range: 0 };
+const lay: Lay = { traverse: 0, lift: 0, range: 0, lay: 0 };
 const shake = (b: Brains): number => b.random() + b.random() + b.random() - 1.5;
 
 /** Lay gun `g` on the raider. */
@@ -134,8 +134,8 @@ const CANNON: Job = {
     const alone = !helmsman(b, m), wild = (alone ? HURRIED.aim : 1) * (m.p.hero === HERO.EMBER ? EMBER : 1);
     if (m.step === 0) { m.step = 1; m.wait = Math.max(m.wait, 0.5); m.shakeX = shake(b) * GUNNER.side * wild; m.shakeY = shake(b) * GUNNER.up * wild; }
     const l = sight(b, g), bears = Math.abs(l.traverse) < GUN.traverse && l.range < GUNNER.fire;
-    m.body.face(c.side * Math.PI / 2 + clamp(l.traverse + m.shakeX, -GUN.traverse, GUN.traverse), clamp(l.lift + m.shakeY, GUN.low, GUN.high));
-    const settled = Math.abs(m.p.ctl - clamp(l.traverse + m.shakeX, -GUN.traverse, GUN.traverse)) < 0.05 && Math.abs(m.p.ctl2 - (l.lift + m.shakeY)) < 0.03;
+    m.body.face(c.side * Math.PI / 2 + clamp(l.traverse + m.shakeX, -GUN.traverse, GUN.traverse), clamp(l.lay + m.shakeY, GUN.low, GUN.high));
+    const settled = Math.abs(m.p.ctl - clamp(l.traverse + m.shakeX, -GUN.traverse, GUN.traverse)) < 0.05 && Math.abs(m.p.ctl2 - clamp(l.lay + m.shakeY, GUN.low, GUN.high)) < 0.03;
     if (bears && settled && m.wait <= 0 && sim.flood < 1 && battle.ready(g)) {
       m.body.press(BTN.FIRE);
       m.wait = GUNNER.reload * (alone ? HURRIED.reload : 1) * (0.85 + b.random() * 0.3);

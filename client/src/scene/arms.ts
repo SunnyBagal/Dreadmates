@@ -18,6 +18,8 @@ const PISTOL_LIE: Lie = { thumb: dir(0, 1, 0.3), wrist: dir(-0.14, -0.02, -1), a
 const RIFLE_LIE: Lie = { thumb: dir(0, 0.7, 0.72), wrist: dir(-0.25, 0.3, -0.83), arm: dir(-0.5, -0.4, -0.8) };
 /** The palm is under the fore-end and the fingers go across to the far side. */
 const STOCK_LIE: Lie = { thumb: dir(0, 0.02, 1), wrist: dir(0.9, -0.42, 0), arm: dir(0.55, -0.62, -0.55) };
+/** The spyglass lies on the palm of each hand, thumbs along it. */
+const GLASS_LIE: Lie = { thumb: dir(0, 0.02, 1), wrist: dir(-0.9, -0.42, 0), arm: dir(-0.55, -0.62, -0.55) };
 const ROD_LIE: Lie = { thumb: dir(0, 0, -1), wrist: dir(0.8, -0.3, 0), arm: dir(0.62, -0.35, -0.6) };
 const PADDLE_LIE: Lie = { thumb: dir(-1, 0.35, 0.1), wrist: dir(0.3, -0.35, -0.9), arm: dir(0.35, -0.6, -0.75) };
 /** Our own sword arm, from the eyes, with right at -x and forward at +z as the models have it. */
@@ -41,6 +43,8 @@ export class ArmsView {
   /** Our own blade. Everyone else's is on their own body. */
   readonly fencer = new Fencer();
   readonly trails = new Trails();
+  /** The spyglass on its way to the eye, 0 to 1. */
+  raise = 0;
   private shown = 0; private item: number = ITEM.HANDS; private stride = 0;
   private lines = Array.from({ length: STREAKS }, () => ({ age: 9, far: 0, from: new THREE.Vector3(), dir: new THREE.Vector3() }));
   private nextLine = 0;
@@ -60,7 +64,7 @@ export class ArmsView {
   private rod: THREE.Mesh;
 
   constructor(camera: THREE.Camera, slot: number) {
-    this.shapes = [undefined, models.cutlass(), models.pistol(), models.rifle()];
+    this.shapes = [undefined, models.cutlass(), models.pistol(), models.rifle(), models.spyglass()];
     this.weapon = new THREE.Mesh(this.shapes[1], this.mat);
     this.hand = new THREE.Mesh(undefined, this.mat); this.sleeve = new THREE.Mesh(undefined, this.mat); this.spare = new THREE.Mesh(undefined, this.mat); this.cuff = new THREE.Mesh(undefined, this.mat); this.rod = new THREE.Mesh(models.ramrod(), this.mat);
     this.spare.scale.x = this.cuff.scale.x = -1;
@@ -127,7 +131,8 @@ export class ArmsView {
     if (item !== this.item && item && !putting) { this.item = item; this.shown = 0; this.weapon.geometry = this.shapes[item]!; }
     this.shown = putting || sword ? 1 : clamp(this.shown + (item ? dt : -dt) * 6.5, 0, 1);
     if (!item && !putting && this.item === ITEM.SWORD) { this.shown = 0; this.item = ITEM.HANDS; }
-    this.grip.visible = eyes && this.shown > 0;
+    // With the spyglass at the eye there is only the round view.
+    this.grip.visible = eyes && this.shown > 0 && (this.item !== ITEM.GLASS || this.raise < 0.85);
     this.stride += dt * speed * 2.1;
     this.afloat = clamp(this.afloat + (wet ? dt : -dt) * 4, 0, 1); this.paddle += dt * 3.4;
     if (this.grip.visible) this.pose(since, charge, wet ? 0 : Math.min(1, speed / 4.6));
@@ -177,6 +182,14 @@ export class ArmsView {
       return;
     }
     this.weapon.position.set(0, 0, 0); this.weapon.quaternion.identity();
+    if (this.item === ITEM.GLASS) {
+      const u = ease(this.raise);
+      this.hand.geometry = this.spare.geometry = this.holds.stock!;
+      g.position.set(lerp(0.2, 0, u) + swayX * (1 - u), lerp(-0.34, -0.012, u) - swayY * (1 - u) - (1 - up) * 0.4, lerp(-0.42, -0.3, u));
+      g.rotation.set(lerp(0.75, 0, u), lerp(0.5, 0, u), 0);
+      lay(this.hand, this.sleeve, 0, 0, -0.02, GLASS_LIE); this.other(0, 0, 0.2, STOCK_LIE);
+      return;
+    }
     const rifle = this.item === ITEM.RIFLE, k = since < 0.04 ? since / 0.04 : Math.exp(-(since - 0.04) * (rifle ? 7 : 9.5));
     this.hand.geometry = rifle ? this.holds.rifle! : this.holds.pistol!;
     if (rifle) {

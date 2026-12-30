@@ -15,6 +15,7 @@ import { carry, leap, overside, takeHold, type Hull } from './decks.ts';
 import { Diving } from './diving.ts';
 import { Guards } from './guards.ts';
 import { Haul } from './haul.ts';
+import { Lookout } from './lookout.ts';
 import { Blows } from './blows.ts';
 import { Brains } from './brain/brains.ts';
 import { Helmsman, MATE, berthNear, warp } from './pilot.ts';
@@ -159,6 +160,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       if (v === 'stop') this.bo.stop();
       else if (p && typeof v === 'number' && Number.isFinite(v)) this.order(p, wrapAngle(v));
     });
+    const lookout = new Lookout(this.state, this.pose, (type, m) => this.tell(type, m));
+    this.onMessage('spy', (c, m: unknown) => { const p = this.state.players.get(c.sessionId); if (p) lookout.spy(p, m); });
     this.onMessage('buy', (c, ware: unknown) => { const p = this.state.players.get(c.sessionId), done = p && this.till.buy(p, ware, this.pose); if (done && 'no' in done) c.send('refused', { ware, no: done.no }); });
     this.onMessage('hero', (c, v: unknown) => { this.crew.pick(c.sessionId, v); });
     this.onMessage('name', (c, v: unknown) => this.crew.rename(c.sessionId, v));

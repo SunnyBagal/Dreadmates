@@ -207,6 +207,11 @@ export class CrewMesh {
       }
       return;
     }
+    if (v.item === ITEM.GLASS) {
+      // Up to the eye in the right hand, the left steadying the far end.
+      set(B.armR, -1.42 - v.pitch, 0.62, -0.1); set(B.handR, -1.55); set(B.armL, -1.62 - v.pitch, -0.75); set(B.handL, -0.4);
+      return;
+    }
     if (c > 0) {
       // Loading: the gun upright by the hip, and the other hand working the rod.
       const ram = Math.max(0, Math.sin(c * Math.PI * 7));
@@ -306,7 +311,9 @@ export class CrewMesh {
     this.bones[0].position.y += (0.7 + bob - this.bones[0].position.y) * k;
     this.bones[0].rotation.x += tip;
     // A gun hangs in the fist along the arm, unless it is a rifle brought up to the shoulder.
-    if (v.item === ITEM.PISTOL || v.item === ITEM.RIFLE) { this.hand.position.copy(HANG); this.hand.quaternion.copy(HANGS); } else { this.hand.position.set(0, 0, 0); this.hand.quaternion.identity(); }
+    if (v.item === ITEM.PISTOL || v.item === ITEM.RIFLE) { this.hand.position.copy(HANG); this.hand.quaternion.copy(HANGS); }
+    // A spyglass lies across the raised fist, and points where they look.
+    else if (v.item === ITEM.GLASS) { this.hand.position.set(0, -0.27, -0.03); this.hand.rotation.set(Math.PI / 2 + 1.42, 0, 0); } else { this.hand.position.set(0, 0, 0); this.hand.quaternion.identity(); }
     const levelled = v.item === ITEM.RIFLE && v.station === STATION.NONE && !v.busy && !v.load && !v.charge && v.aim !== false && v.frame !== FRAME.WATER;
     this.raised += ((levelled ? 1 : 0) - this.raised) * (1 - Math.exp(-dt * 12));
     if (armed || this.fencer.out > 0) this.fence(v); else if (v.item === ITEM.RIFLE && this.raised > 0.01) this.shoulder(v);

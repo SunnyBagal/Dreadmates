@@ -78,7 +78,7 @@ export class Net {
       warnOnDivergence: 1e6,
     }) as unknown as Reconciler<Crew, PlayerInput>;
     room.onStateChange(() => this.record());
-    for (const type of ['fire', 'hit', 'news', 'sold', 'bought', 'refused', 'bail', 'blast', 'shot', 'cut', 'met', 'say', 'skip', 'hook', 'patch']) room.onMessage(type, (m: any) => this.onBattle(type, m));
+    for (const type of ['fire', 'hit', 'news', 'sold', 'bought', 'refused', 'bail', 'blast', 'shot', 'cut', 'met', 'say', 'skip', 'hook', 'patch', 'spied']) room.onMessage(type, (m: any) => this.onBattle(type, m));
     room.reconnection.maxRetries = TRIES; room.reconnection.minUptime = 0; // Otherwise a line cut in the first moments aboard is never mended.
     room.onDrop(() => { this.hold = this.keepSeat(); this.onHold(true); });
     room.onReconnect(() => { this.keepSeat(); this.timeline.resync(); this.onHold(false); });

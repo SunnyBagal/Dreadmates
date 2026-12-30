@@ -1,4 +1,4 @@
-import { BREATH, isUnder, WRECKS, BAIL, throwsLeft, canPlank, leakage, leftBehind, LOST, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, MEN, TRADER_AT, atTrader, carry, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, worth, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
+import { BREATH, isUnder, WRECKS, BAIL, throwsLeft, canPlank, leakage, leftBehind, LOST, PLANKS, FRAME, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, MEN, TRADER_AT, atTrader, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, worth, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import { goods } from './goods.ts';
 import { glimpse, islandLabel, astray, nearestAfloat, nextGoal, type Goal } from './goal.ts';
@@ -35,8 +35,8 @@ export const pointName = (angle: number): string => POINTS[((Math.round((-angle 
 /** The card turns under a fixed pointer, so the letter in its ring is the way you are looking. The pale arrow on the rim is where the wind blows. */
 class Dial {
   private seen = new Map<string, string>();
-  /** Something to steer by: a diamond on the rim, red for the enemy, gold for where we are bound, green for a monster, cream for cargo afloat. `at` is its direction. Pass undefined to hide it. */
-  mark(id: 'foe' | 'goal' | 'beast' | 'cargo', view: number, at: number | undefined, text: string): void {
+  /** Something to steer by: a diamond on the rim, red for the enemy, gold for where we are bound, green for a monster, cream for cargo afloat, pale blue for what the crew have spied. `at` is its direction. Pass undefined to hide it. */
+  mark(id: 'foe' | 'goal' | 'beast' | 'cargo' | 'spied', view: number, at: number | undefined, text: string): void {
     this.point(id, view, text ? at : undefined);
     const line = `${id}-line`;
     if (this.seen.get(line) === text) return;
@@ -77,7 +77,7 @@ class Dial {
 /** Bucketfuls left in her, in words. */
 const throws = (wet: number): string => { const n = throwsLeft(Math.min(1, wet)); return `${n} ${n === 1 ? 'bucketful' : 'bucketfuls'}`; };
 
-const ARMS = ['', 'Cutlass', 'Pistol', 'Rifle'];
+const ARMS = ['', 'Cutlass', 'Pistol', 'Rifle', 'Spyglass'];
 /** Seconds the next thing to do stays up. */
 const TOLD = 4;
 
@@ -172,6 +172,8 @@ export class Hud {
   private beast = { text: '', x: 0, z: 0 };
   /** A monster to beware of: a few words, and where it is in the world for the eye on the compass. Empty words clear it. */
   monster(text: string, x = 0, z = 0): void { const b = this.beast; b.text = text; b.x = x; b.z = z; }
+  /** The newest thing the crew have marked with the spyglass. */
+  spied(view: number, at: number | undefined, text: string): void { this.dial.mark('spied', view, at, text); }
   /** A number that has gone up jumps. */
   private leap(e: HTMLElement): void { e.classList.remove('up'); void e.offsetWidth; e.classList.add('up'); }
   private quiet(): void { this.one.hide(); this.two.hide(); }
@@ -339,7 +341,12 @@ export class Hud {
         const v = now[S.speed] / d.handling.top;
         this.two.show('Speed', 0, Math.min(1, Math.abs(v)), now[S.anchor] > 0.6 ? 'anchor is down' : v < -0.02 ? 'going astern' : c2 < -0.1 ? 'braking' : v < 0.03 ? 'stopped' : c2 > 0.1 ? v > 0.8 ? 'full sail' : 'gathering speed' : 'running on');
       }
-      if (s.id >= STATION.CANNON) { const c = d.cannons[s.id - STATION.CANNON], mortar = c.kind === 'mortar', left = fight.loading[s.id - STATION.CANNON], far = mortar ? c2 : carry(c2); this.two.show('Range', 0, clamp(far / (mortar ? MORTAR.far : GUN.far), 0, 1), `${Math.round(far / 5) * 5} m`); this.one.show(mortar ? 'Mortar' : 'Cannon', 0, clamp(1 - left / reloadOf(c), 0, 1), left > 0 ? 'loading' : 'ready'); }
+      if (s.id >= STATION.CANNON) {
+        // The distance is on the water, beside the mark. A mortar still wants its bar.
+        const c = d.cannons[s.id - STATION.CANNON], left = fight.loading[s.id - STATION.CANNON];
+        if (c.kind === 'mortar') this.two.show('Range', 0, clamp(c2 / MORTAR.far, 0, 1), `${Math.round(c2 / 5) * 5} m`); else this.two.hide();
+        this.one.show(c.kind === 'mortar' ? 'Mortar' : 'Cannon', 0, clamp(1 - left / reloadOf(c), 0, 1), left > 0 ? 'loading' : 'ready');
+      }
       else if (s.id === STATION.HELM) this.one.show('Wheel', 0.5, 0.5 + c / 2, Math.abs(c) < 0.04 ? 'straight' : c > 0 ? 'right' : 'left');
       else if (s.id === STATION.SAIL) {
         this.two.hide();
