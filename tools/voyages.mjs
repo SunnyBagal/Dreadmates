@@ -1,7 +1,7 @@
 // Ten voyages, many times over, with a good crew and with a poor one: node tools/voyages.mjs [runs]
 // Loot, food, planks, prices and stocks are the server's own code and clock. How well a crew sails, fights and saves is what is supposed here, in SKILL.
 import { COUNTER_AT, CUTTER, FOOD, FRAME, HOARD_WORTH, HP, HULL, LOOT, PIT, PLANKS, TRADER, WARE, WARES, berthOf, chestValue, landFloor, rng, worth } from '../shared/src/index.ts';
-import { freshShip } from '../server/src/battle.ts';
+import { RAID, freshShip } from '../server/src/battle.ts';
 import { Haul } from '../server/src/haul.ts';
 import { PlayerSchema, ShipSchema, VoyageState } from '../server/src/schema.ts';
 import { Till } from '../server/src/till.ts';
@@ -9,9 +9,9 @@ import { Till } from '../server/src/till.ts';
 /** Below this a crew would rather not meet another raider. */
 const WORN = 0.7;
 export const SKILL = {
-  // raids: how many a voyage. win: raiders sunk. holes and wounds: in one fight, for the whole crew. hook: share of what floats that is brought aboard. finds: share of the pit under the chest that is carried home. lost: chance of losing the ship in a fight she comes out of whole; up to four times that as the hull goes. raise: sunk chests got back.
-  good: { raids: 1.4, win: 0.8, holes: [1, 3], wounds: [0, 60], hook: 0.75, finds: 0.95, lost: 0.03, raise: 0.9 },
-  poor: { raids: 1.4, win: 0.35, holes: [2, 6], wounds: [30, 130], hook: 0.35, finds: 0.6, lost: 0.16, raise: 0.6 },
+  // raids: how many a voyage. win: raiders beaten, and take: the share of those taken and not sunk. From the third chest on they often come in pairs. holes and wounds: in one fight, for the whole crew. hook: share of what floats that is brought aboard. finds: share of the pit under the chest that is carried home. lost: chance of losing the ship in a fight she comes out of whole; up to four times that as the hull goes. raise: sunk chests got back.
+  good: { raids: 1.4, win: 0.8, take: 0.25, holes: [2, 6], wounds: [0, 60], hook: 0.75, finds: 0.95, lost: 0.03, raise: 0.9 },
+  poor: { raids: 1.4, win: 0.35, take: 0.1, holes: [3, 8], wounds: [30, 130], hook: 0.35, finds: 0.6, lost: 0.16, raise: 0.6 },
 };
 
 /** One crew's ten voyages. Gives a line for each. */
@@ -56,7 +56,7 @@ export function crew(kind, seed, voyages = 10) {
       for (const a of st.loot) if (a.frame === FRAME.WATER && a !== haul.chest) a.kind = LOOT.NONE;
       return !chest || r() < k.raise;
     }
-    if (r() < k.win) { haul.spill(0, 0); gather(); }
+    for (let n = st.voyage >= RAID.pair && r() < RAID.two ? 2 : 1; n > 0; n--) if (r() < k.win) { if (r() < k.take) haul.prize(true, 0, 0); else haul.spill(0, 0); gather(); }
     return true;
   };
   for (let v = 1; v <= voyages; v++) {

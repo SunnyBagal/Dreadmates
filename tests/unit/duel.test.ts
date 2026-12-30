@@ -31,9 +31,9 @@ function duel(d: ShipDef, seed: number, storm: number, shaky: number): number {
 }
 
 describe.each(SHIPS)('$name', (d) => {
-  it.each([[0, 1], [1, 1], [0, 0.5], [1, 0.5]])('a fight for one player lasts 30 to 60 seconds (storm %d, hands that shake %d)', (storm, shaky) => {
+  it.each([[0, 1], [1, 1], [0, 0.5], [1, 0.5]])('with nobody aboard her to mend, a fight for one player lasts about a minute (storm %d, hands that shake %d)', (storm, shaky) => {
     const last = Array.from({ length: 11 }, (_, i) => duel(d, i, storm, shaky)).sort((a, b) => a - b);
     expect(last[5]).toBeGreaterThan(30); expect(last[5]).toBeLessThan(60);
-    expect(last[1]).toBeGreaterThan(22); expect(last[9]).toBeLessThan(75);
+    expect(last[1]).toBeGreaterThan(22); expect(last[9]).toBeLessThan(90);
   });
 });

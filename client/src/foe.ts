@@ -12,7 +12,7 @@ import type { Fight } from './fight.ts';
 import { kick } from './kick.ts';
 import { RAID, S } from './timeline.ts';
 
-const one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ');
+const OURS = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 /** One raider as she is drawn: her ship, her men, and what we have seen happen to her. There is one for each place in `foes`, made before play begins. */
 export class FoeView {
@@ -28,13 +28,16 @@ export class FoeView {
   /** Seconds since each of her guns fired, and since any did and gave her away. */
   readonly since = RAIDER.cannons.map(() => 99);
   flashed = 99;
+  /** How sound her timbers are, and which blow of the mallet each of her men is at. */
+  hull = 1;
+  readonly beat = [0, 0, 0];
   /** How plainly that shows her through the haze and the dark, 0 to 1. */
   private fired = { value: 0 };
   private rig: ShipPose = { wheel: 0, sail: 1, trim: 0, anchor: 0, fill: 0.8, heading: 0, wind: 0 };
   private view: CrewView = { frame: 0, speed: 0, forward: 0, station: 0, grounded: true, ctl: 0, pitch: 0, time: 0, y: 0, busy: 0, load: 0 };
   /** How far over she is being pulled, in radians, and how far she has gone. */
   heel = 0; private list = 0;
-  private turn = 0; private lastHeading = 0; private battered = 0;
+  private turn = 0; private lastHeading = 0;
 
   constructor(id: number, env: Env, light?: THREE.IUniform) {
     this.id = id; this.o = id * RAID;
@@ -49,6 +52,25 @@ export class FoeView {
       this.ship.group.add(c.group);
       return c;
     });
+  }
+
+  private crossing = new THREE.Matrix4(); private spot = new THREE.Vector3(); private way = new THREE.Quaternion(); private face = new THREE.Quaternion();
+  /** Her men on our deck are placed in our ship's space, though they hang from hers. */
+  private crossed(ours: Pose): void {
+    let any = false;
+    for (let i = 0; i < this.crew.length; i++) {
+      const g = this.crew[i].group;
+      if (!this.men.over[i]) { g.rotation.x = g.rotation.z = 0; continue; }
+      if (!any) {
+        any = true;
+        this.way.setFromEuler(e.set(ours.pitch, ours.heading, ours.roll));
+        this.crossing.copy(this.ship.group.matrix).invert().multiply(OURS.compose(at.set(ours.x, ours.y, ours.z), this.way, one));
+        this.way.setFromRotationMatrix(this.crossing);
+      }
+      g.position.copy(this.spot.copy(g.position).applyMatrix4(this.crossing));
+      this.face.setFromEuler(e.set(0, g.rotation.y, 0));
+      g.quaternion.copy(this.way).multiply(this.face);
+    }
   }
 
   is(T: ArrayLike<number>): number { return T[S.foe + this.o]; }
@@ -79,7 +101,7 @@ export class FoeView {
     if (!this.is(T)) this.ship.fly(RAIDER_FLAGS[(voyage + this.id) % RAIDER_FLAGS.length]);
     const on = this.is(T) > 0 && T[S.fflood + o] < 1.97, d = RAIDER;
     this.ship.group.visible = on;
-    if (!on) { this.battered = 0; return; }
+    if (!on) return;
     const r = this.rig;
     r.wheel = T[S.fwheel + o]; r.sail = T[S.fsail + o]; r.trim = T[S.ftrim + o]; r.heading = T[S.fheading + o]; r.wind = windDirection(t);
     r.fill += (0.25 + sailEfficiency(r.heading, r.trim, t) * 0.75 - r.fill) * (1 - Math.exp(-dt * 2.5));
@@ -90,12 +112,12 @@ export class FoeView {
       g.traverse += (aim - g.traverse) * (1 - Math.exp(-dt * 2)); g.lift += ((Math.abs(off) < 1 ? 0.12 : GUN.rest) - g.lift) * (1 - Math.exp(-dt * 2)); g.kick = kick(this.since[i], GUN.reload);
     });
     this.ship.update(r, T[S.storm]);
-    // Hers is told by the water in her. She pumps it out, but her scars stay.
-    this.battered = Math.max(this.battered, Math.min(1, T[S.fflood + o]));
-    this.ship.hurt(1 - this.battered);
+    this.ship.hurt(this.hull);
     wake.ship(this.pose.x, this.pose.z, this.pose.heading, T[S.fspeed + o], dt, d, this.id + 1);
     this.men.update(this.crew, this.view, r.wheel, to, t, T, dt);
+    this.crossed(ours);
     this.ship.strike(this.is(T) === 3, dt);
+    fight.toil(this, t, dt);
     fight.suffer(this.pose, T[S.fflood + o], dt);
   }
 }
