@@ -21,6 +21,7 @@
 .ico-patch { --x: 2; --y: 3; }
 .ico-breath { --x: 3; --y: 3; }
 .ico-glass { --x: 4; --y: 3; }
+.ico-ship { --x: 0; --y: 4; }
 .bar.ship > i::after { background-position: 0px 0px; }
 .bar.me > i::after { background-position: 0px -58px; }
 .bar.mate-hp > i::after { background-position: 0px -102px; }
