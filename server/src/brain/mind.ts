@@ -66,6 +66,8 @@ export class Mind {
   readonly beach: { net: Net | undefined; x: number; z: number; at: number } = { net: undefined, x: 0, z: 0, at: -1 };
   /** Which blows he has seen coming, by guardian. */
   readonly wits: ({ id: number; at: number; sees: boolean } | undefined)[] = [];
+  /** The way out of a blow he has settled on, and until when. */
+  readonly way = { x: 0, z: 0, jump: false, any: false, until: 0 };
   /** Seconds left of stepping out of somebody's way, and which way. */
   yield = -2; yx = 0; yz = 0;
   /** The person who wanted the gun he was at, and when. */

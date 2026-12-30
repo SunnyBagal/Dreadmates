@@ -65,6 +65,12 @@ export const GuardSchema = schema({
   yaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }),
   /** How much of it is left, 0 to 1. */
   hp: t.quantized({ min: 0, max: 1, bits: 8 }),
+  /** Counts the acts it has begun, so that the same blow twice running is two. Then which part of the fight he is in, 0 to 2. */
+  nth: t.uint8(), part: t.uint8(),
+  /** Hundredths of a second this warning is drawn out, and tenths of a metre: how far this leap goes, or how much chain is out. */
+  hold: t.uint8(), out: t.uint8(),
+  /** What draws people to it. See `TUG` in the shared rules. */
+  wind: t.uint8(),
   /** What is being done to it: bits of PLIGHT. */
   plight: t.uint8(),
 }, 'Guard');

@@ -27,17 +27,20 @@ describe('mates in trouble', () => {
     expect(rushes).toBeGreaterThan(6); expect(bites / rushes).toBeLessThan(0.5);
   });
 
-  it('win the black island beside a friend who only stands there, and leave nobody behind', () => {
-    let quiet = 0;
-    for (const seed of [1, 2, 3, 4, 5]) seeded(seed, () => {
+  it('fight on the black island when told to, but cannot win it for a friend who only stands there, and leave nobody behind', () => {
+    let harm = 0, won = 0;
+    for (const seed of [1, 2, 3]) seeded(seed, () => {
       const r = new TestRoom({ seed, mates: 1 }), { state, brains } = r.room, a = r.join('a', { hero: 3, team: [1, 4] });
       at(r, LAIR, { land: [HOARD_AT.x - 12, HOARD_AT.z] }); r.step(); brains.order(a, ORDER.FIGHT, -1);
-      for (let i = 0; i < 60 * 150 && !(state.guards.every((g: any) => g.act === ACT.DEAD)); i++) r.step();
-      if (r.sent.some((o) => o.type === 'news' && o.m.id === 'lair-quiet')) quiet++;
-      r.run(40);
+      let least = 9;
+      for (let i = 0; i < 60 * 120; i++) { r.step(); let left = 0; for (const g of state.guards) left += g.act === ACT.DEAD ? 0 : g.hp; least = Math.min(least, left); }
+      if (state.guards.every((g: any) => g.act === ACT.DEAD)) won++;
+      harm += state.guards.length - least;
+      // Called home, everyone who can comes.
+      r.cheat('a', { place: [0, 2.2, 1] }); brains.order(a, ORDER.FOLLOW, -1); r.run(60);
       for (const p of state.players.values()) if (p.bot) expect(p.frame).toBe(FRAME.SHIP);
     });
-    expect(quiet).toBeGreaterThanOrEqual(3);
+    expect(harm / 3).toBeGreaterThan(0.5); expect(won).toBe(0);
   });
 
   it('mind the body of a friend who has dropped off without spending or wandering', () => seeded(5, () => {
