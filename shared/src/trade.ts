@@ -1,4 +1,5 @@
 import { LOAD } from './player.ts';
+import { GALLEON, maySail } from './ship.ts';
 
 /**
  * What things are worth and how many there are. Every price, stock and store in the game is in this file.
@@ -33,21 +34,23 @@ export function worth(kind: number, voyage: number): number {
 }
 
 /** What he sells, by its place on the board. The number keys follow the same order. */
-export const WARE = { FRUIT: 0, PLANKS: 1, POWDER: 2, BRIG: 3 } as const;
+export const WARE = { FRUIT: 0, PLANKS: 1, POWDER: 2, SHIP: 3 } as const;
 /** `kind` is what you get, `stock` how many he has when he has them all, and `again` the seconds before one more comes in. He never buys for as much as he sells. */
 export interface Ware { name: string; kind: number; gold: number; stock: number; again: number }
 export const WARES: readonly Ware[] = [
   { name: 'Fruit', kind: LOAD.FRUIT, gold: 30, stock: 3, again: 150 },
   { name: 'Repair planks', kind: LOAD.PLANKS, gold: 60, stock: 3, again: 180 },
   { name: 'Keg of gunpowder', kind: LOAD.POWDER, gold: 300, stock: 2, again: 300 },
-  { name: 'The Brig', kind: LOAD.NONE, gold: 4000, stock: 1, again: 0 },
+  { name: 'The Galleon', kind: LOAD.NONE, gold: 5000, stock: 1, again: 0 },
 ];
+/** The level of the ship on his board. */
+export const FOR_SALE = GALLEON.level;
 /** Where a thing goes once it is paid for. */
 export type Bought = 'larder' | 'store' | 'deck' | 'arms' | 'berth';
 /** Why he will not sell. */
 export type Refusal = 'far' | 'poor' | 'gone' | 'larder' | 'store' | 'arms' | 'deck' | 'owned';
 /** How things stand for someone who wants to buy. */
-export interface Buyer { gold: number; food: number; planks: number; stock: ArrayLike<number>; brig: boolean; /** Is their ship at his pier, and afloat? */ moored: boolean; /** Are their arms full? */ full: boolean }
+export interface Buyer { gold: number; food: number; planks: number; stock: ArrayLike<number>; /** The ships they have paid for, as `maySail` reads it. */ fleet: number; /** Is their ship at his pier, and afloat? */ moored: boolean; /** Are their arms full? */ full: boolean }
 
 /**
  * What comes of buying something: where it goes, or why not. The server acts on it and the board is written from it, so the two agree.
@@ -55,12 +58,12 @@ export interface Buyer { gold: number; food: number; planks: number; stock: Arra
  */
 export function deal(ware: number, b: Buyer): { to: Bought } | { no: Refusal } {
   const w = WARES[ware];
-  if (ware === WARE.BRIG ? b.brig : b.stock[ware] < 1) return { no: ware === WARE.BRIG ? 'owned' : 'gone' };
+  if (ware === WARE.SHIP ? maySail(b.fleet, FOR_SALE) : b.stock[ware] < 1) return { no: ware === WARE.SHIP ? 'owned' : 'gone' };
   if (ware === WARE.FRUIT && b.food >= FOOD.most) return { no: 'larder' };
   if (ware === WARE.PLANKS && b.moored && !roomForPlanks(b.planks)) return { no: 'store' };
   if ((ware === WARE.PLANKS || ware === WARE.POWDER) && !b.moored && b.full) return { no: 'arms' };
   if (b.gold < w.gold) return { no: 'poor' };
-  return { to: ware === WARE.BRIG ? 'berth' : ware === WARE.FRUIT ? 'larder' : !b.moored ? 'arms' : ware === WARE.PLANKS ? 'store' : 'deck' };
+  return { to: ware === WARE.SHIP ? 'berth' : ware === WARE.FRUIT ? 'larder' : !b.moored ? 'arms' : ware === WARE.PLANKS ? 'store' : 'deck' };
 }
 /** Can a whole bundle still go in the ship's store? */
 export const roomForPlanks = (planks: number): boolean => planks + PLANKS.bundle <= PLANKS.most;

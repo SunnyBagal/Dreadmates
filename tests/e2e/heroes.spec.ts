@@ -106,33 +106,35 @@ test('a reload, and a lost connection, bring you back to your own hero and place
   expect(faults).toEqual([]);
 });
 
-test('the Brig is locked until the crew have bought her, and then she is yours', async ({ browser }) => {
+test('the Brig is free to all, and the Galleon is locked until the crew have bought her', async ({ browser }) => {
   const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults);
   const ships = async () => { await p.evaluate(() => window.__dm.choose()); await p.getByRole('button', { name: 'Ships', exact: true }).click(); };
   await ships();
-  await expect(card(p, 'Brig').locator('.who')).toHaveText(/^Buy her from the trader on Penny Cay for \d+ gold$/);
-  await expect(card(p, 'Brig').locator('.take')).toBeDisabled();
+  // She lies at the home pier, where any ship they may sail can be had.
+  await expect(card(p, 'Brig').locator('.take')).toBeEnabled();
+  await expect(card(p, 'Galleon').locator('.who')).toHaveText(/^Buy her from the trader on Penny Cay for \d+ gold$/);
+  await expect(card(p, 'Galleon').locator('.take')).toBeDisabled();
   await p.evaluate(() => window.__dm.board());
   // At the trader, with the price in hand.
   const berth = berthOf(TRADER, CUTTER.beam);
-  await send(p, { at: [berth.x, berth.z, 0], anchor: 1, speed: 0, gold: WARES[WARE.BRIG].gold, land: [COUNTER_AT.x, COUNTER_AT.z] });
+  await send(p, { at: [berth.x, berth.z, 0], anchor: 1, speed: 0, gold: WARES[WARE.SHIP].gold, land: [COUNTER_AT.x, COUNTER_AT.z] });
   await face(p, TRADER_AT.yaw + Math.PI);
   await p.waitForFunction(() => window.__dm.handy().act === 'trade');
   await p.keyboard.press('e');
   await expect(p.locator('#stall')).toBeVisible();
-  await p.keyboard.press(String(WARE.BRIG + 1));
-  await expect.poll(() => p.evaluate(() => window.__dm.net().voyage.level)).toBe(2);
-  await expect.poll(() => p.evaluate(() => localStorage.getItem('dm-brig'))).toBe('1');
+  await p.keyboard.press(String(WARE.SHIP + 1));
+  await expect.poll(() => p.evaluate(() => window.__dm.net().voyage.level)).toBe(3);
+  await expect.poll(() => p.evaluate(() => localStorage.getItem('dm-fleet'))).toBe('8');
   await ships();
-  await expect(card(p, 'Brig').locator('.who')).toHaveText('Your ship');
-  await expect(card(p, 'Cutter').locator('.who')).toHaveText('Yours too. Press to sail her');
+  await expect(card(p, 'Galleon').locator('.who')).toHaveText('Your ship');
+  await expect(card(p, 'Cutter').locator('.who')).toHaveText('Press to sail her');
   // And she is there from the start of the next voyage.
   await p.evaluate(() => { history.replaceState(null, '', location.href.replace(/&room=[^&]*/, '') + '&choose=1'); });
   await p.reload();
   await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 });
   await ships();
   await expect(card(p, 'Cutter').locator('.who')).toHaveText('Your ship');
-  await expect(card(p, 'Brig').locator('.who')).toHaveText('Yours too. Press to sail her');
+  await expect(card(p, 'Galleon').locator('.who')).toHaveText('Press to sail her');
   await expect(card(p, 'Brig').locator('.take')).toBeEnabled();
   expect(faults).toEqual([]);
 });

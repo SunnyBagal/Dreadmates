@@ -1,4 +1,4 @@
-import { BREATH, isUnder, WRECKS, BAIL, throwsLeft, canPlank, leakage, leftBehind, LOST, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, MEN, TRADER_AT, atTrader, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, worth, reachOf, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
+import { FOR_SALE, maySail, BREATH, isUnder, WRECKS, BAIL, throwsLeft, canPlank, leakage, leftBehind, LOST, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, MEN, TRADER_AT, atTrader, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, worth, reachOf, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import { goods } from './goods.ts';
 import { glimpse, islandLabel, astray, nearestAfloat, nextGoal, type Goal } from './goal.ts';
@@ -246,7 +246,7 @@ export class Hud {
       case 'ashore': this.say('F', load ? `Carry ${thing} ashore` : 'Step ashore'); return true;
       case 'stow': this.say('F', `Stow the planks below      ${v.planks} of ${PLANKS.most} in the store`); return true;
       case 'drop': if (leftBehind(net.self.frame, Math.hypot(ours.x - at.x, ours.z - at.z), now[S.flood])) { this.say('F', `Let go of ${thing}${sinks && net.self.frame === FRAME.WATER ? '. It will sink' : ''}. Keep holding to wake aboard the ${now[S.flood] >= 1 ? 'next ship' : 'ship'}`); return true; } this.say('F', net.self.frame === FRAME.WATER ? `Let go of ${thing}${sinks ? '. It will sink' : ''}` : `Put ${thing} down`); return true;
-      case 'trade': if (this.trading) this.say(v.brig ? '1 2 3' : '1 2 3 4', 'Buy', 'E', 'Close'); else this.say('F', 'See what he sells'); return true;
+      case 'trade': if (this.trading) this.say(maySail(v.fleet, FOR_SALE) ? '1 2 3' : '1 2 3 4', 'Buy', 'E', 'Close'); else this.say('F', 'See what he sells'); return true;
       case 'sell': this.say('F', `Sell for ${worth(load, v.voyage)} gold`, 'E', list); return true;
       case 'sellall': {
         const b = haulage(v.loot, ours, v.voyage, this.bill);

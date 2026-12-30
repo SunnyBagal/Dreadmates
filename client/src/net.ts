@@ -6,12 +6,12 @@ export type Mate = PlayerState & { slot: number; hero: number; name: string; bot
 type Crew = Mate;
 interface Fencer { loose: boolean; x: number; y: number; z: number; yaw: number; armed: boolean; blows: number; cut: number; guard: boolean }
 export interface Hole { x: number; y: number; z: number; open: boolean; mend: number; size: number }
-interface Voyage { t: number; storm: number; level: number; captain: number; ship: ShipState; foe: number; /** She and her crew are missing while she is too far off, or too well hidden by the dark, for us to be told of her. */ enemy?: ShipState; men: number; fencers?: ArrayLike<Fencer>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; brig: boolean; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
+interface Voyage { t: number; storm: number; level: number; captain: number; ship: ShipState; foe: number; /** She and her crew are missing while she is too far off, or too well hidden by the dark, for us to be told of her. */ enemy?: ShipState; men: number; fencers?: ArrayLike<Fencer>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; fleet: number; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
 /** What the band plays. See `server/src/conductor.ts`. */
 interface Voyage { tune: number; tuneAt: number; danger: number }
 type Input = { data: PlayerInput; send(): number };
 
-export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number; mates?: number; hero?: number; name?: string; team?: number[]; brig?: boolean; /** Our own flag, for a ship that is only just setting out. */ flag?: string }
+export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number; mates?: number; hero?: number; name?: string; team?: number[]; fleet?: number; /** Our own flag, for a ship that is only just setting out. */ flag?: string }
 
 /**
  * The place we hold aboard, so that a reload or a lost connection brings us back to it. This tab remembers its own. A tab that is closed
@@ -105,7 +105,7 @@ export class Net {
   static async join(o: JoinOptions): Promise<Net> {
     const secure = location.protocol === 'https:';
     const client = new Client(`${secure ? 'https' : 'http'}://${location.hostname}:${o.port ?? PORT}`);
-    const options = { seed: o.seed, storm: o.storm, level: o.level, foe: o.foe, hour: o.hour, mates: o.mates, hero: o.hero, name: o.name, team: o.team, brig: o.brig, flag: o.flag };
+    const options = { seed: o.seed, storm: o.storm, level: o.level, foe: o.foe, hour: o.hour, mates: o.mates, hero: o.hero, name: o.name, team: o.team, fleet: o.fleet, flag: o.flag };
     const held = o.roomId ? seat.read(o.roomId) : undefined;
     const old = held && await client.reconnect(held.token).catch(() => undefined);
     const room = old ?? (o.roomId ? await client.joinById(o.roomId, options) : await client.create(ROOM, options));

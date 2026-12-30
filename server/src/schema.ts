@@ -116,7 +116,7 @@ export const VoyageState = schema({
   /** The crew's shared purse and larder, how many chests they have sold, and which spot this map marks. */
   gold: t.uint32(), food: t.uint8(), voyage: t.uint8(), site: t.uint8(),
   /** How many of each thing the trader has left, and whether this crew may sail the Brig. See `WARES`. */
-  stock: t.array('uint8'), brig: t.boolean(),
+  stock: t.array('uint8'), /** The ships the crew have bought: a bit for each one's level. */ fleet: t.uint8(),
   /** What the ship is about, as far as the mates decide it: one of HELM. */
   mate: t.uint8(),
   /** The island he is bound for, plus one. 0 for none. */

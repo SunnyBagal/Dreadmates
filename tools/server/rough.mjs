@@ -56,7 +56,7 @@ const TRICKS = {
   'four times the pace, to run faster': async () => { const r = await sneak(), i = r.input({ mode: 'reliable' }); i.data.mz = 1; i.data.yaw = 1.57; for (const end = Date.now() + long; Date.now() < end && !r.gone;) { for (let n = 0; n < 4; n++) i.send(); await wait(16); } await quiet(r.leave()); },
   'a flood of orders and of big messages': async () => { const r = await sneak(); for (const end = Date.now() + long; Date.now() < end && !r.gone;) { for (let n = 0; n < 300; n++) { try { r.send('order', n % 2 ? n : [HUGE]); } catch { /* closed */ } } await wait(10); } if (!r.gone) throw new Error('nobody put them off the ship'); },
   'a captain who changes everything all the time': async () => {
-    const r = await server.client().create('voyage', { seed: 9, brig: true }); r.reconnection.enabled = false; r.onMessage('*', () => {}); r.onError(() => {}); r.gone = 0; r.onLeave((c) => { r.gone = c || 1; });
+    const r = await server.client().create('voyage', { seed: 9, fleet: 8 }); r.reconnection.enabled = false; r.onMessage('*', () => {}); r.onError(() => {}); r.gone = 0; r.onLeave((c) => { r.gone = c || 1; });
     // Just under the pace that gets one put off the ship.
     let n = 0; for (const end = Date.now() + long; Date.now() < end && !r.gone;) { for (let k = 0; k < 8; k++, n++) r.send(...[['team', n % 2 ? [0, 1, 2, 3] : []], ['ship', 1 + (n >> 3) % 2], ['hero', n % 4], ['name', `N${n}`], ['captain', n % 5]][n % 5]); await wait(16); }
     if (r.gone) throw new Error('put off the ship'); await quiet(r.leave());

@@ -290,7 +290,7 @@ export class Fight {
       this.onSold(m);
       return;
     }
-    if (type === 'bought') { this.tell(boughtNews(m.ware, m.to, m.slot === net.slot)); this.audio.coins(m.ware === WARE.BRIG); this.onBought(m); return; }
+    if (type === 'bought') { this.tell(boughtNews(m.ware, m.to, m.slot === net.slot)); this.audio.coins(m.ware === WARE.SHIP); this.onBought(m); return; }
     if (type === 'news') {
       if (m.id === 'foe-sighted') {
         this.tell(`Raiders ${POINTS[m.to]}! Man the cannons.`);
