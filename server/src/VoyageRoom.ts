@@ -139,7 +139,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     });
     this.ables = new Ables({
       st: this.state, def: this.ship, sim: this.sim, pose: this.pose, sea: this.sea, battle: this.battle, haul: this.haul,
-      tell: (type, m) => this.tell(type, m), seal: (h) => { this.battle.timbers.seal(h); this.dry(); }, line: (p, s) => { this.lines[p.slot] = s; }, carry: (p, way) => (way > 0 ? carry(p, this.ours, undefined) : carry(p, undefined, this.ours)),
+      tell: (type, m) => this.tell(type, m), seal: (h) => { this.battle.timbers.seal(h); this.dry(); }, line: (p, s) => { this.lines[p.slot] = s; }, hull: (f) => this.hullOf(f), afloat: (h) => this.afloat(h),
     });
     // In tests of other things he keeps to the wheel, the anchor and the guns, unless they ask for the whole of him.
     this.brains.free = options.mates === undefined ? process.env.DM_TEST !== '1' : finite(options.mates, 0, 1, 1) > 0;
@@ -329,7 +329,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private board(): void {
     const st = this.state, sailing = st.foe === FOE.SAILING;
     this.battle.boarded = st.foe !== FOE.NONE && this.raiders.fencers.boarded;
-    if (!sailing || !this.battle.boarded || st.men & MEN.all) return;
+    if (!sailing || !this.raiders.fencers.landed || st.men & MEN.all) return;
     this.battle.strike();
     const f = this.battle.foe;
     this.haul.prize(this.sim.flood < 1 && Math.hypot(f.x - this.sim.x, f.z - this.sim.z) < 90, f.x, f.z);

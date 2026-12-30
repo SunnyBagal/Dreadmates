@@ -2,7 +2,8 @@ import {
   COOL, EYE, FRAME, HERO, HOOK, LOAD, SLAP, STATION, STREAM, aimAt, aimHook, aimPatch, hookFlight, noCatch, onShip, ride, shipToWorld, worldToShip, worldY,
   type Catch, type PlayerInput, type Pose, type Sea, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
-import { FOE, type Battle, type Sim } from './battle.ts';
+import type { Battle, Sim } from './battle.ts';
+import { carry, type Hull } from './decks.ts';
 import type { Haul } from './haul.ts';
 import { FlowSchema, type HoleSchema, type LootSchema, type PlayerSchema, type VoyageState } from './schema.ts';
 
@@ -13,11 +14,11 @@ export interface AbleWorld {
   seal(hole: HoleSchema): void;
   /** Haul a swimmer in on a line for so many seconds. */
   line(p: PlayerSchema, seconds: number): void;
-  /** Hand someone's own speed over between the world and the ship. */
-  carry(p: PlayerSchema, way: 1 | -1): void;
+  /** The ship this space belongs to, ours or hers. */
+  hull(frame: number): Hull | undefined;
+  /** Is she there, and not going down? */
+  afloat(h: Hull): boolean;
 }
-/** The raider's deck can be stood on. Off until boarding is built. */
-export const BOARDING = { on: false };
 
 /** The server's side of the four abilities: what a hook, a patch or a current really does. The room calls in for every fresh press, and once a step. */
 export class Ables {
@@ -47,13 +48,11 @@ export class Ables {
   }
 
   private grapple(p: PlayerSchema, i: PlayerInput): void {
-    const { st, sim, battle, pose, sea } = this.world, { eye, dir, seen, caught } = this;
-    if (onShip(p.frame)) shipToWorld(pose, p.x, p.y, p.z, eye);
-    else if (p.frame === FRAME.FOE) shipToWorld(battle.foePose, p.x, p.y, p.z, eye);
-    else { eye.x = p.x; eye.z = p.z; eye.y = p.frame === FRAME.WATER ? worldY(p.y, sea.height(p.x, p.z)) : p.y; }
+    const { st, sim } = this.world, { eye, dir, seen, caught } = this, hers = this.world.hull(FRAME.FOE)!;
+    this.where(p, eye);
     eye.y += EYE;
     aimAt(i.aimYaw ?? 0, i.aimPitch ?? 0, dir);
-    seen.trim = sim.trim; seen.afloat = sim.flood < 1; seen.foe = BOARDING.on && st.foe === FOE.SAILING ? battle.foePose : undefined;
+    seen.trim = sim.trim; seen.afloat = sim.flood < 1; seen.foe = this.world.afloat(hers) ? hers.pose : undefined; seen.foeTrim = hers.sim.trim;
     const got = aimHook(seen, p, eye, dir, caught), flight = hookFlight(caught.far);
     this.world.tell('hook', got
       ? { t: st.t, slot: p.slot, n: flight, frame: caught.frame, x: caught.x, y: caught.y - (caught.hook === HOOK.HAUL ? 0.3 : 0), z: caught.z, item: caught.item, mate: caught.mate, hook: caught.hook }
@@ -68,16 +67,18 @@ export class Ables {
   }
   /** They fell or stepped into another space while the hook was in the air: it has nothing to pull on. */
   moved(p: PlayerSchema): void { if (p.hero === HERO.ROOK && p.hook && p.hook !== HOOK.FLUNG) { p.hook = HOOK.NONE; p.knack = 0; } }
-  /** Into another space, on the rope already, and still where they were in the world. */
+  /** Someone's feet, in the world. */
+  private where(p: PlayerSchema, out: Vec3): void {
+    const on = this.world.hull(p.frame);
+    if (on) { shipToWorld(on.pose, p.x, p.y, p.z, out); return; }
+    out.x = p.x; out.z = p.z; out.y = p.frame === FRAME.WATER ? worldY(p.y, this.world.sea.height(p.x, p.z)) : p.y;
+  }
+  /** Into another space, on the rope already, and still where they were in the world, with the way they had. */
   private over(p: PlayerSchema, frame: number): void {
-    const { pose, battle, sea } = this.world, w = this.w;
-    if (onShip(p.frame) || p.frame === FRAME.FOE) { const own = onShip(p.frame); shipToWorld(own ? pose : battle.foePose, p.x, p.y, p.z, w); if (own) this.world.carry(p, 1); else p.vx = p.vz = 0; }
-    else { w.x = p.x; w.z = p.z; w.y = p.frame === FRAME.WATER ? worldY(p.y, sea.height(p.x, p.z)) : p.y; }
-    if (frame !== FRAME.LAND) {
-      const to = onShip(frame) ? pose : battle.foePose;
-      worldToShip(to, w.x, w.y, w.z, w);
-      if (onShip(frame)) this.world.carry(p, -1); else p.vx = p.vz = 0;
-    }
+    const w = this.w, to = this.world.hull(frame);
+    this.where(p, w);
+    carry(p, this.world.hull(p.frame), to);
+    if (to) worldToShip(to.pose, w.x, w.y, w.z, w);
     p.frame = frame; p.x = w.x; p.y = w.y; p.z = w.z; p.vy = 0;
     p.station = STATION.ROPE; p.grounded = false;
   }
@@ -112,13 +113,13 @@ export class Ables {
   /** Bring something in. False when there is no more to be done. */
   private tow(a: (typeof this.tows)[number], dt: number): boolean {
     if ((a.left -= dt) > 0) return true;
-    const { st, pose, haul } = this.world, p = this.who(a.by);
+    const { st, haul } = this.world, p = this.who(a.by);
     if (!p || p.station === STATION.DOWN || a.left < -5) return false;
     if (a.mate >= 0) { const o = this.who(a.mate); if (o) this.world.line(o, 5); return false; }
     const l = a.loot!;
     if (!l.kind || l.by || l.deep || l.frame !== FRAME.WATER) return false;
     const w = this.w;
-    if (onShip(p.frame)) shipToWorld(pose, p.x, p.y, p.z, w); else { w.x = p.x; w.z = p.z; }
+    this.where(p, w);
     const dx = w.x - l.x, dz = w.z - l.z, far = Math.hypot(dx, dz) || 1e-6, by = 14 * dt;
     // With their hands full it is left floating beside them.
     if (far < (p.load ? 3.2 : 1.6)) { if (!p.load || p.load === LOAD.BUCKET) { p.load = 0; haul.take(p, a.item); } return false; }
