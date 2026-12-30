@@ -123,4 +123,22 @@ describe('the ship as drawn', () => {
     }
     expect(slowest).toBeGreaterThan(3 * 0.85); expect(most).toBeLessThan(3 / 60 * 1.15);
   });
+
+  it('is back in step soon after the server itself has stood still, slowing down for it and never running back', () => {
+    for (const stood of [0.15, 0.3, 0.5, 0.8, 0.95]) for (const uneven of [0, 0.03]) {
+      const r = rng(4), line = new Timeline(); let was = 0, older = 0, time = 0, n = 0, free = 0, starved = 0, fastest = 0;
+      // Its clock loses that much for good, and then it goes on as before.
+      const at = (k: number): number => k / 30 + (k > 90 ? stood : 0);
+      for (let now = 0.1; now < 9; now += 1 / 60) {
+        for (; (free = Math.max(free, at(n) + 0.04)) + uneven * r() <= now; n++) { const o = line.next; o.fill(0); o[S.t] = n / 30; o[S.speed] = 6; o[S.z] = n / 5; line.commit(now); }
+        const before = line.starved; line.update(now);
+        if (now > 1) { expect(line.time, `${stood} s`).toBeGreaterThanOrEqual(time); fastest = Math.max(fastest, (line.now[S.z] - older) * 30); }
+        if (now > 3 + stood + 2) starved += line.starved - before;
+        time = line.time; older = was; was = line.now[S.z];
+      }
+      expect(starved, `${stood} s, frames without news`).toBeLessThan(6);
+      // Longer than she sails on for, and she has had to wait: then the first few steps are uneven.
+      if (stood <= 0.5) expect(fastest, `${stood} s`).toBeLessThan(6 * 1.4);
+    }
+  });
 });

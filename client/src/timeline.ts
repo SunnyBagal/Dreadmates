@@ -16,6 +16,8 @@ const SHIP = [S.flood, S.x, S.z, S.heading, S.speed] as const;
 const GUESS = 0.5;
 /** How quickly a wrong guess is put right, as a share a second, and how far out it may be before we simply cut. */
 const MEND = 8, CUT = 25;
+/** So many frames in a row with news, all of it already past, and it is the server that is behind. A fifth of a second. */
+const STALE = 6;
 /** A frame longer than this means the page was busy or hidden, in seconds. */
 const HITCH = 0.15;
 /** Crew fields copied from the newer side instead of blended. */
@@ -41,6 +43,10 @@ export class Timeline {
   private offset = 0;
   private lastArrival = 0;
   private relock = false;
+  /** Frames in a row whose news was all past already, the promptest of it, and whether we are slowing down to let the server's clock come level. */
+  private stale = 0; private best = -Infinity; private slowing = false;
+  /** How much news there was by the last frame, and by how much the newest differs from our own clock. */
+  private read = 0; private latest = 0;
   /** What was drawn, less what we have since heard was true. It fades, so putting a guess right never shows as a jump. */
   private slip = new Float64Array(SNAPSHOT_SIZE);
   private guessing = false;
@@ -66,8 +72,9 @@ export class Timeline {
     if (this.drawn >= 0 && localNow - this.drawn > HITCH) this.busy = localNow + HITCH;
     // It gives way by a hundredth of a second each second, in case the server itself has fallen behind.
     this.prompt = Math.abs(sample - this.prompt) > 1 ? sample : Math.max(sample, this.prompt - 0.0003);
+    this.latest = sample;
     if (this.count === 0 || this.relock || sample - this.offset > 1 || (this.offset - sample > 1 && localNow >= this.busy)) {
-      this.relock = false;
+      this.relock = this.slowing = false; this.stale = 0;
       this.delay = 0.1;
       this.offset = sample;
       this.time = this.due = t - this.delay;
@@ -84,6 +91,17 @@ export class Timeline {
     this.count++;
   }
 
+  /**
+   * Late news comes in a burst, and the last of it is fresh. If it stays past, time after time, the server has stood still and lost that time for good:
+   * then our clock goes at half speed until it is behind the news again, or everything would be guesswork for many seconds.
+   */
+  private hear(): void {
+    if (this.ring[(this.count - 1) % RING][S.t] >= this.due) { this.stale = 0; this.best = -Infinity; return; }
+    this.best = Math.max(this.best, this.latest);
+    if (++this.stale < STALE || this.slowing) return;
+    this.slowing = true; this.offset = this.best; this.due = this.time;
+  }
+
   /** Advance the clock and blend the two snapshots around it into `now`. */
   update(localNow: number): void {
     if (this.count === 0) return;
@@ -91,11 +109,14 @@ export class Timeline {
     const dt = this.drawn < 0 ? 0 : Math.max(0, localNow - this.drawn);
     if (dt > HITCH) this.busy = localNow + HITCH;
     this.drawn = localNow;
+    if (this.read !== this.count) { this.read = this.count; this.hear(); }
     this.delay += (clamp(0.062 + this.jitter * 2, 0.07, 0.3) - this.delay) * (1 - Math.exp(-dt * 1.5));
     const want = localNow + this.offset - this.delay;
     const error = want - this.due;
     // Never jump: run up to 8% fast or slow until we are back in step.
-    if (Math.abs(error) > 0.6) this.due = want;
+    if (error > -0.03) this.slowing = false;
+    if (this.slowing) this.due += dt * 0.5;
+    else if (Math.abs(error) > 0.6) this.due = want;
     else this.due += dt * (1 + clamp(error * 1.5, -0.08, 0.08));
 
     const newest = this.count - 1, oldest = Math.max(0, this.count - RING + 1);

@@ -1,6 +1,7 @@
 // How does the game hold up on a bad connection? Runs the game's own client networking (client/src/net.ts and timeline.ts) at 60 frames
 // a second, without a picture, over lines we spoil, against a server of our own.
-//   node tools/server/line.mjs [--seconds 12] [--only word]       under a minute: every line is tried at the same time
+//   node tools/server/line.mjs [--seconds 12] [--only word] [--stand 400]       under a minute: every line is tried at the same time
+// With --stand the server itself does nothing for that many milliseconds every five seconds.
 // For each line: you walk and turn on the deck of a ship under way, and a mate on a good line does the same.
 //   put right   how far the server ever moved you from where you had put yourself (cm). Under 5 cannot be seen.
 //   mate jerks  the largest leap of your mate, as drawn, in one frame beyond what running explains (cm)
@@ -18,8 +19,8 @@ globalThis.location = { protocol: 'http:', hostname: '127.0.0.1' };
 const { Net } = await import('../../client/src/net.ts');
 const { C, S } = await import('../../client/src/timeline.ts');
 const { FRAME } = await import('../../shared/src/index.ts');
-const { values: a } = parseArgs({ options: { seconds: { type: 'string', default: '12' }, only: { type: 'string', default: '' } } });
-const server = await ownServer(), long = Number(a.seconds) * 1000;
+const { values: a } = parseArgs({ options: { seconds: { type: 'string', default: '12' }, only: { type: 'string', default: '' }, stand: { type: 'string' } } });
+const server = await ownServer(0, a.stand ? { STAND: a.stand } : {}), long = Number(a.seconds) * 1000;
 
 /** Plays a client: a frame every sixtieth, walking to and fro. */
 function play(net, mateSlot) {

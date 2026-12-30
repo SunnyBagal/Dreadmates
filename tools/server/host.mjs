@@ -18,6 +18,8 @@ class Watched extends VoyageRoom {
   step(dt) { const t = performance.now(); super.step(dt); worst = Math.max(worst, performance.now() - t); }
 }
 setInterval(() => { const t = performance.now(); if (last) gap = Math.max(gap, t - last); last = t; }, 5);
+// A server that stands still for so many milliseconds every five seconds, as an overloaded machine would.
+if (process.env.STAND) setInterval(() => { for (const end = performance.now() + Number(process.env.STAND); performance.now() < end;); }, 5000);
 const server = new Server({ transport: new WebSocketTransport(), greet: false, gracefullyShutdown: false });
 server.define('voyage', Watched);
 await server.listen(Number(process.argv[2]), '127.0.0.1');
