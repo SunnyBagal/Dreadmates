@@ -200,7 +200,6 @@ function frame(now: number): void {
   if (!net || raw <= 0) return;
   const start = performance.now();
   const dt = Math.min(raw / 1000, 0.1);
-  if (raw > 150) net.timeline.resync();
   net.update(now, dt, fill);
 
   if (stale) { stale = false; refit(); }
@@ -742,7 +741,7 @@ async function start(): Promise<void> {
     status.textContent = 'Lost the connection to the ship. Reload the page to sail again.';
     board.disabled = true;
   };
-  joined.timeline.update(performance.now() / 1000, 0.001);
+  joined.timeline.update(performance.now() / 1000);
   launch(joined.ship, joined.slot);
   joined.onRefit = () => { stale = true; };
   joined.onBattle = (type, m) => (type === 'refused' ? stall.refused(m.ware, m.no) : (type === 'shot' || type === 'cut' ? weapons : fight).receive(type, m));
