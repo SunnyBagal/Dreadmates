@@ -51,7 +51,7 @@ export class Brains {
   claimed(job: Job, at: number, but: Mind): boolean { for (const m of this.minds) if (m !== but && m.job === job && m.at === at && !m.down) return true; return false; }
   /** How many others are at any job of this kind. */
   count(id: number, but?: Mind): number { let n = 0; for (const m of this.minds) if (m !== but && m.job?.id === id && !m.down) n++; return n; }
-  /** A person at this station, or walking up to it. They always have first call on it. */
+  /** A person at this station, or walking up to it. They always have first call on it, until they have stood there a while and not taken it. */
   spoken(station: number): boolean {
     const s = stationById(this.world.def, station);
     for (const p of this.folk) {
@@ -60,7 +60,7 @@ export class Brains {
       if (!s || p.station !== STATION.NONE || Math.abs(p.y - s.y) > 1) continue;
       const dx = s.x - p.x, dz = s.z - p.z, far = Math.hypot(dx, dz), speed = Math.hypot(p.vx, p.vz);
       if (far > 4 || p.load && !isBucket(p.load)) continue;
-      if (speed > 1 ? p.vx * dx + p.vz * dz > 0.88 * far * speed : far < 1.1 && Math.sin(p.yaw) * (s.prop.x - p.x) + Math.cos(p.yaw) * (s.prop.z - p.z) > 0) return true;
+      if (speed > 1 ? p.vx * dx + p.vz * dz > 0.88 * far * speed : far < 1.1 && (this.still.get(p.slot) ?? 0) < 1.5 && Math.sin(p.yaw) * (s.prop.x - p.x) + Math.cos(p.yaw) * (s.prop.z - p.z) > 0) return true;
     }
     return false;
   }
