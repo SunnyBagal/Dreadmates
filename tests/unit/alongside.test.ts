@@ -25,9 +25,9 @@ describe('told to fight, with a raider about', () => {
     expect(over).toBeGreaterThanOrEqual(3);
   });
 
-  it('the mates shoot her musketmen and leave her captain to the boarders', () => {
+  it('the mates shoot her musketmen and leave her captain, and a ship still afloat, to the boarders', () => {
     let down = 0;
-    for (let seed = 1; seed <= 4; seed++) { const o = alongside(seed, 1, 0, 60, { team: [1, 4] }); down += o.crew; expect(o.crew).toBeLessThan(3); }
+    for (let seed = 1; seed <= 4; seed++) { const o = alongside(seed, 1, 0, 60, { team: [1, 4] }); down += o.crew; expect(o.crew).toBeLessThan(3); expect(o.lost).toBe(0); expect(o.water).toBeLessThan(0.5); }
     expect(down).toBeGreaterThan(2);
   });
 

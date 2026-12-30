@@ -9,6 +9,8 @@ import { go, hang, take } from './travel.ts';
 const GUNNER = { fire: 95, ready: 135, reload: 3, side: 0.19, up: 0.058 } as const;
 /** With the wheel to mind as well he is slower and wilder: a raid is a crew's work. Ember has the steadiest hand aboard. */
 const HURRIED = { reload: 1.6, aim: 1.4 } as const, EMBER = 0.7;
+/** Metres off her at which the guns fall silent when we mean to take her and not to sink her. */
+const PRIZED = 45;
 /** Steps he keeps the wheel at the least before he leaves it for a gun. */
 const SETTLED = 150;
 const lay: Lay = { traverse: 0, lift: 0, range: 0 };
@@ -104,6 +106,8 @@ const CANNON: Job = {
     if (!onShip(p.frame) || sim.flood >= 0.98) return;
     const free = (i: number): boolean => def.cannons[i].kind !== 'mortar' && !b.spoken(STATION.CANNON + i);
     const nearness = (i: number): number => { const s = def.cannons[i]; return Math.hypot(s.x - p.x, s.z - p.z) * 0.25; };
+    // Nobody sinks a ship we are about to board. Those told to man the guns still do.
+    if (f && helm.war.board && !told && flat(f, sim) < PRIZED) return;
     // Nobody fires into her while friends are aboard.
     if (!f || b.world.battle.boarded || flat(f, sim) > GUNNER.ready) {
       // Told to stand by the guns: he goes to the nearest and waits.
