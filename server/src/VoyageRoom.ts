@@ -6,6 +6,7 @@ import {
 } from '@dreadmates/shared';
 import { Ables } from './ables.ts';
 import { Arsenal } from './arsenal.ts';
+import { Colours } from './colours.ts';
 import { Castaways, nextBerth } from './castaway.ts';
 import { Battle, FOE, freshShip, type Sim } from './battle.ts';
 import { Conductor } from './conductor.ts';
@@ -85,7 +86,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private v: Vec3 = { x: 0, y: 0, z: 0 };
   private w: Vec3 = { x: 0, y: 0, z: 0 };
 
-  onCreate(options: { t?: number; storm?: number; seed?: number; level?: number; foe?: number; hour?: number; brig?: boolean; mates?: number } = {}): void {
+  onCreate(options: { t?: number; storm?: number; seed?: number; level?: number; foe?: number; hour?: number; brig?: boolean; mates?: number; flag?: string } = {}): void {
     // Seed only shifts where in the wind and wave pattern a voyage starts.
     // Left to itself, every voyage sets out in the morning.
     this.state.t = finite(options.t, 0, 1e6, options.seed === undefined ? Math.floor(Math.random() * 5) * DAY + Math.random() * 40 : (finite(options.seed, 0, 1e6, 0) * 7.3) % 3600);
@@ -99,6 +100,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.mate = MATE.WAITING;
     this.state.enemy = new ShipSchema();
     for (let i = 0; i < BODIES; i++) this.state.hp.push(HP.full);
+    const colours = new Colours(this.state, this.crew, options.flag);
+    this.onMessage('flag', (c, v: unknown) => colours.hoist(c.sessionId, v));
     this.state.tune = this.state.tuneAt = this.state.danger = 0;
     this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at));
     this.haul = new Haul(this.state, this.ship, (type, m) => this.tell(type, m));
