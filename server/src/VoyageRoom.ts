@@ -113,7 +113,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.stormTarget = finite(options.storm, 0, 1, 0);
     this.state.storm = this.stormTarget;
     this.state.mark = 0;
-    this.state.swell = this.sea.swell = Object.assign(new SwellSchema(), { from: 0, x: 0, z: 0, dir: 0 });
+    this.state.swell = this.sea.swell = this.bo.swell = Object.assign(new SwellSchema(), { from: 0, x: 0, z: 0, dir: 0 });
     this.state.mate = MATE.WAITING;
     for (let i = 0; i < BODIES; i++) this.state.hp.push(HP.full);
     const colours = new Colours(this.state, this.crew, options.flag);
@@ -152,7 +152,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       st: this.state, def: this.ship, sim: this.sim, pose: this.pose, sea: this.sea, battle: this.battle, haul: this.haul, helm: this.bo, targets: this.targets,
       tell: (type, m) => this.tell(type, m), line: (p) => { this.lines[p.slot] = 0.4; }, raise: (p) => this.raise(p), why: (p, i) => this.ables.ults.why(p, i),
     });
-    this.ables = new Ables({
+    this.ables = new Ables({ due: this.bo.due,
       st: this.state, def: this.ship, sim: this.sim, pose: this.pose, sea: this.sea, battle: this.battle, haul: this.haul, guards: this.guards, targets: this.targets,
       hurt: (p, by) => this.hurt(p, by), raise: (p) => this.raise(p), tell: (type, m) => this.tell(type, m), seal: (h) => { this.battle.timbers.seal(h); this.dry(); }, line: (p, s) => { this.lines[p.slot] = s; }, glimpse: (p, i) => this.arsenal.glimpse(p, i, this.state.t - DT, this.sea), hull: (f) => this.hullOf(f), hot: this.arsenal.found, afloat: (h) => this.afloat(h),
     }, (p, why) => { for (const [id, o] of this.state.players) if (o === p) this.clients.find((c) => c.sessionId === id)?.send('not-yet', { why }); });

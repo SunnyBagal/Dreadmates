@@ -73,7 +73,7 @@ export class Gale implements HeroPart {
 
   /** The wave comes from behind her, the way she looks as she cries out. */
   may(p: PlayerSchema): string | undefined { return p.frame === FRAME.LAND ? 'Only at sea' : undefined; }
-  call(p: PlayerSchema, i: PlayerInput): void { this.kit.sight(p, i, this.eye, this.dir); this.way = Math.atan2(this.dir.x, this.dir.z); }
+  call(p: PlayerSchema, i: PlayerInput): void { this.kit.sight(p, i, this.eye, this.dir); this.way = Math.atan2(this.dir.x, this.dir.z); const { due, st, sim } = this.kit; due.from = st.calling.at; due.x = sim.x; due.z = sim.z; due.dir = this.way; }
   ult(_p: PlayerSchema): void {
     const { st, sim } = this.kit;
     this.rolled = [];
@@ -82,6 +82,8 @@ export class Gale implements HeroPart {
 
   step(dt: number): void {
     const { kit } = this, { st, sim, def, battle } = kit;
+    // Up, or she was stopped in the middle of the shout.
+    if (st.t >= kit.due.from || st.calling.hero !== HERO.GALE) kit.due.from = 0;
     const wind = kit.work(WORK.WIND);
     if (wind?.n === BLOWS_ON.SAIL) { windFill(def, sim, dt); if (sim.speed > def.handling.top * 1.15) this.ram(wind.slot); }
     // Any wind about the ship will do for Rook to let go into.
