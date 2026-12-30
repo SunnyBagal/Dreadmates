@@ -3,11 +3,12 @@
 // node tools/measure.mjs [seconds] [cpuSlowdown] [ship level] [place] [hour] [storm]
 // place: sea (the default) is that fight, out in the open. home, treasure and trader walk about ashore instead.
 // lair does too, with every guardian up and hunting.
+// reef, wreck and deep are under water, off Gullbone, at a wreck and out in the open. reeftop, wrecktop and deeptop are the same spots seen from just above the surface.
 // hour: 0 to 24, 18 (the golden evening) unless told. 23 is deep night. storm: 0 to 1, 1 unless told.
 // Only believe it on a quiet machine: the load average is printed with the result. QUERY='&pace=0' holds full quality on a slow machine. PROFILE=1 adds where the script time goes.
 import { chromium } from '@playwright/test';
 import { loadavg } from 'node:os';
-import { ISLANDS, SHIPS, berthOf } from '../shared/src/index.ts';
+import { ISLANDS, SHIPS, WRECKS, berthOf } from '../shared/src/index.ts';
 const seconds = Number(process.argv[2] ?? 25), slow = Number(process.argv[3] ?? 1), ship = Number(process.argv[4] ?? 1), place = process.argv[5] ?? 'sea', hour = Number(process.argv[6] ?? 18), storm = Number(process.argv[7] ?? 1);
 const URL_ = process.env.URL ?? 'http://localhost:4173', PORT = process.env.PORT;
 const quiet = loadavg()[0];
@@ -38,7 +39,11 @@ for (let i = 0; i < 3; i++) {
   await p.evaluate((n) => { const d = window.__dm; d.board(); d.renderer.render = () => {}; d.net().room.send('test', { station: 10 + n }); d.controls.pitch = 0.05; d.controls.yaw = n % 2 ? -1.57 : 1.57; window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }, i);
 }
 const isle = ISLANDS[['home', 'treasure', 'trader', 'lair'].indexOf(place)];
-if (isle) await page.evaluate(([at, land, x, z, lair]) => { const d = window.__dm; d.board(); d.net().room.send('test', { at, land }); window.seen = { fire: 0, hit: 0 };
+const spots = { reef: [ISLANDS[1].x + 60, -7, ISLANDS[1].z + 30], wreck: [WRECKS[0].x + 9, WRECKS[0].y + 3, WRECKS[0].z - 9], deep: [60, -14, 60] }, spot = spots[place.replace('top', '')], top = place.endsWith('top');
+if (spot) await page.evaluate(([water, top]) => { const d = window.__dm; d.board(); window.seen = { fire: 0, hit: 0 };
+  const go = () => d.net().room.send('test', { shark: false, water: [water[0], top ? -1.2 : water[1], water[2]] }); go(); setInterval(go, 12000);
+  setInterval(() => { d.controls.yaw = performance.now() / 1600; d.controls.pitch = Math.sin(performance.now() / 1300) * 0.35; }, 16); }, [spot, top]);
+else if (isle) await page.evaluate(([at, land, x, z, lair]) => { const d = window.__dm; d.board(); d.net().room.send('test', { at, land }); window.seen = { fire: 0, hit: 0 };
   // Walk a ring round the middle, looking across the island.
   let g = 0; setInterval(() => { const s = d.self(); g = Math.atan2(s.x - x, s.z - z); d.controls.yaw = g + Math.PI / 2 + 0.5 + Math.sin(performance.now() / 2500) * 1.2; d.controls.pitch = -0.08; }, 30);
   if (lair) setInterval(() => d.net().room.send('test', { guards: 'wake', land }), 4000);
