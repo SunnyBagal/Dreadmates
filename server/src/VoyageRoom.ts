@@ -24,7 +24,7 @@ import { Brains } from './brain/brains.ts';
 import { Helmsman, MATE, berthNear, warp } from './pilot.ts';
 import { Powder } from './powder.ts';
 import { Raiders } from './raiders.ts';
-import { InputSchema, type HoleSchema, PlayerSchema, ShipSchema, VoyageState } from './schema.ts';
+import { InputSchema, type HoleSchema, PlayerSchema, ShipSchema, SwellSchema, VoyageState } from './schema.ts';
 import { Sharks } from './sharks.ts';
 import type { Targets } from './targets.ts';
 import { Till } from './till.ts';
@@ -109,6 +109,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.ship = new ShipSchema();
     this.stormTarget = finite(options.storm, 0, 1, 0);
     this.state.storm = this.stormTarget;
+    this.state.swell = this.sea.swell = Object.assign(new SwellSchema(), { from: 0, x: 0, z: 0, dir: 0 });
     this.state.mate = MATE.WAITING;
     for (let i = 0; i < BODIES; i++) this.state.hp.push(HP.full);
     const colours = new Colours(this.state, this.crew, options.flag);
@@ -245,6 +246,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (typeof m.hour === 'number') this.state.t = whenHour(finite(m.hour, 0, 24, 8), this.state.t);
     if (typeof m.storm === 'number') this.state.storm = this.stormTarget = finite(m.storm, 0, 1, 0);
     s.flood = finite(m.flood, 0, 2, s.flood);
+    // The great wave, running this many radians off her heading.
+    if (typeof m.swell === 'number') Object.assign(this.state.swell, { from: this.state.t, x: s.x, z: s.z, dir: s.heading + finite(m.swell, -4, 4, 0) });
     if (typeof m.holdFire === 'boolean') this.battle.holdFire = m.holdFire;
     if (Array.isArray(m.at)) { s.x = Number(m.at[0]); s.z = Number(m.at[1]); s.heading = Number(m.at[2] ?? s.heading); s.turn = 0; shipPose(this.ship, s, 0, this.sea, this.pose); this.bo.rest(s); }
     // `foe` is the first raider, `foe2` the second.

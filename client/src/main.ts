@@ -30,6 +30,7 @@ import { C, S } from './timeline.ts';
 import { Warm } from './warm.ts';
 import { Weapons } from './weapons.ts';
 import { BucketView } from './scene/bucket.ts';
+import { lookOf } from './scene/newcomers.ts';
 import { CrewMesh, type CrewView } from './scene/crew.ts';
 import { EXPOSURE, Env, createSky } from './scene/env.ts';
 import { Constellations } from './scene/constellations.ts';
@@ -222,6 +223,7 @@ function frame(now: number): void {
 
   if (stale) { stale = false; refit(); }
   const T = net.timeline.now, t = T[S.t], storm = T[S.storm];
+  sea.swell = net.voyage.swell;
   sea.set(t, storm);
   env.update(t, storm);
   const swing = wrapAngle(T[S.heading] - lastHeading) / dt;
@@ -258,7 +260,7 @@ function frame(now: number): void {
   weapons.show(hud, net.self);
   glass.update(net, fight, sea, camera, env.sight, controls.yaw + (deckPose(net.self.frame)?.heading ?? 0), hud, dt);
   orders.update(net, mode === 'playing', camera, feetOf, audio, dt);
-  weapons.view.dress((net.self.hero || 1) - 1);
+  weapons.view.dress(lookOf(net.self.hero));
   hud.update(net, reachable, memory[net.slot].feet, controls.yaw + (deckPose(net.self.frame)?.heading ?? 0), fight, pose, camera.position, env.sight, dt);
 
   const level = sea.height(camera.position.x, camera.position.z);
@@ -345,7 +347,8 @@ function drawCrew(t: number, dt: number): void {
     g.visible = mine || T[at + C.on] === 1;
     if (!g.visible) { m.seen = false; continue; }
     const who = n.mateAt(i);
-    if (who?.hero) crew[i].wear(who.hero - 1);
+    if (who?.hero) crew[i].wear(lookOf(who.hero));
+    view.hero = who?.hero ?? 0;
     const me = n.self;
     const f = mine ? me.frame : T[at + C.frame];
     const x = mine ? n.value('x') : T[at + C.x], y = mine ? n.value('y') : T[at + C.y], z = mine ? n.value('z') : T[at + C.z];

@@ -1,5 +1,5 @@
 import { Client, CloseCode, Predict, type Reconciler, type Room } from '@colyseus/sdk';
-import { FOES, FOE_MEN, FRAME, BODIES, ride, PORT, ROOM, shipOfLevel, stepPlayer, type Arms, type Flow, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState } from '@dreadmates/shared';
+import { FOES, FOE_MEN, FRAME, BODIES, ride, PORT, ROOM, shipOfLevel, stepPlayer, type Arms, type Flow, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState, type Swell } from '@dreadmates/shared';
 import { C, M, RAID, S, Timeline } from './timeline.ts';
 
 export type Mate = PlayerState & { slot: number; hero: number; name: string; bot: boolean };
@@ -8,7 +8,7 @@ interface Fencer { loose: boolean; x: number; y: number; z: number; yaw: number;
 export interface Hole { x: number; y: number; z: number; open: boolean; mend: number; size: number }
 /** `ship` and `fencers` are missing while she is too far off, or too well hidden by the dark, for us to be told of her. */
 interface Raider { is: number; ship?: ShipState; men: number; fencers?: ArrayLike<Fencer> }
-interface Voyage { t: number; storm: number; level: number; captain: number; ship: ShipState; foes: ArrayLike<Raider>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; brig: boolean; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
+interface Voyage { t: number; storm: number; swell?: Swell; level: number; captain: number; ship: ShipState; foes: ArrayLike<Raider>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; brig: boolean; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
 /** What the band plays. See `server/src/conductor.ts`. */
 interface Voyage { tune: number; tuneAt: number; danger: number }
 type Input = { data: PlayerInput; send(): number };
