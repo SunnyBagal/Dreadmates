@@ -4,6 +4,12 @@ import { Player } from './music/player.ts';
 /** What each slider in the Esc panel moves. `all` is over the other three. */
 export type Group = 'all' | 'music' | 'effects' | 'voices';
 
+/** Filtered noise falling from one pitch to another, and a note doing the same: loudness, from, to, seconds, seconds from now, and its kind. */
+export interface Maker {
+  hiss(gain: number, from: number, to: number, seconds: number, after?: number, type?: BiquadFilterType): void;
+  tone(gain: number, from: number, to: number, seconds: number, after?: number, type?: OscillatorType): void;
+}
+
 /** Every sound is made here from noise and sine waves. Nothing is downloaded. */
 export class Audio {
   private ctx: AudioContext | undefined;
@@ -74,6 +80,13 @@ export class Audio {
     o.connect(g).connect(this.out);
     o.start(t); o.stop(t + seconds + 0.05);
   }
+  /** For whoever makes a sound of their own elsewhere: `far` is how far off it is, `reach` how far it carries, and `make` gets how loud it is and what to make it with. `voice` puts it with the voices. */
+  play(far: number, reach: number, make: (v: number, a: Pick<Maker, 'hiss' | 'tone'>) => void, voice = false): void {
+    const v = this.near(far, reach);
+    if (v < 0.015) return;
+    if (voice) this.voiced(() => make(v, this.maker)); else make(v, this.maker);
+  }
+  private maker: Maker = { hiss: (...a) => this.hiss(...a), tone: (...a) => this.tone(...a) };
   private near(far: number, reach: number): number { return this.ctx?.state === 'running' ? 1 / (1 + (far / reach) ** 2) : 0; }
 
   /** A crack, a thump you feel, and a roll that dies away. Far guns are late and dull. */
@@ -135,6 +148,22 @@ export class Audio {
   /** A hook goes out on its line; it bites into wood; a ball is made ready to skip; it skips; a patch is slapped on; and Nix is off. */
   fling(far: number): void { const v = this.near(far, 12); if (v < 0.03) return; this.hiss(0.3 * v, 500, 2600, 0.24, 0, 'bandpass'); this.tone(0.1 * v, 320, 620, 0.16, 0, 'triangle'); }
   bite(far: number): void { const v = this.near(far, 16); if (v < 0.03) return; this.tone(0.4 * v, 880, 520, 0.08, 0, 'triangle'); this.tone(0.45 * v, 200, 90, 0.12, 0.01, 'triangle'); this.hiss(0.3 * v, 3000, 900, 0.07); }
+  /** An ultimate is ready: a rising call on a bosun's pipe, with a bell under it. */
+  brim(): void { this.play(0, 1, (_v, a) => { a.tone(0.16, 1180, 1190, 0.16); a.tone(0.2, 1200, 2050, 0.2, 0.14); a.tone(0.15, 2040, 2020, 0.55, 0.32); a.tone(0.2, 660, 655, 1.2, 0.3); a.tone(0.1, 1320, 1310, 0.9, 0.3); }); }
+  /** Somebody roars an ultimate, `who` by their hero, with a drum under it. Heard all over the fight. */
+  roar(far: number, who: number): void {
+    const f = [0, 122, 150, 205, 92, 236, 178, 164, 218][who] ?? 130;
+    this.play(far, 90, (v, a) => {
+      for (const [at, up, down, long] of [[0, 1.2, 1.7, 0.16], [0.17, 1.75, 1.6, 0.2], [0.38, 2, 0.95, 0.62]]) {
+        a.tone(0.24 * v, f * up, f * down, long, at, 'sawtooth'); a.tone(0.1 * v, f * up * 2.02, f * down * 2, long, at, 'square'); a.hiss(0.2 * v, 1100, 1700 * down / 1.6, long, at, 'bandpass');
+      }
+    }, true);
+    this.play(far, 90, (v, a) => { for (const at of [0, 0.22, 0.38]) { a.tone(0.8 * v, 105, 42, 0.32, at); a.hiss(0.2 * v, 900, 200, 0.1, at); } });
+  }
+  /** Two moves have met: three quick notes, together at the last. */
+  met(): void { this.play(0, 1, (_v, a) => { [523, 659, 784].forEach((n, i) => a.tone(0.15, n, n, 0.3, i * 0.08, 'triangle')); for (const n of [1046, 1318]) a.tone(0.08, n, n, 0.7, 0.24); }); }
+  /** Not now. */
+  dull(): void { this.play(0, 1, (_v, a) => { a.tone(0.2, 150, 110, 0.1, 0, 'triangle'); a.tone(0.2, 120, 90, 0.14, 0.11, 'triangle'); }); }
   prime(): void { if (!this.near(0, 1)) return; for (let i = 0; i < 3; i++) this.tone(0.14, 420 + i * 170, 440 + i * 180, 0.09, i * 0.06, 'triangle'); this.hiss(0.14, 2200, 4200, 0.3, 0.05); }
   skip(far: number): void { const v = this.near(far, 45); if (v < 0.02) return; this.tone(0.5 * v, 260, 620, 0.1, 0, 'triangle'); this.hiss(0.55 * v, 3200, 700, 0.22); }
   slap(far: number): void { const v = this.near(far, 16); if (v < 0.03) return; this.tone(0.6 * v, 170, 80, 0.12, 0, 'triangle'); this.hiss(0.4 * v, 2100, 500, 0.06); for (let i = 1; i < 4; i++) this.tone(0.28 * v, 520, 300, 0.05, i * 0.09, 'triangle'); }

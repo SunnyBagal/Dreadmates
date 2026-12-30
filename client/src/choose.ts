@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { BO, HERO, HEROES, KNOTS, NAME_LONG, SHIPS, maySail, WARE, WARES, cleanName, heroOf } from '@dreadmates/shared';
+import { BO, HERO, HEROES, KNOTS, MOVES, NAME_LONG, SHIPS, maySail, WARE, WARES, cleanName, heroOf } from '@dreadmates/shared';
 import type { Net } from './net.ts';
 import type { Env } from './scene/env.ts';
 import { icon, type Icon } from './look.ts';
@@ -17,8 +17,8 @@ export function lastChoice(): { hero?: number; name?: string; team?: number[]; f
   };
 }
 
-/** The picture of each hero's ability. */
-export const ABLE: Record<number, Icon> = { [HERO.ROOK]: 'grapple', [HERO.EMBER]: 'skip', [HERO.NIX]: 'stream', [HERO.TULLY]: 'patch' };
+/** The pictures of each hero's two moves: on Q, and on X. */
+export const ABLE: Record<number, [Icon, Icon]> = { [HERO.ROOK]: ['grapple', 'aboard'], [HERO.EMBER]: ['keg', 'choir'], [HERO.NIX]: ['stream', 'chain'], [HERO.TULLY]: ['bulwark', 'spared'] };
 
 /** Something of a kind with a class and words of its own. */
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
@@ -63,10 +63,14 @@ export class Chooser {
       const box = el('article', 'card board'), take = el('button', 'take'), who = el('p', 'who'), mate = el('label', 'along'), along = el('input', 'switch'), crown = el('button', 'crown slab', 'Make captain');
       along.type = 'checkbox'; along.setAttribute('aria-label', `${h.name} comes along`);
       mate.append(el('span', '', 'Comes along'), along);
-      const key = el('kbd', '', 'Q'), able = el('b', '', h.ability), line = el('p', 'line');
-      line.append(key, able, ` ${h.line}`);
+      const moves = el('div', 'moves');
+      for (const [key, m, pic] of [['Q', MOVES[h.id].q, ABLE[h.id][0]], ['X', MOVES[h.id].ult, ABLE[h.id][1]]] as const) {
+        const line = el('p', 'line');
+        line.append(icon(pic, 30), el('kbd', '', key), el('b', '', m.name), ` ${m.line}`);
+        moves.append(line);
+      }
       take.append(el('h3', '', h.name), el('span', 'trade', h.trade));
-      box.append(icon(ABLE[h.id]), take, line, who, mate, crown);
+      box.append(take, moves, who, mate, crown);
       take.onclick = () => { this.net?.pickHero(h.id); write('hero', String(h.id)); };
       along.onchange = () => this.hire(h.id, along.checked);
       crown.onclick = () => { const p = this.who(h.id); if (p) this.net?.handOver(p.slot); };
