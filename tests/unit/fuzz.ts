@@ -1,5 +1,5 @@
 // Random hands on the real room, and what must stay true whatever they do. Used by room.test.ts, and by `node tests/unit/fuzz.ts <first seed> <seeds> <minutes>`.
-import { BTN, FRAME, ISLANDS, ITEM, LOOT, LOOT_SLOTS, STATION, WORLD_RADIUS, berthOf, digSite, groundHeight, holdHalfWidth, isBucket, isClimbing, landFloor, rng, type PlayerInput } from '@dreadmates/shared';
+import { BTN, FRAME, HANDS, ISLANDS, ITEM, LOOT, LOOT_SLOTS, STATION, WORLD_RADIUS, berthOf, digSite, groundHeight, holdHalfWidth, isBucket, isClimbing, landFloor, rng, type PlayerInput } from '@dreadmates/shared';
 import { TestRoom, idle } from './room.ts';
 
 const KEYS = [BTN.USE, BTN.USE, BTN.USE, BTN.JUMP, BTN.FIRE, BTN.FIRE, BTN.MEND, BTN.LOAD, BTN.EAT, BTN.ABILITY, BTN.ABILITY];
@@ -13,7 +13,7 @@ export function fuzz(seed: number, minutes: number, level = 1): { faults: Fault[
   const r = rng(seed), room = new TestRoom({ mates: Number(process.env.MATES ?? 0), seed, level, foe: undefined }), st = room.room.state, faults: Fault[] = [], seen: Record<string, number> = {};
   const wild = rng(seed + 7919), real = Math.random; Math.random = r;
   const hands = new Map<string, { i: PlayerInput; left: number }>(), was = new Map<string, { x: number; y: number; z: number; v: number; frame: number; station: number; hp: number; load: number }>(), down = new Map<string, number>(), still = new Map<string, number>();
-  let n = 0, chest = '', cheated = false;
+  let n = 0, chest = '', cheated = false, shout = '';
   const fault = (what: string, more: unknown = ''): void => { if (faults.length < 40) faults.push({ t: +(n / 60).toFixed(2), what, more: JSON.stringify(more) }); };
   const pick = <T>(a: readonly T[]): T => a[Math.floor(r() * a.length)];
   const join = (): void => { const id = `p${n}-${Math.floor(r() * 1e6)}`; room.join(id, { hero: 1 + Math.floor(r() * 4) }); };
@@ -44,6 +44,8 @@ export function fuzz(seed: number, minutes: number, level = 1): { faults: Fault[
     // Someone on the raider's deck, and marks through the spyglass that make some sense.
     if (wild() < 1 / 1500 && st.foes[0].is && people().length) { cheated = true; room.cheat(people()[Math.floor(wild() * people().length)], { aboard: [wild() * 2 - 1, wild() * 8 - 4] }); }
     if (wild() < 1 / 40) { const ids = [...st.players.keys()], who = ids[Math.floor(wild() * ids.length)], h = hands.get(who), m = { what: Math.floor(wild() * 7), id: wild() < 0.7 ? Math.floor(wild() * 5) : Math.floor(wild() * 45) - 1 }; if (h) h.i.item = ITEM.GLASS; try { room.room.onMessageEvents.emit('spy', { sessionId: who }, m); } catch (e) { fault('spying threw', [m, (e as Error).message]); } if (room.sent.some((s) => s.type === 'spied')) seen.spied = (seen.spied ?? 0) + 1; }
+    // An ultimate, full and called at once, wherever they are and whatever is about.
+    if (wild() < 1 / 900 && people().length) { const id = people()[Math.floor(wild() * people().length)]; room.cheat(id, { ult: 100 }); shout = id; }
     // Left behind in the sea, where F held gives up, or below by a worn hull with planks to nail on.
     if (wild() < 1 / 1500 && people().length) {
       const id = people()[Math.floor(wild() * people().length)], d = room.room.ship; cheated = true;
@@ -57,12 +59,13 @@ export function fuzz(seed: number, minutes: number, level = 1): { faults: Fault[
       // Now and then one arrives with a field missing or spoilt.
       if (wild() < 1 / 300) go[id] = { ...h.i, [['mx', 'mz', 'yaw', 'pitch', 'buttons', 'item', 'hands', 'aimYaw', 'seen'][Math.floor(wild() * 9)]]: wild() < 0.5 ? undefined : NaN };
     }
+    if (shout && go[shout]) { go[shout] = { ...go[shout], hands: HANDS.ULT, aimYaw: go[shout].aimYaw ?? 0 }; shout = ''; }
     // A mate sent home and hired again later is somebody new.
     for (const id of was.keys()) if (!st.players.has(id)) was.delete(id);
     const before = st.loot.map((a: any) => ({ kind: a.kind, by: a.by, frame: a.frame, deep: a.deep })), told = room.sent.length;
     try { room.step(go); } catch (e) { fault('threw', (e as Error).stack?.split('\n').slice(0, 4)); break; }
     const news = room.sent.slice(told);
-    for (const m of news) { const k = m.type === 'news' ? `news ${m.m.id}` : m.type; seen[k] = (seen[k] ?? 0) + 1; }
+    for (const m of news) { const k = m.type === 'news' ? `news ${m.m.id}` : m.type === 'able' || m.type === 'ult' ? `${m.type} ${m.m.hero} ${m.m.k}` : m.type === 'pair' ? `pair ${m.m.id}` : m.type; seen[k] = (seen[k] ?? 0) + 1; }
     room.sent.length = 0;
     // The next ship has come: those who went down with the last one wake on her deck in this very step.
     const woke = news.some((m) => m.type === 'news' && m.m.id === 'new-ship');

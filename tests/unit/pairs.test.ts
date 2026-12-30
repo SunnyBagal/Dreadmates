@@ -1,0 +1,68 @@
+import { describe, expect, test } from 'vitest';
+import { BLOWS_ON, BOON, FRAME, HERO, HOOK, LOOT, STATION, WORK, shipToWorld } from '@dreadmates/shared';
+import { LEFT, Q, board, look, sea } from './play.ts';
+import { idle } from './room.ts';
+
+const V = () => ({ x: 0, y: 0, z: 0 });
+/** Every pair must come off by playing, and say its word. Those of Rook, Ember, Nix and Tully that need an ultimate are in moves.test.ts, and two of Gale's and Saffron's with their own. */
+describe('pairs', () => {
+  test("Room service: Ember's keg goes over on Rook's back", () => {
+    const w = sea([HERO.EMBER, HERO.ROOK], 14), [e, rook] = w.ps;
+    Object.assign(e, { x: 0, y: 1.5, z: 3 }); Object.assign(rook, { x: 0, y: 1.5, z: 5.2 }); w.r.step();
+    w.r.step({ a: idle({ buttons: Q, ...look(w, e, ...Object.values(shipToWorld(w.r.room.pose, 0, 2.2, 5.2, V())) as [number, number, number]) }) });
+    w.r.run(0.4); expect(w.work(WORK.KEG).frame).toBe(FRAME.SHIP);
+    board(w, rook, 0.5, 1); w.r.run(0.1);
+    expect(w.pairs()).toEqual(['room']); expect(w.work(WORK.KEG).frame).toBe(FRAME.FOE);
+    const was = w.f.flood; board(w, rook, 0, -5); w.r.run(3);
+    expect(w.f.flood).toBeGreaterThan(was + 0.1);
+  });
+  test("Surf's up: oak on the current, and into whatever is in the way", () => {
+    const w = sea([HERO.NIX, HERO.TULLY], 60), { flows } = w.st, part = w.r.room.ables.parts[HERO.NIX];
+    Object.assign(w.sim, { anchor: 0, sail: 1, speed: 8, heading: 0, x: 0, z: 0 }); Object.assign(w.f, { x: 4.6, z: 26, heading: 0 });
+    for (let i = 0; i < 40; i++) { Object.assign(flows[i], { on: 1, x: 0, y: -1, z: i * 1.6, dx: 0, dy: 0, dz: 1 }); part.life[i] = 14; }
+    w.r.cheat('a', { pace: 1 }); w.r.step({ b: idle({ buttons: Q, yaw: LEFT, aimYaw: LEFT }) }); w.r.run(3);
+    expect(w.pairs()).toContain('surf'); expect(w.told('ram').length).toBeGreaterThan(0); expect(w.f.flood).toBeGreaterThan(0.1);
+  });
+  test('Battering ram: oak, with the wind behind us', () => {
+    const w = sea([HERO.GALE, HERO.TULLY], 60);
+    Object.assign(w.sim, { anchor: 0, sail: 1, speed: 9, heading: 0, x: 0, z: 0 }); Object.assign(w.f, { x: 4.6, z: 34, heading: 0 });
+    w.r.cheat('a', { pace: 1 }); w.r.step({ a: idle({ buttons: Q, yaw: 0, aimYaw: 0 }), b: idle({ buttons: Q, yaw: LEFT, aimYaw: LEFT }) });
+    expect(w.work(WORK.WIND).n).toBe(BLOWS_ON.SAIL);
+    w.r.run(4); expect(w.pairs()).toContain('ram'); expect(w.f.flood).toBeGreaterThan(0.1);
+  });
+  test('Flung: Rook lets go with the wind behind him', () => {
+    const w = sea([HERO.GALE, HERO.ROOK], 0);
+    w.r.step({ a: idle({ buttons: Q, yaw: LEFT, aimYaw: LEFT }) }); expect(w.work(WORK.WIND)).toBeDefined();
+    Object.assign(w.ps[1], { station: STATION.NONE, hook: HOOK.FLUNG, y: 8, vy: 5, grounded: false }); w.r.step();
+    expect(w.pairs()).toEqual(['flung']);
+  });
+  test('Smoked out: soot on the wind blinds her gunners', () => {
+    const w = sea([HERO.SILK, HERO.GALE], 24);
+    w.r.step({ a: idle({ buttons: Q }), b: idle({ buttons: Q, yaw: LEFT, aimYaw: LEFT }) }); w.r.run(0.2);
+    const [doll] = w.r.room.battle.ruses.dolls; doll.hit(); doll.hit(); w.r.step();
+    expect(w.pairs()).toEqual(['smoked']);
+  });
+  test('Picked clean: while they gape at the straw man Figs goes through two pockets', () => {
+    const w = sea([HERO.JUNO, HERO.SILK], 20), at = V(); w.r.cheat('a', { place: [1, 1.5, 0] }); w.r.step({ b: idle({ buttons: Q }) });
+    w.crew.stands(1, at); w.r.step({ a: idle({ buttons: Q, ...look(w, w.p, at.x, at.y + 0.9, at.z) }) }); w.r.run(3);
+    expect(w.pairs()).toEqual(['picked']);
+  });
+  test("Special delivery: what Figs finds swims home on Nix's current", () => {
+    const w = sea([HERO.JUNO, HERO.NIX], 0), part = w.r.room.ables.parts[HERO.NIX];
+    w.r.cheat('a', { place: [1, 1.5, 0], afloat: [LOOT.BARREL, 16, 0] }); w.r.step();
+    for (let i = 0; i < 10; i++) { Object.assign(w.st.flows[i], { on: 1, x: 16 - i, y: -1, z: 0, dx: -1, dy: 0, dz: 0 }); part.life[i] = 14; }
+    const l = w.st.loot.find((o: any) => o.kind === LOOT.BARREL && o.frame === FRAME.WATER && Math.hypot(o.x - 16, o.z) < 3);
+    w.r.step({ a: idle({ buttons: Q, ...look(w, w.p, l.x, 0.2, l.z) }) }); w.r.run(3);
+    expect(w.pairs()).toEqual(['delivery']);
+  });
+  test('Well done: a hand hot from the pot makes twice the blaze', () => {
+    const blaze = (hot: boolean) => {
+      const w = sea([HERO.EMBER, HERO.SAFFRON], 14); w.r.cheat('a', { place: [2, 3, 0] });
+      if (hot) w.r.room.ables.kit.boon(w.p.slot, BOON.HOT, 20);
+      w.r.step({ a: idle({ buttons: Q, ...look(w, w.p, w.f.x - 2, 0.9, w.f.z) }) });
+      const was = w.f.flood; w.r.run(7.5); return { by: w.f.flood - was, pairs: w.pairs() };
+    };
+    const cold = blaze(false), hot = blaze(true);
+    expect([cold.pairs, hot.pairs]).toEqual([[], ['done']]); expect(hot.by).toBeGreaterThan(cold.by * 1.3);
+  });
+});

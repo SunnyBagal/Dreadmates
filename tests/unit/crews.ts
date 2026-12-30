@@ -1,0 +1,60 @@
+// Whole raids fought by people who play their heroes, to see what a crew is worth: `node tests/unit/crews.ts [seeds] [charge at the start]`.
+// Nobody here is clever. They work the guns about as well as somebody does on a first evening, press Q when it is plainly the moment, and call an ultimate once it is full.
+import { BTN, DT, GUN, HANDS, HERO, STATION, WORK, heroOf, onShip, rng } from '@dreadmates/shared';
+import { solve } from '../../server/src/mate.ts';
+import { TestRoom, idle } from './room.ts';
+
+export interface Fight { won: boolean; lost: boolean; seconds: number; hurt: number; ults: number; qs: number; pairs: number }
+/** `heroes` may name one twice, which the game itself does not allow. */
+export function fight(heroes: readonly number[], seed: number, charge = 0, limit = 150): Fight {
+  const real = Math.random; Math.random = rng(seed * 13 + 1);
+  try {
+    const r = new TestRoom({ seed, mates: 0 }), { room } = r, d = room.ship, hand = rng(seed + 99), shake = () => hand() + hand() + hand() - 1.5;
+    const ids = heroes.map((_, i) => 'abcd'[i]), ps = ids.map((id, i) => { const p = r.join(id, { hero: heroes[i] }); p.hero = heroes[i]; return p; });
+    r.cheat('a', { at: [0, 0, seed], anchor: 0, sail: 1, speed: 6, foe: { far: 170, bearing: (seed % 5 - 2) * 0.7, heading: Math.PI } });
+    ids.forEach((id) => r.cheat(id, { ult: charge }));
+    const f = room.battle.foes[0], lay = { traverse: 0, lift: 0, range: 0 }, wait = ids.map(() => 1), at = ids.map(() => -1), o: Fight = { won: false, lost: false, seconds: 0, hurt: 0, ults: 0, qs: 0, pairs: 0 };
+    let n = 0;
+    for (let i = 0; i < limit * 60; i++) {
+      const s = room.sim, far = Math.hypot(f.x - s.x, f.z - s.z), go: Record<string, ReturnType<typeof idle>> = {}, taken = new Set<number>();
+      ids.forEach((id, k) => {
+        const p = ps[k], input = idle(), hero = heroes[k], full = room.state.ults[p.slot] >= 100 && !room.state.calling.hero;
+        // Each to a gun of their own, whichever bears best.
+        let best = -1, off = 9;
+        d.cannons.forEach((_c: unknown, g: number) => { if (taken.has(g)) return; solve(d, room.pose, g, s.speed, f.x, f.z, f.pose.y + 1.1, Math.sin(f.heading) * f.speed, Math.cos(f.heading) * f.speed, lay); if (Math.abs(lay.traverse) < off) { off = Math.abs(lay.traverse); best = g; } });
+        taken.add(best); solve(d, room.pose, best, s.speed, f.x, f.z, f.pose.y + 1.1, Math.sin(f.heading) * f.speed, Math.cos(f.heading) * f.speed, lay);
+        if (room.state.hp[p.slot] > 0 && onShip(p.frame) && (best !== at[k] || p.station !== STATION.CANNON + best)) { if (best !== at[k]) wait[k] = 2.5; at[k] = best; r.cheat(id, { station: STATION.CANNON + best }); }
+        const side = d.cannons[best].side, yaw = Math.atan2(f.x - s.x, f.z - s.z); wait[k] -= DT;
+        input.yaw = side * Math.PI / 2 + lay.traverse; input.pitch = lay.lift; input.aimYaw = yaw; input.aimPitch = far < 30 ? 0.05 : -0.01;
+        if (wait[k] <= 0 && lay.range < 90 && Math.abs(lay.traverse) < GUN.traverse) { input.yaw += shake() * 0.4; input.pitch += shake() * 0.14; input.buttons = BTN.FIRE; wait[k] = 2.4; }
+        const near = f.boardable && far < 85;
+        if ((hero === HERO.EMBER && far < 24 && far > 8 || hero === HERO.TULLY && near && !room.state.works.some((w: any) => w.kind === WORK.BULWARK)) && f.boardable && p.cool <= 0 && i % 20 === 0) { input.buttons |= BTN.ABILITY; o.qs++; }
+        const when = hero === HERO.TULLY ? s.flood > 0.6 : hero === HERO.ROOK ? far < 60 : near && off < 0.8;
+        if (full && when && f.boardable && i % 20 === 0) { input.hands = HANDS.ULT; o.ults++; }
+        go[id] = input;
+      });
+      r.step(go);
+      if (s.flood >= 1.5) { o.lost = true; break; }
+      if (room.state.foes[0].is === 2) { o.won = true; break; }
+      if (n || far < 130) n++;
+    }
+    for (const { type, m } of r.sent) { if (type === 'hit' && m.k === 'ship' && !m.ship) o.hurt++; if (type === 'pair') o.pairs++; }
+    o.seconds = n / 60;
+    return o;
+  } finally { Math.random = real; }
+}
+/** Many of them, and what they come to on average. */
+export function many(heroes: readonly number[], seeds: number, charge = 0): { won: number; lost: number; seconds: number; hurt: number; ults: number; qs: number; pairs: number } {
+  const all = Array.from({ length: seeds }, (_, i) => fight(heroes, i + 1, charge)), mean = (g: (f: Fight) => number) => +(all.reduce((n, f) => n + g(f), 0) / seeds).toFixed(2);
+  return { won: mean((f) => +f.won), lost: mean((f) => +f.lost), seconds: mean((f) => f.seconds), hurt: mean((f) => f.hurt), ults: mean((f) => f.ults), qs: mean((f) => f.qs), pairs: mean((f) => f.pairs) };
+}
+
+if (process.argv[1]?.endsWith('crews.ts')) {
+  const seeds = Number(process.argv[2] ?? 6), charge = Number(process.argv[3] ?? 0), all = [HERO.ROOK, HERO.EMBER, HERO.NIX, HERO.TULLY];
+  const say = (h: number[]) => { const m = many(h, seeds, charge); console.log(h.map((x) => heroOf(x)?.name ?? 'nobody').join(' + ').padEnd(16), JSON.stringify(m)); };
+  say([0]);
+  for (const a of all) say([a]);
+  for (const a of all) say([a, a]);
+  all.forEach((a, i) => all.slice(i + 1).forEach((b) => say([a, b])));
+  process.exit(0);
+}
