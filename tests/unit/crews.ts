@@ -1,5 +1,5 @@
 // Whole raids fought by people who play their heroes, to see what a crew is worth: `node tests/unit/crews.ts [seeds] [charge at the start]`.
-// Nobody here is clever. They work the guns as well as a person does, press Q when it is plainly the moment, and call an ultimate once it is full.
+// Nobody here is clever. They work the guns about as well as somebody does on a first evening, press Q when it is plainly the moment, and call an ultimate once it is full.
 import { BTN, DT, GUN, HANDS, HERO, STATION, WORK, heroOf, onShip, rng } from '@dreadmates/shared';
 import { solve } from '../../server/src/mate.ts';
 import { TestRoom, idle } from './room.ts';
@@ -26,7 +26,7 @@ export function fight(heroes: readonly number[], seed: number, charge = 0, limit
         if (room.state.hp[p.slot] > 0 && onShip(p.frame) && (best !== at[k] || p.station !== STATION.CANNON + best)) { if (best !== at[k]) wait[k] = 2.5; at[k] = best; r.cheat(id, { station: STATION.CANNON + best }); }
         const side = d.cannons[best].side, yaw = Math.atan2(f.x - s.x, f.z - s.z); wait[k] -= DT;
         input.yaw = side * Math.PI / 2 + lay.traverse; input.pitch = lay.lift; input.aimYaw = yaw; input.aimPitch = far < 30 ? 0.05 : -0.01;
-        if (wait[k] <= 0 && lay.range < 90 && Math.abs(lay.traverse) < GUN.traverse) { input.yaw += shake() * 0.16; input.pitch += shake() * 0.06; input.buttons = BTN.FIRE; wait[k] = 1.6; }
+        if (wait[k] <= 0 && lay.range < 90 && Math.abs(lay.traverse) < GUN.traverse) { input.yaw += shake() * 0.4; input.pitch += shake() * 0.14; input.buttons = BTN.FIRE; wait[k] = 2.4; }
         const near = f.boardable && far < 85;
         if ((hero === HERO.EMBER && far < 24 && far > 8 || hero === HERO.TULLY && near && !room.state.works.some((w: any) => w.kind === WORK.BULWARK)) && f.boardable && p.cool <= 0 && i % 20 === 0) { input.buttons |= BTN.ABILITY; o.qs++; }
         const when = hero === HERO.TULLY ? s.flood > 0.6 : hero === HERO.ROOK ? far < 60 : near && off < 0.8;
@@ -51,7 +51,8 @@ export function many(heroes: readonly number[], seeds: number, charge = 0): { wo
 
 if (process.argv[1]?.endsWith('crews.ts')) {
   const seeds = Number(process.argv[2] ?? 6), charge = Number(process.argv[3] ?? 0), all = [HERO.ROOK, HERO.EMBER, HERO.NIX, HERO.TULLY];
-  const say = (h: number[]) => { const m = many(h, seeds, charge); console.log(h.map((x) => heroOf(x)?.name).join(' + ').padEnd(16), JSON.stringify(m)); };
+  const say = (h: number[]) => { const m = many(h, seeds, charge); console.log(h.map((x) => heroOf(x)?.name ?? 'nobody').join(' + ').padEnd(16), JSON.stringify(m)); };
+  say([0]);
   for (const a of all) say([a]);
   for (const a of all) say([a, a]);
   all.forEach((a, i) => all.slice(i + 1).forEach((b) => say([a, b])));
