@@ -32,14 +32,14 @@ export class Underworld {
         { vec2 w = vec2(texture2D(uNoise, vSea.xz * 0.021).a, texture2D(uNoise, vSea.zx * 0.023).g) * 9.0;
           float ph = dot(vSea.xz, vec2(3.1, 1.7)) + w.x * 2.2 + w.y;
           vec3 lean = (viewMatrix * vec4(3.1, 0.0, 1.7, 0.0)).xyz;
-          normal = normalize(normal - lean * cos(ph) * 0.11 * (1.0 - smoothstep(6.0, 26.0, length(vViewPosition)))); }`,
+          normal = normalize(normal - lean * cos(ph) * (0.03 + 0.06 * texture2D(uNoise, vSea.xz * 0.013).b) * (1.0 - smoothstep(6.0, 26.0, length(vViewPosition)))); }`,
     });
     const plane = new THREE.PlaneGeometry(FLOOR, FLOOR, 1, 1).rotateX(-Math.PI / 2), n = plane.getAttribute('position').count;
     plane.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [0.62, 0.55, 0.42]).flat(), 3));
     this.floor = this.add(new THREE.Mesh(plane, sand));
     this.floor.position.y = DEEP - 0.02;
     for (const b of BANKS) this.banks.push({ mesh: this.add(new THREE.Mesh(bank(b), sand)), x: b.x, z: b.z, r: b.r + b.skirt });
-    const alive = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), env, { key: 'alive', surge: true, color: /* glsl */ `{ vec2 g = vec2(vSea.x + vSea.y * 0.7, vSea.z - vSea.y * 0.6); float a = texture2D(uNoise, g * 0.9).b, b = texture2D(uNoise, g * 0.31).g, pit = texture2D(uNoise, g * 1.7).r; diffuseColor.rgb *= (0.62 + a * 0.75 + b * 0.5) * (1.0 - 0.45 * smoothstep(0.35, 0.8, pit)) * 1.25; }`, normal: 'if (!gl_FrontFacing) normal = -normal;' });
+    const alive = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), env, { key: 'alive', surge: true, color: /* glsl */ `{ /* Whatever grows right against your eyes thins away, so a coral never fills the view. */ if (uUnder > 0.5 && length(vSea - cameraPosition) < 0.75 + 0.6 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard; vec2 g = vec2(vSea.x + vSea.y * 0.7, vSea.z - vSea.y * 0.6); float a = texture2D(uNoise, g * 0.9).b, b = texture2D(uNoise, g * 0.31).g, pit = texture2D(uNoise, g * 1.7).r; diffuseColor.rgb *= (0.62 + a * 0.75 + b * 0.5) * (1.0 - 0.45 * smoothstep(0.35, 0.8, pit)) * 1.25; }`, normal: 'if (!gl_FrontFacing) normal = -normal;' });
     for (const at of gardens()) this.patches.push({ mesh: this.add(new THREE.Mesh(at.geometry, alive)), at });
     const timber = submerge(new THREE.MeshStandardMaterial({ ...woodTextures(), vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), env, { key: 'wreck' }), shape = wreck();
     for (const w of WRECKS) {

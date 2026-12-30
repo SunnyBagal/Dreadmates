@@ -10,6 +10,8 @@ const guard = (i, act, age, far, turn = 0.5, up = 1.7, look = 1.2) => { const g 
 const lair = (from, to) => ({ at: 'lair', storm: 0, wait: 2500, cam: { from: { x: LAIR.x + from[0], y: from[1], z: LAIR.z + from[2] }, to: { x: LAIR.x + to[0], y: to[1], z: LAIR.z + to[2] } } });
 // Under water. A spot `out` metres off an island's waterline in direction `g`, `up` metres above the bed; and one in a wreck's own space.
 const off = (i, g, out, up) => { const o = ISLANDS[i], e = inland(o, o.x + Math.sin(g), o.z + Math.cos(g)) + 1 + out, x = o.x + Math.sin(g) * e, z = o.z + Math.cos(g) * e; return { x, y: seaBed(x, z) + up, z }; };
+// Off the end of the first pier: so far out to sea, so high, so far along.
+const byPier = (out, y, z) => { const o = ISLANDS.find((i) => i.pier); return { x: o.quay.x + o.side * out, y, z: o.quay.z + z }; };
 const byWreck = (n, x, y, z) => { const p = { x: 0, z: 0 }; wreckToWorld(WRECKS[n], x, z, p); return { x: p.x, y: WRECKS[n].y + y, z: p.z }; };
 const sea = (from, to, more = {}) => ({ storm: 0, wait: 2500, cam: { from, to }, ...more });
 const v = (x, y, z) => ({ x, y, z });
@@ -146,7 +148,7 @@ const SHOTS = {
   // What it is like to stand there with all of them up.
   brawl: { at: 'lair', storm: 0, wait: 1200, land: [LAIR.x + 3, LAIR.z], yaw: Math.PI / 2, pitch: -0.05, after2: { guards: 'wake' }, then: 3300 },
   brighome: { level: 2, at: 'home', storm: 0, wait: 2500, cam: ship([-24, 9, -24], [2, 3, 2]) },
-  // Night and the hours between. Everything above is shot in the golden evening; HOUR=23 takes any of them at another hour.
+  // Night and the hours between. Everything above is shot in the golden evening; HOUR=23 takes any of them at another hour, STORM=1 in bad weather, and TAG=night- goes before the names of the files.
   nightdeck: { hour: 23, storm: 0, wait: 2500, cam: ship([-1, 4.4, -6.2], [0.1, 1.9, 2.5]) },
   nighthelm: { hour: 23, storm: 0, sail: 1, wait: 4000, station: 1 },
   nightside: { hour: 23, storm: 0, sail: 1, wait: 5000, cam: ship([-15, 4, 9], [0, 3.4, 0]) },
@@ -186,6 +188,7 @@ const SHOTS = {
   seahull: { storm: 0, wait: 2500, cam: ship([9, -5.5, -9], [0, -0.6, 0]) }, seakeel: { storm: 0, wait: 2500, sail: 1, cam: ship([2.5, -8, 6], [0, 0, -1]) },
   seaopen: sea(v(40, -12, -40), v(80, -10, -90)), seaup: sea(v(40, -7, -40), v(42, 2, -36)), seadeep: sea(v(40, -36.5, -40), v(70, -38, -70)), seadown: sea(v(40, -3, -40), v(50, -20, -46)),
   seawreck: sea(byWreck(0, 11, 5, -9), byWreck(0, 0, 1.6, -1)), seawreckbow: sea(byWreck(0, -8, 3, 13), byWreck(0, 0, 1.2, 3)), seawreckin: sea(byWreck(0, 0.3, 1.7, -0.6), byWreck(0, 0.2, 0.8, -7)), seawreckover: sea(byWreck(1, 3, 9, 3), byWreck(1, 0, 1, -3)),
+  seapier: sea(byPier(9, -1.6, 13), byPier(-3, -1.1, 0)), seaunderpier: sea(byPier(2.4, -1.9, 0.3), byPier(-8, -1.3, 0)),
   searock: sea(v(74, -9, 166), v(92, -7, 184)),
   // A shark held still, to be looked at: `shark` puts one on screen in an act, `age` seconds into it.
   seashark: sea(v(40, -9, -40), v(45, -9.2, -45), { shark: [44.5, -9.6, -43.5, 1.2, 2, 5] }), seasharkturn: sea(v(40, -9, -40), v(45, -9, -45), { shark: [45, -9.1, -45, -0.7, 3, 1.2] }), seasharkfin: sea(v(40, 1.5, -40), v(50, -0.6, -50), { shark: [48, -0.95, -49, 1.2, 2, 5] }),
@@ -214,7 +217,7 @@ async function one(name) {
     return p;
   };
   const isle = ISLANDS[['home', 'treasure', 'trader', 'lair'].indexOf(s.at)], berth = isle && berthOf(isle, SHIPS[(s.level ?? 1) - 1].beam);
-  const p = await open(`seed=7&storm=${s.storm}&ship=${s.level ?? 1}&hour=${s.hour ?? process.env.HOUR ?? 18}`);
+  const p = await open(`seed=7&storm=${process.env.STORM ?? s.storm}&ship=${s.level ?? 1}&hour=${s.hour ?? process.env.HOUR ?? 18}`);
   const room = new URL(p.url()).searchParams.get('room');
   for (let i = 0; i < (s.crew ?? 0); i++) await open(`room=${room}`);
   if (name !== 'menu') await p.evaluate((at) => window.__dm.net().room.send('test', { at }), berth ? [berth.x, berth.z, berth.heading] : [0, 0, 0]);
@@ -251,7 +254,7 @@ async function one(name) {
   if (s.after) { await p.keyboard.up(s.key); await p.waitForTimeout(s.after); }
   if (s.pause) await p.evaluate(() => window.__dm.pause());
   if (s.cam && name.startsWith('sea')) await p.evaluate(() => { document.getElementById('hud').hidden = true; });
-  await p.screenshot({ path: `${OUT}${name}.png` });
+  await p.screenshot({ path: `${OUT}${process.env.TAG ?? ''}${name}.png` });
   const info = await p.evaluate(() => { const d = window.__dm; return `calls ${d.stats.calls} tris ${d.stats.triangles} load ${Math.round(d.loadMs())} ms speed ${d.net().timeline.now[5].toFixed(1)} err ${d.renderer.getContext().getError()}`; });
   console.log(name, info);
   for (const q of pages) await q.context().close();
