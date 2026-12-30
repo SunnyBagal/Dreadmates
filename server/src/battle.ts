@@ -59,6 +59,8 @@ export class Battle {
     for (let i = 0; i < HOLES; i++) st.holes.push(new HoleSchema());
   }
 
+  /** Is this gun loaded, or as good as? */
+  ready(gun: number): boolean { return this.loaded[gun] <= EARLY; }
   get openHoles(): number { let n = 0; for (const h of this.st.holes) if (h.open) n++; return n; }
 
   /** Fire one of the crew's guns, if it is loaded and the ship still floats. `lay` is as `layOf` gives it. True if it went off. */

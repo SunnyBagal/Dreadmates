@@ -1,4 +1,4 @@
-import { DEEP, FIN, FRAME, HP, MAX_CREW, SHARK, SHARKS, WRECKS, clamp, seaBed, worldY, wrapAngle, type Vec3 } from '@dreadmates/shared';
+import { DEEP, FIN, FRAME, HP, BODIES, SHARK, SHARKS, WRECKS, clamp, seaBed, worldY, wrapAngle, type Vec3 } from '@dreadmates/shared';
 import { SharkSchema, type PlayerSchema, type VoyageState } from './schema.ts';
 import type { Targets } from './targets.ts';
 
@@ -29,11 +29,11 @@ export class Sharks implements Targets {
   /** Where somebody is in the world, on a deck or off it. */
   private where: (p: PlayerSchema) => { x: number; z: number };
   private minds: Mind[] = Array.from({ length: SHARKS.most }, () => ({ age: 0, warn: 0, rushes: 0, prey: -1, hp: 0, way: 1, bitten: false, lost: 0 }));
-  private crew: (PlayerSchema | undefined)[] = new Array(MAX_CREW).fill(undefined);
-  private was = new Float32Array(MAX_CREW).fill(HP.full);
-  private blood = new Float32Array(MAX_CREW);
+  private crew: (PlayerSchema | undefined)[] = new Array(BODIES).fill(undefined);
+  private was = new Float32Array(BODIES).fill(HP.full);
+  private blood = new Float32Array(BODIES);
   /** Seconds each has been out in deep water. */
-  private out = new Float32Array(MAX_CREW);
+  private out = new Float32Array(BODIES);
   private peace = 0;
   /** Tests may switch the chance of one off. */
   calm = false;
