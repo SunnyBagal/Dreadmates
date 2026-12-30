@@ -1,0 +1,60 @@
+import { FOES, foeFrame, type Pose, type ShipState } from '@dreadmates/shared';
+import type { Raiders } from './raiders.ts';
+import { FoeSchema, ManSchema, ShipSchema, type VoyageState } from './schema.ts';
+
+export type Sim = ShipState & { turn: number };
+export const freshShip = (): Sim => ({ x: 0, z: 0, heading: 0, speed: 0, flood: 0, wheel: 0, sail: 0, trim: 0, anchor: 1, pace: 0, turn: 0 });
+/** What a raider is about: `state.foes[i].is`. */
+export const FOE = { NONE: 0, SAILING: 1, SINKING: 2, /** Her crew are down and her colours are struck. She is ours, and will not float for long. */ TAKEN: 3 } as const;
+
+/** One raider: her hull as the server sails her, and all that is hers alone. There are always `FOES` of them, and most of the time they are nowhere. */
+export class Foe implements Sim {
+  x = 0; z = 0; heading = 0; speed = 0; flood = 0; wheel = 0; sail = 0; trim = 0; anchor = 1; pace = 0; turn = 0;
+  /** Which of them she is, and the space her deck is. */
+  readonly id: number; readonly frame: number;
+  readonly pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
+  /** Her men. The room gives her them; in a fight between bare ships there are none. */
+  crew: Raiders | undefined;
+  holes = 0;
+  guns = [0, 0, 0, 0];
+  /** Which side of us she lies, how many shots she has fired, seconds since she struck, and seconds since she gave us up. */
+  side = 1; volleys = 0; held = 0; away = 0;
+  private st: VoyageState;
+  constructor(st: VoyageState, id: number) { this.st = st; this.id = id; this.frame = foeFrame(id); }
+
+  get is(): number { return this.st.foes[this.id].is; }
+  set is(v: number) { this.st.foes[this.id].is = v; }
+  get men(): number { return this.st.foes[this.id].men; }
+  set men(v: number) { this.st.foes[this.id].men = v; }
+  get sailing(): boolean { return this.is === FOE.SAILING; }
+  /** Is there a deck to stand on: hers still, or ours, and not going down? */
+  get boardable(): boolean { return this.flood < 1 && (this.is === FOE.SAILING || this.is === FOE.TAKEN); }
+  /** Some of ours are fighting on her deck. Her captain has let go of the wheel, and nobody minds her guns. */
+  boarded = false;
+  /** A new ship, out of the yard. */
+  fit(at: Partial<Sim>): void {
+    Object.assign(this, freshShip(), at);
+    this.holes = this.volleys = this.held = this.away = 0; this.boarded = false;
+    this.guns = [3, 5, 4, 6];
+  }
+}
+
+/** The raiders' places in the state, both empty. */
+export function berthFoes(st: VoyageState): void {
+  while (st.foes.length < FOES) {
+    const f = new FoeSchema();
+    f.is = f.men = 0; f.ship = new ShipSchema();
+    copyShip(f.ship, freshShip());
+    st.foes.push(f);
+  }
+}
+/** What everyone is told of a ship, from the one the server sails. */
+export function copyShip(a: ShipSchema, b: Sim): void {
+  a.x = b.x; a.z = b.z; a.heading = b.heading; a.speed = b.speed; a.flood = b.flood;
+  a.wheel = b.wheel; a.sail = b.sail; a.trim = b.trim; a.anchor = b.anchor; a.pace = b.pace;
+}
+/** Places in the state for her men. */
+export function manFoe(f: FoeSchema, posts: number): void {
+  f.fencers.clear();
+  for (let i = 0; i < posts; i++) { const m = new ManSchema(); Object.assign(m, { loose: false, x: 0, y: 0, z: 0, yaw: 0, armed: false, blows: 0, cut: 0, guard: false }); f.fencers.push(m); }
+}

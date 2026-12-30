@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { face, open, outToSea, self, send } from './helpers.ts';
 
 declare const window: any;
-const men = (p: Page) => p.evaluate(() => window.__dm.net().voyage.men & 7);
+const men = (p: Page) => p.evaluate(() => window.__dm.net().voyage.foes[0].men & 7);
 /** Click once, and say how long our own hand took to answer, in milliseconds. */
 const click = (p: Page) => p.evaluate(async () => {
   const d = window.__dm, w = d.weapons(), slot = d.net().slot, t0 = performance.now();
@@ -97,7 +97,7 @@ test('raiders on deck take aim, fire, and wound you, until they are shot down', 
   await outToSea(p);
   await send(p, { place: [1.2, 1.5, -0.4], foe: { far: 18, bearing: 1.5, heading: 0 } });
   // Hold the ship together, so only the muskets matter here.
-  await p.evaluate(() => { const n = window.__dm.net(); window.shots = 0; const on = n.onBattle; n.onBattle = (k: string, m: any) => { on(k, m); if (k === 'shot' && m.slot < 0) window.shots++; }; setInterval(() => n.room.send('test', { flood: 0 }), 1000); window.aimed = false; setInterval(() => { if ((n.voyage.men & 48) > 0) window.aimed = true; }, 20); });
+  await p.evaluate(() => { const n = window.__dm.net(); window.shots = 0; const on = n.onBattle; n.onBattle = (k: string, m: any) => { on(k, m); if (k === 'shot' && m.slot < 0) window.shots++; }; setInterval(() => n.room.send('test', { flood: 0 }), 1000); window.aimed = false; setInterval(() => { if ((n.voyage.foes[0].men & 48) > 0) window.aimed = true; }, 20); });
   await expect.poll(() => p.evaluate(() => window.aimed), { timeout: 12000 }).toBe(true);
   await expect.poll(() => p.evaluate(() => window.shots), { timeout: 20000 }).toBeGreaterThan(1);
   expect(faults).toEqual([]);
@@ -108,7 +108,7 @@ test('board her on a slow line: her deck holds you, the raised blade and the cut
   const a = await open(browser, 'seed=5&port=2569', faults);
   await outToSea(a);
   const b = await open(browser, `room=${new URL(a.url()).searchParams.get('room')}&port=2569`, faults);
-  const foe = (p: Page) => p.evaluate(() => window.__dm.net().voyage.foe), frame = async (p: Page) => (await self(p)).frame;
+  const foe = (p: Page) => p.evaluate(() => window.__dm.net().voyage.foes[0].is), frame = async (p: Page) => (await self(p)).frame;
   await send(a, { anchor: 1, sail: 0, speed: 0, holdFire: true, foe: { far: 26, bearing: 1.5, heading: 0 } });
   await expect.poll(() => foe(a)).toBe(1);
   await send(a, { aboard: [0.3, -1.2] });

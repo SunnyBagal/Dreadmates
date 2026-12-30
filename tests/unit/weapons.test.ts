@@ -6,6 +6,7 @@ import {
 } from '@dreadmates/shared';
 import { Arsenal, type ShotNews } from '../../server/src/arsenal.ts';
 import { Battle, freshShip } from '../../server/src/battle.ts';
+import { FOE, Foe, berthFoes } from '../../server/src/foe.ts';
 import { Raiders } from '../../server/src/raiders.ts';
 import { PlayerSchema, VoyageState } from '../../server/src/schema.ts';
 import type { Targets } from '../../server/src/targets.ts';
@@ -109,14 +110,16 @@ describe('a ball in flight', () => {
 /** A raider alongside with her crew mustered, and ours on deck. */
 function meet(seed = 1) {
   const st = new VoyageState(), log: { type: string; m: any }[] = [], hurt: number[] = [], sea = new Sea().set(0, 0);
-  st.men = 0; st.t = 100;
+  berthFoes(st); st.t = 100;
   for (let i = 0; i < 4; i++) st.hp.push(HP.full);
   const send = (type: string, m: unknown) => { log.push({ type, m }); };
-  const men = new Raiders(st, CUTTER, send, (p, by) => { hurt.push(by); st.hp[p.slot] = Math.max(0, st.hp[p.slot] - by); }, rng(seed));
-  const list: Targets[] = [men], arsenal = new Arsenal(CUTTER, RAIDER, list, send);
-  const ours = pose(), foe = pose({ x: 20 });
+  const her = new Foe(st, 0), foe = her.pose;
+  her.is = FOE.SAILING; foe.x = 20;
+  const men = new Raiders(st, CUTTER, her, [her], send, (p, by) => { hurt.push(by); st.hp[p.slot] = Math.max(0, st.hp[p.slot] - by); }, rng(seed));
+  const list: Targets[] = [men], arsenal = new Arsenal(CUTTER, [her], list, send);
+  const ours = pose();
   men.muster();
-  const step = (n = 1, quiet = true, move?: () => void) => { for (let i = 0; i < n; i++) { st.t += DT; move?.(); men.step(true, quiet, foe, ours, sea, DT); arsenal.record(ours, foe, true); } };
+  const step = (n = 1, quiet = true, move?: () => void) => { for (let i = 0; i < n; i++) { st.t += DT; move?.(); men.step(true, quiet, ours, sea, DT); arsenal.record(ours); } };
   const join = (o: Partial<PlayerSchema>) => { const p = new PlayerSchema(); Object.assign(p, player(), o); st.players.set(`p${p.slot}`, p); return p; };
   return { st, log, hurt, sea, men, list, arsenal, ours, foe, step, join };
 }
@@ -133,8 +136,8 @@ describe('what a blow strikes', () => {
       const w = meet(), p = player({ item });
       w.step(5);
       const to = shipToWorld(w.foe, POSTS[0].x, POSTS[0].y + 1.2, POSTS[0].z, { x: 0, y: 0, z: 0 });
-      for (let n = 0; n < shots; n++) { expect(w.st.men & 1).toBe(1); w.arsenal.blow(p, input(aim(p, w.ours, to)), w.st.t, w.sea); }
-      expect(w.st.men & 1).toBe(0);
+      for (let n = 0; n < shots; n++) { expect(w.st.foes[0].men & 1).toBe(1); w.arsenal.blow(p, input(aim(p, w.ours, to)), w.st.t, w.sea); }
+      expect(w.st.foes[0].men & 1).toBe(0);
       const news = w.log.filter((l) => l.type === 'shot').map((l) => l.m as ShotNews);
       expect(news).toHaveLength(shots); expect(news[0].k).toBe('flesh'); expect(news[0].slot).toBe(0);
       expect(Math.hypot(news[0].b[0] - to.x, news[0].b[2] - to.z)).toBeLessThan(0.8);
@@ -146,7 +149,7 @@ describe('what a blow strikes', () => {
       const w = meet(), p = player({ item: ITEM.PISTOL }), at = { x: 0, y: 0, z: 0 };
       w.step(60);
       for (let n = 0; n < balls; n++) { shipToWorld(w.foe, w.men.fencers.men[1].p.x, y, POSTS[1].z, at); w.arsenal.blow(p, input(aim(p, w.ours, at)), w.st.t, w.sea); }
-      return { up: (w.st.men & 2) !== 0, news: w.log.filter((l) => l.type === 'shot').map((l) => l.m as ShotNews) };
+      return { up: (w.st.foes[0].men & 2) !== 0, news: w.log.filter((l) => l.type === 'shot').map((l) => l.m as ShotNews) };
     };
     const balls = Math.ceil(RAIDERS.health / (PISTOL.damage * HEADSHOT.times));
     expect(shoot(face, balls).up).toBe(false); expect(shoot(face, balls - 1).up).toBe(true); expect(shoot(chest, balls).up).toBe(true);
@@ -174,10 +177,10 @@ describe('what a blow strikes', () => {
     expect(RIFLE.damage).toBeGreaterThan(PISTOL.damage * 5);
     const w = meet(2);
     w.join({ slot: 0 });
-    for (let i = 0; i < 60 * 30 && !(w.st.men & MEN.aim); i++) w.step(1, false);
-    expect(w.st.men & MEN.aim).toBe(MEN.aim);
+    for (let i = 0; i < 60 * 30 && !(w.st.foes[0].men & MEN.aim); i++) w.step(1, false);
+    expect(w.st.foes[0].men & MEN.aim).toBe(MEN.aim);
     w.men.strike(1, PISTOL.damage);
-    expect(w.st.men & MEN.aim).toBe(0); expect(w.st.men & 2).toBe(2);
+    expect(w.st.foes[0].men & MEN.aim).toBe(0); expect(w.st.foes[0].men & 2).toBe(2);
     const shots = w.log.filter((l) => l.type === 'shot' && (l.m as ShotNews).slot === -2).length;
     w.step(60 * 2, false);
     expect(w.log.filter((l) => l.type === 'shot' && (l.m as ShotNews).slot === -2).length).toBe(shots);
@@ -190,21 +193,21 @@ describe('what a blow strikes', () => {
     const seen = Math.round(w.st.t * 60) & 0xffff, to = shipToWorld(w.foe, POSTS[0].x, POSTS[0].y + 1.2, POSTS[0].z, { x: 0, y: 0, z: 0 });
     w.step(18, true, sail);
     w.arsenal.blow(p, input({ ...aim(p, w.ours, to) }), w.st.t, w.sea);
-    expect(w.st.men & 1).toBe(1);
+    expect(w.st.foes[0].men & 1).toBe(1);
     w.arsenal.blow(p, input({ ...aim(p, w.ours, to), seen }), w.st.t, w.sea);
-    expect(w.st.men & 1).toBe(0);
+    expect(w.st.foes[0].men & 1).toBe(0);
     // Nobody can reach further into the past than half a second.
     const late = meet(), old = shipToWorld(late.foe, POSTS[0].x, POSTS[0].y + 1.2, POSTS[0].z, { x: 0, y: 0, z: 0 });
     late.step(5); const then = Math.round(late.st.t * 60) & 0xffff;
     late.step(90, true, () => { late.foe.z += 10 * DT; });
     late.arsenal.blow(p, input({ ...aim(p, late.ours, old), seen: then }), late.st.t, late.sea);
-    expect(late.st.men & 1).toBe(1);
+    expect(late.st.foes[0].men & 1).toBe(1);
   });
   it('her side stops a ball aimed low', () => {
     const w = meet(), p = player({ item: ITEM.RIFLE });
     w.step(5);
     w.arsenal.blow(p, input(aim(p, w.ours, { x: 20, y: 1, z: 0 })), w.st.t, w.sea);
-    expect((w.log[0].m as ShotNews).k).toBe('wood'); expect(w.st.men & MEN.all).toBe(MEN.all);
+    expect((w.log[0].m as ShotNews).k).toBe('wood'); expect(w.st.foes[0].men & MEN.all).toBe(MEN.all);
   });
 });
 
@@ -214,13 +217,13 @@ describe("the raider's crew", () => {
     w.join({ slot: 0 });
     let aimed = 0, shots = 0;
     for (let i = 0; i < 60 * 60; i++) {
-      const before = w.log.length, was = w.st.men;
+      const before = w.log.length, was = w.st.foes[0].men;
       w.step(1, false);
       if (w.st.hp[0] < 50) w.st.hp[0] = HP.full;
       if (w.log.length > before) { shots++; expect(was & (MEN.aim * 3)).not.toBe(0); expect(aimed).toBeGreaterThan(30); }
-      aimed = w.st.men & (MEN.aim * 3) ? aimed + 1 : 0;
+      aimed = w.st.foes[0].men & (MEN.aim * 3) ? aimed + 1 : 0;
     }
-    expect(w.st.men & MEN.port).toBe(0); // We lie on her starboard side.
+    expect(w.st.foes[0].men & MEN.port).toBe(0); // We lie on her starboard side.
     expect(shots).toBeGreaterThan(8); expect(shots).toBeLessThan(26);
     // Some hit and most miss: a nuisance over a fight, not a killing.
     expect(w.hurt.length).toBeGreaterThan(0); expect(w.hurt.length).toBeLessThan(shots * 0.6);
@@ -234,7 +237,7 @@ describe("the raider's crew", () => {
     expect(quiet({ frame: FRAME.WATER, x: 8, y: -1.2, z: 0, item: ITEM.PISTOL })).toBeGreaterThan(0);
     expect(quiet({}, true)).toBe(0);
     expect(quiet({}, false, (w) => { w.foe.x = 70; })).toBe(0);
-    expect(quiet({}, false, (w) => { for (const id of [1, 2]) w.men.strike(id, 999); expect(w.st.men & MEN.all).toBe(1); })).toBe(0);
+    expect(quiet({}, false, (w) => { for (const id of [1, 2]) w.men.strike(id, 999); expect(w.st.foes[0].men & MEN.all).toBe(1); })).toBe(0);
     expect(quiet({})).toBeGreaterThan(0);
   });
 });

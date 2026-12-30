@@ -1,5 +1,5 @@
 import {
-  BLADE, EDGE, EYE, FRAME, HEADSHOT, ITEM, REACH, SIGHT, aimAt, flyBall, grip, gripAt, gunOf, outward, shipToWorld, strokeOf, wields, worldY,
+  BLADE, EDGE, EYE, FRAME, HEADSHOT, ITEM, RAIDER, REACH, SIGHT, foeOf, onFoe, aimAt, flyBall, grip, gripAt, gunOf, outward, shipToWorld, strokeOf, wields, worldY,
   type PlayerInput, type PlayerState, type Pose, type Sea, type ShipDef, type Struck, type Timber, type Vec3,
 } from '@dreadmates/shared';
 import type { Targets } from './targets.ts';
@@ -27,22 +27,25 @@ export interface ShotNews { t: number; slot: number; item: number; a: [number, n
 /** What everyone is told of a stroke that found something. `cut` is which one, of CUT. */
 export interface CutNews { t: number; slot: number; cut: number; at: [number, number, number][] }
 
+/** A raider, as far as a ball cares: whether she is there, and how she lies. */
+export interface Raided { is: number; pose: Pose }
 /** Turns a blow struck in the shared step into what it hit. The room calls in once for each. */
 export class Arsenal {
   private ours = new Past(pose0);
-  private theirs = new Past(pose0);
-  private foeThere = false;
+  private theirs: Past<Pose>[];
+  private foes: readonly Raided[];
   private targets: readonly Targets[];
   private send: (type: string, m: unknown) => void;
   private from = vec(); private to = vec(); private dir = vec();
   private wood: Timber[];
 
-  constructor(def: ShipDef, foeDef: ShipDef, targets: readonly Targets[], send: (type: string, m: unknown) => void) {
+  constructor(def: ShipDef, foes: readonly Raided[], targets: readonly Targets[], send: (type: string, m: unknown) => void) {
     this.targets = targets; this.send = send;
-    this.wood = [{ def, pose: pose0() }, { def: foeDef, pose: pose0() }];
+    this.foes = foes; this.theirs = foes.map(() => new Past(pose0));
+    this.wood = [{ def, pose: pose0() }, ...foes.map(() => ({ def: RAIDER, pose: pose0() }))];
   }
-  /** Once a step, when both ships have moved. */
-  record(ours: Pose, theirs: Pose, foeThere: boolean): void { Object.assign(this.ours.next(), ours); Object.assign(this.theirs.next(), theirs); this.foeThere = foeThere; }
+  /** Once a step, when the ships have moved. */
+  record(ours: Pose): void { Object.assign(this.ours.next(), ours); this.foes.forEach((f, i) => Object.assign(this.theirs[i].next(), f.pose)); }
 
   /** A gun has gone off. `t` is the room's clock before this step. The shooter saw the world as it was at `seen`. */
   blow(p: PlayerState & { slot: number }, i: PlayerInput, t: number, sea: Sea): void {
@@ -50,7 +53,7 @@ export class Arsenal {
     if (!gun) return;
     const ago = this.eyes(p, i, t, sea), { from, to, dir } = this, item = p.item!;
     aimAt(i.aimYaw ?? 0, i.aimPitch ?? 0, dir);
-    this.wood[0].pose = this.ours.at(ago); this.wood[1].pose = this.foeThere ? this.theirs.at(ago) : AWAY;
+    this.wood[0].pose = this.ours.at(ago); this.foes.forEach((f, i) => { this.wood[i + 1].pose = f.is ? this.theirs[i].at(ago) : AWAY; });
     let k: ShotNews['k'] = flyBall(from, dir, gun.range, (x, z) => sea.height(x, z), this.wood, to);
     let best: Targets | undefined, id = 0, along = 2, head = false;
     for (const g of this.targets) { const h = g.sweep(from, to, gun.ball, ago); if (h && h.along < along) { best = g; id = h.id; along = h.along; head = h.head === true; } }
@@ -103,7 +106,7 @@ export class Arsenal {
   private eyes(p: PlayerState, i: PlayerInput, t: number, sea: Sea): number {
     const ago = i.seen === undefined ? 0 : Math.min(PAST, wrap(Math.round(t * 60) - i.seen)), { from } = this;
     if (p.frame === FRAME.SHIP) shipToWorld(this.ours.at(ago), p.x, p.y, p.z, from);
-    else if (p.frame === FRAME.FOE) shipToWorld(this.theirs.at(ago), p.x, p.y, p.z, from);
+    else if (onFoe(p.frame)) shipToWorld(this.theirs[foeOf(p.frame)].at(ago), p.x, p.y, p.z, from);
     else { from.x = p.x; from.y = p.frame === FRAME.WATER ? worldY(p.y, sea.height(p.x, p.z)) : p.y; from.z = p.z; }
     from.y += EYE;
     return ago;

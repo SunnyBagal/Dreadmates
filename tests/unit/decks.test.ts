@@ -6,13 +6,13 @@ import { DT, TestRoom, idle } from './room.ts';
 function alongside(gap = 1.5, speed = 0) {
   const room = new TestRoom(), a = room.join('a'), r = room.room;
   room.cheat('a', { at: [0, 0, 0], anchor: speed ? 0 : 1, sail: speed ? 1 : 0, speed, pace: speed ? 1 : 0, holdFire: true, foe: { far: 60, bearing: 1.57, heading: 0 } });
-  const f = r.battle.foe, off = r.ship.beam + RAIDER.beam + gap;
+  const f = r.battle.foes[0], off = r.ship.beam + RAIDER.beam + gap;
   // Held beside us: what is tried here is the crossing, not her captain.
   const hold = () => { Object.assign(f, { x: r.sim.x + Math.cos(r.sim.heading) * off, z: r.sim.z - Math.sin(r.sim.heading) * off, heading: r.sim.heading, speed: r.sim.speed, turn: r.sim.turn, sail: r.sim.sail, wheel: 0 }); };
   hold(); room.step();
   const at = (p: any) => {
     if (p.frame === FRAME.SHIP) return { ...shipToWorld(r.pose, p.x, p.y, p.z, { x: 0, y: 0, z: 0 }) };
-    if (p.frame === FRAME.FOE) return { ...shipToWorld(r.battle.foePose, p.x, p.y, p.z, { x: 0, y: 0, z: 0 }) };
+    if (p.frame === FRAME.FOE) return { ...shipToWorld(r.battle.foes[0].pose, p.x, p.y, p.z, { x: 0, y: 0, z: 0 }) };
     return { x: p.x, y: p.frame === FRAME.WATER ? worldY(p.y, r.sea.height(p.x, p.z)) : p.y, z: p.z };
   };
   return { room, r, a, f, hold, at };
@@ -35,7 +35,7 @@ describe('boarding the raider', () => {
   it('is done by swimming to her side, and getting home again the same way', () => {
     const w = alongside(6);
     // Between the two, nearer to her.
-    const side = shipToWorld(w.r.battle.foePose, -(RAIDER.beam + 1.4), 0, RAIDER.widest, { x: 0, y: 0, z: 0 });
+    const side = shipToWorld(w.r.battle.foes[0].pose, -(RAIDER.beam + 1.4), 0, RAIDER.widest, { x: 0, y: 0, z: 0 });
     Object.assign(w.a, { frame: FRAME.WATER, x: side.x, y: PLAYER.float, z: side.z, station: STATION.NONE });
     until(w, { mz: 1, yaw: LEFT }, () => w.a.frame === FRAME.FOE);
     expect(w.a.station).toBe(STATION.CLIMB_HULL);
@@ -73,7 +73,7 @@ describe('boarding the raider', () => {
       const w = alongside(4);
       Object.assign(w.a, { frame: FRAME.FOE, x: 0.5, y: RAIDER.deck, z: 0.6, station: STATION.NONE, grounded: true });
       until(w, {}, () => w.a.grounded, 10);
-      if (end === 'sinks') { w.f.flood = 0.99; w.hold(); w.room.step(); w.f.flood = 1; } else w.r.battle.gone(99);
+      if (end === 'sinks') { w.f.flood = 0.99; w.hold(); w.room.step(); w.f.flood = 1; } else w.r.battle.gone(w.r.battle.foes[0], 99);
       until(w, {}, () => w.a.frame === FRAME.WATER, 3600);
       expect(w.a.frame, end).toBe(FRAME.WATER);
       if (end === 'sinks') expect(w.a.y).toBeLessThan(-0.8);
@@ -90,13 +90,13 @@ describe('boarding the raider', () => {
       if (who === 'climbs her side') Object.assign(p, { station: STATION.CLIMB_HULL, x: hullHalfWidth(RAIDER, 0.6), y: 0.6, grounded: false });
       if (who === 'gone from the line') w.room.join('b'), r.onDrop({ sessionId: 'a' });
       w.hold(); w.room.step();
-      if (end === 'taken') r.battle.strike(); else if (end === 'gone') r.battle.gone(99); else { w.f.flood = 0.99; w.room.step(); w.f.flood = 1; }
+      if (end === 'taken') r.battle.strike(r.battle.foes[0]); else if (end === 'gone') r.battle.gone(r.battle.foes[0], 99); else { w.f.flood = 0.99; w.room.step(); w.f.flood = 1; }
       let n = 0, deep = 0;
-      for (; n < 6000 && (p.frame === FRAME.FOE || r.state.foe); n++) {
+      for (; n < 6000 && (p.frame === FRAME.FOE || r.state.foes[0].is); n++) {
         w.room.step();
         if (p.frame === FRAME.FOE) deep = Math.min(deep, w.at(p).y - r.sea.height(w.at(p).x, w.at(p).z));
       }
-      expect(r.state.foe, `${end}: she never went`).toBe(0);
+      expect(r.state.foes[0].is, `${end}: she never went`).toBe(0);
       expect(p.frame, end).not.toBe(FRAME.FOE);
       expect(deep, `${end}: dragged under`).toBeGreaterThan(-1.6);
       // And they are somewhere real, near the top of the water, not left hanging in the air or on their way to the bottom.
@@ -110,7 +110,7 @@ describe('boarding the raider', () => {
     w.room.step({ a: idle({ buttons: BTN.USE }) });
     const a = w.r.state.loot.find((l: any) => l.kind === LOOT.BARREL && !l.deep && l.frame === FRAME.WATER);
     expect(w.a.load).toBe(0); expect(a).toBeTruthy();
-    const l = worldToShip(w.r.battle.foePose, a.x, 0, a.z, { x: 0, y: 0, z: 0 });
+    const l = worldToShip(w.r.battle.foes[0].pose, a.x, 0, a.z, { x: 0, y: 0, z: 0 });
     expect(Math.hypot(l.x, l.z - 0.6)).toBeLessThan(RAIDER.beam + 2);
   });
 });

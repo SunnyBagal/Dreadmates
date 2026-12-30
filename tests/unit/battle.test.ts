@@ -50,7 +50,7 @@ describe('cannons', () => {
   });
   it('loads in about 1.3 seconds, and forgives a click that comes a moment early', () => {
     const st = new VoyageState(), pose = pose0(), ours = freshShip(), fired: number[] = [];
-    st.ship = new ShipSchema(); st.enemy = new ShipSchema(); st.t = 0; st.storm = 0; st.foe = 0;
+    st.ship = new ShipSchema(); st.t = 0; st.storm = 0;
     const b = new Battle(st, CUTTER, (type) => { if (type === 'fire') fired.push(st.t); }, () => {}, rng(1)), sea = new Sea().set(0, 0);
     b.next = Infinity;
     for (let i = 0; i < 60 * 13.5; i++) { st.t += DT; b.fire(0, 0, 0, pose, ours); b.step(ours, pose, sea, DT); }
@@ -149,13 +149,13 @@ describe('the enemy', () => {
   it('keeps up with a ship at full sail', () => {
     for (let i = 0; i < 8; i++) {
       const { st, b, ours } = fight(i, 60, 0, 1);
-      if (st.foe && ours.flood < 1) expect(Math.hypot(b.foe.x - ours.x, b.foe.z - ours.z)).toBeLessThan(90);
+      if (st.foes[0].is && ours.flood < 1) expect(Math.hypot(b.foes[0].x - ours.x, b.foes[0].z - ours.z)).toBeLessThan(90);
     }
   });
 
   it('sinks after enough of our shots, and another comes later', () => {
     const st = new VoyageState(), ours = freshShip(), pose = pose0(), sea = new Sea().set(0, 0), log: any[] = [];
-    st.ship = new ShipSchema(); st.enemy = new ShipSchema(); st.t = 0; st.storm = 0; st.foe = 0;
+    st.ship = new ShipSchema(); st.t = 0; st.storm = 0;
     const b = new Battle(st, CUTTER, (type, m) => log.push([type, m]), () => {}, rng(3));
     ours.anchor = 0; b.holdFire = true;
     let shots = 0, sank = 0;
@@ -164,9 +164,9 @@ describe('the enemy', () => {
       st.t += DT;
       shipPose(CUTTER, ours, 0, sea, pose);
       // Fix her broadside on, so this measures damage and not her sailing.
-      if (st.foe === FOE.SAILING && !sank) { Object.assign(b.foe, { x: 40, z: 0, heading: 0, speed: 0 }); if (b.fire(0, 0, liftFor(38, -1), pose, ours)) shots++; }
+      if (st.foes[0].is === FOE.SAILING && !sank) { Object.assign(b.foes[0], { x: 40, z: 0, heading: 0, speed: 0 }); if (b.fire(0, 0, liftFor(38, -1), pose, ours)) shots++; }
       b.step(ours, pose, sea, DT);
-      if (!sank && st.foe === FOE.SINKING) sank = shots;
+      if (!sank && st.foes[0].is === FOE.SINKING) sank = shots;
     }
     // One gun, never missing: about 25 seconds of work.
     expect(sank * GUN.reload).toBeGreaterThan(15); expect(sank * GUN.reload).toBeLessThan(32);

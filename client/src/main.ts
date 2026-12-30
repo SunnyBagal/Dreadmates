@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   DRAWN, GLASS, walledAt,
-  onDeck, onFoe, onShip, seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, STATION, Sea, clamp, lerp, deckHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
+  foeOf, onDeck, onFoe, onShip, seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, STATION, Sea, clamp, lerp, deckHeight, handy, holdCeiling, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
   TRADER, TRADER_AT, WARE, BUCKETS, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { GunView } from './aim.ts';
@@ -106,10 +106,10 @@ let def: ShipDef, wake: Wake, ocean: Ocean, ship: ShipMesh, fight: Fight, weapon
 function launch(d: ShipDef, slot: number): void {
   def = d;
   wake = new Wake(env, d);
-  fight = new Fight(env, d, spray, wake, audio, lamps.foeLight);
+  fight = new Fight(env, d, spray, wake, audio, lamps.foeLights);
   foeLamps = lanternsOf(RAIDER);
   fitOut(fight.hold);
-  scene.add(fight.ship.group, fight.fx.group, fight.sight.view.mesh);
+  scene.add(...fight.foes.map((f) => f.ship.group), fight.fx.group, fight.sight.view.mesh);
   fight.onAble = (type, m) => abilities.told(type, m, net!);
   weapons = new Weapons(camera, slot, d, pose, crew, fight, spray, wake, audio);
   scene.add(weapons.view.streaks, weapons.view.trails.mesh);
@@ -204,8 +204,9 @@ function adrift(p: { x: number; y: number; z: number; vx: number; vy: number; vz
     shove(d, soon, speed, p, lift());
   };
   if (T[S.flood] < 1) by(def, pose, T[S.speed]);
-  if (T[S.foe] === 1 || T[S.foe] === 3) by(RAIDER, fight.pose, T[S.fspeed]);
+  for (const f of fight.foes) if (f.is(T) === 1 || f.is(T) === 3) by(RAIDER, f.pose, T[S.fspeed + f.o]);
 }
+const foesAt: (THREE.Matrix4 | undefined)[] = [];
 const soon: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
 const fill = (i: PlayerInput): void => { controls.fill(i); fight.lead(net!, i, turn); };
 const bail: Bailing = { flood: 0, free: true };
@@ -279,8 +280,8 @@ function frame(now: number): void {
   const beat = t % 11.3;
   env.u.uFlash.value = storm > 0.7 && beat < 0.5 ? Math.exp(-beat * 9) + (beat > 0.18 ? Math.exp(-(beat - 0.18) * 14) * 0.7 : 0) : 0;
   spray.update(dt, under ? 0 : storm);
-  const ashore = net.self.frame === FRAME.LAND && away > 14, boarded = onFoe(net.self.frame);
-  env.follow(ashore || boarded ? mine : shipAt, boarded ? fight.ship.group.matrix : ashore ? undefined : ship.group.matrix, under ? 4 : easing ? pace.shadows : 1);
+  const ashore = net.self.frame === FRAME.LAND && away > 14, boarded = fight.foes[foeOf(net.self.frame)];
+  env.follow(ashore || boarded ? mine : shipAt, boarded ? boarded.ship.group.matrix : ashore ? undefined : ship.group.matrix, under ? 4 : easing ? pace.shadows : 1);
   // What the haze or the dark hides is not drawn. It has faded out by then, so nothing is seen to go.
   const sight = under ? env.murkSight : env.sight;
   sky.visible = spray.group.visible = !under;
@@ -292,10 +293,9 @@ function frame(now: number): void {
   rocks.update(camera.position, sight);
   const seaEnds = ocean.look(camera, sight);
   env.u.uDip.value = Math.max(0.004, seaEnds < 1500 ? (camera.position.y + 2) / (seaEnds - 25) : 0);
-  const foe = fight.ship.group;
-  lamps.update(ourLamps, ship.group.matrix, !lost, foeLamps, foe.visible ? foe.matrix : undefined, mine, away, camera.position, dt);
-  fight.ship.lit = lamps.foeLit;
-  if (hidden(fight.pose.x, fight.pose.z, RAIDER_SIZE)) foe.visible = false;
+  for (const f of fight.foes) foesAt[f.id] = f.seen ? f.ship.group.matrix : undefined;
+  lamps.update(ourLamps, ship.group.matrix, !lost, foeLamps, foesAt, mine, away, camera.position, dt);
+  for (const f of fight.foes) { f.ship.lit = lamps.foeLit[f.id]; if (hidden(f.pose.x, f.pose.z, RAIDER_SIZE)) f.ship.group.visible = false; }
   if (hidden(pose.x, pose.z, 15)) ship.group.visible = false;
   bucket.group.visible = ship.group.visible;
   for (let i = 0; i < BODIES; i++) {
@@ -337,7 +337,7 @@ const hidden = (x: number, z: number, size: number): boolean => Math.hypot(x - c
 const encloses = (x: number, y: number, z: number): boolean => { const c = camera.position; return Math.hypot(x - c.x, z - c.z) < 0.6 && c.y > y - 0.2 && c.y < y + 2.2; };
 
 /** The ship somebody in this frame stands on, as we draw her. */
-const deckPose = (frame: number): Pose | undefined => (onShip(frame) ? pose : onFoe(frame) ? fight.pose : undefined);
+const deckPose = (frame: number): Pose | undefined => (onShip(frame) ? pose : fight.foes[foeOf(frame)]?.pose);
 function drawCrew(t: number, dt: number): void {
   const n = net!, T = n.timeline.now;
   for (let i = 0; i < BODIES; i++) {
@@ -394,7 +394,7 @@ function drawCrew(t: number, dt: number): void {
     // At a station the body faces the work while the head stays free.
     const face = view.station === STATION.CLIMB_HULL ? Math.atan2(aboardAt(d, x, z, up).x - x, up.z - z) : view.station === STATION.NONE || view.station === STATION.DOWN ? own : def.cannons[view.station - STATION.CANNON] ? def.cannons[view.station - STATION.CANNON].side * Math.PI / 2 + view.ctl : view.station === STATION.CLIMB_PORT ? -Math.PI / 2 : view.station === STATION.CLIMB_STARBOARD ? Math.PI / 2 : view.station === STATION.CLIMB_MAST ? Math.atan2(-MAST_LADDER.x, -MAST_LADDER.z) : 0;
     qLook.setFromEuler(euler.set(0, face, 0));
-    g.quaternion.copy(onFoe(f) ? fight.tilt : deck ? qShip : qFrame.identity()).multiply(qLook);
+    g.quaternion.copy(onFoe(f) ? fight.foes[foeOf(f)].tilt : deck ? qShip : qFrame.identity()).multiply(qLook);
     crew[i].animate(view, dt);
     crew[i].mesh.visible = !(mine && (first || close) && !fixedCamera && !notYet());
   }
@@ -830,7 +830,7 @@ if (testing) {
   Object.assign(window, {
     __dm: {
       ready: () => !!net && !board.disabled,
-      net: () => net, draw: () => renderer.render(scene, camera), constellations, parts: () => ({ sky, stars: constellations.mesh, ocean: ocean.mesh, ship: ship.group, enemy: fight.ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group, below: depths.group, guards: guards.group }), env, pace: () => ({ sharp: pace.sharp, shadows: pace.shadows }), def: () => def, stats, controls, renderer, fight: () => fight, weapons: () => weapons, hud, sea, pose, memory, handy: () => reachable,
+      net: () => net, draw: () => renderer.render(scene, camera), constellations, parts: () => ({ sky, stars: constellations.mesh, ocean: ocean.mesh, ship: ship.group, enemy: fight.foes[0].ship.group, enemy2: fight.foes[1].ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group, below: depths.group, guards: guards.group }), env, pace: () => ({ sharp: pace.sharp, shadows: pace.shadows }), def: () => def, stats, controls, renderer, fight: () => fight, weapons: () => weapons, hud, sea, pose, memory, handy: () => reachable,
       invite: inviteLink, crew, guards, sharks, depths, names, flagMaker, ship: () => ship,
       audio,
       loadMs: () => loadMs,

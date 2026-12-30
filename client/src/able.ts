@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  BODIES, COOL, EYE, FRAME, HERO, SLAP, STATION, aimAt, aimHook, aimPatch, coolOf, hookFlight, isUnder, noCatch, onFoe, onShip, primed, shipToWorld, worldY,
+  BODIES, COOL, EYE, FRAME, HERO, SLAP, STATION, aimAt, aimHook, aimPatch, coolOf, foeOf, hookFlight, isUnder, noCatch, onFoe, onShip, primed, shipToWorld, worldY,
   type Catch, type Pose, type Sea, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
@@ -97,10 +97,10 @@ export class Abilities {
     if (lit !== this.lit) { this.lit = lit; this.box.classList.toggle('lit', lit !== ''); if (lit) this.audio.prime(); }
 
     // What the hook would catch, by the server's own rule.
-    this.seen ??= { def: d, pose, trim: 0, afloat: true, loot: v.loot, swimmers: { [Symbol.iterator]: () => v.players.values() }, level: (x, z) => sea.height(x, z) };
+    this.seen ??= { def: d, pose, foes: [], trim: 0, afloat: true, loot: v.loot, swimmers: { [Symbol.iterator]: () => v.players.values() }, level: (x, z) => sea.height(x, z) };
     const q = this.seen; q.def = d; q.loot = v.loot; q.trim = T[S.trim]; q.afloat = T[S.flood] < 1;
-    // Hers too, while she sails and once she has struck, but not when she is going down.
-    q.foe = (T[S.foe] === 1 || T[S.foe] === 3) && T[S.fflood] < 1 ? fight.pose : undefined; q.foeTrim = T[S.ftrim];
+    // Theirs too, while they sail and once they have struck, but not when they are going down.
+    for (const f of fight.foes) { const o = (q.foes[f.id] ??= { trim: 0 }); o.pose = f.boardable(T) ? f.pose : undefined; o.trim = T[S.ftrim + f.o]; }
     const awake = playing && net.hp > 0, press = awake && controls.tapped('KeyQ');
     this.eye.x = feet.x; this.eye.y = feet.y + EYE; this.eye.z = feet.z;
     aimAt(controls.aimYaw, controls.aimPitch, this.dir); this.look.set(this.dir.x, this.dir.y, this.dir.z);
@@ -171,7 +171,7 @@ export class Abilities {
   private holds(r: Thrown, net: Net, pose: Pose, fight: Fight, sea: Sea, out: THREE.Vector3): void {
     if (r.item >= 0) { const l = net.voyage.loot[r.item]; if (l.frame === FRAME.WATER) { out.set(l.x, sea.height(l.x, l.z) + 0.25, l.z); r.at.copy(out); } else out.copy(r.at); return; }
     if (r.mate >= 0) { const g = this.crew[r.mate]?.group; if (g) { out.copy(g.position); out.y += 1.1; r.at.copy(out); } else out.copy(r.at); return; }
-    if (onShip(r.frame) || onFoe(r.frame)) { shipToWorld(onShip(r.frame) ? pose : fight.pose, r.at.x, r.at.y, r.at.z, this.a); out.set(this.a.x, this.a.y, this.a.z); return; }
+    if (onShip(r.frame) || onFoe(r.frame)) { shipToWorld(onShip(r.frame) ? pose : fight.foes[foeOf(r.frame)].pose, r.at.x, r.at.y, r.at.z, this.a); out.set(this.a.x, this.a.y, this.a.z); return; }
     out.copy(r.at);
   }
   private towing(net: Net, r: Thrown): boolean { const l = net.voyage.loot[r.item]; return l.kind > 0 && l.by === 0 && l.frame === FRAME.WATER && r.age < r.flight + 5; }
