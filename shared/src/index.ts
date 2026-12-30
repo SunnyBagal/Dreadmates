@@ -5,6 +5,7 @@ export * from './shop.ts';
 export * from './waves.ts';
 export * from './ship.ts';
 export * from './sailing.ts';
+export * from './deep.ts';
 export * from './player.ts';
 export * from './combat.ts';
 export * from './bail.ts';

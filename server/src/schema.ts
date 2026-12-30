@@ -84,6 +84,8 @@ export const VoyageState = schema({
   hp: t.array('uint8'),
   /** What each crew slot's hands are busy with: 0 nothing, 1 digging, 2 hauling, 3 eating. */
   busy: t.array('uint8'),
+  /** Breath left by crew slot, in hundredths. Only what is below full matters to anyone. */
+  breath: t.array('uint8'),
   loot: t.array(LootSchema),
   /** The crew's shared purse and larder, how many chests they have sold, and which spot this map marks. */
   gold: t.uint32(), food: t.uint8(), voyage: t.uint8(), site: t.uint8(),
