@@ -1,4 +1,5 @@
-import { BTN, EYE, FRAME, GRAPPLE, HERO, HOOK, RAIDER, STATION, WORK, aimHook, leakage, mayAble, noCatch, onShip, shipToWorld, wrapAngle, type Catch, type Vec3 } from '@dreadmates/shared';
+import { BTN, EYE, FRAME, GRAPPLE, HERO, HOOK, RAIDER, STATION, STICKY, WORK, aimHook, flyBall, hullHalfWidth, leakage, lob, lobbed, mayAble, noCatch, onShip, shipToWorld, worldToShip, wrapAngle, type Catch, type Pose, type Vec3 } from '@dreadmates/shared';
+import type { Foe } from '../foe.ts';
 import type { Brains } from './brains.ts';
 import { flat, vec, type Mind } from './mind.ts';
 
@@ -12,7 +13,7 @@ const seen: Catch = { def: undefined!, pose: undefined!, foes: [], trim: 0, aflo
 /** What a mate does with Q whatever else they are at. True if it took over their hands this step. A friend's body is only looked after, so it keeps its own. */
 export function quick(b: Brains, m: Mind): boolean {
   if (m.kept || !mayAble(m.p)) return false;
-  return m.p.hero === HERO.TULLY && shut(b, m);
+  return m.p.hero === HERO.TULLY ? shut(b, m) : m.p.hero === HERO.EMBER && keg(b, m);
 }
 
 /** Tully's oak: how far off a raider's broadside is worth it, how wide of straight out her guns still bear, and seconds before she fires. And with no gun on us, how many seconds from sinking we must be. */
@@ -42,6 +43,59 @@ function shut(b: Brains, m: Mind): boolean {
   body.aim(pose.heading + to * Math.PI / 2, 0, pose.heading);
   return body.press(BTN.ABILITY);
 }
+
+/** Metres clear of the blast that every friend must be, for the ships do not stand still while it burns. */
+const CLEAR = STICKY.reach + 5;
+const from = vec(), v = vec(), at = vec(), last = vec(), spot = vec(), l = vec();
+const ours: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 }, hers: Pose = { ...ours };
+/** Where a ship will be so many seconds from now, if she holds her course. */
+const ahead = (pose: Pose, s: { heading: number; speed: number }, t: number, out: Pose): Pose => { Object.assign(out, pose); out.x += Math.sin(s.heading) * s.speed * t; out.z += Math.cos(s.heading) * s.speed * t; return out; };
+const alone = (b: Brains, x: number, z: number): boolean => b.folk.every((p) => { const o = b.at(p, spot); return Math.hypot(o.x - x, o.z - z) > CLEAR; });
+/** Lay a keg on her deck: `dir` is the way to look. False if it will not get there, or a friend would be too near. */
+function lays(b: Brains, m: Mind, f: Foe): boolean {
+  const { def, pose, sim, sea } = b.world, { p } = m, g = STICKY.gravity, vv = STICKY.speed ** 2;
+  shipToWorld(pose, p.x, p.y + EYE, p.z, eye);
+  let t = 0, yaw = 0, up = 0;
+  for (let k = 0; k < 3; k++) {
+    shipToWorld(ahead(f.pose, f, t, hers), 0, RAIDER.deck + 0.3, 0, to);
+    const far = Math.hypot(to.x - eye.x, to.z - eye.z), h = to.y - eye.y + 0.15, root = vv * vv - g * (g * far * far + 2 * h * vv);
+    if (root < 0) return false;
+    up = Math.atan((vv - Math.sqrt(root)) / (g * far)); yaw = Math.atan2(to.x - eye.x, to.z - eye.z); t = far / (Math.cos(up) * STICKY.speed);
+  }
+  const pitch = up - STICKY.up;
+  dir.x = Math.sin(yaw) * Math.cos(pitch); dir.y = Math.sin(pitch); dir.z = Math.cos(yaw) * Math.cos(pitch);
+  lob(dir, v); Object.assign(from, eye); from.y -= 0.15; Object.assign(last, from);
+  // The whole way there: our own rail and any rock count too.
+  const wood = [{ def, pose: ours }, { def: RAIDER, pose: hers }], level = (x: number, z: number): number => sea.height(x, z);
+  for (let age = 0.08; age < 3; age += 0.08) {
+    lobbed(from, v, age, at); ahead(pose, sim, age, ours); ahead(f.pose, f, age, hers);
+    const dx = at.x - last.x, dy = at.y - last.y, dz = at.z - last.z, n = Math.hypot(dx, dy, dz) || 1e-6;
+    to.x = dx / n; to.y = dy / n; to.z = dz / n;
+    const hit = flyBall(last, to, n, level, wood, at);
+    if (hit === 'none') { Object.assign(last, at); continue; }
+    if (hit !== 'wood') return false;
+    worldToShip(hers, at.x, at.y, at.z, l);
+    if (l.z < RAIDER.stern || l.z > RAIDER.bow || Math.abs(l.x) > hullHalfWidth(RAIDER, l.z) + 0.7) return false;
+    // Her men may heave it over that same side, and there it goes up as well.
+    const { x, z } = at;
+    shipToWorld(hers, (l.x < 0 ? -1 : 1) * (RAIDER.beam + 7.5), 0, l.z, last);
+    return alone(b, x, z) && alone(b, last.x, last.z);
+  }
+  return false;
+}
+/** Ember lobs a keg on to a raider's deck: the one the guns go for if she can, or another. */
+function keg(b: Brains, m: Mind): boolean {
+  const { p, body } = m, { def, sim, pose, battle } = b.world;
+  if (b.now < m.lobbing || !onShip(p.frame) || p.y < def.deck - 0.5 || p.load || sim.flood >= 1) return false;
+  const good = (f: Foe): boolean => b.fair(f, false) && flat(f, sim) < LOB && lays(b, m, f);
+  if (!(b.target && good(b.target)) && !battle.about().some((f) => f !== b.target && good(f))) { m.lobbing = b.now + 0.4; return false; }
+  const yaw = Math.atan2(dir.x, dir.z);
+  body.aim(yaw, Math.asin(dir.y), pose.heading);
+  if (body.facing(yaw - pose.heading, 0.3)) body.press(BTN.ABILITY);
+  return true;
+}
+/** Metres off at which it is worth working out whether a keg would reach. */
+const LOB = 48;
 
 /** Could Rook's hook fetch something this far off, by the look of it? Not with a raider near: it might take hold of her instead. */
 export const throws = (b: Brains, m: Mind, a: { x: number; z: number }): boolean =>
