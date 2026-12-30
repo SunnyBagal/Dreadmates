@@ -129,6 +129,7 @@ export class GuardsView {
       case ACT.RAMPAGE: bellow(audio, far, 1.1, 1); break;
       case ACT.WHIRL: bellow(audio, far, 0.9, 0.8); gale(audio, far); break;
       case ACT.RING: audio.toll(far, 0.7); audio.groan(far, 0.8); break;
+      case ACT.FLING: bellow(audio, far, 0.9, 1.4); audio.chain(far); break;
       case ACT.TURN: bellow(audio, far, 1.4, 0.75); audio.toll(far, 1); break;
       case ACT.REELING: audio.toll(far, 0.8); audio.crash(far); break;
       case ACT.POUNCE: case ACT.BALK: audio.chitter(far, 1.1); break;
