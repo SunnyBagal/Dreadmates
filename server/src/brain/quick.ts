@@ -1,4 +1,4 @@
-import { ACT, BLOWS_ON, BOON, BTN, EYE, FIGS_DOES, FOE_MEN, FRAME, GRAPPLE, HERO, HOOK, HP, PLIGHT, RAIDER, RAIDERS, STATION, STICKY, WORK, aimHook, flyBall, groundHeight, hullHalfWidth, leakage, lob, lobbed, mayAble, noCatch, onShip, sees, shipToWorld, worldToShip, wrapAngle, type Catch, type Pose, type Vec3 } from '@dreadmates/shared';
+import { ACT, BLOWS_ON, BOON, BTN, EYE, FIGS_DOES, FOE_MEN, FRAME, GRAPPLE, HERO, HOOK, HP, PLIGHT, RAIDER, RAIDERS, STATION, STICKY, WORK, aimHook, bursting, flyBall, groundHeight, hullHalfWidth, leakage, lob, lobbed, mayAble, noCatch, onShip, sees, shipToWorld, worldToShip, wrapAngle, type Catch, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Foe } from '../foe.ts';
 import type { Brains } from './brains.ts';
 import { flat, vec, type Mind } from './mind.ts';
@@ -191,9 +191,16 @@ export function haulIn(b: Brains, m: Mind, a: { x: number; y: number; z: number 
   return true;
 }
 /** Nix covers a long swim in one burst, once she faces the way she is going. */
-export function dash(m: Mind, x: number, z: number): void {
+export function dash(m: Mind, x: number, z: number, least: number = DASH): void {
   const { p, body } = m;
-  if (p.hero === HERO.NIX && p.frame === FRAME.WATER && !p.load && Math.hypot(x - p.x, z - p.z) > DASH && body.facing(body.toward(x, z), 0.2) && mayAble(p)) body.press(BTN.ABILITY);
+  if (p.hero === HERO.NIX && p.frame === FRAME.WATER && !p.load && Math.hypot(x - p.x, z - p.z) > least && body.facing(body.toward(x, z), 0.2) && mayAble(p)) body.press(BTN.ABILITY);
 }
 /** Metres a burst carries her. */
 const DASH = 33;
+/** Racing home, and close by the ship's side: up on a spout and down on her deck. She must not be sailing out from under it. */
+export function vault(b: Brains, m: Mind, x: number, z: number): void {
+  const { p, body } = m, far = Math.hypot(x - p.x, z - p.z);
+  if (p.hero === HERO.NIX && bursting(p) && p.frame === FRAME.WATER && !p.hook && p.beat <= 1 && far > VAULT.near && far < VAULT.far && b.world.sim.speed < VAULT.pace && b.world.sim.flood < 1 && body.facing(body.toward(x, z), 0.25)) body.press(BTN.ABILITY);
+}
+/** Metres from her side, near and far, the most she may be sailing at, and from how far home it is worth setting off in a burst. */
+export const VAULT = { near: 1.2, far: 5.5, pace: 3, home: 12 } as const;

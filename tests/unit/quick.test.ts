@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLOWS_ON, BOON, BTN, ERRAND, FRAME, HERO, LOOT, ORDER, PLAYER, PLIGHT, RAIDER, WORK, groundHeight, rng } from '@dreadmates/shared';
+import { BLOWS_ON, BOON, BTN, ERRAND, FRAME, HERO, LOOT, ORDER, PLAYER, STATION, PLIGHT, RAIDER, WORK, groundHeight, rng } from '@dreadmates/shared';
 import { TestRoom } from './room.ts';
 
 const seeded = (work: () => void): void => { const real = Math.random; Math.random = rng(7); try { work(); } finally { Math.random = real; } };
@@ -28,6 +28,13 @@ describe('a mate has a Q of their own', () => {
     Object.assign(m, { frame: FRAME.WATER, x: 48, z: 0, y: PLAYER.float, station: 0 });
     let burst = false; for (let i = 0; i < 40 * 60 && m.frame === FRAME.WATER; i++) { r.step(); burst ||= m.knack > 0; }
     expect([burst, m.frame]).toEqual([true, FRAME.SHIP]);
+  }));
+  it('Nix comes home over the rail on a spout', () => seeded(() => {
+    const { r, m } = crew(HERO.NIX);
+    Object.assign(m, { frame: FRAME.WATER, x: 24, z: 0, y: PLAYER.float, station: 0 });
+    let climbed = false; for (let i = 0; i < 20 * 60 && !(m.frame === FRAME.SHIP && m.grounded); i++) { r.step(); climbed ||= m.station === STATION.CLIMB_HULL; }
+    expect(r.sent.some((s) => s.type === 'able' && s.m.k === 'spout')).toBe(true);
+    expect([m.frame, climbed]).toEqual([FRAME.SHIP, false]);
   }));
   it.each([1, -1])('Tully shuts the side her guns bear on, %i, just before she fires, and not when they do not', (to) => seeded(() => {
     const { r, m } = crew(HERO.TULLY), { state, battle } = r.room, f = battle.foes[0], oak = () => state.works.find((w: any) => w.kind === WORK.BULWARK);
