@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  CUT, EYE, FRAME, ITEM, BODIES, RAIDER, aimAt, canPlank, flyBall, gunOf, holeInReach, loaded, wields,
+  CUT, EYE, FRAME, ITEM, BODIES, RAIDER, aimAt, canPlank, flyBall, gunOf, holeInReach, isUnder, loaded, wields,
   type PlayerState, type Pose, type Sea, type ShipDef, type Timber, type Vec3,
 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
@@ -51,7 +51,7 @@ export class Weapons {
 
   /** What crew member `slot` has in hand and is doing with it, written into the view they are drawn from. Call for each before they are animated. */
   dress(slot: number, mine: boolean, net: Net, v: CrewView, dt: number): void {
-    const a = mine ? net.self : net.armsOf(slot), free = v.station === 0 && !v.load && !v.busy && (v.frame !== FRAME.WATER || a?.item === ITEM.SWORD);
+    const a = mine ? net.self : net.armsOf(slot), free = v.station === 0 && !v.load && !v.busy && (a?.item === ITEM.SWORD || !isUnder({ frame: v.frame, y: v.y }));
     this.since[slot] += dt;
     v.item = a && free ? a.item ?? 0 : ITEM.HANDS;
     v.charge = a ? loading(v.item, a.charge ?? 0) : 0;

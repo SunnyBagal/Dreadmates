@@ -13,6 +13,7 @@ const dir = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector
 const PISTOL_GRIP = dir(0, 1, 0.35), PISTOL_ARM = dir(-0.18, -0.12, -1);
 const RIFLE_GRIP = dir(0, 0.8, 0.6), RIFLE_ARM = dir(-0.55, -0.35, -0.8);
 const STOCK_GRIP = dir(-0.3, 0.35, 1), STOCK_ARM = dir(0.5, -0.8, -0.5);
+const PADDLE_GRIP = dir(-1, 0.35, 0.1), PADDLE_ARM = dir(0.35, -0.6, -0.75);
 /** Our own sword arm, from the eyes, with right at -x and forward at +z as the models have it. */
 const SHOULDER = new THREE.Vector3(-0.27, -0.46, -0.12), POLE = new THREE.Vector3(-0.55, -1, -0.1), UPPER = 0.36, LOWER = 0.36;
 const elbow = new THREE.Vector3(), wrist = new THREE.Vector3(), blade = new THREE.Vector3(), edge = new THREE.Vector3(), limb = new THREE.Vector3(), thumb = new THREE.Vector3();
@@ -114,7 +115,8 @@ export class ArmsView {
     if (!item && !putting && this.item === ITEM.SWORD) { this.shown = 0; this.item = ITEM.HANDS; }
     this.grip.visible = eyes && this.shown > 0;
     this.stride += dt * speed * 2.1;
-    if (this.grip.visible) this.pose(since, charge, Math.min(1, speed / 4.6));
+    this.afloat = clamp(this.afloat + (wet ? dt : -dt) * 4, 0, 1); this.paddle += dt * 3.4;
+    if (this.grip.visible) this.pose(since, charge, wet ? 0 : Math.min(1, speed / 4.6));
     this.fly(dt);
   }
   /** Where the bright part of our own blade is, in the world, for the line it leaves in the air. */
@@ -123,6 +125,15 @@ export class ArmsView {
     near.set(g.hand[0] + g.dir[0] * BLADE * 0.72, g.hand[1] + g.dir[1] * BLADE * 0.72, -g.hand[2] - g.dir[2] * BLADE * 0.72).applyMatrix4(m);
     tip.set(g.hand[0] + g.dir[0] * BLADE, g.hand[1] + g.dir[1] * BLADE, -g.hand[2] - g.dir[2] * BLADE).applyMatrix4(m);
   };
+  /** In the water the spare hand keeps us up: out in front, round to the side with the palm back, and home again low, out of sight. */
+  private afloat = 0; private paddle = 0;
+  private swim(spare: number): void {
+    const show = ease(this.afloat) * spare;
+    if (show <= 0.01) return;
+    const a = this.paddle, g = this.grip.position, pull = Math.cos(a), low = Math.max(0, -Math.sin(a));
+    this.left.visible = true;
+    grasp(this.left, 0.34 - pull * 0.13 + g.x, -0.3 - low * 0.26 - (1 - show) * 0.4 - g.y, 0.5 + pull * 0.13 + g.z, PADDLE_GRIP, PADDLE_ARM);
+  }
   private pose(since: number, charge: number, walk: number): void {
     const g = this.grip, up = ease(this.shown), swayX = Math.sin(this.stride) * 0.011 * walk, swayY = Math.abs(Math.cos(this.stride)) * 0.013 * walk;
     // Lean in and out of a job over its first and last eighth.
@@ -148,6 +159,7 @@ export class ArmsView {
       thumb.set(0, 1, 0).applyQuaternion(this.hand.quaternion);
       grasp(this.sleeve, 0, 0, 0, thumb, limb);
       this.sleeve.position.copy(wrist).sub(v.set(models.WRIST.x, 0, models.WRIST.z).applyQuaternion(this.sleeve.quaternion));
+      this.swim(1);
       return;
     }
     this.weapon.position.set(0, 0, 0); this.weapon.quaternion.identity();
@@ -162,6 +174,7 @@ export class ArmsView {
       g.position.set(0.21 + swayX - busy * 0.07, -0.19 - swayY - (1 - up) * 0.5 - busy * 0.06 + k * 0.045, -0.5 + k * 0.1);
       g.rotation.set(0.02 + k * 0.6 + busy * 0.75 - (1 - up) * 0.6, 0.05 + busy * 0.35, -busy * 0.35);
       grasp(this.right, 0, -0.035, -0.03, PISTOL_GRIP, PISTOL_ARM); grasp(this.left, 0, 0.07, 0.36 + ram * 0.13, STOCK_GRIP, STOCK_ARM);
+      this.swim(1 - busy);
     }
   }
   private fly(dt: number): void {

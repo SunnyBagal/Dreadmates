@@ -1,5 +1,5 @@
 import {
-  FRAME, ITEM, MEN, RAIDER, RAIDERS, RAIDER_POSTS, approach, flyBall, passes, shipToWorld, worldToShip,
+  FRAME, ITEM, MEN, RAIDER, RAIDERS, RAIDER_POSTS, approach, flyBall, gunOf, passes, shipToWorld, wields, worldToShip, worldY,
   type Pose, type Sea, type ShipDef, type Timber, type Vec3,
 } from '@dreadmates/shared';
 import { Past, type ShotNews } from './arsenal.ts';
@@ -17,6 +17,7 @@ export class Raiders implements Targets {
   private x = POSTS.map((p) => p.x);
   private wait = POSTS.map(() => 9);
   private past = new Past<Moment>(() => ({ on: false, pose: { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 }, x: POSTS.map(() => 0) }));
+  private sea?: Sea;
   private st: VoyageState;
   private wood: Timber[];
   private send: (type: string, m: unknown) => void;
@@ -40,6 +41,7 @@ export class Raiders implements Targets {
   /** Once a step. `there` is false when no raider is about, and `quiet` holds their fire. */
   step(there: boolean, quiet: boolean, foe: Pose, ours: Pose, sea: Sea, dt: number): void {
     const st = this.st;
+    this.sea = sea;
     if (there) {
       worldToShip(foe, ours.x, ours.y, ours.z, this.a);
       // Only change sides when we are clearly round there, so they do not dither while she crosses our bow.
@@ -63,13 +65,19 @@ export class Raiders implements Targets {
     for (let i = 0; i < m.x.length; i++) m.x[i] = this.x[i];
   }
 
-  private feet(p: PlayerSchema, ours: Pose, out: Vec3): Vec3 { return p.frame === FRAME.SHIP ? shipToWorld(ours, p.x, p.y, p.z, out) : Object.assign(out, { x: p.x, y: p.y, z: p.z }); }
-  /** The nearest of the crew he can see and reach. Nobody shoots at swimmers, or at someone below or knocked out. */
+  private feet(p: PlayerSchema, ours: Pose, out: Vec3): Vec3 {
+    if (p.frame === FRAME.SHIP) return shipToWorld(ours, p.x, p.y, p.z, out);
+    out.x = p.x; out.z = p.z; out.y = p.frame === FRAME.WATER && this.sea ? worldY(p.y, this.sea.height(p.x, p.z)) : p.y;
+    return out;
+  }
+  /** Out of a musket's care: swimmers, unless they are up with a gun of their own. */
+  private harmless(p: PlayerSchema): boolean { return p.frame === FRAME.WATER && gunOf(wields(p)) === undefined; }
+  /** The nearest of the crew he can see and reach. Nobody shoots at someone below or knocked out, nor at a swimmer who offers no harm. */
   private mark(foe: Pose, ours: Pose, i: number): PlayerSchema | undefined {
     let best: PlayerSchema | undefined, near: number = RAIDERS.range;
     shipToWorld(foe, this.x[i], POSTS[i].y, POSTS[i].z, this.b);
     for (const p of this.st.players.values()) {
-      if (p.frame === FRAME.WATER || (p.frame === FRAME.SHIP && p.y < this.wood[0].def.deck - 0.5) || this.st.hp[p.slot] <= 0) continue;
+      if (this.harmless(p) || (p.frame === FRAME.SHIP && p.y < this.wood[0].def.deck - 0.5) || this.st.hp[p.slot] <= 0) continue;
       const at = this.feet(p, ours, this.c), far = Math.hypot(at.x - this.b.x, at.z - this.b.z);
       if (far < near) { near = far; best = p; }
     }
@@ -87,7 +95,7 @@ export class Raiders implements Targets {
     let k: ShotNews['k'] = flyBall(a, d, RAIDERS.range + 25, (x, z) => sea.height(x, z), this.wood, b), along = 2, struck: PlayerSchema | undefined;
     for (const p of this.st.players.values()) {
       if (this.st.hp[p.slot] <= 0) continue;
-      const at = this.feet(p, ours, c), s = p.frame === FRAME.WATER ? -1 : passes(a, b, at.x, at.z, at.y, at.y + 1.7, 0.32);
+      const at = this.feet(p, ours, c), s = this.harmless(p) ? -1 : passes(a, b, at.x, at.z, at.y, at.y + 1.7, 0.32);
       if (s >= 0 && s < along) { along = s; struck = p; }
     }
     if (struck) { b.x = a.x + (b.x - a.x) * along; b.y = a.y + (b.y - a.y) * along; b.z = a.z + (b.z - a.z) * along; k = 'flesh'; }

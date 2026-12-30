@@ -154,7 +154,7 @@ export class CrewMesh {
   /** Arms for whatever weapon is in hand, over the top of standing or walking. An arm at -1.57 points straight ahead. */
   private wield(v: CrewView, w: Float32Array): void {
     const set = (bone: number, x: number, y = 0, z = 0) => { w[bone * 3] = x; w[bone * 3 + 1] = y; w[bone * 3 + 2] = z; };
-    const since = v.blow ?? 9, level = -1.57 - v.pitch, kick = since < 0.25 ? 1 - since / 0.25 : 0, c = v.charge ?? 0;
+    const since = v.blow ?? 9, level = -1.57 - v.pitch - (v.frame === FRAME.WATER ? this.lean : 0), kick = since < 0.25 ? 1 - since / 0.25 : 0, c = v.charge ?? 0;
     if (v.item === ITEM.SWORD) {
       // The arm itself is laid by `fence`. The body turns with the hand and sinks into the blow.
       const f = this.fencer, g = f.now.hand, turn = -(g[0] - 0.2) * 1.15, water = v.frame === FRAME.WATER, live = f.live;
@@ -253,7 +253,7 @@ export class CrewMesh {
       const swim = v.frame === FRAME.WATER; set(B.armL, swim ? -1.6 : -0.95, 0, -0.12); set(B.armR, swim ? -1.6 : -0.95, 0, 0.12); set(B.handL, -0.75); set(B.handR, -0.75);
       if (!swim) w[B.torso * 3] -= v.load === 1 ? 0.2 : 0.12;
     }
-    else if (v.item && v.station === STATION.NONE && (armed || v.frame !== FRAME.WATER)) this.wield(v, w);
+    else if (v.item && v.station === STATION.NONE) this.wield(v, w);
     if (v.frame !== FRAME.WATER) w[B.head * 3] += -v.pitch * 0.65;
     // A swing or a kick has to snap.
     const k = 1 - Math.exp(-dt * 16), quick = 1 - Math.exp(-dt * 34);

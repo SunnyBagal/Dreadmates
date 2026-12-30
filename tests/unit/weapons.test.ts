@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BTN, COUNTER_AT, CUTTER, DRAW, DT, EYE, FRAME, HP, ITEM, KEG, LOAD, MEN, SHOP, TRADER, groundHeight, PISTOL, RAIDER, RAIDERS, RAIDER_POSTS, RIFLE, STATION, STROKES, Sea, flyBall, freshArms, passes, rng, shipToWorld, stepPlayer, wields,
+  BTN, COUNTER_AT, CUTTER, DRAW, DT, EYE, FRAME, HP, ITEM, KEG, LOAD, MEN, PLAYER, SHOP, TRADER, groundHeight, PISTOL, RAIDER, RAIDERS, RAIDER_POSTS, RIFLE, STATION, STROKES, Sea, flyBall, freshArms, passes, rng, shipToWorld, stepPlayer, wields,
   type PlayerInput, type PlayerState, type Pose, type Vec3,
 } from '@dreadmates/shared';
 import { Arsenal, type ShotNews } from '../../server/src/arsenal.ts';
@@ -59,12 +59,18 @@ describe('weapons in hand', () => {
     run(q, { item: ITEM.PISTOL, buttons: BTN.FIRE }, 120);
     expect(q.blows).toBe(1);
   });
-  it('needs a free hand: not with a chest, at a station, climbing or swimming', () => {
-    for (const o of [{ load: LOAD.CHEST }, { station: STATION.HELM }, { station: STATION.CLIMB_HULL }, { frame: FRAME.WATER }]) {
+  it('needs a free hand: not with a chest, at a station or climbing, and powder needs your head out of the water', () => {
+    for (const o of [{ load: LOAD.CHEST }, { station: STATION.HELM }, { station: STATION.CLIMB_HULL }, { frame: FRAME.WATER, y: -4 }]) {
       const p = player({ item: ITEM.RIFLE, ...o });
       expect(wields(p)).toBe(ITEM.HANDS);
       run(p, { item: ITEM.RIFLE, buttons: BTN.FIRE }, 1);
       expect(p.blows).toBe(0); expect(p.rifle).toBe(1);
+    }
+    // Afloat, both kinds work. Under water, only the blade.
+    for (const [item, y, blows] of [[ITEM.RIFLE, PLAYER.float, 1], [ITEM.PISTOL, PLAYER.float, 1], [ITEM.SWORD, PLAYER.float, 1], [ITEM.SWORD, -4, 1], [ITEM.PISTOL, -4, 0]] as const) {
+      const p = player({ item, frame: FRAME.WATER, y, x: 300, z: 300 });
+      run(p, { item, buttons: BTN.FIRE }, 1);
+      expect(p.blows).toBe(blows);
     }
   });
   it('replays to the identical result, and without a guard or a lunge never slows you or moves you', () => {
@@ -194,6 +200,8 @@ describe("the raider's crew", () => {
     const quiet = (o: Partial<PlayerSchema>, hush = false, set?: (w: ReturnType<typeof meet>) => void) => { const w = meet(3); w.join({ slot: 0, ...o }); set?.(w); w.step(60 * 30, hush); return w.log.length; };
     expect(quiet({ y: CUTTER.hold.floor, z: 0.9 })).toBe(0);
     expect(quiet({ frame: FRAME.WATER, x: 8, y: -1.2, z: 0 })).toBe(0);
+    // A swimmer with a pistol up is another matter.
+    expect(quiet({ frame: FRAME.WATER, x: 8, y: -1.2, z: 0, item: ITEM.PISTOL })).toBeGreaterThan(0);
     expect(quiet({}, true)).toBe(0);
     expect(quiet({}, false, (w) => { w.foe.x = 70; })).toBe(0);
     expect(quiet({}, false, (w) => { for (const id of [1, 2]) w.men.strike(id, 999); expect(w.st.men & MEN.all).toBe(1); })).toBe(0);
