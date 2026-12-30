@@ -16,10 +16,10 @@ import { Net } from './net.ts';
 import { Pace } from './pace.ts';
 import { Stats } from './stats.ts';
 import { C, S } from './timeline.ts';
+import { Warm } from './warm.ts';
 import { Weapons } from './weapons.ts';
 import { BucketView } from './scene/bucket.ts';
 import { CrewMesh, type CrewView } from './scene/crew.ts';
-import { settle } from './scene/settle.ts';
 import { EXPOSURE, Env, createSky } from './scene/env.ts';
 import { Islands } from './scene/islands.ts';
 import { loadKit } from './scene/kit.ts';
@@ -93,6 +93,9 @@ function launch(d: ShipDef, slot: number): void {
   weapons = new Weapons(camera, slot, d, pose, crew, fight, spray, wake, audio);
   scene.add(weapons.view.streaks);
 }
+
+const warm = new Warm(renderer, scene, camera, env);
+warm.onShown = () => mark('shown');
 
 /** Eases off by itself on a slow machine. `?pace=0` holds full quality. */
 const pace = new Pace(), easing = params.get('pace') !== '0';
@@ -220,8 +223,9 @@ function frame(now: number): void {
   ship.peek(camera.position);
 
   renderer.info.reset();
-  wake.render(renderer, camera.position.x, camera.position.z, dt);
-  renderer.render(scene, camera);
+  if (warm.shown) wake.render(renderer, camera.position.x, camera.position.z, dt);
+  warm.render();
+  if (!warm.done) return;
   stats.calls = renderer.info.render.calls;
   stats.triangles = renderer.info.render.triangles;
   const script = performance.now() - start;
@@ -662,31 +666,23 @@ async function start(): Promise<void> {
   joined.onBattle = (type, m) => (type === 'shot' || type === 'cut' ? weapons : fight).receive(type, m);
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
   mark('ship');
+  // The ship and the sea are what the title shows, so theirs are the first shaders asked for.
+  warm.ask(ocean.mesh); warm.ask(ship.group); warm.ask(sky);
   await kitReady;
   mark('islands');
   net = joined;
   guards.join(joined);
 
-  // Draw every material and effect once before play, so nothing compiles mid-voyage.
-  for (const c of crew) { c.group.visible = c.mesh.visible = true; c.soak(c === crew[0]); }
-  spray.group.children.forEach((c) => { c.visible = true; });
-  islands.all(); rocks.all(); loot.all(); tools.all(); weapons.view.all(); guards.all();
-  // The enemy and the islands too, wherever the camera points, so they never hitch the game when they come into view.
-  const cull = (on: boolean) => [fight.ship.group, islands.group, rocks.group, guards.group, trader.group, ...crew.map((c) => c.group)].forEach((g) => g.traverse((o) => { if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) o.frustumCulled = on; }));
-  cull(false);
   env.follow(shipAt);
+  // The title is drawn as soon as its own shaders are ready, and the rest are made ready behind it, so nothing hitches mid-voyage.
+  warm.ask();
   mark('built');
-  settle(scene, env);
-  await renderer.compileAsync(scene, camera);
-  mark('compiled');
-  wake.render(renderer, 0, 0, 0.016);
-  renderer.render(scene, camera);
-  cull(true);
-  ship.fade(-1, 0);
-  mark('drawn');
   joined.timeline.resync();
   last = performance.now();
   requestAnimationFrame(frame);
+  await warm.all;
+  mark('drawn');
+  joined.timeline.resync();
   status.textContent = `${note}Send the invite link to a mate, then meet them on deck.`;
   board.disabled = false;
   $('extras').hidden = false;
