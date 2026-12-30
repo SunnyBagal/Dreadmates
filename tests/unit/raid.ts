@@ -1,5 +1,5 @@
 // A raid on the real room, with nobody at the browser, and the measure of how well the crew handle it.
-// `node tests/unit/raid.ts [seeds] [level] [storm]` prints the table.
+// `[TEAM=2,4] node tests/unit/raid.ts [seeds] [level] [storm] [idle|guns]` prints the table.
 import { DT, GUN, STATION, rng } from '@dreadmates/shared';
 import { solve } from '../../server/src/mate.ts';
 import { TestRoom, idle } from './room.ts';
@@ -11,7 +11,7 @@ export interface Raid {
   bears: number; range: number; stray: number;
   /** Whole circles turned, and share of the time spent turning faster than 6 degrees a second. */
   circles: number; turning: number;
-  shots: number; hits: number; theirs: number; hurt: number; flood: number;
+  shots: number; hits: number; theirs: number; hurt: number; flood: number; /** Our timbers at the end, 0 to 1. */ hull: number;
   /** What the helm said it was doing, in seconds. */
   doing: Record<number, number>;
 }
@@ -20,9 +20,9 @@ export function raid(seed: number, owner: 'idle' | 'guns' = 'idle', level = 1, s
   const real = Math.random; Math.random = rng(seed * 13 + 1);
   try {
     const r = new TestRoom({ seed, level, storm, ...options }), room = r.room, d = room.ship, hand = rng(seed + 99), shake = () => hand() + hand() + hand() - 1.5;
-    r.join('a');
+    r.join('a', { hero: 3, team: (options as { team?: number[] }).team });
     r.cheat('a', { at: [0, 0, seed], anchor: 0, sail: 1, speed: 6, foe: { far: 190, bearing: (seed % 5 - 2) * 0.7, heading: Math.PI } });
-    const o: Raid = { seconds: 0, sunkHer: 0, lostUs: false, bears: 0, range: 0, stray: 0, circles: 0, turning: 0, shots: 0, hits: 0, theirs: 0, hurt: 0, flood: 0, doing: {} };
+    const o: Raid = { seconds: 0, sunkHer: 0, lostUs: false, bears: 0, range: 0, stray: 0, circles: 0, turning: 0, shots: 0, hits: 0, theirs: 0, hurt: 0, flood: 0, hull: 1, doing: {} };
     let n = 0, sum = 0, square = 0, wait = 0, gun = -1; const lay = { traverse: 0, lift: 0, range: 0 };
     for (let i = 0; i < limit * 60; i++) {
       const s = room.sim, f = room.battle.foe, input = idle();
@@ -48,7 +48,7 @@ export function raid(seed: number, owner: 'idle' | 'guns' = 'idle', level = 1, s
       if (Math.abs(s.turn) > 0.105) o.turning++;
       o.doing[room.state.mate] = (o.doing[room.state.mate] ?? 0) + DT;
     }
-    o.seconds = n / 60; o.range = sum / n; o.stray = Math.sqrt(Math.max(0, square / n - o.range ** 2)); o.bears /= n; o.turning /= n; o.flood = room.sim.flood;
+    o.seconds = n / 60; o.range = sum / n; o.stray = Math.sqrt(Math.max(0, square / n - o.range ** 2)); o.bears /= n; o.turning /= n; o.flood = room.sim.flood; o.hull = room.state.hull;
     for (const { type, m } of r.sent) { if (type === 'fire') m.ship ? o.theirs++ : o.shots++; if (type === 'hit' && m.k === 'ship') m.ship ? o.hits++ : o.hurt++; }
     return o;
   } finally { Math.random = real; }
@@ -59,10 +59,10 @@ if (process.argv[1]?.endsWith('raid.ts')) {
   const only = process.argv[5];
   for (const owner of ['idle', 'guns'] as const) {
     if (only && only !== owner) continue;
-    const all = Array.from({ length: seeds }, (_, i) => raid(i + 1, owner, level, storm, 150, { mates: 1 })), mean = (f: (r: Raid) => number) => all.reduce((s, r) => s + f(r), 0) / seeds;
+    const all = Array.from({ length: seeds }, (_, i) => raid(i + 1, owner, level, storm, Number(process.env.LIMIT ?? 150), { mates: 1, team: process.env.TEAM?.split(',').map(Number) })), mean = (f: (r: Raid) => number) => all.reduce((s, r) => s + f(r), 0) / seeds;
     const doing: Record<string, number> = {};
     for (const r of all) for (const k in r.doing) doing[k] = Math.round((doing[k] ?? 0) + r.doing[k]);
-    console.log(owner.padEnd(5), JSON.stringify({ seconds: +mean((r) => r.seconds).toFixed(0), sunkHer: all.filter((r) => r.sunkHer).length, lostUs: all.filter((r) => r.lostUs).length, bears: +mean((r) => r.bears).toFixed(2), range: +mean((r) => r.range).toFixed(0), stray: +mean((r) => r.stray).toFixed(0), circlesPerMin: +(mean((r) => r.circles) / mean((r) => r.seconds) * 60).toFixed(2), turning: +mean((r) => r.turning).toFixed(2), shots: +mean((r) => r.shots).toFixed(1), hits: +mean((r) => r.hits).toFixed(1), theirs: +mean((r) => r.theirs).toFixed(1), hurt: +mean((r) => r.hurt).toFixed(1) }), JSON.stringify(doing));
+    console.log(owner.padEnd(5), JSON.stringify({ seconds: +mean((r) => r.seconds).toFixed(0), sunkHer: all.filter((r) => r.sunkHer).length, lostUs: all.filter((r) => r.lostUs).length, bears: +mean((r) => r.bears).toFixed(2), range: +mean((r) => r.range).toFixed(0), stray: +mean((r) => r.stray).toFixed(0), circlesPerMin: +(mean((r) => r.circles) / mean((r) => r.seconds) * 60).toFixed(2), turning: +mean((r) => r.turning).toFixed(2), shots: +mean((r) => r.shots).toFixed(1), hits: +mean((r) => r.hits).toFixed(1), theirs: +mean((r) => r.theirs).toFixed(1), hurt: +mean((r) => r.hurt).toFixed(1), hull: +mean((r) => r.hull).toFixed(2) }), JSON.stringify(doing));
   }
   process.exit(0);
 }
