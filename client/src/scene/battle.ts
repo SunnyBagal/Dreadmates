@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GUN, ballAt, clamp, smoothstep, type Shot, type Vec3 } from '@dreadmates/shared';
 import type { Env } from './env.ts';
 
-const BALLS = 24, TAIL = 0.1, PUFFS = 180, CHIPS = 60, DOTS = 34;
+const BALLS = 24, TAIL = 0.1, PUFFS = 240, CHIPS = 60, DOTS = 34;
 const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), at = new THREE.Vector3(), size = new THREE.Vector3(), turn = new THREE.Euler();
 const AHEAD = new THREE.Vector3(0, 0, 1);
 const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -71,14 +71,14 @@ export class BattleFx {
         void main() {
           vB = b;
           // In the dark, fire throws a glow far wider than itself.
-          vHalo = uDark * smoothstep(0.1, 0.8, b.y);
+          vHalo = b.y > 1.5 ? 0.0 : uDark * smoothstep(0.1, 0.8, b.y);
           vP = position.xy * (1.0 + 3.0 * vHalo);
           float c = cos(b.z), s = sin(b.z);
           vec4 m = viewMatrix * vec4(a.xyz, 1.0);
           m.xy += mat2(c, s, -s, c) * vP * a.w;
           gl_Position = b.x <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * m;
         }`,
-      // b: how much is left of its life, how hot (below zero is sooty), how turned, how thick.
+      // b: how much is left of its life, how hot (below zero is sooty, two is living flame), how turned, how thick.
       fragmentShader: /* glsl */ `uniform vec3 uHorizon, uAir; uniform float uDark; uniform sampler2D uNoise; varying vec2 vP; varying vec4 vB; varying float vHalo;
         void main() {
           float r = length(vP), wide = 1.0 + 3.0 * vHalo; if (r > wide) discard;
@@ -93,6 +93,11 @@ export class BattleFx {
           gl_FragColor = vec4(c, body * vB.w * smoothstep(0.0, 0.55, vB.x));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
+          // Flame is its own light, whatever the hour: yellow at its heart, then orange, and red where it dies.
+          if (vB.y > 1.5) {
+            float core = vB.x * 1.25 - r * 0.75 + (n - 0.5) * 1.6;
+            gl_FragColor.rgb = mix(mix(vec3(0.72, 0.13, 0.03), vec3(1.0, 0.45, 0.06), smoothstep(-0.1, 0.4, core)), vec3(1.0, 0.87, 0.45), smoothstep(0.45, 1.0, core));
+          }
           float glow = 1.0 - r / wide;
           gl_FragColor.rgb = gl_FragColor.rgb * gl_FragColor.a + vec3(1.0, 0.52, 0.18) * glow * glow * vHalo * 0.6 * smoothstep(0.0, 0.7, vB.x);
         }`,
@@ -151,6 +156,12 @@ export class BattleFx {
     const n = this.puff;
     this.puffAt(x, y, z, vx, vy, vz, size, life, 1, 1);
     this.spark[n] = 1;
+  }
+  /** A lick of flame, `size` metres across at first. It swells, curls upward and burns out red. */
+  flameAt(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number, thick = 0.9): void {
+    const n = this.puff;
+    this.puffAt(x, y, z, vx, vy, vz, size, life, 2, thick);
+    this.spark[n] = 2;
   }
   /** A short tongue of fire from a muzzle, along `d`, carried by the ship's own way (vx, vz). No smoke: it hid the target. */
   muzzle(p: Vec3, d: Vec3, vx: number, vz: number): void {
@@ -213,11 +224,12 @@ export class BattleFx {
 
     if (this.smoking > 0) {
       this.smoking -= dt;
-      const A = this.puffA, B = this.puffB, V = this.puffV, drag = Math.exp(-dt * 2.6);
+      const A = this.puffA, B = this.puffB, V = this.puffV, drag = Math.exp(-dt * 2.6), glide = Math.exp(-dt * 0.7), swell = Math.exp(dt * 3.2);
       for (let i = 0; i < PUFFS * 4; i += 4) {
         if (B[i] <= 0) continue;
         A[i] += V[i] * dt; A[i + 1] += V[i + 1] * dt; A[i + 2] += V[i + 2] * dt;
         const spark = this.spark[i >> 2];
+        if (spark === 2) { A[i + 3] *= swell; V[i] *= glide; V[i + 1] = V[i + 1] * glide + dt * 5; V[i + 2] *= glide; B[i] -= dt / V[i + 3]; continue; }
         if (!spark) A[i + 3] += dt * (0.35 + 1.1 * B[i]);
         V[i] *= drag; V[i + 1] = V[i + 1] * drag + dt * (spark ? -4 : 0.5); V[i + 2] *= drag;
         B[i] -= dt / V[i + 3];
