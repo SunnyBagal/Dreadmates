@@ -13,6 +13,8 @@ export class Tricks {
   /** Who is at it. */
   man = 0;
   /** Seconds left of this part of it, and until she may try again. */
+  /** The tests' way to have it at once, whether he would or not. */
+  now = false;
   private left = 0; private rest: number = WHEN.first;
   /** Red-hot balls still to be fired. */
   hot = 0;
@@ -48,7 +50,8 @@ export class Tricks {
     const { foe } = this, far = Math.hypot(foe.x - ours.x, foe.z - ours.z), k = TRICKS[this.kind as 1], { crew } = foe;
     if (!foe.sailing || foe.boarded || !crew || foe.adrift || quiet) { if (this.play) this.end(); return; }
     if (this.play === PLAY.READY) {
-      if ((this.rest -= dt) > 0 || !this.wants(far)) return;
+      if (!this.now && ((this.rest -= dt) > 0 || !this.wants(far))) return;
+      this.now = false;
       this.man = this.hand();
       if (this.man < 0) return;
       this.play = PLAY.WARNING; this.left = k.warn; this.show();
