@@ -16,10 +16,10 @@ export function sea(heroes: number[], far = 30, level = 1) {
   const pairs = () => r.sent.filter((m) => m.type === 'pair').map((m) => m.m.id);
   return { r, ps, p: ps[0], f, crew: f.crew, st: r.room.state, sim: r.room.sim, told, work, ult, pairs };
 }
-/** Point somebody's crosshair at a place in the world. */
+/** Point somebody's crosshair at a place in the world, as it lies now. */
 export function look(w: { r: TestRoom }, p: any, x: number, y: number, z: number) {
   const eye = w.r.room.ables.kit.where(p, { x: 0, y: 0, z: 0 }), dx = x - eye.x, dy = y - eye.y - 1.55, dz = z - eye.z, yaw = Math.atan2(dx, dz);
-  return { aimYaw: yaw, yaw, aimPitch: Math.atan2(dy, Math.hypot(dx, dz)) };
+  return { seen: Math.round(w.r.room.state.t * 60) & 0xffff, aimYaw: yaw, yaw, aimPitch: Math.atan2(dy, Math.hypot(dx, dz)) };
 }
 /** Set somebody down on the raider's deck. */
 export const board = (w: any, p: any, x = 0, z = 0) => Object.assign(p, { frame: FRAME.FOE, x, y: deckHeight(RAIDER, z), z, station: STATION.NONE, grounded: true, vx: 0, vy: 0, vz: 0 });
