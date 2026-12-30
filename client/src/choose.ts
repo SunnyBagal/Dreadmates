@@ -108,6 +108,13 @@ export class Chooser {
   }
   private page = 'heroes';
 
+  /** Build the stage and draw it once into a single dot, behind the title. Left until it is opened, it halts the game for a twelfth of a second. */
+  prepare(renderer: THREE.WebGLRenderer): void {
+    this.stage ??= new Stage(this.env);
+    renderer.setScissor(0, 0, 1, 1); renderer.setScissorTest(true);
+    for (const page of ['ships', 'heroes'] as const) { this.stage.showing = page; this.stage.draw(renderer, innerWidth, innerHeight, this.share, this.wide, 0); }
+    renderer.setScissorTest(false);
+  }
   open(net: Net): void {
     this.net = net; this.last = '';
     this.stage ??= new Stage(this.env);

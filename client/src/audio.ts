@@ -19,8 +19,18 @@ export class Audio {
   private levels: Record<Group, number> = { all: 0.64, music: 0.25, effects: 1, voices: 1 };
 
   /** Browsers only allow sound after a click or key, so this is called from one. */
-  wake(): void {
-    if (this.ctx) { if (this.ctx.state === 'suspended') void this.ctx.resume(); return; }
+  wake(): void { this.open(); if (this.ctx!.state === 'suspended') void this.ctx!.resume(); }
+  /**
+   * Gets the sound card ready before play, silent until `wake`. Opening it stops the page for a quarter of a second while the browser starts its sound service,
+   * which used to land on the first click. Asking what devices there are starts the same service without stopping anything, and asks the player nothing.
+   */
+  async ready(): Promise<void> {
+    // A page that came over plain http from another machine is not told about devices.
+    try { await navigator.mediaDevices?.enumerateDevices(); } catch { /* Then it is opened the slow way. */ }
+    this.open();
+  }
+  private open(): void {
+    if (this.ctx) return;
     const c = (this.ctx = new AudioContext());
     const group = (g: Group) => { const n = (this.groups[g] = c.createGain()); n.gain.value = this.levels[g]; return n; };
     const all = group('all'), music = group('music'), effects = group('effects'), voices = group('voices');

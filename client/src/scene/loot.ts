@@ -99,9 +99,7 @@ export class LootView {
     const wood = submerge(new THREE.MeshStandardMaterial({ ...tex, vertexColors: true, roughness: 0.8, normalScale: new THREE.Vector2(0.6, 0.6) }), env);
     const metal = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.45, emissive: 0x3a2205, emissiveIntensity: 0.5 }), env), soft = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), env);
     // The models' own wood and metal, which must also look right half under water.
-    const item = itemMaterial().clone(), shine = itemMaterial().onBeforeCompile, wet = submerge(item, env).onBeforeCompile;
-    item.onBeforeCompile = (s, r) => { shine.call(item, s, r); wet.call(item, s, r); };
-    item.customProgramCacheKey = () => 'item in the sea';
+    const item = submerge(itemMaterial().clone(), env);
     const many = (shape: Builder | THREE.BufferGeometry, mat: THREE.Material, n: number, shadow = true): THREE.InstancedMesh => {
       const o = new THREE.InstancedMesh(shape instanceof Builder ? shape.build() : shape, mat, n);
       for (let i = 0; i < n; i++) o.setMatrixAt(i, NOWHERE);

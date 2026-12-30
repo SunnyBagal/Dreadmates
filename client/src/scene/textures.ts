@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { rng } from '@dreadmates/shared';
 
-/** Repeating value noise on an n-by-n lattice. */
+/** Repeating value noise on an n-by-n lattice, where n is a power of two. */
 export function lattice(n: number, seed: number): (x: number, y: number) => number {
-  const r = rng(seed), g = Float32Array.from({ length: n * n }, () => r());
+  const m = n - 1, r = rng(seed), g = Float32Array.from({ length: n * n }, () => r());
   const s = (t: number) => t * t * (3 - 2 * t);
   return (x, y) => {
     const xi = Math.floor(x), yi = Math.floor(y), fx = s(x - xi), fy = s(y - yi);
-    const at = (i: number, j: number) => g[(((yi + j) % n) + n) % n * n + (((xi + i) % n) + n) % n];
-    return (at(0, 0) * (1 - fx) + at(1, 0) * fx) * (1 - fy) + (at(0, 1) * (1 - fx) + at(1, 1) * fx) * fy;
+    const x0 = xi & m, x1 = (xi + 1) & m, y0 = (yi & m) * n, y1 = ((yi + 1) & m) * n;
+    return (g[y0 + x0] * (1 - fx) + g[y0 + x1] * fx) * (1 - fy) + (g[y1 + x0] * (1 - fx) + g[y1 + x1] * fx) * fy;
   };
 }
 function data(size: number, f: (u: number, v: number, out: number[]) => void, aniso = 8): THREE.DataTexture {
@@ -92,6 +92,11 @@ export function rippleNormals(): THREE.Texture {
 export const SAIL_MARK = '#a8322a';
 /** Sailcloth: stitched panels, a few patches, and the crew's mark. Give it an `old` one to paint that afresh. */
 export function sailTexture(mark: boolean, paint = SAIL_MARK, old?: THREE.CanvasTexture): THREE.CanvasTexture {
+  // Every unmarked sail is cut from the same cloth, painted once. A marked one is its own ship's, to repaint.
+  return mark ? sailcloth(mark, paint, old) : (plain ??= sailcloth(false, paint));
+}
+let plain: THREE.CanvasTexture | undefined;
+function sailcloth(mark: boolean, paint: string, old?: THREE.CanvasTexture): THREE.CanvasTexture {
   const s = 1024, c = (old?.image as HTMLCanvasElement | undefined) ?? document.createElement('canvas');
   c.width = c.height = s;
   const g = c.getContext('2d')!, r = rng(5);

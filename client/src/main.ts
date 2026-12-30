@@ -27,6 +27,7 @@ import { SharksView } from './sharks.ts';
 import { Spyglass } from './spyglass.ts';
 import { Stats } from './stats.ts';
 import { C, S } from './timeline.ts';
+import { Warm } from './warm.ts';
 import { Weapons } from './weapons.ts';
 import { BucketView } from './scene/bucket.ts';
 import { CrewMesh, type CrewView } from './scene/crew.ts';
@@ -137,7 +138,11 @@ function refit(): void {
   }
   fitOut(new HoldDamage(env, def));
   for (const m of memory) m.seen = false;
+  warm.ask(ocean.mesh); warm.ask(ship.group);
 }
+
+const warm = new Warm(renderer, scene, camera, env);
+warm.onShown = () => mark('shown');
 
 /** Eases off by itself on a slow machine. `?pace=0` holds full quality. */
 const pace = new Pace(), easing = params.get('pace') !== '0';
@@ -303,8 +308,9 @@ function frame(now: number): void {
   drawNames(dt);
 
   renderer.info.reset();
-  wake.render(renderer, camera.position.x, camera.position.z, dt);
-  if (mode === 'choosing') chooser.frame(renderer, dt); else renderer.render(scene, camera);
+  if (warm.shown) wake.render(renderer, camera.position.x, camera.position.z, dt);
+  if (mode === 'choosing') chooser.frame(renderer, dt); else warm.render();
+  if (!warm.done) return;
   stats.calls = renderer.info.render.calls;
   stats.triangles = renderer.info.render.triangles;
   const script = performance.now() - start;
@@ -760,6 +766,7 @@ if (testing) stats.toggle();
 
 async function start(): Promise<void> {
   const began = performance.now();
+  void audio.ready();
   const roomId = params.get('room');
   let note = '';
   const choice = lastChoice();
@@ -788,32 +795,25 @@ async function start(): Promise<void> {
   fight.onBought = (m) => { stall.bought(m.ware); if (m.ware === WARE.BRIG) save('brig', '1'); };
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
   mark('ship');
+  // The ship and the sea are what the title shows, so theirs are the first shaders asked for.
+  warm.ask(ocean.mesh); warm.ask(ship.group); warm.ask(sky);
   await kitReady;
   mark('islands');
   net = joined;
   joined.adrift = adrift;
   guards.join(joined); orders.join(joined); sharks.join(joined);
 
-  // Draw every material and effect once before play, so nothing compiles mid-voyage.
-  for (const c of crew) { c.group.visible = c.mesh.visible = true; c.soak(c === crew[0]); }
-  spray.group.children.forEach((c) => { c.visible = true; });
-  depths.all(); sharks.all(); islands.all(); rocks.all(); loot.all(); tools.all(); weapons.view.all(); guards.all(); constellations.all(); bucket.marks.all();
-  // The enemy and the islands too, wherever the camera points, so they never hitch the game when they come into view.
-  const culled = new Set<THREE.Object3D>();
-  const cull = (on: boolean) => [depths.group, sharks.group, fight.ship.group, islands.group, rocks.group, guards.group, trader.group, ...crew.map((c) => c.group)].forEach((g) => g.traverse((o) => { if (o instanceof THREE.Mesh && (on ? culled.has(o) : o.frustumCulled && !(o instanceof THREE.InstancedMesh))) { culled.add(o); o.frustumCulled = on; } }));
-  cull(false);
   env.follow(shipAt);
+  // The title is drawn as soon as its own shaders are ready, and the rest are made ready behind it, so nothing hitches mid-voyage.
+  warm.ask();
   mark('built');
-  await renderer.compileAsync(scene, camera);
-  mark('compiled');
-  wake.render(renderer, 0, 0, 0.016);
-  renderer.render(scene, camera);
-  cull(true);
-  ship.fade(-1, 0);
-  mark('drawn');
   joined.timeline.resync();
   last = performance.now();
   requestAnimationFrame(frame);
+  await warm.all;
+  chooser.prepare(renderer);
+  mark('drawn');
+  joined.timeline.resync();
   status.textContent = `${note}Send the invite link to a mate, then meet them on deck.`;
   board.disabled = false;
   $('extras').hidden = false;

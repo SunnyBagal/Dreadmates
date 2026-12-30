@@ -6,7 +6,7 @@ import type { Env } from './env.ts';
 import { FlagCloth, flagTint } from './flag.ts';
 import { SAIL_MARK, sailTexture, woodTextures } from './textures.ts';
 import { bakeLamps } from './bake.ts';
-import { lamplit, submerge } from './water.ts';
+import { submerge, surface } from './water.ts';
 import { Wounds } from './wounds.ts';
 
 const OAK = 0xa9693a, OAK_DARK = 0x6b3d22, DECK = 0xc79a62, TAR = 0x2f211c, RED = 0x9c2f26, GOLD = 0xe0a43a, ROPE = 0xc9a86a, PINE = 0xd9b27a;
@@ -99,7 +99,7 @@ export class ShipMesh {
 
     // What sits in the sea takes on its colour. What is inside the ship does not.
     const lamp = painted && { key: 'ship', lamp: painted }, wetWood = submerge(wood.clone(), env, lamp), wetMetal = submerge(metal.clone(), env, lamp);
-    if (painted) for (const m of [wood, metal]) { m.onBeforeCompile = (s) => lamplit(s, env, painted); m.customProgramCacheKey = () => 'lamplit'; }
+    if (painted) for (const m of [wood, metal]) surface(m, env, { lamp: painted });
 
     const w = new Builder(), m = new Builder(), glow = new Builder(), out = new Builder(), below = new Builder();
     hull(out, w); transom(out, w, m); ladders(out);
@@ -158,7 +158,7 @@ export class ShipMesh {
     this.carriages.name = 'carriages'; this.barrels.name = 'barrels';
     this.ghosts = [car, bar].map((b, i) => {
       const o = new THREE.Mesh(i ? this.barrels.geometry : this.carriages.geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: i ? 0.5 : 0.85, transparent: true }));
-      o.matrixAutoUpdate = false; o.frustumCulled = false; o.renderOrder = 6;
+      o.matrixAutoUpdate = o.frustumCulled = o.visible = false; o.renderOrder = 6;
       this.group.add(o);
       return o;
     });
@@ -174,14 +174,7 @@ export class ShipMesh {
 
   /** The hold's own lantern light is painted in its colours already. By night those colours glow by themselves, since no daylight brings them out. */
   private warm(wood: THREE.MeshStandardMaterial, env: Env): THREE.MeshStandardMaterial {
-    const m = wood.clone();
-    m.onBeforeCompile = (s) => {
-      s.uniforms.uDark = env.u.uDark;
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDark;')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.72, 0.42) * uDark * 0.75;');
-    };
-    m.customProgramCacheKey = () => 'hold';
-    return m;
+    return surface(wood.clone(), env, { hold: true });
   }
 
   private add(b: Builder, mat: THREE.Material, cast = true): THREE.Mesh {
@@ -219,7 +212,9 @@ export class ShipMesh {
 
   /** Mainsail and jib. The cloth is bent in the vertex shader: `uSet` lowers it, `uFill` is the wind in it. */
   private sails(): void {
-    const f = (n: number) => n.toFixed(3), level = D.level, S = D.sail, Y = S.yard, bow = D.bow, M = D.mast.z, foot = S.drop / 8.6;
+    // Her measurements are handed over as numbers, so that every ship's sails share one shader.
+    let cut: number[] = [];
+    const f = (n: number) => `uCut[${cut.push(n) - 1}]`, S = D.sail, Y = S.yard, bow = D.bow, M = D.mast.z, foot = S.drop / 8.6;
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, side: THREE.DoubleSide });
     const u = { ...this.sailU, uTime: this.env.u.uTime, uSunDir: this.env.u.uSunDir, uSun: this.env.u.uSun };
     const shape = (kind: string) => /* glsl */ `
@@ -242,9 +237,9 @@ export class ShipMesh {
         p.x += sin(q.x * 3.1416) * (1.0 - q.y) * (${f(1.3 * foot)} * uFill + sin(uTime * 4.7 + q.y * 7.0) * 0.12 * uFlap) * uSet;
         return p;`}
       }`;
-    const patch = (kind: string) => (s: THREE.WebGLProgramParametersWithUniforms) => {
-      Object.assign(s.uniforms, u);
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec2 vCloth;\n${shape(kind)}`)
+    const patch = (text: string, uCut: THREE.IUniform) => (s: THREE.WebGLProgramParametersWithUniforms) => {
+      Object.assign(s.uniforms, u, { uCut });
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec2 vCloth;\n${text}`)
         .replace('#include <beginnormal_vertex>', /* glsl */ `
           vec3 c0 = cloth(position.xy);
           vec3 objectNormal = normalize(cross(cloth(position.xy + vec2(0.01, 0.0)) - c0, cloth(position.xy + vec2(0.0, 0.01)) - c0) + 1e-6);`)
@@ -259,6 +254,8 @@ export class ShipMesh {
       }
     };
     for (const kind of ['main', 'jib']) {
+      cut = [];
+      const body = shape(kind), bend = patch(`uniform float uCut[${cut.length}];${body}`, { value: cut });
       const g = new THREE.PlaneGeometry(1, 1, 22, 16);
       g.translate(0.5, 0.5, 0);
       const mm = mat.clone();
@@ -266,11 +263,11 @@ export class ShipMesh {
       mm.map = map;
       if (ours) this.canvas = map;
       if (D.paint.cloth) mm.color.setHex(D.paint.cloth);
-      mm.onBeforeCompile = patch(kind);
-      mm.customProgramCacheKey = () => `sail-${kind}-${level}`;
+      mm.onBeforeCompile = bend;
+      mm.customProgramCacheKey = () => `sail-${kind}`;
       const depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
-      depth.onBeforeCompile = patch(kind);
-      depth.customProgramCacheKey = () => `sail-depth-${kind}-${level}`;
+      depth.onBeforeCompile = bend;
+      depth.customProgramCacheKey = () => `sail-depth-${kind}`;
       const mesh = new THREE.Mesh(g, mm);
       mesh.customDepthMaterial = depth;
       mesh.castShadow = mesh.receiveShadow = true;

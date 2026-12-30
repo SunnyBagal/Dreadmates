@@ -4,7 +4,7 @@ import { Builder } from './build.ts';
 import type { Env } from './env.ts';
 import { mitt } from './models/hand.ts';
 import { Fencer, layBlade, reachTo } from './fencer.ts';
-import { submerge } from './water.ts';
+import { submerge, surface } from './water.ts';
 
 const B = { hips: 0, torso: 1, head: 2, armL: 3, handL: 4, armR: 5, handR: 6, legL: 7, footL: 8, legR: 9, footR: 10 } as const;
 /** Joint positions in the standing pose, and each joint's parent. */
@@ -125,18 +125,6 @@ export interface CrewView { frame: number; speed: number; forward: number; stati
   /** Which hero this is, one of HERO, for the way they carry themselves. */
   hero?: number }
 
-/** Lit from above by a painted lantern. */
-function underLamps(lamp: THREE.IUniform): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
-  m.onBeforeCompile = (s) => {
-    s.uniforms.uLamplight = lamp;
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLamplight;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uLamplight * (0.5 + 0.4 * dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));');
-  };
-  m.customProgramCacheKey = () => 'under lamps';
-  return m;
-}
-
 const clamp1 = (v: number): number => Math.max(-1, Math.min(1, v));
 /** Each look is built once, however many wear it. */
 const models = new Map<number, THREE.BufferGeometry>();
@@ -171,7 +159,7 @@ export class CrewMesh {
       this.bones[i].position.set(x - p[0], y - p[1], z - p[2]);
       if (parent >= 0) this.bones[parent].add(this.bones[i]);
     });
-    this.mesh = new THREE.SkinnedMesh(modelOf(slot), lamp ? underLamps(lamp) : CrewMesh.dry);
+    this.mesh = new THREE.SkinnedMesh(modelOf(slot), lamp ? surface(CrewMesh.dry.clone(), env, { lamp, above: true }) : CrewMesh.dry);
     this.mesh.add(this.bones[0]);
     this.mesh.bind(new THREE.Skeleton(this.bones));
     this.mesh.castShadow = this.mesh.receiveShadow = true;
