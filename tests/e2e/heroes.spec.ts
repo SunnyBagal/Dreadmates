@@ -133,7 +133,8 @@ test('the Brig is free to all, and the Galleon is locked until the crew have bou
   await p.reload();
   await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 });
   await ships();
-  await expect(card(p, 'Cutter').locator('.who')).toHaveText('Your ship');
+  // Every new crew starts on the Sloop, the smallest.
+  await expect(card(p, 'Sloop').locator('.who')).toHaveText('Your ship');
   await expect(card(p, 'Galleon').locator('.who')).toHaveText('Press to sail her');
   await expect(card(p, 'Brig').locator('.take')).toBeEnabled();
   expect(faults).toEqual([]);
