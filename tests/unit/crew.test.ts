@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { BRIG, FRAME, HERO, LOAD, MAX_CREW, NAME_LONG, cleanName } from '@dreadmates/shared';
+import { BRIG, FRAME, HERO, HOOK, LOAD, MAX_CREW, NAME_LONG, STATION, cleanName } from '@dreadmates/shared';
 import { mateKey } from '../../server/src/crew.ts';
 import { TestRoom, idle } from './room.ts';
 
@@ -143,4 +143,26 @@ describe('dropping off', () => {
     r.leave('a');
     expect(crew(r)).toEqual([]);
   });
+});
+
+test('when she sinks, everybody wakes on the next ship as who they were', () => {
+  const r = new TestRoom(), st = r.room.state;
+  r.join('a', { hero: ROOK, name: 'Anne', team: [TULLY] }); r.join('b', { hero: NIX }); r.join('c', { hero: EMBER });
+  r.drop('b');
+  // Rook goes down swinging from the yard.
+  const a = r.player('a'), d = r.room.ship;
+  Object.assign(a, { station: STATION.ROPE, hook: HOOK.SWING, ax: 4, ay: d.sail.yard, az: d.mast.z, rope: 4 });
+  const who = () => [...st.players].map(([id, p]: [string, any]) => [id, p.slot, p.hero, p.name, p.bot, p.frame]), was = who(), captain = st.captain;
+  r.cheat('a', { flood: 1.9 });
+  for (let i = 0; i < 60 * 60 && !r.sent.some((m) => m.m?.id === 'new-ship'); i++) r.step();
+  expect(st.ship.flood).toBeLessThan(0.1);
+  expect(who()).toEqual(was);
+  expect(st.captain).toBe(captain);
+  expect(a.station).toBe(STATION.NONE);
+  r.back('b');
+  expect(r.player('b')).toMatchObject({ hero: NIX, slot: was.find((w) => w[0] === 'b')![1], bot: false });
+  // And nothing of the old rope is left to pull on.
+  r.run(2);
+  expect(a.station).toBe(STATION.NONE);
+  expect(a.grounded).toBe(true);
 });
