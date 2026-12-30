@@ -62,8 +62,8 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
       line: 'Leaves a likeness for them to shoot at and slips off unseen. Press again to change places with it.',
       cost: 'A shot or a cut shows Silk at once.', answer: 'Two hits finish the straw man, in a cloud of soot. A captain close by is not fooled.' },
     ult: { name: "Dead Men's Fleet", shout: 'Count us now!', warn: 1.2, lasts: 16,
-      line: 'Two false ships sail beside us, and raiders fire at the wrong one.',
-      cost: 'Each gun of ours gives us away for 4 seconds.', answer: 'One ball ends a false ship. Only the real one leaves a full wake.' },
+      line: 'Two false ships sail beside us. Raiders fire at the wrong one, none of them mends, and a surprise shot strikes double.',
+      cost: 'Each gun of ours gives us away for 2.5 seconds.', answer: 'One ball ends a false ship. Only the real one leaves a full wake.' },
   },
   [HERO.SAFFRON]: {
     q: { name: 'The Pot', wait: s(32), charges: 1, lasts: 12,

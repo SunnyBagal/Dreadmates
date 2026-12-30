@@ -50,10 +50,12 @@ export class Foe implements Sim {
   boarded = false;
   /** Seconds for which none of her guns will fire, whatever is to blame. And is nobody at all minding her: a deck full of monkeys, say? */
   gag = 0; adrift = false;
+  /** Every man of hers is at the guns, with more ships about her than she can count: nobody mends her. */
+  alarm = false;
   /** A new ship, out of the yard. */
   fit(at: Partial<Sim>): void {
     Object.assign(this, freshShip(), at);
-    this.hurts.renew(); this.captain.reset(); this.volleys = this.held = this.away = 0; this.gag = 0; this.boarded = this.adrift = false; this.list = this.heel = 0; this.plights.clear();
+    this.hurts.renew(); this.captain.reset(); this.volleys = this.held = this.away = 0; this.gag = 0; this.boarded = this.adrift = this.alarm = false; this.list = this.heel = 0; this.plights.clear();
     this.guns = [3, 5, 4, 6];
   }
 }
