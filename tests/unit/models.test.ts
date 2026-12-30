@@ -10,6 +10,7 @@ const SIZES: [string, () => THREE.BufferGeometry, [number, number, number], [num
   ['forearm', () => models.forearm(0xff0000), [-0.08, -0.07, -0.55], [0.08, 0.07, 0.06]],
   ['barrel', models.barrel, [-0.31, 0, -0.31], [0.31, 0.8, 0.31]],
   ['powder keg, with its fuse', models.powderKeg, [-0.31, 0, -0.31], [0.31, 0.92, 0.31]],
+  ['planks', models.planks, [-0.63, 0, -0.28], [0.63, 0.23, 0.28]],
   ['bucket', models.bucket, [-0.17, -0.58, -0.17], [0.17, 0, 0.17]],
   ['bucket water', models.bucketWater, [-0.14, -0.32, -0.14], [0.14, -0.32, 0.14]],
   ['compass', models.helmCompass, [-0.21, 0, -0.11], [0.21, 0.42, 0.11]],
