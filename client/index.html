@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/src/style.css">
 <link rel="stylesheet" href="/src/choose.css">
 <link rel="stylesheet" href="/src/look.css">
+<link rel="stylesheet" href="/src/orders.css">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -53,6 +54,7 @@
         <g id="card"><path class="main" d="M0 0L-21.81 -52.66A57 57 0 0 1 21.81 -52.66Z"/><path class="mid" d="M0 0L21.81 -52.66A57 57 0 0 1 52.66 -21.81Z"/><path class="main" d="M0 0L52.66 -21.81A57 57 0 0 1 52.66 21.81Z"/><path class="mid" d="M0 0L52.66 21.81A57 57 0 0 1 21.81 52.66Z"/><path class="main" d="M0 0L21.81 52.66A57 57 0 0 1 -21.81 52.66Z"/><path class="mid" d="M0 0L-21.81 52.66A57 57 0 0 1 -52.66 21.81Z"/><path class="main" d="M0 0L-52.66 21.81A57 57 0 0 1 -52.66 -21.81Z"/><path class="mid" d="M0 0L-52.66 -21.81A57 57 0 0 1 -21.81 -52.66Z"/><circle class="band" r="25"/><g class="star"><path d="M0 0L-3.44 -8.31L0.00 -27.00L3.44 -8.31Z"/><path d="M0 0L3.44 -8.31L14.85 -14.85L8.31 -3.44Z"/><path d="M0 0L8.31 -3.44L27.00 -0.00L8.31 3.44Z"/><path d="M0 0L8.31 3.44L14.85 14.85L3.44 8.31Z"/><path d="M0 0L3.44 8.31L0.00 27.00L-3.44 8.31Z"/><path d="M0 0L-3.44 8.31L-14.85 14.85L-8.31 3.44Z"/><path d="M0 0L-8.31 3.44L-27.00 0.00L-8.31 -3.44Z"/><path d="M0 0L-8.31 -3.44L-14.85 -14.85L-3.44 -8.31Z"/></g><path class="lines" d="M5.36 -12.93L21.81 -52.66M12.93 -5.36L52.66 -21.81M12.93 5.36L52.66 21.81M5.36 12.93L21.81 52.66M-5.36 12.93L-21.81 52.66M-12.93 5.36L-52.66 21.81M-12.93 -5.36L-52.66 -21.81M-5.36 -12.93L-21.81 -52.66"/><text class="main" transform="rotate(0)" y="-37">N</text><text class="mid" transform="rotate(45)" y="-39">NE</text><text class="main" transform="rotate(90)" y="-37">E</text><text class="mid" transform="rotate(135)" y="-39">SE</text><text class="main" transform="rotate(180)" y="-37">S</text><text class="mid" transform="rotate(225)" y="-39">SW</text><text class="main" transform="rotate(270)" y="-37">W</text><text class="mid" transform="rotate(315)" y="-39">NW</text></g>
         <circle class="shade" r="56"/>
         <g id="wind"><path d="M0-86 5-73 0-76-5-73Z"/></g>
+        <g id="cargo-3" class="cargo" style="display:none"><path d="M0-77 4-70 0-63-4-70Z"/></g><g id="cargo-2" class="cargo" style="display:none"><path d="M0-77 4-70 0-63-4-70Z"/></g><g id="cargo" class="cargo" style="display:none"><path d="M0-81 6-70 0-59-6-70Z"/></g>
         <g id="goal" style="display:none"><path d="M0-81 6-70 0-59-6-70Z"/></g>
         <g id="beast" style="display:none"><path d="M0-81 6-70 0-59-6-70Z"/></g>
         <g id="foe" style="display:none"><path d="M0-81 6-70 0-59-6-70Z"/></g>
@@ -72,11 +74,12 @@
       <p class="line mate"><b>Bo</b><span id="bo"></span></p>
       <p class="line" id="goal-line" style="display:none"></p>
       <p class="line" id="foe-line" style="display:none"></p>
+      <p class="line" id="cargo-line" style="display:none"></p>
       <p class="line" id="beast-line" role="alert" style="display:none"></p>
     </div>
   </div>
   <div id="grab" hidden>Click to look around</div>
-  <div id="keys">WASD move&ensp; Space jump, swim up&ensp; C dive&ensp; F use&ensp; E eat&ensp; R repair, reload&ensp; 1 to 4 weapons&ensp; T tell Bo where to sail&ensp; V view&ensp; B weather&ensp; Esc settings</div>
+  <div id="keys">WASD move&ensp; Space jump, swim up&ensp; C dive&ensp; F use&ensp; E eat&ensp; R repair, reload&ensp; 1 to 4 weapons&ensp; T tell Bo where to sail&ensp; G orders&ensp; V view&ensp; B weather&ensp; Esc settings</div>
 </div>
 <pre id="stats" hidden></pre>
 <main id="menu">
@@ -94,6 +97,7 @@
       <button data-go="settings" class="slab">Settings</button>
       <button data-go="controls" class="slab">Controls</button>
       <button id="crewing" class="slab">Crew and ship</button>
+      <button id="make-flag" class="slab">Your flag</button>
       <button class="invite slab" data-label="Invite a mate">Invite a mate</button>
       <button id="exit" class="slab">Exit to title</button>
       <p id="pause-hint" role="status"></p>
@@ -115,11 +119,11 @@
     </form>
     <div data-page="controls" hidden>
       <h3>On foot</h3>
-      <dl><dt>W A S D</dt><dd>Move</dd><dt>Mouse</dt><dd>Look around</dd><dt>Space</dt><dd>Jump, or push up in the water</dd><dt>W, swimming</dt><dd>Swim at the ship to climb her side. S lets go</dd><dt>F</dt><dd>Use, climb, lift, put down. Hold to dig</dd><dt>E</dt><dd>Eat fruit to heal</dd></dl>
+      <dl><dt>W A S D</dt><dd>Move</dd><dt>Mouse</dt><dd>Look around</dd><dt>Space</dt><dd>Jump, or push up in the water</dd><dt>W, swimming</dt><dd>Swim at the ship to climb her side. S lets go</dd><dt>F</dt><dd>Use, climb, lift, put down. Hold to dig</dd><dt>E</dt><dd>Eat fruit to heal. At the trader, open or close his price list</dd><dt>1 2 3 4</dt><dd>With his list open, buy what stands beside the number</dd></dl>
       <h3>At the wheel</h3>
       <dl><dt>W</dt><dd>Hold to speed up</dd><dt>S</dt><dd>Hold to brake, then go astern</dd><dt>A D</dt><dd>Hold to steer</dd></dl>
-      <h3>Bo, your helmsman</h3>
-      <dl><dt>T</dt><dd>Sail the way I am looking, or dock at the island I am looking at</dd><dt>Hold T</dt><dd>Stop the ship</dd></dl>
+      <h3>Bo and the other mates</h3>
+      <dl><dt>T</dt><dd>Sail the way I am looking, or dock at the island I am looking at</dd><dt>Hold T</dt><dd>Stop the ship</dd><dt>Hold G</dt><dd>Orders: bail, mend, guns, loot, follow, fight, fetch, hold. Lean the mouse and let go, or press a number. Look at one mate to tell only them</dd></dl>
       <p>Take the wheel in a fight and he works the guns.</p>
       <h3>In a fight</h3>
       <dl><dt>Mouse</dt><dd>Point the gun. The marks show how far the ball carries</dd><dt>Click</dt><dd>Fire, or hold to keep firing</dd><dt>R</dt><dd>Hold to patch a hole below deck. Anywhere else, reload</dd><dt>1 2 3 4</dt><dd>Hands, cutlass, pistol, rifle. The wheel works too</dd><dt>Click</dt><dd>Swing or shoot what you have out</dd><dt>F</dt><dd>Take the bucket from the mast, fill it below, throw it over the side</dd></dl>

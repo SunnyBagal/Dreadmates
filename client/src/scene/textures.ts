@@ -88,11 +88,16 @@ export function rippleNormals(): THREE.Texture {
   return normals(256, (u, v) => fold(a(u * 8, v * 8)) * 0.6 + fold(b(u * 16, v * 16)) * 0.3 + c(u * 32, v * 32) * 0.12, 5);
 }
 
-const cloths: (THREE.Texture | undefined)[] = [];
-/** Sailcloth: stitched panels, a few patches, and the crew's mark. Four sails use two pictures, so each is painted and kept once. */
-export const sailTexture = (mark: boolean): THREE.Texture => (cloths[Number(mark)] ??= sailcloth(mark));
-function sailcloth(mark: boolean): THREE.Texture {
-  const s = 1024, c = document.createElement('canvas');
+/** What the crew's mark is painted in, until their flag says otherwise. */
+export const SAIL_MARK = '#a8322a';
+/** Sailcloth: stitched panels, a few patches, and the crew's mark. Give it an `old` one to paint that afresh. */
+export function sailTexture(mark: boolean, paint = SAIL_MARK, old?: THREE.CanvasTexture): THREE.CanvasTexture {
+  // Every unmarked sail is cut from the same cloth, painted once. A marked one is its own ship's, to repaint.
+  return mark ? sailcloth(mark, paint, old) : (plain ??= sailcloth(false, paint));
+}
+let plain: THREE.CanvasTexture | undefined;
+function sailcloth(mark: boolean, paint: string, old?: THREE.CanvasTexture): THREE.CanvasTexture {
+  const s = 1024, c = (old?.image as HTMLCanvasElement | undefined) ?? document.createElement('canvas');
   c.width = c.height = s;
   const g = c.getContext('2d')!, r = rng(5);
   g.fillStyle = '#f1e2c0'; g.fillRect(0, 0, s, s);
@@ -109,15 +114,15 @@ function sailcloth(mark: boolean): THREE.Texture {
   // The mark: a grinning wave under a broken crown.
   if (mark) {
   g.save(); g.translate(512, 520);
-  g.fillStyle = '#a8322a'; g.beginPath(); g.arc(0, 0, 262, 0, 7); g.fill();
+  g.fillStyle = paint; g.beginPath(); g.arc(0, 0, 262, 0, 7); g.fill();
   g.fillStyle = '#f4e6c6';
   g.beginPath(); g.moveTo(-190, 20); g.quadraticCurveTo(-120, -70, -40, 0); g.quadraticCurveTo(40, 66, 100, -6);
   g.quadraticCurveTo(140, -52, 196, 8); g.quadraticCurveTo(150, 176, 0, 186); g.quadraticCurveTo(-150, 176, -190, 20); g.fill();
   g.beginPath(); g.moveTo(-118, -72); g.lineTo(-140, -190); g.lineTo(-66, -128); g.lineTo(-10, -212); g.lineTo(34, -134); g.lineTo(76, -160); g.lineTo(122, -196); g.lineTo(108, -84);
   g.quadraticCurveTo(60, -34, 6, -76); g.quadraticCurveTo(-50, -118, -118, -72); g.fill();
-  g.fillStyle = '#a8322a';
+  g.fillStyle = paint;
   g.beginPath(); g.ellipse(-72, 52, 24, 30, 0.2, 0, 7); g.ellipse(74, 50, 24, 30, -0.2, 0, 7); g.fill();
-  g.lineWidth = 15; g.strokeStyle = '#a8322a'; g.lineCap = 'round';
+  g.lineWidth = 15; g.strokeStyle = paint; g.lineCap = 'round';
   g.beginPath(); g.moveTo(-86, 112); g.quadraticCurveTo(0, 172, 90, 106); g.stroke();
   for (let x = -54; x <= 60; x += 28) { g.lineWidth = 8; g.beginPath(); g.moveTo(x, 118); g.lineTo(x + 2, 152); g.stroke(); }
   g.restore();
@@ -130,6 +135,7 @@ function sailcloth(mark: boolean): THREE.Texture {
     g.setLineDash([10, 7]); g.lineWidth = 4; g.strokeStyle = '#6d4c2c'; g.strokeRect(6, 6, w - 12, h - 12);
     g.restore();
   }
+  if (old) { old.needsUpdate = true; return old; }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;

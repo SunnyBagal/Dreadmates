@@ -43,6 +43,8 @@ export interface Job {
 /** One mate's head: what he is doing, what he has given up on, what he was told. */
 export class Mind {
   p!: PlayerSchema;
+  /** Minding the body of a friend who has dropped off: he keeps it safe, and touches nothing that is theirs. */
+  kept = false;
   readonly body = new Body();
   job: Job | undefined;
   at = -1;
@@ -66,6 +68,8 @@ export class Mind {
   readonly wits: ({ id: number; at: number; sees: boolean } | undefined)[] = [];
   /** Seconds left of stepping out of somebody's way, and which way. */
   yield = -2; yx = 0; yz = 0;
+  /** The shark he has his eye on, and whether he saw this rush coming. */
+  shark = -1; brave = 0;
   private sulks = new Map<number, number>();
   private h: Handy | undefined;
   stale = true;
