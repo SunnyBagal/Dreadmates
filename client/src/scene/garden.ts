@@ -11,7 +11,7 @@ const TOP = -3.6;
 /** Round an island: how many pieces the ring is cut into. */
 const SECTORS = 8;
 
-const CORAL = [0xe2543a, 0xf08a35, 0xd8447e, 0xe9bd4a, 0xb04fb0, 0xf2b7a0, 0xc9352f], SPONGE = [0xf0a62e, 0xe0703a, 0xa65cc0, 0xe6d25a], ASH = [0xb9b2a6, 0x9d9a96, 0x8a7f86];
+const CORAL = [0xff5236, 0xff8f2a, 0xf23d85, 0xffc53d, 0xb84ad0, 0xffb39a, 0xe8302c], SPONGE = [0xffac1f, 0xff6f35, 0xb05ae0, 0xf4de4a], ASH = [0xb9b2a6, 0x9d9a96, 0x8a7f86];
 
 /** Collects leaves, branches and stones. Each corner has its colour and how far the swell moves it. */
 class Bed {
@@ -25,26 +25,31 @@ class Bed {
     return this.sway.length - 1;
   }
 
-  /** A strip that rises from `o`, leaning, with leaves up both sides. */
+  /** One long blade on a kelp stem: narrow where it joins, widest a third of the way, drooping to a point. */
+  private blade(x: number, y: number, z: number, g: number, L: number, wide: number, k: number, s: number): void {
+    const { c } = this, dx = Math.cos(g), dz = Math.sin(g), n: V = [dx * 0.35, 0.88, dz * 0.35];
+    let a = this.corner([x, y, z], n, c, k * 0.7, s), b = a;
+    for (const [t, up, w] of [[0.3, 0.12, 1], [0.68, 0.09, 0.8]] as const) {
+      const px = x + dx * L * t, pz = z + dz * L * t, e = this.corner([px - dz * wide * w, y + L * up, pz + dx * wide * w], n, c, k, s + t * 0.16), f = this.corner([px + dz * wide * w, y + L * (up - 0.03), pz - dx * wide * w], n, c, k * 0.86, s + t * 0.16);
+      this.idx.push(a, e, f); if (a !== b) this.idx.push(a, f, b);
+      a = e; b = f;
+    }
+    this.idx.push(a, this.corner([x + dx * L, y - L * 0.12, z + dz * L], n, c, k * 1.25, s + 0.24), b);
+  }
+  /** A stem that rises from `o`, leaning, with blades all the way up. */
   kelp(o: V, tall: number, r: () => number): void {
-    const { c, d } = this, turn = r() * 6.28, cx = Math.cos(turn), cz = Math.sin(turn), lx = (r() - 0.5) * 0.12, lz = (r() - 0.5) * 0.12, n = Math.max(4, Math.round(tall / 1.5)), tone = 0.8 + r() * 0.4;
+    const { c, d } = this, turn = r() * 6.28, cx = Math.cos(turn), cz = Math.sin(turn), lx = (r() - 0.5) * 0.12, lz = (r() - 0.5) * 0.12, n = Math.max(5, Math.round(tall / 0.62)), tone = 0.85 + r() * 0.4;
     let a = -1, b = -1;
     for (let i = 0; i <= n; i++) {
-      const t = i / n, y = t * tall, x = o[0] + lx * y, z = o[2] + lz * y, s = t ** 1.4 * Math.min(1.5, tall * 0.13), w = 0.045 * (1 - t * 0.6);
-      c.setHex(0x4e5a22).lerp(d.setHex(0xc2a637), t);
-      const k = tone * lerp(0.5, 1.05, t), p = this.corner([x - cx * w, o[1] + y, z - cz * w], [-cz, 0.5, cx], c, k, s), q = this.corner([x + cx * w, o[1] + y, z + cz * w], [-cz, 0.5, cx], c, k, s);
+      const t = i / n, y = t * tall, x = o[0] + lx * y, z = o[2] + lz * y, s = t ** 1.4 * Math.min(1.5, tall * 0.13), w = 0.026 * (1 - t * 0.6), k = tone * lerp(0.5, 1.1, t);
+      c.setHex(0x55682a).lerp(d.setHex(0xd0ad3a), t);
+      const p = this.corner([x - cx * w, o[1] + y, z - cz * w], [-cz, 0.5, cx], c, k, s), q = this.corner([x + cx * w, o[1] + y, z + cz * w], [-cz, 0.5, cx], c, k, s);
       if (i) this.idx.push(a, b, p, p, b, q);
       a = p; b = q;
-      if (!i) continue;
-      for (let j = 0; j < 2; j++) {
-        // Long blades, hanging outward and curling up at the tip.
-        const g = turn + i * 2.4 + j * 2.9 + r() * 0.8, L = (0.75 + r() * 0.6) * (1 - 0.35 * t), dx = Math.cos(g), dz = Math.sin(g), wide = 0.13 + r() * 0.06, Y = o[1] + y;
-        const base = this.corner([x, Y, z], [dx * 0.3, 0.9, dz * 0.3], c, k * 0.8, s);
-        const m1 = this.corner([x + dx * L * 0.45 - dz * wide, Y + L * 0.16, z + dz * L * 0.45 + dx * wide], [dx * 0.3, 0.9, dz * 0.3], c, k * 1.05, s + 0.07), m2 = this.corner([x + dx * L * 0.45 + dz * wide, Y + L * 0.16, z + dz * L * 0.45 - dx * wide], [dx * 0.3, 0.9, dz * 0.3], c, k * 0.92, s + 0.07);
-        const tip = this.corner([x + dx * L, Y + L * 0.05, z + dz * L], [dx * 0.3, 0.9, dz * 0.3], c, k * 1.3, s + 0.2);
-        this.idx.push(base, m1, m2, m1, tip, m2);
-      }
+      if (i) this.blade(x, o[1] + y, z, turn + i * 2.5 + r() * 0.7, (0.7 + r() * 0.55) * (1.1 - 0.4 * t), 0.05 + r() * 0.025, k, s);
     }
+    // The crown spreads out under the light.
+    for (let i = 0; i < 3; i++) this.blade(o[0] + lx * tall, o[1] + tall, o[2] + lz * tall, turn + i * 2.1, 0.9, 0.055, tone * 1.15, Math.min(1.5, tall * 0.13));
   }
   /** Ribbon grass in a tuft. */
   grass(o: V, tall: number, r: () => number): void {
@@ -116,7 +121,7 @@ class Bed {
     for (let i = 0; i < 6; i++) {
       const g = i * 2.4 + r(), out = size * (0.06 + 0.26 * Math.sqrt(i / 6)), h = size * (0.5 + r() * 0.6), a: V = [o[0] + Math.cos(g) * out, o[1] - 0.05, o[2] + Math.sin(g) * out], b: V = [a[0] + Math.cos(g) * h * 0.18, a[1] + h, a[2] + Math.sin(g) * h * 0.18], w = size * 0.085 * (0.8 + r() * 0.5);
       this.twig(a, b, w * 0.75, w * 1.1, 8, tint, 0.5, 1.25, 0, 0);
-      this.twig(b, [b[0], b[1] - w * 2.4, b[2]], w * 1.1, w * 0.5, 8, tint, 1.1, 0.06, 0, 0);
+      this.twig(b, [b[0], b[1] - w * 2.4, b[2]], w * 1.1, w * 0.4, 8, tint, 0.34, 0.02, 0, 0);
     }
   }
   star(o: V, size: number, tint: number, r: () => number): void {
@@ -139,9 +144,9 @@ class Bed {
 function reef(b: Bed, x: number, z: number, size: number, r: () => number, bleak: boolean): void {
   const pick = (from: number[]): number => (bleak ? ASH : from)[Math.floor(r() * (bleak ? ASH : from).length)];
   const y = seaBed(x, z), h = size * 0.5;
-  b.lump([x, y - h * 0.25, z], size * 0.85, h, 14, 0x5d5a4a, bleak ? 0x7c787a : 0x8a7f62, 0.5, r() * 20);
-  for (let i = 0, n = Math.round(6 + size * 5); i < n; i++) {
-    const g = r() * 6.28, out = Math.sqrt(r()) * size * 1.35, px = x + Math.cos(g) * out, pz = z + Math.sin(g) * out, on = Math.max(0, 1 - (out / (size * 0.85)) ** 2), py = Math.max(seaBed(px, pz), y - h * 0.25 + Math.sqrt(on) * h * 0.86), s = 0.45 + r() * 0.75, k = r();
+  b.lump([x, y - h * 0.25, z], size * 0.85, h, 14, 0x6a5f52, bleak ? 0x7c787a : 0xa98f86, 0.5, r() * 20);
+  for (let i = 0, n = Math.round(8 + size * 7); i < n; i++) {
+    const g = r() * 6.28, out = Math.sqrt(r()) * size * 1.35, px = x + Math.cos(g) * out, pz = z + Math.sin(g) * out, on = Math.max(0, 1 - (out / (size * 0.85)) ** 2), py = Math.max(seaBed(px, pz), y - h * 0.25 + Math.sqrt(on) * h * 0.86), s = 0.5 + r() ** 1.5 * 1.1, k = r();
     if (py + s > TOP) continue;
     const o: V = [px, py, pz];
     if (k < 0.24) b.antlers(o, s * 1.2, pick(CORAL), r);
@@ -165,7 +170,7 @@ function strew(b: Bed, x: number, z: number, r: () => number, bleak: boolean): v
   const y = seaBed(x, z), k = r();
   if (y > TOP - 0.6 || y < DEEP + 0.4 || inWreck(x, z)) return;
   if (k < 0.62) for (let i = 0; i < 4; i++) { const px = x + (r() - 0.5) * 1.6, pz = z + (r() - 0.5) * 1.6; b.grass([px, seaBed(px, pz), pz], 0.4 + r() * 0.5, r); }
-  else if (k < 0.9) { const s = 0.2 + r() ** 3 * 1.5; b.lump([x, y - s * 0.2, z], s, s * 0.7, s > 0.6 ? 12 : 8, bleak ? 0x2f2b30 : 0x6b6353, bleak ? 0x4a464c : 0x6f8054, 0.55, r() * 20); }
+  else if (k < 0.9) { const s = 0.2 + r() ** 3 * 1.5; if (WRECKS.some((w) => Math.hypot(w.x - x, w.z - z) < 11)) return; b.lump([x, y - s * 0.2, z], s, s * 0.7, s > 0.6 ? 12 : 8, bleak ? 0x2f2b30 : 0x6b6353, bleak ? 0x4a464c : 0x6f8054, 0.55, r() * 20); }
   else b.star([x, y, z], 0.16 + r() * 0.12, [0xe0602f, 0xc83a4a, 0xe8b04a][Math.floor(r() * 3)], r);
 }
 
@@ -177,9 +182,9 @@ export function gardens(): Patch[] {
     const spot = (g: number, s: number): [number, number] => { const e = inland(isle, isle.x + Math.sin(g), isle.z + Math.cos(g)) + 1 + s; return [isle.x + Math.sin(g) * e, isle.z + Math.cos(g) * e]; };
     for (let k = 0; k < SECTORS; k++) {
       const w = 6.2832 / SECTORS, g0 = k * w, any = (): number => g0 + r() * w, [mx, mz] = spot(g0 + w / 2, 22), b = new Bed(mx, mz, 30), few = isle.bleak ? 0.35 : 1;
-      for (let i = 0; i < 4 * few; i++) { const [x, z] = spot(any(), 11 + r() * 12); reef(b, x, z, 1.2 + r() * 1.5, r, !!isle.bleak); }
+      for (let i = 0; i < 6 * few; i++) { const [x, z] = spot(any(), 10 + r() ** 1.3 * 15); reef(b, x, z, 1.3 + r() * 1.7, r, !!isle.bleak); }
       for (let i = 0; i < 2; i++) { const [x, z] = spot(any(), 17 + r() * 16); grove(b, x, z, 4 + r() * 3, Math.round((9 + r() * 6) * few), r); }
-      for (let i = 0; i < 70 * few; i++) { const [x, z] = spot(any(), 8 + r() ** 1.4 * 48); strew(b, x, z, r, !!isle.bleak); }
+      for (let i = 0; i < 105 * few; i++) { const [x, z] = spot(any(), 8 + r() ** 1.4 * 48); strew(b, x, z, r, !!isle.bleak); }
       keep(b);
     }
   }

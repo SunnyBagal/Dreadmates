@@ -187,6 +187,9 @@ const SHOTS = {
   seaopen: sea(v(40, -12, -40), v(80, -10, -90)), seaup: sea(v(40, -7, -40), v(42, 2, -36)), seadeep: sea(v(40, -36.5, -40), v(70, -38, -70)), seadown: sea(v(40, -3, -40), v(50, -20, -46)),
   seawreck: sea(byWreck(0, 11, 5, -9), byWreck(0, 0, 1.6, -1)), seawreckbow: sea(byWreck(0, -8, 3, 13), byWreck(0, 0, 1.2, 3)), seawreckin: sea(byWreck(0, 0.3, 1.7, -0.6), byWreck(0, 0.2, 0.8, -7)), seawreckover: sea(byWreck(1, 3, 9, 3), byWreck(1, 0, 1, -3)),
   searock: sea(v(74, -9, 166), v(92, -7, 184)),
+  // A shark held still, to be looked at: `shark` puts one on screen in an act, `age` seconds into it.
+  seashark: sea(v(40, -9, -40), v(45, -9.2, -45), { shark: [44.5, -9.6, -43.5, 1.2, 2, 5] }), seasharkturn: sea(v(40, -9, -40), v(45, -9, -45), { shark: [45, -9.1, -45, -0.7, 3, 1.2] }), seasharkfin: sea(v(40, 1.5, -40), v(50, -0.6, -50), { shark: [48, -0.95, -49, 1.2, 2, 5] }),
+  seachest: { at: 'treasure', storm: 0, wait: 6500, swim: true, hands: true, key: 'KeyF', hold: 200, after: 5500, yaw: 0.6, pitch: -0.9, third: true },
   seaswim: { at: 'treasure', storm: 0, wait: 1500, dive: off(1, 0.6, 16, 1.5), yaw: 1.2, pitch: -0.1 }, seathird: { at: 'treasure', storm: 0, wait: 1500, dive: off(1, 0.6, 16, 1.8), yaw: 1.2, pitch: -0.15, third: true, key: 'KeyW', hold: 900 },
   brigcannon: { level: 2, storm: 0, wait: 1500, cam: ship([0.2, 4.4, -0.6], [2.9, 2.8, 2.6]) },
 };
@@ -220,6 +223,7 @@ async function one(name) {
   if (s.sail !== undefined || s.station) await p.evaluate(([sail, station]) => window.__dm.net().room.send('test', { sail, anchor: 0, trim: 0.25, speed: sail ? 7 : 0, station, pace: 1 }), [s.sail ?? 0, s.station ?? 0]);
   if (s.place) await p.evaluate(([place, yaw, pitch]) => { const d = window.__dm; d.net().room.send('test', { place }); d.controls.yaw = yaw; d.controls.pitch = pitch; }, [s.place, s.yaw, s.pitch]);
   if (s.dive) await p.evaluate((q) => window.__dm.net().room.send('test', { water: [q.x, q.y, q.z] }), s.dive);
+  if (s.shark) await p.evaluate((h) => { window.__dm.sharks.hold = h; }, s.shark);
   if (s.swim) await p.evaluate(() => window.__dm.net().room.send('test', { swim: true }));
   if (s.third) await p.evaluate(() => { window.__dm.thirdPerson(true); });
   if (s.third && s.yaw === undefined) await p.evaluate(() => { window.__dm.controls.yaw = 0.35; window.__dm.controls.pitch = -0.12; });
@@ -246,6 +250,7 @@ async function one(name) {
   if (s.key) { await p.keyboard.down(s.key); await p.waitForTimeout(s.hold); }
   if (s.after) { await p.keyboard.up(s.key); await p.waitForTimeout(s.after); }
   if (s.pause) await p.evaluate(() => window.__dm.pause());
+  if (s.cam && name.startsWith('sea')) await p.evaluate(() => { document.getElementById('hud').hidden = true; });
   await p.screenshot({ path: `${OUT}${name}.png` });
   const info = await p.evaluate(() => { const d = window.__dm; return `calls ${d.stats.calls} tris ${d.stats.triangles} load ${Math.round(d.loadMs())} ms speed ${d.net().timeline.now[5].toFixed(1)} err ${d.renderer.getContext().getError()}`; });
   console.log(name, info);

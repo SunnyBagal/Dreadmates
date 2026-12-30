@@ -111,6 +111,17 @@ export class Audio {
     for (let i = 0; i < (rich ? 22 : 8); i++) { const f = 2600 + Math.random() * 2600; this.tone(0.055, f, f * 0.98, 0.16 + Math.random() * 0.2, i * 0.05 + Math.random() * 0.04); }
     if (rich) [392, 494, 587, 784].forEach((f, i) => { this.tone(0.16, f, f, 0.5, 0.1 + i * 0.13, 'triangle'); this.tone(0.07, f * 2, f * 2, 0.35, 0.1 + i * 0.13); });
   }
+  // Under water. All of it lies low, because everything there is heard through a filter that takes the top off.
+  bubbles(): void { if (!this.near(0, 1)) return; for (let i = 0; i < 6; i++) { const f = 230 + Math.random() * 260; this.tone(0.16, f, f * 1.7, 0.07 + Math.random() * 0.05, i * 0.06 + Math.random() * 0.05); } this.hiss(0.12, 420, 260, 0.4, 0, 'bandpass'); }
+  /** The first breath after a long dive. */
+  gasp(loud: number): void { if (!this.near(0, 1)) return; this.voiced(() => { this.hiss(0.4 * loud, 700, 2300, 0.42, 0.05, 'bandpass'); this.hiss(0.2 * loud, 1500, 600, 0.55, 0.6, 'bandpass'); }); }
+  heart(hard: number): void { if (!this.near(0, 1)) return; const v = 0.5 + hard * 0.6; this.tone(v, 74, 44, 0.16); this.tone(v * 0.7, 64, 40, 0.2, 0.2); }
+  /** The weight of the water, and something far off settling. */
+  depths(): void { if (!this.near(0, 1)) return; this.hiss(0.22, 170, 95, 4.2); if (Math.random() < 0.3) this.tone(0.12, 88 + Math.random() * 50, 62, 1.8, Math.random() * 2, 'triangle'); }
+  /** Something big has turned your way: two low notes, close together. */
+  prowl(far: number, loud: number): void { const v = this.near(far, 30) * loud; if (v < 0.03) return; this.tone(0.75 * v, 82, 78, 0.34, 0, 'sawtooth'); this.tone(0.85 * v, 87, 83, 0.5, 0.42, 'sawtooth'); }
+  rush(far: number): void { const v = this.near(far, 18); if (v < 0.03) return; this.hiss(1 * v, 160, 620, 0.75); this.tone(0.5 * v, 60, 120, 0.6, 0, 'triangle'); }
+  chomp(far: number): void { const v = this.near(far, 7); if (v < 0.12) return; this.tone(0.9 * v, 210, 70, 0.1, 0, 'square'); this.hiss(0.9 * v, 900, 200, 0.14); }
   // The black island. Each sound comes before the blow it warns of.
   /** Shell on bone, quick and dry. */
   chitter(far: number, loud: number): void {
