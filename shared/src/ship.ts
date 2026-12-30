@@ -10,8 +10,8 @@ export interface CannonSpot { x: number; z: number; side: 1 | -1; kind?: 'cannon
  * `bot` is its underside: things standing on deck do not get in the way of someone in the hold below.
  */
 export interface Solid { x0: number; x1: number; z0: number; z1: number; top0: number; top1: number; bot: number }
-/** Loose things. Only for show: you walk straight through them. */
-export interface Clutter { kind: 'barrel' | 'crate'; x: number; z: number; size: number; deck: number }
+/** Barrels on the open deck. Only for show: you walk straight through them. Below deck is kept clear for what the crew bring aboard. */
+export interface Clutter { kind: 'barrel'; x: number; z: number; size: number; deck: number }
 export interface Ladder { id: number; side: 1 | -1; x: number; z: number }
 
 /** What a ship designer chooses. Everything else is worked out from it. */
@@ -178,9 +178,6 @@ export const CUTTER = design({
   helmZ: -4.7, capstanZ: 5.3, ladderZ: -0.65, fit: 0.72, cannonZ: [-1.6, 0.95],
   clutter: [
     { kind: 'barrel', x: -1.45, z: -6.1, size: 0.28, deck: 2.3 },
-    // Below deck.
-    { kind: 'barrel', x: 1.25, z: -1.45, size: 0.34, deck: -0.45 }, { kind: 'barrel', x: 1.35, z: -0.65, size: 0.34, deck: -0.45 },
-    { kind: 'crate', x: -1.3, z: -1.3, size: 0.7, deck: -0.45 }, { kind: 'crate', x: 1.2, z: 2.6, size: 0.55, deck: -0.45 },
   ],
   spawns: [{ x: 0, z: -2.5 }, { x: -0.75, z: -1 }, { x: 0.75, z: -1.9 }, { x: -0.8, z: 0.8 }],
   handling: { top: 11.5, gather: 0.5, coast: 0.22, brake: 3.4, slow: 0.16, fast: 0.52, answer: 2 },
@@ -201,9 +198,6 @@ export const BRIG = design({
   clutter: [
     { kind: 'barrel', x: 0.55, z: -5.05, size: 0.4, deck: 2.2 }, { kind: 'barrel', x: -0.42, z: -5.1, size: 0.4, deck: 2.2 },
     { kind: 'barrel', x: -1.8, z: 6.25, size: 0.42, deck: 2.2 },
-    // Below deck.
-    { kind: 'barrel', x: 2.3, z: -3.7, size: 0.4, deck: 0 }, { kind: 'barrel', x: 2.4, z: -2.7, size: 0.4, deck: 0 }, { kind: 'crate', x: -2.2, z: -3.5, size: 1, deck: 0 },
-    { kind: 'crate', x: 2.3, z: 1.6, size: 0.9, deck: 0 }, { kind: 'barrel', x: -2.3, z: 2, size: 0.4, deck: 0 }, { kind: 'barrel', x: -2.3, z: 3, size: 0.4, deck: 0 },
   ],
   spawns: [{ x: 0.9, z: -1.6 }, { x: -0.9, z: -1.6 }, { x: 1.6, z: 0.7 }, { x: -1.5, z: 0.6 }],
   handling: { top: 11, gather: 0.3, coast: 0.15, brake: 2.3, slow: 0.1, fast: 0.36, answer: 1.4 },
@@ -212,7 +206,7 @@ export const BRIG = design({
 
 /** The enemy: the Cutter's hull in black and blood red. Nobody sails her but the server. */
 export const RAIDER = design({
-  ...CUTTER, name: 'Raider', level: 9, clutter: CUTTER.clutter.filter((c) => c.deck > 0),
+  ...CUTTER, name: 'Raider', level: 9,
   handling: { ...CUTTER.handling, top: 10.5, fast: 0.44 },
   paint: { hull: 0x3d3230, band: 0x8f1f1c, inside: 0x4a3a34, trim: 0x2a2220, cloth: 0x6d2a2c },
 });

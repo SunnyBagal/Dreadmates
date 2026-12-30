@@ -1,11 +1,12 @@
 import {
-  GUN, HAVEN, HOLES, ISLANDS, RAIDER, ROCKS, SKIP, WORLD_RADIUS, ballAt, clamp, holeFor, inRock, launch, reloadOf, shipPose, shipsApart, stepFlood, stepShip, sweepShip,
+  GUN, HAVEN, ISLANDS, RAIDER, ROCKS, SKIP, WORLD_RADIUS, ballAt, clamp, inRock, launch, reloadOf, shipPose, shipsApart, stepFlood, stepShip, sweepShip,
   type Pose, type Sea, type ShipDef, type ShipState, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import { solve, type Lay } from './mate.ts';
 import { alongside, safeHeading, steer } from './pilot.ts';
-import { HoleSchema, type VoyageState } from './schema.ts';
+import type { VoyageState } from './schema.ts';
 import type { Targets } from './targets.ts';
+import { Timbers } from './timbers.ts';
 
 /** A ball in the air: how many more times it can skip off the sea, and whether it has. */
 type Flying = Shot & { age: number; skips: number; hopped: boolean };
@@ -15,7 +16,7 @@ export const freshShip = (): Sim => ({ x: 0, z: 0, heading: 0, speed: 0, flood: 
 export const FOE = { NONE: 0, SAILING: 1, SINKING: 2 } as const;
 
 /** How the enemy fights: seconds between shots from one gun, how unsteady her gunners are sideways and up and down, in radians, once they have the range (the first shots go wide), and how far off she likes to lie. */
-const RAID = { reload: 9, side: 0.15, up: 0.06, range: 38, reach: 85, traverse: 0.5, damage: 0.044, leak: 0.003, wait: 75, again: 75, lost: 230 };
+const RAID = { reload: 9, side: 0.15, up: 0.06, range: 38, reach: 85, traverse: 0.5, damage: 0.044, leak: 0.003, wait: 75, again: 75, lost: 230, /** and seconds she may take over it */ linger: 90 };
 
 /** A click this many seconds before a gun is loaded still counts, and the wait is added to the next. The crew's own clocks run a little apart from ours. */
 const EARLY = 0.12;
@@ -47,7 +48,7 @@ export class Battle {
   private random: () => number;
   private volleys = 0;
   private loaded: number[];
-  private p = vec(); private q = vec(); private l = vec(); private o = vec();
+  private p = vec(); private q = vec(); private o = vec();
   private aim: Lay = { traverse: 0, lift: 0, range: 0 };
   private st: VoyageState;
   private def: ShipDef;
@@ -59,12 +60,14 @@ export class Battle {
     this.random = random;
     this.st = st; this.def = def; this.send = send; this.onBlast = onBlast;
     this.loaded = def.cannons.map(() => 0);
-    for (let i = 0; i < HOLES; i++) st.holes.push(new HoleSchema());
+    this.timbers = new Timbers(st, def, random);
   }
 
   /** Is this gun loaded, or as good as? */
   ready(gun: number): boolean { return this.loaded[gun] <= EARLY; }
-  get openHoles(): number { let n = 0; for (const h of this.st.holes) if (h.open) n++; return n; }
+  /** Our own ship's side, and what is wrong with it. */
+  readonly timbers: Timbers;
+  get openHoles(): number { return this.timbers.open; }
 
   /** Fire one of the crew's guns, if it is loaded and the ship still floats. `lay` is as `layOf` gives it. True if it went off. */
   fire(gun: number, traverse: number, lay: number, pose: Pose, ship: Sim, skips = 0): boolean {
@@ -84,22 +87,14 @@ export class Battle {
   batter(): void { if (this.foe.flood >= 1) return; this.foeHoles += 4; this.foe.flood = Math.min(1, this.foe.flood + 0.4); }
 
   /** Open a hole in our own ship. */
-  breach(x: number, z: number): void {
-    const hole = this.st.holes.find((h) => !h.open);
-    // Nowhere left to hit: it just lets more sea in.
-    if (!hole) { this.extra += 0.06; return; }
-    holeFor(this.def, x, z, this.random(), this.l);
-    hole.x = this.l.x; hole.y = this.l.y; hole.z = this.l.z; hole.mend = 0; hole.open = true;
-  }
-  private extra = 0;
-
-  patchAll(): void { for (const h of this.st.holes) { h.open = false; h.mend = h.x = h.y = h.z = 0; } this.extra = 0; }
+  breach(x: number, z: number, size?: number): void { this.timbers.breach(x, z, size); }
+  patchAll(): void { this.timbers.renew(); }
 
   step(ours: Sim, pose: Pose, sea: Sea, dt: number): void {
     const st = this.st, foe = this.foe;
     for (let i = 0; i < this.loaded.length; i++) this.loaded[i] = Math.max(0, this.loaded[i] - dt);
-    ours.flood = stepFlood(ours.flood + (ours.flood < 1 ? this.extra : 0), this.openHoles, dt);
-    this.extra = 0;
+    ours.flood = stepFlood(ours.flood + (ours.flood < 1 ? this.timbers.gush : 0), this.timbers.leaking, dt);
+    this.timbers.gush = 0;
 
     if (st.foe === FOE.NONE) {
       // She only comes for a ship that is out sailing.
@@ -107,7 +102,7 @@ export class Battle {
       if (this.next <= 0 && !this.haven) this.arrive(ours);
     } else {
       this.command(ours, pose, dt);
-      this.withdraw(ours);
+      this.withdraw(ours, dt);
       foe.flood = foe.flood < 1 ? Math.min(1, foe.flood + this.foeHoles * RAID.leak * dt) : stepFlood(foe.flood, 1, dt);
       stepShip(RAIDER, foe, st.t, st.storm, dt);
       if (foe.flood < 1 && ours.flood < 1) shipsApart(this.def, ours, RAIDER, foe);
@@ -118,14 +113,21 @@ export class Battle {
     this.fly(ours, pose, sea, dt);
   }
 
-  /** She gives up on a ship in harbour, and is forgotten once she is well away. */
-  private withdraw(ours: Sim): void {
+  /** She gives up on a ship in harbour, sails off from one she has sunk, and is forgotten once she is well away. */
+  private withdraw(ours: Sim, dt: number): void {
     if (this.st.foe !== FOE.SAILING) return;
     if (this.haven && !this.leaving) this.send('news', 'foe-leaves');
     this.leaving = this.haven;
-    if (this.leaving && Math.hypot(this.foe.x - ours.x, this.foe.z - ours.z) > RAID.lost) this.gone(RAID.again);
+    if (ours.flood >= 1) this.done = true;
+    this.away = this.spared ? this.away + dt : 0;
+    if (this.spared && (Math.hypot(this.foe.x - ours.x, this.foe.z - ours.z) > RAID.lost || this.away > RAID.linger)) this.gone(RAID.again);
   }
   private leaving = false;
+  /** Our ship is lost, and her work is done. */
+  private done = false;
+  private away = 0;
+  /** She leaves us alone, and we her: near an island, or once she has sunk a ship. */
+  get spared(): boolean { return this.haven || this.done; }
 
   gone(wait: number): void { this.st.foe = FOE.NONE; this.next = wait; }
 
@@ -137,7 +139,7 @@ export class Battle {
       if (Math.hypot(x, z) < WORLD_RADIUS - 40 && !ROCKS.some((r) => Math.hypot(r.x - x, r.z - z) < r.r + 25) && !ISLANDS.some((i) => Math.hypot(i.x - x, i.z - z) < i.r + HAVEN + 25)) break;
     }
     Object.assign(this.foe, freshShip(), { x, z, heading: Math.atan2(ours.x - x, ours.z - z), anchor: 0, sail: 1, speed: 6, pace: 1 });
-    this.leaving = false;
+    this.leaving = this.done = false; this.away = 0;
     this.foeHoles = this.volleys = 0;
     this.foeGuns = [3, 5, 4, 6];
     this.st.foe = FOE.SAILING;
@@ -151,7 +153,7 @@ export class Battle {
     if (this.st.foe === FOE.SINKING) { f.pace = 0; f.sail = Math.max(0, f.sail - dt * 0.3); return; }
     let want = to + Math.PI; // Her work is done.
     f.pace = 1;
-    if (ours.flood < 1 && !this.haven) {
+    if (ours.flood < 1 && !this.spared) {
       ({ want, side: this.side } = alongside(f, ours, RAID.range, this.side));
       // Match our speed, so she stays with us instead of shooting past.
       if (far < 72) f.pace = clamp(ours.speed / 9 + (far - RAID.range) * 0.02, 0, 1);
@@ -160,7 +162,7 @@ export class Battle {
 
     for (let g = 0; g < this.foeGuns.length; g++) {
       this.foeGuns[g] -= dt;
-      if (this.foeGuns[g] <= 0 && far < RAID.reach && ours.flood < 1 && !this.holdFire && !this.haven && this.lay(g, ours, pose)) this.foeGuns[g] = RAID.reload * (0.8 + this.random() * 0.5);
+      if (this.foeGuns[g] <= 0 && far < RAID.reach && ours.flood < 1 && !this.holdFire && !this.spared && this.lay(g, ours, pose)) this.foeGuns[g] = RAID.reload * (0.8 + this.random() * 0.5);
     }
   }
 

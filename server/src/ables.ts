@@ -4,13 +4,13 @@ import {
 } from '@dreadmates/shared';
 import { FOE, type Battle, type Sim } from './battle.ts';
 import type { Haul } from './haul.ts';
-import { FlowSchema, type LootSchema, type PlayerSchema, type VoyageState } from './schema.ts';
+import { FlowSchema, type HoleSchema, type LootSchema, type PlayerSchema, type VoyageState } from './schema.ts';
 
 export interface AbleWorld {
   st: VoyageState; def: ShipDef; sim: Sim; pose: Pose; sea: Sea; battle: Battle; haul: Haul;
   tell(type: string, m: unknown): void;
   /** Close a hole for good. */
-  seal(hole: { open: boolean; mend: number }): void;
+  seal(hole: HoleSchema): void;
   /** Haul a swimmer in on a line for so many seconds. */
   line(p: PlayerSchema, seconds: number): void;
   /** Hand someone's own speed over between the world and the ship. */

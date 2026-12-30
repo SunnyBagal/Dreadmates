@@ -91,6 +91,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #pause nav #exit { margin-top: auto; }
 #pause nav #pause-hint { margin: 0; min-height: 1.4em; font-size: .85em; }
 .panel [data-page] { padding: 5cqh 4cqw 4cqh; overflow: auto; display: flex; flex-direction: column; gap: 2.6cqh; }
+/* Three more sliders: a little closer together, so that all of it fits. */
+.panel form[data-page] { gap: 1.2cqh; padding-block: 4.4cqh 3.6cqh; }
 .panel fieldset { border: 0; margin: 0; padding: 0; } .panel legend { padding: 0; font-size: 1.1em; } .panel small { display: block; margin: 0 0 1.2cqh; font-size: .88em; font-weight: 500; opacity: .8; }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
 .seg input { position: absolute; opacity: 0; pointer-events: none; }

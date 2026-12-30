@@ -4,8 +4,10 @@ import { C, S, Timeline } from './timeline.ts';
 
 export type Mate = PlayerState & { slot: number; hero: number; name: string; bot: boolean };
 type Crew = Mate;
-export interface Hole { x: number; y: number; z: number; open: boolean; mend: number }
-interface Voyage { t: number; storm: number; level: number; captain: number; brig?: boolean; ship: ShipState; foe: number; enemy: ShipState; men: number; holes: ArrayLike<Hole>; hull: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; voyage: number; site: number; lair: boolean; players: Map<string, Crew> }
+export interface Hole { x: number; y: number; z: number; open: boolean; mend: number; size: number }
+interface Voyage { t: number; storm: number; level: number; captain: number; brig?: boolean; ship: ShipState; foe: number; enemy: ShipState; men: number; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; voyage: number; site: number; lair: boolean; players: Map<string, Crew> }
+/** What the band plays. See `server/src/conductor.ts`. */
+interface Voyage { tune: number; tuneAt: number; danger: number }
 type Input = { data: PlayerInput; send(): number };
 
 export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number; mates?: number; hero?: number; name?: string; team?: number[]; brig?: boolean }
@@ -157,7 +159,7 @@ export class Net {
   /** Our breath, 0 to 1. */
   get breath(): number { return ((this.room.state as Voyage).breath[this.slot] ?? 100) / 100; }
   get hp(): number { return (this.room.state as Voyage).hp[this.slot] ?? 100; }
-  get holes(): ArrayLike<Hole> { return (this.room.state as Voyage).holes; }
+  get holes(): ArrayLike<Hole> & Iterable<Hole> { return (this.room.state as Voyage).holes; }
   /** Everything about the voyage that needs no smoothing: loot, the purse, the larder and the map. */
   get voyage(): Voyage { return this.room.state as Voyage; }
   /** Whoever has a crew slot. */

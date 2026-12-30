@@ -42,6 +42,8 @@ export function fuzz(seed: number, minutes: number, level = 1): { faults: Fault[
     const news = room.sent.slice(told);
     for (const m of news) { const k = m.type === 'news' ? `news ${m.m.id}` : m.type; seen[k] = (seen[k] ?? 0) + 1; }
     room.sent.length = 0;
+    // The next ship has come: those who went down with the last one wake on her deck in this very step.
+    const woke = news.some((m) => m.type === 'news' && m.m.id === 'new-ship');
     // The great chest is never lost: there is always exactly one.
     if (st.loot[0].kind !== LOOT.CHEST) { if (chest !== 'gone') fault('the chest is gone'); chest = 'gone'; }
     const s = st.ship;
@@ -68,8 +70,8 @@ export function fuzz(seed: number, minutes: number, level = 1): { faults: Fault[
       if (o && o.frame === p.frame && o.hp > 0 && hp > 0) {
         // Nothing moves anyone more than 10 cm a step beyond their own way. Squeezed between two things on deck it can briefly be 20.
         const far = Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z), own = Math.max(o.v, Math.hypot(p.vx, p.vy, p.vz)) / 60;
-// The hull shoulders swimmers aside faster than that, so that she never sails through them; and F hauls in whoever is left behind.
-        if (!cheated && p.frame !== FRAME.WATER && far > own * 1.05 + 0.2 && p.station === o.station && (p.station === STATION.NONE || (isClimbing(p.station) && p.station !== STATION.ROPE))) fault(`moved too far in one step in frame ${p.frame}, station ${p.station}, ${far > 1 ? 'metres' : 'under a metre'}`, { far, own, by: [p.x - o.x, p.y - o.y, p.z - o.z].map((v) => +v.toFixed(3)), at: [p.x, p.y, p.z].map((v) => +v.toFixed(2)), use: go[id]?.buttons, flood: s.flood, ship: Math.hypot(p.x - s.x, p.z - s.z), speed: s.speed, news: news.map((m) => m.type) });
+// The hull shoulders swimmers aside faster than that, so that she never sails through them.
+        if (!cheated && !woke && p.frame !== FRAME.WATER && far > own * 1.05 + 0.2 && p.station === o.station && (p.station === STATION.NONE || (isClimbing(p.station) && p.station !== STATION.ROPE))) fault(`moved too far in one step in frame ${p.frame}, station ${p.station}, ${far > 1 ? 'metres' : 'under a metre'}`, { far, own, by: [p.x - o.x, p.y - o.y, p.z - o.z].map((v) => +v.toFixed(3)), at: [p.x, p.y, p.z].map((v) => +v.toFixed(2)), use: go[id]?.buttons, flood: s.flood, ship: Math.hypot(p.x - s.x, p.z - s.z), speed: s.speed, news: news.map((m) => m.type) });
       }
       if (p.frame === FRAME.SHIP && p.y < -2.5 && !isClimbing(p.station)) fault('fell through the ship', { x: p.x, y: p.y, z: p.z, station: p.station });
       if (p.frame === FRAME.LAND && p.y < landFloor(p.x, p.z, p.y + 1, 1) - 2.2) fault('under the ground', { x: p.x, y: p.y, z: p.z });

@@ -1,3 +1,5 @@
+import { Player } from './music/player.ts';
+
 /** What each slider in the Esc panel moves. `all` is over the other three. */
 export type Group = 'all' | 'music' | 'effects' | 'voices';
 
@@ -8,6 +10,11 @@ export class Audio {
   private out!: GainNode;
   private groups: Partial<Record<Group, GainNode>> = {};
   private noise!: AudioBuffer;
+  /** Everything is heard through this. Under water it lets only the low sounds by. */
+  private water!: BiquadFilterNode;
+  private under = false;
+  /** The band. See `client/src/music`. */
+  music: Player | undefined;
   private levels: Record<Group, number> = { all: 0.64, music: 0.25, effects: 1, voices: 1 };
 
   /** Browsers only allow sound after a click or key, so this is called from one. */
@@ -21,16 +28,22 @@ export class Audio {
     limit.threshold.value = -2; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.002; limit.release.value = 0.12;
     effects.connect(squash); voices.connect(squash);
     squash.connect(all); music.connect(all);
-    all.connect(limit).connect(c.destination);
+    this.water = c.createBiquadFilter(); this.water.type = 'lowpass'; this.water.Q.value = 0.4; this.water.frequency.value = 16000;
+    all.connect(this.water).connect(limit).connect(c.destination);
     this.out = effects;
+    this.music = new Player(c, music);
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
   /** Loudness of one group, 0 to 1. Eased, so dragging a slider never crackles. */
   volume(g: Group, v: number): void { this.levels[g] = v; if (this.ctx) this.groups[g]!.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02); }
+  /** Once a frame: keeps the band where the crew's shared clock says. With the slider at nought nothing is made at all. */
+  band(t: number, tune: number, tuneAt: number, danger: number): void { if (this.levels.music * this.levels.all > 0) this.music?.update(t, tune, tuneAt, danger); else this.music?.stop(); }
+  /** Our ears go under, or come up. Everything turns dull at once. */
+  sink(under: boolean): void { if (!this.ctx || under === this.under) return; this.under = under; this.water.frequency.setTargetAtTime(under ? 480 : 16000, this.ctx.currentTime, 0.06); }
   /** Whatever is played inside belongs to the voices group: cries, grunts and calls. `this.voiced(() => this.tone(...))` */
-  protected voiced(play: () => void): void { const was = this.out; this.out = this.groups.voices!; play(); this.out = was; }
+  protected voiced(play: () => void): void { const was = this.out; this.out = this.groups.voices!; play(); this.out = was; this.music?.give(0.4); }
 
   /** Filtered noise that falls from one pitch to another. */
   private hiss(gain: number, from: number, to: number, seconds: number, after = 0, type: BiquadFilterType = 'lowpass'): void {
@@ -56,6 +69,7 @@ export class Audio {
   boom(far: number): void {
     const v = this.near(far, 45); if (v < 0.01) return;
     const late = Math.min(0.8, far / 340), dull = 1 / (1 + far / 50);
+    this.music!.give(v);
     this.hiss(0.9 * v * dull, 5200, 300, 0.16, late);
     this.tone(1.1 * v, 118, 30, 0.62, late);
     this.hiss(0.75 * v, 900 * dull + 160, 55, 1.5, late + 0.02);
