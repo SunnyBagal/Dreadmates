@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BAIL, BUCKETS, LOAD, holdHalfWidth, hullHalfWidth, lerp, railTop, type ShipDef } from '@dreadmates/shared';
+import { BAIL, BUCKETS, LOAD, hullHalfWidth, lerp, railTop, type ShipDef } from '@dreadmates/shared';
 import { PAIL, bucket } from './models/index.ts';
 
 const WARM = 0xffb53d;
@@ -44,17 +44,18 @@ export class BailMarks {
       h.add([-o.x, y, z], [o.x, y, z], [o.x, y, z + s * w], [-o.x, y, z + s * w]);
     }
     this.hatch = this.strip(h);
-    // Round the edge of the water, at whatever height it stands. The sides are nearly upright where it matters, so one shape does.
-    const t = new Strips(), n = 14, mid = lerp(d.hold.floor, d.deck, 0.45);
-    for (let i = 0; i < n; i++) {
-      const a = lerp(d.hold.z0, d.hold.z1, i / n), b = lerp(d.hold.z0, d.hold.z1, (i + 1) / n), wa = holdHalfWidth(d, a, mid) - 0.02, wb = holdHalfWidth(d, b, mid) - 0.02;
-      for (const s of [1, -1]) t.add([s * wa, 0, a], [s * wb, 0, b], [s * (wb - 0.07), 0, b], [s * (wa - 0.07), 0, a]);
+    // Afloat on the water at the foot of the stairs, at whatever height it stands.
+    const t = new Strips(), z1 = o.z0 - 0.25, z0 = z1 - 1.1, wide = 0.7;
+    for (const s of [1, -1]) {
+      t.add([s * wide, 0, z0 - w], [s * (wide + w), 0, z0 - w], [s * (wide + w), 0, z1 + w], [s * wide, 0, z1 + w]);
+      const z = s > 0 ? z1 : z0;
+      t.add([-wide, 0, z], [wide, 0, z], [wide, 0, z + s * w], [-wide, 0, z + s * w]);
     }
     this.tide = this.strip(t);
     const r = new Strips(), from = d.stern + 0.6, to = d.bow - 2.2, m = 24;
     for (let i = 0; i < m; i++) {
       const a = lerp(from, to, i / m), b = lerp(from, to, (i + 1) / m);
-      for (const s of [1, -1]) r.add([s * (hullHalfWidth(d, a) + 0.02), railTop(d, a) + 0.13, a], [s * (hullHalfWidth(d, b) + 0.02), railTop(d, b) + 0.13, b], [s * (hullHalfWidth(d, b) - 0.09), railTop(d, b) + 0.13, b], [s * (hullHalfWidth(d, a) - 0.09), railTop(d, a) + 0.13, a]);
+      for (const s of [1, -1]) r.add([s * (hullHalfWidth(d, a) + 0.02), railTop(d, a) + 0.13, a], [s * (hullHalfWidth(d, b) + 0.02), railTop(d, b) + 0.13, b], [s * (hullHalfWidth(d, b) - 0.18), railTop(d, b) + 0.13, b], [s * (hullHalfWidth(d, a) - 0.18), railTop(d, a) + 0.13, a]);
     }
     this.rails = this.strip(r);
   }
@@ -73,7 +74,7 @@ export class BailMarks {
     this.pails.visible = this.edge.visible = call;
     this.hatch.visible = fill && !low; this.tide.visible = fill && low;
     this.rails.visible = wet && load === LOAD.BUCKET_FULL;
-    this.glow.opacity = 0.72 + Math.sin(t * 4) * 0.2;
+    this.glow.opacity = 0.8 + Math.sin(t * 4) * 0.18;
     const f = this.def.hold.floor;
     this.tide.position.y = f + 0.02 + flood * (this.def.deck - 0.16 - f);
   }
