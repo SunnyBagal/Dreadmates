@@ -43,7 +43,7 @@ export const WARES: readonly Ware[] = [
   { name: 'Fruit', kind: LOAD.FRUIT, gold: 30, stock: 3, again: 150 },
   { name: 'Repair planks', kind: LOAD.PLANKS, gold: 60, stock: 3, again: 180 },
   { name: 'Keg of gunpowder', kind: LOAD.POWDER, gold: 300, stock: 2, again: 300 },
-  { name: 'The Galleon', kind: LOAD.NONE, gold: 5000, stock: 1, again: 0 },
+  { name: 'The Galleon', kind: LOAD.NONE, gold: 3900, stock: 1, again: 0 },
 ];
 /** The level of the ship on his board. */
 export const FOR_SALE = GALLEON.level;
