@@ -49,6 +49,12 @@ const STEER: Job = {
     if (!take(b, m, STATION.HELM, dt)) return GOING;
     m.step++;
     const trimmed = b.folk.some((p) => p.station === STATION.SAIL);
+    if (b.world.battle.boarded && !helm.errand) {
+      // Some of ours are aboard her. He heaves to within a swim of them, and keeps out of her way.
+      const f = b.world.battle.foe, far = flat(f, sim), off = wrapAngle(Math.atan2(f.x - sim.x, f.z - sim.z) - sim.heading);
+      m.body.work(far > 32 ? clamp(-off * 1.5, -1, 1) : 0, far > 32 ? 0.45 : sim.speed > 0.4 ? -1 : 0);
+      return GOING;
+    }
     b.doing = helm.step(def, sim, b.foe, { sail: !trimmed, anchor: false }, st.t, dt);
     m.body.work(clamp(sim.wheel, -1, 1), clamp(sim.pace, -1, 1));
     m.body.face(clamp(-sim.wheel * 0.35, -0.4, 0.4));
@@ -93,7 +99,8 @@ const CANNON: Job = {
     if (!onShip(p.frame) || sim.flood >= 0.98) return;
     const free = (i: number): boolean => def.cannons[i].kind !== 'mortar' && !b.spoken(STATION.CANNON + i);
     const nearness = (i: number): number => { const s = def.cannons[i]; return Math.hypot(s.x - p.x, s.z - p.z) * 0.25; };
-    if (!f || flat(f, sim) > GUNNER.ready) {
+    // Nobody fires into her while friends are aboard.
+    if (!f || b.world.battle.boarded || flat(f, sim) > GUNNER.ready) {
       // Told to stand by the guns: he goes to the nearest and waits.
       if (told) def.cannons.forEach((_, i) => { if (free(i)) offer(i, 20 - nearness(i)); });
       return;

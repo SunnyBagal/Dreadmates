@@ -10,13 +10,16 @@ import { Timbers } from './timbers.ts';
 
 export type Sim = ShipState & { turn: number };
 export const freshShip = (): Sim => ({ x: 0, z: 0, heading: 0, speed: 0, flood: 0, wheel: 0, sail: 0, trim: 0, anchor: 1, pace: 0, turn: 0 });
-export const FOE = { NONE: 0, SAILING: 1, SINKING: 2 } as const;
+export const FOE = { NONE: 0, SAILING: 1, SINKING: 2, /** Her crew are down and her colours are struck. She is ours, and will not float for long. */ TAKEN: 3 } as const;
 
 /** How the enemy fights: seconds between shots from one gun, how unsteady her gunners are sideways and up and down, in radians, once they have the range (the first shots go wide), and how far off she likes to lie. */
 const RAID = { reload: 9, side: 0.15, up: 0.06, range: 38, reach: 85, traverse: 0.5, damage: 0.027, leak: 0.003, wait: 75, again: 75, lost: 230, /** and seconds she may take over it */ linger: 90 };
 
 /** A click this many seconds before a gun is loaded still counts, and the wait is added to the next. The crew's own clocks run a little apart from ours. */
 const EARLY = 0.12;
+
+/** A ship that has struck: seconds before the water in her begins to gain, and how fast it does. */
+const PRIZE = { rest: 20, fill: 0.025 } as const;
 
 /** What a cannonball does to anything in `targets`, and how near it must pass. */
 const BALL = { harm: 100, radius: 0.3 } as const;
@@ -35,6 +38,8 @@ export class Battle {
   next = RAID.wait;
   /** Tests hold the enemy's fire. */
   holdFire = false;
+  /** Some of ours are fighting on her deck. Her captain has let go of the wheel, and nobody minds her guns. */
+  boarded = false;
   /** Our ship is close to an island. Raiders neither turn up nor stay. */
   haven = false;
   /** What else our balls can strike, besides ships. The room fills it. */
@@ -114,7 +119,8 @@ export class Battle {
       stepShip(RAIDER, foe, st.t, st.storm, dt);
       if (foe.flood < 1 && ours.flood < 1) shipsApart(this.def, ours, RAIDER, foe);
       shipPose(RAIDER, foe, foe.turn, sea, this.foePose);
-      if (foe.flood >= 1 && st.foe === FOE.SAILING) { st.foe = FOE.SINKING; this.send('news', 'foe-sunk'); }
+      if (st.foe === FOE.TAKEN && (this.held += dt) > PRIZE.rest) foe.flood = Math.min(1, foe.flood + PRIZE.fill * dt);
+      if (foe.flood >= 1 && st.foe !== FOE.SINKING) { if (st.foe === FOE.SAILING) this.send('news', 'foe-sunk'); st.foe = FOE.SINKING; }
       if (foe.flood >= 2) this.gone(RAID.again);
     }
     this.fly(ours, pose, sea, dt);
@@ -127,7 +133,8 @@ export class Battle {
     this.leaving = this.haven;
     if (ours.flood >= 1) this.done = true;
     this.away = this.spared ? this.away + dt : 0;
-    if (this.spared && (Math.hypot(this.foe.x - ours.x, this.foe.z - ours.z) > RAID.lost || this.away > RAID.linger)) this.gone(RAID.again);
+    // Not with some of us still aboard.
+    if (this.spared && !this.boarded && (Math.hypot(this.foe.x - ours.x, this.foe.z - ours.z) > RAID.lost || this.away > RAID.linger)) this.gone(RAID.again);
   }
   private leaving = false;
   /** Our ship is lost, and her work is done. */
@@ -136,6 +143,9 @@ export class Battle {
   /** She leaves us alone, and we her: near an island, or once she has sunk a ship. */
   get spared(): boolean { return this.haven || this.done; }
 
+  /** Seconds since she struck. */
+  private held = 0;
+  strike(): void { this.st.foe = FOE.TAKEN; this.held = 0; this.send('news', 'foe-taken'); }
   gone(wait: number): void { this.st.foe = FOE.NONE; this.next = wait; }
 
   /** Turn up over the horizon, clear of the rocks. */
@@ -146,7 +156,7 @@ export class Battle {
       if (Math.hypot(x, z) < WORLD_RADIUS - 40 && !ROCKS.some((r) => Math.hypot(r.x - x, r.z - z) < r.r + 25) && !ISLANDS.some((i) => Math.hypot(i.x - x, i.z - z) < i.r + HAVEN + 25)) break;
     }
     Object.assign(this.foe, freshShip(), { x, z, heading: Math.atan2(ours.x - x, ours.z - z), anchor: 0, sail: 1, speed: 6, pace: 1 });
-    this.leaving = this.done = false; this.away = 0;
+    this.leaving = this.done = this.boarded = false; this.away = 0;
     this.foeHoles = this.volleys = 0;
     this.foeGuns = [3, 5, 4, 6];
     this.st.foe = FOE.SAILING;
@@ -157,7 +167,7 @@ export class Battle {
   /** The enemy captain: close in, lie alongside at gun range, keep off the rocks, and fire when it bears. */
   private command(ours: Sim, pose: Pose, dt: number): void {
     const f = this.foe, dx = ours.x - f.x, dz = ours.z - f.z, far = Math.hypot(dx, dz), to = Math.atan2(dx, dz);
-    if (this.st.foe === FOE.SINKING) { f.pace = 0; f.sail = Math.max(0, f.sail - dt * 0.3); return; }
+    if (this.st.foe !== FOE.SAILING || this.boarded) { f.pace = 0; f.sail = Math.max(this.st.foe === FOE.SAILING ? 0.15 : 0, f.sail - dt * 0.3); f.wheel -= f.wheel * Math.min(1, dt * 2); return; }
     let want = to + Math.PI; // Her work is done.
     f.pace = 1;
     if (ours.flood < 1 && !this.spared) {

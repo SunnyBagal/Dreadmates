@@ -1,3 +1,4 @@
+import { BLADES, forge, type BladeSound } from './forge.ts';
 import { Player } from './music/player.ts';
 
 /** What each slider in the Esc panel moves. `all` is over the other three. */
@@ -92,6 +93,26 @@ export class Audio {
   click(): void { if (!this.near(0, 1)) return; this.tone(0.06, 1700, 1300, 0.03, 0, 'triangle'); this.hiss(0.06, 4200, 2600, 0.04, 0, 'bandpass'); }
   /** Something has been pointed out: two small bells. */
   spied(): void { if (!this.near(0, 1)) return; this.tone(0.09, 988, 984, 0.35); this.tone(0.09, 1318, 1312, 0.6, 0.11); }
+  private blades = new Map<BladeSound, Float32Array<ArrayBuffer>[]>();
+  private cast = new Map<BladeSound, AudioBuffer[]>();
+  private turn = 0;
+  /** Works out every sound a blade makes, before play begins. */
+  forge(): void { if (!this.blades.size) for (const k of BLADES) this.blades.set(k, [1, 2, 3, 4].map((n) => forge(k, n))); }
+  /** One of them, never the same one twice running and never quite the same pitch. `slow` below 1 is for under water. */
+  blade(k: BladeSound, far: number, loud = 1, after = 0, slow = 1): void {
+    const v = this.near(far, 13) * loud;
+    if (v < 0.03) return;
+    this.forge();
+    const c = this.ctx!, t = c.currentTime + after;
+    let set = this.cast.get(k);
+    if (!set) this.cast.set(k, (set = this.blades.get(k)!.map((x) => { const b = c.createBuffer(1, x.length, 44100); b.copyToChannel(x, 0); return b; })));
+    const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
+    this.turn = (this.turn + 1 + Math.floor(Math.random() * 3)) % 4;
+    s.buffer = set[this.turn]; s.playbackRate.value = slow * (0.95 + Math.random() * 0.1); g.gain.value = v * (0.88 + Math.random() * 0.24);
+    // Far steel loses its top, and so does anything under water.
+    f.type = 'lowpass'; f.frequency.value = slow < 1 ? 900 : 16000 / (1 + far / 12);
+    s.connect(f).connect(g).connect(this.out); s.start(t);
+  }
   /** A mate calls out: two rough syllables, pitched by who it is. */
   call(far: number, who: number, loud: boolean): void {
     const v = this.near(far, 14) * (loud ? 1 : 0.65); if (v < 0.03) return;
@@ -101,7 +122,6 @@ export class Audio {
       this.tone(0.2 * v, f * 1.5, f * 0.9, 0.24, 0.1, 'sawtooth'); this.hiss(0.12 * v, 1300, 500, 0.2, 0.1, 'bandpass');
     });
   }
-  swish(): void { if (!this.near(0, 1)) return; this.hiss(0.26, 900, 3200, 0.16, 0, 'bandpass'); }
   /** A blade or a ball striking home. */
   smack(far: number): void { const v = this.near(far, 14); if (v < 0.03) return; this.hiss(0.45 * v, 2100, 300, 0.09); this.tone(0.4 * v, 190, 70, 0.12, 0, 'triangle'); }
   /** Loading: a pour, a push of the rod, and the lock drawn back. `part` is 0, 1 or 2. */

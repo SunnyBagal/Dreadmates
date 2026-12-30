@@ -34,6 +34,9 @@ export class Builder {
   }
   color(hex: number, shade = 1): this { this.c.setHex(hex).multiplyScalar(shade); return this; }
 
+  /** How many corners have been laid down so far. */
+  get corners(): number { return this.bone.length; }
+
   /** Four corners in order. `out` is any vector pointing away from the solid, so winding is always right. */
   quad(a: V, b: V, c: V, d: V, out: V, normals?: [V, V, V, V], shades: [number, number, number, number] = [1, 1, 1, 1]): void {
     let n = norm(cross(sub(c, a), sub(d, b)));

@@ -28,6 +28,9 @@ test('shoot the raider\'s crew from a moving deck with 150 ms of delay: your han
   const b = await open(browser, `room=${new URL(a.url()).searchParams.get('room')}&port=2569`, faults);
   await send(a, { anchor: 0, sail: 1, speed: 7, holdFire: true, place: [1.2, 1.5, -0.4], foe: { far: 26, bearing: 1.5, heading: 0 } });
   await expect.poll(() => men(a)).toBe(7);
+  // The mate has the wheel and holds her course. Left to Bo she would sheer off to where the cannons like it, which is as far as a pistol carries.
+  await send(b, { station: 1 });
+  await expect.poll(async () => (await self(b)).station).toBe(1);
   await a.keyboard.press('4');
   await expect(a.locator('#arms')).toContainText('Rifle');
   await track(a, 0);
@@ -45,7 +48,8 @@ test('shoot the raider\'s crew from a moving deck with 150 ms of delay: your han
   expect((await self(a)).rifle).toBe(0);
   await expect.poll(async () => (await self(a)).rifle, { timeout: 5000 }).toBe(1);
 
-  // Two pistol balls for one of the others. The wheel changes weapon too.
+  // Two pistol balls hurt one of the others and no more. The wheel changes weapon too.
+  await a.evaluate(() => { const n = window.__dm.net(), on = n.onBattle; window.flesh = 0; n.onBattle = (k: string, m: any) => { on(k, m); if (k === 'shot' && m.slot === n.slot && m.k === 'flesh') window.flesh++; }; });
   await a.evaluate(() => window.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 })));
   await expect(a.locator('#arms')).toContainText('Pistol');
   await track(a, 1);
@@ -53,7 +57,8 @@ test('shoot the raider\'s crew from a moving deck with 150 ms of delay: your han
   expect(await click(a)).toBeLessThan(100);
   await a.waitForTimeout(400);
   expect(await click(a)).toBeLessThan(100);
-  await expect.poll(() => men(a)).toBe(4);
+  await expect.poll(() => a.evaluate(() => window.flesh)).toBe(2);
+  expect(await men(a)).toBe(6);
   expect((await self(a)).pistol).toBe(0);
   expect(await a.evaluate(() => window.__dm.net().correction)).toBeLessThan(0.01);
   expect(faults).toEqual([]);
@@ -95,6 +100,30 @@ test('raiders on deck take aim, fire, and wound you, until they are shot down', 
   await p.evaluate(() => { const n = window.__dm.net(); window.shots = 0; const on = n.onBattle; n.onBattle = (k: string, m: any) => { on(k, m); if (k === 'shot' && m.slot < 0) window.shots++; }; setInterval(() => n.room.send('test', { flood: 0 }), 1000); window.aimed = false; setInterval(() => { if ((n.voyage.men & 48) > 0) window.aimed = true; }, 20); });
   await expect.poll(() => p.evaluate(() => window.aimed), { timeout: 12000 }).toBe(true);
   await expect.poll(() => p.evaluate(() => window.shots), { timeout: 20000 }).toBeGreaterThan(1);
+  expect(faults).toEqual([]);
+});
+
+test('board her on a slow line: her deck holds you, the raised blade and the cut answer at once, and both screens see her strike', async ({ browser }) => {
+  const faults: string[] = [];
+  const a = await open(browser, 'seed=5&port=2569', faults);
+  await outToSea(a);
+  const b = await open(browser, `room=${new URL(a.url()).searchParams.get('room')}&port=2569`, faults);
+  const foe = (p: Page) => p.evaluate(() => window.__dm.net().voyage.foe), frame = async (p: Page) => (await self(p)).frame;
+  await send(a, { anchor: 1, sail: 0, speed: 0, holdFire: true, foe: { far: 26, bearing: 1.5, heading: 0 } });
+  await expect.poll(() => foe(a)).toBe(1);
+  await send(a, { aboard: [0.3, -1.2] });
+  await expect.poll(() => frame(a)).toBe(3000);
+  // The mate sees where they stand: on her, not in the sea beside her.
+  await expect.poll(() => b.evaluate(() => { const d = window.__dm, c = d.crew[0].group.matrixWorld.elements, f = d.fight().crew[0].group.matrixWorld.elements; return Math.hypot(c[12] - f[12], c[14] - f[14]); })).toBeLessThan(10);
+  await a.keyboard.press('2');
+  await a.waitForTimeout(900);
+  expect(await click(a)).toBeLessThan(100);
+  // Her last hand goes down, and she is ours on both screens.
+  await send(a, { fell: true });
+  for (const p of [a, b]) { await expect.poll(() => foe(p)).toBe(3); expect(await men(p)).toBe(0); }
+  // Over her side, and nobody is left standing on air.
+  await send(a, { place: [0, 1.5, 0] });
+  await expect.poll(() => frame(a)).not.toBe(3000);
   expect(faults).toEqual([]);
 });
 

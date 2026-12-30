@@ -142,7 +142,7 @@ export class BattleFx {
   muzzle(p: Vec3, d: Vec3, vx: number, vz: number): void {
     for (let i = 0; i < 4; i++) this.puffAt(p.x + d.x * i * 0.3, p.y + d.y * i * 0.3, p.z + d.z * i * 0.3, vx + d.x * 7, d.y * 7, vz + d.z * 7, 0.42 - i * 0.05, 0.13, 1, 1);
   }
-  splinters(p: Vec3, nx: number, nz: number, n: number): void {
+  splinters(p: Vec3, nx: number, nz: number, n: number, dust = true): void {
     const r = Math.random;
     for (let i = 0; i < n; i++) {
       const c = this.chip[this.nextChip];
@@ -151,7 +151,7 @@ export class BattleFx {
       Object.assign(c, { life: 1.6 + r(), x: p.x, y: p.y, z: p.z, vx: nx * v + (r() - 0.5) * 6, vy: 2 + r() * 6, vz: nz * v + (r() - 0.5) * 6, spin: r() * 20 - 10, size: 0.5 + r() * 1.3 });
     }
     this.flying = 3;
-    for (let i = 0; i < 7; i++) this.puffAt(p.x, p.y, p.z, nx * 3 * r() + (r() - 0.5) * 2, 0.5 + r(), nz * 3 * r() + (r() - 0.5) * 2, 0.3, 0.9 + r(), i < 2 ? 0.8 : 0, 0.5);
+    if (dust) for (let i = 0; i < 7; i++) this.puffAt(p.x, p.y, p.z, nx * 3 * r() + (r() - 0.5) * 2, 0.5 + r(), nz * 3 * r() + (r() - 0.5) * 2, 0.3, 0.9 + r(), i < 2 ? 0.8 : 0, 0.5);
   }
 
   /** The path a shot fired now would take. `end` is the age where it lands, or below zero to hide it. */

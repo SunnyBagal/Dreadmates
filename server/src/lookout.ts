@@ -1,4 +1,4 @@
-import { FRAME, GLASS, ISLANDS, ITEM, LOOT, SHARK, SPY, shipToWorld, wields, type Pose, type Vec3 } from '@dreadmates/shared';
+import { FRAME, GLASS, ISLANDS, ITEM, LOOT, SHARK, SPY, onFoe, shipToWorld, wields, type Pose, type Vec3 } from '@dreadmates/shared';
 import { FOE } from './battle.ts';
 import type { PlayerSchema, VoyageState } from './schema.ts';
 
@@ -17,7 +17,7 @@ export class Lookout {
     if (typeof what !== 'number' || typeof id !== 'number' || !Number.isInteger(id) || id < 0) return false;
     if (wields(p) !== ITEM.GLASS || st.hp[p.slot] <= 0 || st.t - (this.last.get(p.slot) ?? -9) < BREATHER) return false;
     if (!this.find(what, id, p.slot, at)) return false;
-    if (p.frame === FRAME.SHIP) shipToWorld(this.pose, p.x, p.y, p.z, eye); else { eye.x = p.x; eye.z = p.z; }
+    if (p.frame === FRAME.SHIP) shipToWorld(this.pose, p.x, p.y, p.z, eye); else if (onFoe(p.frame)) { eye.x = st.enemy.x; eye.z = st.enemy.z; } else { eye.x = p.x; eye.z = p.z; }
     if (Math.hypot(at.x - eye.x, at.z - eye.z) > GLASS.far) return false;
     this.last.set(p.slot, st.t);
     this.tell('spied', { t: st.t, slot: p.slot, what, id });

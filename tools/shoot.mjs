@@ -15,6 +15,9 @@ const byPier = (out, y, z) => { const o = ISLANDS.find((i) => i.pier); return { 
 const byWreck = (n, x, y, z) => { const p = { x: 0, z: 0 }; wreckToWorld(WRECKS[n], x, z, p); return { x: p.x, y: WRECKS[n].y + y, z: p.z }; };
 const sea = (from, to, more = {}) => ({ storm: 0, wait: 2500, cam: { from, to }, ...more });
 const v = (x, y, z) => ({ x, y, z });
+const onDeck = { storm: 0, wait: 1500, place: [0, 1.5, 3.6], yaw: 0.25, pitch: -0.05 };
+const boarded = { storm: 0, wait: 1200, item: 1, hour: 11, test: { holdFire: true }, foe: { far: 26, bearing: 1.57, heading: 0 }, after2: { aboard: [0.3, -1.2] } };
+const crab = GUARD_POSTS.find((g) => g.kind === 0), byCrab = { at: 'lair', storm: 0, wait: 2500, land: [crab.x + Math.sin(crab.yaw) * 2.7, crab.z + Math.cos(crab.yaw) * 2.7], yaw: (crab.yaw + Math.PI) % (Math.PI * 2), pitch: -0.25, pose: [{ i: GUARD_POSTS.indexOf(crab), act: ACT.HUNTING, age: 1 }] };
 // Cameras are placed for the cutter. Shots starting with "brig" sail the second ship.
 const SHOTS = {
   menu: { storm: 0 },
@@ -221,6 +224,16 @@ const SHOTS = {
   behind: { storm: 0, wait: 1800, item: 3, third: true, place: [1.2, 1.5, -0.4], yaw: 1.4, pitch: 0, foe: { far: 24, bearing: 1.5, heading: 0 }, test: { holdFire: true } },
   raiders: { storm: 0, wait: 1000, foe: { far: 20, bearing: 1.5, heading: 0 }, test: { anchor: 1 }, cam: ship([10, 4.6, 5], [20, 2.4, 5]) },
   climbing: { storm: 0, wait: 900, place: [0, 1.5, 0.95], yaw: 0, pitch: 0, cam: ship([7, 3.2, 4], [2.4, 1.2, 0]), climb: 1000 },
+  // The flag: from the deck, from the wheel looking up, from 60 metres, and the page it is made on.
+  flagdeck: { storm: 0, sail: 1, wait: 2500, place: [1.4, 1.5, 4.4], yaw: 3.5, pitch: 0.95 }, flagstorm: { storm: 1, sail: 0.7, wait: 4000, place: [1.4, 1.5, 4.4], yaw: 3.5, pitch: 0.95 }, flagnight: { hour: 23, storm: 0, sail: 1, wait: 2500, place: [1.4, 1.5, 4.4], yaw: 3.5, pitch: 0.95 },
+  flagfar: { storm: 0, sail: 1, wait: 4000, cam: ship([-60, 6, 8], [0, 7, 0]) }, flagfarnight: { hour: 23, storm: 0, sail: 1, wait: 4000, cam: ship([-60, 6, 8], [0, 7, 0]) }, flagfarstorm: { storm: 1, sail: 0.7, wait: 4000, cam: ship([-60, 6, 8], [0, 7, 0]) },
+  flagnear: { storm: 0, sail: 1, wait: 2500, cam: ship([-4.5, 14.5, 2.6], [0.3, 14, 1.2]) }, flagback: { storm: 0, sail: 1, wait: 2500, cam: ship([4.8, 14.5, 1.6], [0.3, 14, 1.2]) }, flagbrig: { level: 2, storm: 0, sail: 1, wait: 2500, cam: ship([-24, 9, 14], [0, 13, 0]) },
+  flagnest: { storm: 0, sail: 1, wait: 3000, place: [0, 10.5, 0.85], yaw: 0.5, pitch: 0.2 }, flagfoe: { storm: 0, wait: 3000, foe: { far: 34, bearing: 1.5, heading: 0 }, test: { holdFire: true }, cam: ship([10, 6, 8], [33, 8, 2]) },
+  flagchoose: { storm: 0, wait: 1500, choose: 'Pirates', flown: true }, flagmaker: { storm: 0, wait: 1500, pause: true, maker: true }, flagmakersmall: { storm: 0, wait: 1500, pause: true, maker: true, size: [960, 540] }, flagmakerbig: { storm: 0, wait: 1500, pause: true, maker: true, size: [2560, 1440] },
+  // Night skies: looking up from the wheel, through the masts, and out at sea.
+  sky22: { hour: 22, storm: 0, wait: 3500, place: [1.2, 2.2, -4.2], yaw: 0, pitch: 0.62 }, sky02: { hour: 2, storm: 0, wait: 3500, place: [1.2, 2.2, -4.2], yaw: 0, pitch: 0.62 }, skyeast22: { hour: 22, storm: 0, wait: 3500, place: [1.2, 2.2, -4.2], yaw: 1.7, pitch: 0.5 }, skyeast02: { hour: 2, storm: 0, wait: 3500, place: [1.2, 2.2, -4.2], yaw: 1.7, pitch: 0.5 },
+  skygaze0: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 0 }, skygaze1: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 1 }, skygaze2: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 2 }, skygaze3: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 3 }, skygaze4: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 4 }, skygaze5: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 5 }, skygaze6: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 6 }, skygaze7: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 7 },
+  skysouth22: { hour: 22, storm: 0, wait: 3500, place: [1.2, 2.2, 1.6], yaw: 3.14, pitch: 0.5 }, skywest02: { hour: 2, storm: 0, wait: 3500, place: [-1.2, 2.2, 3], yaw: -1.6, pitch: 0.5 }, skymasts: { hour: 23.5, storm: 0, sail: 1, wait: 3500, place: [0.7, 1.5, 4.5], yaw: 3.5, pitch: 0.8 }, skystorm: { hour: 23, storm: 0.5, wait: 3500, place: [1.2, 2.2, -4.2], yaw: 0, pitch: 0.62 }, skyside: { hour: 1, storm: 0, wait: 3500, cam: ship([-10, 2.5, -13], [2, 14, 12]) },
   choose: { storm: 0, wait: 1800, choose: 'Pirates' },
   chooseships: { storm: 0, wait: 2500, choose: 'Ships' },
   choosesmall: { storm: 0, wait: 1800, choose: 'Pirates', crew: 1, size: [960, 540] },
@@ -237,6 +250,14 @@ const SHOTS = {
   seashark: sea(v(40, -9, -40), v(45, -9.2, -45), { shark: [44.5, -9.6, -43.5, 1.2, 2, 5] }), seasharkturn: sea(v(40, -9, -40), v(45, -9, -45), { shark: [45, -9.1, -45, -0.7, 3, 1.2] }), seasharkfin: sea(v(40, 1.5, -40), v(50, -0.6, -50), { shark: [48, -0.95, -49, 1.2, 2, 5] }),
   seachest: { at: 'treasure', storm: 0, wait: 6500, swim: true, hands: true, key: 'KeyF', hold: 200, after: 5500, yaw: 0.6, pitch: -0.9, third: true },
   seaswim: { at: 'treasure', storm: 0, wait: 1500, dive: off(1, 0.6, 16, 1.5), yaw: 1.2, pitch: -0.1 }, seathird: { at: 'treasure', storm: 0, wait: 1500, dive: off(1, 0.6, 16, 1.8), yaw: 1.2, pitch: -0.15, third: true, key: 'KeyW', hold: 900 },
+  // Aboard the raider: the fight, what a mate sees of it, and her colours coming down.
+  boardfight: { ...boarded, yaw: 3.1, pitch: -0.08, then: 900 }, boardfight2: { ...boarded, yaw: 3.1, pitch: -0.08, then: 2000 }, boardthird: { ...boarded, third: true, yaw: 0.2, pitch: -0.2, then: 1300 },
+  boardseen: { ...boarded, then: 1500, cam: ship([4, 6.5, 2], [26, 2.5, 0]) }, boardtaken: { ...boarded, third: true, yaw: -1.2, pitch: 0.1, after2: { aboard: [0.3, -1.2], fell: true }, then: 1300 },
+  swimgun: { storm: 0, wait: 1500, swim: true, yaw: 0.6, pitch: 0.05, item: 2 }, swimrifle: { storm: 0, wait: 1500, swim: true, yaw: 0.6, pitch: 0.05, item: 3 }, tswimgun: { storm: 0, wait: 1500, swim: true, yaw: 0.6, pitch: -0.1, third: true, item: 2 },
+  // The cutlass: `swing` stops a stroke so many steps in, `ward` holds the blade up.
+  sword: { ...onDeck, item: 1 }, swordfall: { ...onDeck, item: 1, swing: [0, 10] }, swordback: { ...onDeck, item: 1, swing: [1, 10] }, swordcleave: { ...onDeck, item: 1, swing: [2, 18] }, swordlunge: { ...onDeck, item: 1, ward: true, swing: [3, 11] }, swordward: { ...onDeck, item: 1, ward: true },
+  tsword: { ...onDeck, third: true, item: 1 }, tswordfall: { ...onDeck, third: true, item: 1, swing: [0, 10] }, tswordcleave: { ...onDeck, third: true, item: 1, swing: [2, 18] }, tswordlunge: { ...onDeck, third: true, item: 1, ward: true, swing: [3, 11] }, tswordward: { ...onDeck, third: true, item: 1, ward: true },
+  swordcrab: { ...byCrab, item: 1, swing: [0, 11] }, swordcrabheavy: { ...byCrab, item: 1, swing: [2, 19] }, swordswim: { storm: 0, wait: 1500, swim: true, yaw: 0.6, pitch: -0.1, item: 1, swing: [0, 11] }, tswordswim: { storm: 0, wait: 1500, swim: true, yaw: 0.6, pitch: -0.1, third: true, item: 1, swing: [0, 11] },
   brigcannon: { level: 2, storm: 0, wait: 1500, cam: ship([0.2, 4.4, -0.6], [2.9, 2.8, 2.6]) },
 };
 const want = process.argv.slice(2);
@@ -268,7 +289,7 @@ async function one(name) {
   if (name !== 'menu' && !s.menu && !s.choose) await p.evaluate(() => { window.__dm.board(); window.__dm.stats.toggle(); });
   if (s.mortar) await p.evaluate(() => { for (const c of window.__dm.def().cannons) c.kind = 'mortar'; });
   if (s.sail !== undefined || s.station) await p.evaluate(([sail, station]) => window.__dm.net().room.send('test', { sail, anchor: 0, trim: 0.25, speed: sail ? 7 : 0, station, pace: 1 }), [s.sail ?? 0, s.station ?? 0]);
-  if (s.place) await p.evaluate(([place, yaw, pitch]) => { const d = window.__dm; d.net().room.send('test', { place }); d.controls.yaw = yaw; d.controls.pitch = pitch; }, [s.place, s.yaw, s.pitch]);
+  if (s.place) await p.evaluate(([place, yaw, pitch]) => { const d = window.__dm; d.net().room.send('test', { place }); d.controls.yaw = yaw; d.controls.pitch = pitch; }, [s.place, s.yaw ?? 0, s.pitch ?? 0]);
   if (s.dive) await p.evaluate((q) => window.__dm.net().room.send('test', { water: [q.x, q.y, q.z] }), s.dive);
   if (s.shark) await p.evaluate((h) => { window.__dm.sharks.hold = h; }, s.shark);
   if (s.swim) await p.evaluate(() => window.__dm.net().room.send('test', { swim: true }));
@@ -299,9 +320,19 @@ async function one(name) {
   if (s.away) { await p.waitForTimeout(s.away); await p.evaluate(() => { window.__dm.controls.item = 0; }); await p.waitForTimeout(500); }
   if (s.climb) { await p.evaluate(() => { const d = window.__dm; d.net().room.send('test', { swim: true, over: 1 }); d.controls.yaw = d.pose.heading - Math.PI / 2; }); await p.keyboard.down('w'); await p.waitForTimeout(s.climb); }
   if (s.click) { await p.mouse.move(800, 450); await p.mouse.down(); await p.waitForTimeout(s.click); await p.mouse.up(); }
+  if (s.ward) { await p.evaluate(() => { window.__dm.controls.warding = true; }); await p.waitForTimeout(500); }
+  if (s.swing) await p.evaluate(([cut, step]) => new Promise((done) => {
+    const d = window.__dm, w = d.weapons(), f = d.net().self.item === 1 && document.getElementById('hud') && !w.firstPerson ? d.crew[d.net().slot].fencer : w.view.fencer, was = f.update.bind(f);
+    d.controls.firing = true;
+    f.update = (...a) => { if (f.cut === cut && f.step >= step) { d.controls.firing = false; a[a.length - 1] = 0; f.update = () => {}; return done(); } was(...a); };
+  }), s.swing);
   if (s.key) { await p.keyboard.down(s.key); await p.waitForTimeout(s.hold); }
   if (s.after) { if (s.key) await p.keyboard.up(s.key); await p.waitForTimeout(s.after); }
   if (s.pause) await p.evaluate(() => window.__dm.pause());
+  // Turn to a constellation and look at it long enough for it to answer.
+  if (s.gaze !== undefined) { await p.evaluate((i) => { const d = window.__dm, c = d.constellations, v = c.middles[i].clone().applyMatrix3(d.env.u.uTurn.value); d.controls.yaw = Math.atan2(v.x, v.z) - d.pose.heading; d.controls.pitch = Math.asin(v.y) - 0.05; }, s.gaze); await p.waitForTimeout(3500); }
+  if (s.flown) { await p.getByRole('button', { name: 'Flag', exact: true }).click(); await p.getByRole('button', { name: 'Surprise me' }).click(); await p.getByRole('button', { name: 'Fly it' }).click(); await p.waitForTimeout(2500); }
+  if (s.maker) { await p.evaluate(() => window.__dm.flagMaker.show()); await p.waitForTimeout(700); }
   if (s.cam && name.startsWith('sea')) await p.evaluate(() => { document.getElementById('hud').hidden = true; });
   await p.screenshot({ path: `${OUT}${process.env.TAG ?? ''}${name}.png` });
   const info = await p.evaluate(() => { const d = window.__dm; return `calls ${d.stats.calls} tris ${d.stats.triangles} load ${Math.round(d.loadMs())} ms speed ${d.net().timeline.now[5].toFixed(1)} err ${d.renderer.getContext().getError()}`; });

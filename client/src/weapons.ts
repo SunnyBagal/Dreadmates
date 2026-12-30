@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  EYE, FRAME, ITEM, BODIES, RAIDER, aimAt, canPlank, flyBall, gunOf, holeInReach, loaded, wields,
+  CUT, EYE, FRAME, ITEM, BODIES, RAIDER, aimAt, canPlank, flyBall, gunOf, holeInReach, isUnder, loaded, wields,
   type PlayerState, type Pose, type Sea, type ShipDef, type Timber, type Vec3,
 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
@@ -8,6 +8,8 @@ import type { Controls } from './controls.ts';
 import type { Fight } from './fight.ts';
 import type { Hud } from './hud.ts';
 import type { Net } from './net.ts';
+import { Steel } from './steel.ts';
+import { HOLD } from './scene/fencer.ts';
 import { ArmsView, loading } from './scene/arms.ts';
 import type { CrewMesh, CrewView } from './scene/crew.ts';
 import type { Spray } from './scene/spray.ts';
@@ -16,7 +18,9 @@ import { S } from './timeline.ts';
 
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 interface Shot { t: number; slot: number; item: number; a: number[]; b: number[]; k: string }
-interface Cut { t: number; slot: number; at: number[][] }
+interface Cut { t: number; slot: number; cut: number; at: number[][] }
+/** A blow met by a raised blade. */
+interface Met { t: number; slot: number; how: number }
 
 /** Everything seen and heard of swords and guns. Our own answer on the step we press; what they hit is the server's word. */
 export class Weapons {
@@ -25,8 +29,12 @@ export class Weapons {
   struck = 9;
   /** Seconds since each crew slot's last blow. */
   private since = new Float32Array(BODIES).fill(9);
-  private odd = new Uint8Array(BODIES);
   private seen = new Int16Array(BODIES).fill(-1);
+  /** What each last had in hand, to hear it drawn. */
+  private had = new Int16Array(BODIES).fill(-1);
+  readonly steel: Steel;
+  /** The same for the raider's men. */
+  private theirs: number[] = [];
   private queue: { type: string; m: any }[] = [];
   private part = -1;
   private a = vec(); private b = vec(); private d = vec(); private e = vec();
@@ -38,13 +46,14 @@ export class Weapons {
   constructor(camera: THREE.Camera, slot: number, def: ShipDef, ours: Pose, crew: CrewMesh[], fight: Fight, spray: Spray, wake: Wake, audio: Audio) {
     this.slot = slot; this.fight = fight; this.spray = spray; this.wake = wake; this.audio = audio; this.crew = crew;
     this.view = new ArmsView(camera, slot);
+    this.steel = new Steel(fight, audio);
     this.wood = [{ def, pose: ours }, { def: RAIDER, pose: fight.pose }];
   }
   receive(type: string, m: any): void { this.queue.push({ type, m }); }
 
   /** What crew member `slot` has in hand and is doing with it, written into the view they are drawn from. Call for each before they are animated. */
   dress(slot: number, mine: boolean, net: Net, v: CrewView, dt: number): void {
-    const a = mine ? net.self : net.armsOf(slot), free = v.station === 0 && !v.load && v.frame !== FRAME.WATER && !v.busy;
+    const a = mine ? net.self : net.armsOf(slot), free = v.station === 0 && !v.load && !v.busy && (a?.item === ITEM.SWORD || !isUnder({ frame: v.frame, y: v.y }));
     this.since[slot] += dt;
     v.item = a && free ? a.item ?? 0 : ITEM.HANDS;
     v.charge = a ? loading(v.item, a.charge ?? 0) : 0;
@@ -52,12 +61,16 @@ export class Weapons {
       const was = this.seen[slot], now = a.blows ?? 0;
       this.seen[slot] = now;
       // Guns are shown fired by their own message, on the moment. A swing has nothing else to tell of it.
-      if (was >= 0 && was !== now && v.item === ITEM.SWORD) this.strikes(slot);
+      if (was >= 0 && was !== now && v.item === ITEM.SWORD) { this.strikes(slot); this.steel.swing(a.cut ?? 0, this.away(slot), v.frame === FRAME.WATER); }
     }
-    v.blow = this.since[slot]; v.odd = this.odd[slot] === 1; v.aim = true;
+    this.steel.drew(v.item, this.had[slot], mine ? 0 : this.away(slot), v.frame === FRAME.WATER); this.had[slot] = v.item;
+    v.blow = this.since[slot]; v.cut = a?.cut ?? 0; v.guard = a?.guard ?? 0; v.aim = true;
     this.view.give(this.crew[slot], v.item);
   }
-  private strikes(slot: number): void { this.since[slot] = 0; this.odd[slot] ^= 1; }
+  /** Metres from our eyes to one of the crew. */
+  private away(slot: number): number { return this.crew[slot].group.position.distanceTo(this.eye); }
+  private eye = new THREE.Vector3();
+  private strikes(slot: number): void { this.since[slot] = 0; }
 
   /** Before inputs are sent: what the crosshair is on, and which moment we are looking at. */
   aim(controls: Controls, net: Net, camera: THREE.PerspectiveCamera, feet: THREE.Vector3): void {
@@ -79,6 +92,7 @@ export class Weapons {
     controls.mending = p.frame === FRAME.SHIP && p.station === 0 && (holeInReach(net.holes, p) !== undefined || canPlank(net.ship, p, net.voyage.hull, net.voyage.planks));
   }
 
+  private firstPerson = true;
   private marked = false;
   /** What is in hand, for the corner of the screen, and a mark on the crosshair when a blow lands. */
   show(hud: Hud, me: PlayerState): void {
@@ -90,23 +104,41 @@ export class Weapons {
 
   update(net: Net, controls: Controls, sea: Sea, camera: THREE.PerspectiveCamera, feet: THREE.Vector3, eyes: boolean, dt: number): void {
     const T = net.timeline.now, t = T[S.t], me = net.self, slot = net.slot, item = wields(me);
-    this.struck += dt;
+    this.struck += dt; this.firstPerson = eyes;
     this.fight.men.bits = net.voyage.men;
-    this.fight.crew.forEach((c, i) => this.view.give(c, this.fight.men.item(i)));
+    const men = this.fight.men;
+    this.fight.crew.forEach((c, i) => {
+      const it = men.item(i), far = this.fight.ship.group.visible ? c.group.getWorldPosition(this.look).distanceTo(this.eye) : 99;
+      this.view.give(c, it);
+      this.steel.drew(it, this.theirs[i] ?? -1, far, false); this.theirs[i] = it;
+      if (men.began[i]) { men.began[i] = false; this.steel.threat(men.cut[i], far); }
+    });
     // The counter goes up on the very step we press, and only then.
     const was = this.seen[slot], now = me.blows ?? 0, more = (now - was) & 255;
     this.seen[slot] = now;
     const blow = was >= 0 && more > 0 && more < 128;
     if (blow) {
       this.strikes(slot);
-      if (item === ITEM.SWORD) this.audio.swish();
+      if (item === ITEM.SWORD) this.steel.swing(me.cut ?? 0, 0, me.frame === FRAME.WATER);
     }
-    this.view.update(eyes && !this.busy, item, this.since[slot], loading(item, me.charge ?? 0), this.odd[slot] === 1, me.grounded ? Math.hypot(me.vx, me.vz) : 0, dt);
+    this.view.update(eyes && !this.busy, item, this.since[slot], loading(item, me.charge ?? 0), me.cut ?? 0, me.guard ?? 0, me.frame === FRAME.WATER, me.grounded ? Math.hypot(me.vx, me.vz) : 0, dt);
+    this.eye.copy(camera.position);
+    if (item === ITEM.SWORD) this.steel.update(this.view.fencer, me.frame === FRAME.WATER, feet, controls.aimYaw, controls.aimPitch, T[S.foe] ? this.wood : this.wood.slice(0, 1), dt);
+    this.trail(slot, eyes, camera);
     if (blow && gunOf(item)) this.fire(item, controls, sea, T, camera, feet, eyes);
     const c = loading(item, me.charge ?? 0), part = c > 0 ? Math.min(2, Math.floor(c * 3)) : -1;
     if (part !== this.part) { this.part = part; if (part >= 0) this.audio.ram(part); }
 
     while (this.queue.length && (this.queue[0].m.t <= t || this.queue[0].m.slot === slot)) this.play(this.queue.shift()!, slot, T, sea, camera, feet);
+  }
+  /** The lines that points leave in the air, ours and everybody's. */
+  private trail(mine: number, eyes: boolean, camera: THREE.Camera): void {
+    const l = this.view.trails;
+    l.begin();
+    for (let i = 0; i < this.crew.length; i++) if (i !== mine && this.crew[i].group.visible) l.add(this.crew[i].fencer, this.crew[i].place);
+    for (const c of this.fight.crew) if (this.fight.ship.group.visible) l.add(c.fencer, c.place);
+    if (eyes) { camera.updateMatrixWorld(); l.add(this.view.fencer, this.view.place); } else l.add(this.crew[mine].fencer, this.crew[mine].place);
+    l.end();
   }
   /** Set while digging, hauling or eating: the weapon is put by. */
   busy = false;
@@ -139,8 +171,13 @@ export class Weapons {
   private play({ type, m }: { type: string; m: any }, mine: number, T: Float64Array, sea: Sea, camera: THREE.PerspectiveCamera, feet: THREE.Vector3): void {
     if (type === 'cut') {
       const c = m as Cut;
-      for (const at of c.at) { this.set(this.b, at); this.dust(this.b); this.audio.smack(Math.hypot(this.b.x - camera.position.x, this.b.z - camera.position.z)); }
-      if (c.slot === mine) this.struck = 0;
+      for (const at of c.at) this.steel.landed(at, c.cut, c.slot === mine, camera.position);
+      if (c.slot === mine) this.struck = 0; else this.crew[c.slot]?.fencer.meet(c.cut === CUT.CLEAVE ? HOLD.heavy : HOLD.light);
+      return;
+    }
+    if (type === 'met') {
+      const w = m as Met, own = w.slot === mine && this.firstPerson, who = w.slot < 0 ? this.fight.crew[-1 - w.slot] : this.crew[w.slot];
+      if (who) this.steel.parried(own ? this.view.fencer : who.fencer, own ? this.view.place : who.place, w.how, w.slot === mine, camera.position);
       return;
     }
     const s = m as Shot, { a, b, d } = this, big = s.item === ITEM.RIFLE;

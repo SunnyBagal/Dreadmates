@@ -3,7 +3,8 @@ import { GUN, MAST_LADDER, TRIM_MAX, cabinFurniture, clamp, deckHeight, holdCeil
 import { Builder, type V } from './build.ts';
 import { CARD, cardTexture, compassCard, helmCompass, itemMaterial } from './models/index.ts';
 import type { Env } from './env.ts';
-import { sailTexture, woodTextures } from './textures.ts';
+import { FlagCloth, flagTint } from './flag.ts';
+import { SAIL_MARK, sailTexture, woodTextures } from './textures.ts';
 import { bakeLamps } from './bake.ts';
 import { lamplit, submerge } from './water.ts';
 
@@ -41,7 +42,10 @@ export class ShipMesh {
   /** The compass card beside the wheel. */
   private card: THREE.Mesh | undefined;
   private jib: THREE.Mesh | undefined;
-  private pennant = new THREE.Group();
+  /** Her flag, above the lookout's head. `hoisted` strikes it. */
+  readonly flag: FlagCloth;
+  /** The mainsail's cloth, and the colour its mark is painted in. */
+  private canvas: THREE.CanvasTexture | undefined; private mark = SAIL_MARK;
   private rig = new THREE.Group();
   private anchor: THREE.Mesh;
   private cable: THREE.Mesh;
@@ -99,7 +103,10 @@ export class ShipMesh {
     this.lever.position.set(s0.x, D.deck + 1.02, s0.z);
     // Raiders are never steered from close by, so theirs is left out.
     if (!enemy) this.compass();
-    this.flag();
+    const staff = def.mast.top - 0.25;
+    this.flag = new FlagCloth(env, 4.2 * def.fit, staff + 0.3, 1.5);
+    this.flag.group.position.z = def.mast.z;
+    this.group.add(this.flag.group);
     const cap = new Builder(); capstanParts(cap);
     this.capstan = this.add(cap, wood);
     this.capstan.position.set(0, deckY(D.capstanZ), D.capstanZ);
@@ -175,23 +182,14 @@ export class ShipMesh {
     this.group.add(at);
   }
 
-  /** A long pennant at the masthead that always streams with the wind. */
-  private flag(): void {
-    const g = new THREE.PlaneGeometry(1, 1, 18, 2), len = 2.6 * D.fit;
-    g.translate(0.5, 0, 0);
-    const m = new THREE.MeshStandardMaterial({ color: 0xc23a2c, roughness: 0.9, side: THREE.DoubleSide });
-    m.onBeforeCompile = (s) => {
-      s.uniforms.uTime = this.env.u.uTime; s.uniforms.uStorm = this.env.u.uStorm;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uStorm;')
-        .replace('#include <begin_vertex>', /* glsl */ `
-          float q = position.x, beat = uTime * mix(6.0, 11.0, uStorm);
-          vec3 transformed = vec3(sin(q * 8.0 - beat) * 0.16 * q, position.y * 0.55 * (1.0 - q * 0.86) - q * q * mix(0.45, 0.1, uStorm) + sin(q * 5.0 - beat * 0.7) * 0.05 * q, q * ${len.toFixed(2)});`);
-    };
-    const mesh = new THREE.Mesh(g, m);
-    mesh.frustumCulled = false;
-    this.pennant.add(mesh);
-    this.pennant.position.set(0, D.mast.top - 0.35, D.mast.z);
-    this.group.add(this.pennant);
+  /** Hoist the crew's flag, and paint the mark on their mainsail to match. */
+  fly(text: string): void {
+    if (text === this.flag.text) return;
+    this.flag.fly(text);
+    const tint = flagTint(text);
+    if (!this.canvas || tint === this.mark) return;
+    this.mark = tint;
+    sailTexture(true, tint, this.canvas);
   }
 
   /** Mainsail and jib. The cloth is bent in the vertex shader: `uSet` lowers it, `uFill` is the wind in it. */
@@ -238,7 +236,9 @@ export class ShipMesh {
       const g = new THREE.PlaneGeometry(1, 1, 22, 16);
       g.translate(0.5, 0.5, 0);
       const mm = mat.clone();
-      mm.map = sailTexture(kind === 'main' && !D.paint.cloth);
+      const ours = kind === 'main' && !D.paint.cloth, map = sailTexture(ours);
+      mm.map = map;
+      if (ours) this.canvas = map;
       if (D.paint.cloth) mm.color.setHex(D.paint.cloth);
       mm.onBeforeCompile = patch(kind);
       mm.customProgramCacheKey = () => `sail-${kind}-${level}`;
@@ -279,8 +279,14 @@ export class ShipMesh {
     this.clear = Math.min(1, this.clear + dt * 4);
     this.ghosts.forEach((g, i) => { g.visible = gun >= 0; g.matrixWorldNeedsUpdate = true; (g.material as THREE.Material).opacity = lerp(1, i ? 0.3 : 0.14, this.clear); });
   }
+  /** How far down her colours are, 0 at the masthead to 1 gone. Struck, they come down by themselves. */
+  private struck = 0;
+  strike(on: boolean, dt: number): void {
+    this.struck = on ? Math.min(1, this.struck + dt / 2.6) : 0;
+    this.flag.hoisted = 1 - this.struck;
+  }
   /** Take the sails out of the picture for someone aiming a cannon. */
-  furlFor(gunner: boolean): void { this.rig.visible = this.pennant.visible = !gunner; if (this.jib) this.jib.visible = !gunner; }
+  furlFor(gunner: boolean): void { this.rig.visible = !gunner; if (this.jib) this.jib.visible = !gunner; }
 
   update(p: ShipPose, storm: number): void {
     this.aimGuns();
@@ -290,7 +296,7 @@ export class ShipMesh {
     this.lever.rotation.z = -p.trim * 0.75;
     // The mark at the top is the bow: the card turns under it until the heading is there.
     this.card?.rotation.set(CARD.lean, 0, p.heading);
-    this.pennant.rotation.y = p.wind - p.heading;
+    this.flag.update(p.wind - p.heading, storm, this.env.u.uTime.value);
     this.capstan.rotation.y = p.anchor * Math.PI * 4;
     this.rig.rotation.y = p.trim * TRIM_MAX;
     const d = this.def, az = d.capstanZ + 0.5;
@@ -692,6 +698,10 @@ function mast(b: Builder, m: Builder): void {
   const rad = (h: number) => lerp(M.r, thin, clamp((h - y) / (N.y - y), 0, 1));
   b.color(PINE);
   b.bar([0, y, M.z], [0, N.y, M.z], M.r, thin, 14); b.bar([0, N.y, M.z], [0, M.top, M.z], thin, 0.07, 12);
+  // The flag's own staff, tall enough that the cloth clears the lookout's head, with a gilt ball on it.
+  const tip = M.top + 2.8 * D.fit + 0.2;
+  b.bar([0, M.top - 0.5, M.z - 0.06], [0, tip, M.z - 0.06], 0.045, 0.035, 8);
+  m.color(GOLD); m.spin([0, tip - 0.02, M.z - 0.06], [0, 1, 0], [[0, 0.03], [0.04, 0.09], [0.1, 0.11], [0.16, 0.08], [0.2, 0.01]], 8);
   m.color(0x35353a); for (const t of [0.06, 0.2, 0.38, 0.58, 0.78]) { const h = lerp(y, N.y, t); m.bar([0, h, M.z], [0, h + 0.14, M.z], rad(h) + 0.025, rad(h) + 0.025, 14); }
   b.color(OAK_DARK); b.spin([0, y, M.z], [0, 1, 0], [[0, M.r + 0.28], [0.2, M.r + 0.26], [0.28, M.r + 0.06]], 10);
   // Sail winch: a frame square to the mast, its rope running straight up to the yard.
