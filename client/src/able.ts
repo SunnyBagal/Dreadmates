@@ -23,6 +23,7 @@ export class Abilities {
   set guards(g: GuardsView) { this.v.guards = g; }
   private views: ReturnType<typeof HERO_VIEWS>;
   private v: View;
+  private could = false;
 
   constructor(audio: Audio, spray: Spray, depths: Underworld, env: Env) {
     this.v = {
@@ -58,8 +59,10 @@ export class Abilities {
     v.eye.x = feet.x; v.eye.y = feet.y + EYE; v.eye.z = feet.z;
     aimAt(controls.aimYaw, controls.aimPitch, v.look);
     v.awake = playing && net.hp > 0 && me.station !== STATION.DOWN;
-    v.ready = v.awake && mayAble(me);
-    v.press = v.ready && controls.tapped('KeyQ');
+    // The step has run by now and may have spent this very press, so what counts is whether it could be used before that.
+    const before = this.could;
+    v.ready = this.could = v.awake && mayAble(me);
+    v.press = v.awake && (v.ready || before) && controls.tapped('KeyQ');
     this.calls.update(v);
     v.hint = '';
     for (const k in this.views) this.views[k]!.draw?.(v);
