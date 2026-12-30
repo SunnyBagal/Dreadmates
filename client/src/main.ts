@@ -618,7 +618,9 @@ function setMode(to: typeof mode): void {
 let pausedAt = -1e9;
 /** We gave the mouse back on purpose because Cmd was pressed. */
 let lent = false, lentAt = 0, moved = 0;
-/** The panel's right-hand side: settings or controls. */
+/** Where sponsors would stand is drawn only when asked for. */
+pause.classList.toggle('sponsors', params.get('ads') === '1');
+/** What the panel shows: settings or controls. */
 function page(name: string): void {
   for (const p of pause.querySelectorAll<HTMLElement>('[data-page]')) p.hidden = p.dataset.page !== name;
   for (const b of pause.querySelectorAll<HTMLElement>('[data-go]')) b.setAttribute('aria-current', String(b.dataset.go === name));

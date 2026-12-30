@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/src/choose.css">
 <link rel="stylesheet" href="/src/look.css">
 <link rel="stylesheet" href="/src/orders.css">
+<link rel="stylesheet" href="/src/pause.css">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -94,19 +95,22 @@
   <div id="extras" hidden><button class="invite slab" data-label="Copy invite link">Copy invite link</button></div>
 </main>
 <section id="pause" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
-  <div class="panel board">
-    <nav>
-      <h2 id="pause-title"><img src="/logo.webp" width="2240" height="864" alt="Dreadmates"></h2>
-      <p id="pause-crew"></p>
-      <button id="resume" class="plate main">Resume <kbd>Esc</kbd></button>
-      <button data-go="settings" class="slab">Settings</button>
-      <button data-go="controls" class="slab">Controls</button>
-      <button id="crewing" class="slab">Crew and ship</button>
-      <button id="make-flag" class="slab">Your flag</button>
-      <button class="invite slab" data-label="Invite a mate">Invite a mate</button>
-      <button id="exit" class="slab">Exit to title</button>
-      <p id="pause-hint" role="status"></p>
-    </nav>
+  <!-- Room for sponsors, and nothing in it. They take no clicks. `?ads=1` draws their outlines. Sizes and when each fits: src/pause.css -->
+  <div class="sponsor" id="sponsor-top" aria-hidden="true"></div>
+  <div class="sponsor" id="sponsor-left" aria-hidden="true"></div>
+  <div class="sheet">
+    <header>
+      <div><h2 id="pause-title">Paused</h2><p id="pause-crew"></p></div>
+      <button id="resume">Resume <kbd>Esc</kbd></button>
+    </header>
+    <div class="acts">
+      <button id="crewing">Crew and ship</button>
+      <button id="make-flag">Your flag</button>
+      <button class="invite" data-label="Invite a mate">Invite a mate</button>
+      <button id="exit">Exit to title</button>
+    </div>
+    <p id="pause-hint" role="status"></p>
+    <nav aria-label="Pages"><button data-go="settings">Settings</button><button data-go="controls">Controls</button></nav>
     <form data-page="settings">
       <fieldset><legend>Camera sway</legend><small>How much your view rocks with the ship</small>
         <div class="seg"><label><input type="radio" name="motion" value="0"><span>Steady</span></label><label><input type="radio" name="motion" value="0.5"><span>Gentle</span></label><label><input type="radio" name="motion" value="1"><span>Full</span></label></div></fieldset>
@@ -118,9 +122,9 @@
       <label class="row"><span>Voices</span><input name="voices" type="range" min="0" max="1" step="0.05"><output></output></label>
       <label class="row"><span>Mouse speed</span><input name="sens" type="range" min="0.3" max="2.5" step="0.1"><output></output></label>
       <label class="row"><span>Field of view</span><input name="fov" type="range" min="60" max="100" step="1"><output></output></label>
-      <label class="row"><span>Invert up and down</span><input name="invert" type="checkbox" class="switch"></label>
-      <label class="row"><span>Show key hints</span><input name="hints" type="checkbox" class="switch"></label>
-      <button type="reset" class="slab">Reset to defaults</button>
+      <label class="row"><span>Invert up and down</span><input name="invert" type="checkbox" class="flip"></label>
+      <label class="row"><span>Show key hints</span><input name="hints" type="checkbox" class="flip"></label>
+      <button type="reset">Reset to defaults</button>
     </form>
     <div data-page="controls" hidden>
       <h3>On foot</h3>
@@ -138,6 +142,7 @@
       <dl><dt>5</dt><dd>Spyglass. With empty hands, the right button holds it up. The wheel zooms. Rest it on something for a second to mark it for the crew</dd><dt>V</dt><dd>First or third person</dd><dt>B</dt><dd>Calm or storm</dd><dt>Cmd</dt><dd>Frees the mouse, for a screenshot. Click to take it back</dd><dt>Esc</dt><dd>Open or close this panel</dd></dl>
     </div>
   </div>
+  <div class="sponsor" id="sponsor-right" aria-hidden="true"></div>
 </section>
 <script type="module" src="/src/main.ts"></script>
 </body>
