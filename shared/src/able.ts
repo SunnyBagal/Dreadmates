@@ -1,6 +1,7 @@
 import { BTN, FRAME, GRAVITY, approach, clamp, foeFrame, onDeck, onFoe, onShip } from './constants.ts';
 import { groundHeight, ISLANDS } from './islands.ts';
 import { HERO } from './heroes.ts';
+import { WIND } from './heroes/gale.ts';
 import { GAFF } from './heroes/hauls.ts';
 import { STEPS } from './heroes/steps.ts';
 import { MOVES } from './moves.ts';
@@ -23,8 +24,12 @@ export interface Able {
   knack: number;
   /** Rook: one of HOOK, what it holds in the player's own space, and how much rope is out. */
   hook: number; ax: number; ay: number; az: number; rope: number;
+  /** Gale's wind is up behind Rook: one of GUST. The server says so, and the shared step makes use of it. */
+  gust: number;
 }
-export const freshAble = (): Omit<Able, 'hero'> => ({ cool: 0, beat: 0, knack: 0, hook: 0, ax: 0, ay: 0, az: 0, rope: 0 });
+export const freshAble = (): Omit<Able, 'hero'> => ({ cool: 0, beat: 0, knack: 0, hook: 0, ax: 0, ay: 0, az: 0, rope: 0, gust: 0 });
+/** No wind, a wind to let go into, or thrown by it and not yet down. */
+export const GUST = { NONE: 0, UP: 1, FLUNG: 2 } as const;
 
 /** Steps between two presses, the first of which came to nothing. */
 export const TAP = 30;
@@ -76,7 +81,7 @@ export function stepRope(d: ShipDef, p: PlayerState, i: PlayerInput, pressed: nu
   if (p.knack! > 0) { p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; return; }
   if (!p.hook || p.hook === HOOK.FLUNG) { p.station = STATION.NONE; return; }
   if (pressed & (BTN.JUMP | BTN.USE)) {
-    if (pressed & BTN.JUMP && p.hook === HOOK.SWING) { p.vx *= GRAPPLE.fling; p.vz *= GRAPPLE.fling; p.vy += 3.4; }
+    if (pressed & BTN.JUMP && p.hook === HOOK.SWING) { const far = GRAPPLE.fling * (p.gust === GUST.UP ? WIND.flings : 1); p.vx *= far; p.vz *= far; p.vy += 3.4; if (p.gust) p.gust = GUST.FLUNG; }
     return letGo(p);
   }
   if (p.hook === HOOK.HAUL) {
