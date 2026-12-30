@@ -141,6 +141,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.targets.push(this.sharks);
     this.targets.push(new Ships(this.battle, (x, z) => this.sea.height(x, z)));
     this.arsenal = new Arsenal(this.ship, this.battle.foes, this.targets, (type, m) => this.tell(type, m), (slot, damage) => this.ables.ults.charge(slot, damage / CHARGE.harm));
+    this.haul.onTreasure = (slot) => this.ables.ults.charge(slot, CHARGE.treasure);
     this.battle.home = (slot) => this.ables.ults.charge(slot, CHARGE.ball);
     this.state.bound = 0;
     this.brains = new Brains({
