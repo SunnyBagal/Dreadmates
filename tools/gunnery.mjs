@@ -30,11 +30,15 @@ async function run(ship, mode) {
         const until = performance.now() + 1500;
         while (performance.now() < until || f.loading[gun] > 0) { await frame(); d.controls.pitch += Math.max(-0.02, Math.min(0.02, (range - said()) * 0.0008)); if (performance.now() > until + 2000) break; }
         const s = f.aim, yaw = d.pose.heading + d.controls.yaw, claim = said(), T = d.net().timeline.now, from = f.sight ? { ...f.sight.from } : { x: s.x, z: s.z }, mark = f.sight ? { x: f.sight.at.x, z: f.sight.at.z } : { x: from.x + Math.sin(yaw) * claim, z: from.z + Math.cos(yaw) * claim };
-        const number = document.querySelector('#gauge2 > :last-child')?.textContent, before = fired.length, t0 = performance.now();
+        const number = f.sight ? Math.round(f.sight.range) : document.querySelector('#gauge2 > :last-child')?.textContent, before = fired.length, t0 = performance.now();
         dispatchEvent(new MouseEvent('mousedown', { button: 0 })); dispatchEvent(new MouseEvent('mouseup', { button: 0 }));
         while (fired.length === before && performance.now() - t0 < 1500) await frame();
         const shot = fired[before];
-        if (!shot) { rows.push({ range, lost: true }); continue; }
+        if (!shot) {
+          const how = { loading: f.loading[gun], station: d.net().self.station, held: performance.now() < d.controls.pulled, waited: performance.now() - t0 };
+          while (fired.length === before && performance.now() - t0 < 5000) await frame();
+          rows.push({ range, lost: true, gun, ...how, came: fired.length > before ? performance.now() - t0 : 0 }); continue;
+        }
         while (!landed.has(shot.id) && performance.now() - t0 < 9000) await frame();
         const h = landed.get(shot.id);
         if (!h || h.k !== 'sea') { rows.push({ range, struck: h?.k }); continue; }
@@ -48,6 +52,7 @@ async function run(ship, mode) {
     }, [RANGES, each, gun]));
   }
   await p.close();
+  for (const o of out) if (o.lost) console.log('no shot', ship, mode, JSON.stringify(o, (_, v) => typeof v === 'number' ? +v.toFixed(2) : v));
   const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
   return RANGES.map((r) => {
     const all = out.filter((o) => o.range === r), rows = all.filter((o) => o.fell);
