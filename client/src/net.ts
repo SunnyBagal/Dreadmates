@@ -1,5 +1,5 @@
 import { Client, CloseCode, Predict, type Reconciler, type Room } from '@colyseus/sdk';
-import { FOES, FOE_MEN, FRAME, BODIES, ride, PORT, ROOM, shipOfLevel, stepPlayer, type Arms, type Flow, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState, type Swell } from '@dreadmates/shared';
+import { FOES, FOE_MEN, FRAME, BODIES, drag, ride, PORT, ROOM, shipOfLevel, stepPlayer, type Arms, type Drawing, type Flow, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState, type Swell } from '@dreadmates/shared';
 import { C, M, RAID, S, Timeline } from './timeline.ts';
 
 export type Mate = PlayerState & { slot: number; hero: number; name: string; bot: boolean };
@@ -10,6 +10,7 @@ export interface Hole { x: number; y: number; z: number; open: boolean; mend: nu
 interface Raider { is: number; ship?: ShipState; men: number; fencers?: ArrayLike<Fencer> }
 interface Voyage { t: number; storm: number; swell?: Swell; level: number; captain: number; ship: ShipState; foes: ArrayLike<Raider>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; brig: boolean; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
 /** What the band plays. See `server/src/conductor.ts`. */
+interface Voyage { /** Missing until we are near the black island. */ guards?: ArrayLike<Drawing> }
 interface Voyage { tune: number; tuneAt: number; danger: number }
 type Input = { data: PlayerInput; send(): number };
 
@@ -81,7 +82,7 @@ export class Net {
     this.predict = Predict.get(room);
     this.me = this.predict.reconciler(self as never, {
       input,
-      step: (ctx, s, i) => { stepPlayer(ship, s as Crew, i as PlayerInput, ctx.dt); if ((s as Crew).frame === FRAME.WATER) { this.adrift(s as Crew); ride((state as Voyage).flows, s as Crew, ctx.dt); } },
+      step: (ctx, s, i) => { if (state.hp[self.slot] > 0) drag(state.guards, s as Crew, ctx.dt); stepPlayer(ship, s as Crew, i as PlayerInput, ctx.dt); if ((s as Crew).frame === FRAME.WATER) { this.adrift(s as Crew); ride((state as Voyage).flows, s as Crew, ctx.dt); } },
       smoothMs: 70,
       // Changing frame moves `frame` by 1000, so it cuts cleanly. The renderer glides it in world space.
       snap: 40,
@@ -90,7 +91,7 @@ export class Net {
       warnOnDivergence: 1e6,
     }) as unknown as Reconciler<Crew, PlayerInput>;
     room.onStateChange(() => this.record());
-    for (const type of ['fire', 'hit', 'news', 'sold', 'bought', 'refused', 'bail', 'blast', 'shot', 'cut', 'met', 'say', 'skip', 'hook', 'patch', 'spied']) room.onMessage(type, (m: any) => this.onBattle(type, m));
+    for (const type of ['fire', 'hit', 'news', 'sold', 'bought', 'refused', 'bail', 'blast', 'felled', 'shot', 'cut', 'met', 'say', 'skip', 'hook', 'patch', 'spied']) room.onMessage(type, (m: any) => this.onBattle(type, m));
     room.reconnection.maxRetries = TRIES; room.reconnection.minUptime = 0; // Otherwise a line cut in the first moments aboard is never mended.
     room.onDrop(() => { this.givenUp = true; this.hold = this.keepSeat(); this.onHold(true); });
     room.onReconnect(() => { this.silent = 0; this.givenUp = false; this.keepSeat(); this.timeline.resync(); this.onHold(false); });
