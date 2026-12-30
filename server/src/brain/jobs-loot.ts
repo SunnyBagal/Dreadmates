@@ -1,4 +1,4 @@
-import { ACT, BTN, COUNTER_AT, FRAME, LOOT, ORDER, PIT, TRADER, TREASURE, atTrader, digSite, haulage, isBucket, landFloor, onShip } from '@dreadmates/shared';
+import { ACT, BTN, COUNTER_AT, FRAME, HERO, LOOT, ORDER, PIT, TRADER, TREASURE, atTrader, digSite, haulage, inWreck, isBucket, landFloor, onShip, roomForPlanks } from '@dreadmates/shared';
 import type { Brains } from './brains.ts';
 import { JOB } from './kinds.ts';
 import { DONE, FAIL, GOING, flat, vec, type Job, type Mind } from './mind.ts';
@@ -7,9 +7,12 @@ import { go, railBy } from './travel.ts';
 const w = vec(), l = vec();
 const BIG = (kind: number): boolean => kind === LOOT.CHEST || kind === LOOT.HOARD;
 /** Is a person close enough to this to be about to take it themselves? */
-const theirs = (b: Brains, x: number, z: number, frame: number): boolean => b.folk.some((p) => !p.bot && p.frame === frame && !p.load && Math.hypot(p.x - x, p.z - z) < 1.7);
+const theirs = (b: Brains, x: number, z: number, frame: number): boolean => b.folk.some((p) => !p.bot && p.frame === frame && !p.load && !b.limp(p) && Math.hypot(p.x - x, p.z - z) < 1.7);
 /** Somebody to go ashore with, or told to go looting. */
 const errand = (b: Brains, m: Mind, x: number, z: number, near: number): boolean => m.order === ORDER.LOOT || b.folk.some((p) => !p.bot && p.frame === FRAME.LAND && Math.hypot(p.x - x, p.z - z) < near);
+
+/** What stays with the ship: things bought from the trader, and planks while there is room for them. */
+const ours = (b: Brains, a: { kind: number; kept?: boolean }): boolean => !!a.kept || (a.kind === LOOT.PLANKS && roomForPlanks(b.world.st.planks));
 
 /** With a boathook from the rail. */
 const HOOK: Job = {
@@ -44,7 +47,7 @@ const RAISE: Job = {
   seek(b, m, offer) {
     const { st, sim } = b.world;
     if (!onShip(m.p.frame) || m.p.load || sim.flood >= 1 || sim.speed > 3) return;
-    for (let i = 0; i < st.loot.length; i++) { const a = st.loot[i]; if (a.kind && !a.by && a.deep && a.frame === FRAME.WATER && flat(a, sim) < 15) offer(i, 46); }
+    for (let i = 0; i < st.loot.length; i++) { const a = st.loot[i]; if (a.kind && !a.by && a.deep && a.frame === FRAME.WATER && !inWreck(a.x, a.z) && flat(a, sim) < 15) offer(i, 46 + (m.p.hero === HERO.NIX ? 3 : 0)); }
   },
   act(b, m, dt) {
     const { st, def, sim } = b.world, a = st.loot[m.at], { p, body } = m;
@@ -108,13 +111,14 @@ const LIFT: Job = {
       const a = st.loot[i];
       if (!a.kind || a.by || a.deep) continue;
       if (a.frame === FRAME.SHIP) { if (selling && BIG(a.kind) && !theirs(b, a.x, a.z, FRAME.SHIP)) offer(i, 50); continue; }
-      if (a.frame !== FRAME.LAND || theirs(b, a.x, a.z, FRAME.LAND)) continue;
+      // Nobody goes over the side of a ship that is not lying still.
+      if (a.frame !== FRAME.LAND || (onShip(m.p.frame) && sim.anchor < 0.6) || theirs(b, a.x, a.z, FRAME.LAND)) continue;
       const far = flat(a, sim);
       if (far > 110 || !errand(b, m, a.x, a.z, 30)) continue;
       if (a.kind === LOOT.FRUIT) { if (!b.full && !b.foe) offer(i, 30 - Math.hypot(m.p.x - a.x, m.p.z - a.z) * 0.1); continue; }
       // Laying hands on the hoard wakes the island. That is for a person to decide, or for when nothing there is left alive.
       if (a.kind === LOOT.HOARD && st.guards.some((g) => g.act !== ACT.DEAD)) continue;
-      if (trading && !BIG(a.kind)) continue;
+      if (trading && !BIG(a.kind) && !ours(b, a)) continue;
       // Digging comes before carrying, while there are others to carry.
       offer(i, (BIG(a.kind) ? 49 : 45) - Math.hypot(b.at(m.p, w).x - a.x, b.at(m.p, w).z - a.z) * 0.05);
     }
@@ -155,7 +159,7 @@ const STOW: Job = {
     const a = b.carried(m.p);
     if (!a) return;
     const trader = m.p.frame === FRAME.LAND && Math.hypot(m.p.x - TRADER.x, m.p.z - TRADER.z) < TRADER.r + 20;
-    if (trader || (m.order === ORDER.LOOT && BIG(a.kind) && b.world.helm.docked(b.world.def, b.world.sim) === TRADER)) return;
+    if ((trader && !ours(b, a)) || (m.order === ORDER.LOOT && BIG(a.kind) && b.world.helm.docked(b.world.def, b.world.sim) === TRADER)) return;
     offer(0, onShip(m.p.frame) ? 53 : 51);
   },
   act(b, m, dt) {
@@ -187,6 +191,7 @@ const SELL: Job = {
   seek(b, m, offer) {
     const { st, sim, pose, def, helm } = b.world, a = b.carried(m.p), near = helm.docked(def, sim) === TRADER;
     if (!near && !(m.p.frame === FRAME.LAND && Math.hypot(m.p.x - TRADER.x, m.p.z - TRADER.z) < TRADER.r + 20)) return;
+    if (a && ours(b, a)) return;
     if (a && (m.order === ORDER.LOOT || m.p.frame === FRAME.LAND)) return offer(0, 55);
     if (m.order !== ORDER.LOOT) return;
     if (st.loot.some((o) => o.kind && !o.by && o.frame === FRAME.SHIP && BIG(o.kind))) return;
@@ -194,7 +199,7 @@ const SELL: Job = {
   },
   act(b, m, dt) {
     const { p, body } = m, { st, pose } = b.world;
-    if (!b.carried(p) && !haulage(st.loot, pose, st.voyage, bill).n) return DONE;
+    if (b.carried(p) ? ours(b, b.carried(p)!) : !haulage(st.loot, pose, st.voyage, bill).n) return DONE;
     const x = COUNTER_AT.x + 0.3, z = COUNTER_AT.z + (p.slot - 2) * 0.45;
     if (p.frame === FRAME.LAND && atTrader(p.x, p.z) && Math.hypot(p.x - x, p.z - z) < 1.2) {
       const yaw = body.toward(TRADER.x + (TRADER.trader?.x ?? 0), COUNTER_AT.z);
