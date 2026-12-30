@@ -203,6 +203,7 @@ const SHOTS = {
   wardenrampage: guard(0, ACT.RAMPAGE, 1.4, 7, 0.5, 1.8, 2.2), wardenreap: guard(0, ACT.REAP, 0.74, 7, 0.5, 1.8, 2), wardenrush: guard(0, ACT.RUSH, 0.95, 7, 0.7, 1.7, 1.8), wardenpull: guard(0, ACT.PULL, 0.98, 11, 1.1, 3, 1.4, { part: 1 }),
   wardenwhirl: guard(0, ACT.WHIRL, 2.6, 13, 0.4, 4, 1.8, { part: 1 }), wardenleap: guard(0, ACT.LEAP, 1.15, 17, 0.7, 5, 2.4, { part: 1, out: 9 }), wardenring: guard(0, ACT.RING, 1.35, 15, 0.4, 4.6, 1.2, { part: 2 }), wardenturn: guard(0, ACT.TURN, 1.9, 7, 0.3, 1.8, 2.4, { part: 2 }), wardenopen: guard(0, ACT.REELING, 1.4, 5, 0.4, 1.7, 1.5, { part: 2 }), skullrake: guard(1, ACT.RAKE, 0.52, 4, 0.4), skullcover: guard(1, ACT.COVER, 1.5, 4.2, 0.5),
   // What it is like to stand there with all of them up.
+  felled: { at: 'lair', storm: 0, wait: 1200, land: [LAIR.x + 3, LAIR.z], yaw: Math.PI / 2, pitch: -0.05, after2: { guards: 'wake' }, then: 2500, fall: true },
   brawl: { at: 'lair', storm: 0, wait: 1200, land: [LAIR.x + 3, LAIR.z], yaw: Math.PI / 2, pitch: -0.05, after2: { guards: 'wake' }, then: 3300 },
   // The Galleon, all round and below, from the wheel, at a gun, at a pier, and hurt.
   galleonside: { level: 3, storm: 0, sail: 1, wait: 5000, cam: ship([-32, 7, 19], [0, 7, 0]) }, galleonstern: { level: 3, storm: 0, sail: 1, wait: 5000, cam: ship([17, 9, -38], [0, 6, 4]) },
@@ -391,6 +392,7 @@ async function one(name) {
   }), s.swing);
   if (s.key) { await p.keyboard.down(s.key); await p.waitForTimeout(s.hold); }
   if (s.after) { if (s.key) await p.keyboard.up(s.key); await p.waitForTimeout(s.after); }
+  if (s.fall) { await p.waitForFunction(() => window.__dm.net().hp <= 0, null, { timeout: 30000 }); await p.waitForTimeout(500); }
   if (s.pause) await p.evaluate(() => window.__dm.pause());
   if (s.page) await p.click(`#pause [data-go="${s.page}"]`);
   if (s.to) await p.locator(s.to).evaluate((e) => e.scrollIntoView());
