@@ -260,6 +260,20 @@ describe('Chain the Devil', () => {
       expect(w.st.ults[w.p.slot] >= 45).toBe(!share);
     }
   });
+  test('her men cannot cut the rope while the chain holds her: X and then Q bring off the pair, on every hull', () => {
+    for (const level of [1, 2, 3]) for (const chained of [true, false]) {
+      const w = sea([HERO.ROOK, HERO.NIX], 13, level), d = w.r.room.ship; w.r.cheat('a', { place: [d.beam - 0.9, d.deck, 0.4] }); w.r.run(0.3);
+      if (chained) w.ult('b'); else w.r.run(1.75);
+      expect(!!w.work(WORK.CHAIN)).toBe(chained);
+      // At the rail beside one of her gunners, on the side she shows us.
+      const z = w.crew.fencers.men[1].p.z - 1.8, to = shipToWorld(w.f.pose, -hullHalfWidth(RAIDER, z), railTop(RAIDER, z), z, { x: 0, y: 0, z: 0 });
+      w.r.step({ a: idle({ buttons: Q, ...look(w, w.p, to.x, to.y, to.z) }) });
+      expect([w.p.frame, w.p.hook]).toEqual([FRAME.FOE, HOOK.HAUL]);
+      w.r.run(3);
+      expect(w.told('cut')).toHaveLength(chained ? 0 : 1);
+      expect(w.pairs().includes('sinker')).toBe(chained); expect(w.told('overboard').length > 0).toBe(chained);
+    }
+  });
   test('boots on a chained ship send men overboard, and a keg goes down the hatch', () => {
     const w = sea([HERO.NIX, HERO.ROOK, HERO.EMBER], 30); w.ult('a');
     const m = w.crew.fencers.men[1].p, b = w.ps[1];
