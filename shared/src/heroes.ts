@@ -1,5 +1,5 @@
 /** The pirates a player can be. One of each to a crew. */
-export const HERO = { NONE: 0, ROOK: 1, EMBER: 2, NIX: 3, TULLY: 4 } as const;
+export const HERO = { NONE: 0, ROOK: 1, EMBER: 2, NIX: 3, TULLY: 4, GALE: 5, SILK: 6, SAFFRON: 7, JUNO: 8 } as const;
 
 export interface Hero { id: number; name: string; trade: string; ability: string; /** The ability in one plain line. */ line: string }
 /** In the order they stand in the choosing screen. */

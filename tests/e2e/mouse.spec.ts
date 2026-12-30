@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { CLIENT, SERVER } from './ports.ts';
 import { self } from './helpers.ts';
 declare const window: any;
 
 /** Cmd+Shift+4 on a Mac: the page must let go of the mouse, or the system's crosshair cannot move. */
 test('Cmd lends the mouse back for a screenshot, and a click returns it', async ({ page: p }) => {
-  await p.goto('http://localhost:4173/?test=1&mouse=1&dpr=0.5&seed=3&port=2568');
+  await p.goto(`http://localhost:${CLIENT}/?test=1&mouse=1&dpr=0.5&seed=3&port=${SERVER}`);
   await expect(p.getByRole('button', { name: 'Come aboard' })).toBeEnabled({ timeout: 25000 });
   await p.getByRole('button', { name: 'Come aboard' }).click();
   const held = () => p.evaluate(() => !!document.pointerLockElement);
