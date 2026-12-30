@@ -68,7 +68,7 @@ export class Raiders implements Targets {
         if (!post.crosses || this.hp[i] <= 0) return;
         const to = post.x * side, p = this.fencers.men[i].p, here = this.fencers.posted(i);
         if (here) p.x = approach(p.x, to, RAIDERS.walk * dt);
-        const mark = quiet || !here || p.x !== to || this.plights.on(i, VERB.BLIND) ? undefined : this.mark(ours, i);
+        const mark = quiet || this.foe.adrift || !here || p.x !== to || this.plights.on(i, VERB.BLIND) ? undefined : this.mark(ours, i);
         // Nobody to shoot at: he waits with his musket down, ready to take aim.
         this.wait[i] = mark ? this.wait[i] - dt : Math.max(this.wait[i], RAIDERS.aim + 0.5);
         this.bit(MEN.aim << (i - 1), mark !== undefined && this.wait[i] < RAIDERS.aim);

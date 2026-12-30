@@ -37,10 +37,12 @@ export class Foe implements Sim {
   get boardable(): boolean { return this.flood < 1 && (this.is === FOE.SAILING || this.is === FOE.TAKEN); }
   /** Some of ours are fighting on her deck. Her captain has let go of the wheel, and nobody minds her guns. */
   boarded = false;
+  /** Seconds for which none of her guns will fire, whatever is to blame. And is nobody at all minding her: a deck full of monkeys, say? */
+  gag = 0; adrift = false;
   /** A new ship, out of the yard. */
   fit(at: Partial<Sim>): void {
     Object.assign(this, freshShip(), at);
-    this.holes = this.volleys = this.held = this.away = 0; this.boarded = false; this.plights.clear();
+    this.holes = this.volleys = this.held = this.away = 0; this.gag = 0; this.boarded = this.adrift = false; this.plights.clear();
     this.guns = [3, 5, 4, 6];
   }
 }

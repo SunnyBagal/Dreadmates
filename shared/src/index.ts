@@ -17,6 +17,7 @@ export * from './able.ts';
 export * from './heroes/steps.ts';
 export * from './heroes/gale.ts';
 export * from './heroes/silk.ts';
+export * from './heroes/juno.ts';
 export * from './combat.ts';
 export * from './bail.ts';
 export * from './hull.ts';

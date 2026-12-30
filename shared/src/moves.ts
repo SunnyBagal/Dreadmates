@@ -76,7 +76,7 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
   [HERO.JUNO]: {
     q: { name: 'Fetch!', wait: s(25), charges: 1, lasts: 4,
       line: 'Figs goes for what she looks at: steals a gun, covers a guardian\'s eyes, or brings back loot.',
-      cost: 'He can do one thing at a time.', answer: 'A friend beside the victim pulls him off. A blow sends him home.' },
+      cost: 'He can do one thing at a time, and runs home if she falls.', answer: 'A friend beside the victim pulls him off in half the time.' },
     ult: { name: 'The Whole Family', shout: 'Everybody, dinner!', warn: 1.4, lasts: 10,
       line: 'A dozen monkeys swarm a raider: no gun fires, her sail drops, her wheel spins, and they bring back her goods.',
       cost: 'Our own cannon frightens them off her.', answer: 'Every man still standing drives them out sooner.' },

@@ -216,7 +216,8 @@ export class Battle {
   /** The enemy captain: close in, lie alongside at gun range, keep off the rocks, and fire when it bears. */
   private command(f: Foe, ours: Sim, pose: Pose, dt: number): void {
     const dx = ours.x - f.x, dz = ours.z - f.z, far = Math.hypot(dx, dz), to = Math.atan2(dx, dz);
-    if (!f.sailing || f.boarded) { f.pace = 0; f.sail = Math.max(f.sailing ? 0.15 : 0, f.sail - dt * 0.3); f.wheel -= f.wheel * Math.min(1, dt * 2); return; }
+    f.gag = Math.max(0, f.gag - dt);
+    if (!f.sailing || f.boarded || f.adrift) { f.pace = 0; f.sail = Math.max(f.sailing ? 0.15 : 0, f.sail - dt * 0.3); f.wheel -= f.wheel * Math.min(1, dt * 2); return; }
     let want = to + Math.PI; // Her work is done.
     f.pace = 1;
     if (ours.flood < 1 && !this.spared) {
@@ -228,7 +229,7 @@ export class Battle {
 
     for (let g = 0; g < f.guns.length; g++) {
       f.guns[g] -= dt;
-      if (f.guns[g] <= 0 && far < RAID.reach && ours.flood < 1 && !this.holdFire && !this.spared && this.lay(f, g, ours, pose)) f.guns[g] = RAID.reload * (0.8 + this.random() * 0.5);
+      if (f.guns[g] <= 0 && far < RAID.reach && ours.flood < 1 && !f.gag && !this.holdFire && !this.spared && this.lay(f, g, ours, pose)) f.guns[g] = RAID.reload * (0.8 + this.random() * 0.5);
     }
   }
 
