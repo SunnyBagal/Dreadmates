@@ -6,7 +6,7 @@ const BLOWS_TOLD: Record<number, readonly [name: string, how: string]> = {
   [ACT.SNAP]: ['Skullback’s claw', 'Raise your blade as it comes, or step back.'],
   [ACT.RAKE]: ['Skullback’s rake', 'Both claws up means all round it. Step back.'],
   [ACT.POUNCE]: ['Skullback’s pounce', 'Step aside as it leaves the ground.'],
-  [ACT.SMASH]: ['anchor from above', 'It falls where you stood. Step aside late.'],
+  [ACT.SMASH]: ['anchor from above', 'He aims until the last moment. Step aside just before it falls.'],
   [ACT.REAP]: ['anchor swung low', 'Jump it, or step out of reach.'],
   [ACT.THROW]: ['thrown anchor', 'It flies straight. Step sideways as he lets go.'],
   [ACT.RUSH]: ['Bellwarden’s rush', 'He comes for whoever backs away. Step aside.'],
