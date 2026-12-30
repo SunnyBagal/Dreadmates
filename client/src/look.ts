@@ -10,7 +10,7 @@ export function icon(name: Icon, size?: number): HTMLElement {
   return e;
 }
 
-/** A reading in a forged frame, with its percentage. The page is only touched when the number changes. */
+/** A reading on a pennant, with its percentage. The page is only touched when the number changes. */
 export class Bar {
   readonly box: HTMLElement;
   private fill: HTMLElement; private wet: HTMLElement | null; private pct: HTMLElement | null; private label: HTMLElement | null;
@@ -44,7 +44,7 @@ export function bar(kind: string, name = ''): Bar {
   const b = new Bar(box); b.name(name); return b;
 }
 
-/** A round of brass with a picture in it, for something that must fill up again before it can be used. */
+/** A gilt medallion with a picture in it, for something that must fill up again before it can be used. */
 export function port(name: Icon, key = ''): { box: HTMLElement; /** 1 just used, 0 ready. */ wait(left: number): void } {
   const box = make('span', 'port'); let last = -1;
   box.append(icon(name)); if (key) box.append(Object.assign(document.createElement('kbd'), { textContent: key }));

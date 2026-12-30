@@ -51,12 +51,23 @@
   <div id="compass">
     <div class="dial">
       <svg class="bezel" viewBox="-88 -88 176 176" aria-hidden="true">
-        <path d="M-86-9-70-13V14L-86 10ZM86-9 70-13V14L86 10Z" fill="#6b4626" stroke="#2a190e" stroke-width="1.8"/><path d="M-84-6-72-9V-3L-84-1ZM84-6 72-9V-3L84-1Z" fill="#a8764a"/>
-        <path d="M0.0 -74.6 17.8 -72.6 34.8 -65.0 48.6 -56.4 60.8 -42.0 70.8 -26.4 74.8 -9.0 74.3 8.9 70.0 26.7 61.4 42.6 49.7 55.0 34.9 66.2 17.7 71.2 0.0 74.4 -18.0 73.2 -34.9 66.9 -49.2 56.3 -61.2 42.9 -70.5 26.1 -73.1 8.9 -75.1 -9.0 -69.9 -26.2 -61.3 -42.2 -49.2 -55.9 -34.7 -66.8 -17.9 -73.3Z" fill="#8c5c33" stroke="#2a190e" stroke-width="2"/>
-        <path d="M-51-51A72 72 0 0 1 46-55.500L41-49.500A64.500 64.500 0 0 0-45.500-45.500Z" fill="#bb864f"/><path d="M-72-6A72 72 0 0 1-53.500-48.500L-48-43.500A64.500 64.500 0 0 0-64.500-6Z" fill="#a47142"/><path d="M71 14A72 72 0 0 1 20 69.500L18 62A64.500 64.500 0 0 0 63.500 12.500Z" fill="#6d4524"/>
-        <path d="M-66-29-59-26M49-52 45-46M69 20 61 18M-40 60-36 54M12-72 11-66" stroke="#3b2413" stroke-width="1.6"/>
-        <g transform="rotate(142)"><path d="M-9-79 6-82 10-60-7-58Z" fill="#a06c3e" stroke="#2a190e" stroke-width="1.6"/><path d="M-4.5-73 0-75.5 4.5-73V-67.5L0-65-4.5-67.5Z" fill="#5a3b20" stroke="#2a190e" stroke-width="1.2"/><path d="M-3-72.5 0-74 3-72.5" fill="none" stroke="#c99560" stroke-width="1"/></g><g transform="rotate(218)"><path d="M-9-79 6-82 10-60-7-58Z" fill="#a06c3e" stroke="#2a190e" stroke-width="1.6"/><path d="M-4.5-73 0-75.5 4.5-73V-67.5L0-65-4.5-67.5Z" fill="#5a3b20" stroke="#2a190e" stroke-width="1.2"/><path d="M-3-72.5 0-74 3-72.5" fill="none" stroke="#c99560" stroke-width="1"/></g>
-        <circle r="60.500" fill="#2a190e"/>
+        <defs>
+          <linearGradient id="gold-rim" x2=".25" y2="1">
+            <stop stop-color="#ffda85"/><stop offset=".46" stop-color="#bd712c"/>
+            <stop offset=".63" stop-color="#ffe3a0"/><stop offset="1" stop-color="#a3561a"/>
+          </linearGradient>
+          <radialGradient id="face">
+            <stop stop-color="#482113"/><stop offset=".75" stop-color="#130c0a"/><stop offset="1" stop-color="#090604"/>
+          </radialGradient>
+        </defs>
+        <circle r="77" fill="url(#face)" stroke="#170c05" stroke-width="3"/>
+        <g fill="none" stroke="url(#gold-rim)">
+          <circle r="75" stroke-width="2"/>
+          <circle r="71.5" stroke-width=".8"/>
+          <circle r="66" stroke-width="5" stroke-dasharray="1 3.32"/>
+          <circle r="60.5" stroke-width="1.6"/>
+        </g>
+        <path fill="#ff7b30" stroke="#230e06" stroke-width="1.5" d="M-84 0-74-5-64 0-74 5ZM84 0 74-5 64 0 74 5Z"/>
       </svg>
       <svg class="marks" viewBox="-88 -88 176 176" aria-hidden="true">
         <g id="card"><path class="main" d="M0 0L-21.81 -52.66A57 57 0 0 1 21.81 -52.66Z"/><path class="mid" d="M0 0L21.81 -52.66A57 57 0 0 1 52.66 -21.81Z"/><path class="main" d="M0 0L52.66 -21.81A57 57 0 0 1 52.66 21.81Z"/><path class="mid" d="M0 0L52.66 21.81A57 57 0 0 1 21.81 52.66Z"/><path class="main" d="M0 0L21.81 52.66A57 57 0 0 1 -21.81 52.66Z"/><path class="mid" d="M0 0L-21.81 52.66A57 57 0 0 1 -52.66 21.81Z"/><path class="main" d="M0 0L-52.66 21.81A57 57 0 0 1 -52.66 -21.81Z"/><path class="mid" d="M0 0L-52.66 -21.81A57 57 0 0 1 -21.81 -52.66Z"/><circle class="band" r="25"/><g class="star"><path d="M0 0L-3.44 -8.31L0.00 -27.00L3.44 -8.31Z"/><path d="M0 0L3.44 -8.31L14.85 -14.85L8.31 -3.44Z"/><path d="M0 0L8.31 -3.44L27.00 -0.00L8.31 3.44Z"/><path d="M0 0L8.31 3.44L14.85 14.85L3.44 8.31Z"/><path d="M0 0L3.44 8.31L0.00 27.00L-3.44 8.31Z"/><path d="M0 0L-3.44 8.31L-14.85 14.85L-8.31 3.44Z"/><path d="M0 0L-8.31 3.44L-27.00 0.00L-8.31 -3.44Z"/><path d="M0 0L-8.31 -3.44L-14.85 -14.85L-3.44 -8.31Z"/></g><path class="lines" d="M5.36 -12.93L21.81 -52.66M12.93 -5.36L52.66 -21.81M12.93 5.36L52.66 21.81M5.36 12.93L21.81 52.66M-5.36 12.93L-21.81 52.66M-12.93 5.36L-52.66 21.81M-12.93 -5.36L-52.66 -21.81M-5.36 -12.93L-21.81 -52.66"/><text class="main" transform="rotate(0)" y="-37">N</text><text class="mid" transform="rotate(45)" y="-39">NE</text><text class="main" transform="rotate(90)" y="-37">E</text><text class="mid" transform="rotate(135)" y="-39">SE</text><text class="main" transform="rotate(180)" y="-37">S</text><text class="mid" transform="rotate(225)" y="-39">SW</text><text class="main" transform="rotate(270)" y="-37">W</text><text class="mid" transform="rotate(315)" y="-39">NW</text></g>
@@ -70,10 +81,11 @@
         <g id="foe2" style="display:none"><path d="M0-81 6-70 0-59-6-70Z"/></g>
       </svg>
       <svg class="needle" viewBox="-88 -88 176 176" aria-hidden="true">
-        <path d="M0-88 7-73 0-58-7-73Z" fill="#b57e49" stroke="#2a190e" stroke-width="1.8"/><path d="M0-85V-61L-5-73Z" fill="#d8a56c"/>
-        <path d="M0-53A16 16 0 0 1 9-24L7-10 20 0 7 6 0 27-7 6-20 0-7-10-9-24A16 16 0 0 1 0-53ZM0-48.500A11.500 11.500 0 0 0 0-25.500 11.500 11.500 0 0 0 0-48.500Z" fill="#93623a" fill-rule="evenodd" stroke="#2a190e" stroke-width="1.6" stroke-linejoin="round"/>
-        <path d="M-20 0-7-10-6-22-1-21V0ZM0 0V27L-7 6Z" fill="#b8834f"/><path d="M-11-45A13.700 13.700 0 0 1 9-47" fill="none" stroke="#d09b63" stroke-width="2"/>
-        <circle r="5.200" fill="#33241a" stroke="#1b100a" stroke-width="1.200"/><circle cx="-1.300" cy="-1.500" r="1.500" fill="#8b7360"/>
+        <path d="M0-88 7-74 0-59-7-74Z" fill="#ff5c22" stroke="#230c04" stroke-width="2"/>
+        <path d="M0-85V-62L-5-74Z" fill="#ffdf88"/>
+        <path d="M0-28 6-5 12 0 5 4 0 23-5 4-12 0-6-5Z" fill="url(#gold-rim)" stroke="#140706" stroke-width="1.4"/>
+        <path d="M0-26V0L-5-5ZM0 20V0L4 4Z" fill="#9a270c"/>
+        <circle r="4" fill="#200b06" stroke="#ffdfa0" stroke-width="1.5"/>
       </svg>
     </div>
     <div class="log">

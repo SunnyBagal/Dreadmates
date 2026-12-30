@@ -1,8 +1,8 @@
 /* The look every screen shares: flag cloth and gilt, with bars, keys and small pictures baked by tools/ui/bake.mjs.
    See them all together at /look.html. look.ts makes the ones with moving parts.
-   .bar ship|me|mate-hp|tube  a reading in a forged frame      .ico ico-fruit ...  a small picture, sized by --s
+   .bar ship|me|mate-hp|tube  a reading on a pennant      .ico ico-fruit ...  a small picture, sized by --s
    .board   a panel of flag cloth, for a whole screen         .paper  a scrap of cloth     .signal  a red flag, for danger
-   .plate   the button that matters    .slab  any other        kbd     a key              .port    a round of brass that fills up again */
+   .plate   the button that matters    .slab  any other        kbd     a key              .port    a gold-edged dial that fills up again */
 @import "./sheet.css";
 /* A swatch cut from the shadowed end of our flag. */
 :root {
@@ -54,13 +54,17 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border: 0; bo
 .switch::before { content: ""; position: absolute; z-index: -1; inset: 4px 4px 5px; border-radius: 5px; background: #0b0806; transition: background .12s; } .switch:checked::before { background: #b07a28; }
 .switch::after { content: ""; position: absolute; left: 4px; top: 3px; width: 24px; height: 24px; background-image: var(--bars); background-size: var(--bars-wide) auto; transition: transform .12s; } .switch:checked::after { transform: translateX(26px); }
 
-kbd { display: inline-block; min-width: 27px; height: 27px; padding: 0 8px; border: 0 solid transparent; border-image: url("/ui/key.webp") 27 fill / 9px; color: #2b170c; font: 700 16px/25px var(--plain); text-align: center; text-shadow: none; vertical-align: middle; }
+kbd { display: inline-block; min-width: 27px; height: 27px; padding: 0 8px; border: 0 solid transparent; border-image: url("/ui/key.webp") 27 fill / 9px; color: #ffe1a5; font: 700 16px/25px var(--plain); text-align: center; text-shadow: none; vertical-align: middle; }
 
-/* A round of brass with a picture in it. --wait runs from 1 to 0 while it fills up again. */
+/* A gilt medallion with a picture in it. --wait runs from 1 to 0 while it fills up again. */
 .port { position: relative; width: 64px; height: 64px; display: inline-grid; place-items: center; background-image: var(--bars); background-repeat: no-repeat; background-size: var(--bars-wide) auto; }
 .port .ico { --s: 38px; margin-top: -2px; } .port kbd { position: absolute; right: -9px; bottom: -5px; }
 .port.wait .ico { opacity: .7; } .port.wait::after { content: ""; position: absolute; inset: 11.500px 11.500px 12.500px; border-radius: 50%; background: conic-gradient(#0000 calc(360deg - 360deg * var(--wait)), #050201b8 0); }
 @media (prefers-reduced-motion: reduce) { .bar > i > b { transition: none; } }
-/* The compass keeps its own shapes, and wears like the rest. */
-.dial::after { content: ""; position: absolute; inset: 0; background: url("/ui/wear.webp") center / 100% 100%; } .dial .marks, .dial .needle { z-index: 1; }
+/* Keep the same sprite cells and hit boxes. Only the backing and its fine edge change. */
+.store .ico, #stall .ico, #orders .ico {
+  background-color: #120c09; border-radius: 50%;
+  box-shadow: 0 0 0 1px #ecb86b, 0 0 0 3px #160b05, 0 2px 5px 2px #0007;
+}
+.dial .marks, .dial .needle { z-index: 1; }
 .bar.air .ico { --s: 32px; margin: -12px 0 -10px 20px; } .bar.air .note { margin-left: 8px; color: #ffb9a8; }

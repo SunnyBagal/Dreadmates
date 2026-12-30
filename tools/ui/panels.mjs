@@ -67,26 +67,27 @@ export function plate(w, h, seed, gold) {
   }
   return out;
 }
-/** A key: worn bone set in iron. Nine pieces, ends of 9 dots. */
-export function key(n = 30, seed = 31) {
-  const a = 2.5, z = n - 3.5, out = forge(n, n, [{ at: (x, y) => Math.max(box(x, y, a, a - 0.5, z, z, 4.5), -box(x, y, a + 2.8, a + 2.3, z - 2.8, z - 3.4, 3)), high: 1.9, edge: 1.3 }], { seed, rust: 0.55, chip: 0.45 });
+/** Keys and ability medallions share the same worn gold inlay on black cloth. */
+function inlay(n, seed, round) {
+  const out = sheet(n * S, n * S);
   for (let j = 0; j < out.h; j++) for (let i = 0; i < out.w; i++) {
-    const x = i / S, y = j / S, d = box(x, y, a + 2.8, a + 2.3, z - 2.8, z - 3.4, 3), k = (j * out.w + i) * 4, inn = step(0.4, -0.4, d); if (inn <= 0) continue;
-    const was = [...out.d.subarray(k, k + 4)], l = 0.93 + (fbm(x * 0.2, y * 0.6, seed) - 0.5) * 0.3 + (noise(x * 1.6, y * 1.6, seed) - 0.5) * 0.12 - 0.35 * step(-2.4, 0, d) + 0.05 * step(8, 4, y), crack = step(0.02, 0.004, Math.abs(fbm(x * 0.13, y * 0.16, seed + 4, 3) - 0.47)) * 0.3;
-    out.d.set([0.95 * l, 0.87 * l, 0.69 * l, 1].map((v, q) => (q < 3 ? clamp(v * (1 - crack)) : 1)), k); over(out.d, k, was[0], was[1], was[2], was[3] * (1 - inn));
+    const x = i / S - n / 2, y = j / S - n / 2 + .5, r = Math.hypot(x, y), k = (j * out.w + i) * 4;
+    const d = round ? 29 - r : -box(x, y, -13, -13, 13, 13, 4);
+    if (d < -3) continue;
+    const glow = round ? step(22, 0, r) : 0;
+    const weave = .06 + .05 * noise(x * 1.4, y * 1.4, seed) + .025 * Math.sin(x * 3) * Math.sin(y * 3);
+    over(out.d, k, .015, .01, 0, step(-3, -.5, d) * .8);
+    over(out.d, k, weave + glow * .45, weave * .8 + glow * .22, weave * .7 + glow * .07, step(0, .3, d));
+    const diamond = Math.abs(Math.max(Math.abs(x), Math.abs(y)) - 25) + Math.min(Math.abs(x), Math.abs(y));
+    const edge = round ? Math.min(Math.abs(d - 1.8), Math.abs(d - 6.5) * 1.65, diamond * .28) : Math.abs(d - 1.7);
+    const shine = .84 - y / n * .32 + (noise(x * .6, y * .6, seed) - .5) * .32;
+    over(out.d, k, clamp(shine * 1.16), shine * .83, shine * .42, step(1, .53, edge));
+    if (round) over(out.d, k, 1, .26, .06, step(1.85, 1, diamond));
   }
   return out;
 }
-/** A round port, `n` across, for a picture that fills up again: bronze ring, eight bolts, dark behind. */
-export function port(n = 64, seed = 41) {
-  const c = n / 2, r = c - 6, out = forge(n, n, [{ at: (x, y) => Math.max(ball(x, y, c, c - 1, r), -ball(x, y, c, c - 1, r - 6.5)), high: 2.8, edge: 2.4, of: BRONZE }, { at: (x, y) => Math.max(ball(x, y, c, c - 1, r - 5.2), -ball(x, y, c, c - 1, r - 6.8)), high: 1, edge: 0.7, base: 1.6 },
-    ...rivets(Array.from({ length: 8 }, (_, i) => [c + Math.cos((i + 0.5) * Math.PI / 4) * (r - 2.9), c - 1 + Math.sin((i + 0.5) * Math.PI / 4) * (r - 2.9)]), 1.6, 0, 1.5, 3.4)], { seed, rust: 0.48 });
-  for (let j = 0; j < out.h; j++) for (let i = 0; i < out.w; i++) {
-    const x = i / S, y = j / S, d = ball(x, y, c, c - 1, r - 6.5), k = (j * out.w + i) * 4; if (d > 0.5) continue;
-    const was = [...out.d.subarray(k, k + 4)], l = 0.8 + fbm(x * 0.1, y * 0.1, seed) * 0.9 - 0.4 * step(-6, 0, d), inn = step(0.4, -0.4, d); out.d.set([0.105 * l, 0.085 * l, 0.07 * l, 0.9], k); over(out.d, k, was[0], was[1], was[2], was[3] * (1 - inn));
-  }
-  return out;
-}
+export const key = () => inlay(30, 31, false);
+export const port = () => inlay(64, 41, true);
 /** A turned bronze knob, for sliders and switches. */
 export const knob = (n = 24, seed = 51) => forge(n, n, [{ at: (x, y) => ball(x, y, n / 2, n / 2 - 1, n / 2 - 3), high: 3, edge: 3, dome: true, of: BRONZE }, { at: (x, y) => Math.max(ball(x, y, n / 2, n / 2 - 1, n / 2 - 5.5), -ball(x, y, n / 2, n / 2 - 1, n / 2 - 7.2)), high: -0.8, edge: 0.8, base: 3, of: BRONZE }, ...rivets([[n / 2, n / 2 - 1]], 2.6, BRONZE, 1.4, 3)], { seed, rust: 0.25, chip: 0.4 });
 /** Wear for the compass: grain, scratches and old green laid thinly over its bronze ring, which is drawn in index.html. */
