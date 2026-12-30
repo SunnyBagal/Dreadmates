@@ -1,12 +1,17 @@
-import { ACT, BLOWS, BO, BTN, EYE, FOE_MEN, FRAME, GUARDS, foeOf, HERO, ITEM, LAIR, ORDER, PISTOL, RAIDERS, REACH, RIFLE, HAND, HANDS, RAIDER, STATION, groundHeight, onFoe, onShip, strokeOf } from '@dreadmates/shared';
+import { ACT, BLOWS, BO, BTN, EYE, FOES, FOE_MEN, FRAME, GUARDS, foeOf, HERO, ITEM, LAIR, ORDER, PISTOL, RAIDERS, REACH, RIFLE, HAND, HANDS, RAIDER, STATION, groundHeight, onFoe, onShip, strokeOf, type Vec3 } from '@dreadmates/shared';
 import type { Foe } from '../foe.ts';
 import type { Brains } from './brains.ts';
 import { DONE, FAIL, GOING, flat, vec, type Mind } from './mind.ts';
 import { JOB } from './kinds.ts';
 import { go, railBy } from './travel.ts';
+import { veiled } from '../tricks.ts';
 
 /** Raiders on foot are numbered after the guardians, ship by ship. */
 const MEN = 100;
+/** And before them, from this down, the line each raider may have on our rail. */
+const LINE = 99;
+/** How much more pressing that is than a gun, and than boarders are. */
+const HOOKED = 84;
 const shipOf = (b: Brains, id: number): Foe => b.world.battle.foes[Math.floor((id - MEN) / FOE_MEN)], manOf = (id: number): number => (id - MEN) % FOE_MEN, numberOf = (f: Foe, i: number): number => MEN + f.id * FOE_MEN + i;
 /** Seconds to settle an aim, and how far off it is, in radians. */
 const SETTLE = { rifle: 0.45, pistol: 0.2 } as const, UNSTEADY = 0.03;
@@ -51,6 +56,8 @@ export const combat = {
     // The wheel is Bo's when he is to lay us alongside: he leaves the muskets to the others.
     // Somebody has come over our rail: everyone lays into him, whatever else there was to do.
     if (onShip(p.frame) && b.world.sim.flood < 1) {
+      // One of us cuts her line, whoever is nearest to it.
+      for (const f of b.world.battle.foes) if (f.tricks.hooked && !p.load && nearest(b, m, f.tricks.holds)) { best.id = LINE - f.id; best.score = HOOKED; return best; }
       let near = 14;
       for (const f of b.world.battle.foes) if (f.sailing) f.crew!.fencers.men.forEach((o, i) => { if (!o.over || o.leap || !(f.men >> i & 1)) return; const far = flat(o.p, p); if (far < near) { near = far; best.id = numberOf(f, i); best.score = 82; } });
       if (best.id >= 0) return best;
@@ -64,6 +71,7 @@ export const combat = {
     return best.id < 0 ? undefined : best;
   },
   act(b: Brains, m: Mind, dt: number): number {
+    if (m.at <= LINE && m.at > LINE - FOES) return hack(b, m, dt);
     if (m.at >= MEN && (onFoe(m.p.frame) || onShip(m.p.frame) && shipOf(b, m.at).crew!.fencers.men[manOf(m.at)].over)) return fence(b, m, dt);
     if (!mark(b, m.at)) return DONE;
     return m.at >= MEN ? musket(b, m, dt) : monster(b, m, dt);
@@ -77,7 +85,7 @@ function shoot(b: Brains, m: Mind, item: number, ready: boolean, dt: number): vo
   body.aim(Math.atan2(dx, dz) + m.shakeX, Math.atan2(t.y - me.y - EYE, Math.max(far, 0.5)) + m.shakeY, heading);
   if (p.item !== item || p.wait > 0 || !body.facing(Math.atan2(dx, dz) - heading, 0.3)) { m.timer = 0; i.item = item; return; }
   m.timer += dt;
-  if (ready && m.timer > (item === ITEM.RIFLE ? SETTLE.rifle : SETTLE.pistol) && body.press(BTN.FIRE)) { m.shakeX = shake(b); m.shakeY = shake(b); m.timer = 0; }
+  if (ready && m.timer > (item === ITEM.RIFLE ? SETTLE.rifle : SETTLE.pistol) && body.press(BTN.FIRE)) { const wild = m.at >= MEN ? veiled(shipOf(b, m.at)) : 1; m.shakeX = shake(b) * wild; m.shakeY = shake(b) * wild; m.timer = 0; }
 }
 
 /** Aboard her, steel to steel: close in, cut, and get the blade up when one comes the other way. */
@@ -93,6 +101,23 @@ function fence(b: Brains, m: Mind, dt: number): number {
   if (o.act > k.wind - 14 && o.act < k.wind + k.sweep && far < 2.6 && (m.step = m.step || (b.random() < 0.7 ? 1 : 2)) === 1) { body.input.hands = HANDS.GUARD; return GOING; }
   if (!o.act) m.step = 0;
   if (p.item === ITEM.SWORD && far < REACH && !p.wait) body.hold(BTN.FIRE);
+  return GOING;
+}
+
+/** Is he the one of the mates nearest to it? Whoever has the wheel goes only when nobody else can. */
+function nearest(b: Brains, m: Mind, at: Vec3): boolean {
+  const far = (o: Mind): number => Math.hypot(o.p.x - at.x, o.p.z - at.z) + (o.p.station === STATION.HELM ? 20 : 0) - (o === m ? 0.01 : 0), mine = far(m);
+  return b.minds.every((o) => o === m || o.down || !onShip(o.p.frame) || o.p.load > 0 || far(o) >= mine);
+}
+/** At our own rail, at the line she hauls on. */
+function hack(b: Brains, m: Mind, dt: number): number {
+  const { p, body } = m, { tricks } = b.world.battle.foes[LINE - m.at], { holds: at } = tricks;
+  if (!tricks.hooked || !onShip(p.frame)) return DONE;
+  body.input.item = ITEM.SWORD;
+  const dx = at.x - p.x, dz = at.z - p.z, far = Math.hypot(dx, dz);
+  if (far > 1.5) { body.walk(b.world.def, b.ways, at.x - Math.sign(at.x) * 0.8, b.world.def.deck, at.z, 0.4, 1, dt); return GOING; }
+  body.aim(Math.atan2(dx, dz) + b.heading(p), Math.atan2(at.y - p.y - EYE, Math.max(far, 0.6)), b.heading(p));
+  if (p.item === ITEM.SWORD && !p.wait) body.hold(BTN.FIRE);
   return GOING;
 }
 
