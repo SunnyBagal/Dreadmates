@@ -14,6 +14,11 @@ const ACTS = {
   sail: { test: { hour: 12, storm: 0, ...sea }, ms: 3000 }, storm: { test: { hour: 18, storm: 1 }, ms: 3000 }, night: { test: { hour: 23, storm: 1 }, ms: 3000 },
   raider: { test: { hour: 18, storm: 1, ...sea, pace: 1, foe: { far: 38, bearing: 1.5, heading: 0 }, flood: 0.3 }, ms: 7000 }, sinkhim: { test: { foe: { far: 34, bearing: 1.5, heading: 0, flood: 0.97 }, mine: true }, ms: 7000 },
   shore: { test: { hour: 18, storm: 0, foe: undefined, at: berth(0), anchor: 1, land: land(0) }, ms: 3500 }, trader: { test: { at: berth(2), anchor: 1, land: land(2) }, ms: 3000 }, lair: { test: { at: berth(3), anchor: 1, land: land(3), guards: 'wake' }, ms: 5000 },
+  foedeck: { test: { ...sea, holdFire: true, hour: 11, foe: { far: 26, bearing: 1.57, heading: 0 } }, then: { aboard: [0.3, -1.2] }, item: 1, ms: 5000 },
+  glass: { test: { ...sea, holdFire: true, hour: 18, foe: { far: 200, bearing: 1.5, heading: 0 } }, item: 4, zoom: 2, ms: 4500 },
+  swim: { test: { ...sea, foe: undefined, hour: 12, storm: 0, anchor: 1, sail: 0, speed: 0, place: undefined, swim: true }, item: 0, ms: 3000 },
+  // Each hero in turn uses what only they can do.
+  able: { test: { ...sea, breach: 2 }, heroes: [1, 2, 3, 4], ms: 6000 },
   dive: { test: { ...sea, anchor: 1, sail: 0, speed: 0, place: undefined, water: [14, -5, 4] }, ms: 4000 }, choose: { call: 'choose', ms: 2500 }, board: { call: 'board', ms: 1500 },
   brig: { ship: 2, ms: 3000 }, sloop: { ship: 1, ms: 3000 }, sink: { test: { ...sea, hour: 12, storm: 0.5, flood: 0.98 }, ms: 9000 },
 };
@@ -48,6 +53,10 @@ for (const round of [1, 2]) for (const name of names) {
     if (act.test) d.net().room.send('test', { foe: undefined, ...act.test });
     if (act.ship) d.net().pickShip?.(act.ship);
     if (act.call) d[act.call]();
+    if (act.item !== undefined) d.controls.item = act.item;
+    if (act.then) setTimeout(() => d.net().room.send('test', act.then), 900);
+    if (act.zoom) setTimeout(() => { d.controls.zoomed = act.zoom; }, 1200);
+    (act.heroes ?? []).forEach((h, i) => setTimeout(() => { d.net().pickHero(h); setTimeout(() => { for (const k of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(k, { code: 'KeyQ' })); }, 500); }, i * 1400));
     let was = now(), before = snap(), frames = 0;
     while (now() - began < act.ms) {
       const t = await new Promise(requestAnimationFrame), after = snap();
