@@ -1,7 +1,7 @@
-// Is the game still within its budget? One minute, four players, six scenes, looking all the way round in each. Exits with 1 if not.
+// Is the game still within its budget? One minute, four players, ten scenes, looking all the way round in each. Exits with 1 if not.
 //   lockf -k /tmp/dreadmates.lock env URL=http://localhost:<client> PORT=<server> node tools/budget.mjs [scene ...]
 // Counts are the same however busy the Mac is, so they are always judged. Times are only judged in a visible window (the default; HEADLESS=1 hides it) and when the load is below 12.
-// SHIP=2 sails the Brig. Build first (`pnpm build`, then `vite preview`): the dev server's pages are slower to start.
+// SHIP=2 sails the Brig. SHOTS=<folder> keeps a picture of each scene. Build first (`pnpm build`, then `vite preview`): the dev server's pages are slower to start.
 import { chromium } from '@playwright/test';
 import { loadavg } from 'node:os';
 import { ISLANDS, SHIPS, berthOf } from '../shared/src/index.ts';
@@ -10,8 +10,8 @@ if (!URL_ || !PORT) { console.error('Say which game: URL=http://localhost:<clien
 /** The most each may be. `judge` marks those that only mean something on a quiet machine. */
 const MOST = {
   calls: 150, triangles_k: 500,
-  /** Kilobytes of garbage our page makes in a frame. Up to 65 is what it makes today, most of it in Three.js, and costs 0.02 ms a frame to clear away. This catches a leap. */
-  garbage_KB: 100,
+  /** Kilobytes of garbage our page makes in a frame: about 80 in a silent fight, most of it in Three.js, and 125 with the guns heard. It costs 0.02 ms a frame to clear away. This catches a leap. */
+  garbage_KB: 150,
   /** Times a frame Three.js looks a material's shader up again: one material on two kinds of mesh, or `needsUpdate` in a loop. See scene/settle.ts. */
   lookups: 0.5,
 };
@@ -19,14 +19,20 @@ const TIMES = { script_ms: 7, p95_ms: 17.5, p99_ms: 33.4 };
 /** For the whole visit. `costly` counts shaders whose expensive half is their own: each is 0.05 to 0.1 s of a first visit. */
 const VISIT = { costly: 24, programs: 60, download_MB: 15, late_shaders: 0 };
 
-const berth = (i) => { const b = berthOf(ISLANDS[i], SHIPS[SHIP - 1].beam); return [b.x, b.z, b.heading]; }, land = (i) => [ISLANDS[i].x + ISLANDS[i].side * 25, ISLANDS[i].z], fight = { at: [0, 0, 0], sail: 1, anchor: 0, speed: 8, pace: 1, foe: { far: 38, bearing: 1.5, heading: 0 }, flood: 0.3 };
+const berth = (i) => { const b = berthOf(ISLANDS[i], SHIPS[SHIP - 1].beam); return [b.x, b.z, b.heading]; }, land = (i) => [ISLANDS[i].x + ISLANDS[i].side * 25, ISLANDS[i].z], fight = { at: [0, 0, 0], sail: 1, anchor: 0, speed: 8, pace: 1, foe: { far: 38, bearing: 1.5, heading: 0 }, flood: 0.3 }, DECK = [1, SHIPS[SHIP - 1].deck, 2];
 const SCENES = {
   harbour: { hour: 18, storm: 0, at: berth(0), anchor: 1 },
   fight: { hour: 18, storm: 1, ...fight },
   chase: { hour: 12, storm: 0, ...fight, third: true, station: 1 },
   trader: { hour: 22, storm: 0, foe: undefined, at: berth(2), anchor: 1, land: land(2) },
+  night: { hour: 23, storm: 1, ...fight, place: DECK },
+  // On the raider's deck with a cutlass, where her crew may well knock you out, and at the longest reach of the spyglass.
+  boarded: { mauled: true, hour: 11, storm: 0.3, ...fight, foe: { far: 26, bearing: 1.57, heading: 0 }, holdFire: true, hands: { item: 1 }, then: { aboard: [0.3, -1.2] } },
+  glass: { hour: 18, storm: 1, ...fight, foe: { far: 200, bearing: 1.5, heading: 0 }, holdFire: true, place: DECK, hands: { item: 4, zoom: 2 } },
+  dive: { hour: 12, storm: 0, ...fight, foe: undefined, sail: 0, speed: 0, anchor: 1, flood: 0, water: [14, -5, 4] },
+  // Last, for the guardians knock you out, and after the sinking there is no ship.
   lair: { hour: 18, storm: 0, at: berth(3), anchor: 1, land: land(3), guards: 'wake' },
-  night: { hour: 23, storm: 1, ...fight },
+  sinking: { hour: 18, storm: 1, ...fight, foe: undefined, place: DECK, flood: 0.985 },
 };
 const HIDDEN = !!process.env.HEADLESS, names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(SCENES);
 const browser = await chromium.launch({ channel: 'chrome', headless: HIDDEN, args: ['--window-size=1920,1200', '--window-position=0,0', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] });
@@ -56,7 +62,10 @@ await page.evaluate(() => window.__dm.board());
 const links = await page.evaluate(() => window.links), rows = {}, bad = [];
 for (const name of names) {
   const s = SCENES[name], load = loadavg()[0];
-  await page.evaluate((s) => { const d = window.__dm, { third, ...m } = s; d.net().room.send('test', { foe: undefined, ...m }); d.thirdPerson(!!third); }, s);
+  await page.waitForFunction(() => window.__dm.net().hp > 0, null, { timeout: 30000 });
+  await page.evaluate((s) => { const d = window.__dm, { third, hands, then, mauled, ...m } = s; d.net().room.send('test', { foe: undefined, ...m }); d.thirdPerson(!!third);
+    d.controls.zoomed = 0; d.controls.item = hands?.item ?? 0;
+    setTimeout(() => { if (then) d.net().room.send('test', then); if (hands?.zoom) { const up = setInterval(() => { if (d.controls.zooming) { d.controls.zoomed = hands.zoom; clearInterval(up); } }, 50); } }, 900); }, s);
   await page.waitForTimeout(2200);
   const r = await page.evaluate(async () => {
     const d = window.__dm, out = { calls: 0, triangles_k: 0 }; window.watch(); window.lookups = 0; d.stats.reset();
@@ -70,6 +79,8 @@ for (const name of names) {
     const t = d.stats.summary(), a = (n) => +n.toFixed(1);
     return { ...out, garbage_KB: a(made / frames / 1024), lookups: a(window.lookups / frames), script_ms: a(d.stats.cpu), p95_ms: a(t.p95), p99_ms: a(t.p99), worst_ms: a(t.max) };
   });
+  if (!s.mauled && await page.evaluate(() => window.__dm.net().hp <= 0)) bad.push(`${name}: knocked out before the end, so this was not a fair look`);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
   const quiet = !HIDDEN && Math.max(load, loadavg()[0]) < QUIET;
   for (const [k, most] of Object.entries({ ...MOST, ...(quiet ? TIMES : {}) })) if (r[k] > most) bad.push(`${name}: ${k} is ${r[k]}, and may be ${most}`);
   rows[name] = { ...r, load: Math.round(load), times: quiet ? 'judged' : HIDDEN ? 'hidden, not judged' : 'too busy to judge' };

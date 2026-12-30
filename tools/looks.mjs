@@ -41,6 +41,7 @@ if (other) {
     await shot('deck', { at: [0, 0, 0], holdFire: true, sail: 0, anchor: 1, speed: 0 }, { ship: true, from: { x: 1.5, y: 5.2, z: -7.5 }, to: { x: 0, y: 2, z: 6 } });
     await shot('hold', { flood: 0.25 }, { ship: true, from: { x: 0.6, y: 0.9, z: 3.5 }, to: { x: 0, y: 0, z: -4 } });
     await shot('side', { flood: 0 }, { ship: true, from: { x: 13, y: 3, z: 5 }, to: { x: 0, y: 1.5, z: 0 } });
+    await shot('keel', { flood: 0 }, { ship: true, from: { x: 9, y: -7, z: 6 }, to: { x: 0, y: 0, z: 0 } });
     await shot('foe', { foe: { far: 24, bearing: 1.5, heading: 0 }, holdFire: true }, { ship: true, from: { x: 5, y: 5, z: -4 }, to: { x: 24, y: 2, z: 2 } });
     // The ship lies off to one side here, so what moves her a little does not show.
     for (const [name, i] of [['harbour', 0], ['lair', 3]]) { const l = ISLANDS[i], b = berthOf(l, SHIPS[0].beam); await shot(name, { foe: undefined, at: [b.x, b.z, b.heading], anchor: 1 }, { ship: false, from: { x: l.x + l.side * 48, y: 11, z: l.z + 22 }, to: { x: l.x, y: 3, z: l.z } }); }
