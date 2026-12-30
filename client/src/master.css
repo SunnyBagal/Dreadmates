@@ -16,3 +16,5 @@
 @media (min-height: 1150px) and (min-width: 1900px) { #master { zoom: 1.35; } }
 @media (max-height: 620px) { #master { zoom: .8; } }
 @media (prefers-reduced-motion: reduce) { #master { animation: none; } }
+/* Struck by one of them: the edges go red, and clear again. */
+#sting { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, #b3150000 52%, #a8120099 100%); }

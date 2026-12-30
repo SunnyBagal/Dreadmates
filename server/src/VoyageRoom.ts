@@ -135,7 +135,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.targets.push(new Grapnels(this.battle.foes, this.pose, (type, m) => this.tell(type, m)));
     this.battle.singe = (at) => { for (const p of this.state.players.values()) if (p.frame === FRAME.SHIP && Math.hypot(p.x - at.x, p.y + 0.9 - at.y, p.z - at.z) < HOTSHOT.reach) this.hurt(p, HOTSHOT.singe); };
     this.battle.targets = this.targets;
-    this.guards = new Guards(this.state, (p, by) => this.hurt(p as PlayerSchema, by), (type, m) => this.tell(type, m), this.dice, (p, b) => this.blows.add(p, b, this.state.t));
+    this.guards = new Guards(this.state, (p, by) => this.hurt(p as PlayerSchema, by), (type, m) => this.tell(type, m), this.dice, (p, b, ago) => this.blows.add(p, b, this.state.t - ago / 60));
     this.guards.ruses = this.battle.ruses;
     this.targets.push(this.guards);
     this.state.lair = false;
@@ -284,6 +284,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (Array.isArray(m.land)) { p.station = STATION.NONE; p.frame = FRAME.LAND; p.x = Number(m.land[0]); p.z = Number(m.land[1]); p.y = landFloor(p.x, p.z, 9, 9); p.vx = p.vy = p.vz = 0; p.grounded = true; }
     if (m.guards === 'wake') this.guards.rouse();
     if (m.shark !== undefined) { this.sharks.calm = m.shark === false; if (m.shark) this.sharks.come(p, Number(m.shark)); }
+    if (m.guards && typeof m.guards === 'object') this.guards.demand(p, m.guards);
     if (m.guards === 'sleep') this.guards.revive();
     if (m.hull !== undefined) this.state.hull = finite(m.hull, 0, 1, 1);
     if (m.food !== undefined) this.state.food = finite(m.food, 0, FOOD.most, FOOD.start);
@@ -401,7 +402,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     const was = p.station, blows = p.blows, heard = pressed & BTN.ABILITY && st.hp[p.slot] > 0 && hears(p), ready = heard && mayAble(p);
     this.castaways.hear(p.slot, input, dt);
     if (pressed & (BTN.JUMP | BTN.DIVE) && this.sim.flood >= 1 && st.hp[p.slot] > 0) this.swimOut(p);
-    this.guards.drag(p, dt);
+    this.guards.saw(p.slot, input.seen); this.guards.drag(p, dt);
     stepPlayer(this.ship, p, input, dt);
     if (ready) this.ables.press(p, input); else if (heard) this.ables.again(p, input);
     this.ables.hear(p, input, ((input.hands ?? 0) & HANDS.ULT) !== 0);
