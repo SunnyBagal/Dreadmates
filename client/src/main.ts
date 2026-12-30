@@ -7,7 +7,7 @@ import { FOR_SALE,
 import { GunView } from './aim.ts';
 import { RAIDER_SIZE } from './goal.ts';
 import { Abilities } from './able.ts';
-import { heroKeys } from './manual.ts';
+import { heroKeys, pairKeys } from './manual.ts';
 import { Audio, type Group } from './audio.ts';
 import { Chooser, lastChoice } from './choose.ts';
 import { Controls } from './controls.ts';
@@ -17,6 +17,7 @@ import { FlagMaker, savedFlag } from './flagmaker.ts';
 import { Underworld } from './scene/deep.ts';
 import { CLIMB_GLIDE, close as closeGap } from './glide.ts';
 import { GuardsView } from './guards.ts';
+import { MasterBar, felledBy } from './master.ts';
 import { Hud } from './hud.ts';
 import { joinFor } from './join.ts';
 import { Mark } from './mark.ts';
@@ -90,7 +91,7 @@ const trader = new CrewMesh(7, env, env.u.uLamplight);
 trader.group.position.set(TRADER_AT.x, landFloor(TRADER_AT.x, TRADER_AT.z, 9, 9), TRADER_AT.z);
 trader.group.rotation.y = TRADER_AT.yaw;
 scene.add(trader.group);
-const guards = new GuardsView(env);
+const guards = new GuardsView(env), masterBar = new MasterBar();
 scene.add(guards.group);
 /** Everybody's name, Bo's too. */
 const names = new Names(BODIES);
@@ -243,7 +244,7 @@ function frame(now: number): void {
   fight.lie(T, sea, dt);
   drawCrew(t, dt);
   fight.update(net, controls, sea, pose, ship, qShip, camera, mode === 'playing', dt);
-  guards.update(t, camera.position, env.sight, fight, audio, dt);
+  guards.update(t, camera.position, env.sight, fight, audio, dt); masterBar.update(guards, dt);
   drawVoyage(t, dt);
   stall.update(net, pose, mode === 'playing', dt);
   controls.trading = hud.trading = stall.open;
@@ -627,7 +628,7 @@ let pausedAt = -1e9;
 let lent = false, lentAt = 0, moved = 0;
 /** Where sponsors would stand is drawn only when asked for. */
 pause.classList.toggle('sponsors', params.get('ads') === '1');
-heroKeys($('hero-keys'));
+heroKeys($('hero-keys')); pairKeys($('pair-keys'));
 /** What the panel shows: settings or controls. */
 function page(name: string): void {
   for (const p of pause.querySelectorAll<HTMLElement>('[data-page]')) p.hidden = p.dataset.page !== name;
@@ -802,7 +803,7 @@ async function start(): Promise<void> {
   joined.timeline.update(performance.now() / 1000);
   launch(joined.ship, joined.slot);
   joined.onRefit = () => { stale = true; };
-  joined.onBattle = (type, m) => type === 'spied' ? glass.receive(m) : type === 'say' ? orders.hear(m) : (type === 'refused' ? stall.refused(m.ware, m.no) : (type === 'shot' || type === 'cut' || type === 'met' ? weapons : fight).receive(type, m));
+  joined.onBattle = (type, m) => type === 'spied' ? glass.receive(m) : type === 'felled' ? (m.slot === joined.slot ? void (hud.felled = felledBy(m.act, m.kind)) : undefined) : type === 'say' ? orders.hear(m) : (type === 'refused' ? stall.refused(m.ware, m.no) : (type === 'shot' || type === 'cut' || type === 'met' ? weapons : fight).receive(type, m));
   fight.onBought = (m) => { stall.bought(m.ware); if (m.ware === WARE.SHIP) save('fleet', String((lastChoice().fleet ?? 0) | 1 << FOR_SALE)); };
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
   mark('ship');

@@ -100,7 +100,7 @@ function figs(b: Brains, m: Mind): boolean {
   const look = (x: number, y: number, z: number): void => { const far = Math.hypot(x - eye.x, y - eye.y, z - eye.z); if (far < near && sees(eye, x, y, z)) { near = far; at.x = x; at.y = y; at.z = z; } };
   // The first of her men is the captain, who has no musket.
   if (p.frame !== FRAME.LAND) for (const f of battle.about()) for (let i = 1; i < FOE_MEN; i++) if (!((st.foes[f.id].fencers[i]?.plight ?? 0) & PLIGHT.BLIND) && f.crew?.stands(i, spot)) look(spot.x, spot.y + RAIDERS.tall * 0.55, spot.z);
-  if (p.frame === FRAME.LAND) for (const g of st.guards) if ((g.act === ACT.HUNTING || g.act >= ACT.SNAP) && !(g.plight & PLIGHT.BLIND) && b.folk.some((o) => o.frame === FRAME.LAND && st.hp[o.slot] > 0 && Math.hypot(o.x - g.x, o.z - g.z) < FETCH.by)) look(g.x, groundHeight(g.x, g.z) + 1, g.z);
+  if (p.frame === FRAME.LAND) for (const g of st.guards) if ((g.act === ACT.HUNTING || g.act >= ACT.SNAP) && g.act !== ACT.COVER && !(g.plight & PLIGHT.BLIND) && b.folk.some((o) => o.frame === FRAME.LAND && st.hp[o.slot] > 0 && Math.hypot(o.x - g.x, o.z - g.z) < FETCH.by)) look(g.x, groundHeight(g.x, g.z) + 1, g.z);
   if (near >= FETCH.far) return false;
   const yaw = Math.atan2(at.x - eye.x, at.z - eye.z), heading = b.heading(p);
   body.aim(yaw, Math.asin((at.y - eye.y) / near), heading);

@@ -16,6 +16,8 @@ export const WIND = {
   best: 1.55, gather: 1.3,
   /** The gust: how far, how wide a cone, metres a second at the mouth of it, and seconds of it. */
   reach: 11, cone: 0.62, push: 10, blows: 0.55,
+  /** How much further Rook goes, letting go of a swing while it blows. */
+  flings: 1.5,
 } as const;
 /** What pressing the key would do. The server acts on it and the display names it beforehand, so they cannot disagree. */
 export const BLOWS_ON = { NOTHING: 0, SAIL: 1, WALL: 2, GUST: 3 } as const;

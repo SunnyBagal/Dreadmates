@@ -6,7 +6,7 @@ const OUT = process.env.OUT ?? new URL('../.shots/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 const ship = (from, to) => ({ ship: true, from: { x: from[0], y: from[1], z: from[2] }, to: { x: to[0], y: to[1], z: to[2] } });
 // On the black island: a camera `far` metres in front of a guardian, `turn` round it, looking at it, and that guardian held in an act.
-const guard = (i, act, age, far, turn = 0.5, up = 1.7, look = 1.2) => { const g = GUARD_POSTS[i], a = g.yaw + turn, y = groundHeight(g.x, g.z); return { at: 'lair', storm: 0, wait: 2500, pose: act === undefined ? [] : [{ i, act, age }], cam: { from: { x: g.x + Math.sin(a) * far, y: y + up, z: g.z + Math.cos(a) * far }, to: { x: g.x, y: y + look, z: g.z } } }; };
+const guard = (i, act, age, far, turn = 0.5, up = 1.7, look = 1.2, more = {}) => { const g = GUARD_POSTS[i], a = g.yaw + turn, y = groundHeight(g.x, g.z); return { at: 'lair', storm: 0, wait: 2500, pose: act === undefined ? [] : [{ i, act, age, ...more }], cam: { from: { x: g.x + Math.sin(a) * far, y: y + up, z: g.z + Math.cos(a) * far }, to: { x: g.x, y: y + look, z: g.z } } }; };
 const lair = (from, to) => ({ at: 'lair', storm: 0, wait: 2500, cam: { from: { x: LAIR.x + from[0], y: from[1], z: LAIR.z + from[2] }, to: { x: LAIR.x + to[0], y: to[1], z: LAIR.z + to[2] } } });
 // Under water. A spot `out` metres off an island's waterline in direction `g`, `up` metres above the bed; and one in a wreck's own space.
 const off = (i, g, out, up) => { const o = ISLANDS[i], e = inland(o, o.x + Math.sin(g), o.z + Math.cos(g)) + 1 + out, x = o.x + Math.sin(g) * e, z = o.z + Math.cos(g) * e; return { x, y: seaBed(x, z) + up, z }; };
@@ -154,7 +154,7 @@ const SHOTS = {
   hudstorm: { storm: 1, wait: 2500, yaw: 0.6, pitch: 0.05, place: [0, 2.2, 1], hud: [2, 2, 2, 0] },
   menusmall: { at: 'home', storm: 0, wait: 1500, menu: true, size: [1280, 720] },
   menubig: { at: 'home', storm: 0, wait: 1500, menu: true, size: [2560, 1440] },
-  pauseads: { storm: 0, wait: 1500, pause: true, query: '&ads=1' }, pauselaptop: { storm: 0, wait: 1500, pause: true, query: '&ads=1', size: [1440, 700] }, pauseheroes: { storm: 0, wait: 1500, pause: true, page: 'controls', to: '#hero-keys', size: [1280, 1000] }, pausekeys: { storm: 0, wait: 1500, pause: true, page: 'controls', query: '&ads=1', size: [1280, 680] },
+  pauseads: { storm: 0, wait: 1500, pause: true, query: '&ads=1' }, pauselaptop: { storm: 0, wait: 1500, pause: true, query: '&ads=1', size: [1440, 700] }, pauseheroes: { storm: 0, wait: 1500, pause: true, page: 'controls', to: '#hero-keys', size: [1280, 1000] }, pausepairs: { storm: 0, wait: 1500, pause: true, page: 'controls', to: '#pair-keys', size: [1280, 1000] }, pausekeys: { storm: 0, wait: 1500, pause: true, page: 'controls', query: '&ads=1', size: [1280, 680] },
   pausesmall: { storm: 0, wait: 1500, pause: true, size: [960, 540] },
   brigside: { level: 2, storm: 0, sail: 1, wait: 5000, cam: ship([-24, 5, 14], [0, 5, 0]) },
   brigstern: { level: 2, storm: 0, sail: 1, wait: 5000, cam: ship([13, 7, -30], [0, 5, 4]) },
@@ -212,7 +212,11 @@ const SHOTS = {
   hoard: { at: 'lair', storm: 0, wait: 2500, cam: { from: { x: HOARD_AT.x - 3, y: groundHeight(HOARD_AT.x, HOARD_AT.z) + 1.7, z: HOARD_AT.z + 1.8 }, to: { x: HOARD_AT.x, y: groundHeight(HOARD_AT.x, HOARD_AT.z) + 0.4, z: HOARD_AT.z } } },
   skullasleep: guard(1, ACT.ASLEEP, 5, 4.5), skullawake: guard(1, ACT.HUNTING, 5, 4.2), skullsnap: guard(1, ACT.SNAP, 0.42, 3.6, 0.3), skullbite: guard(1, ACT.SNAP, 0.66, 3.8, 0.7), skullcoil: guard(1, ACT.POUNCE, 0.6, 4.6, 0.4), skullleap: guard(1, ACT.POUNCE, 0.87, 5, 0.6, 1.2, 1.8), skulldead: guard(1, ACT.DEAD, 3, 4.5),
   wardenasleep: guard(0, ACT.ASLEEP, 5, 7, 0.5, 2.2), wardenawake: guard(0, ACT.HUNTING, 5, 6, 0.3, 1.7, 2.2), wardensmash: guard(0, ACT.SMASH, 0.85, 6.5, 0.4, 1.7, 2.6), wardenhit: guard(0, ACT.SMASH, 1.3, 6.5, 0.8, 2, 1.6), wardenwind: guard(0, ACT.THROW, 0.8, 6.5, 0.4, 1.7, 2.2), wardenthrow: guard(0, ACT.THROW, 1.32, 11, 1.1, 3, 1.4), wardenside: guard(0, ACT.HUNTING, 5, 6, 1.6, 1.8, 2), wardendead: guard(0, ACT.DEAD, 3, 6.5, 0.5, 2.4),
+  // The great moves, in the part of the fight each belongs to.
+  wardenrampage: guard(0, ACT.RAMPAGE, 1.4, 7, 0.5, 1.8, 2.2), wardenreap: guard(0, ACT.REAP, 0.74, 7, 0.5, 1.8, 2), wardenrush: guard(0, ACT.RUSH, 0.95, 7, 0.7, 1.7, 1.8), wardenpull: guard(0, ACT.PULL, 0.98, 11, 1.1, 3, 1.4, { part: 1 }),
+  wardenwhirl: guard(0, ACT.WHIRL, 2.6, 13, 0.4, 4, 1.8, { part: 1 }), wardenleap: guard(0, ACT.LEAP, 1.15, 17, 0.7, 5, 2.4, { part: 1, out: 9 }), wardenring: guard(0, ACT.RING, 1.35, 15, 0.4, 4.6, 1.2, { part: 2 }), wardenturn: guard(0, ACT.TURN, 1.9, 7, 0.3, 1.8, 2.4, { part: 2 }), wardenopen: guard(0, ACT.REELING, 1.4, 5, 0.4, 1.7, 1.5, { part: 2 }), skullrake: guard(1, ACT.RAKE, 0.52, 4, 0.4), skullcover: guard(1, ACT.COVER, 1.5, 4.2, 0.5),
   // What it is like to stand there with all of them up.
+  felled: { at: 'lair', storm: 0, wait: 1200, land: [LAIR.x + 3, LAIR.z], yaw: Math.PI / 2, pitch: -0.05, after2: { guards: 'wake' }, then: 2500, fall: true },
   brawl: { at: 'lair', storm: 0, wait: 1200, land: [LAIR.x + 3, LAIR.z], yaw: Math.PI / 2, pitch: -0.05, after2: { guards: 'wake' }, then: 3300 },
   // The Galleon, all round and below, from the wheel, at a gun, at a pier, and hurt.
   galleonside: { level: 3, storm: 0, sail: 1, wait: 5000, cam: ship([-32, 7, 19], [0, 7, 0]) }, galleonstern: { level: 3, storm: 0, sail: 1, wait: 5000, cam: ship([17, 9, -38], [0, 6, 4]) },
@@ -403,6 +407,7 @@ async function one(name) {
   }), s.swing);
   if (s.key) { await p.keyboard.down(s.key); await p.waitForTimeout(s.hold); }
   if (s.after) { if (s.key) await p.keyboard.up(s.key); await p.waitForTimeout(s.after); }
+  if (s.fall) { await p.waitForFunction(() => window.__dm.net().hp <= 0, null, { timeout: 30000 }); await p.waitForTimeout(500); }
   if (s.pause) await p.evaluate(() => window.__dm.pause());
   if (s.page) await p.click(`#pause [data-go="${s.page}"]`);
   if (s.to) await p.locator(s.to).evaluate((e) => e.scrollIntoView());

@@ -1,6 +1,6 @@
-// Whole raids fought by people who play their heroes, to see what a crew is worth: `node tests/unit/crews.ts [seeds] [charge at the start]`.
+// Whole raids fought by people who play their heroes, to see what a crew is worth: `node tests/unit/crews.ts [seeds] [charge at the start]`. BO=1 has Bo sail her and work a gun, as he does in the game.
 // Nobody here is clever. They work the guns about as well as somebody does on a first evening, press Q when it is plainly the moment, and call an ultimate once it is full.
-import { BTN, DT, GUN, HANDS, HERO, STATION, WORK, heroOf, onShip, rng } from '@dreadmates/shared';
+import { BTN, DT, EYE, GUN, HANDS, HERO, RAIDER, STATION, WORK, heroOf, onShip, rng } from '@dreadmates/shared';
 import { solve } from '../../server/src/mate.ts';
 import { TestRoom, idle } from './room.ts';
 
@@ -9,7 +9,7 @@ export interface Fight { won: boolean; lost: boolean; seconds: number; hurt: num
 export function fight(heroes: readonly number[], seed: number, charge = 0, limit = 150): Fight {
   const real = Math.random; Math.random = rng(seed * 13 + 1);
   try {
-    const r = new TestRoom({ seed, mates: 0 }), { room } = r, d = room.ship, hand = rng(seed + 99), shake = () => hand() + hand() + hand() - 1.5;
+    const r = new TestRoom({ seed, mates: process.env.BO ? 1 : 0 }), { room } = r, d = room.ship, hand = rng(seed + 99), shake = () => hand() + hand() + hand() - 1.5;
     const ids = heroes.map((_, i) => 'abcd'[i]), ps = ids.map((id, i) => { const p = r.join(id, { hero: heroes[i] }); p.hero = heroes[i]; return p; });
     r.cheat('a', { at: [0, 0, seed], anchor: 0, sail: 1, speed: 6, foe: { far: 170, bearing: (seed % 5 - 2) * 0.7, heading: Math.PI } });
     ids.forEach((id) => r.cheat(id, { ult: charge }));
@@ -26,10 +26,19 @@ export function fight(heroes: readonly number[], seed: number, charge = 0, limit
         if (room.state.hp[p.slot] > 0 && onShip(p.frame) && (best !== at[k] || p.station !== STATION.CANNON + best)) { if (best !== at[k]) wait[k] = 2.5; at[k] = best; r.cheat(id, { station: STATION.CANNON + best }); }
         const side = d.cannons[best].side, yaw = Math.atan2(f.x - s.x, f.z - s.z); wait[k] -= DT;
         input.yaw = side * Math.PI / 2 + lay.traverse; input.pitch = lay.lift; input.aimYaw = yaw; input.aimPitch = far < 30 ? 0.05 : -0.01;
-        if (wait[k] <= 0 && lay.range < 90 && Math.abs(lay.traverse) < GUN.traverse) { input.yaw += shake() * 0.4; input.pitch += shake() * 0.14; input.buttons = BTN.FIRE; wait[k] = 2.4; }
+        if (wait[k] <= 0 && lay.range < 90 && Math.abs(lay.traverse) < GUN.traverse) { input.yaw += shake() * 0.4; input.pitch += shake() * 0.14; input.buttons = BTN.FIRE; wait[k] = room.state.works.some((w: any) => w.kind === WORK.FLEET) ? 7 : 2.4; }
         const near = f.boardable && far < 85;
         if ((hero === HERO.EMBER && far < 24 && far > 8 || hero === HERO.TULLY && near && !room.state.works.some((w: any) => w.kind === WORK.BULWARK)) && f.boardable && p.cool <= 0 && i % 20 === 0) { input.buttons |= BTN.ABILITY; o.qs++; }
-        const when = hero === HERO.TULLY ? s.flood > 0.6 : hero === HERO.ROOK ? far < 60 : near && off < 0.8;
+        // The other four. Saffron and Silk step back from the gun for theirs; Gale looks at the raider, and Juno at one of her men.
+        const works = (kind: number) => room.state.works.some((w: any) => w.kind === kind);
+        if (p.cool <= 0 && near && i % 20 === 0) {
+          if (hero === HERO.GALE && !works(WORK.WIND)) { input.buttons |= BTN.ABILITY; o.qs++; }
+          if ((hero === HERO.SAFFRON && !works(WORK.POT) || hero === HERO.SILK && !works(WORK.STRAW)) && p.station >= STATION.CANNON) { p.station = STATION.NONE; p.grounded = true; at[k] = -1; input.buttons = BTN.ABILITY; o.qs++; }
+          if (hero === HERO.JUNO && far < 32) { input.aimPitch = Math.atan2(f.pose.y + RAIDER.deck + 0.9 - (room.pose.y + p.y + EYE), far); input.buttons |= BTN.ABILITY; o.qs++; }
+        }
+        // The wave runs the way we sail, and wants her lying across it.
+        if (hero === HERO.GALE && full) input.aimYaw = s.heading;
+        const when = hero === HERO.TULLY ? s.flood > 0.6 : hero === HERO.ROOK ? far < 60 : hero === HERO.GALE ? near && Math.abs(Math.sin(f.heading - s.heading)) > 0.75 : hero === HERO.JUNO ? far < 38 : hero === HERO.SAFFRON ? far < 20 : hero === HERO.SILK ? far < 85 : near && off < 0.8;
         if (full && when && f.boardable && i % 20 === 0) { input.hands = HANDS.ULT; o.ults++; }
         go[id] = input;
       });
@@ -50,11 +59,13 @@ export function many(heroes: readonly number[], seeds: number, charge = 0): { wo
 }
 
 if (process.argv[1]?.endsWith('crews.ts')) {
-  const seeds = Number(process.argv[2] ?? 6), charge = Number(process.argv[3] ?? 0), all = [HERO.ROOK, HERO.EMBER, HERO.NIX, HERO.TULLY];
+  const seeds = Number(process.argv[2] ?? 6), charge = Number(process.argv[3] ?? 0), all = (process.env.HEROES?.split(',').map(Number) ?? [HERO.ROOK, HERO.EMBER, HERO.NIX, HERO.TULLY, HERO.GALE, HERO.SAFFRON, HERO.SILK, HERO.JUNO]);
   const say = (h: number[]) => { const m = many(h, seeds, charge); console.log(h.map((x) => heroOf(x)?.name ?? 'nobody').join(' + ').padEnd(16), JSON.stringify(m)); };
   say([0]);
   for (const a of all) say([a]);
   for (const a of all) say([a, a]);
-  all.forEach((a, i) => all.slice(i + 1).forEach((b) => say([a, b])));
+  // With HEROES, only the pairs that have one of them in it.
+  const every = [HERO.ROOK, HERO.EMBER, HERO.NIX, HERO.TULLY, HERO.GALE, HERO.SAFFRON, HERO.SILK, HERO.JUNO];
+  for (const a of all) for (const b of every) if (a !== b && !(all.includes(b) && b < a)) say([a, b]);
   process.exit(0);
 }

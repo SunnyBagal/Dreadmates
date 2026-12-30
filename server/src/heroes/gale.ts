@@ -1,5 +1,5 @@
 import {
-  BLOWS_ON, FRAME, HERO, HOOK, HP, MEETS, PLIGHT, RAIDER, RIDE, STATION, SWELL, VERB, WIND, WORK, crestAt, flungAside, foeOf, meetsWall, meetsWave, noCrest, onFoe, onShip,
+  BLOWS_ON, FRAME, GUST, HERO, HOOK, HP, MEETS, PLIGHT, RAIDER, RIDE, STATION, SWELL, VERB, WIND, WORK, crestAt, flungAside, foeOf, meetsWall, meetsWave, noCrest, onFoe, onShip,
   rideWave, windFill, windOn, windSide, worldToShip,
   type Crest, type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
@@ -83,7 +83,13 @@ export class Gale implements HeroPart {
     const { kit } = this, { st, sim, def, battle } = kit;
     const wind = kit.work(WORK.WIND);
     if (wind?.n === BLOWS_ON.SAIL) { windFill(def, sim, dt); if (sim.speed > def.handling.top * 1.15) this.ram(wind.slot); }
-    if (wind && wind.n !== BLOWS_ON.GUST) for (const p of st.players.values()) if (p.hero === HERO.ROOK && p.hook === HOOK.FLUNG) kit.pair('flung', wind.slot, p.slot);
+    // Any wind about the ship will do for Rook to let go into.
+    const up = wind && wind.n !== BLOWS_ON.GUST ? GUST.UP : GUST.NONE;
+    for (const p of st.players.values()) {
+      if (p.hero !== HERO.ROOK) { if (p.gust) p.gust = GUST.NONE; continue; }
+      if (p.gust !== GUST.FLUNG) p.gust = up;
+      else { if (wind) kit.pair('flung', wind.slot, p.slot); if (p.hook !== HOOK.FLUNG) p.gust = up; }
+    }
 
     const c = crestAt(st.swell, st.t, this.crest);
     if (!c.high) { if (st.swell.from && st.t - st.swell.from > SWELL.lasts) st.swell.from = 0; return; }

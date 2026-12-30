@@ -9,7 +9,7 @@ function sea(far = 40) {
   r.cheat('a', { at: [0, 0, 0], anchor: 1, speed: 0, holdFire: true, foe: { far, bearing: Math.PI / 2, heading: 0 } });
   Object.assign(r.room.battle.foes[0], { speed: 0, sail: 0 });
   r.step();
-  return { r, p, st: r.room.state, list: (kind: number): Targets => r.room.targets.find((t: Targets) => t.kind === kind) };
+  return { r, p, st: r.room.state, list: (kind: number): Targets => r.room.targets.find((t: Targets) => (t.kind ?? 0) & kind) };
 }
 
 describe('what can be done to an enemy', () => {

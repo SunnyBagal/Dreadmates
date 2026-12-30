@@ -1,4 +1,4 @@
-import { ACT, BLOWS, BO, BTN, EYE, FOES, FOE_MEN, FRAME, GUARDS, foeOf, HERO, ITEM, LAIR, ORDER, PISTOL, RAIDERS, REACH, RIFLE, HAND, HANDS, RAIDER, STATION, groundHeight, onFoe, onShip, strokeOf, type Vec3 } from '@dreadmates/shared';
+import { ACT, BO, BTN, EYE, FOE_MEN, FRAME, GUARDS, foeOf, HERO, ITEM, LAIR, ORDER, PISTOL, RAIDERS, REACH, RIFLE, HAND, HANDS, RAIDER, STATION, bearing, blowOf, footing, groundHeight, headAt, hidden, onFoe, onShip, strokeOf, FOES, type Vec3 } from '@dreadmates/shared';
 import type { Foe } from '../foe.ts';
 import type { Brains } from './brains.ts';
 import { DONE, FAIL, GOING, flat, vec, type Mind } from './mind.ts';
@@ -16,14 +16,16 @@ const shipOf = (b: Brains, id: number): Foe => b.world.battle.foes[Math.floor((i
 /** Seconds to settle an aim, and how far off it is, in radians. */
 const SETTLE = { rifle: 0.45, pistol: 0.2 } as const, UNSTEADY = 0.03;
 const w = vec(), t = vec(), l = vec();
-const best = { id: -1, score: 0 };
+const best = { id: -1, score: 0 }, crown = { y: 0, out: 0, r: 0, trunk: 0, neck: 0 };
+/** Does the weak place of this guardian show? */
+const bare = (b: Brains, i: number): boolean => { const g = b.world.st.guards[i], k = blowOf(g.act, g.part); return g.act === ACT.REELING || (!!k?.open && b.now - b.began[i] > k.wind + g.hold / 100 + k.strike + 0.1); };
 
 /** Where the thing numbered `id` stands, at about the height of its middle. False if it is dead or gone. */
 function mark(b: Brains, id: number): boolean {
   if (id >= MEN) { const f = shipOf(b, id); if (!f.sailing || !f.crew!.stands(manOf(id), t)) return false; t.y += RAIDERS.tall * 0.55; return true; }
   const g = b.world.st.guards[id];
   if (!g || g.act === ACT.DEAD) return false;
-  t.x = g.x; t.z = g.z; t.y = groundHeight(g.x, g.z) + 0.9;
+  t.x = g.x; t.z = g.z; t.y = footing(g.kind, g.x, g.z) + 0.9;
   return true;
 }
 const shake = (b: Brains): number => (b.random() + b.random() + b.random() - 1.5) * 2 * UNSTEADY;
@@ -38,10 +40,10 @@ export const combat = {
     if (there || (!b.foe && b.world.sim.anchor > 0.6 && Math.hypot(b.world.sim.x - LAIR.x, b.world.sim.z - LAIR.z) < LAIR.r + 60 && st.hp[p.slot] > 65 && b.prowling())) {
       let near = Infinity;
       for (let i = 0; i < st.guards.length; i++) {
-        const g = st.guards[i], up = g.act >= ACT.WAKING && g.act !== ACT.SEARCHING && g.act !== ACT.HOMING;
+        const g = st.guards[i], up = g.act >= ACT.WAKING && g.act !== ACT.SEARCHING && g.act !== ACT.HOMING && g.act !== ACT.COVER;
         // He lets sleeping monsters lie, unless he is told to go for them.
         if (g.act === ACT.DEAD || (!up && !told)) continue;
-        const far = flat(g, b.at(p, w)) - (m.at === i && m.job?.id === JOB.FIGHT ? 6 : 0) + (up ? 0 : 60 + (g.kind ? 30 : 0));
+        const far = flat(g, b.at(p, w)) - (m.at === i && m.job?.id === JOB.FIGHT ? 6 : 0) + (up ? 0 : 60 + (g.kind ? 30 : 0)) - (up && bare(b, i) ? 12 : 0);
         if (there && up && !told && far > 38) continue;
         if (far < near) { near = far; best.id = i; best.score = up ? (there ? 72 : 56) : 30; }
       }
@@ -140,7 +142,9 @@ function monster(b: Brains, m: Mind, dt: number): number {
   const { p, body } = m, { st, def } = b.world, g = st.guards[m.at], k = GUARDS[g.kind], i = body.input;
   if (p.frame !== FRAME.LAND) { go(b, m, FRAME.LAND, g.x, groundHeight(g.x, g.z), g.z, 13, dt); return b.prowling() ? GOING : DONE; }
   const up = g.act >= ACT.WAKING, dx = g.x - p.x, dz = g.z - p.z, far = Math.hypot(dx, dz) || 0.01, reach = far - k.r, balls = p.rifle + p.pistol, yaw = Math.atan2(dx, dz);
-  const w = BLOWS[g.act], open = !!w && b.now - b.began[m.at] > w.wind + w.strike + 0.1, weak = st.hp[p.slot] < 35;
+  const s = blowOf(g.act, g.part), down = bare(b, m.at), rest = down || (!!s && b.now - b.began[m.at] > s.wind + g.hold / 100 + s.strike + 0.1), weak = st.hp[p.slot] < 35;
+  // Somebody else has its eye: his chance is its back.
+  const behind = up && b.folk.length > 1 && Math.abs(bearing(g, p.x, p.z)) > 1.3 && st.hp[p.slot] > 50, open = rest || behind;
   if (!m.step) m.step = b.random() < 0.5 ? 1 : -1;
   if (b.random() < dt * 0.35) m.step = -m.step;
   body.face(yaw);
@@ -152,17 +156,19 @@ function monster(b: Brains, m: Mind, dt: number): number {
     return GOING;
   }
   // A chance: in, and hack at it.
-  if (open && reach < 3.8 && !weak) {
+  if (open && reach < (down ? 9 : behind ? 5 : 3.8) && !weak && !(down && p.rifle && reach > 2.5)) {
     i.item = ITEM.SWORD;
     if (reach > 1.1) body.drift(dx, dz);
     body.aim(yaw, Math.atan2(t.y - p.y - EYE, far), 0);
     if (p.item === ITEM.SWORD && reach < REACH - 0.1 && p.wait === 0) body.hold(BTN.FIRE);
     return GOING;
   }
+  // A long way off: by the path, and not straight at the rocks between.
+  if (far > 20 && !p.charge && !(p.rifle && far < 30)) { body.walk(def, b.ways, g.x, groundHeight(g.x, g.z), g.z, 14, 1, dt); return GOING; }
   const like = weak ? 13 : balls ? 8 : 10.5;
   let gx = 0, gz = 0;
   if (far < like) { gx = -dx / far + dz / far * m.step * 0.6; gz = -dz / far - dx / far * m.step * 0.6; }
-  else if (far > like + 6 && !p.charge) { gx = dx / far; gz = dz / far; }
+  else if ((far > like + 6 || hidden(g.x, g.z, p.x, p.z)) && !p.charge) { gx = dx / far; gz = dz / far; }
   if (gx || gz) {
     // Never back into the sea or a corner.
     const n = Math.hypot(gx, gz);
@@ -172,7 +178,9 @@ function monster(b: Brains, m: Mind, dt: number): number {
     body.drift(gx, gz, 1);
   }
   if (p.charge > 0) return GOING;
-  if (balls && far < 24) shoot(b, m, p.rifle > 0 && far > 4 ? ITEM.RIFLE : p.pistol > 0 ? ITEM.PISTOL : ITEM.RIFLE, true, dt);
-  else if (!balls && far > 4) { i.item = p.item === ITEM.RIFLE ? ITEM.RIFLE : ITEM.PISTOL; if (p.item === i.item && p.wait === 0) body.press(BTN.LOAD); }
+  // Down on his knees, his head is the place for a ball.
+  if (down) { const h = headAt(g.kind, g.act, b.now - b.began[m.at], g.part, g.hold / 100, crown); t.x += Math.sin(g.yaw) * h.out; t.z += Math.cos(g.yaw) * h.out; t.y = footing(g.kind, g.x, g.z) + h.y; }
+  if (balls && far < 34) shoot(b, m, p.rifle > 0 && far > 4 ? ITEM.RIFLE : p.pistol > 0 ? ITEM.PISTOL : ITEM.RIFLE, true, dt);
+  else if (!balls && far > 4) { i.item = p.item === ITEM.RIFLE || far > 7 || behind ? ITEM.RIFLE : ITEM.PISTOL; if (p.item === i.item && p.wait === 0) body.press(BTN.LOAD); }
   return GOING;
 }

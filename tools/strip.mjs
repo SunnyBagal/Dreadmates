@@ -1,4 +1,5 @@
 // Strips of frames of a swing, drawn here in Node from the game's own shapes and motion: no browser, no server, about a second.
+//   node tools/strip.mjs [smash reap rush rampage whirl fling leap pull ring turn reeling snap rake pounce balk ...] [part2] [part3]      the guardians, seen by somebody four paces off
 //   node tools/strip.mjs [fall back cleave lunge draw guard rest chain ...] [third] [model]      writes .shots/strip-<name>.png
 // Twelve frames to a strip, left to right and down. `third` shows the same moments from outside, from the front quarter.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -121,6 +122,31 @@ if (words.includes('figs')) {
     if (!i) console.log('triangles', f.mesh.geometry.getAttribute('position').count / 3);
   });
   c.save(`${OUT}strip-figs.png`);
+}
+
+// The guardians at each of their acts, from the first warning to standing open. The bar under each frame is red while it can hurt.
+const GUARDIANS = { smash: 9, throw: 10, reap: 11, rush: 12, feint: 13, rampage: 14, leap: 15, pull: 16, whirl: 17, fling: 18, ring: 19, turn: 20, reeling: 21, snap: 7, pounce: 8, rake: 22, balk: 23, asleep: 0, waking: 2, hunting: 3, cover: 24 };
+for (const name of words.filter((w) => w in GUARDIANS)) {
+  const { GuardMesh } = await import(new URL('src/scene/guards.ts', root).href), { blowOf, GUARDS } = await import(new URL('../shared/src/index.ts', import.meta.url).href);
+  const act = GUARDIANS[name], kind = GUARDS[0].blows.includes(act) || words.includes('crab') ? 0 : 1, part = words.includes('part3') ? 2 : words.includes('part2') ? 1 : 0, b = blowOf(act, part), long = b ? b.wind + b.strike + Math.min(b.rest * 0.8, 1.2) : act === 21 ? 2.4 : 2.2;
+  const m = new GuardMesh(kind, { u: { uTime: { value: 0 } } }), c = new Canvas(W * COLS, H * ROWS), cam = new THREE.PerspectiveCamera(kind ? 50 : 40, W / H, 0.05, 100), g = m.mesh.geometry, glow = g.getAttribute('glow'), pos = g.getAttribute('position');
+  // What only shows later in the fight is left out here, as the shader leaves it out.
+  const kept = []; for (let i = 0; i < pos.count; i++) if (glow.getX(Math.floor(i / 3) * 3) <= part + 1.5) kept.push(i); m.mesh.geometry = g.clone(); m.mesh.geometry.setIndex(kept); 
+  cam.position.set(kind ? -3.4 : -1.8, 1.7, kind ? 7 : 4.4); cam.lookAt(0, kind ? 1.9 : 0.8, 0.4); cam.updateMatrixWorld(true);
+  const from = Math.max(0, b ? 0 : 0), view = { act: 3, age: 9, speed: 0, hp: 1, time: 0, part };
+  for (let n = 0; n < 60; n++) { view.time += DT; m.animate(view, DT); }
+  view.act = act;
+  let next = 0;
+  for (let n = 0; next < 12; n++) {
+    view.age = from + n * DT; view.time += DT; m.animate(view, DT);
+    if (view.age < from + (long - from) * next / 11 - 1e-6) continue;
+    m.group.updateMatrixWorld(true); m.mesh.skeleton.update();
+    const x = (next % COLS) * W, y = Math.floor(next / COLS) * H; c.sky(x, y, W, H, 0.05); c.mesh(m.mesh, cam, x, y, W, H);
+    const hot = b && view.age >= b.wind && view.age <= b.wind + b.strike; for (let q = 0; q < 10; q++) for (let k = 0; k < W * Math.min(1, view.age / long) - 1; k++) c.rgb.set(hot ? [0.9, 0.15, 0.1] : [0.8, 0.75, 0.5], ((y + H - 1 - q) * c.w + x + k) * 3);
+    next++;
+  }
+  const file = `${OUT}strip-${name}${part ? `-part${part + 1}` : ''}.png`;
+  c.save(file); console.log(file, 'triangles', g.getAttribute('position').count / 3);
 }
 
 /** What a player does through a strip, as the arms are told it: a list of moments, one a step. */

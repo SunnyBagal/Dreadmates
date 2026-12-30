@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { BLOWS_ON, BOON, FRAME, HERO, HOOK, LOOT, STATION, WORK, shipToWorld } from '@dreadmates/shared';
+import { BLOWS_ON, BOON, BTN, FRAME, HERO, HOOK, LOOT, STATION, WORK, shipToWorld } from '@dreadmates/shared';
 import { LEFT, Q, board, look, sea } from './play.ts';
 import { idle } from './room.ts';
 
@@ -33,7 +33,9 @@ describe('pairs', () => {
   test('Flung: Rook lets go with the wind behind him', () => {
     const w = sea([HERO.GALE, HERO.ROOK], 0);
     w.r.step({ a: idle({ buttons: Q, yaw: LEFT, aimYaw: LEFT }) }); expect(w.work(WORK.WIND)).toBeDefined();
-    Object.assign(w.ps[1], { station: STATION.NONE, hook: HOOK.FLUNG, y: 8, vy: 5, grounded: false }); w.r.step();
+    Object.assign(w.ps[1], { x: 0.8, y: 5, z: 0, vx: 0, vy: 1, vz: 5, station: STATION.ROPE, hook: HOOK.SWING, ax: 0.8, ay: 11, az: 0, rope: 5, knack: 0, grounded: false });
+    w.r.step(); expect(w.pairs()).toEqual([]);
+    w.r.step({ b: idle({ buttons: BTN.JUMP }) }); w.r.step();
     expect(w.pairs()).toEqual(['flung']);
   });
   test('Smoked out: soot on the wind blinds her gunners', () => {
@@ -41,6 +43,13 @@ describe('pairs', () => {
     w.r.step({ a: idle({ buttons: Q }), b: idle({ buttons: Q, yaw: LEFT, aimYaw: LEFT }) }); w.r.run(0.2);
     const [doll] = w.r.room.battle.ruses.dolls; doll.hit(); doll.hit(); w.r.step();
     expect(w.pairs()).toEqual(['smoked']);
+  });
+  test('Smoked out: a wind that gets up while the soot still hangs is in time, once, and later is too late', () => {
+    for (const [wait, said] of [[2, ['smoked']], [5, []]] as const) {
+      const w = sea([HERO.SILK, HERO.GALE], 24); w.r.step({ a: idle({ buttons: Q }) }); w.r.run(0.2);
+      const [doll] = w.r.room.battle.ruses.dolls; doll.hit(); doll.hit(); w.r.run(wait); expect(w.pairs()).toEqual([]);
+      w.r.step({ b: idle({ buttons: Q, yaw: LEFT, aimYaw: LEFT }) }); w.r.run(1); expect(w.pairs()).toEqual(said);
+    }
   });
   test('Picked clean: while they gape at the straw man Figs goes through two pockets', () => {
     const w = sea([HERO.JUNO, HERO.SILK], 20), at = V(); w.r.cheat('a', { place: [1, 1.5, 0] }); w.r.step({ b: idle({ buttons: Q }) });

@@ -11,6 +11,8 @@ export interface Blow {
   out: number; up: number;
   /** Too much for one arm: a raised blade turns less of it. */
   heavy?: boolean;
+  /** Too much for any blade, however well timed: it goes through as if there were none. */
+  crush?: boolean;
   /** Called when a blade met it: MET.TURNED or MET.CLEAN. */
   met?: (how: number) => void;
   /** Asked as it lands: is it still any danger to them? */
@@ -22,7 +24,7 @@ type Hurt = (p: PlayerSchema, by: number) => void;
 export function land(p: PlayerSchema, b: Blow, heading: number, hurt: Hurt): number {
   const s = Math.sin(heading), c = Math.cos(heading), far = Math.hypot(b.dx, b.dz) || 1, wx = b.dx / far, wz = b.dz / far;
   // Into the space they stand in.
-  const x = wx * c - wz * s, z = wx * s + wz * c, how = meets(p, x, z);
+  const x = wx * c - wz * s, z = wx * s + wz * c, how = b.crush ? MET.NOT : meets(p, x, z);
   if (how === MET.CLEAN) { b.met?.(how); return how; }
   const share = how === MET.NOT ? 1 : b.heavy ? WARD.heavy : WARD.through, out = b.out * (how === MET.NOT ? 1 : 0.45);
   if (out > 0) {
