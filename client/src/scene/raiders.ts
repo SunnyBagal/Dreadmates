@@ -23,6 +23,8 @@ export class RaiderCrew {
   /** Who stands on our deck, placed in our ship's space, and whose head is down. */
   readonly over = POSTS.map(() => false);
   private low = POSTS.map(() => false);
+  /** Seconds since one was thrown over the side, or below zero, and which way in her own space. */
+  private flown = POSTS.map(() => -1); private way = POSTS.map(() => ({ x: 0, z: 0 }));
   private armed = POSTS.map(() => false);
   private blows = POSTS.map(() => -1);
   private at = POSTS.map((p) => ({ x: p.x, y: p.y, z: p.z }));
@@ -33,6 +35,8 @@ export class RaiderCrew {
   /** Which raider's they are. */
   private id: number;
   constructor(id: number) { this.id = id; }
+  /** Clean over the side, this way in the world, with her heading so. */
+  overboard(i: number, dx: number, dz: number, heading: number): void { const s = Math.sin(heading), c = Math.cos(heading); this.flown[i] = 0; this.way[i].x = c * dx - s * dz; this.way[i].z = s * dx + c * dz; }
   /** `to` is the direction of our ship from hers, against her own heading. `v` is scratch and `T` the moment being shown. */
   update(crew: CrewMesh[], v: CrewView, wheel: number, to: number, t: number, T: Float64Array, dt: number): void {
     const side = this.bits & MEN.port ? 1 : -1, still = 1 - Math.exp(-dt * 8);
@@ -64,6 +68,13 @@ export class RaiderCrew {
         if (up) this.yaw[i] += wrapAngle(face - this.yaw[i]) * still;
       }
       c.group.position.set(at.x, at.y, at.z); c.group.rotation.set(0, this.yaw[i], 0);
+      if (this.flown[i] >= 0) {
+        // Up, over and heels first into the sea. He is not seen again until another stands in his place.
+        const s = (this.flown[i] += dt);
+        c.group.position.x += this.way[i].x * s * 7.5; c.group.position.z += this.way[i].z * s * 7.5; c.group.position.y += 6 * s - 7.5 * s * s;
+        c.group.rotation.x = -s * 5.2; c.group.visible = c.group.position.y > -2.2;
+        if (up && s > 1.5) { this.flown[i] = -1; c.group.visible = true; }
+      }
       v.frame = FRAME.SHIP; v.grounded = true; v.forward = forward; v.speed = speed; v.time = t + i * 2; v.ctl = wheel; v.pitch = 0;
       v.station = !up ? STATION.DOWN : post.crosses || loose || this.gun ? STATION.NONE : STATION.HELM;
       v.item = this.item(i); v.busy = this.low[i] ? 7 : this.work[i] === 1 || this.work[i] === 2 ? 4 + this.work[i] : 0;

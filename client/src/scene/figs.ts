@@ -36,6 +36,9 @@ export const FIGS = { RIDE: 0, RUN: 1, CLING: 2, SIT: 3, LEAP: 4 } as const;
 /** What he does when nobody has asked anything of him. Each for a couple of seconds, in an order that never settles. */
 const IDLE = { LOOK: 0, SCRATCH: 1, EAT: 2, HAT: 3, POINT: 4, DOZE: 5 } as const;
 
+/** Juno's left shoulder, from her feet. */
+export const PERCH = new THREE.Vector3(0.3, 1.03, -0.02);
+
 let shape: THREE.BufferGeometry | undefined;
 
 export class FigsMesh {

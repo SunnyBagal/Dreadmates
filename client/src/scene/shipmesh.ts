@@ -219,6 +219,16 @@ export class ShipMesh {
     sailTexture(true, tint, this.canvas);
   }
 
+  /** Her yards, sails and flag over again, for a ship that is to be taken for her. They share her shapes and her cloth, so they fill, tear and wave as hers do. */
+  twin(): THREE.Group {
+    const g = new THREE.Group();
+    for (const o of [this.rig, this.foreRig, this.jib, this.flag.group]) if (o) g.add(o.clone());
+    g.traverse((o) => { o.visible = true; o.castShadow = o.receiveShadow = false; });
+    return g;
+  }
+  /** Swing a twin's yards the way hers are trimmed. */
+  trim(twin: THREE.Group): void { twin.children[0].rotation.y = this.rig.rotation.y; if (this.foreRig) twin.children[1].rotation.y = this.rig.rotation.y; }
+
   /** Mainsail and jib. The cloth is bent in the vertex shader: `uSet` lowers it, `uFill` is the wind in it. */
   private sails(): void {
     // Her measurements are handed over as numbers, so that every ship's sails share one shader.
@@ -939,4 +949,13 @@ function yardParts(b: Builder, sail: { yard: number; half: number } = D.sail, r 
   for (let x = -H * 0.83; x <= H * 0.84; x += H * 0.15) b.bar([x - 0.06, Y, z], [x + 0.06, Y, z], 0.18 * f, 0.18 * f, 8, false);
   // Lifts from the yard's ends to the masthead, clear of the lookout's rail.
   for (const s of [1, -1]) b.bar([s * (H - 0.2), Y, z], [0, top - 0.4, 0], 0.022, 0.022, 4, false);
+}
+
+/** The same ship in one plain piece without her sails, which are `ShipMesh.twin`, for one that is only ever seen from far off: no guns, hold, ropes or clutter. */
+export function farShip(def: ShipDef): THREE.BufferGeometry {
+  const was = D, b = new Builder();
+  D = def;
+  hull(b, b); transom(b, b, b); decks(b); rails(b); mast(b, b); if (D.fore) foreMast(b, b, D.fore);
+  D = was;
+  return b.build();
 }

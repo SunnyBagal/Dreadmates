@@ -3,6 +3,7 @@ import { Captain } from './captain.ts';
 import { Hurts } from './hurts.ts';
 import { Plights } from './plights.ts';
 import type { Raiders } from './raiders.ts';
+import { Ruses } from './ruses.ts';
 import { FoeSchema, ManSchema, ShipSchema, type VoyageState } from './schema.ts';
 
 export type Sim = ShipState & { turn: number };
@@ -21,6 +22,8 @@ export class Foe implements Sim {
   crew: Raiders | undefined;
   /** Her side, and what is wrong with it. */
   readonly hurts = new Hurts();
+  /** How far something from below holds her over, in radians, and how far it wants to. */
+  list = 0; heel = 0;
   /** What the heroes are doing to her. */
   readonly plights = new Plights(1);
   /** How good her gunners and how stout her side: 1 is a fair match for one good hand and a mate. The battle says when she turns up. */
@@ -28,8 +31,10 @@ export class Foe implements Sim {
   guns = [0, 0, 0, 0];
   /** Which side of us she lies, how many shots she has fired, seconds since she struck, and seconds since she gave us up. */
   side = 1; /** Seconds left in which the rest of a broadside may follow its first gun, and until the next of them. */ salvo = 0; gap = 0; volleys = 0; held = 0; away = 0;
+  /** What her crew are being fooled by. */
+  readonly ruses: Ruses;
   private st: VoyageState;
-  constructor(st: VoyageState, id: number) { this.st = st; this.id = id; this.frame = foeFrame(id); this.captain = new Captain(st); }
+  constructor(st: VoyageState, id: number, ruses = new Ruses(st)) { this.st = st; this.ruses = ruses; this.id = id; this.frame = foeFrame(id); this.captain = new Captain(st); }
 
   get is(): number { return this.st.foes[this.id].is; }
   set is(v: number) { this.st.foes[this.id].is = v; }
@@ -40,10 +45,12 @@ export class Foe implements Sim {
   get boardable(): boolean { return this.flood < 1 && (this.is === FOE.SAILING || this.is === FOE.TAKEN); }
   /** Some of ours are fighting on her deck. Her captain has let go of the wheel, and nobody minds her guns. */
   boarded = false;
+  /** Seconds for which none of her guns will fire, whatever is to blame. And is nobody at all minding her: a deck full of monkeys, say? */
+  gag = 0; adrift = false;
   /** A new ship, out of the yard. */
   fit(at: Partial<Sim>): void {
     Object.assign(this, freshShip(), at);
-    this.hurts.renew(); this.captain.reset(); this.volleys = this.held = this.away = 0; this.boarded = false; this.plights.clear();
+    this.hurts.renew(); this.captain.reset(); this.volleys = this.held = this.away = 0; this.gag = 0; this.boarded = this.adrift = false; this.list = this.heel = 0; this.plights.clear();
     this.guns = [3, 5, 4, 6];
   }
 }

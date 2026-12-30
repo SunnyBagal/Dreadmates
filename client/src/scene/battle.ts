@@ -12,12 +12,16 @@ export class BattleFx {
   readonly group = new THREE.Group();
   private balls: THREE.InstancedMesh;
   private shots = Array.from({ length: BALLS }, () => ({ on: false, end: Infinity, s: null as Shot | null, /** For a ball of our own: when we clicked, how long before the server's shot that was, how long it takes to fall in step with it, and whether that shot has come. */ born: 0, late: 0, ease: 0, sure: true, ox: 0, oy: 0, oz: 0, joined: 0 }));
+  /** Balls red-hot from the pot, by their number: they trail fire, and still do once they have skipped. */
+  private hot = new Set<number>();
   /** What is left behind a ball in the air, so the eye can follow it. */
   private tails: THREE.InstancedMesh;
   private look = new THREE.Vector3();
   private puffA = new Float32Array(PUFFS * 4);
   private puffB = new Float32Array(PUFFS * 4);
   private puffV = new Float32Array(PUFFS * 4);
+  /** Which of them are sparks: they stay small and hot until they go out, and leave no smoke. */
+  private spark = new Uint8Array(PUFFS);
   private attrs: THREE.InstancedBufferAttribute[];
   private smoke: THREE.Mesh;
   private puff = 0;
@@ -130,13 +134,23 @@ export class BattleFx {
   /** A ball stops where the server says it did. */
   stop(id: number, t: number): void { for (const b of this.shots) if (b.on && b.s!.id === id) b.end = t; }
 
+  /** This ball is red-hot. */
+  heat(id: number): void { if (this.hot.size > 40) this.hot.clear(); this.hot.add(id); }
+
   puffAt(x: number, y: number, z: number, vx: number, vy: number, vz: number, from: number, life: number, heat: number, thick = 0.8): void {
     const i = this.puff * 4;
+    this.spark[this.puff] = 0;
     this.puff = (this.puff + 1) % PUFFS;
     this.puffA.set([x, y, z, from], i);
     this.puffB.set([1, heat, Math.random() * 6.28, thick], i);
     this.puffV.set([vx, vy, vz, life], i);
     this.smoking = 6;
+  }
+  /** A spark `size` metres across, that burns as it flies. */
+  sparkAt(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number): void {
+    const n = this.puff;
+    this.puffAt(x, y, z, vx, vy, vz, size, life, 1, 1);
+    this.spark[n] = 1;
   }
   /** A short tongue of fire from a muzzle, along `d`, carried by the ship's own way (vx, vz). No smoke: it hid the target. */
   muzzle(p: Vec3, d: Vec3, vx: number, vz: number): void {
@@ -188,6 +202,7 @@ export class BattleFx {
       at.set(p.x + b.ox * left, p.y + b.oy * left, p.z + b.oz * left);
       // Never less than a few dots across, however far it has gone.
       const far = eye ? at.distanceTo(eye) : 0, wide = Math.max(1, far * 0.0115);
+      if (this.hot.has(s.id)) this.puffAt(at.x, at.y, at.z, s.vx * 0.1, 0.6, s.vz * 0.1, 0.42 * wide, 0.42, 1, 0.9);
       this.balls.setMatrixAt(i, m4.compose(at, q4.identity(), size.setScalar(wide)));
       this.look.set(s.vx, s.vy - GUN.gravity * age, s.vz).normalize();
       this.tails.setMatrixAt(i, m4.compose(at, q4.setFromUnitVectors(AHEAD, this.look), size.set(0.17 * wide, 0.17 * wide, GUN.speed * Math.min(age, TAIL))));
@@ -202,10 +217,11 @@ export class BattleFx {
       for (let i = 0; i < PUFFS * 4; i += 4) {
         if (B[i] <= 0) continue;
         A[i] += V[i] * dt; A[i + 1] += V[i + 1] * dt; A[i + 2] += V[i + 2] * dt;
-        A[i + 3] += dt * (0.35 + 1.1 * B[i]);
-        V[i] *= drag; V[i + 1] = V[i + 1] * drag + dt * 0.5; V[i + 2] *= drag;
+        const spark = this.spark[i >> 2];
+        if (!spark) A[i + 3] += dt * (0.35 + 1.1 * B[i]);
+        V[i] *= drag; V[i + 1] = V[i + 1] * drag + dt * (spark ? -4 : 0.5); V[i + 2] *= drag;
         B[i] -= dt / V[i + 3];
-        if (B[i + 1] > 0) B[i + 1] *= Math.exp(-dt * 11);
+        if (B[i + 1] > 0 && !spark) B[i + 1] *= Math.exp(-dt * 11);
       }
       for (const a of this.attrs) a.needsUpdate = true;
     }

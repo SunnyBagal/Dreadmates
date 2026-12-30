@@ -115,7 +115,7 @@ function launch(d: ShipDef, slot: number): void {
   fight.onAble = (type, m) => abilities.told(type, m);
   weapons = new Weapons(camera, slot, d, pose, crew, fight, spray, wake, audio);
   scene.add(weapons.view.streaks, weapons.view.trails.mesh);
-  weapons.steel.guards = guards; weapons.steel.sharks = sharks; audio.forge();
+  weapons.steel.guards = guards; abilities.guards = guards; weapons.steel.sharks = sharks; audio.forge();
   glass = new Spyglass(memory, sharks.meshes, audio);
 }
 
@@ -123,6 +123,7 @@ function launch(d: ShipDef, slot: number): void {
 function fitOut(hold: HoldDamage): void {
   ocean = new Ocean(env, wake, def);
   ship = new ShipMesh(env, def);
+  abilities.fit(ship);
   ship.group.matrixAutoUpdate = false;
   ourLamps = lanternsOf(def);
   fight.hold = hold;

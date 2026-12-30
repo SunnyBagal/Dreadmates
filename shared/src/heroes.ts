@@ -9,6 +9,10 @@ export const HEROES: readonly Hero[] = [
   { id: HERO.EMBER, name: 'Ember', trade: 'the Gunner' },
   { id: HERO.NIX, name: 'Nix', trade: 'the Diver' },
   { id: HERO.TULLY, name: 'Tully', trade: 'the Shipwright' },
+  { id: HERO.GALE, name: 'Gale', trade: 'the Navigator' },
+  { id: HERO.SILK, name: 'Silk', trade: 'the Trickster' },
+  { id: HERO.SAFFRON, name: 'Saffron', trade: 'the Cook' },
+  { id: HERO.JUNO, name: 'Juno', trade: 'and Figs' },
 ];
 export const heroOf = (id: number): Hero | undefined => HEROES.find((h) => h.id === id);
 

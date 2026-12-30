@@ -9,6 +9,7 @@ import { Menders } from './menders.ts';
 import type { Foe } from './foe.ts';
 import { Fencers } from './fencers.ts';
 import { Plights } from './plights.ts';
+import type { Doll, Mark } from './ruses.ts';
 import type { PlayerSchema, VoyageState } from './schema.ts';
 import { KIND, type Hit, type Targets } from './targets.ts';
 
@@ -35,7 +36,8 @@ export class Raiders implements Targets {
   get aboard(): boolean { return this.fencers.men.some((m, i) => m.over && this.hp[i] > 0); }
   /** Is there a hand on her wheel? */
   get steered(): boolean { return this.hp[0] > 0 && !this.fetching; }
-  private up = (i: number): boolean => this.hp[i] > 0;
+  /** Does this one still stand? */
+  readonly up = (i: number): boolean => this.hp[i] > 0;
   private wait = POSTS.map(() => 9);
   private past = new Past<Moment>(() => ({ on: false, pose: { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 }, at: POSTS.map(vec), over: POSTS.map(() => false), low: POSTS.map(() => false), ours: { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 } }));
   private sea?: Sea;
@@ -66,6 +68,10 @@ export class Raiders implements Targets {
   }
   /** Gunners at their places, 0 to 2: her guns are only as quick as the hands that serve them. */
   get hands(): number { let n = 0; for (let i = 1; i < POSTS.length; i++) if (this.hp[i] > 0 && this.fencers.posted(i)) n++; return n; }
+  /** Something stands between their muskets and us: how far along the way a ball meets it, or 2. */
+  cover: (a: Vec3, b: Vec3) => number = () => 2;
+  /** How much of this one is left, 0 to 1. */
+  health(i: number): number { return Math.max(0, this.hp[i]) / (i ? RAIDERS.health : RAIDERS.captain); }
   private bit(b: number, on: boolean): void { const { foe } = this, m = on ? foe.men | b : foe.men & ~b; if (m !== foe.men) foe.men = m; }
 
   /** Once a step. `there` is false when she is not about, and `quiet` holds their fire. */
@@ -87,7 +93,7 @@ export class Raiders implements Targets {
         if (!(post.crosses || this.armed) || this.hp[i] <= 0) return;
         const to = post.crosses ? post.x * side : post.x, p = this.fencers.men[i].p, here = this.fencers.posted(i), low = this.ducks(i, here, dt);
         if (here) p.x = approach(p.x, to, RAIDERS.walk * dt);
-        const mark = quiet || !here || p.x !== to || this.plights.on(i, VERB.BLIND) || low ? undefined : this.mark(ours, i);
+        const mark = quiet || this.foe.adrift || !here || p.x !== to || this.plights.on(i, VERB.BLIND) || low ? undefined : this.mark(ours, i);
         // Nobody to shoot at: he waits with his musket down, ready to take aim.
         this.wait[i] = mark ? this.wait[i] - dt : Math.max(this.wait[i], RAIDERS.aim + 0.5);
         const levels = mark !== undefined && this.wait[i] < RAIDERS.aim;
@@ -136,7 +142,7 @@ export class Raiders implements Targets {
     this.armed = true; this.fetching = 0; this.wait[0] = RAIDERS.every; this.fencers.recall(0); this.fencers.gun(3);
   }
 
-  private feet(p: PlayerSchema, ours: Pose, out: Vec3): Vec3 {
+  private feet(p: Mark, ours: Pose, out: Vec3): Vec3 {
     const hers = this.foes[foeOf(p.frame)];
     if (hers) return shipToWorld(hers.pose, p.x, p.y, p.z, out);
     if (p.frame === FRAME.SHIP) return shipToWorld(ours, p.x, p.y, p.z, out);
@@ -146,17 +152,23 @@ export class Raiders implements Targets {
   /** Out of a musket's care: swimmers, unless they are up with a gun of their own. */
   private harmless(p: PlayerSchema): boolean { return p.frame === FRAME.WATER && gunOf(wields(p)) === undefined; }
   /** The nearest of the crew he can see and reach. Nobody shoots at someone below or knocked out, nor at a swimmer who offers no harm. */
-  private mark(ours: Pose, i: number): PlayerSchema | undefined {
-    let best: PlayerSchema | undefined, near: number = RAIDERS.range;
+  private mark(ours: Pose, i: number): Mark | undefined {
+    let best: Mark | undefined, near: number = RAIDERS.range;
     this.where(i, this.b);
     for (const p of this.st.players.values()) {
-      if (this.harmless(p) || (p.frame === FRAME.SHIP && p.y < this.wood[0].def.deck - 0.5) || this.st.hp[p.slot] <= 0) continue;
+      if (this.harmless(p) || (p.frame === FRAME.SHIP && p.y < this.wood[0].def.deck - 0.5) || this.st.hp[p.slot] <= 0 || this.foe.ruses.unseen(p.slot)) continue;
       const at = this.feet(p, ours, this.c), far = Math.hypot(at.x - this.b.x, at.z - this.b.z);
       if (far < near) { near = far; best = p; }
     }
+    // And whoever he takes for one of us.
+    for (const d of this.foe.ruses.dolls) {
+      if (d.frame === FRAME.SHIP && d.y < this.wood[0].def.deck - 0.5) continue;
+      const at = this.feet(d, ours, this.c), far = Math.hypot(at.x - this.b.x, at.z - this.b.z) * d.draws;
+      if (far < near) { near = far; best = d; }
+    }
     return best;
   }
-  private fire(i: number, mark: PlayerSchema, ours: Pose, sea: Sea): void {
+  private fire(i: number, mark: Mark, ours: Pose, sea: Sea): void {
     const { a, b, c, d } = this, bell = () => (this.random() + this.random() + this.random() - 1.5) * 2 * RAIDERS.spread;
     this.where(i, a, 1.35);
     this.feet(mark, ours, c);
@@ -164,15 +176,18 @@ export class Raiders implements Targets {
     const far = Math.hypot(d.x, d.y, d.z), wide = bell() * far, high = bell() * far * 0.6, flat = Math.hypot(d.x, d.z) || 1;
     const dx = d.x + (d.z / flat) * wide, dy = d.y + high, dz = d.z - (d.x / flat) * wide, n = Math.hypot(dx, dy, dz);
     d.x = dx / n; d.y = dy / n; d.z = dz / n;
-    let k: ShotNews['k'] = flyBall(a, d, RAIDERS.range + 25, (x, z) => sea.height(x, z), this.wood, b), along = 2, struck: PlayerSchema | undefined;
+    let k: ShotNews['k'] = flyBall(a, d, RAIDERS.range + 25, (x, z) => sea.height(x, z), this.wood, b), along = 2, struck: PlayerSchema | undefined, felt: Doll | undefined;
     for (const p of this.st.players.values()) {
       if (this.st.hp[p.slot] <= 0) continue;
       const at = this.feet(p, ours, c), s = this.harmless(p) ? -1 : passes(a, b, at.x, at.z, at.y, at.y + 1.7, 0.32);
       if (s >= 0 && s < along) { along = s; struck = p; }
     }
-    if (struck) { b.x = a.x + (b.x - a.x) * along; b.y = a.y + (b.y - a.y) * along; b.z = a.z + (b.z - a.z) * along; k = 'flesh'; }
+    for (const p of this.foe.ruses.dolls) { const at = this.feet(p, ours, c), s = passes(a, b, at.x, at.z, at.y, at.y + p.tall, p.girth); if (s >= 0 && s < along) { along = s; struck = undefined; felt = p; } }
+    const wall = this.cover(a, b);
+    if (wall < Math.min(1, along)) { struck = felt = undefined; b.x = a.x + (b.x - a.x) * wall; b.y = a.y + (b.y - a.y) * wall; b.z = a.z + (b.z - a.z) * wall; k = 'wood'; }
+    if (struck || felt) { b.x = a.x + (b.x - a.x) * along; b.y = a.y + (b.y - a.y) * along; b.z = a.z + (b.z - a.z) * along; k = felt ? 'wood' : 'flesh'; }
     this.send('shot', { t: this.st.t, slot: manSlot(this.foe.id, i), item: ITEM.RIFLE, a: [a.x, a.y, a.z], b: [b.x, b.y, b.z], k } satisfies ShotNews);
-    if (struck) this.hurt(struck, RAIDERS.damage);
+    if (struck) this.hurt(struck, RAIDERS.damage); else felt?.hit();
   }
 
   /** Where one of them stands in the world, if he still does. */

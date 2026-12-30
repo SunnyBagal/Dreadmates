@@ -39,6 +39,15 @@ export function leap(p: PlayerSchema, from: Hull, to: Hull, w: Vec3): boolean {
   p.vx = way.vx; p.vz = way.vz;
   return false;
 }
+/** Someone in the air over the water, at `l` in her space, comes down on her deck if they are over it and high enough. */
+export function alight(p: PlayerSchema, to: Hull, l: Vec3): boolean {
+  const d = to.def;
+  if (l.z <= d.stern + 0.2 || l.z >= d.bow - 0.5 || Math.abs(l.x) >= hullHalfWidth(d, l.z) - 0.05 || l.y < deckHeight(d, l.z) - 0.6) return false;
+  at.x = l.x; at.y = l.y; at.z = l.z;
+  carry(p, undefined, to);
+  settle(p, to);
+  return true;
+}
 /** A swimmer, or someone wading, at `l` beside her, who is making for (`dx`, `dz`) in the world. */
 export function takeHold(p: PlayerSchema, hull: Hull, l: Vec3, dx: number, dz: number, up: boolean): boolean {
   const sin = Math.sin(hull.sim.heading), cos = Math.cos(hull.sim.heading);

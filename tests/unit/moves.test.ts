@@ -1,0 +1,237 @@
+import { describe, expect, test } from 'vitest';
+import { BTN, CHOIR, DEVIL, FRAME, HANDS, HERO, HOOK, LINES, OAK, RAIDER, STATION, WORK, deckHeight, shipToWorld } from '@dreadmates/shared';
+import { TestRoom, idle } from './room.ts';
+
+const Q = BTN.ABILITY, LEFT = Math.PI / 2;
+/** Out at sea, a raider lying off our left side and holding her fire. */
+function sea(heroes: number[], far = 30, level = 1) {
+  const r = new TestRoom({ level }), ps = heroes.map((hero, i) => r.join('abcd'[i], { hero }));
+  r.cheat('a', { at: [0, 0, 0], anchor: 1, speed: 0, holdFire: true, ...(far ? { foe: { far, bearing: LEFT, heading: 0 } } : {}) });
+  const f = r.room.battle.foes[0];
+  if (far) Object.assign(f, { speed: 0, sail: 0, anchor: 1 });
+  r.step();
+  const told = (k: string) => r.sent.filter((m) => m.type === 'able' && m.m.k === k).map((m) => m.m), work = (kind: number) => r.room.state.works.find((w: any) => w.kind === kind);
+  /** Call the ultimate of this one, and wait out the warning. */
+  const ult = (id: string, over = {}) => { r.cheat(id, { ult: 100 }); r.step({ [id]: idle({ hands: HANDS.ULT, aimYaw: LEFT, yaw: LEFT, ...over }) }); r.run(1.75, { [id]: idle({ aimYaw: LEFT, yaw: LEFT, ...over }) }); };
+  const pairs = () => r.sent.filter((m) => m.type === 'pair').map((m) => m.m.id);
+  return { r, ps, p: ps[0], f, crew: f.crew, st: r.room.state, sim: r.room.sim, told, work, ult, pairs };
+}
+/** Point somebody's crosshair at a place in the world. */
+function look(w: { r: TestRoom }, p: any, x: number, y: number, z: number) {
+  const eye = w.r.room.ables.kit.where(p, { x: 0, y: 0, z: 0 }), dx = x - eye.x, dy = y - eye.y - 1.55, dz = z - eye.z, yaw = Math.atan2(dx, dz);
+  return { aimYaw: yaw, yaw, aimPitch: Math.atan2(dy, Math.hypot(dx, dz)) };
+}
+const board = (w: any, p: any, x = 0, z = 0) => Object.assign(p, { frame: FRAME.FOE, x, y: deckHeight(RAIDER, z), z, station: STATION.NONE, grounded: true, vx: 0, vy: 0, vz: 0 });
+
+describe('Sticky Keg', () => {
+  /** On to the middle of her deck. */
+  const lob = (w: ReturnType<typeof sea>) => { w.r.cheat('a', { place: [2, 3, 0] }); w.r.step({ a: idle({ buttons: Q, ...look(w, w.p, w.f.x, 2.8, w.f.z) }) }); };
+  test('sticks, and her men get away from it while one goes to heave it over', () => {
+    const w = sea([HERO.EMBER], 14); lob(w);
+    expect(w.told('lob').length).toBe(1);
+    for (let i = 0; i < 120 && !w.work(WORK.KEG); i++) w.r.step();
+    expect(w.work(WORK.KEG).frame).toBe(FRAME.FOE);
+    // Whoever it caught tears it off himself.
+    for (let i = 0; i < 100 && !w.crew.fencers.chores.length; i++) w.r.step();
+    expect(w.crew.fencers.chores.length).toBe(1);
+    const was = w.f.flood; w.r.run(5);
+    // Nobody hindered them, so it is over the side.
+    expect(w.told('heave').length).toBe(1);
+    expect(w.f.flood - was).toBeLessThan(0.05);
+  });
+  test('shot at, it goes up at once: men flung, a hole in her side', () => {
+    const w = sea([HERO.EMBER], 14); lob(w);
+    for (let i = 0; i < 120 && !w.work(WORK.KEG); i++) w.r.step();
+    const k = w.work(WORK.KEG), at = shipToWorld(w.f.pose, k.x, k.y, k.z, { x: 0, y: 0, z: 0 }), was = w.f.flood, keg = w.r.room.ables.parts[HERO.EMBER], hit = keg.sweep({ ...at, y: at.y + 3 }, { ...at, y: at.y - 3 }, 0.1);
+    keg.strike(hit.id, 20, 0, 0, 0, true); w.r.run(0.2);
+    expect(w.work(WORK.KEG)).toBeUndefined();
+    expect(w.f.flood - was).toBeGreaterThan(0.15);
+    expect([0, 1, 2].some((i) => w.crew.health(i) < 1)).toBe(true);
+  });
+  test('burns down in six seconds, and does not spare whoever threw it', () => {
+    const w = sea([HERO.EMBER], 0); w.r.cheat('a', { place: [0, 3, 0] });
+    w.r.step({ a: idle({ buttons: Q, aimPitch: -1.5 }) }); w.r.run(5);
+    expect(w.st.hp[w.p.slot]).toBe(100);
+    w.r.run(2);
+    expect(w.st.hp[w.p.slot]).toBeLessThan(85);
+    expect(w.st.hp[w.p.slot]).toBeGreaterThan(40);
+    expect(w.st.holes.some((h: any) => h.open)).toBe(true);
+  });
+});
+
+describe('mates', () => {
+  test('run from a keg of ours that is burning on the deck', () => {
+    const w = sea([HERO.EMBER], 0), m = [...w.st.players.values()].find((p: any) => p.bot) as any;
+    w.r.cheat('a', { place: [0, 3, 0] }); Object.assign(m, { x: 0.8, y: 1.5, z: 1, station: 0, frame: FRAME.SHIP, grounded: true });
+    w.r.step({ a: idle({ buttons: Q, aimPitch: -1.5 }) }); w.r.run(1.2);
+    const k = w.work(WORK.KEG); expect(k).toBeDefined(); Object.assign(w.p, { z: 6 });
+    w.r.run(4.2);
+    expect(Math.hypot(m.x - k.x, m.z - k.z)).toBeGreaterThan(3.4);
+    w.r.run(1); expect(w.st.hp[m.slot]).toBeGreaterThan(75);
+  });
+});
+
+describe("Hell's Choir", () => {
+  test('plays every gun on the side she looks to, and sets the raider alight', () => {
+    const w = sea([HERO.EMBER], 40); w.ult('a');
+    const was = w.f.flood; w.r.run(8, { a: idle({ aimYaw: LEFT, yaw: LEFT }) });
+    const hot = w.told('hot');
+    expect(hot.length).toBeGreaterThanOrEqual(8);
+    expect(w.f.flood - was).toBeGreaterThan(0.12);
+    expect(w.f.flood).toBeLessThan(0.9);
+  });
+  test('stops when she is felled', () => {
+    const w = sea([HERO.EMBER], 40); w.ult('a'); w.r.run(1);
+    w.r.cheat('a', { hurt: 100 }); w.r.run(0.2); const n = w.told('hot').length; w.r.run(3);
+    expect(w.told('hot').length).toBe(n);
+    expect(w.st.calling.hero).toBe(0);
+  });
+  test('twice as fast behind the bulwark', () => {
+    const w = sea([HERO.EMBER, HERO.TULLY], 40); w.ult('a');
+    w.r.step({ a: idle({ aimYaw: LEFT }), b: idle({ buttons: Q, aimYaw: LEFT }) });
+    const n = w.told('hot').length; w.r.run(4, { a: idle({ aimYaw: LEFT }) });
+    expect(w.told('hot').length - n).toBeGreaterThanOrEqual(Math.floor(4 / CHOIR.beat * 2) - 2);
+    expect(w.pairs()).toContain('oak');
+  });
+});
+
+describe('Bulwark', () => {
+  const up = (w: ReturnType<typeof sea>, aimYaw = LEFT) => w.r.step({ a: idle({ buttons: Q, aimYaw }) });
+  test('takes seven balls from its own side, and none from the other', () => {
+    for (const level of [1, 2, 3]) {
+      const w = sea([HERO.TULLY], 30, level), { battle } = w.r.room; up(w);
+      expect(w.work(WORK.BULWARK).yaw).toBe(1);
+      const shot = (vx: number) => battle.shield({ vx, vy: 0, vz: 0 }, { x: 1, y: 1, z: 0 });
+      expect(shot(50)).toBe(false);
+      for (let i = 0; i < OAK.balls; i++) expect(shot(-50)).toBe(true);
+      expect(shot(-50)).toBe(false);
+      expect(w.told('split').length).toBe(1);
+    }
+  });
+  test('her real broadsides do not reach us through it', () => {
+    const holes = (wall: boolean) => { const w = sea([HERO.TULLY], 25); if (wall) up(w); w.r.cheat('a', { holdFire: false }); w.f.guns.fill(0.5); w.f.volleys = 20; w.r.run(4); return w.st.holes.filter((h: any) => h.open).length; };
+    expect(holes(false)).toBeGreaterThan(0);
+    expect(holes(true)).toBe(0);
+  });
+  test('stops a musket ball, and the water behind it', () => {
+    const w = sea([HERO.TULLY], 25); up(w); w.r.room.battle.breach(1, 0); w.r.room.battle.breach(-1, 0);
+    const { timbers } = w.r.room.battle, one = timbers.leaking; timbers.shut = 0;
+    expect(timbers.leaking).toBeGreaterThan(one * 1.5);
+    const from = { x: 25, y: 3, z: 0 }, to = { x: 0, y: 2.4, z: 0 };
+    expect(w.crew.cover(from, to)).toBeLessThan(1);
+    expect(w.crew.cover(to, from)).toBe(2);
+  });
+});
+
+describe('Not Today!', () => {
+  test('brings a sinking ship up again, and half the holes she was spared open later', () => {
+    const w = sea([HERO.TULLY, HERO.ROOK], 0); w.r.cheat('a', { flood: 1.2 }); w.r.cheat('b', { hurt: 100 });
+    expect(w.st.hp[w.ps[1].slot]).toBe(0);
+    w.ult('a'); w.r.run(1);
+    expect(w.st.hp[w.ps[1].slot]).toBeGreaterThan(0);
+    for (let i = 0; i < 4; i++) w.r.room.battle.breach(1, i);
+    w.r.cheat('a', { hurt: 99 }); w.r.cheat('a', { hurt: 99 });
+    expect(w.st.hp[w.p.slot]).toBe(1);
+    w.r.run(5);
+    expect(w.sim.flood).toBeLessThan(0.5);
+    expect(w.st.holes.filter((h: any) => h.open).length).toBe(0);
+    w.r.run(3);
+    expect(w.st.holes.filter((h: any) => h.open).length).toBe(2);
+    expect(w.r.sent.some((m) => m.m?.id === 'new-ship')).toBe(false);
+  });
+});
+
+describe('Grapple', () => {
+  test('takes a man by the belt, and one already hurt comes over the rail', () => {
+    const w = sea([HERO.ROOK], 12); w.r.cheat('a', { place: [2.2, 3, 0] }); w.r.run(0.3);
+    const throwAt = () => { let at: any; w.crew.each((i: number, o: any) => { if (i === 1) at = { ...o }; }); w.r.step({ a: idle({ buttons: Q, ...look(w, w.p, at.x, at.y, at.z) }) }); };
+    throwAt();
+    expect(w.r.sent.filter((m) => m.type === 'hook').at(-1)!.m.man).toBe(1);
+    w.r.run(1.2); expect(w.crew.health(1)).toBeLessThan(0.7); expect(w.crew.up(1)).toBe(true);
+    throwAt(); w.r.run(1);
+    expect(w.crew.up(1)).toBe(false);
+    expect(w.told('overboard').length).toBe(1);
+  });
+  test('boots first, and it hurts', () => {
+    const w = sea([HERO.ROOK], 12), m = w.crew.fencers.men[1].p;
+    board(w, w.p, m.x * 0.5, m.z); w.p.y += 0.05; Object.assign(w.p, { hook: HOOK.FLUNG, grounded: false });
+    w.r.room.ables.parts[HERO.ROOK].hauled.set(w.p.slot, 0); w.r.run(0.3);
+    expect(w.told('boots').length).toBe(1);
+    expect(w.crew.health(1)).toBeLessThanOrEqual(0.5);
+  });
+  test('a man beside the hook cuts the line', () => {
+    const w = sea([HERO.ROOK], 12), m = w.crew.fencers.men[1];
+    Object.assign(w.p, { frame: FRAME.FOE, x: 9, y: 1.5, z: m.p.z, station: STATION.ROPE, hook: HOOK.HAUL, ax: m.p.x, ay: 60, az: m.p.z, knack: 0 });
+    m.armed = 4; w.r.run(1);
+    expect(w.told('cut').length).toBe(1);
+    expect(w.p.station).not.toBe(STATION.ROPE);
+  });
+});
+
+describe('All Aboard!', () => {
+  test('hauls her alongside, whichever ship is ours, and her men cut her free', () => {
+    for (const level of [1, 2, 3]) {
+      const w = sea([HERO.ROOK], 60, level); w.ult('a'); w.r.run(4.5);
+      expect(w.told('crunch').length).toBe(1);
+      expect(Math.hypot(w.f.x - w.sim.x, w.f.z - w.sim.z)).toBeLessThan(w.r.room.ship.beam + RAIDER.beam + LINES.gap + 1);
+      w.r.run(9);
+      expect(w.told('chopped').length).toBeGreaterThanOrEqual(2);
+      expect(w.work(WORK.LINES)).toBeUndefined();
+      expect(w.crew.fencers.chores.length).toBe(0);
+    }
+  });
+  test('the bulwark falls across', () => {
+    const w = sea([HERO.ROOK, HERO.TULLY], 40); w.ult('a'); w.r.run(3);
+    w.r.step({ b: idle({ buttons: Q, aimYaw: LEFT }) }); w.r.run(0.2);
+    expect(w.pairs()).toContain('gangway');
+    expect(w.crew.health(1)).toBeLessThan(0.5);
+  });
+});
+
+describe('Slipstream', () => {
+  test('carries the ship faster than she can sail', () => {
+    const w = sea([HERO.NIX], 0), { flows } = w.st, part = w.r.room.ables.parts[HERO.NIX], top = w.r.room.ship.handling.top;
+    Object.assign(w.sim, { anchor: 0, sail: 1, speed: top * 0.6, pace: 1, heading: 0, x: 0, z: 0 });
+    for (let i = 0; i < 40; i++) { Object.assign(flows[i], { on: 1, x: 0, y: -1, z: i * 1.6, dx: 0, dy: 0, dz: 1 }); part.life[i] = 14; }
+    w.r.cheat('a', { pace: 1 }); w.r.run(4);
+    expect(w.sim.speed).toBeGreaterThan(top * 1.15);
+  });
+  test('out of the water and on to her deck, bowling men over', () => {
+    const w = sea([HERO.NIX], 30); w.r.run(0.2);
+    const m = w.crew.fencers.men[1].p, at = shipToWorld(w.f.pose, m.x - 1.5, 2.6, m.z, { x: 0, y: 0, z: 0 });
+    Object.assign(w.p, { frame: FRAME.WATER, station: 0, x: at.x, y: at.y, z: at.z, vx: 0, vy: 2, vz: 0, knack: 100, grounded: false }); w.r.run(1);
+    expect(w.p.frame).toBe(FRAME.FOE);
+    expect(w.told('splash').length).toBe(1);
+    expect(w.crew.health(1)).toBeLessThan(1);
+  });
+  test('a real burst from the deep clears her rail', () => {
+    const w = sea([HERO.NIX], 40), side = shipToWorld(w.f.pose, -(RAIDER.beam + 5.5), 0, 0, { x: 0, y: 0, z: 0 }), yaw = LEFT;
+    w.r.cheat('a', { water: [side.x, -8, side.z] });
+    w.r.step({ a: idle({ buttons: Q, yaw, pitch: 1.05 }) });
+    for (let i = 0; i < 180 && w.p.frame !== FRAME.FOE; i++) w.r.step({ a: idle({ mz: 1, yaw, pitch: 1.05 }) });
+    expect(w.p.frame).toBe(FRAME.FOE);
+    expect(w.p.station).toBe(STATION.NONE);
+  });
+});
+
+describe('Chain the Devil', () => {
+  test('stops her, holds her over, and one man needs nine seconds to hack through it', () => {
+    const w = sea([HERO.NIX], 60); Object.assign(w.f, { anchor: 0, sail: 1, speed: 9, pace: 1 }); w.ult('a'); w.r.run(1.5);
+    expect(Math.abs(w.f.speed)).toBeLessThan(0.3);
+    expect(Math.abs(w.f.list)).toBeCloseTo(DEVIL.list, 1);
+    w.r.run(11);
+    expect(w.st.calling.hero).toBe(0);
+    expect(w.told('hacked').length).toBe(1);
+    expect(Math.abs(w.f.list)).toBeLessThan(0.05);
+  });
+  test('boots on a chained ship send men overboard, and a keg goes down the hatch', () => {
+    const w = sea([HERO.NIX, HERO.ROOK, HERO.EMBER], 30); w.ult('a');
+    const m = w.crew.fencers.men[1].p, b = w.ps[1];
+    board(w, b, m.x * 0.5, m.z); b.y += 0.05; Object.assign(b, { hook: HOOK.FLUNG, grounded: false }); w.r.room.ables.parts[HERO.ROOK].hauled.set(b.slot, 0); w.r.run(0.3);
+    expect(w.pairs()).toContain('sinker'); expect(w.told('overboard').length).toBeGreaterThan(0);
+    const e = w.ps[2], was = w.f.flood; board(w, e, 0, 0); w.r.step({ c: idle({ buttons: Q, aimPitch: -1.5 }) }); w.r.run(0.5); w.crew.fencers.chores.length = 0;
+    const k = w.work(WORK.KEG); expect(k).toBeDefined();
+    const keg = w.r.room.ables.parts[HERO.EMBER]; keg.kegs[0].fuse = 0; w.r.run(0.1);
+    expect(w.pairs()).toContain('hatch'); expect(w.f.flood - was).toBeGreaterThan(0.35);
+  });
+});

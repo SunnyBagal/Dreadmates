@@ -1,13 +1,16 @@
 import type { PlayerInput, Pose, Sea, ShipDef, Vec3 } from '@dreadmates/shared';
 import type { Battle, Sim } from '../battle.ts';
 import type { Hull } from '../decks.ts';
+import type { Guards } from '../guards.ts';
 import type { Haul } from '../haul.ts';
 import type { HoleSchema, PlayerSchema, VoyageState, WorkSchema } from '../schema.ts';
 import type { Targets } from '../targets.ts';
 
 /** What the room lends to the abilities. */
 export interface AbleWorld {
-  st: VoyageState; def: ShipDef; sim: Sim; pose: Pose; sea: Sea; battle: Battle; haul: Haul; targets: readonly Targets[];
+  st: VoyageState; def: ShipDef; sim: Sim; pose: Pose; sea: Sea; battle: Battle; haul: Haul; guards: Guards;
+  /** Everything that can be struck. A hero may add to it, once, when made. */
+  targets: Targets[];
   /** Tell everyone. Put the moment in it as `t`. */
   tell(type: string, m: unknown): void;
   /** Close a hole for good. */
@@ -18,6 +21,8 @@ export interface AbleWorld {
   hull(frame: number): Hull | undefined;
   /** Is she there, and not going down? */
   afloat(h: Hull): boolean;
+  /** Who wants to know that somebody's own blade or ball has found something: `id` in that list. */
+  hot: ((slot: number, list: Targets, id: number) => void)[];
   /** Hurt one of the crew. */
   hurt(p: PlayerSchema, by: number): void;
   /** Help up one who is down. */
@@ -51,6 +56,10 @@ export interface Kit extends AbleWorld {
   pair(id: string, a: number, b: number, at?: Vec3): void;
   /** Fill somebody's ultimate by so many points. */
   charge(slot: number, points: number): void;
+  /** They have done so much harm to an enemy, which fills it too. */
+  harm(slot: number, damage: number): void;
+  /** A blast among our own: whoever is within `reach` of it is hurt, less the further off, and thrown at so many metres a second. */
+  thump(at: Vec3, reach: number, harm: number, out: number): void;
   /** The ultimate that is running now is over before its time. */
   end(slot: number): void;
 }

@@ -31,7 +31,7 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
       cost: 'It burns for 6 seconds and hurts friends as well.', answer: 'Run from it. A raider who reaches it in time heaves it over the side.' },
     ult: { name: "Hell's Choir", shout: 'Sing, my beauties!', warn: 1.4, lasts: 9,
       line: 'Every gun on one side fires by itself, on the beat: red-hot balls that skip over the sea to where Ember looks.',
-      cost: 'One side only, and Ember stands still to lead it.', answer: 'Get out of the broadside, or put her down.' },
+      cost: 'One side only, and it stops if Ember is felled or leaves the ship.', answer: 'Get out of the broadside, or put her down.' },
   },
   [HERO.NIX]: {
     q: { name: 'Slipstream', wait: s(26), charges: 1, lasts: 14,
@@ -49,6 +49,38 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
       line: 'The ship heaves herself up, even when she is going under. For 8 seconds nothing can sink her and nobody falls.',
       cost: 'Half the harm she was spared comes due afterwards.', answer: 'Keep firing, and make the bill bigger.' },
   },
+  [HERO.GALE]: {
+    q: { name: 'Second Wind', wait: s(28), charges: 1, lasts: 8,
+      line: 'A gale where she looks. Ahead it fills our sail, over the side it throws their shot over us, at men it blows them down.',
+      cost: 'One of the three at a time, and the other side of the ship is open.', answer: 'Hold fire until it drops, or come round to the other side.' },
+    ult: { name: 'Ride the Monster', shout: 'Hold on to something!', warn: 1.5, lasts: 17,
+      line: 'A great wave comes from behind her. Stern to it we ride at twice our speed. Side on, it rolls ships over.',
+      cost: 'It does the same to us if we are caught side on.', answer: 'Put your bow into it.' },
+  },
+  [HERO.SILK]: {
+    q: { name: 'Straw Man', wait: s(26), charges: 1, lasts: 9,
+      line: 'Leaves a likeness for them to shoot at and slips off unseen. Press again to change places with it.',
+      cost: 'A shot or a cut shows Silk at once.', answer: 'Two hits finish the straw man, in a cloud of soot. A captain close by is not fooled.' },
+    ult: { name: "Dead Men's Fleet", shout: 'Count us now!', warn: 1.2, lasts: 16,
+      line: 'Two false ships sail beside us, and raiders fire at the wrong one.',
+      cost: 'Each gun of ours gives us away for 4 seconds.', answer: 'One ball ends a false ship. Only the real one leaves a full wake.' },
+  },
+  [HERO.SAFFRON]: {
+    q: { name: 'The Pot', wait: s(32), charges: 1, lasts: 12,
+      line: 'Stand round her pot to heal, and blade, pistol and cannon burn. Press again to kick it over under their feet.',
+      cost: 'It stays where it stands, and its smoke shows where we are.', answer: 'A hit or a kick tips it over.' },
+    ult: { name: "Devil's Supper", shout: 'Eat up!', warn: 1.2, lasts: 9,
+      line: 'Everyone near her takes a bite and breathes fire for 9 seconds.',
+      cost: 'It burns 15 health going down, but never fells anyone.', answer: 'Sheer off, throw water, or jump into the sea.' },
+  },
+  [HERO.JUNO]: {
+    q: { name: 'Fetch!', wait: s(25), charges: 1, lasts: 4,
+      line: 'Figs goes for what she looks at: steals a gun, covers a guardian\'s eyes, or brings back loot.',
+      cost: 'He can do one thing at a time, and runs home if she falls.', answer: 'A friend beside the victim pulls him off in half the time.' },
+    ult: { name: 'The Whole Family', shout: 'Everybody, dinner!', warn: 1.4, lasts: 10,
+      line: 'A dozen monkeys swarm a raider: no gun fires, her sail drops, her wheel spins, and they bring back her goods.',
+      cost: 'Our own cannon frightens them off her.', answer: 'Every man still standing drives them out sooner.' },
+  },
 };
 
 /** Two heroes who do more together than apart. `word` shows on screen when it comes off. */
@@ -59,7 +91,15 @@ export const PAIRS: readonly Pair[] = [
   { id: 'gangway', heroes: [HERO.ROOK, HERO.TULLY], word: 'Mind the gangway!', line: 'The bulwark falls across to a ship tied alongside, and flattens her crew.' },
   { id: 'hatch', heroes: [HERO.EMBER, HERO.NIX], word: 'Down the hatch!', line: 'A keg on a chained ship is dragged under and blows below the waterline.' },
   { id: 'oak', heroes: [HERO.EMBER, HERO.TULLY], word: 'Oak and iron!', line: 'From behind the bulwark the choir sings twice as fast.' },
-  { id: 'surf', heroes: [HERO.NIX, HERO.TULLY], word: "Surf's up!", line: "Bulwark up on Nix's current: the ship rides it faster still, and rams without harm." },
+  { id: 'surf', heroes: [HERO.NIX, HERO.TULLY], word: "Surf's up!", line: "Bulwark up on Nix's current: the ship rides it faster still, and rams whatever is in the way." },
+  { id: 'fanned', heroes: [HERO.GALE, HERO.EMBER], word: 'Fanned!', line: 'Wind on burning men or a burning deck spreads the fire.' },
+  { id: 'flung', heroes: [HERO.GALE, HERO.ROOK], word: 'Flung!', line: 'Swinging with the wind behind him, Rook flies half as far again.' },
+  { id: 'ram', heroes: [HERO.GALE, HERO.TULLY], word: 'Battering ram!', line: 'Bulwark up when the wind or the wave drives us into her: the harm is all hers.' },
+  { id: 'smoked', heroes: [HERO.GALE, HERO.SILK], word: 'Smoked out!', line: "Wind carries the straw man's soot over her whole deck." },
+  { id: 'picked', heroes: [HERO.SILK, HERO.JUNO], word: 'Picked clean!', line: 'While they watch the straw man, Figs steals twice.' },
+  { id: 'landing', heroes: [HERO.SAFFRON, HERO.ROOK], word: 'Hot landing!', line: 'Fed at the pot, Rook lands in a ring of fire.' },
+  { id: 'done', heroes: [HERO.SAFFRON, HERO.EMBER], word: 'Well done!', line: 'A burning hand on the keg makes twice the blaze.' },
+  { id: 'delivery', heroes: [HERO.JUNO, HERO.NIX], word: 'Special delivery!', line: "Loot Figs drops in Nix's current swims home by itself." },
 ];
 
 /** What stands in the world by somebody's ability. See `Work`. */
@@ -71,6 +111,9 @@ export const WORK = {
 export const WORKS = 12;
 /** One of them. `slot` is whose it is, `x y z` lies in `frame`, and `from` and `until` are on the shared clock. */
 export interface Work { kind: number; slot: number; frame: number; x: number; y: number; z: number; yaw: number; n: number; from: number; until: number }
+
+/** The side of our ship the bulwark stands on, 1 or -1, or 0 when there is none. */
+export function shutSide(works: ArrayLike<Work>): number { for (let i = 0; i < works.length; i++) if (works[i].kind === WORK.BULWARK && works[i].frame === 0) return works[i].yaw; return 0; }
 
 /** What the server has laid on somebody for a while, one byte to each crew slot. */
 export const BOON = { /** Blade, pistol and the next cannon burn. */ HOT: 1, UNSEEN: 2, FIRE: 4, /** Cannot be felled. */ SPARED: 8, /** Carries Ember's keg on their back. */ KEG: 16 } as const;

@@ -2,6 +2,7 @@ import type { PlayerInput, PlayerState } from '../player.ts';
 import { HERO } from '../heroes.ts';
 import { nix } from './nix.ts';
 import { rook } from './rook.ts';
+import { silk } from './silk.ts';
 
 /** What a hero's own ability does in the shared step, so that their hand answers at once. Everything in it must be there on `PlayerState`. All of it is optional. */
 export interface HeroStep {
@@ -14,4 +15,4 @@ export interface HeroStep {
   /** Are they still going the way they were thrown, with little say in it? */
   flies?(p: PlayerState): boolean;
 }
-export const STEPS: Readonly<Partial<Record<number, HeroStep>>> = { [HERO.ROOK]: rook, [HERO.NIX]: nix };
+export const STEPS: Readonly<Partial<Record<number, HeroStep>>> = { [HERO.ROOK]: rook, [HERO.NIX]: nix, [HERO.SILK]: silk };
