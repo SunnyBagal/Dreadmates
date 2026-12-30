@@ -78,3 +78,11 @@ it('Bo never says he waits for orders while he has some, all the way into a bert
   let i = 0; for (; i < 45 * 60 && bo.told === 'go'; i++) { r.step(); if (bo.told === 'go') expect(state.mate).not.toBe(HELM.WAITING); }
   r.run(1); expect(i).toBeLessThan(40 * 60); expect(state.mate).toBe(HELM.WAITING);
 }));
+
+it('a mate does not boast of guardians he has only run away from, nor say he waits for orders in a raid', () => seeded(3, () => {
+  const r = new TestRoom({ seed: 3, mates: 1 }), { state, brains } = r.room, a = r.join('a');
+  at(r, LAIR, { land: [HOARD_AT.x - 12, HOARD_AT.z] }); r.step(); brains.order(a, ORDER.FIGHT, -1);
+  for (let i = 0; i < 60 * 60; i++) { r.step(); const boast = r.sent.some((o) => o.type === 'say' && /them done/.test(o.m.text)); if (boast) { expect(state.guards.every((g: any) => g.act === ACT.DEAD)).toBe(true); break; } }
+  const q = new TestRoom({ seed: 3, mates: 1 }); q.join('a'); q.cheat('a', { at: [0, 0, 0], anchor: 0, sail: 1, speed: 6, foe: { far: 60, bearing: 1.4, heading: 0 } }); q.run(1);
+  for (let i = 0; i < 60 * 30 && q.room.state.foe === 1; i++) { q.step(); expect(q.room.state.mate).not.toBe(HELM.WAITING); }
+}));

@@ -132,6 +132,8 @@ export class Brains {
     if (m.order === ORDER.LOOT) return this.now - m.told > 20 && this.idleFor > 25;
     return false;
   }
+  /** Is there truly nobody left to fight? Guardians we ran from are not done with. */
+  private get beaten(): boolean { const { foe, guards } = this.world.st; return foe === FOE.SINKING || (foe !== FOE.SAILING && guards.length > 0 && guards.every((g) => g.act === ACT.DEAD)); }
   private idleFor = 0;
   /** Is a guardian awake and near enough to matter? */
   hunted(p: PlayerSchema): boolean { return this.world.st.guards.some((g) => g.act >= ACT.WAKING && flat(g, p) < 40); }
@@ -249,6 +251,7 @@ export class Brains {
   shown(): number {
     const what = SHOWN[this.mindOf(BO)?.job?.id ?? 0], { helm, sim, def } = this.world;
     if (what !== undefined) return what;
+    if (helm.fights(sim, this.foe)) return helm.fighting;
     // Between the wheel and the capstan he is still about the voyage he was sent on.
     if (helm.bent) return helm.arriving(def, sim) ? HELM.MOORING : sim.anchor > 0.02 ? HELM.CASTING : HELM.SAILING;
     return HELM.WAITING;
@@ -259,7 +262,7 @@ export class Brains {
   private think(m: Mind): void {
     const { st } = this.world, p = m.p;
     if (st.hp[p.slot] <= 0) { m.begin(undefined, -1); return; }
-    if (m.order && this.settled(m)) { const was = m.order; m.order = ORDER.NONE; this.say(m, `did${was}` as Line, 1); }
+    if (m.order && this.settled(m)) { const was = m.order; m.order = ORDER.NONE; if (was !== ORDER.FIGHT || this.beaten) this.say(m, `did${was}` as Line, 1); }
     let best: Job | undefined, at = -1, top = -Infinity;
     const wanted = ORDERED[m.order];
     for (const job of JOBS) {

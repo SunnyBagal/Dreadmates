@@ -113,6 +113,8 @@ export class Helmsman {
 
   /** Tests keep the wheel where it is, and him off it. */
   frozen = false;
+  /** How he means to fight her, as he last decided. */
+  get fighting(): number { return this.duel.doing; }
   /** Is he holding a course for the guns, and is she on it? */
   get duelling(): boolean { return this.duel.held !== undefined; }
   steady(s: Sim): boolean { const c = this.duel.held; return c !== undefined && Math.abs(wrapAngle(c - s.heading)) < 0.12; }
