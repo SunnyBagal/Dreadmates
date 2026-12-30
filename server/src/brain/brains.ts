@@ -1,5 +1,5 @@
 import {
-  BO, BTN, FOOD, FRAME, HELM, ISLANDS, ITEM, LOOT, ORDER, ROCKS, STATION, TRADER, TREASURE, clamp, groundHeight, inland, islandAt, isBucket, isClimbing, onDeck, onShip, shipToWorld, stationById, worldToShip, worldY, wrapAngle,
+  ACT, BO, BTN, FOOD, FRAME, HELM, ISLANDS, ITEM, LAIR, LOOT, ORDER, ROCKS, STATION, TRADER, TREASURE, clamp, groundHeight, inland, islandAt, isBucket, isClimbing, onDeck, onShip, shipToWorld, stationById, worldToShip, worldY, wrapAngle,
   type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
 import { FOE, type Sim } from '../battle.ts';
@@ -111,7 +111,7 @@ export class Brains {
     const { st, sim } = this.world;
     if (order === ORDER.BAIL) return sim.flood > 0.03;
     if (order === ORDER.MEND) return needs(this);
-    if (order === ORDER.FIGHT) return !!this.foe || st.guards.some((g) => g.act >= 2 && g.act !== 6);
+    if (order === ORDER.FIGHT) return !!this.foe || st.guards.some((g) => g.act >= 2 && g.act !== 6) || this.prowling();
     return true;
   }
   /** Is what he was told to do done with? Told to bail, he stops when she is dry; told to follow, only when told something else. */
@@ -120,12 +120,17 @@ export class Brains {
     if (this.now - m.told < 2) return false;
     if (m.order === ORDER.BAIL) return sim.flood < 0.03;
     if (m.order === ORDER.MEND) return !needs(this);
+    if (m.order === ORDER.FIGHT && this.prowling()) return false;
     if (m.order === ORDER.GUNS || m.order === ORDER.FIGHT) return st.foe !== FOE.SAILING && this.now - m.told > 25 && !(m.order === ORDER.FIGHT && st.guards.some((g) => g.act >= 2 && g.act < 6));
     if (m.order === ORDER.FETCH) { const p = this.person(m.by); return !p || onShip(p.frame); }
     if (m.order === ORDER.LOOT) return this.now - m.told > 20 && this.idleFor > 25;
     return false;
   }
   private idleFor = 0;
+  /** Is a person standing on the black island with anything there still to be fought? */
+  prowling(): boolean {
+    return this.world.st.guards.some((g) => g.act !== ACT.DEAD) && this.folk.some((p) => !p.bot && p.frame === FRAME.LAND && this.world.st.hp[p.slot] > 0 && Math.hypot(p.x - LAIR.x, p.z - LAIR.z) < LAIR.r);
+  }
 
   /** Once a step, before anybody moves. */
   begin(dt: number): void {
@@ -191,7 +196,8 @@ export class Brains {
     }
     if (best) { helm.errand = { x: best.x, z: best.z, doing: HELM.FETCHING }; this.errandAt = -1; return; }
     const loot = this.minds.some((m) => m.order === ORDER.LOOT), told = helm.told;
-    if (this.foe || helm.docked(def, sim)) { this.errandAt = -1; return; }
+    if (this.foe) { this.errandAt = -1; return; }
+    if (helm.docked(def, sim)) { this.errandAt = -1; if (loot && !helm.bent) this.voyage(); return; }
     // Something floating near our way, or anywhere about if we have nothing better to do.
     if (told !== 'stop') {
       let at = -1, near = loot || told === 'keep' ? 150 : 80;
@@ -220,11 +226,13 @@ export class Brains {
     this.idleFor += 0.4;
     // Everyone must be aboard, and no hands full.
     for (const p of this.folk) if (!onShip(p.frame) || this.carried(p)) { this.idleFor = 0; return; }
+    // Between one armful and the next he is aboard with his hands free, and far from done.
+    if (this.minds.some((m) => m.job && LOOTING.includes(m.job.id)) || this.idleFor < 2) { if (this.idleFor >= 2) this.idleFor = 0; return; }
     const here = helm.docked(def, sim);
     if (chest.kind && chest.frame === FRAME.LAND && chest.deep && here !== TREASURE) { this.idleFor = 0; return helm.go(TREASURE, false); }
     let goods = false;
     for (const a of st.loot) if (a.kind && a.kind !== LOOT.FRUIT && !a.by && a.frame === FRAME.SHIP) goods = true;
-    if (goods && here !== TRADER && this.idleFor > 3) { this.idleFor = 0; return helm.go(TRADER, false); }
+    if (goods && here !== TRADER) { this.idleFor = 0; return helm.go(TRADER, false); }
   }
   /** What Bo is about, for the display: one of HELM. */
   shown(): number { return SHOWN[this.mindOf(BO)?.job?.id ?? 0] ?? HELM.WAITING; }
@@ -291,3 +299,4 @@ export class Brains {
   }
 }
 const NOTHING: readonly PlayerInput[] = [];
+const LOOTING: readonly number[] = ORDERED[ORDER.LOOT]!;

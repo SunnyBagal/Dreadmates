@@ -81,7 +81,7 @@ const MOOR: Job = {
 const CANNON: Job = {
   id: JOB.GUN, name: 'man a gun', old: true, station: (g) => STATION.CANNON + g,
   seek(b, m, offer) {
-    const { sim, def, helm } = b.world, f = b.foe, p = m.p, told = m.order === ORDER.GUNS || m.order === ORDER.FIGHT;
+    const { sim, def, helm } = b.world, f = b.foe, p = m.p, told = m.order === ORDER.GUNS;
     if (!onShip(p.frame) || sim.flood >= 0.98) return;
     const free = (i: number): boolean => def.cannons[i].kind !== 'mortar' && !b.spoken(STATION.CANNON + i);
     const nearness = (i: number): number => { const s = def.cannons[i]; return Math.hypot(s.x - p.x, s.z - p.z) * 0.25; };

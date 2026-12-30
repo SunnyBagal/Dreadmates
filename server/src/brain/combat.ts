@@ -25,15 +25,17 @@ export const combat = {
   pick(b: Brains, m: Mind): typeof best | undefined {
     const { p } = m, { st } = b.world, told = m.order === ORDER.FIGHT;
     best.id = -1; best.score = 0;
-    if (p.frame === FRAME.LAND && Math.hypot(p.x - LAIR.x, p.z - LAIR.z) < LAIR.r + 10) {
+    const there = p.frame === FRAME.LAND && Math.hypot(p.x - LAIR.x, p.z - LAIR.z) < LAIR.r + 10;
+    // From the ship he goes if he is told to, or if one of us over there has woken them.
+    if (there || (!b.foe && b.world.sim.anchor > 0.6 && Math.hypot(b.world.sim.x - LAIR.x, b.world.sim.z - LAIR.z) < LAIR.r + 60 && b.prowling())) {
       let near = Infinity;
       for (let i = 0; i < st.guards.length; i++) {
         const g = st.guards[i], up = g.act >= ACT.WAKING && g.act !== ACT.SEARCHING && g.act !== ACT.HOMING;
         // He lets sleeping monsters lie, unless he is told to go for them.
         if (g.act === ACT.DEAD || (!up && !told)) continue;
-        const far = flat(g, p) + (up ? 0 : 60 + (g.kind ? 30 : 0));
-        if (up && far > 38) continue;
-        if (far < near) { near = far; best.id = i; best.score = up ? 72 : 30; }
+        const far = flat(g, b.at(p, w)) + (up ? 0 : 60 + (g.kind ? 30 : 0));
+        if (there && up && !told && far > 38) continue;
+        if (far < near) { near = far; best.id = i; best.score = up ? (there ? 72 : 56) : 30; }
       }
       return best.id < 0 ? undefined : best;
     }
@@ -77,7 +79,7 @@ function musket(b: Brains, m: Mind, dt: number): number {
 /** Against a guardian: keep off, shoot, strike while it stands open after a blow, load when there is room. Stepping out of a blow is a reflex, and comes before this. */
 function monster(b: Brains, m: Mind, dt: number): number {
   const { p, body } = m, { st, def } = b.world, g = st.guards[m.at], k = GUARDS[g.kind], i = body.input;
-  if (p.frame !== FRAME.LAND) return DONE;
+  if (p.frame !== FRAME.LAND) { go(b, m, FRAME.LAND, g.x, groundHeight(g.x, g.z), g.z, 13, dt); return b.prowling() ? GOING : DONE; }
   const up = g.act >= ACT.WAKING, dx = g.x - p.x, dz = g.z - p.z, far = Math.hypot(dx, dz) || 0.01, reach = far - k.r, balls = p.rifle + p.pistol, yaw = Math.atan2(dx, dz);
   const w = BLOWS[g.act], open = !!w && b.now - b.began[m.at] > w.wind + w.strike + 0.1, weak = st.hp[p.slot] < 35;
   if (!m.step) m.step = b.random() < 0.5 ? 1 : -1;
