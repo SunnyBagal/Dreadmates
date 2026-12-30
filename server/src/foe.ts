@@ -1,6 +1,7 @@
 import { FOES, foeFrame, type Pose, type ShipState } from '@dreadmates/shared';
 import { Plights } from './plights.ts';
 import type { Raiders } from './raiders.ts';
+import { Ruses } from './ruses.ts';
 import { FoeSchema, ManSchema, ShipSchema, type VoyageState } from './schema.ts';
 
 export type Sim = ShipState & { turn: number };
@@ -22,8 +23,10 @@ export class Foe implements Sim {
   guns = [0, 0, 0, 0];
   /** Which side of us she lies, how many shots she has fired, seconds since she struck, and seconds since she gave us up. */
   side = 1; volleys = 0; held = 0; away = 0;
+  /** What her crew are being fooled by. */
+  readonly ruses: Ruses;
   private st: VoyageState;
-  constructor(st: VoyageState, id: number) { this.st = st; this.id = id; this.frame = foeFrame(id); }
+  constructor(st: VoyageState, id: number, ruses = new Ruses(st)) { this.st = st; this.ruses = ruses; this.id = id; this.frame = foeFrame(id); }
 
   get is(): number { return this.st.foes[this.id].is; }
   set is(v: number) { this.st.foes[this.id].is = v; }

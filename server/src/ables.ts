@@ -5,6 +5,7 @@ import {
 import type { AbleWorld, Found, HeroPart, Kit } from './heroes/kit.ts';
 import { Nix } from './heroes/nix.ts';
 import { Rook } from './heroes/rook.ts';
+import { Silk } from './heroes/silk.ts';
 import { WorkSchema, type PlayerSchema } from './schema.ts';
 import { KIND, type Targets } from './targets.ts';
 import { Ultimates } from './ultimates.ts';
@@ -39,7 +40,7 @@ export class Ables {
       ...world, put: this.put, clear: this.clear, work: this.work, boon: this.boon, has: (s, bit) => (st.boons[s] & bit) !== 0, who: this.who, where: this.where, sight: this.sight,
       aim: this.aim, near: this.near, pair: this.pair, charge: (s, n) => this.ults.charge(s, n), end: (s) => this.ults.end(s),
     };
-    this.parts = { [HERO.ROOK]: new Rook(this.kit), [HERO.NIX]: new Nix(this.kit) };
+    this.parts = { [HERO.ROOK]: new Rook(this.kit), [HERO.NIX]: new Nix(this.kit), [HERO.SILK]: new Silk(this.kit) };
   }
 
   /** Someone pressed the key, and `mayAble` said it was ready before their step. The shared step has already done its part. */

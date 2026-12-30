@@ -1,6 +1,8 @@
 import { onDeck, onShip, FRAME } from '../constants.ts';
+import { spend } from '../able.ts';
 import type { PlayerState } from '../player.ts';
 import { STATION } from '../ship.ts';
+import type { HeroStep } from './steps.ts';
 
 export const STRAW = {
   /** Steps the straw man stands, and seconds Silk goes unnoticed. */
@@ -16,19 +18,19 @@ export const STRAW = {
 /** A straw man is out, for the player's `hook`. His feet are at `ax ay az`, in the player's own frame. */
 export const strawOut = (p: PlayerState): boolean => p.hook === 1 && p.knack! > 0;
 /** Leave a likeness where they stand; press again and be where it was. Nobody is ever put anywhere but where they have themselves stood, so it can never be inside anything. */
-export const silk = {
-  begin(p: PlayerState, spend: (p: PlayerState) => void): void {
+export const silk: HeroStep = {
+  begin(p) {
     if (!(onDeck(p.frame) || p.frame === FRAME.LAND) || !p.grounded || p.station !== STATION.NONE || p.load) return;
     p.ax = p.x; p.ay = p.y; p.az = p.z; p.hook = 1; p.knack = STRAW.steps; spend(p);
   },
-  again(p: PlayerState): boolean {
+  again(p) {
     if (!strawOut(p) || !p.grounded || (p.station !== STATION.NONE && onShip(p.frame) && p.station >= STATION.CLIMB_PORT)) return false;
     const { x, y, z } = p;
     p.x = p.ax!; p.y = p.ay!; p.z = p.az!; p.vx = p.vy = p.vz = 0; p.station = STATION.NONE;
     p.ax = x; p.ay = y; p.az = z;
     return true;
   },
-  during(p: PlayerState): void { if (--p.knack! <= 0) p.hook = 0; },
+  during(p) { if (--p.knack! <= 0) p.hook = 0; },
 };
 
 export const FLEET = {

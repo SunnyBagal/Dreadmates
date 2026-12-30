@@ -6,6 +6,7 @@ import { FOE, Foe, berthFoes, freshShip, type Sim } from './foe.ts';
 import { solve, type Lay } from './mate.ts';
 import { alongside, safeHeading, steer } from './pilot.ts';
 import type { VoyageState } from './schema.ts';
+import { Ruses } from './ruses.ts';
 import type { Targets } from './targets.ts';
 import { Timbers } from './timbers.ts';
 
@@ -42,7 +43,14 @@ export class Battle {
   /** What else our balls can strike, besides ships. The room fills it. */
   targets: Targets[] = [];
   /** A ball that `slot` fired has gone home in a raider. */
-  home: (slot: number) => void = () => {};
+  home(slot: number, f: Foe): void { for (const fn of this.homes) fn(slot, f); }
+  /** Who wants to know of that, and who wants to know that one of our own guns has gone off, whoever touched it off (-1 for nobody). */
+  readonly homes: ((slot: number, f: Foe) => void)[] = [];
+  readonly fired: ((slot: number) => void)[] = [];
+  /** Asked about every ball in the air, each step, before anything it might strike. `spent` ends it there. */
+  readonly wards: ((s: Flying, from: Vec3, to: Vec3) => 'spent' | undefined)[] = [];
+  /** What the raiders are being fooled by. */
+  readonly ruses: Ruses;
   private shots: Flying[] = [];
   private ids = 0;
   /** Tests pass a seeded one, so a fight is the same every time. */
@@ -62,7 +70,8 @@ export class Battle {
     this.loaded = def.cannons.map(() => 0);
     this.timbers = new Timbers(st, def, random);
     berthFoes(st);
-    this.foes = Array.from({ length: FOES }, (_, i) => new Foe(st, i));
+    this.ruses = new Ruses(st);
+    this.foes = Array.from({ length: FOES }, (_, i) => new Foe(st, i, this.ruses));
   }
   /** Is any raider there at all, in whatever state? */
   get any(): boolean { return this.foes.some((f) => f.is !== FOE.NONE); }
@@ -90,6 +99,7 @@ export class Battle {
     s.skips = skips; s.by = by;
     launch(this.def, pose, gun, traverse, lay, ship.speed, s);
     this.loose(s);
+    for (const fn of this.fired) fn(by);
     return true;
   }
   private shot(ship: number, gun: number): Flying { return { id: ++this.ids, ship, gun, t: this.st.t, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, skips: 0, hopped: false, by: -1 }; }
@@ -224,7 +234,9 @@ export class Battle {
 
   /** Aim where we will be when the ball gets there, with a gunner's unsteady hand. */
   private lay(f: Foe, gun: number, ours: Sim, pose: Pose): boolean {
-    const a = solve(RAIDER, f.pose, gun, f.speed, pose.x, pose.z, pose.y + 1.1, Math.sin(ours.heading) * ours.speed, Math.cos(ours.heading) * ours.speed, this.aim);
+    // Or where he thinks we will be.
+    const at = this.ruses.seeming?.(f, pose) ?? ours;
+    const a = solve(RAIDER, f.pose, gun, f.speed, at.x, at.z, pose.y + 1.1, Math.sin(at.heading) * at.speed, Math.cos(at.heading) * at.speed, this.aim);
     if (Math.abs(a.traverse) > RAID.traverse || a.range > RAID.reach) return false;
     const wild = 1 + 1.4 * Math.exp(-f.volleys++ / 5) + 5 * f.plights.on(0, VERB.BLIND);
     const shake = () => (this.random() + this.random() + this.random() - 1.5) * wild;
@@ -254,7 +266,8 @@ export class Battle {
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const s = this.shots[i], from = s.age, to = (s.age += dt), p = ballAt(s, to, this.p);
       let k = '', t = to, at = p, ship = -1;
-      if (s.ship && ours.flood < 1.3) { const h = sweepShip(this.def, pose, s, from, to, this.q); if (h >= 0) { k = 'ship'; ship = 0; t = h; at = this.q; } }
+      if (this.wards.length) { ballAt(s, from, this.o); for (const ward of this.wards) if (!k && ward(s, this.o, p)) k = 'smoke'; }
+      if (!k && s.ship && ours.flood < 1.3) { const h = sweepShip(this.def, pose, s, from, to, this.q); if (h >= 0) { k = 'ship'; ship = 0; t = h; at = this.q; } }
       // A raider in the way of another's guns is hit like anybody.
       if (!k) for (const f of this.foes) if (f.is !== FOE.NONE && s.ship !== f.id + 1) { const h = sweepShip(RAIDER, f.pose, s, from, to, this.q); if (h >= 0) { k = 'ship'; ship = f.id + 1; t = h; at = this.q; break; } }
       if (!k) {
@@ -270,7 +283,7 @@ export class Battle {
       // A ball that came skipping strikes at the waterline, where it hurts.
       const n = s.hopped ? 2 : 1;
       const f = this.foes[ship - 1];
-      if (f && f.flood < 1) { f.holes += n; f.flood = Math.min(1, f.flood + RAID.damage * n); if (s.by >= 0) this.home(s.by); }
+      if (f && f.flood < 1) { f.holes += n; f.flood = Math.min(1, f.flood + RAID.damage * n); if (s.by >= 0) this.home(s.by, f); }
     }
   }
 }
