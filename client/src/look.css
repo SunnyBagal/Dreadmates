@@ -53,7 +53,7 @@ kbd { display: inline-block; min-width: 27px; height: 27px; padding: 0 8px; bord
 /* A round of brass with a picture in it. --wait runs from 1 to 0 while it fills up again. */
 .port { position: relative; width: 64px; height: 64px; display: inline-grid; place-items: center; background-image: var(--bars); background-repeat: no-repeat; background-size: var(--bars-wide) auto; }
 .port .ico { --s: 38px; margin-top: -2px; } .port kbd { position: absolute; right: -9px; bottom: -5px; }
-.port.wait .ico { opacity: .5; } .port.wait::after { content: ""; position: absolute; inset: 11.500px 11.500px 12.500px; border-radius: 50%; background: conic-gradient(#0000 calc(360deg - 360deg * var(--wait)), #050201b8 0); }
+.port.wait .ico { opacity: .7; } .port.wait::after { content: ""; position: absolute; inset: 11.500px 11.500px 12.500px; border-radius: 50%; background: conic-gradient(#0000 calc(360deg - 360deg * var(--wait)), #050201b8 0); }
 @media (prefers-reduced-motion: reduce) { .bar > i > b { transition: none; } }
 /* The compass keeps its own shapes, and wears like the rest. */
 .dial::after { content: ""; position: absolute; inset: 0; background: url("/ui/wear.webp") center / 100% 100%; } .dial .marks, .dial .needle { z-index: 1; }

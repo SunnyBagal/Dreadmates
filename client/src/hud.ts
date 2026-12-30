@@ -92,7 +92,12 @@ export class Hud {
     this.prompt.classList.toggle('on', text !== '');
     if (!text) return;
     const cap = (k: string) => (k ? [Object.assign(document.createElement('kbd'), { textContent: k })] : []);
-    this.prompt.replaceChildren(...cap(key), text, ...(key2 ? [document.createElement('i'), ...cap(key2), text2] : []));
+    // A key named inside the words, as in "W S  climb", is drawn as a key too.
+    const words = (t: string) => t.split(/\s{5,}/).flatMap((part, i) => {
+      const m = /^((?:[A-Z] )*[A-Z]|Mouse|Click) {2}(.+)$/.exec(part), said = m ? [...m[1].split(' ').flatMap(cap), m[2]] : [part];
+      return i ? [document.createElement('i'), ...said] : said;
+    });
+    this.prompt.replaceChildren(...cap(key), ...words(text), ...(key2 ? [document.createElement('i'), ...cap(key2), ...words(text2)] : []));
   }
   /** Top left while she is leaking: what to do about it, and how long there is to do it. */
   private warn(open: number, wet: number): void {

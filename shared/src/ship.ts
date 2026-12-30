@@ -124,7 +124,7 @@ export function cabinFurniture(d: Plan): Furniture[] {
 function design(p: Plan): ShipDef {
   const { deck, quarterdeck, mast, hold, cabin, fit } = p, o = hold.open, foreY = deckHeight(p, p.capstanZ), up = mastLadder(p);
   const stations: Station[] = [
-    { id: STATION.HELM, name: 'Take the wheel', x: 0, y: quarterdeck, z: p.helmZ - 1.25, prop: { x: 0, z: p.helmZ }, hint: 'Hold W  speed up     Hold S  brake, then reverse     Hold A D  steer' },
+    { id: STATION.HELM, name: 'Take the wheel', x: 0, y: quarterdeck, z: p.helmZ - 1.25, prop: { x: 0, z: p.helmZ }, hint: 'W  speed up     S  brake     A D  steer' },
     { id: STATION.SAIL, name: 'Work the sail', x: 0, y: deck, z: mast.z - mast.r - 1.1, prop: { x: 0, z: mast.z - mast.r - 0.36 }, hint: 'W S  more or less sail     A D  swing it to the wind' },
     { id: STATION.CAPSTAN, name: 'Work the anchor', x: 0, y: foreY, z: p.capstanZ - 1, prop: { x: 0, z: p.capstanZ }, hint: 'W  haul it up     S  let it go' },
     { id: STATION.CLIMB_MAST, name: "Climb to the crow's nest", x: up.x, y: deck, z: up.z, prop: { x: MAST_LADDER.x * mast.r, z: mast.z + MAST_LADDER.z * mast.r }, hint: 'W S  climb up and down' },

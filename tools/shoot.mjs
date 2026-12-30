@@ -26,6 +26,10 @@ const SHOTS = {
   helmdown: { storm: 0, sail: 1, wait: 3000, station: 1, yaw: 0, pitch: -0.65 },
   helmside: { storm: 0, wait: 1500, cam: ship([-2.1, 3.9, -6.4], [-0.3, 3, -4.6]) },
   brighelm: { level: 2, storm: 0, sail: 1, wait: 4000, station: 1 },
+  // The display in bright sun, a dark storm and at night, on a big, a small and a middling screen.
+  displayday: { storm: 0, hour: 11, wait: 1500, size: [2560, 1440], item: 2, test: { breach: 2, flood: 0.3, hurt: 36 } },
+  displaystorm: { storm: 1, hour: 15, sail: 0.7, wait: 1500, station: 1, size: [960, 540] },
+  displaynight: { storm: 0, hour: 1, wait: 1500, station: 10, foe: [60, 40], size: [1440, 900], crew: 1 },
   alarm: { storm: 0, wait: 1500, test: { breach: 3, flood: 0.3 } },
   helm: { storm: 0, sail: 1, wait: 4000, station: 1 },
   hold: { storm: 0, wait: 1500, cam: ship([0.1, 1.05, 1.1], [-0.1, 0.4, -3.4]) },
