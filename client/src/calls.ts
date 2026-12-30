@@ -31,6 +31,9 @@ export class Calls {
     hud.append(this.box, this.shout, this.word);
   }
 
+  /** Is there a shout or a pair's word up? */
+  get loud(): boolean { return this.shows.shout > 0 || this.shows.pair > 0; }
+
   update(v: View): void {
     const { net, dt } = v, me = net.self, voyage = net.voyage, m = MOVES[me.hero];
     if (me.hero !== this.hero) this.build(me.hero);
