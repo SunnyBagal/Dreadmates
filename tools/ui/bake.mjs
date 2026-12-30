@@ -29,10 +29,10 @@ save('icons', small, 62);
 
 // The bars: frames, then paint, then the ragged ends of the paint.
 const pieces = [
-  ['ship-frame', frame(300, [[0, 20], [25, 8]], { seed: 3, rust: 0.62, bands: [0.25, 0.5, 0.75] })],
-  ['me-frame', frame(250, [[0, 19]], { seed: 8, rust: 0.55 })],
-  ['mate-frame', frame(190, [[0, 15]], { seed: 12, rust: 0.66, lip: 4, collar: 6 })],
-  ['tube-frame', frame(220, [[0, 9]], { seed: 17, rust: 0.6, lip: 3.6, collar: 6 })],
+  ['ship-frame', frame(300, [[0, 20], [25, 8]], { seed: 3 })],
+  ['me-frame', frame(250, [[0, 19]], { seed: 8 })],
+  ['mate-frame', frame(190, [[0, 15]], { seed: 12 })],
+  ['tube-frame', frame(220, [[0, 9]], { seed: 17 })],
   ['oak', fill(300, 20, 'oak', 4)], ['sea', fill(300, 8, 'sea', 5, true)], ['blood', fill(250, 19, 'blood', 6, true)], ['weed', fill(190, 15, 'weed', 7)], ['brass', fill(220, 9, 'brass', 9)], ['dry', fill(300, 8, 'dry', 22)], ['breath', fill(220, 9, 'sea', 15, true)],
   ['oak-lip', lip(20, 'oak', 5)], ['sea-lip', lip(8, 'sea', 5)], ['blood-lip', lip(19, 'blood', 3)], ['weed-lip', lip(15, 'weed', 8)], ['brass-lip', lip(9, 'brass', 6)], ['breath-lip', lip(9, 'sea', 16)],
   ['port', port()], ['knob', knob()],

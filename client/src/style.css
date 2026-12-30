@@ -6,7 +6,7 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; color: var(--cream); font: 700 18px/1.3 var(--plain); }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 /* The dark between a lost ship and the next. */
-#veil { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: #020a0e; }
+#veil { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: linear-gradient(#080504db, #050302df), var(--sailcloth); }
 #under { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 45%, #04182000 60%, #0418204d 100%); }
 #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 3px #0009; }
 #dot { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: var(--cream); box-shadow: 0 0 3px #000a; }
@@ -28,16 +28,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #eat { margin-left: 6px; } #notes { position: absolute; left: 18px; top: 14px; width: 350px; display: grid; gap: 4px; }
 /* The next task is on a scrap of the black flag. */
 #task, #alarm { text-wrap: pretty; } #task { font-size: 18px; line-height: 1.2; }
+#task { box-shadow: inset 0 1px #dbab5966, inset 0 -1px #b7814266, inset 0 -4px #b33c1240, 0 3px 8px #0009; }
 #task { transition: opacity .4s; } #task.off { opacity: 0; } #task[hidden] { display: none; } #task b { display: block; font: 700 26px/1.1 var(--carved); color: var(--sun); }
 /* The hero's ability, and how soon it is ready. */
 #able { position: absolute; right: 34px; bottom: 58px; display: flex; align-items: flex-end; gap: 26px; } #able[hidden] { display: none; }
 /* Throws left, as beads under the dial. */
 #able .pips { position: absolute; left: 0; right: 0; top: -15px; display: flex; justify-content: center; gap: 5px; } #able .pips i { width: 11px; height: 11px; border-radius: 50%; border: 2px solid #120805; background: #0b0806; box-shadow: 0 0 0 1px #c98f3599; } #able .pips i.in { background: radial-gradient(circle at 35% 30%, #fff3cf, #f0b04a 45%, #a86416); }
 /* The ultimate: a ring that fills with lamplight, and burns once it is full. */
-#able .ult { position: relative; zoom: 1.28; } #able .ult .ring { position: absolute; inset: -9px; border-radius: 50%; background: conic-gradient(#ffb63d calc(360deg * var(--full, 0)), #1009058c 0); -webkit-mask: radial-gradient(circle, #0000 65%, #000 67%); mask: radial-gradient(circle, #0000 65%, #000 67%); }
+#able .ult { position: relative; zoom: 1.28; } #able .ult .ring { position: absolute; inset: -9px; border-radius: 50%; background: conic-gradient(#ffab3d calc(360deg * var(--full, 0)), #100905dc 0); -webkit-mask: radial-gradient(circle, #0000 65%, #000 67%); mask: radial-gradient(circle, #0000 65%, #000 67%); }
 #able .ult .ico { opacity: .55; } #able .ult .pct { position: absolute; left: 0; right: 0; top: -29px; min-width: 0; margin: 0; text-align: center; font-size: 17px; text-shadow: var(--edged); }
-#able .ult.full .ico { opacity: 1; } #able .ult.full .port { filter: brightness(1.3) drop-shadow(0 0 7px #ffb03a); } #able .ult.full .ring { background: #ffd36b; box-shadow: 0 0 16px 5px #ff9a1fb0; animation: burn 1.1s ease-in-out infinite alternate; } #able .ult.full .pct { color: #ffdc8c; }
-#able .ult.on .ring { background: conic-gradient(#ff6a3a calc(360deg * var(--full, 0)), #1009058c 0); } @keyframes burn { to { opacity: .55; } }
+#able .ult.full .ico { opacity: 1; } #able .ult.full .port { filter: brightness(1.3) drop-shadow(0 0 7px #ffb03a); } #able .ult.full .ring { background: #ffb749; box-shadow: 0 0 16px 5px #ff9a1fb0; animation: burn 1.1s ease-in-out infinite alternate; } #able .ult.full .pct { color: #ffdc8c; }
+#able .ult.on .ring { background: conic-gradient(#ff6a3a calc(360deg * var(--full, 0)), #100905dc 0); } @keyframes burn { to { opacity: .55; } }
 #able .why { position: absolute; right: 0; bottom: 118px; white-space: nowrap; font: 700 20px/1.1 var(--carved); text-shadow: var(--edged); color: #ffc7a6; opacity: 0; transition: opacity .2s; } #able .why.on { opacity: 1; } #able .tip { position: absolute; right: calc(100% + 16px); bottom: 14px; text-align: right; white-space: nowrap; font: 700 19px/1.1 var(--carved); text-shadow: var(--edged); color: #ffe9bd; }
 /* The shout: who, what they cry, and the seconds until it takes hold. */
 #shout { position: absolute; left: 0; right: 0; top: 21%; display: grid; justify-items: center; gap: 3px; text-align: center; text-shadow: var(--edged); opacity: 0; transition: opacity .25s; } #shout.on { opacity: 1; }
@@ -57,15 +58,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #alarm[hidden] { display: none; } #alarm b { display: block; font: 700 27px/1.1 var(--carved); color: #ffd9a0; }
 #alarm.grave { filter: brightness(1.35); } #alarm.grave b { color: #fff; }
 /* Between the note on the left and the compass on the right, over two lines if it must. */
-#news { position: absolute; left: 0; right: 0; padding: 0 370px; text-wrap: balance; top: 13%; text-align: center; font: 700 32px/1.15 var(--carved); text-shadow: var(--edged); opacity: 0; transition: opacity .2s; } #news.on { opacity: 1; } #news.long { font-size: 24px; }
+#news { position: absolute; left: 0; right: 0; padding: 0 370px; text-wrap: balance; top: 13%; text-align: center; font: 700 32px/1.15 var(--carved); text-shadow: var(--edged); opacity: 0; transition: opacity .2s; } #news.on { opacity: 1; } #news.long { font-size: 24px; color: #ffedc9; }
 #compass { position: absolute; top: 14px; right: 20px; width: 230px; display: flex; flex-direction: column; align-items: center; }
 .dial { position: relative; width: 184px; height: 184px; filter: drop-shadow(0 4px 7px #0009); }
 .dial svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-/* What turns is a layer of its own, so the bronze is painted once. */
+/* Only the markings turn. The gilt bezel stays on its own layer. */
 .marks { will-change: transform; }
-#card .main { fill: #d5d0c4; } #card .mid { fill: #aeaaa1; } #card .band { fill: #8d8a84; opacity: .55; } #card .star { fill: #e9e6de; opacity: .75; } #card .lines { fill: none; stroke: #3a261a; stroke-width: 1.7; }
-#card text { text-anchor: middle; dominant-baseline: central; font-family: var(--plain); font-weight: 700; text-shadow: none; } #card text.main { fill: #2b1a10; font-size: 23px; } #card text.mid { fill: #57514a; font-size: 13px; }
-.shade { fill: none; stroke: #1d120a; stroke-opacity: .28; stroke-width: 4; }
+#card .main { fill: #211410; } #card .mid { fill: #100d0c; } #card .band { fill: #060403; } #card .star { fill: #b86a28; } #card .lines { fill: none; stroke: #e8a648; stroke-width: 1.5; }
+#card text { text-anchor: middle; dominant-baseline: central; font-family: var(--plain); font-weight: 700; text-shadow: none; } #card text.main { fill: #ffedbf; font-size: 23px; } #card text.mid { fill: #eac896; font-size: 13px; }
+.shade { fill: none; stroke: #ffbf63; stroke-opacity: .6; stroke-width: 1; }
 .marks > g:not(#card) { stroke: #1b100a; stroke-width: 1.8; stroke-linejoin: round; } #wind { fill: #bfe3e6; } #goal { fill: #f0b93a; } #foe, #foe2 { fill: #d8301f; } #beast { fill: #8fbf45; } .cargo { fill: #f4e6c4; }
 .log { font-variant-numeric: lining-nums; width: 100%; margin-top: 5px; text-align: center; font-size: 18px; line-height: 1.22; } .log p { margin: 0; }
 .pair { display: flex; justify-content: center; gap: 30px; margin-bottom: 5px; } .pair b { display: block; font: 700 29px/1 var(--carved); font-variant-numeric: lining-nums tabular-nums; } .pair span { font-size: 16px; }
