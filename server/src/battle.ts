@@ -333,7 +333,7 @@ export class Battle {
       if (ship === 0) { this.breach(at.x, at.z); this.onBlast(at); if (s.ship && s.heat) { this.breach(at.x, at.z + 0.9, HOTSHOT.hole); this.singe(at); } }
       // A ball that came skipping strikes at the waterline, where it hurts. So does one that nobody saw coming. A red-hot one sears its own hole half shut.
       const f = this.foes[ship - 1], n = (s.heat ? CHOIR.bite : s.hopped || s.sly ? 2 : 1) / (f?.hard ?? 1);
-      if (f && f.flood < 1) { worldToShip(f.pose, at.x, at.y, at.z, this.o); f.flood = Math.min(1, f.flood + RAID.damage * n + f.hurts.strike(this.o.x, this.o.z, n)); if (s.by >= 0) this.home(s.by, f); if (s.heat) f.plights.lay(0, VERB.BURN, s.heat, 4, at); }
+      if (f && f.flood < 1) { worldToShip(f.pose, at.x, at.y, at.z, this.o); f.flood = Math.min(1, f.flood + RAID.damage * n + f.hurts.strike(this.o.x, this.o.z, n)); if (s.by >= 0) this.home(s.by, f); if (s.sly) this.send('news', 'surprise'); if (s.heat) f.plights.lay(0, VERB.BURN, s.heat, 4, at); }
     }
   }
 }

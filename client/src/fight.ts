@@ -33,7 +33,7 @@ const NEWS: Record<string, string> = {
   'trick-smoke': 'Her captain is lighting a smoke pot! Shoot him before she is hidden.', 'trick-hot': 'They are heating shot! Hit the man at the brazier, or keep clear of that rail.',
   'trick-hook': 'He is swinging a boarding hook! Shoot him before he throws.', 'trick-hooked': 'A hook on our rail! Cut the line with your sword.',
   'trick-cut': 'The line is cut!', 'trick-spoilt': 'That put a stop to it!',
-  boarders: 'Boarders! Swords out!',
+  boarders: 'Boarders! Swords out!', surprise: 'They never saw it coming! Twice the harm.',
   'foe-taken': 'She strikes her colours! Her cargo is ours.',
   'foe-spares': 'They have had their sport, and let you go. Mend her, and try the next one.',
   'foe-leaves': 'The raiders turn away. They keep clear of the islands.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',

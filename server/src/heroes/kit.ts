@@ -77,6 +77,8 @@ export interface HeroPart {
   may?(p: PlayerSchema, i: PlayerInput): string | undefined;
   /** X was pressed and the shout has gone out: for whatever must be settled then, such as where they were looking. */
   call?(p: PlayerSchema, i: PlayerInput): void;
+  /** Each input of theirs, for an ultimate that follows where they look. */
+  hear?(p: PlayerSchema, i: PlayerInput): void;
   /** The warning has run out. It takes hold. */
   ult(p: PlayerSchema): void;
   /** Its time is up, or it was ended. */

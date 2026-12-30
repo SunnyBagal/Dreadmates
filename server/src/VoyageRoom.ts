@@ -289,6 +289,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (m.guards === 'sleep') this.guards.revive();
     if (m.hull !== undefined) this.state.hull = finite(m.hull, 0, 1, 1);
     if (m.food !== undefined) this.state.food = finite(m.food, 0, FOOD.most, FOOD.start);
+    // So many chests sold already: raiders are as hard as they would then be.
+    if (m.voyage !== undefined) this.state.voyage = finite(m.voyage, 0, 20, 0);
     if (m.gold !== undefined) this.state.gold = finite(m.gold, 0, 1e6, 0);
     if (Array.isArray(m.stock)) m.stock.forEach((n, i) => { if (i < this.state.stock.length) this.state.stock[i] = finite(n, 0, 9, 0); });
     if (m.planks !== undefined) this.state.planks = finite(m.planks, 0, PLANKS.most, PLANKS.start);
