@@ -1,7 +1,7 @@
 // Can you see them, and can you hit them, at rifle range?  URL=http://localhost:<client> PORT=<server> node tools/range.mjs [see] [hit]
 // `see` puts one sheet of pictures in .shots/range.png: 20, 40, 60, 80 and 120 metres across; noon, dusk, night and storm down.
 // `swim` does the same for a mate in the water, at noon and by night, in .shots/swim.png.
-// `hit` aims the rifle at each of the raider's crew where he is drawn, at each distance, and counts what the server says.
+// `hit` aims the rifle at each of the raider's crew where he is drawn, at each distance, and counts what the server says, then at his drawn edge on both sides, then just clear of him.
 import { chromium } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const OUT = process.env.OUT ?? new URL('../.shots/', import.meta.url).pathname, base = process.env.URL, port = process.env.PORT, tag = process.env.TAG ?? '';
@@ -17,9 +17,9 @@ const aboard = async (query, item) => {
   await p.evaluate((n) => {
     const d = window.__dm; d.board(); d.stats.toggle(); d.sway(0); d.controls.item = n;
     window.say = (m) => d.net().room.send('test', m);
-    // Eyes on one of them as he is drawn, `up` metres above his feet.
-    window.mark = { i: 0, up: 1.1 };
-    setInterval(() => { const o = window.swimmer?.(), g = o ? [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, o.x, o.y, o.z] : d.fight().foes[0].crew[window.mark.i].group.matrixWorld.elements, f = d.memory[d.net().slot].feet, dx = g[12] - f.x, dy = g[13] + window.mark.up - f.y - 1.54, dz = g[14] - f.z; d.controls.yaw = Math.atan2(dx, dz) - d.pose.heading; d.controls.pitch = Math.atan2(dy, Math.hypot(dx, dz)); }, 4);
+    // Eyes on one of them as he is drawn, `up` metres above his feet and `side` metres off his middle.
+    window.mark = { i: 0, up: 1.1, side: 0 };
+    setInterval(() => { const o = window.swimmer?.(), g = o ? [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, o.x, o.y, o.z] : d.fight().foes[0].crew[window.mark.i].group.matrixWorld.elements, f = d.memory[d.net().slot].feet, dx = g[12] - f.x, dy = g[13] + window.mark.up - f.y - 1.54, dz = g[14] - f.z; d.controls.yaw = Math.atan2(dx, dz) - d.pose.heading + Math.atan2(window.mark.side, Math.hypot(dx, dz)); d.controls.pitch = Math.atan2(dy, Math.hypot(dx, dz)); }, 4);
     window.say({ at: [0, 0, 0], anchor: 1, sail: 0, speed: 0, holdFire: true });
   }, item);
   await p.waitForTimeout(500);
@@ -53,22 +53,38 @@ async function swim([name, hour, storm]) {
   await Promise.all([p, q].map((o) => o.context().close()));
   return [name, shots];
 }
-async function hit(up) {
+/** How wide he is drawn between his knees and his neck, as far to the side of his middle as nineteen in twenty of his corners go, and how high his hat stands. Stouter far off, as the shader has it: see `surface()`. */
+const drawn = (p) => p.evaluate(() => {
+  const d = window.__dm, c = d.fight().foes[0].crew[window.mark.i], m = c.mesh, g = m.geometry, pos = g.attributes.position, nor = g.attributes.normal, o = c.group.matrixWorld.elements, eye = d.memory[d.net().slot].feet;
+  const dx = o[12] - eye.x, dz = o[14] - eye.z, far = Math.hypot(dx, dz), t = Math.min(1, Math.max(0, (far - 20) / 90)), stout = 0.12 * t * t * (3 - 2 * t), wide = [], v = c.group.position.clone();
+  let top = 0;
+  m.updateMatrixWorld(true);
+  for (let i = 0; i < pos.count; i++) {
+    v.set(pos.getX(i) + nor.getX(i) * stout, pos.getY(i) + nor.getY(i) * stout, pos.getZ(i) + nor.getZ(i) * stout); m.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld);
+    const up = v.y - o[13]; top = Math.max(top, up);
+    if (up > 0.45 && up < 1.2) wide.push(Math.abs((v.x - o[12]) * dz - (v.z - o[14]) * dx) / far);
+  }
+  wide.sort((a, b) => a - b);
+  return [wide[Math.floor(wide.length * 0.95)], top];
+});
+/** Six shots at each distance, aimed `side` metres off his middle: 0 and his edge should strike him, and clear of him should not. */
+async function hit(up, side) {
   const p = await aboard('storm=0&hour=11', 3), rows = [];
-  await p.evaluate(() => { const n = window.__dm.net(), on = n.onBattle; n.onBattle = (k, m) => { on(k, m); if (k === 'shot' && m.slot === n.slot) window.last = m; }; });
+  await p.evaluate((o) => { Object.assign(window.mark, o); const n = window.__dm.net(), on = n.onBattle; n.onBattle = (k, m) => { on(k, m); if (k === 'shot' && m.slot === n.slot) window.last = m; }; }, { up, side });
   for (const far of FAR) {
-    const got = [];
+    const got = [], size = [];
     for (let i = 0; i < 3; i++) for (let n = 0; n < 2; n++) {
       await put(p, far); await p.evaluate((i) => { window.mark.i = i; window.last = undefined; }, i);
       await p.waitForTimeout(650);
+      size.push(await drawn(p));
       await p.evaluate(() => { dispatchEvent(new MouseEvent('mousedown', { button: 0 })); dispatchEvent(new MouseEvent('mouseup', { button: 0 })); });
       await p.waitForFunction(() => window.last, null, { timeout: 2000 }).catch(() => {});
       got.push(await p.evaluate(() => window.last ? window.last.k + (window.last.head ? '!' : '') : 'no shot'));
     }
-    rows.push(`${far} m: ${got.join(' ')}`);
+    rows.push(`${far} m: ${got.join(' ')}   drawn ${Math.max(...size.map((x) => x[0])).toFixed(2)} m to the side, ${Math.max(...size.map((x) => x[1])).toFixed(2)} m tall`);
   }
   await p.context().close();
-  return `aimed ${up} m up\n  ${rows.join('\n  ')}`;
+  return `aimed ${up} m up, ${side} m to the side\n  ${rows.join('\n  ')}`;
 }
 const both = !want.length;
 async function sheet(name, rows) {
@@ -79,5 +95,5 @@ async function sheet(name, rows) {
 }
 if (both || want.includes('see')) await sheet('range', await Promise.all(LIGHT.map(see)));
 if (both || want.includes('swim')) await sheet('swim', await Promise.all([LIGHT[0], LIGHT[2]].map(swim)));
-if (both || want.includes('hit')) for (const up of [1.1]) console.log(await hit(up));
+if (both || want.includes('hit')) for (const text of await Promise.all([0, 0.4, -0.4, 0.75].map((side) => hit(1.1, side)))) console.log(text);
 await browser.close();
