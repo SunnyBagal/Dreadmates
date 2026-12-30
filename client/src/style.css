@@ -107,4 +107,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #glass:not([hidden]) ~ #keys { visibility: hidden; } @media (max-width: 1180px) { #glass:not([hidden]) ~ #hold-all .pct { visibility: hidden; } }
 #spied-marks p { position: absolute; left: 0; top: 0; margin: 0; visibility: hidden; color: #a9dcf2; font-size: clamp(16px, 1.9vmin, 27px); text-shadow: var(--edged); } #spied-marks p.on { visibility: visible; }
 #spied-marks i { position: absolute; left: -6px; top: -20px; width: 12px; height: 18px; background: currentColor; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); filter: drop-shadow(0 0 2px #000); } #spied-marks span { position: absolute; bottom: 24px; translate: -50% 0; white-space: nowrap; }
+#marked { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; color: #ff7a4a; } #marked.on { visibility: visible; }
+#marked .ico { --s: 30px; position: absolute; left: -15px; bottom: 9px; filter: drop-shadow(0 0 2px #000); }
+#marked::after { content: ""; position: absolute; left: -7px; top: -7px; width: 14px; height: 9px; background: currentColor; clip-path: polygon(0 0, 100% 0, 50% 100%); }
 #spied { fill: #a9dcf2; } #spied-line { color: #a9dcf2; } #spied-line::before { content: ""; display: inline-block; width: 8px; height: 13px; margin-right: 8px; vertical-align: -1px; background: currentColor; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
