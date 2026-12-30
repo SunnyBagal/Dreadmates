@@ -24,7 +24,7 @@ import { C, S } from './timeline.ts';
 /** Milliseconds a shot is asked for at the most: a little less than it takes to load the next. */
 const ASK = (GUN.reload - 0.2) * 1000;
 
-interface Hit { id: number; t: number; k: 'ship' | 'rock' | 'sea' | 'flesh' | 'smoke'; ship: number; x: number; y: number; z: number }
+interface Hit { id: number; t: number; k: 'ship' | 'rock' | 'sea' | 'flesh' | 'smoke' | 'wall'; ship: number; x: number; y: number; z: number }
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const NEWS: Record<string, string> = {
   'foe-sunk': 'She is going down!', cargo: 'She is going down! Her cargo is afloat: sail close, look at it and press F.', sunk: 'She is lost! Go down with her, or swim for it.', 'new-ship': 'A new ship, and a fresh start.', tight: 'All patched. The pumps will clear the water.', 'tight-full': 'All patched, but there is too much water for the pumps. Fetch a bucket from the mast!',
@@ -294,6 +294,8 @@ export class Fight {
     // It struck a keg, or someone: that has its own news to tell.
     // It went through something that was never there. Silk's own picture says the rest.
     if (h.k === 'flesh' || h.k === 'smoke') return;
+    // Against Tully's oak: chips, and nothing worse. The wall tells its own tale.
+    if (h.k === 'wall') { p.x = h.x; p.y = h.y; p.z = h.z; this.fx.splinters(p, 0, 0, 14); return; }
     if (h.k === 'ship') {
       const pose = this.foes[h.ship - 1]?.pose ?? ours, s = h.x < 0 ? -1 : 1;
       shipToWorld(pose, h.x + s * 0.1, h.y, h.z, p);

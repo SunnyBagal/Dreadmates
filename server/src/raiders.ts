@@ -50,6 +50,11 @@ export class Raiders implements Targets {
     this.fencers.muster();
     this.foe.men = MEN.all;
   }
+  /** Something stands between their muskets and us: how far along the way a ball meets it, or 2. */
+  cover: (a: Vec3, b: Vec3) => number = () => 2;
+  /** Does this one still stand, and how much of him is left, 0 to 1? */
+  up(i: number): boolean { return this.hp[i] > 0; }
+  health(i: number): number { return Math.max(0, this.hp[i]) / RAIDERS.health; }
   private bit(b: number, on: boolean): void { const { foe } = this, m = on ? foe.men | b : foe.men & ~b; if (m !== foe.men) foe.men = m; }
 
   /** Once a step. `there` is false when she is not about, and `quiet` holds their fire. */
@@ -123,6 +128,8 @@ export class Raiders implements Targets {
       if (s >= 0 && s < along) { along = s; struck = p; }
     }
     for (const p of this.foe.ruses.dolls) { const at = this.feet(p, ours, c), s = passes(a, b, at.x, at.z, at.y, at.y + p.tall, p.girth); if (s >= 0 && s < along) { along = s; struck = undefined; felt = p; } }
+    const wall = this.cover(a, b);
+    if (wall < Math.min(1, along)) { struck = felt = undefined; b.x = a.x + (b.x - a.x) * wall; b.y = a.y + (b.y - a.y) * wall; b.z = a.z + (b.z - a.z) * wall; k = 'wood'; }
     if (struck || felt) { b.x = a.x + (b.x - a.x) * along; b.y = a.y + (b.y - a.y) * along; b.z = a.z + (b.z - a.z) * along; k = felt ? 'wood' : 'flesh'; }
     this.send('shot', { t: this.st.t, slot: manSlot(this.foe.id, i), item: ITEM.RIFLE, a: [a.x, a.y, a.z], b: [b.x, b.y, b.z], k } satisfies ShotNews);
     if (struck) this.hurt(struck, RAIDERS.damage); else felt?.hit();

@@ -165,13 +165,21 @@ export class Fencers {
       m.armed = Math.max(m.armed, 0.5);
       if (!body.walk(RAIDER, this.ways, c.x, c.y, c.z, 1, 1, DT) && Math.hypot(c.x - p.x, c.z - p.z) > 1.4) return true;
       body.face(Math.atan2(c.x - p.x, c.z - p.z));
-      if (this.hews++ % 34 === 0) { const s = this.o.st.foes[this.o.foe.id].fencers[i]; s.cut = CUT.CLEAVE; s.blows = (s.blows + 1) & 255; }
+      if (this.hews++ % 34 === 0) this.hew(i);
       if ((c.left -= DT) <= 0) { this.chores.splice(own, 1); c.done(i); }
       return true;
     }
     for (const c of this.chores) if (c.shun && Math.hypot(c.x - p.x, c.z - p.z) < c.shun) { body.face(Math.atan2(p.x - c.x, p.z - c.z)); body.drift(p.x - c.x || 0.1, p.z - c.z, 1); return true; }
     return false;
   }
+  /** The nearest man within `reach` of a spot who has his hands and his wits about him, or -1. */
+  beside(x: number, z: number, reach: number, up: (i: number) => boolean): number {
+    let best = -1;
+    this.men.forEach((m, i) => { const far = Math.hypot(m.p.x - x, m.p.z - z); if (far < reach && up(i) && m.armed && !m.reel) { reach = far; best = i; } });
+    return best;
+  }
+  /** One stroke of his blade at something that is not one of us. */
+  hew(i: number): void { const s = this.o.st.foes[this.o.foe.id].fencers[i]; s.cut = CUT.CLEAVE; s.blows = (s.blows + 1) & 255; }
   private drag = { x: 0, z: 0 };
   /** Something has been laid on him. A hard shove takes him off his feet. */
   shaken(i: number, verb: number, force: number): void {

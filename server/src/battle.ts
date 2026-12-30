@@ -1,5 +1,5 @@
 import {
-  GUN, HAVEN, MEN, ISLANDS, RAIDER, ROCKS, SKIP, VERB, WORLD_RADIUS, ballAt, clamp, inRock, launch, reloadOf, shipPose, shipsApart, stepFlood, stepShip, sweepShip,
+  GUN, HAVEN, MEN, ISLANDS, RAIDER, ROCKS, SKIP, VERB, WORLD_RADIUS, ballAt, clamp, heelOver, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip,
   FOES, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import { FOE, Foe, berthFoes, freshShip, type Sim } from './foe.ts';
@@ -26,8 +26,8 @@ const BALL = { harm: 100, radius: 0.3 } as const;
 
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 
-/** A ball in the air, how long it has been there, how many more times it can skip off the sea, whether it has, and the crew slot who fired it, or -1. */
-export type Flying = Shot & { age: number; skips: number; hopped: boolean; by: number };
+/** A ball in the air, how long it has been there, how many more times it can skip off the sea, whether it has, the crew slot who fired it, or -1, and how hard it sets fire to a raider: 0 for cold iron. */
+export type Flying = Shot & { age: number; skips: number; hopped: boolean; by: number; heat: number };
 const shotOf = ({ id, ship, gun, t, x, y, z, vx, vy, vz }: Flying): Shot => ({ id, ship, gun, t, x, y, z, vx, vy, vz });
 
 /** Shots, holes, flooding and the raiders. The room owns the crew and their ship, and calls in here once a step. */
@@ -42,6 +42,10 @@ export class Battle {
   haven = false;
   /** What else our balls can strike, besides ships. The room fills it. */
   targets: Targets[] = [];
+  /** Something stands between our side and this ball: it has been stopped, and has hurt nothing. */
+  shield: (s: Shot, at: Vec3) => boolean = () => false;
+  /** Somebody may have this raider on a line. Called once a step, before she is laid on the waves. */
+  tug: (f: Foe, dt: number) => void = () => {};
   /** A ball that `slot` fired has gone home in a raider. */
   home(slot: number, f: Foe): void { for (const fn of this.homes) fn(slot, f); }
   /** Who wants to know of that, and who wants to know that one of our own guns has gone off, whoever touched it off (-1 for nobody). */
@@ -102,7 +106,15 @@ export class Battle {
     for (const fn of this.fired) fn(by);
     return true;
   }
-  private shot(ship: number, gun: number): Flying { return { id: ++this.ids, ship, gun, t: this.st.t, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, skips: 0, hopped: false, by: -1 }; }
+  /** A gun of ours goes off by itself, loaded or not, with a red-hot ball. Gives the ball's number. */
+  sing(gun: number, traverse: number, lift: number, pose: Pose, ship: Sim, skips: number, by: number, heat: number): number {
+    const s = this.shot(0, gun);
+    s.skips = skips; s.by = by; s.heat = heat;
+    launch(this.def, pose, gun, traverse, lift, ship.speed, s);
+    this.loose(s);
+    return s.id;
+  }
+  private shot(ship: number, gun: number): Flying { return { id: ++this.ids, ship, gun, t: this.st.t, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, skips: 0, hopped: false, by: -1, heat: 0 }; }
   private loose(s: Flying): void {
     this.shots.push(s);
     this.send('fire', shotOf(s));
@@ -122,8 +134,8 @@ export class Battle {
   }
   private drag = { x: 0, z: 0 };
 
-  /** Gunpowder has gone up against a raider's side. */
-  batter(f: Foe): void { if (f.flood >= 1) return; f.holes += 4; f.flood = Math.min(1, f.flood + 0.4); }
+  /** Gunpowder has gone up against a raider's side: a whole keg, or a share of one. */
+  batter(f: Foe, share = 1): void { if (f.flood >= 1) return; f.holes += Math.round(4 * share); f.flood = Math.min(1, f.flood + 0.4 * share); }
 
   /** Open a hole in our own ship. */
   breach(x: number, z: number, size?: number): void { this.timbers.breach(x, z, size); }
@@ -158,7 +170,9 @@ export class Battle {
     f.flood = f.flood < 1 ? Math.min(1, f.flood + f.holes * RAID.leak * dt) : stepFlood(f.flood, 1, dt);
     stepShip(RAIDER, f, st.t, st.storm, dt);
     if (f.flood < 1 && ours.flood < 1) shipsApart(this.def, ours, RAIDER, f);
+    this.tug(f, dt);
     shipPose(RAIDER, f, f.turn, sea, f.pose);
+    f.list = heelOver(f.pose, f.list, f.flood < 1 ? f.heel : 0, dt);
     if (f.is === FOE.TAKEN && (f.held += dt) > PRIZE.rest) f.flood = Math.min(1, f.flood + PRIZE.fill * dt);
     if (f.flood >= 1 && f.is !== FOE.SINKING) { if (f.is === FOE.SAILING) this.send('news', 'foe-sunk'); f.is = FOE.SINKING; }
     if (f.flood >= 2) this.gone(f, RAID.again);
@@ -235,6 +249,8 @@ export class Battle {
 
   /** Aim where we will be when the ball gets there, with a gunner's unsteady hand. */
   private lay(f: Foe, gun: number, ours: Sim, pose: Pose): boolean {
+    // Held over, the guns on her low side look into the sea.
+    if (f.heel && RAIDER.cannons[gun].side === -Math.sign(f.heel)) return false;
     // Or where he thinks we will be.
     const at = this.ruses.seeming?.(f, pose) ?? ours;
     const a = solve(RAIDER, f.pose, gun, f.speed, at.x, at.z, pose.y + 1.1, Math.sin(at.heading) * at.speed, Math.cos(at.heading) * at.speed, this.aim);
@@ -273,7 +289,7 @@ export class Battle {
       const s = this.shots[i], from = s.age, to = (s.age += dt), p = ballAt(s, to, this.p);
       let k = '', t = to, at = p, ship = -1;
       if (this.wards.length) { ballAt(s, from, this.o); let bent = false; for (const ward of this.wards) if (!k && !bent) { const how = ward(s, this.o, p); if (how === 'spent') k = 'smoke'; bent = how === 'bent'; } if (bent) { this.send('skip', { ...shotOf(s), bent }); continue; } }
-      if (!k && s.ship && ours.flood < 1.3) { const h = sweepShip(this.def, pose, s, from, to, this.q); if (h >= 0) { k = 'ship'; ship = 0; t = h; at = this.q; } }
+      if (!k && s.ship && ours.flood < 1.3) { const h = sweepShip(this.def, pose, s, from, to, this.q); if (h >= 0) { k = 'ship'; ship = 0; t = h; at = this.q; if (this.shield(s, at)) { k = 'wall'; ship = -1; shipToWorld(pose, at.x, at.y, at.z, at); } } }
       // A raider in the way of another's guns is hit like anybody.
       if (!k) for (const f of this.foes) if (f.is !== FOE.NONE && s.ship !== f.id + 1) { const h = sweepShip(RAIDER, f.pose, s, from, to, this.q); if (h >= 0) { k = 'ship'; ship = f.id + 1; t = h; at = this.q; break; } }
       if (!k) {
@@ -289,7 +305,7 @@ export class Battle {
       // A ball that came skipping strikes at the waterline, where it hurts.
       const n = s.hopped ? 2 : 1;
       const f = this.foes[ship - 1];
-      if (f && f.flood < 1) { f.holes += n; f.flood = Math.min(1, f.flood + RAID.damage * n); if (s.by >= 0) this.home(s.by, f); }
+      if (f && f.flood < 1) { f.holes += n; f.flood = Math.min(1, f.flood + RAID.damage * n); if (s.by >= 0) this.home(s.by, f); if (s.heat) f.plights.lay(0, VERB.BURN, s.heat, 4, at); }
     }
   }
 }
