@@ -20,6 +20,8 @@ export class BattleFx {
   private puffA = new Float32Array(PUFFS * 4);
   private puffB = new Float32Array(PUFFS * 4);
   private puffV = new Float32Array(PUFFS * 4);
+  /** Which of them are sparks: they stay small and hot until they go out, and leave no smoke. */
+  private spark = new Uint8Array(PUFFS);
   private attrs: THREE.InstancedBufferAttribute[];
   private smoke: THREE.Mesh;
   private puff = 0;
@@ -137,11 +139,18 @@ export class BattleFx {
 
   puffAt(x: number, y: number, z: number, vx: number, vy: number, vz: number, from: number, life: number, heat: number, thick = 0.8): void {
     const i = this.puff * 4;
+    this.spark[this.puff] = 0;
     this.puff = (this.puff + 1) % PUFFS;
     this.puffA.set([x, y, z, from], i);
     this.puffB.set([1, heat, Math.random() * 6.28, thick], i);
     this.puffV.set([vx, vy, vz, life], i);
     this.smoking = 6;
+  }
+  /** A spark `size` metres across, that burns as it flies. */
+  sparkAt(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number): void {
+    const n = this.puff;
+    this.puffAt(x, y, z, vx, vy, vz, size, life, 1, 1);
+    this.spark[n] = 1;
   }
   /** A short tongue of fire from a muzzle, along `d`, carried by the ship's own way (vx, vz). No smoke: it hid the target. */
   muzzle(p: Vec3, d: Vec3, vx: number, vz: number): void {
@@ -208,10 +217,11 @@ export class BattleFx {
       for (let i = 0; i < PUFFS * 4; i += 4) {
         if (B[i] <= 0) continue;
         A[i] += V[i] * dt; A[i + 1] += V[i + 1] * dt; A[i + 2] += V[i + 2] * dt;
-        A[i + 3] += dt * (0.35 + 1.1 * B[i]);
-        V[i] *= drag; V[i + 1] = V[i + 1] * drag + dt * 0.5; V[i + 2] *= drag;
+        const spark = this.spark[i >> 2];
+        if (!spark) A[i + 3] += dt * (0.35 + 1.1 * B[i]);
+        V[i] *= drag; V[i + 1] = V[i + 1] * drag + dt * (spark ? -4 : 0.5); V[i + 2] *= drag;
         B[i] -= dt / V[i + 3];
-        if (B[i + 1] > 0) B[i + 1] *= Math.exp(-dt * 11);
+        if (B[i + 1] > 0 && !spark) B[i + 1] *= Math.exp(-dt * 11);
       }
       for (const a of this.attrs) a.needsUpdate = true;
     }

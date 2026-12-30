@@ -74,7 +74,7 @@ export class TullyView implements HeroView {
       const z = def.stern + 1 + r() * (def.bow - def.stern - 2.5), side = r() < 0.5 ? -1 : 1;
       shipLike(this.light.matrix, side * (hullHalfWidth(def, z) + 0.15), 0.4 + r() * def.deck, z, this.p);
       if (n < 4) v.spray.drop(this.p.x, this.p.y, this.p.z, Math.cos(pose.heading) * side * 1.2, 0.3, -Math.sin(pose.heading) * side * 1.2, 0.6);
-      else if (r() < dt * 30) v.fight.fx.puffAt(this.p.x, this.p.y + 1, this.p.z, 0, 3 + r() * 3, 0, 0.09, 1, 1, 0.9);
+      else if (r() < dt * 30) v.fight.fx.sparkAt(this.p.x, this.p.y + 1, this.p.z, 0, 6 + r() * 4, 0, 0.09, 0.9);
     }
   }
   private lift(v: View): void {

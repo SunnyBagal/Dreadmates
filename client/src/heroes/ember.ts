@@ -25,9 +25,9 @@ export class EmberView implements HeroView {
   private note = 0;
 
   constructor() {
-    const b = new THREE.RingGeometry(0.955, 1, 48, 1);
+    const b = new THREE.RingGeometry(0.965, 1, 64, 1);
     b.rotateX(-Math.PI / 2);
-    this.rings = new THREE.InstancedMesh(b, new THREE.MeshBasicMaterial({ color: 0xff6a26, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false }), KEGS);
+    this.rings = new THREE.InstancedMesh(b, new THREE.MeshBasicMaterial({ color: 0xff3a10, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), KEGS);
     this.rings.renderOrder = 6;
     this.ready(this.rings);
   }
@@ -72,7 +72,7 @@ export class EmberView implements HeroView {
     const c = v.def.cannons[gun];
     if (!c) return;
     shipToWorld(pose, c.x + c.side * 1.4, v.def.deck + 0.68, c.z, this.a);
-    for (let i = 0; i < 5; i++) v.fight.fx.puffAt(this.a.x, this.a.y, this.a.z, (Math.random() - 0.5) * 3, 2 + Math.random() * 5, (Math.random() - 0.5) * 3, 0.16, 0.7 + Math.random() * 0.5, 1, 1);
+    for (let i = 0; i < 7; i++) v.fight.fx.sparkAt(this.a.x, this.a.y, this.a.z, (Math.random() - 0.5) * 3, 2 + Math.random() * 5, (Math.random() - 0.5) * 3, 0.1, 0.5 + Math.random() * 0.4);
   }
 
   draw(v: View): void {
@@ -156,8 +156,8 @@ export class EmberView implements HeroView {
   /** The fuse, seen from another ship. */
   private sparks(v: View, p: THREE.Vector3, much: number): void {
     const r = Math.random, wide = Math.max(1, p.distanceTo(v.camera.position) * 0.03);
-    for (let n = r() < v.dt * 42 * much ? 1 : 0; n > 0; n--) v.fight.fx.puffAt(p.x + (r() - 0.5) * 0.12, p.y + 0.3, p.z + (r() - 0.5) * 0.12, (r() - 0.5) * 2.6, 1.6 + r() * 2.6, (r() - 0.5) * 2.6, 0.07 * wide, 0.3 + r() * 0.2, 1, 1);
-    if (r() < v.dt * 9) v.fight.fx.puffAt(p.x, p.y + 0.35, p.z, 0.3, 1.2, 0.2, 0.12, 1.1, -0.2, 0.35);
+    for (let n = r() < v.dt * 42 * much ? 1 : 0; n > 0; n--) v.fight.fx.sparkAt(p.x + (r() - 0.5) * 0.12, p.y + 0.3, p.z + (r() - 0.5) * 0.12, (r() - 0.5) * 2.6, 1.6 + r() * 2.6, (r() - 0.5) * 2.6, 0.075 * wide, 0.25 + r() * 0.25);
+    if (r() < v.dt * 9) v.fight.fx.puffAt(p.x, p.y + 0.35, p.z, 0.3, 1.2, 0.2, 0.1, 0.8, -0.2, 0.25);
   }
   /** While the choir sings, every muzzle on that side glows and spits embers. */
   private glow(v: View, w: Work): void {
@@ -165,7 +165,7 @@ export class EmberView implements HeroView {
     for (const c of v.def.cannons) {
       if (c.side !== w.yaw || c.kind === 'mortar' || r() > v.dt * 26) continue;
       shipToWorld(v.pose, c.x + c.side * 1.5, v.def.deck + 0.68, c.z, this.a);
-      v.fight.fx.puffAt(this.a.x, this.a.y, this.a.z, (r() - 0.5) * 0.8, 1.2 + r() * 2.2, (r() - 0.5) * 0.8, 0.1 + r() * 0.1, 0.5 + r() * 0.5, 1, 1);
+      v.fight.fx.sparkAt(this.a.x, this.a.y, this.a.z, (r() - 0.5) * 0.8, 1.2 + r() * 2.2, (r() - 0.5) * 0.8, 0.06 + r() * 0.06, 0.4 + r() * 0.4);
     }
   }
 }
