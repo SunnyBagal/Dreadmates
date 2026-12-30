@@ -137,7 +137,10 @@ export class Stage {
   private lightBackdrop(x: number, y: number, units: number): void {
     const canvas = this.backdrop.image as HTMLCanvasElement;
     const scale = Math.min(1, 1920 / innerWidth, 1080 / innerHeight);
-    canvas.width = Math.round(innerWidth * scale); canvas.height = Math.round(innerHeight * scale);
+    const wide = Math.round(innerWidth * scale), tall = Math.round(innerHeight * scale);
+    // The graphics card keeps a picture at its first size. A new size needs a new one, or the old light stays behind.
+    if (canvas.width !== wide || canvas.height !== tall) this.backdrop.dispose();
+    canvas.width = wide; canvas.height = tall;
     const g = canvas.getContext('2d')!;
     g.scale(canvas.width / innerWidth, canvas.height / innerHeight);
     g.fillStyle = '#090e15'; g.fillRect(0, 0, innerWidth, innerHeight);
