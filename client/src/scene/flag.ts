@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { DEFAULT_FLAG, FLAG_COLOURS, clamp, flagContrast, lerp, readFlag, rng, type Flag } from '@dreadmates/shared';
-import { drawBadge } from '../badges.ts';
+import { DEFAULT_FLAG, FLAG_COLOURS, clamp, flagContrast, flagLight, lerp, readFlag, rng, type Flag } from '@dreadmates/shared';
+import { badgeReady, drawBadge, fetchSkulls } from '../badges.ts';
 import type { Env } from './env.ts';
 
 const css = (c: number): string => `#${FLAG_COLOURS[c].hex.toString(16).padStart(6, '0')}`;
@@ -50,6 +50,14 @@ function edging(f: Flag): string | undefined {
   return worst > 2.6 ? undefined : flagContrast(f.ink, 0) > flagContrast(f.ink, 1) ? css(0) : css(1);
 }
 
+/** How much of the cloth under a badge in the middle is the second colour, for each pattern. */
+const SECOND = [0, 0.5, 0.5, 0.5, 0.6, 0.5, 0.4, 0.5, 0.5, 0.1, 0.1, 0.5, 0.2, 1];
+/** Is the badge lighter than what it lies on? */
+function pale(f: Flag, edge: string | undefined): boolean {
+  if (edge) return flagLight(f.ink) > (edge === css(1) ? flagLight(1) : flagLight(0));
+  return flagLight(f.ink) > lerp(flagLight(f.ground), flagLight(f.second), f.place && f.pattern ? 0.3 : SECOND[f.pattern]);
+}
+
 /**
  * Paints one side of a flag, `w` by `h`, as someone looking at that side sees it. On the far side the mast is on the right,
  * so the pattern turns round, but badge and letters still read the right way: two cloths sewn back to back.
@@ -61,7 +69,7 @@ export function paintFlag(g: CanvasRenderingContext2D, f: Flag, w: number, h: nu
   const across = (x: number) => (far ? 1 - x : x) * w, edge = edging(f), named = f.name !== '';
   const size = [0.44, 0.6, 0.8][f.size] * h * (f.place === 3 ? 0.68 : 1) * (named ? 0.9 : 1), y = f.place === 3 ? 0.1 * h + size / 2 : named ? 0.43 * h : 0.5 * h;
   const x = f.place === 1 ? 0.06 * w + size / 2 : f.place === 2 ? 0.9 * w - size / 2 - (f.cut === 1 ? 0.14 * w : 0) : f.place === 3 ? 0.06 * w + size / 2 : 0.5 * w;
-  drawBadge(g, f.badge, across(x / w), y, size, css(f.ink), edge);
+  drawBadge(g, f.badge, across(x / w), y, size, css(f.ink), edge, undefined, pale(f, edge));
   if (named) {
     // The letters keep clear of whatever is cut from the loose end.
     const room = Math.min(clothEdge(f.cut, 0.05), clothEdge(f.cut, 0.2)) - 0.12;
@@ -174,6 +182,7 @@ export class FlagCloth {
     this.paint(f);
     // Our own lettering may still be on its way. Paint once more when it is here.
     if (f.name && !document.fonts.check(LETTERS, f.name)) document.fonts.load(LETTERS, f.name).then(() => { if (this.text === text) this.paint(f); }, () => {});
+    if (!badgeReady(f.badge)) fetchSkulls().then(() => { if (this.text === text) this.paint(f); }, () => {});
     const p = this.shape.attributes.position;
     for (let j = 0, i = 0; j <= HIGH; j++) for (let k = 0; k <= LONG; k++, i++) p.setXY(i, (k / LONG) * clothEdge(f.cut, 1 - j / HIGH), 1 - j / HIGH);
     p.needsUpdate = true;

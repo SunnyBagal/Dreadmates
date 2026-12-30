@@ -152,6 +152,8 @@
 
 **A flag is a line of numbers and a name.** It is valid only if writing it out again gives the same text, and the lists only grow at the end, so old flags stay good. It is never markup. Raiders change theirs with each voyage.
 
+**The owner's skulls are traced, not drawn in code.** `node tools/skulls/trace.mjs` makes `client/src/skulls.ts`, which is never edited by hand, and `tools/skulls/sheet.mjs` puts each beside its picture. The page only fetches them when one is flown or the flag maker opens. Eight are drawings in line. With an ink lighter than the cloth they are turned about, or the bone would be dark and the eyes light.
+
 **Every night has the same sky.** The stars turn about true north, and constellations name themselves above the figure, because the prompts sit below.
 
 **The display is baked from code.** `node tools/ui/bake.mjs` writes `client/public/ui` and `client/src/sheet.css`; neither is edited by hand. New screens use the classes listed at the top of `client/src/look.css`, and `client/look.html` shows them all. The line at the bottom names only the most used keys.

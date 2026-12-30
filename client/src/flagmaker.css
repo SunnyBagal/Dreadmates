@@ -32,3 +32,6 @@
 @media (max-width: 1100px) { .loft .dye span { width: 23px; height: 23px; } .loft .dye > div { gap: 5px !important; } .loft .dye, .loft .words { grid-template-columns: 6.6em 1fr !important; } .loft .words .seg { display: flex; } }
 /* A big screen: as much larger as the rest of the display (style.css). */
 @media (min-height: 1150px) and (min-width: 1900px) { .loft { zoom: 1.35; max-height: calc(95vh / 1.35); } .loft > * { max-height: calc(95vh / 1.35 - 28px); } }
+/* The skulls: a grid of larger pictures. As with every choice, the arrow keys walk through them. */
+.loft .skulls > div { display: grid; grid-template-columns: repeat(auto-fill, 72px); gap: 9px; } .loft .skulls canvas { width: 72px; height: 72px; }
+.loft .skulls span { display: block; box-shadow: 0 0 0 1px #0009, 0 2px 4px #0008; } .loft .skulls input:checked + span { box-shadow: 0 0 0 2px #1d0f09, 0 0 0 5px var(--sun); }

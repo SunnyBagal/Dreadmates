@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { DEFAULT_FLAG, FLAG_BADGES, FLAG_COLOURS, FLAG_NAME, FLAG_TEXT, RAIDER_FLAGS, flagContrast, flagName, randomFlag, readFlag, rng, writeFlag, type Flag } from '@dreadmates/shared';
+import { SKULL_PATHS } from '../../client/src/skulls.ts';
+import { DEFAULT_FLAG, FLAG_BADGES, FLAG_COLOURS, FLAG_NAME, FLAG_SKULLS, FLAG_TEXT, RAIDER_FLAGS, flagContrast, flagName, randomFlag, readFlag, rng, writeFlag, type Flag } from '@dreadmates/shared';
 
 const plain: Flag = { pattern: 0, ground: 0, second: 1, ink: 2, badge: 1, size: 1, place: 0, cut: 0, name: 'The Salted Crows' };
 
@@ -31,6 +32,25 @@ test('a name keeps its letters and loses what could harm or sprawl', () => {
   expect([...wide].length).toBe(FLAG_NAME);
   expect(writeFlag({ ...plain, pattern: 13, ground: 11, second: 11, ink: 11, badge: 16, name: wide }).length).toBeLessThanOrEqual(FLAG_TEXT);
   expect(readFlag(writeFlag({ ...plain, name: wide }))!.name).toBe(wide);
+});
+
+describe('the skulls', () => {
+  test('come after every older badge, so old flags stay as they were', () => {
+    expect(FLAG_BADGES.slice(0, FLAG_SKULLS)).toEqual(['None', 'Skull', 'Crossed blades', 'Kraken', 'Hourglass', 'Anchor', 'Ship', 'Hook', 'Wheel', 'Crown', 'Crab', 'Whale', 'Pierced heart', 'Key', 'Lantern', 'Moon and star', 'Bottle']);
+    expect(new Set(FLAG_BADGES).size).toBe(FLAG_BADGES.length);
+  });
+  test('each can be sent as text, and one past the last cannot', () => {
+    for (let badge = FLAG_SKULLS; badge < FLAG_BADGES.length; badge++) expect(readFlag(writeFlag({ ...plain, badge }))).toMatchObject({ badge });
+    expect(readFlag(writeFlag(plain).replace('1-0-0-1-2-1-', `1-0-0-1-2-${FLAG_BADGES.length}-`))).toBeUndefined();
+  });
+  test('each has a drawing of its own that stays within its badge', () => {
+    expect(SKULL_PATHS.length).toBe(FLAG_BADGES.length - FLAG_SKULLS);
+    expect(new Set(SKULL_PATHS.map((s) => s.ink)).size).toBe(SKULL_PATHS.length);
+    for (const [i, s] of SKULL_PATHS.entries()) for (const d of [s.ink, s.rim, s.bone]) if (d !== undefined) {
+      expect(d, FLAG_BADGES[FLAG_SKULLS + i]).toMatch(/^(M[-\d ]+([lcL][-\d ]+)+z)+$/);
+      for (const [, x, y] of d.matchAll(/M(-?\d+) ?(-?\d+)/g)) expect(Math.max(Math.abs(Number(x)), Math.abs(Number(y)))).toBeLessThanOrEqual(545);
+    }
+  });
 });
 
 test('a flag by chance can always be read, and they differ', () => {

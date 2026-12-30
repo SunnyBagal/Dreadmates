@@ -21,7 +21,13 @@ export const FLAG_COLOURS = [
   { name: 'Rust', hex: 0xc26a24 }, { name: 'Brass', hex: 0xdca632 }, { name: 'Bottle green', hex: 0x1d4a36 }, { name: 'Shallows', hex: 0x2f9a8c },
   { name: 'Navy', hex: 0x18305a }, { name: 'Clear sky', hex: 0x4f8fc0 }, { name: 'Bruise', hex: 0x52305e }, { name: 'Gunmetal', hex: 0x59636b },
 ] as const;
-export const FLAG_BADGES = ['None', 'Skull', 'Crossed blades', 'Kraken', 'Hourglass', 'Anchor', 'Ship', 'Hook', 'Wheel', 'Crown', 'Crab', 'Whale', 'Pierced heart', 'Key', 'Lantern', 'Moon and star', 'Bottle'] as const;
+export const FLAG_BADGES = ['None', 'Skull', 'Crossed blades', 'Kraken', 'Hourglass', 'Anchor', 'Ship', 'Hook', 'Wheel', 'Crown', 'Crab', 'Whale', 'Pierced heart', 'Key', 'Lantern', 'Moon and star', 'Bottle',
+  // From here on, FLAG_SKULLS: the owner's skulls.
+  'Skull over crossbones', 'Skull and crossbones', 'Crowned skull', 'Eyepatch skull', 'Neckerchief skull', 'Smoke mask skull', 'Crowned skull over swords', 'Skull and swords',
+  'Skull in thorns', 'Captain and swords', 'Grinning captain', 'Bearded captain', 'Moustache and anchor',
+  'Captain and anchor', 'Skull in uniform', 'Bandana skull', 'Skull, anchor and ribbon', 'Weathered captain'] as const;
+/** The first of the owner's skulls in FLAG_BADGES. Everything after it is one too, until a badge of another kind is added. */
+export const FLAG_SKULLS = 17;
 export const FLAG_SIZES = ['Small', 'Medium', 'Large'] as const;
 export const FLAG_PLACES = ['Middle', 'By the mast', 'Loose end', 'Top corner'] as const;
 export const FLAG_CUTS = ['Straight', 'Swallowtail', 'Pointed', 'Battle-torn'] as const;
@@ -65,6 +71,8 @@ function light(hex: number): number {
   const c = (s: number) => { const v = ((hex >> s) & 255) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
   return 0.2126 * c(16) + 0.7152 * c(8) + 0.0722 * c(0);
 }
+/** How light one of FLAG_COLOURS is to the eye, 0 to 1. */
+export const flagLight = (c: number): number => light(FLAG_COLOURS[c].hex);
 /** How well one of FLAG_COLOURS shows on another: 1 not at all, 21 black on white. */
 export function flagContrast(a: number, b: number): number {
   const p = light(FLAG_COLOURS[a].hex), q = light(FLAG_COLOURS[b].hex);
