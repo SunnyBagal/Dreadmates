@@ -1,5 +1,7 @@
-// Plays each hero's ability in a real browser and pictures it: URL=... PORT=... SHOTS=<folder>/ node tools/ables.mjs [rook ember nix tully]
+// Plays each hero's Q and ultimate in a real browser and pictures them: URL=... PORT=... SHOTS=<folder>/ node tools/ables.mjs [keg choir oak ...]
 import { chromium } from '@playwright/test';
+import { digSite } from '../shared/src/index.ts';
+const TREASURE = digSite(0);
 const base = process.env.URL, port = process.env.PORT, out = process.env.SHOTS;
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const bad = new Set();
@@ -9,36 +11,33 @@ const me = (p) => p.evaluate(() => { const n = window.__dm.net(), s = n.self; re
 const look = (p, yaw, pitch) => p.evaluate(([y, q]) => { const c = window.__dm.controls; c.yaw = y; c.pitch = q; }, [yaw, pitch]);
 const shot = async (p, n) => { await p.screenshot({ path: `${out}${n}.png` }); };
 const log = (...a) => console.log(...a.map((x) => typeof x === 'object' ? JSON.stringify(x) : x));
+/** A camera in the ship's own space, and back to our own eyes. */
+const cam = (p, from, to, ship = true) => p.evaluate((c) => window.__dm.cam(c), from && { ship, from: { x: from[0], y: from[1], z: from[2] }, to: { x: to[0], y: to[1], z: to[2] } });
+const wait = (p, ms) => p.waitForTimeout(ms);
+/** Out at sea with a raider lying off our left side. */
+const sea = async (hero, far = 24, q = '') => { const p = await open(`seed=7&storm=0&hour=11&hero=${hero}&${q}`); await send(p, { at: [0, 0, 0], anchor: 1, holdFire: true, ...(far ? { foe: { far, bearing: 1.57, heading: 0 } } : {}) }); await wait(p, 700); return p; };
+const works = (p) => p.evaluate(() => [...window.__dm.net().voyage.works].filter((w) => w.kind).map((w) => ({ kind: w.kind, frame: w.frame, x: +w.x.toFixed(2), y: +w.y.toFixed(2), z: +w.z.toFixed(2), yaw: w.yaw, n: w.n })));
 const S = {
-  async rook() {
-    const p = await open('seed=7&storm=0&hour=16&hero=1'); await send(p, { at: [0, 0, 0], anchor: 1 }); await p.waitForTimeout(600);
-    await send(p, { place: [-1, 1.5, -1.6] }); await p.waitForTimeout(700);
-    await look(p, 0.95, 1.05); await p.waitForTimeout(300); await shot(p, 'p-rook-mark');
-    await p.keyboard.press('q'); for (const [n, w] of [['fly', 120], ['pull', 500], ['hang', 600]]) { await p.waitForTimeout(w); log('rook', n, await me(p)); await shot(p, `p-rook-${n}`); }
-    let top = 0;
-    for (let i = 0; i < 12; i++) { const m = await me(p); await p.keyboard.down('w'); await p.waitForTimeout(350); const n = await me(p); top = Math.max(top, n.v); await p.keyboard.up('w'); await p.waitForTimeout(200); if (i === 5) await p.evaluate(() => window.__dm.thirdPerson(true)); if (i === 8) await shot(p, 'p-rook-third'); }
-    log('swing best speed', top, await me(p));
-    await p.keyboard.press('Space'); await p.waitForTimeout(300); log('rook flung', await me(p)); await p.waitForTimeout(1500); log('rook after', await me(p)); await shot(p, 'p-rook-after');
+  async keg() {
+    const p = await sea(2, 22); await send(p, { place: [1.2, 1.5, 0.6] }); await look(p, 1.57, 0.02); await wait(p, 600);
+    await p.keyboard.press('q'); await wait(p, 260); await shot(p, 'keg-fly'); await wait(p, 900); log('keg', await works(p)); await shot(p, 'keg-stuck');
+    await cam(p, [14, 6, -7], [22, 1.8, 0]); await wait(p, 500); await shot(p, 'keg-her'); await cam(p); 
+    const q = await sea(2, 0); await send(q, { place: [0, 1.5, 1] }); await look(q, 0.1, -0.75); await wait(q, 500); await q.keyboard.press('q'); await wait(q, 1100); log('keg at home', await works(q)); await shot(q, 'keg-home');
+    await q.evaluate(() => window.__dm.thirdPerson(true)); await cam(q, [-9, 6, 9], [0, 1.6, 1]); await wait(q, 4650); await shot(q, 'keg-bang'); await wait(q, 250); await shot(q, 'keg-after');
   },
-  async ember() {
-    const p = await open('seed=7&storm=0&hour=16&hero=2'); await send(p, { at: [0, 0, 0], anchor: 1, foe: { far: 70, bearing: 1.57, heading: 0 }, holdFire: true }); await p.waitForTimeout(500);
-    await send(p, { station: 10 }); await p.waitForTimeout(500); await look(p, 1.57, -0.05); await p.keyboard.press('q'); await p.waitForTimeout(400); log('ember', await me(p)); await shot(p, 'p-ember-ready');
-    await p.evaluate(() => { window.skips = []; const n = window.__dm.net(), was = n.onBattle; n.onBattle = (t, m) => { if (t === 'skip' || t === 'hit') window.skips.push([t, m.k ?? '', +m.x.toFixed(0), +m.z.toFixed(0), +(m.t % 100).toFixed(2)]); was(t, m); }; });
-    await p.mouse.move(640, 360); await p.mouse.down(); await p.waitForTimeout(60); await p.mouse.up(); for (let i = 0; i < 4; i++) { await p.waitForTimeout(280); await shot(p, `p-ember-${i}`); }
-    await p.waitForTimeout(1500); log('ember', await me(p), await p.evaluate(() => window.skips));
+  async choir() {
+    const p = await sea(2, 60); await send(p, { place: [0.4, 1.5, 1], ult: 100 }); await look(p, 1.57, 0); await wait(p, 600); await p.keyboard.press('x'); await wait(p, 700); await shot(p, 'choir-call');
+    await wait(p, 1700); await shot(p, 'choir-eyes'); await cam(p, [-9, 9, -16], [12, 2, 4]); for (let i = 0; i < 4; i++) { await wait(p, 350); await shot(p, `choir-${i}`); } log('choir', await works(p));
   },
-  async nix() {
-    const p = await open('seed=7&storm=0&hour=16&hero=3'); const room = new URL(p.url()).searchParams.get('room');
-    const b = await open(`room=${room}&hero=1`);
-    await send(p, { at: [0, 0, 0], anchor: 1 }); await p.waitForTimeout(400); await send(p, { place: [1.2, 1.5, 0.1] }); await p.waitForTimeout(500);
-    await look(p, 1.57, -0.1); await p.waitForTimeout(100); await p.keyboard.press('q'); await p.waitForTimeout(350); log('nix leap', await me(p)); await shot(p, 'p-nix-leap'); await p.keyboard.down('w');
-    await p.waitForTimeout(900); log('nix wet', await me(p)); await shot(p, 'p-nix-burst'); await p.evaluate(() => window.__dm.thirdPerson(true)); await p.waitForTimeout(500); await shot(p, 'p-nix-third'); await p.waitForTimeout(1500); await p.keyboard.up('w'); const e = await me(p); log('nix end', e);
-    const f = await p.evaluate(() => { const f = [...window.__dm.net().voyage.flows].filter((f) => f.on); return f.map((o) => [o.x, o.y, o.z]).slice(0, 3); }); log('flows', f);
-    if (f[0]) { await send(b, { water: f[0] }); await b.waitForTimeout(100); await look(b, 1.57, -0.05); await b.keyboard.down('w'); await b.waitForTimeout(700); log('friend rides', await me(b)); await shot(b, 'p-nix-ride'); await b.waitForTimeout(900); log('friend rides', await me(b)); }
-  },
-  async tully() {
-    const p = await open('seed=7&storm=0&hour=16&hero=4'); await send(p, { at: [0, 0, 0], anchor: 1, breach: 2 }); await p.waitForTimeout(400);
-    await send(p, { place: [0, -0.45, 2.6] }); await look(p, Math.PI, 0); await p.waitForTimeout(600); await p.keyboard.press('q'); await p.waitForTimeout(170); await shot(p, 'p-tully-throw'); await p.waitForTimeout(500); log('tully', await me(p), 'open', await p.evaluate(() => [...window.__dm.net().holes].filter((h) => h.open).length)); await shot(p, 'p-tully-done');
+  async oak() {
+    for (const level of [1, 2, 3]) {
+      const p = await sea(4, 0, `level=${level}`), deck = [0, 1.5, 2.2, 2.5][level], big = [0, 1, 1.6, 2][level];
+      await send(p, { place: [0.9, deck, 0.6] }); await look(p, 1.57, 0); await wait(p, 600); await p.keyboard.press('q'); await wait(p, 130); if (level === 1) await shot(p, 'oak-rise');
+      await wait(p, 700); log('oak', level, await works(p)); await shot(p, `oak-${level}-eyes`);
+      await cam(p, [13 * big, 5 * big, 9 * big], [0, 2 * big, 0]); await wait(p, 300); await shot(p, `oak-${level}-out`);
+      await cam(p, [-2.5 * big, deck + 5 * big, -9 * big], [1, deck, 1]); await wait(p, 300); await shot(p, `oak-${level}-in`); await p.context().close();
+    }
+    const p = await sea(4, 0); await send(p, { land: [TREASURE.x, TREASURE.z] }); await look(p, 0.4, -0.1); await wait(p, 900); await p.keyboard.press('q'); await wait(p, 700); log('ashore', await works(p)); await p.evaluate(() => window.__dm.thirdPerson(true)); await wait(p, 300); await shot(p, 'oak-ashore');
   },
 };
 await Promise.all((process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(S)).map((n) => S[n]().catch((e) => log(n, 'FAILED', e.message.slice(0, 300)))));
