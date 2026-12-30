@@ -1,5 +1,5 @@
 import { BODIES,
-  ACT, BO, BTN, FOOD, FRAME, HELM, HERO, ISLANDS, ITEM, LAIR, LEAK, LOOT, PLAYER, ORDER, RAIDER_SIZE, ROCKS, STATION, TRADER, TREASURE, clamp, foeOf, groundHeight, inWreck, inland, islandAt, isBucket, isClimbing, leakage, onDeck, onFoe, onShip, shutSide, shipToWorld, sightNow, stationById, worldToShip, worldY, wrapAngle,
+  ACT, BO, BTN, FOOD, FRAME, HELM, HERO, ISLANDS, ITEM, LAIR, LEAK, LOOT, PLAYER, ORDER, RAIDER_SIZE, ROCKS, STATION, TRADER, TREASURE, berthOf, clamp, foeOf, groundHeight, inWreck, inland, islandAt, isBucket, isClimbing, leakage, onDeck, onFoe, onShip, shutSide, shipToWorld, sightNow, stationById, worldToShip, worldY, wrapAngle,
   type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
 import { FOE, type Foe } from '../foe.ts';
@@ -27,6 +27,8 @@ const LED = 20;
 const BREATH = 6;
 /** Metres from which a raider we are after is one to sail after, and not one to fight. */
 const OFF = 150;
+/** Seconds from the berth he was sent to within which he passes loose cargo by. */
+const NEARLY = 60;
 
 /** The heads of Bo and every hero the server plays. The room asks once a step for what their hands do, and moves them by the ordinary rules. */
 export class Brains {
@@ -416,12 +418,15 @@ export class Brains {
     if (helm.docked(def, sim)) { this.errandAt = -1; if (loot && !helm.bent) this.voyage(); return; }
     // Something floating near our way, or anywhere about if we have nothing better to do.
     if (told !== 'stop') {
+      // Nearly in: a barrel is not worth turning back out for. A chest is.
+      const { bound } = helm, berth = told === 'go' && bound && !loot ? berthOf(bound, def.beam) : undefined, nearly = !!berth && flat(berth, sim) < NEARLY * Math.max(5, sim.speed);
       let at = -1, near = loot || told === 'keep' ? 150 : 80;
       for (let i = 0; i < st.loot.length; i++) {
         const a = st.loot[i];
         if (!a.kind || a.by || a.frame !== FRAME.WATER || (this.lootGiven.get(i) ?? 0) > this.now) continue;
         if ((a.kind === LOOT.FRUIT && this.full) || (a.deep && inWreck(a.x, a.z))) continue;
         if (a.deep ? !loot && a.kind !== LOOT.CHEST && a.kind !== LOOT.HOARD && told !== 'keep' : false) continue;
+        if (nearly && a.kind !== LOOT.CHEST && a.kind !== LOOT.HOARD) continue;
         const isle = islandAt(a.x, a.z);
         if (isle && inland(isle, a.x, a.z) > -14) continue;
         const far = flat(a, sim), off = Math.abs(wrapAngle(Math.atan2(a.x - sim.x, a.z - sim.z) - sim.heading));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HELM, ORDER, ROCKS, STATION, wrapAngle } from '@dreadmates/shared';
+import { HELM, LOOT, ORDER, ROCKS, STATION, TRADER, berthOf, wrapAngle } from '@dreadmates/shared';
 import { apart, chase, press } from './chase.ts';
 import { TestRoom, idle } from './room.ts';
 
@@ -46,5 +46,20 @@ describe('T on a raider', () => {
       for (let i = 0; i < 40 * 60; i++) { v.r.step(); const s = v.room.sim; if (Math.hypot(k.x - s.x, k.z - s.z) < k.r + v.room.ship.beam + 1.35) hit++; }
       expect(hit).toBe(0);
     }
+  });
+});
+describe('nearly in harbour', () => {
+  /** Bound for the trader from so far off, with something afloat a little to one side. */
+  const turns = (far: number, kind: number, loot = false): boolean => {
+    const r = new TestRoom({ seed: 4, mates: 1 }), { room } = r, a = r.join('a', { hero: 3 }), b = berthOf(TRADER, room.ship.beam); let turned = false;
+    r.cheat('a', { at: [b.x, b.z + far, Math.PI], anchor: 0, sail: 1, speed: 7 }); r.step();
+    room.haul.float(kind, b.x + 14, b.z + far - 55); room.bo.go(TRADER, false); if (loot) room.brains.order(a, ORDER.LOOT, -1);
+    // Loot starts them on their own round, so the course is set again after it.
+    if (loot) room.bo.go(TRADER, false);
+    for (let i = 0; i < 6 * 60; i++) { r.step(); turned ||= room.bo.errand?.doing === HELM.SALVAGE; }
+    return turned;
+  };
+  it('a barrel is passed by, but not a chest, nor anything when told to fetch it, nor a barrel far out', () => {
+    expect(turns(250, LOOT.PLANKS)).toBe(false); expect(turns(250, LOOT.CHEST)).toBe(true); expect(turns(250, LOOT.PLANKS, true)).toBe(true); expect(turns(620, LOOT.PLANKS)).toBe(true);
   });
 });
