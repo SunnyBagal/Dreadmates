@@ -39,7 +39,9 @@ export class Underworld {
     this.floor = this.add(new THREE.Mesh(plane, sand));
     this.floor.position.y = DEEP - 0.02;
     for (const b of BANKS) this.banks.push({ mesh: this.add(new THREE.Mesh(bank(b), sand)), x: b.x, z: b.z, r: b.r + b.skirt });
-    const alive = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), env, { key: 'alive', surge: true, color: /* glsl */ `{ /* Whatever grows right against your eyes thins away, so a coral never fills the view. */ if (uUnder > 0.5 && length(vSea - cameraPosition) < 0.75 + 0.6 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard; vec2 g = vec2(vSea.x + vSea.y * 0.7, vSea.z - vSea.y * 0.6); float a = texture2D(uNoise, g * 0.9).b, b = texture2D(uNoise, g * 0.31).g, pit = texture2D(uNoise, g * 1.7).r; diffuseColor.rgb *= (0.62 + a * 0.75 + b * 0.5) * (1.0 - 0.45 * smoothstep(0.35, 0.8, pit)) * 1.25; }`, normal: 'if (!gl_FrontFacing) normal = -normal;' });
+    const alive = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), env, { key: 'alive', surge: true, color: /* glsl */ `{ /* Whatever grows right against your eyes thins away, so a coral never fills the view. */ if (uUnder > 0.5 && length(vSea - cameraPosition) < 1.0 + 1.3 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard; vec2 g = vec2(vSea.x + vSea.y * 0.7, vSea.z - vSea.y * 0.6); float a = texture2D(uNoise, g * 0.9).b, b = texture2D(uNoise, g * 0.31).g, pit = texture2D(uNoise, g * 1.7).r; diffuseColor.rgb *= (0.62 + a * 0.75 + b * 0.5) * (1.0 - 0.45 * smoothstep(0.35, 0.8, pit)) * 1.25; }`, normal: /* glsl */ `if (!gl_FrontFacing) normal = -normal;
+      // Pits and polyps, felt only from close by.
+      { vec2 g = vec2(vSea.x + vSea.y * 0.7, vSea.z - vSea.y * 0.6) * 1.3; vec3 rub = vec3(texture2D(uNoise, g).b, texture2D(uNoise, g.yx + 0.37).b, texture2D(uNoise, g * 1.6 + 0.71).g) - 0.5; normal = normalize(normal + rub * 0.8 * (1.0 - smoothstep(4.0, 16.0, length(vViewPosition)))); }` });
     for (const at of gardens()) this.patches.push({ mesh: this.add(new THREE.Mesh(at.geometry, alive)), at });
     const timber = submerge(new THREE.MeshStandardMaterial({ ...woodTextures(), vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), env, { key: 'wreck' }), shape = wreck();
     for (const w of WRECKS) {
@@ -161,7 +163,11 @@ export class Underworld {
     const near = (x: number, z: number, r: number): boolean => Math.hypot(eye.x - x, eye.z - z) - r < sight;
     for (const b of this.banks) b.mesh.visible = near(b.x, b.z, b.r);
     for (const w of this.hulks) w.mesh.visible = near(w.x, w.z, 11);
-    for (const p of this.patches) p.mesh.visible = near(p.at.x, p.at.z, p.at.r);
+    for (const p of this.patches) {
+      p.mesh.visible = near(p.at.x, p.at.z, p.at.r);
+      // The small things only where they can be made out.
+      p.mesh.geometry.drawRange.count = Math.hypot(eye.x - p.at.x, eye.z - p.at.z) - p.at.r < 14 ? p.at.all : p.at.main;
+    }
     this.shoals.update(eye, sight, t, dt);
   }
   /** Everything at once, for drawing each material before play. */
