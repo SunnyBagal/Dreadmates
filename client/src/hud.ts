@@ -82,6 +82,8 @@ const throws = (wet: number): string => { const n = throwsLeft(Math.min(1, wet))
 const ARMS = ['', 'Cutlass', 'Pistol', 'Rifle', 'Spyglass'];
 /** Seconds the next thing to do stays up. */
 const TOLD = 4;
+/** With a raider this near, in metres, nobody wants to hear where to sail next. */
+const CLOSE = 250;
 
 /** Short prompts, gauges and the compass. The DOM is only touched when something changes. */
 export class Hud {
@@ -395,7 +397,7 @@ export class Hud {
     if (this.offer(net, handy, ours, me)) return;
     if (open && p.y > d.deck - 0.6) this.say('', 'Water is coming in. Go down the hatch and patch the holes.');
     else if (there) this.say('T', there);
-    else if (now[S.anchor] > 0.6 && this.started > 2) this.say('', 'Find the gold mark on the compass, look that way and press T. Bo will take her there.');
+    else if (now[S.anchor] > 0.6 && this.started > 2 && !fight.foes.some((f) => f.is(now) === 1 && Math.hypot(now[S.fx + f.o] - me.x, now[S.fz + f.o] - me.z) < CLOSE)) this.say('', 'Find the gold mark on the compass, look that way and press T. Bo will take her there.');
     else if (now[S.anchor] < 0.6 && now[S.sail] < 0.05 && now[S.speed] < 0.5) this.say('', 'Anchor is up. Take the wheel and hold W.');
     else this.say('', '');
   }
