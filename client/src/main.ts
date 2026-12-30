@@ -17,6 +17,7 @@ import { FlagMaker, savedFlag } from './flagmaker.ts';
 import { Underworld } from './scene/deep.ts';
 import { CLIMB_GLIDE, close as closeGap } from './glide.ts';
 import { GuardsView } from './guards.ts';
+import { lookOn, outOf } from './fallen.ts';
 import { MasterBar, felledBy } from './master.ts';
 import { Hud } from './hud.ts';
 import { joinFor } from './join.ts';
@@ -191,6 +192,8 @@ const chooser = new Chooser(env, HAT);
 /** Not on deck yet: the picture is of the ship, or of the heroes. */
 const notYet = (): boolean => mode === 'title' || mode === 'choosing';
 let first = !testing || params.get('view') !== '3', peeping = false;
+/** Lying felled ashore: whether we looked out of our own eyes before, which way round the view stands, and that it has only just begun. */
+let lying = false, stoodFirst = true, lieWay = 0, lieCut = false; const lieAt = new THREE.Vector3(), lieLook = new THREE.Vector3();
 let turn = 0, lastHeading = 0, sway = 0.5, bowWas = 0, tall = 0, low = 0, under = false;
 let fixedCamera: { from: Vec3; to: Vec3; ship: boolean } | undefined;
 let last = performance.now();
@@ -254,6 +257,9 @@ function frame(now: number): void {
   weapons.view.raise = glass.up;
   // The glass is held to our own eye, whichever view we play in.
   if (glass.up > 0 && !first) first = peeping = true; else if (glass.up === 0 && peeping) first = peeping = false;
+  // Felled on the black island, we are seen from outside, or there would be nothing to look at but the inside of a claw.
+  const laid = net.self.station === STATION.DOWN && net.self.frame === FRAME.LAND && guards.hulks.some((h) => Math.hypot(h.x - memory[net!.slot].feet.x, h.z - memory[net!.slot].feet.z) < 16);
+  if (laid) { if (!lying) { lying = true; stoodFirst = first; lieWay = controls.yaw + Math.PI; lieCut = true; } first = false; } else if (lying) { lying = false; first = stoodFirst; }
   placeCamera(dt);
   fight.mark(dt);
   weapons.busy = busyFor > 0;
@@ -535,6 +541,16 @@ function placeCamera(dt: number): void {
     camera.position.y = Math.max(2 + long * 0.14, sea.height(camera.position.x, camera.position.z) + 2.5);
     // Aim left of the ship, leaving room for the menu.
     camera.lookAt(pose.x + Math.cos(g) * -r / 2.3, pose.y + def.mast.top * 0.36, pose.z + Math.sin(g) * r / 2.3);
+    return;
+  }
+  if (lying) {
+    lieWay = lookOn(m.feet, guards.hulks, lieWay, lieAt);
+    look.set(m.feet.x, m.feet.y + 0.5, m.feet.z);
+    let near = 9; for (const h of guards.hulks) { const far = Math.hypot(h.x - m.feet.x, h.z - m.feet.z); if (far < near) { near = far; a.x = h.x; a.y = h.y + 1.4; a.z = h.z; } }
+    if (near < 9) look.lerp(behind.set(a.x, a.y, a.z), 0.4 * (1 - near / 9));
+    const k = lieCut ? 1 : 1 - Math.exp(-dt * 3); lieCut = false;
+    camera.position.lerp(lieAt, k); lieLook.lerp(look, k); outOf(camera.position, guards.hulks);
+    camera.up.set(0, 1, 0); camera.lookAt(lieLook); low = 1;
     return;
   }
   // Your feet always ride the ship. The setting decides how much of its tilt your view follows.

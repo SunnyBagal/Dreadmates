@@ -4,6 +4,7 @@ import type { Audio } from './audio.ts';
 import type { Fight } from './fight.ts';
 import type { Net } from './net.ts';
 import { GuardMesh, type GuardView } from './scene/guards.ts';
+import type { Hulk } from './fallen.ts';
 import { Havoc } from './scene/havoc.ts';
 import type { Env } from './scene/env.ts';
 
@@ -38,6 +39,9 @@ export class GuardsView {
   private shock = GUARD_POSTS.map(() => 0);
   jolt(i: number, by: number): void { this.shock[i] = Math.max(this.shock[i], by); }
   dead(i: number): boolean { return this.began[i].act === ACT.DEAD || this.began[i].act < 0; }
+  /** Those still standing, as something for a view to keep out of, claws and all. */
+  readonly hulks: Hulk[] = [];
+  private posts: Hulk[] = GUARD_POSTS.map((g) => ({ x: 0, y: 0, z: 0, r: g.kind === GUARD.BELLWARDEN ? 1.2 : 1.5, tall: g.kind === GUARD.BELLWARDEN ? 3.7 : 1.9 }));
   /** Set by tools to hold one of them in the middle of an act, to be looked at. */
   hold: { i: number; act: number; age: number; part?: number; out?: number }[] = [];
 
@@ -61,6 +65,7 @@ export class GuardsView {
 
   update(t: number, eye: THREE.Vector3, sight: number, fight: Fight, audio: Audio, dt: number): void {
     this.group.visible = this.count > 0 && Math.hypot(eye.x - LAIR.x, eye.z - LAIR.z) < Math.min(DRAWN.guards, sight + LAIR.r);
+    this.hulks.length = 0;
     if (!this.count) return;
     let n = this.count - 1;
     const oldest = Math.max(0, this.count - RING + 1);
@@ -78,6 +83,7 @@ export class GuardsView {
       w.x = x; w.z = z;
       w.speed += ((moved > 14 || blowOf(act) ? 0 : moved) - w.speed) * (1 - Math.exp(-dt * 10));
       const y = footing(m.kind, x, z);
+      if (act !== ACT.DEAD) { const o = this.posts[i]; o.x = x; o.y = y; o.z = z; this.hulks.push(o); }
       // Struck, it rocks away from us and comes back.
       const hit = (this.shock[i] *= Math.exp(-dt * 9)), away = Math.hypot(x - eye.x, z - eye.z) || 1;
       m.group.position.set(x + (x - eye.x) / away * hit * 0.13, y, z + (z - eye.z) / away * hit * 0.13);
