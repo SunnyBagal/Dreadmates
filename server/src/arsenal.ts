@@ -1,5 +1,5 @@
 import {
-  BLADE, EDGE, EYE, FRAME, ITEM, REACH, SIGHT, aimAt, flyBall, grip, gripAt, gunOf, outward, shipToWorld, strokeOf, wields, worldY,
+  BLADE, EDGE, EYE, FRAME, HEADSHOT, ITEM, REACH, SIGHT, aimAt, flyBall, grip, gripAt, gunOf, outward, shipToWorld, strokeOf, wields, worldY,
   type PlayerInput, type PlayerState, type Pose, type Sea, type ShipDef, type Struck, type Timber, type Vec3,
 } from '@dreadmates/shared';
 import type { Targets } from './targets.ts';
@@ -23,7 +23,7 @@ export class Past<T> {
 }
 
 /** What everyone is told of a shot. `slot` is the crew slot, or below zero for a raider: -1 is the first of them. */
-export interface ShotNews { t: number; slot: number; item: number; a: [number, number, number]; b: [number, number, number]; k: Struck | 'flesh' }
+export interface ShotNews { t: number; slot: number; item: number; a: [number, number, number]; b: [number, number, number]; k: Struck | 'flesh'; /** It struck somebody's head. */ head?: true }
 /** What everyone is told of a stroke that found something. `cut` is which one, of CUT. */
 export interface CutNews { t: number; slot: number; cut: number; at: [number, number, number][] }
 
@@ -52,14 +52,14 @@ export class Arsenal {
     aimAt(i.aimYaw ?? 0, i.aimPitch ?? 0, dir);
     this.wood[0].pose = this.ours.at(ago); this.wood[1].pose = this.foeThere ? this.theirs.at(ago) : AWAY;
     let k: ShotNews['k'] = flyBall(from, dir, gun.range, (x, z) => sea.height(x, z), this.wood, to);
-    let best: Targets | undefined, id = 0, along = 2;
-    for (const g of this.targets) { const h = g.sweep(from, to, gun.ball, ago); if (h && h.along < along) { best = g; id = h.id; along = h.along; } }
+    let best: Targets | undefined, id = 0, along = 2, head = false;
+    for (const g of this.targets) { const h = g.sweep(from, to, gun.ball, ago); if (h && h.along < along) { best = g; id = h.id; along = h.along; head = h.head === true; } }
     if (best) {
       to.x = from.x + (to.x - from.x) * along; to.y = from.y + (to.y - from.y) * along; to.z = from.z + (to.z - from.z) * along;
       k = 'flesh';
-      best.strike(id, gun.damage, dir.x * gun.push, dir.z * gun.push, p.slot, true);
+      best.strike(id, gun.damage * (head ? HEADSHOT.times : 1), dir.x * gun.push, dir.z * gun.push, p.slot, true, head);
     }
-    this.send('shot', { t, slot: p.slot, item, a: [from.x, from.y, from.z], b: [to.x, to.y, to.z], k } satisfies ShotNews);
+    this.send('shot', { t, slot: p.slot, item, a: [from.x, from.y, from.z], b: [to.x, to.y, to.z], k, ...(head ? { head } : {}) } satisfies ShotNews);
   }
 
   /** What each blade has cut since its stroke began, by the count of blows it was. */
