@@ -33,6 +33,8 @@ export const TOIL = { dig: 5, deeper: 3.4, rest: 1.1, haul: 5 } as const;
 /** What lies in one pit: the chest in the first slot, and the finds below it in the next two. */
 export const PIT = 3;
 export const toilOf = (slot: number): number => (slot === 0 ? TOIL.dig : TOIL.deeper);
+/** From the deck, turned this squarely towards something afloat, you mean to hook it and not to use what stands between. */
+const AT_IT = 0.75;
 /** How near things must be: at your feet, at the end of a boathook, over a sunk chest, and the trader's counter. */
 const REACH = { lift: 2.2, swim: 2.6, hook: 7.5, haul: 8, dig: 2.2, trader: 3.4 } as const;
 
@@ -98,6 +100,7 @@ export function hopAshore(pose: Pose, p: PlayerState, side: number): void {
 /**
  * What F would do for someone standing here, looking that way. The server acts on it and the prompt is written from it,
  * so the two always agree. `level` is the height of the sea at the player. `bail` is how things stand with the bucket and the water below.
+ * On deck, what floats by comes before a gun, a lever or a barrel at your feet as long as you face it, since it is soon gone. Turn to the other thing and F is for that.
  * `room` is whether the ship's store has room for another bundle of planks.
  * `digging` is true while they are still holding on from the last find, so that what they just dug up does not take their hands off the spade.
  */
@@ -121,7 +124,7 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
   }
 
   // Loot within arm's reach, then loot that needs a hook or a rope.
-  let near = 99, dig = -1, hole = 0, straight = 0, hook = -1, hookFar: number = REACH.hook, haul = -1;
+  let near = 99, dig = -1, hole = 0, straight = 0, hook = -1, hookOff = 99, atHook = 0, haul = -1;
   const reach = p.frame === FRAME.WATER ? REACH.swim : REACH.lift;
   for (let i = 0; i < loot.length; i++) {
     const a = loot[i];
@@ -134,7 +137,13 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
       if (a.frame === FRAME.WATER && p.frame !== FRAME.LAND && far < (aboard ? REACH.haul : REACH.haul / 2)) haul = i;
       continue;
     }
-    if (a.frame === FRAME.WATER && aboard) { if (far < hookFar) { hookFar = far; hook = i; } continue; }
+    if (a.frame === FRAME.WATER && aboard) {
+      // The one you look at, before the nearest.
+      worldToShip(pose, o.x, 0, o.z, o);
+      const square = far < 0.01 ? 1 : (Math.sin(yaw) * (o.x - p.x) + Math.cos(yaw) * (o.z - p.z)) / Math.max(0.01, Math.hypot(o.x - p.x, o.z - p.z)), off = far + (1 - square) * 6;
+      if (far < REACH.hook && off < hookOff) { hookOff = off; hook = i; atHook = square; }
+      continue;
+    }
     if (far >= reach || (a.frame !== FRAME.WATER && Math.abs(o.y - wy) > 1.6)) continue;
     // What you are standing on is yours, unless you look at something else.
     const facing = far < 0.6 ? 0.7 : (Math.sin(yaw) * (aboard ? a.x - p.x : o.x - wx) + Math.cos(yaw) * (aboard ? a.z - p.z : o.z - wz)) / far;
@@ -147,6 +156,7 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
   if (dig >= 0 && (digging || out.item < 0 || straight < Math.max(0.8, hole))) { out.act = 'dig'; out.item = dig; return out; }
   // Empty-handed at the counter: everything else he can have fetched. A chest at your feet still comes first.
   if (p.frame === FRAME.LAND && atTrader(wx, wz) && !(out.item >= 0 && (loot[out.item].kind === LOOT.CHEST || loot[out.item].kind === LOOT.HOARD))) for (let i = 0; i < loot.length; i++) if (fetchable(loot[i], pose)) { out.act = 'sellall'; out.item = -1; return out; }
+  if (hook >= 0 && atHook > AT_IT && p.grounded) { out.act = 'hook'; out.item = hook; return out; }
   if (out.item >= 0) { out.act = 'lift'; return out; }
   // Nothing to sell: see what he has.
   if (p.frame === FRAME.LAND && atTrader(wx, wz)) { out.act = 'trade'; return out; }

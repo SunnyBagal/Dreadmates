@@ -111,6 +111,7 @@ export class Haul {
     const r = this.random, cargo = CARGO.filter(([, chance]) => r() < chance).map(([kind]) => kind);
     const from = r() * 6.28;
     cargo.forEach((kind, i) => { const g = from + (i / cargo.length) * 6.28, far = 5 + r() * 4; this.float(kind, x + Math.sin(g) * far, z + Math.cos(g) * far); });
+    this.send('news', 'cargo');
   }
 
   /** Something bought, put in someone's arms. False if there is no room in the world for it. */

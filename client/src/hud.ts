@@ -1,7 +1,7 @@
 import { BAIL, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, TRADER_AT, atTrader, carry, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, worth, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import { goods } from './goods.ts';
-import { glimpse, islandLabel, nextGoal, type Goal } from './goal.ts';
+import { glimpse, islandLabel, nearestAfloat, nextGoal, type Goal } from './goal.ts';
 import type { Net } from './net.ts';
 import { C, S } from './timeline.ts';
 import { MAX_CREW } from '@dreadmates/shared';
@@ -58,14 +58,22 @@ export const pointName = (angle: number): string => POINTS[((Math.round((-angle 
 /** The card turns under a fixed pointer, so the letter in its ring is the way you are looking. The pale arrow on the rim is where the wind blows. */
 class Dial {
   private seen = new Map<string, string>();
-  /** Something to steer by: a diamond on the rim, red for the enemy, gold for where we are bound, green for a monster. `at` is its direction. Pass undefined to hide it. */
-  mark(id: 'foe' | 'goal' | 'beast', view: number, at: number | undefined, text: string): void {
-    if (at !== undefined) this.set(id, (((view - at) * 180) / Math.PI).toFixed(0), true);
+  /** Something to steer by: a diamond on the rim, red for the enemy, gold for where we are bound, green for a monster, cream for cargo afloat. `at` is its direction. Pass undefined to hide it. */
+  mark(id: 'foe' | 'goal' | 'beast' | 'cargo', view: number, at: number | undefined, text: string): void {
+    this.point(id, view, text ? at : undefined);
     const line = `${id}-line`;
     if (this.seen.get(line) === text) return;
     this.seen.set(line, text);
     $(line).textContent = text;
-    $(id).style.display = $(line).style.display = text ? '' : 'none';
+    $(line).style.display = text ? '' : 'none';
+  }
+  /** Only the diamond, with no line of its own. */
+  point(id: string, view: number, at: number | undefined): void {
+    if (at !== undefined) this.set(id, (((view - at) * 180) / Math.PI).toFixed(0), true);
+    const key = `${id}-on`, on = at === undefined ? '' : 'on';
+    if (this.seen.get(key) === on) return;
+    this.seen.set(key, on);
+    $(id).style.display = on ? '' : 'none';
   }
   /** Let a mark and its line show only as plainly as this, from 0 to 1. */
   fade(id: string, to: number): void {
@@ -183,6 +191,7 @@ export class Hud {
   private leap(e: HTMLElement): void { e.classList.remove('up'); void e.offsetWidth; e.classList.add('up'); }
   private quiet(): void { this.one.hide(); this.two.hide(); }
 
+  private afloat = new Int8Array(3);
   private goal: Goal = { title: '', text: '', x: 0, z: 0, place: '' };
   private purse = [-1, -1, -1];
   private task = ''; private telling = 0;
@@ -268,6 +277,13 @@ export class Hud {
       const hurt = now[S.fflood];
       this.dial.fade('foe', plain);
       this.dial.mark('foe', view, Math.atan2(dx, dz), hurt >= 1 ? 'Raider sinking' : `Raider ${Math.round(Math.hypot(dx, dz) / 5) * 5} m${hurt > 0.02 ? `, ${Math.round(hurt * 100)}% flooded` : ''}`);
+    }
+    // What is afloat to be hooked: the nearest in words, and the two after it as smaller diamonds.
+    const near3 = nearestAfloat(v.loot, me, this.afloat);
+    for (let k = 0; k < 3; k++) {
+      const a = p.frame === FRAME.LAND ? undefined : v.loot[near3[k]], at = a && Math.atan2(a.x - me.x, a.z - me.z);
+      if (k === 0) this.dial.mark('cargo', view, at, a ? `Floating ${goods(a.kind).afloat} ${Math.round(Math.hypot(a.x - me.x, a.z - me.z))} m` : '');
+      else this.dial.point(k === 1 ? 'cargo-2' : 'cargo-3', view, at);
     }
     const beast = this.beast;
     this.dial.mark('beast', view, beast.text ? Math.atan2(beast.x - eye.x, beast.z - eye.z) : undefined, beast.text);
