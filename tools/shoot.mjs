@@ -184,6 +184,7 @@ const SHOTS = {
   flagmaker: { storm: 0, wait: 1500, pause: true, maker: true }, flagmakersmall: { storm: 0, wait: 1500, pause: true, maker: true, size: [960, 540] }, flagmakerbig: { storm: 0, wait: 1500, pause: true, maker: true, size: [2560, 1440] },
   // Night skies: looking up from the wheel, through the masts, and out at sea.
   sky22: { hour: 22, storm: 0, wait: 3500, place: [1.2, 2.2, -4.2], yaw: 0, pitch: 0.62 }, sky02: { hour: 2, storm: 0, wait: 3500, place: [1.2, 2.2, -4.2], yaw: 0, pitch: 0.62 }, skyeast22: { hour: 22, storm: 0, wait: 3500, place: [1.2, 2.2, -4.2], yaw: 1.7, pitch: 0.5 }, skyeast02: { hour: 2, storm: 0, wait: 3500, place: [1.2, 2.2, -4.2], yaw: 1.7, pitch: 0.5 },
+  skygaze0: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 0 }, skygaze1: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 1 }, skygaze2: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 2 }, skygaze3: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 3 }, skygaze4: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 4 }, skygaze5: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 5 }, skygaze6: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 6 }, skygaze7: { hour: 0.5, storm: 0, wait: 1500, place: [1.2, 2.2, -4.2], gaze: 7 },
   skysouth22: { hour: 22, storm: 0, wait: 3500, place: [1.2, 2.2, 1.6], yaw: 3.14, pitch: 0.5 }, skywest02: { hour: 2, storm: 0, wait: 3500, place: [-1.2, 2.2, 3], yaw: -1.6, pitch: 0.5 }, skymasts: { hour: 23.5, storm: 0, sail: 1, wait: 3500, place: [0.7, 1.5, 4.5], yaw: 3.5, pitch: 0.8 }, skystorm: { hour: 23, storm: 0.5, wait: 3500, place: [1.2, 2.2, -4.2], yaw: 0, pitch: 0.62 }, skyside: { hour: 1, storm: 0, wait: 3500, cam: ship([-10, 2.5, -13], [2, 14, 12]) },
   brigcannon: { level: 2, storm: 0, wait: 1500, cam: ship([0.2, 4.4, -0.6], [2.9, 2.8, 2.6]) },
 };
@@ -242,6 +243,8 @@ async function one(name) {
   if (s.key) { await p.keyboard.down(s.key); await p.waitForTimeout(s.hold); }
   if (s.after) { await p.keyboard.up(s.key); await p.waitForTimeout(s.after); }
   if (s.pause) await p.evaluate(() => window.__dm.pause());
+  // Turn to a constellation and look at it long enough for it to answer.
+  if (s.gaze !== undefined) { await p.evaluate((i) => { const d = window.__dm, c = d.constellations, v = c.middles[i].clone().applyMatrix3(d.env.u.uTurn.value); d.controls.yaw = Math.atan2(v.x, v.z) - d.pose.heading; d.controls.pitch = Math.asin(v.y) - 0.05; }, s.gaze); await p.waitForTimeout(3500); }
   if (s.maker) { await p.evaluate(() => window.__dm.flagMaker.show()); await p.waitForTimeout(700); }
   await p.screenshot({ path: `${OUT}${name}.png` });
   const info = await p.evaluate(() => { const d = window.__dm; return `calls ${d.stats.calls} tris ${d.stats.triangles} load ${Math.round(d.loadMs())} ms speed ${d.net().timeline.now[5].toFixed(1)} err ${d.renderer.getContext().getError()}`; });

@@ -86,14 +86,14 @@ export class Constellations {
           if (data.x < 0.5) {
             // A star keeps its size on the screen, whatever the picture's sharpness.
             vec3 side = normalize(cross(a, vec3(0.0, 1.0, 0.001))), over = cross(side, a);
-            d = a + (side * corner.x + over * corner.y) * uPixel * mix(5.0, 21.0, data.z * data.z);
+            d = a + (side * corner.x + over * corner.y) * uPixel * mix(6.5, 30.0, data.z * data.z);
           } else if (data.x < 1.5) {
             vec3 b = uTurn * other;
             d = mix(a, b, corner.x) + normalize(cross(a, b)) * corner.y * max(uPixel * 2.2, 0.0016);
           } else if (data.x > 2.5) {
-            // Names hang level below, however the figure has turned.
+            // Names lie level above, however the figure has turned. Below is where the game writes its prompts.
             vec3 side = normalize(cross(a, vec3(0.0, 1.0, 0.001))), over = cross(side, a);
-            d = a - over * data.z + (side * corner.x * 8.0 + over * corner.y) * data.w;
+            d = a + over * data.z + (side * corner.x * 8.0 + over * corner.y) * data.w;
           }
           vDir = d;
           gl_Position = (projectionMatrix * mat4(mat3(viewMatrix)) * vec4(d * 10.0, 1.0)).xyww;
@@ -116,10 +116,10 @@ export class Constellations {
             float u = vAt.x, drawn = smoothstep(u - 0.02, u + 0.05, vShow.x * 1.9 - 0.75 * vData.z - 0.1);
             // Like a scratch of chalk: uneven, and faintest halfway between its stars.
             float grain = texture2D(uNoise, vec2(u * vData.w + vData.z * 7.0, vData.z * 3.1)).b, along = 0.5 + 0.5 * abs(u * 2.0 - 1.0);
-            c = vec3(0.55, 0.72, 0.95) * exp(-vAt.y * vAt.y * 5.0) * (0.35 + grain) * along * drawn * mix(0.3, 0.62, vShow.y);
+            c = vec3(0.55, 0.72, 0.95) * exp(-vAt.y * vAt.y * 5.0) * (0.35 + grain) * along * drawn * mix(0.27, 0.6, vShow.y);
           } else if (vData.x < 2.5) {
             float ink = texture2D(uSheet, vSheet).r, mist = texture2D(uNoise, vAt * 0.21 + vData.y * 0.37).g, fine = texture2D(uNoise, vAt * 1.3).b;
-            c = mix(vec3(0.24, 0.42, 0.72), vec3(0.62, 0.52, 0.72), mist) * ink * (0.35 + mist) * (0.7 + 0.6 * fine) * (0.022 + 0.27 * vShow.y) * vShow.x;
+            c = mix(vec3(0.24, 0.42, 0.72), vec3(0.62, 0.52, 0.72), mist) * ink * (0.35 + mist) * (0.7 + 0.6 * fine) * (0.055 + 0.3 * vShow.y) * vShow.x;
           } else c = vec3(0.86, 0.88, 0.92) * texture2D(uSheet, vSheet).r * vShow.y * 0.8;
           vec2 q; float warp, n, cover, clear = 1.0 - smoothstep(0.1, 0.7, uStorm);
           float hid = cloudiness(d, q, warp, n, cover);
@@ -162,7 +162,7 @@ export class Constellations {
       }
       f.stars.forEach((s, n) => quad([at[n]], mid, square, [STAR, i, s[2], r()]));
       const nx = (i % 2) * SHEET.name[0], ny = 2 * SHEET.pic + Math.floor(i / 2) * SHEET.name[1];
-      quad([mid], mid, square, [NAME, i, Math.tan(f.half * DEG) * 1.24, 0.0235], [nx / SHEET.w, 1 - (ny + SHEET.name[1]) / SHEET.h, (nx + SHEET.name[0]) / SHEET.w, 1 - ny / SHEET.h]);
+      quad([mid], mid, square, [NAME, i, Math.tan(f.half * DEG) * 1.26, 0.027], [nx / SHEET.w, 1 - (ny + SHEET.name[1]) / SHEET.h, (nx + SHEET.name[0]) / SHEET.w, 1 - ny / SHEET.h]);
     });
     const g = new THREE.BufferGeometry(), set = (k: string, v: number[], n: number) => g.setAttribute(k, new THREE.Float32BufferAttribute(v, n));
     set('position', pos, 3); set('other', other, 3); set('corner', corner, 2); set('data', data, 4); set('sheet', sheet, 2);

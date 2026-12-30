@@ -2,6 +2,8 @@
 #flagmaker { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; outline: 0; background: #07141a8c; }
 #flagmaker[hidden] { display: none; }
 .loft { width: min(1160px, 96vw); max-height: 95vh; display: grid; grid-template-columns: minmax(270px, 42%) 1fr; font-size: 18px; }
+/* Each side scrolls by itself when the window is too short for it. */
+.loft > * { max-height: calc(95vh - 28px); }
 .loft h2 { margin: 0; font: 700 38px/1 var(--carved); color: var(--sun); }
 .show { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px 12px; background: #0705033d; min-width: 0; overflow: auto; }
 .show > canvas { width: 100%; height: auto; max-height: 46vh; object-fit: contain; background: linear-gradient(#5d8ea3, #a9c0b9 62%, #d8c9a2); box-shadow: inset 0 0 0 2px #1d0f09, 0 2px 8px #000a; }
@@ -23,3 +25,4 @@
 #flagmaker input:focus-visible + span, #flagmaker :focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; } #flagmaker:focus-visible { outline: 0; }
 /* A short window: the flag gives way first. */
 @media (max-height: 640px) { .show { padding: 8px 12px; gap: 6px; } .show > canvas { max-height: 34vh; } .loft { font-size: 16px; } .loft h2 { font-size: 26px; } .loft form { padding: 10px 14px; gap: 9px; } .called input { font-size: 19px; padding: 4px 10px; } }
+@media (max-width: 1100px) { .dye span { width: 23px; height: 23px; } .dye > div { gap: 5px !important; } .dye, .words { grid-template-columns: 6.6em 1fr !important; } .words .seg { display: flex; } }

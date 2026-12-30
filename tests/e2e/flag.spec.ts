@@ -39,11 +39,13 @@ test('the captain makes a flag, everyone sees it, and it is still theirs after a
   expect(readFlag(kept)).toBeDefined();
 
   // Both leave. Coming back alone, the old room is gone and the new ship sets out under the same flag.
+  expect(faults).toEqual([]);
   await b.context().close();
   await a.reload();
   await a.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 });
   expect(await flying(a)).toBe(text);
-  expect(faults).toEqual([]);
+  // The browser itself notes that the old room turned us away. Nothing else may be wrong.
+  expect(faults.filter((f) => !f.includes('status of 522'))).toEqual([]);
 });
 
 test('Esc closes the flag maker and nothing behind it', async ({ browser }) => {
