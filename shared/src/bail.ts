@@ -1,8 +1,9 @@
 import type { Handy } from './loot.ts';
 import { LOAD, stationInReach, type PlayerState } from './player.ts';
+import { BAIL } from './combat.ts';
 import { bucketHook, hullHalfWidth, type ShipDef } from './ship.ts';
 
-/** How things stand for someone bailing: the water below, and whether the bucket is on its hook. `thrown` is true for a moment after a throw, so a second tap of F does not man the gun beside you. */
+/** How things stand for someone bailing: the water below, and whether there is a bucket on the hook. `thrown` is true for a moment after a throw, so a second tap of F does not man the gun beside you. */
 export interface Bailing { flood: number; free: boolean; thrown?: boolean }
 /** How near the hook must be, and how far a bucketful can be thrown to clear the side. */
 const REACH = { hook: 1.8, throw: 3 } as const;
@@ -10,8 +11,13 @@ const REACH = { hook: 1.8, throw: 3 } as const;
 const DREGS = 0.02;
 
 export const isBucket = (load: number): boolean => load === LOAD.BUCKET || load === LOAD.BUCKET_FULL;
-/** There is one bucket. It is on its hook unless somebody has it. */
-export function bucketFree(crew: Iterable<{ load: number }>): boolean { for (const p of crew) if (isBucket(p.load)) return false; return true; }
+/** Two buckets hang on the mast, one behind the other, so two can bail in half the time. */
+export const BUCKETS = 2;
+export function bucketsHung(crew: Iterable<{ load: number }>): number { let n = BUCKETS; for (const p of crew) if (isBucket(p.load)) n--; return Math.max(0, n); }
+/** Is there one to be had? */
+export const bucketFree = (crew: Iterable<{ load: number }>): boolean => bucketsHung(crew) > 0;
+/** How many bucketfuls would empty her. */
+export const throwsLeft = (flood: number): number => (flood <= 0 ? 0 : Math.ceil(flood / BAIL.bucket - 1e-6));
 
 /** Would a bucketful thrown this way from here go over the side? */
 export function overSide(d: ShipDef, p: { x: number; y: number; z: number }, yaw: number): boolean {

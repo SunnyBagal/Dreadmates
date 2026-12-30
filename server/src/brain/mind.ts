@@ -1,0 +1,87 @@
+import { FRAME, ORDER, STATION, type Handy, type Pose, type Sea, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import type { Battle, Sim } from '../battle.ts';
+import type { Haul } from '../haul.ts';
+import type { Helmsman } from '../pilot.ts';
+import type { PlayerSchema, VoyageState } from '../schema.ts';
+import type { Raiders } from '../raiders.ts';
+import type { Targets } from '../targets.ts';
+import { Body } from './body.ts';
+import type { Brains } from './brains.ts';
+import type { Net } from './way.ts';
+
+/** What the brain may know and touch. It is the room, seen from inside a head. */
+export interface World {
+  st: VoyageState; def: ShipDef; sim: Sim; pose: Pose; sea: Sea;
+  battle: Battle; haul: Haul; helm: Helmsman; targets: readonly Targets[];
+  /** The foe's deck and hull. */
+  foeDef: ShipDef;
+  raiders: Raiders;
+  tell(type: string, m: unknown): void;
+  /** Hold a line to a swimmer this step: they are drawn to the ship, and up her side. */
+  line(p: PlayerSchema): void;
+  /** Get somebody who was knocked down on their feet where they lie. */
+  raise(p: PlayerSchema): void;
+}
+
+/** How a job stands after a step at it. */
+export const GOING = 0, DONE = 1, FAIL = 2;
+export interface Job {
+  id: number; name: string;
+  /** Offer whatever is worth doing, each with what it is about and how much it matters. About 100 is life and death, 50 a fight, 30 loot, 5 passing the time. */
+  seek(b: Brains, m: Mind, offer: (at: number, score: number) => void): void;
+  act(b: Brains, m: Mind, dt: number): number;
+  /** What Bo always did, brain or no brain. */
+  old?: boolean;
+  /** Several may do it at once. Otherwise one mate to each thing. */
+  shared?: boolean;
+  /** Can be done with loot in the arms. Otherwise it is set down first. */
+  laden?: boolean;
+  /** The station it holds on to, if any. */
+  station?(at: number): number;
+}
+
+/** One mate's head: what he is doing, what he has given up on, what he was told. */
+export class Mind {
+  p!: PlayerSchema;
+  readonly body = new Body();
+  job: Job | undefined;
+  at = -1;
+  /** Seconds at this job, and a counter and a clock for the job's own use. */
+  age = 0; step = 0; timer = 0;
+  /** What he told us he was doing last, so he does not say it twice. */
+  said = 0;
+  order: number = ORDER.NONE; by = -1; told = 0; /** Where he was told to stay. */ readonly post = { frame: 0, x: 0, y: 0, z: 0 };
+  think = 0;
+  /** Seconds since something hit him. */
+  hurt = 9; hp = 100;
+  /** Rests between shots, and his unsteady hand. */
+  wait = 0; shakeX = 0; shakeY = 0;
+  /** What he is looking at while he has nothing to do. */
+  readonly gaze = { x: 0, y: 0, z: 0, left: 0, pitch: 0, yaw: 0 };
+  /** Where he stands about. */
+  readonly idle = { x: 0, y: 0, z: 0, left: 0 };
+  /** The nearest dry spot to somewhere off the shore, as last worked out. */
+  readonly beach: { net: Net | undefined; x: number; z: number; at: number } = { net: undefined, x: 0, z: 0, at: -1 };
+  /** Which blows he has seen coming, by guardian. */
+  readonly wits: ({ id: number; at: number; sees: boolean } | undefined)[] = [];
+  /** Seconds left of stepping out of somebody's way, and which way. */
+  yield = -2; yx = 0; yz = 0;
+  private sulks = new Map<number, number>();
+  private h: Handy | undefined;
+  stale = true;
+
+  key(job: Job, at: number): number { return job.id * 256 + at + 1; }
+  /** Let something be for a while: it cannot be reached, or not now. */
+  sulk(job: Job, at: number, until: number): void { this.sulks.set(this.key(job, at), until); }
+  sulking(job: Job, at: number, now: number): boolean { const t = this.sulks.get(this.key(job, at)); if (t === undefined) return false; if (t > now) return true; this.sulks.delete(this.key(job, at)); return false; }
+  begin(job: Job | undefined, at: number): void {
+    this.job = job; this.at = at; this.age = 0; this.step = 0; this.timer = 0;
+    this.body.fresh();
+  }
+  /** What F would do for him here and now. Worked out at most once a step. */
+  handy(b: Brains): Handy { if (this.stale || !this.h) { this.h = b.world.haul.handyFor(this.p, b.world.pose, b.world.sea); this.stale = false; } return this.h; }
+  get aboard(): boolean { return this.p.frame === FRAME.SHIP; }
+  get down(): boolean { return this.p.station === STATION.DOWN; }
+}
+export const flat = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.hypot(a.x - b.x, a.z - b.z);
+export const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });

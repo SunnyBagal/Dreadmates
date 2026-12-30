@@ -1,23 +1,49 @@
+import { Player } from './music/player.ts';
+
+/** What each slider in the Esc panel moves. `all` is over the other three. */
+export type Group = 'all' | 'music' | 'effects' | 'voices';
+
 /** Every sound is made here from noise and sine waves. Nothing is downloaded. */
 export class Audio {
   private ctx: AudioContext | undefined;
+  /** Where `hiss` and `tone` play: effects, or voices inside `voiced`. */
   private out!: GainNode;
+  private groups: Partial<Record<Group, GainNode>> = {};
   private noise!: AudioBuffer;
-  private level = 0.8;
+  /** Everything is heard through this. Under water it lets only the low sounds by. */
+  private water!: BiquadFilterNode;
+  private under = false;
+  /** The band. See `client/src/music`. */
+  music: Player | undefined;
+  private levels: Record<Group, number> = { all: 0.64, music: 0.25, effects: 1, voices: 1 };
 
   /** Browsers only allow sound after a click or key, so this is called from one. */
   wake(): void {
     if (this.ctx) { if (this.ctx.state === 'suspended') void this.ctx.resume(); return; }
     const c = (this.ctx = new AudioContext());
-    const squash = c.createDynamicsCompressor();
-    this.out = c.createGain();
-    this.out.gain.value = this.level;
-    this.out.connect(squash).connect(c.destination);
+    const group = (g: Group) => { const n = (this.groups[g] = c.createGain()); n.gain.value = this.levels[g]; return n; };
+    const all = group('all'), music = group('music'), effects = group('effects'), voices = group('voices');
+    // Loud effects are squashed together. Music goes round that, or every cannon would make it gasp, and a last limiter keeps the sum clean.
+    const squash = c.createDynamicsCompressor(), limit = c.createDynamicsCompressor();
+    limit.threshold.value = -2; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.002; limit.release.value = 0.12;
+    effects.connect(squash); voices.connect(squash);
+    squash.connect(all); music.connect(all);
+    this.water = c.createBiquadFilter(); this.water.type = 'lowpass'; this.water.Q.value = 0.4; this.water.frequency.value = 16000;
+    all.connect(this.water).connect(limit).connect(c.destination);
+    this.out = effects;
+    this.music = new Player(c, music);
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  volume(v: number): void { this.level = v; if (this.ctx) this.out.gain.value = v; }
+  /** Loudness of one group, 0 to 1. Eased, so dragging a slider never crackles. */
+  volume(g: Group, v: number): void { this.levels[g] = v; if (this.ctx) this.groups[g]!.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02); }
+  /** Once a frame: keeps the band where the crew's shared clock says. With the slider at nought nothing is made at all. */
+  band(t: number, tune: number, tuneAt: number, danger: number): void { if (this.levels.music * this.levels.all > 0) this.music?.update(t, tune, tuneAt, danger); else this.music?.stop(); }
+  /** Our ears go under, or come up. Everything turns dull at once. */
+  sink(under: boolean): void { if (!this.ctx || under === this.under) return; this.under = under; this.water.frequency.setTargetAtTime(under ? 480 : 16000, this.ctx.currentTime, 0.06); }
+  /** Whatever is played inside belongs to the voices group: cries, grunts and calls. `this.voiced(() => this.tone(...))` */
+  protected voiced(play: () => void): void { const was = this.out; this.out = this.groups.voices!; play(); this.out = was; this.music?.give(0.4); }
 
   /** Filtered noise that falls from one pitch to another. */
   private hiss(gain: number, from: number, to: number, seconds: number, after = 0, type: BiquadFilterType = 'lowpass'): void {
@@ -43,6 +69,7 @@ export class Audio {
   boom(far: number): void {
     const v = this.near(far, 45); if (v < 0.01) return;
     const late = Math.min(0.8, far / 340), dull = 1 / (1 + far / 50);
+    this.music!.give(v);
     this.hiss(0.9 * v * dull, 5200, 300, 0.16, late);
     this.tone(1.1 * v, 118, 30, 0.62, late);
     this.hiss(0.75 * v, 900 * dull + 160, 55, 1.5, late + 0.02);
@@ -98,6 +125,17 @@ export class Audio {
     for (let i = 0; i < (rich ? 22 : 8); i++) { const f = 2600 + Math.random() * 2600; this.tone(0.055, f, f * 0.98, 0.16 + Math.random() * 0.2, i * 0.05 + Math.random() * 0.04); }
     if (rich) [392, 494, 587, 784].forEach((f, i) => { this.tone(0.16, f, f, 0.5, 0.1 + i * 0.13, 'triangle'); this.tone(0.07, f * 2, f * 2, 0.35, 0.1 + i * 0.13); });
   }
+  // Under water. All of it lies low, because everything there is heard through a filter that takes the top off.
+  bubbles(): void { if (!this.near(0, 1)) return; for (let i = 0; i < 6; i++) { const f = 230 + Math.random() * 260; this.tone(0.16, f, f * 1.7, 0.07 + Math.random() * 0.05, i * 0.06 + Math.random() * 0.05); } this.hiss(0.12, 420, 260, 0.4, 0, 'bandpass'); }
+  /** The first breath after a long dive. */
+  gasp(loud: number): void { if (!this.near(0, 1)) return; this.voiced(() => { this.hiss(0.4 * loud, 700, 2300, 0.42, 0.05, 'bandpass'); this.hiss(0.2 * loud, 1500, 600, 0.55, 0.6, 'bandpass'); }); }
+  heart(hard: number): void { if (!this.near(0, 1)) return; const v = 0.5 + hard * 0.6; this.tone(v, 74, 44, 0.16); this.tone(v * 0.7, 64, 40, 0.2, 0.2); }
+  /** The weight of the water, and something far off settling. */
+  depths(): void { if (!this.near(0, 1)) return; this.hiss(0.22, 170, 95, 4.2); if (Math.random() < 0.3) this.tone(0.12, 88 + Math.random() * 50, 62, 1.8, Math.random() * 2, 'triangle'); }
+  /** Something big has turned your way: two low notes, close together. */
+  prowl(far: number, loud: number): void { const v = this.near(far, 30) * loud; if (v < 0.03) return; this.tone(0.75 * v, 82, 78, 0.34, 0, 'sawtooth'); this.tone(0.85 * v, 87, 83, 0.5, 0.42, 'sawtooth'); }
+  rush(far: number): void { const v = this.near(far, 18); if (v < 0.03) return; this.hiss(1 * v, 160, 620, 0.75); this.tone(0.5 * v, 60, 120, 0.6, 0, 'triangle'); }
+  chomp(far: number): void { const v = this.near(far, 7); if (v < 0.12) return; this.tone(0.9 * v, 210, 70, 0.1, 0, 'square'); this.hiss(0.9 * v, 900, 200, 0.14); }
   // The black island. Each sound comes before the blow it warns of.
   /** Shell on bone, quick and dry. */
   chitter(far: number, loud: number): void {

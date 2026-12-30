@@ -4,7 +4,7 @@ import { coinGeometry } from './coin.ts';
 import { Builder } from './build.ts';
 import type { Env } from './env.ts';
 import type { Kit } from './kit.ts';
-import { barrel, itemMaterial, powderKeg } from './models/index.ts';
+import { barrel, itemMaterial, planks, powderKeg } from './models/index.ts';
 import { woodTextures } from './textures.ts';
 import { submerge } from './water.ts';
 
@@ -87,6 +87,8 @@ export class LootView {
   private gulls: THREE.InstancedMesh; private gullAt = new THREE.Vector3(NaN); private wing = { value: 0 };
   /** How far off things can be seen, and how dark it is. */
   sight = 1e3; dark = 0;
+  /** How high above where it will lie a sinking thing still is, or -1 for one that is not in the depths. A new one falls from the surface. */
+  private fall = new Float32Array(LOOT_SLOTS).fill(-1); private begun = false;
   /** Where a sunk chest lies, or undefined. */
   sunk: Loot | undefined;
 
@@ -108,8 +110,8 @@ export class LootView {
     chest(cw, cm); basket(bk); hoard(hw, hm);
     const chests = { meshes: [many(cw, wood, LOOT_SLOTS), many(cm, metal, LOOT_SLOTS)], n: 0 }, one = (g: Builder | THREE.BufferGeometry, mat: THREE.Material) => ({ meshes: [many(g, mat, LOOT_SLOTS)], n: 0 });
     // A small chest is the same chest, smaller, so both draw in one call.
-    this.stacks = [chests, one(bk, soft), one(barrel(), item), one(powderKeg(), item), { meshes: [many(hw, wood, 1), many(hm, metal, 1)], n: 0 }];
-    this.stackOf = { [LOOT.CHEST]: chests, [LOOT.COFFER]: chests, [LOOT.FRUIT]: this.stacks[1], [LOOT.BARREL]: this.stacks[2], [LOOT.POWDER]: this.stacks[3], [LOOT.HOARD]: this.stacks[4] };
+    this.stacks = [chests, one(bk, soft), one(barrel(), item), one(powderKeg(), item), { meshes: [many(hw, wood, 1), many(hm, metal, 1)], n: 0 }, one(planks(), item)];
+    this.stackOf = { [LOOT.CHEST]: chests, [LOOT.COFFER]: chests, [LOOT.FRUIT]: this.stacks[1], [LOOT.BARREL]: this.stacks[2], [LOOT.POWDER]: this.stacks[3], [LOOT.HOARD]: this.stacks[4], [LOOT.PLANKS]: this.stacks[5] };
 
     // X marks the spot: two strokes of red paint that follow the ground.
     const g = new THREE.PlaneGeometry(1, 1, 12, 5);
@@ -171,7 +173,7 @@ export class LootView {
   }
 
   /** `holders` are the crew by slot. `ship` places what lies on our own deck. */
-  update(loot: ArrayLike<Loot>, site: number, holders: Holder[], ship: THREE.Matrix4, sea: Sea, eye: THREE.Vector3, close: boolean, bubble: (x: number, z: number) => void, dt: number): void {
+  update(loot: ArrayLike<Loot>, site: number, holders: Holder[], ship: THREE.Matrix4, sea: Sea, eye: THREE.Vector3, close: boolean, bubble: (x: number, y: number, z: number) => void, dt: number): void {
     for (const k of this.stacks) k.n = 0;
     if (this.marked !== site) this.pit = digSite(site);
     const s = this.pit;
@@ -188,6 +190,7 @@ export class LootView {
     this.sunk = undefined;
     for (let i = 0; i < loot.length; i++) {
       const a = loot[i], k = this.stackOf[a.kind];
+      if (!k || a.by || !a.deep || a.frame !== FRAME.WATER) this.fall[i] = -1;
       if (!k) continue;
       if (!a.by && a.frame !== FRAME.SHIP && !(a.deep && a.frame === FRAME.WATER) && Math.hypot(a.x - eye.x, a.z - eye.z) > Math.min(this.sight, 220)) continue;
       const big = a.kind === LOOT.COFFER ? SMALL : 1;
@@ -204,19 +207,26 @@ export class LootView {
         if (i < PIT && this.rise[i] < RISE) this.heave(a, i, s, big);
         else m.compose(at.set(a.x, a.y - (a.deep ? 0.85 * (1 - a.work) : 0), a.z), q.setFromEuler(e.set(a.deep ? 0.25 : 0, a.yaw, 0)), size.setScalar(big));
       } else if (a.deep) {
-        // Bubbles over every sunk chest. The gulls prefer the great one.
-        if (!this.sunk || a.kind === LOOT.CHEST) this.sunk = a;
-        if (Math.random() < dt * 11) bubble(a.x + (Math.random() - 0.5) * 1.6, a.z + (Math.random() - 0.5) * 1.6);
-        continue;
+        // Bubbles over every sunk chest. The gulls prefer the great one, then whatever lies nearest to you: that is how a wreck is found.
+        const far = Math.hypot(a.x - eye.x, a.z - eye.z), best = this.sunk;
+        if (a.kind === LOOT.CHEST || (far < 260 && (!best || (best.kind !== LOOT.CHEST && far < Math.hypot(best.x - eye.x, best.z - eye.z))))) this.sunk = a;
+        // Down it goes, turning over slowly, and lies at a slant in the sand.
+        if (this.fall[i] < 0) this.fall[i] = this.begun ? Math.max(0, sea.height(a.x, a.z) - a.y) : 0;
+        this.fall[i] = Math.max(0, this.fall[i] - dt * 3.2);
+        const up = this.fall[i], k2 = Math.min(1, up / 2);
+        if (far < 120 && Math.random() < dt * (up > 0 ? 24 : 9)) bubble(a.x + (Math.random() - 0.5) * 1.2, a.y + up + 0.4, a.z + (Math.random() - 0.5) * 1.2);
+        if (far > Math.min(this.sight, 70)) continue;
+        m.compose(at.set(a.x, a.y + up - 0.05, a.z), q.setFromEuler(e.set(0.16 + Math.sin(up * 0.7) * 0.5 * k2, a.yaw + up * 0.25, 0.12 + Math.cos(up * 0.55) * 0.4 * k2)), size.setScalar(big));
       }
       else {
         const y = sea.height(a.x, a.z), s = Math.sin(sea.t * 1.3 + i * 2), c = Math.cos(sea.t * 0.9 + i);
-        m.compose(at.set(a.x, y - 0.26 + s * 0.04, a.z), q.setFromEuler(e.set(s * 0.16, a.yaw + sea.t * 0.05, c * 0.2)), size.setScalar(big));
+        m.compose(at.set(a.x, y - (a.kind === LOOT.PLANKS ? 0.07 : 0.26) + s * 0.04, a.z), q.setFromEuler(e.set(s * 0.16, a.yaw + sea.t * 0.05, c * 0.2)), size.setScalar(big));
       }
       if (a.kind === LOOT.POWDER && !a.deep && a.work > 0) { at.set(0, 0.92, 0).applyMatrix4(m); this.onSpark(at.x, at.y, at.z); }
       for (const o of k.meshes) o.setMatrixAt(k.n, m);
       k.n++;
     }
+    this.begun = true;
     // Only the slots in use are drawn.
     for (const k of this.stacks) for (const o of k.meshes) { o.count = k.n; o.instanceMatrix.needsUpdate = true; o.visible = k.n > 0; }
 

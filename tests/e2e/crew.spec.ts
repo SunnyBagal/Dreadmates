@@ -9,11 +9,11 @@ test('two friends join by link and sail the ship together', async ({ browser }) 
   await outToSea(a);
   const room = new URL(a.url()).searchParams.get('room');
   const b = await open(browser, `room=${room}&port=2568`, faults);
-  await expect.poll(() => a.evaluate(() => window.__dm.net().room.state.players.size)).toBe(2);
-  // Everyone aboard is drawn whole: one bad number in a joint would make a head or arm vanish.
+  await expect.poll(() => a.evaluate(() => window.__dm.net().crewSize)).toBe(2);
+  // Everyone aboard, Bo too, is drawn whole: one bad number in a joint would make a head or arm vanish.
   await a.waitForTimeout(500);
   expect(await a.evaluate(() => window.__dm.crew.filter((c: any) => c.group.visible).map((c: any) =>
-    [...c.group.quaternion.toArray(), ...c.group.position.toArray(), ...c.rot].every(Number.isFinite)))).toEqual([true, true]);
+    [...c.group.quaternion.toArray(), ...c.group.position.toArray(), ...c.rot].every(Number.isFinite)))).toEqual([true, true, true]);
 
   // Each sees the ship, themselves and the other at the bottom left, with a percentage, and nobody who is not there.
   for (const p of [a, b]) for (const bar of ['.ship', '.me', '.mate-hp:visible']) await expect(p.locator(`#vitals ${bar} .pct`)).toHaveText('100%');
@@ -127,7 +127,7 @@ for (const [ship, name] of [[1, 'cutter'], [2, 'brig']] as const) test(`swim at 
       }
       key('keyup');
       const s = d.self();
-      return { took: performance.now() - t0, climbed, worst, worstAt, load: s.load, y: s.y, x: s.x, station: s.station, frame: s.frame, correction: n.correction, ping: n.ping };
+      return { took: performance.now() - t0, climbed, worst, worstAt, load: s.load, y: s.y, x: s.x, station: s.station, frame: s.frame, correction: n.correction, ping: n.ping, starved: n.timeline.starved };
     });
     console.log(name, JSON.stringify(r));
     expect(r.ping).toBeGreaterThan(120);

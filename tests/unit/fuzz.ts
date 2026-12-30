@@ -8,27 +8,29 @@ export interface Fault { t: number; what: string; more: string }
 
 /** Plays `minutes` with up to four crew and gives everything that went wrong. */
 export function fuzz(seed: number, minutes: number, level = 1): { faults: Fault[]; seen: Record<string, number> } {
-  const r = rng(seed), room = new TestRoom({ seed, level, foe: undefined }), st = room.room.state, faults: Fault[] = [], seen: Record<string, number> = {};
+  const r = rng(seed), room = new TestRoom({ mates: Number(process.env.MATES ?? 0), seed, level, foe: undefined }), st = room.room.state, faults: Fault[] = [], seen: Record<string, number> = {};
   const real = Math.random; Math.random = r;
   const hands = new Map<string, { i: PlayerInput; left: number }>(), was = new Map<string, { x: number; y: number; z: number; v: number; frame: number; station: number; hp: number; load: number }>(), down = new Map<string, number>(), still = new Map<string, number>();
   let n = 0, chest = '', cheated = false;
   const fault = (what: string, more: unknown = ''): void => { if (faults.length < 40) faults.push({ t: +(n / 60).toFixed(2), what, more: JSON.stringify(more) }); };
   const pick = <T>(a: readonly T[]): T => a[Math.floor(r() * a.length)];
   const join = (): void => { const id = `p${n}-${Math.floor(r() * 1e6)}`; room.join(id); };
+  /** The people aboard. Bo is one of the players too, but he never leaves. */
+  const people = (): string[] => [...st.players.keys()].filter((id: any) => !st.players.get(id).bot) as string[];
   join(); join();
   /** Drop the crew into the middle of something, as the browser tests do. */
   const scene = (): void => {
-    const id = pick([...st.players.keys()] as string[]); if (!id) return;
+    const id = pick(people()); if (!id) return;
     const isle = pick([HOME, TREASURE, TRADER, LAIR]), b = berthOf(isle, room.room.ship.beam), site = digSite(st.site), spots = [[site.x + 1, site.z], [TRADER.x + 17.5, TRADER.z], [LAIR.x + 10, LAIR.z], [isle.x + isle.side * 25, isle.z]];
     room.cheat(id, pick<object>([
       { at: [b.x, b.z, 0], anchor: 1, speed: 0 }, { at: [0, 0, 0], anchor: 0, sail: 1 }, { land: pick(spots) }, { land: pick(spots) }, { land: pick(spots) }, { foe: { far: 45, bearing: 1.5, heading: 0 } }, { flood: r() * 1.2 }, { breach: 3 },
-      { hands: pick([st.loot[0].by ? LOOT.BARREL : LOOT.CHEST, LOOT.BARREL, LOOT.POWDER, LOOT.COFFER, LOOT.HOARD]) }, { hurt: 60 }, { hurt: 100 }, { swim: true, over: r() * 10 - 5 }, { spark: 0.1 }, { guards: 'wake' }, { bucket: st.players.get(id).load ? undefined : 1 }, { stow: [4, 5, 8, 4] }, { place: [1.4, room.room.ship.deck, 1.5] }, { mine: true }, { hour: 23 }, { flood: 1.3 },
+      { hands: pick([st.loot[0].by ? LOOT.BARREL : LOOT.CHEST, LOOT.BARREL, LOOT.POWDER, LOOT.COFFER, LOOT.HOARD, LOOT.PLANKS]) }, { hurt: 60 }, { hurt: 100 }, { swim: true, over: r() * 10 - 5 }, { spark: 0.1 }, { guards: 'wake' }, { bucket: st.players.get(id).load ? undefined : 1 }, { stow: [4, 5, 8, 4, 10] }, { planks: pick([0, 3, 6]) }, { place: [1.4, room.room.ship.deck, 1.5] }, { mine: true }, { hour: 23 }, { flood: 1.3 },
     ]));
   };
   for (; n < minutes * 3600 && faults.length < 40; n++) {
     cheated = r() < 1 / 400; if (cheated) scene();
-    if (r() < 1 / 2400 && st.players.size < 4) join();
-    if (r() < 1 / 3600 && st.players.size > 1) { const id = pick([...st.players.keys()] as string[]), load = st.players.get(id).load; room.leave(id); if (load && !isBucket(load) && !st.loot.some((a: any) => a.kind === load && !a.by)) fault('loot lost when someone left', load); was.delete(id); hands.delete(id); down.delete(id); }
+    if (r() < 1 / 2400 && people().length < 4) join();
+    if (r() < 1 / 3600 && people().length > 1) { const id = pick(people()), load = st.players.get(id).load; room.leave(id); if (load && !isBucket(load) && !st.loot.some((a: any) => a.kind === load && !a.by)) fault('loot lost when someone left', load); was.delete(id); hands.delete(id); down.delete(id); }
     const go: Record<string, PlayerInput> = {};
     for (const id of st.players.keys() as Iterable<string>) {
       let h = hands.get(id);
@@ -40,6 +42,8 @@ export function fuzz(seed: number, minutes: number, level = 1): { faults: Fault[
     const news = room.sent.slice(told);
     for (const m of news) { const k = m.type === 'news' ? `news ${m.m.id}` : m.type; seen[k] = (seen[k] ?? 0) + 1; }
     room.sent.length = 0;
+    // The next ship has come: those who went down with the last one wake on her deck in this very step.
+    const woke = news.some((m) => m.type === 'news' && m.m.id === 'new-ship');
     // The great chest is never lost: there is always exactly one.
     if (st.loot[0].kind !== LOOT.CHEST) { if (chest !== 'gone') fault('the chest is gone'); chest = 'gone'; }
     const s = st.ship;
@@ -66,8 +70,8 @@ export function fuzz(seed: number, minutes: number, level = 1): { faults: Fault[
       if (o && o.frame === p.frame && o.hp > 0 && hp > 0) {
         // Nothing moves anyone more than 10 cm a step beyond their own way. Squeezed between two things on deck it can briefly be 20.
         const far = Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z), own = Math.max(o.v, Math.hypot(p.vx, p.vy, p.vz)) / 60;
-// The hull shoulders swimmers aside faster than that, so that she never sails through them; and F hauls in whoever is left behind.
-        if (!cheated && p.frame !== FRAME.WATER && far > own * 1.05 + 0.2 && p.station === o.station && (p.station === STATION.NONE || isClimbing(p.station))) fault(`moved too far in one step in frame ${p.frame}, station ${p.station}, ${far > 1 ? 'metres' : 'under a metre'}`, { far, own, by: [p.x - o.x, p.y - o.y, p.z - o.z].map((v) => +v.toFixed(3)), at: [p.x, p.y, p.z].map((v) => +v.toFixed(2)), use: go[id]?.buttons, flood: s.flood, ship: Math.hypot(p.x - s.x, p.z - s.z), speed: s.speed, news: news.map((m) => m.type) });
+// The hull shoulders swimmers aside faster than that, so that she never sails through them.
+        if (!cheated && !woke && p.frame !== FRAME.WATER && far > own * 1.05 + 0.2 && p.station === o.station && (p.station === STATION.NONE || isClimbing(p.station))) fault(`moved too far in one step in frame ${p.frame}, station ${p.station}, ${far > 1 ? 'metres' : 'under a metre'}`, { far, own, by: [p.x - o.x, p.y - o.y, p.z - o.z].map((v) => +v.toFixed(3)), at: [p.x, p.y, p.z].map((v) => +v.toFixed(2)), use: go[id]?.buttons, flood: s.flood, ship: Math.hypot(p.x - s.x, p.z - s.z), speed: s.speed, news: news.map((m) => m.type) });
       }
       if (p.frame === FRAME.SHIP && p.y < -2.5 && !isClimbing(p.station)) fault('fell through the ship', { x: p.x, y: p.y, z: p.z, station: p.station });
       if (p.frame === FRAME.LAND && p.y < landFloor(p.x, p.z, p.y + 1, 1) - 2.2) fault('under the ground', { x: p.x, y: p.y, z: p.z });

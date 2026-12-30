@@ -56,7 +56,7 @@ test('two friends join by link, sail out, dig up all three finds together, and s
   const faults: string[] = [];
   const a = await open(browser, 'seed=5&port=2568', faults);
   const b = await open(browser, `room=${new URL(a.url()).searchParams.get('room')}&port=2568`, faults);
-  await expect.poll(() => a.evaluate(() => window.__dm.net().room.state.players.size)).toBe(2);
+  await expect.poll(() => a.evaluate(() => window.__dm.net().crewSize)).toBe(2);
   await expect(a.locator('#task')).toContainText('Find the treasure');
   // The note says its piece for four seconds and goes. The gold mark on the compass stays.
   await expect(a.locator('#task')).toBeHidden({ timeout: 8000 });

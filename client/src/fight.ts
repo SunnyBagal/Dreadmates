@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  GUN, LOOT, MAX_CREW, MORTAR, RAIDER, STATION, ballAt, barrel, clamp, groundHeight, hullHalfWidth, launch, layOf, muzzle, reloadOf, sailEfficiency, shipPose, shipToWorld, smoothstep, sweepShip, traverseOf, windDirection, wrapAngle,
+  GUN, LOOT, BODIES, MORTAR, RAIDER, STATION, ballAt, barrel, clamp, groundHeight, hullHalfWidth, launch, layOf, muzzle, reloadOf, sailEfficiency, shipPose, shipToWorld, smoothstep, sweepShip, traverseOf, windDirection, wrapAngle,
   type PlayerInput, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
@@ -22,10 +22,11 @@ import { C, S } from './timeline.ts';
 interface Hit { id: number; t: number; k: 'ship' | 'rock' | 'sea' | 'flesh'; ship: number; x: number; y: number; z: number }
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const NEWS: Record<string, string> = {
-  'foe-sunk': 'She is going down!', sunk: 'The ship is lost. Swim clear!', 'new-ship': 'A new ship, and a fresh start.', tight: 'All patched. The pumps will clear the water.', 'tight-full': 'All patched, but there is too much water for the pumps. Fetch the bucket from the mast!',
+  'foe-sunk': 'She is going down!', sunk: 'The ship is lost. Swim clear!', 'new-ship': 'A new ship, and a fresh start.', tight: 'All patched. The pumps will clear the water.', 'tight-full': 'All patched, but there is too much water for the pumps. Fetch a bucket from the mast!',
+  planked: 'A new plank. She is sounder for it.', sound: 'Sound as the day she was launched.',
   'foe-leaves': 'The raiders turn away. They keep clear of the islands.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
   'lair-found': 'Widowmaw. The charts say nothing of it, and sailors will not speak of it.', 'lair-quiet': 'The island is quiet. For now.', 'hoard-sunk': 'The hoard has gone to the bottom!',
-  'coffer-sunk': 'A small chest has gone to the bottom.', fruit: 'Fruit for the larder.', 'larder-full': 'The larder is full.',
+  'coffer-sunk': 'A small chest has gone to the bottom.', fruit: 'Fruit for the larder.', 'larder-full': 'The larder is full.', stowed: 'Planks for the store.',
 };
 const POINTS = ['ahead', 'off the left bow', 'to the left', 'off the left quarter', 'astern', 'off the right quarter', 'to the right', 'off the right bow'];
 
@@ -34,7 +35,7 @@ export class Fight {
   readonly fx: BattleFx;
   readonly ladder = new Ladder();
   readonly ship: ShipMesh;
-  readonly hold: HoldDamage;
+  hold: HoldDamage;
   readonly crew: CrewMesh[];
   readonly men = new RaiderCrew();
   readonly pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
@@ -128,8 +129,7 @@ export class Fight {
       let to = 0, up: number = GUN.rest, k = 1 - Math.exp(-dt * 3);
       // Our own barrel lies just where we look.
       if (i === gun) { this.point(ours, c, traverseOf(c, controls.yaw), layOf(c, controls.pitch)); to = this.lie.traverse; up = this.lie.lift; k = 1; }
-      else if (T[S.bstation] === STATION.CANNON + i) { this.point(ours, c, T[S.bctl], T[S.bctl2]); to = this.lie.traverse; up = this.lie.lift; k = 1 - Math.exp(-dt * 24); }
-      else for (let p = 0; p < MAX_CREW; p++) {
+      else for (let p = 0; p < BODIES; p++) {
         const o = S.crew + p * C.size;
         if (p !== net.slot && T[o + C.on] && T[o + C.station] === STATION.CANNON + i) { this.point(ours, c, T[o + C.ctl], T[o + C.ctl2]); to = this.lie.traverse; up = this.lie.lift; k = 1 - Math.exp(-dt * 24); }
       }

@@ -28,14 +28,18 @@ export interface Arms {
   charge: number;
   /** Counts every shot and swing, round and round from 0 to 255. A change is a blow struck. */
   blows: number;
+  /** Steps since the blade was raised to guard, stopping at a small number, or 0 when it is down. */
+  guard: number;
+  /** Which of the three cuts the last blow was, 0 to 2. */
+  cut: number;
 }
-export const freshArms = (): Arms => ({ item: ITEM.HANDS, pistol: PISTOL.holds, rifle: RIFLE.holds, wait: 0, charge: 0, blows: 0 });
+export const freshArms = (): Arms => ({ item: ITEM.HANDS, pistol: PISTOL.holds, rifle: RIFLE.holds, wait: 0, charge: 0, blows: 0, guard: 0, cut: 0 });
 export const gunOf = (item: number): Gun | undefined => (item === ITEM.PISTOL ? PISTOL : item === ITEM.RIFLE ? RIFLE : undefined);
 export const loaded = (a: Partial<Arms>, item: number): number => (item === ITEM.PISTOL ? a.pistol : item === ITEM.RIFLE ? a.rifle : 0) ?? 0;
 
-/** What is really in their hand. Full arms, a station, a climb or a swim all leave it empty. */
+/** What is really in their hand. Full arms, a station or a climb leave it empty, and in the water only a blade is any use. */
 export const wields = (p: PlayerState): number =>
-  p.station === STATION.NONE && !p.load && p.frame !== FRAME.WATER ? p.item ?? ITEM.HANDS : ITEM.HANDS;
+  p.station === STATION.NONE && !p.load && (p.frame !== FRAME.WATER || p.item === ITEM.SWORD) ? p.item ?? ITEM.HANDS : ITEM.HANDS;
 
 /** One step of whatever is in hand. `pressed` holds the buttons that went down this step. */
 export function stepArms(p: PlayerState, i: PlayerInput, pressed: number): void {

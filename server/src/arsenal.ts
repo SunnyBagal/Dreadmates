@@ -1,5 +1,5 @@
 import {
-  EYE, FRAME, ITEM, SWORD, aimAt, flyBall, gunOf, shipToWorld,
+  EYE, FRAME, ITEM, SWORD, aimAt, flyBall, gunOf, shipToWorld, worldY,
   type PlayerInput, type PlayerState, type Pose, type Sea, type ShipDef, type Struck, type Timber, type Vec3,
 } from '@dreadmates/shared';
 import type { Targets } from './targets.ts';
@@ -48,7 +48,7 @@ export class Arsenal {
   blow(p: PlayerState & { slot: number }, i: PlayerInput, t: number, sea: Sea): void {
     const ago = i.seen === undefined ? 0 : Math.min(PAST, wrap(Math.round(t * 60) - i.seen));
     const pose = this.ours.at(ago), { from, to, dir } = this;
-    if (p.frame === FRAME.SHIP) shipToWorld(pose, p.x, p.y, p.z, from); else { from.x = p.x; from.y = p.y; from.z = p.z; }
+    if (p.frame === FRAME.SHIP) shipToWorld(pose, p.x, p.y, p.z, from); else { from.x = p.x; from.y = p.frame === FRAME.WATER ? worldY(p.y, sea.height(p.x, p.z)) : p.y; from.z = p.z; }
     from.y += EYE;
     aimAt(i.aimYaw ?? 0, i.aimPitch ?? 0, dir);
     const item = p.item ?? ITEM.HANDS, gun = gunOf(item);
