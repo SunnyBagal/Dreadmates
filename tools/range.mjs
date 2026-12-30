@@ -73,9 +73,11 @@ async function hit(up, side) {
   await p.evaluate((o) => { Object.assign(window.mark, o); const n = window.__dm.net(), on = n.onBattle; n.onBattle = (k, m) => { on(k, m); if (k === 'shot' && m.slot === n.slot) window.last = m; }; }, { up, side });
   for (const far of FAR) {
     const got = [], size = [];
-    for (let i = 0; i < 3; i++) for (let n = 0; n < 2; n++) {
-      await put(p, far); await p.evaluate((i) => { window.mark.i = i; window.last = undefined; }, i);
-      await p.waitForTimeout(650);
+    for (let n = 0; n < 2; n++) for (let i = 0; i < 3; i++) {
+      // A new raider for every round of three, and time for her men to cross to our side: until then they are not yet where they are drawn.
+      if (!i) { await put(p, far); await p.waitForTimeout(2000); }
+      await p.evaluate((i) => { window.mark.i = i; window.last = undefined; window.say({ loaded: true }); }, i);
+      await p.waitForTimeout(500);
       size.push(await drawn(p));
       await p.evaluate(() => { dispatchEvent(new MouseEvent('mousedown', { button: 0 })); dispatchEvent(new MouseEvent('mouseup', { button: 0 })); });
       await p.waitForFunction(() => window.last, null, { timeout: 2000 }).catch(() => {});
