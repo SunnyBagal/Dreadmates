@@ -38,6 +38,8 @@ export class Arsenal {
   private send: (type: string, m: unknown) => void;
   /** Somebody of ours has hurt something. */
   private hit: (slot: number, damage: number) => void;
+  /** And who wants to know what it was. */
+  readonly found: ((slot: number, list: Targets, id: number) => void)[] = [];
   private from = vec(); private to = vec(); private dir = vec();
   private wood: Timber[];
 
@@ -63,6 +65,7 @@ export class Arsenal {
       to.x = from.x + (to.x - from.x) * along; to.y = from.y + (to.y - from.y) * along; to.z = from.z + (to.z - from.z) * along;
       k = 'flesh';
       best.strike(id, gun.damage * (head ? HEADSHOT.times : 1), dir.x * gun.push, dir.z * gun.push, p.slot, true, head);
+      if (best.kind !== KIND.POWDER) for (const fn of this.found) fn(p.slot, best, id);
       if (best.kind !== KIND.POWDER) this.hit(p.slot, gun.damage * (head ? HEADSHOT.times : 1));
     }
     this.send('shot', { t, slot: p.slot, item, a: [from.x, from.y, from.z], b: [to.x, to.y, to.z], k, ...(head ? { head } : {}) } satisfies ShotNews);
@@ -101,6 +104,7 @@ export class Arsenal {
         at.push([chest.x + (to.x - chest.x) * h.along, chest.y + (to.y - chest.y) * h.along, chest.z + (to.z - chest.z) * h.along]);
         // Away from the striker, whichever way the edge was going.
         g.strike(h.id, k.damage, Math.sin(yaw) * k.push, Math.cos(yaw) * k.push, p.slot, false);
+        if (g.kind !== KIND.POWDER) for (const fn of this.found) fn(p.slot, g, h.id);
         if (g.kind !== KIND.POWDER) this.hit(p.slot, k.damage);
       }
     }

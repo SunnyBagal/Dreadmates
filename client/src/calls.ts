@@ -9,7 +9,7 @@ const STAYS = 0.9, WORD = 2.2, WHY = 1.8;
 
 /** Our two dials, and what the whole crew sees and hears when an ultimate is called: the shout, and a flare from whoever calls it. */
 export class Calls {
-  private box = el('', 'div'); private shout = el('', 'div'); private word = el('', 'div'); private why = el('why');
+  private box = el('', 'div'); private shout = el('', 'div'); private word = el('', 'div'); private why = el('why'); private tip = el('tip'); private tipped = '';
   private who = el('caller'); private cry = el('cry'); private fuse = el('', 'b'); private bar = el('fuse');
   private hero = 0;
   private quick: ReturnType<typeof port> | undefined; private pips: HTMLElement[] = []; private left = -1;
@@ -59,7 +59,7 @@ export class Calls {
     big.setAttribute('aria-label', m.ult.name);
     big.append(el('ring'), p.box, pct);
     this.ultimate = { box: big, pct };
-    this.box.append(this.quick.box, big, this.why);
+    this.box.append(this.quick.box, big, this.why, this.tip);
   }
   /** How full our ultimate is, or how much of it is still to run. */
   private dial(v: View): void {
@@ -84,6 +84,8 @@ export class Calls {
     this.mine = v.clock;
     this.call(v, net.slot, this.hero, v.t);
   }
+  /** What the key would do now, under its dial. */
+  hint(text: string): void { if (text !== this.tipped) { this.tipped = text; this.tip.textContent = text; } }
   /** The server would not have it. */
   no(why: string): void { this.why.textContent = why; this.why.classList.add('on'); this.shows.why = WHY; if (this.mine > 0) { this.mine = -9; this.shows.shout = 0.01; this.flare.left = 0; } }
 

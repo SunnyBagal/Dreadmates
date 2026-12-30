@@ -141,7 +141,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.targets.push(this.sharks);
     this.targets.push(new Ships(this.battle, (x, z) => this.sea.height(x, z)));
     this.arsenal = new Arsenal(this.ship, this.battle.foes, this.targets, (type, m) => this.tell(type, m), (slot, damage) => this.ables.ults.charge(slot, damage / CHARGE.harm));
-    this.battle.home = (slot) => this.ables.ults.charge(slot, CHARGE.ball);
+    this.battle.homes.push((slot) => this.ables.ults.charge(slot, CHARGE.ball));
     this.state.bound = 0;
     this.brains = new Brains({
       st: this.state, def: this.ship, sim: this.sim, pose: this.pose, sea: this.sea, battle: this.battle, haul: this.haul, helm: this.bo, targets: this.targets,
@@ -149,7 +149,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     });
     this.ables = new Ables({
       st: this.state, def: this.ship, sim: this.sim, pose: this.pose, sea: this.sea, battle: this.battle, haul: this.haul, guards: this.guards, targets: this.targets,
-      hurt: (p, by) => this.hurt(p, by), raise: (p) => this.raise(p), tell: (type, m) => this.tell(type, m), seal: (h) => { this.battle.timbers.seal(h); this.dry(); }, line: (p, s) => { this.lines[p.slot] = s; }, hull: (f) => this.hullOf(f), afloat: (h) => this.afloat(h),
+      hurt: (p, by) => this.hurt(p, by), raise: (p) => this.raise(p), tell: (type, m) => this.tell(type, m), seal: (h) => { this.battle.timbers.seal(h); this.dry(); }, line: (p, s) => { this.lines[p.slot] = s; }, hull: (f) => this.hullOf(f), hot: this.arsenal.found, afloat: (h) => this.afloat(h),
     }, (p, why) => { for (const [id, o] of this.state.players) if (o === p) this.clients.find((c) => c.sessionId === id)?.send('not-yet', { why }); });
     // In tests of other things he keeps to the wheel, the anchor and the guns, unless they ask for the whole of him.
     this.brains.free = options.mates === undefined ? process.env.DM_TEST !== '1' : finite(options.mates, 0, 1, 1) > 0;

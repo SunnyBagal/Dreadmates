@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { CUTTER, DT, FRAME, SWELL, STATION, crestAt, noCrest, rng, stepShip } from '@dreadmates/shared';
+import { CUTTER, DT, FRAME, HERO, SWELL, STATION, crestAt, noCrest, rng, stepShip, type PlayerInput } from '@dreadmates/shared';
 import * as G from '../../shared/src/heroes/gale.ts';
 import * as S from '../../shared/src/heroes/silk.ts';
 import * as F from '../../shared/src/heroes/saffron.ts';
 import * as J from '../../shared/src/heroes/juno.ts';
 
 const ship = (o = {}) => ({ x: 0, z: 0, heading: 0, speed: 0, flood: 0, wheel: 0, sail: 1, trim: 0, anchor: 0, pace: 1, turn: 0, ...o });
-const spend = (p: any) => { p.cool = 100; };
-const p0 = (o = {}): any => ({ frame: FRAME.SHIP, x: 1, y: 1.5, z: 2, vx: 0, vy: 0, vz: 0, grounded: true, station: 0, ctl: 0, ctl2: 0, held: 0, load: 0, yaw: 0, pitch: 0, hook: 0, knack: 0, ax: 0, ay: 0, az: 0, cool: 0, ...o });
+const i0 = {} as PlayerInput;
+const p0 = (o = {}): any => ({ frame: FRAME.SHIP, x: 1, y: 1.5, z: 2, vx: 0, vy: 0, vz: 0, grounded: true, station: 0, ctl: 0, ctl2: 0, held: 0, load: 0, yaw: 0, pitch: 0, hook: 0, knack: 0, ax: 0, ay: 0, az: 0, cool: 0, hero: HERO.SILK, ...o });
 
 describe('Gale', () => {
   it('fills the sail towards the bow, stands a wall over the side, and blows people about anywhere else', () => {
@@ -50,15 +50,15 @@ describe('Gale', () => {
 
 describe('Silk', () => {
   it('changes places with the straw man, and back, always to where they themselves have stood', () => {
-    const p = p0(); S.silk.begin(p, spend); expect(S.strawOut(p)).toBe(true);
+    const p = p0(); S.silk.begin!(p, i0); expect(S.strawOut(p)).toBe(true);
     p.x = -1; p.z = -3;
-    expect(S.silk.again(p)).toBe(true); expect([p.x, p.z, p.ax, p.az]).toEqual([1, 2, -1, -3]);
-    expect(S.silk.again(p)).toBe(true); expect([p.x, p.z]).toEqual([-1, -3]);
+    expect(S.silk.again!(p, i0)).toBe(true); expect([p.x, p.z, p.ax, p.az]).toEqual([1, 2, -1, -3]);
+    expect(S.silk.again!(p, i0)).toBe(true); expect([p.x, p.z]).toEqual([-1, -3]);
   });
   it('does nothing swimming, in the air, at work or with arms full, and costs nothing then', () => {
-    for (const o of [{ frame: FRAME.WATER }, { grounded: false }, { station: STATION.HELM }, { load: 1 }]) { const p = p0(o); S.silk.begin(p, spend); expect(p.cool).toBe(0); expect(S.strawOut(p)).toBe(false); }
+    for (const o of [{ frame: FRAME.WATER }, { grounded: false }, { station: STATION.HELM }, { load: 1 }]) { const p = p0(o); S.silk.begin!(p, i0); expect(p.cool).toBe(0); expect(S.strawOut(p)).toBe(false); }
   });
-  it('is gone when his time is up', () => { const p = p0(); S.silk.begin(p, spend); for (let i = 0; i < S.STRAW.steps; i++) S.silk.during(p); expect(S.strawOut(p)).toBe(false); expect(S.silk.again(p)).toBe(false); });
+  it('is gone when his time is up', () => { const p = p0(); S.silk.begin!(p, i0); for (let i = 0; i < S.STRAW.steps; i++) S.silk.during!(p, i0); expect(S.strawOut(p)).toBe(false); expect(S.silk.again!(p, i0)).toBe(false); });
   it('sends the false ships out to either side, never through us or one another, without a jump', () => {
     const from = { x: 10, z: 5, yaw: 1.1, speed: 7 }, a = { x: 0, z: 0, heading: 0 }, b = { ...a }, was = { ...a };
     for (let t = 0; t < S.FLEET.lasts; t += DT) {
