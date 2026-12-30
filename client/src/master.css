@@ -1,8 +1,8 @@
-/* The Bellwarden's bar: a trough of black iron with his fire in it, notched where he changes. */
+/* The Bellwarden's bar: a gilt frame with his fire in it, notched where he changes. */
 #master { position: absolute; left: 50%; top: 22px; width: min(620px, 44vw); transform: translateX(-50%); text-align: center; text-shadow: var(--edged); animation: master-in .6s ease-out; }
 #master[hidden] { display: none; }
 #master h2 { margin: 0 0 5px; font: 700 30px/1 var(--carved); color: #ffe3b8; }
-#master > div { position: relative; height: 15px; padding: 0; background: #1a0d08; border: 3px solid #2a190e; outline: 2px solid #8c5c33; border-radius: 3px 6px 4px 7px; box-shadow: 0 3px 8px #000a; overflow: hidden; }
+#master > div { position: relative; height: 15px; padding: 0; background: #1a0d08; border: 3px solid #2a190e; outline: 2px solid #dea551; border-radius: 2px; box-shadow: 0 3px 8px #000a; overflow: hidden; }
 #master s, #master b { position: absolute; inset: 0; transform-origin: 0 50%; }
 #master s { background: #f3d9a4; } #master b { background: linear-gradient(#d2512c, #8d2413 65%, #6d1a0e); transition: background .4s; }
 #master i { position: absolute; top: -3px; bottom: -3px; width: 4px; margin-left: -2px; background: #2a190e; } #master i:nth-of-type(1) { left: 33.333%; } #master i:nth-of-type(2) { left: 66.667%; }
