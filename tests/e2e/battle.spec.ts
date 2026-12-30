@@ -22,12 +22,12 @@ test('man a cannon and sink a raider with 150 ms of delay, while a mate watches'
   const answer = await a.evaluate(async () => {
     const f = window.__dm.fight(), t0 = performance.now();
     window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); window.dispatchEvent(new MouseEvent('mouseup', { button: 0 }));
-    while (f.since[0][2] > 5 && performance.now() - t0 < 2000) await new Promise(requestAnimationFrame);
+    while (f.since[2] > 5 && performance.now() - t0 < 2000) await new Promise(requestAnimationFrame);
     return performance.now() - t0;
   });
   expect(answer).toBeLessThan(100);
   // The mate sees it fired too.
-  await expect.poll(() => b.evaluate(() => window.__dm.fight().since[0][2])).toBeLessThan(2);
+  await expect.poll(() => b.evaluate(() => window.__dm.fight().since[2])).toBeLessThan(2);
 
   // Keep the gun on her, holding the button to fire as fast as it loads.
   await a.evaluate(() => {
@@ -36,12 +36,12 @@ test('man a cannon and sink a raider with 150 ms of delay, while a mate watches'
     setInterval(() => {
       // Point where she will be when the ball gets there, and tip the barrel up for the drop. The ball keeps our own way, so only the difference between the ships counts.
       const T = d.net().timeline.now, vx = Math.sin(T[15]) * T[16] - Math.sin(T[4]) * T[5], vz = Math.cos(T[15]) * T[16] - Math.cos(T[4]) * T[5];
-      let dx = f.pose.x - d.pose.x, dz = f.pose.z - d.pose.z;
+      let dx = f.foes[0].pose.x - d.pose.x, dz = f.foes[0].pose.z - d.pose.z;
       const time = Math.hypot(dx, dz) / 75;
       dx += vx * time; dz += vz * time;
       const far = Math.hypot(dx, dz) - 2.4, drop = 10 * (far / 75) ** 2;
       d.controls.yaw = turn(Math.atan2(dx, dz) - d.pose.heading);
-      d.controls.pitch = Math.atan((f.pose.y + 1.2 - (d.pose.y + 2.1) + drop) / far);
+      d.controls.pitch = Math.atan((f.foes[0].pose.y + 1.2 - (d.pose.y + 2.1) + drop) / far);
     }, 50);
   });
   await expect(b.locator('#foe-line')).toContainText('sinking', { timeout: 32000 });
@@ -185,7 +185,8 @@ test('swim out of a sinking ship, then hold F and wake aboard the next one', asy
   await expect(p.locator('#gauge')).toContainText('Give up');
   await expect.poll(async () => (await self(p)).frame, { timeout: 14000 }).toBe(0);
   await p.keyboard.up('f');
-  expect(await flood(p)).toBe(0);
+  // The picture runs a tenth of a second behind our own hands.
+  await expect.poll(() => flood(p)).toBe(0);
   expect(faults).toEqual([]);
 });
 
@@ -197,8 +198,9 @@ test('Bo hauls the anchor and sails where you look, stops when told, and hands o
   await expect(p.locator('#bo')).toHaveText('waiting for orders');
   await face(p, -0.6);
   await p.keyboard.press('t');
-  await expect(p.locator('#bo')).toContainText('sailing');
-  await expect.poll(async () => (await now()).speed, { timeout: 15000 }).toBeGreaterThan(4);
+  // He walks to the capstan and hauls for himself: 7 seconds to weigh, and 12 or 13 until she makes 4 m/s.
+  await expect(p.locator('#bo')).toContainText('sailing', { timeout: 12000 });
+  await expect.poll(async () => (await now()).speed, { timeout: 20000 }).toBeGreaterThan(4);
   await expect.poll(async () => Math.abs((await now()).heading + 0.6), { timeout: 12000 }).toBeLessThan(0.06);
   await p.keyboard.down('t'); await p.waitForTimeout(700); await p.keyboard.up('t');
   await expect(p.locator('#bo')).toHaveText('waiting for orders', { timeout: 12000 });
