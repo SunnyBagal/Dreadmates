@@ -42,8 +42,8 @@ export function fight(heroes: readonly number[], seed: number, charge = 0, limit
           if ((hero === HERO.SAFFRON && !works(WORK.POT) || hero === HERO.SILK && !works(WORK.STRAW)) && p.station >= STATION.CANNON) { p.station = STATION.NONE; p.grounded = true; at[k] = -1; input.buttons = BTN.ABILITY; o.qs++; }
           if (hero === HERO.JUNO && far < 32) { input.aimPitch = Math.atan2(f.pose.y + RAIDER.deck + 0.9 - (room.pose.y + p.y + EYE), far); input.buttons |= BTN.ABILITY; o.qs++; }
         }
-        // The wave runs the way we sail, and wants her lying across it.
-        if (hero === HERO.GALE && full) input.aimYaw = s.heading;
+        // Gale looks astern for it, so the wave meets us bow on and the raider lying across it. Riding it carries us out of the fight.
+        if (hero === HERO.GALE && full) input.aimYaw = s.heading + Math.PI;
         const when = hero === HERO.TULLY ? s.flood > 0.6 : hero === HERO.ROOK ? far < 60 : hero === HERO.GALE ? near && Math.abs(Math.sin(f.heading - s.heading)) > 0.75 : hero === HERO.JUNO ? far < 38 : hero === HERO.SAFFRON ? far < 20 : hero === HERO.SILK ? far < 85 : near && off < 0.8;
         if (full && when && f.boardable && i % 20 === 0) { input.hands = HANDS.ULT; o.ults++; }
         go[id] = input;
