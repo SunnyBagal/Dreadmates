@@ -1,23 +1,36 @@
+/** What each slider in the Esc panel moves. `all` is over the other three. */
+export type Group = 'all' | 'music' | 'effects' | 'voices';
+
 /** Every sound is made here from noise and sine waves. Nothing is downloaded. */
 export class Audio {
   private ctx: AudioContext | undefined;
+  /** Where `hiss` and `tone` play: effects, or voices inside `voiced`. */
   private out!: GainNode;
+  private groups: Partial<Record<Group, GainNode>> = {};
   private noise!: AudioBuffer;
-  private level = 0.8;
+  private levels: Record<Group, number> = { all: 0.64, music: 0.25, effects: 1, voices: 1 };
 
   /** Browsers only allow sound after a click or key, so this is called from one. */
   wake(): void {
     if (this.ctx) { if (this.ctx.state === 'suspended') void this.ctx.resume(); return; }
     const c = (this.ctx = new AudioContext());
-    const squash = c.createDynamicsCompressor();
-    this.out = c.createGain();
-    this.out.gain.value = this.level;
-    this.out.connect(squash).connect(c.destination);
+    const group = (g: Group) => { const n = (this.groups[g] = c.createGain()); n.gain.value = this.levels[g]; return n; };
+    const all = group('all'), music = group('music'), effects = group('effects'), voices = group('voices');
+    // Loud effects are squashed together. Music goes round that, or every cannon would make it gasp, and a last limiter keeps the sum clean.
+    const squash = c.createDynamicsCompressor(), limit = c.createDynamicsCompressor();
+    limit.threshold.value = -2; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.002; limit.release.value = 0.12;
+    effects.connect(squash); voices.connect(squash);
+    squash.connect(all); music.connect(all);
+    all.connect(limit).connect(c.destination);
+    this.out = effects;
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  volume(v: number): void { this.level = v; if (this.ctx) this.out.gain.value = v; }
+  /** Loudness of one group, 0 to 1. Eased, so dragging a slider never crackles. */
+  volume(g: Group, v: number): void { this.levels[g] = v; if (this.ctx) this.groups[g]!.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02); }
+  /** Whatever is played inside belongs to the voices group: cries, grunts and calls. `this.voiced(() => this.tone(...))` */
+  protected voiced(play: () => void): void { const was = this.out; this.out = this.groups.voices!; play(); this.out = was; }
 
   /** Filtered noise that falls from one pitch to another. */
   private hiss(gain: number, from: number, to: number, seconds: number, after = 0, type: BiquadFilterType = 'lowpass'): void {
