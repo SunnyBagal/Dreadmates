@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { hourAt, lerp, sightIn, smoothstep, windDirection } from '@dreadmates/shared';
+import { hourAt, lerp, smoothstep, windDirection } from '@dreadmates/shared';
 import { Hours, film } from './hours.ts';
 import { noiseTexture, rippleNormals } from './textures.ts';
 import { DEPTHS_GLSL } from './water.ts';
@@ -105,7 +105,7 @@ export class Env {
   /** How far a diver sees before the water has swallowed everything, in metres. */
   get murkSight(): number { return 62 / this.u.uMurk.value; }
   /** How far off the haze hides everything, in metres. What lies beyond need not be drawn. */
-  get sight(): number { return sightIn(this.hours.haze); }
+  get sight(): number { return 2.05 / this.hours.haze; }
   /**
    * Keep the shadow area over whatever the player is standing on. On a slow machine shadows are drawn afresh only every
    * so many frames (`every`). In between the old ones are carried along with the ship they fall on, or they would slip across her deck.

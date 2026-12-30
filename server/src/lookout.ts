@@ -1,6 +1,6 @@
 import { StateView } from '@colyseus/schema';
 import type { Client } from '@colyseus/core';
-import { DRAWN, FRAME, LAIR, PIT, RAIDER_SIZE, approach, shipToWorld, sightAt, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import { DRAWN, FRAME, LAIR, PIT, RAIDER_SIZE, approach, shipToWorld, sightNow, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
 import { SEEN, type PlayerSchema, type VoyageState } from './schema.ts';
 
 /**
@@ -37,7 +37,7 @@ export class Lookout {
   /** Before every update, and as soon as someone joins. `calm` is where the storm is heading. Players on a new connection are picked up here by themselves. */
   look(clients: Iterable<Client>, calm: number): void {
     const st = this.st, ahead = approach(st.storm, calm, AHEAD / 25);
-    const sight = Math.max(sightAt(st.t, st.storm), sightAt(st.t + AHEAD, ahead)), here = new Set<Client>();
+    const sight = Math.max(sightNow(st.t, st.storm), sightNow(st.t + AHEAD, ahead)), here = new Set<Client>();
     for (const c of clients) {
       here.add(c);
       const p = st.players.get(c.sessionId);

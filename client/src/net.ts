@@ -6,6 +6,8 @@ export type Mate = PlayerState & { slot: number; hero: number; name: string; bot
 type Crew = Mate;
 export interface Hole { x: number; y: number; z: number; open: boolean; mend: number }
 interface Voyage { t: number; storm: number; level: number; captain: number; brig?: boolean; ship: ShipState; foe: number; /** Missing while she is too far off, or too well hidden by the dark, for us to be told of her. */ enemy?: ShipState; men: number; holes: ArrayLike<Hole>; hull: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; gold: number; food: number; planks: number; voyage: number; site: number; lair: boolean; players: Map<string, Crew> }
+/** What the band plays. See `server/src/conductor.ts`. */
+interface Voyage { tune: number; tuneAt: number; danger: number }
 type Input = { data: PlayerInput; send(): number };
 
 export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number; mates?: number; hero?: number; name?: string; team?: number[]; brig?: boolean }

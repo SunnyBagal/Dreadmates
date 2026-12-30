@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { DRAWN, FRAME, GUARD_POSTS, LAIR, LOOT, RAIDER_SIZE, sightAt } from '@dreadmates/shared';
+import { DRAWN, FRAME, GUARD_POSTS, LAIR, LOOT, RAIDER_SIZE, sightNow } from '@dreadmates/shared';
 import { Wire } from './wire.ts';
 
 const open: Wire[] = [];
@@ -11,7 +11,7 @@ const holdFoe = (w: Wire, far: number): void => { Object.assign(w.room.battle.fo
 
 describe('what each player is sent', () => {
   it('says nothing of a raider the dark hides, and shows her well before she could be seen', () => {
-    const w = sail({ hour: 0 }), sight = sightAt(w.room.state.t, 0) + RAIDER_SIZE, camera = (w.room.ship.bow - w.room.ship.stern) * 1.15;
+    const w = sail({ hour: 0 }), sight = sightNow(w.room.state.t, 0) + RAIDER_SIZE, camera = (w.room.ship.bow - w.room.ship.stern) * 1.15;
     w.cheat('a', { foe: { far: 330 } });
     for (let far = 330, shown = 0; far > 40; far -= 0.35) { // About twenty metres a second, which is as fast as two ships can close.
       holdFoe(w, far); w.step();

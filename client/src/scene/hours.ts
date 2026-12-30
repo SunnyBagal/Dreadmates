@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, darkness, hazeOf, lerp, smoothstep } from '@dreadmates/shared';
+import { clamp, darkness, hazeAt, lerp, smoothstep } from '@dreadmates/shared';
 
 const c = (hex: number) => new THREE.Color(hex);
 /** Straight light values, not screen colours. Dark ones have to be given this way: the film curve crushes them. */
@@ -65,7 +65,7 @@ export class Hours {
     this.light.set(Math.sin(round) * Math.cos(up), Math.sin(up), Math.cos(round) * Math.cos(up));
     this.lit = lerp(p.lit, q.lit, k);
     this.rose = lerp(p.rose, q.rose, k);
-    this.haze = hazeOf(this.dark, storm);
+    this.haze = hazeAt(this.dark, storm);
   }
 }
 

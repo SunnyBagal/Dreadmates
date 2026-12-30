@@ -45,7 +45,7 @@ await Promise.all(pages.map(async (p, n) => {
 }));
 const spent = (performance.now() - began) / 1000; await wait(800);
 const heap1 = await heap(), said = await server.ask();
-const views = await Promise.all(pages.map((p) => p.evaluate(() => { const v = window.__dm.net().voyage; return { crew: v.players.size, gold: v.gold, level: v.level, ...window.__soak }; })));
+const views = await Promise.all(pages.map((p) => p.evaluate(() => { const v = window.__dm.net().voyage; return { crew: [...v.players.keys()].filter((k) => k !== 'bo').length, gold: v.gold, level: v.level, ...window.__soak }; })));
 views.forEach((v, n) => console.log(`page ${n}   ${v.lost ? 'LOST THE LINE' : 'still aboard'}   crew ${v.crew}   gold ${v.gold}   put right at most ${(v.worst * 100).toFixed(1)} cm   ${(v.frames / spent).toFixed(0)} frames/s   memory ${heap0[n].toFixed(0)} -> ${heap1[n].toFixed(0)} MB`));
 console.log(`load ${loadavg()[0].toFixed(0)}; server faults ${said.faults}, bad numbers ${said.bad.length}`);
 const kinds = [...new Set(faults)]; console.log(kinds.length ? `${faults.length} errors in the pages:\n${kinds.slice(0, 8).join('\n')}` : 'No errors in the pages');
