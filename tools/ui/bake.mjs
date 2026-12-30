@@ -8,7 +8,7 @@ import { CELL, engrave } from './engrave.mjs';
 import { paste, png, sheet } from './grain.mjs';
 import { ICONS } from './icons.mjs';
 import { S } from './metal.mjs';
-import { edging, key, knob, planking, plate, port, scrap } from './panels.mjs';
+import { edging, key, knob, planking, plate, port, scrap, wear } from './panels.mjs';
 
 const root = new URL('../../', import.meta.url).pathname, to = `${root}client/public/ui/`, tmp = mkdtempSync(`${tmpdir()}/ui-`), css = [];
 mkdirSync(to, { recursive: true });
@@ -46,6 +46,7 @@ save('bars', bars);
 
 save('edge', edging(), 50); save('planks', planking(128, 5), 70);
 save('plate', plate(96, 48, 4, true), 60); save('slab', plate(96, 48, 6, false), 60); save('key', key(), 70);
+save('wear', wear(), 45);
 save('paper', half(scrap(340, 120, 3)), 66); save('signal', half(scrap(340, 110, 9, true)), 62);
 
 writeFileSync(`${root}client/src/sheet.css`, `/* Written by tools/ui/bake.mjs: where each baked piece lies on its sheet. Do not edit. */
