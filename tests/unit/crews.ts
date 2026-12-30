@@ -2,7 +2,7 @@
 // As it stands: Bo aboard to sail, patch and work a gun, the raider of the second chest, four minutes and twenty seconds, and hands that have done this before.
 // BO=0, VOYAGE=0, LIMIT=150 and RAW=1 (hands on their first evening) change that. HEROES=1,4 takes only those, and the pairs they are in. TRICK=1, 2 or 3 gives her captain smoke, red-hot shot or the boarding hook.
 // Nobody here is clever. They press Q when it is plainly the moment, and call an ultimate once it is full.
-import { BTN, DT, EYE, GUN, HANDS, HERO, RAIDER, STATION, WORK, heroOf, onShip, rng } from '@dreadmates/shared';
+import { BTN, DT, EYE, FLEET, GUN, HANDS, HERO, RAIDER, STATION, WIND, WORK, heroOf, onShip, rng } from '@dreadmates/shared';
 import { solve } from '../../server/src/mate.ts';
 import { TestRoom, idle } from './room.ts';
 
@@ -30,21 +30,21 @@ export function fight(heroes: readonly number[], seed: number, charge = 0, limit
         if (room.state.hp[p.slot] > 0 && onShip(p.frame) && (best !== at[k] || p.station !== STATION.CANNON + best)) { if (best !== at[k]) wait[k] = 2.5; at[k] = best; r.cheat(id, { station: STATION.CANNON + best }); }
         const side = d.cannons[best].side, yaw = Math.atan2(f.x - s.x, f.z - s.z); wait[k] -= DT;
         input.yaw = side * Math.PI / 2 + lay.traverse; input.pitch = lay.lift; input.aimYaw = yaw; input.aimPitch = far < 30 ? 0.05 : -0.01;
-        if (wait[k] <= 0 && lay.range < 90 && Math.abs(lay.traverse) < GUN.traverse) { input.yaw += shake() * wide; input.pitch += shake() * high; input.buttons = BTN.FIRE; wait[k] = room.state.works.some((w: any) => w.kind === WORK.FLEET) ? 7 : again; }
+        if (wait[k] <= 0 && lay.range < 90 && Math.abs(lay.traverse) < GUN.traverse) { input.yaw += shake() * wide; input.pitch += shake() * high; input.buttons = BTN.FIRE; wait[k] = room.state.works.some((w: any) => w.kind === WORK.FLEET) ? FLEET.shown + 0.2 : again; }
         const near = f.boardable && far < 85;
         // With Ember or Rook aboard and half ready or more, Tully keeps the oak for their ultimate.
         const friend = heroes.some((h, j) => (h === HERO.EMBER || h === HERO.ROOK) && room.state.ults[ps[j].slot] > 40);
         if ((hero === HERO.EMBER && far < 24 && far > 8 || hero === HERO.TULLY && near && !room.state.works.some((w: any) => w.kind === WORK.BULWARK) && (!friend || room.state.works.some((w: any) => w.kind === WORK.CHOIR || w.kind === WORK.LINES))) && f.boardable && p.cool <= 0 && i % 20 === 0) { input.buttons |= BTN.ABILITY; o.qs++; }
-        // The other four. Saffron and Silk step back from the gun for theirs; Gale looks at the raider, and Juno at one of her men.
+        // The other four. Saffron and Silk step back from the gun for theirs, Silk only when their muskets have told; Gale looks out over the side at the raider, and Juno at one of her men.
         const works = (kind: number) => room.state.works.some((w: any) => w.kind === kind);
         if (p.cool <= 0 && near && i % 20 === 0) {
-          if (hero === HERO.GALE && !works(WORK.WIND)) { input.buttons |= BTN.ABILITY; o.qs++; }
-          if ((hero === HERO.SAFFRON && !works(WORK.POT) || hero === HERO.SILK && !works(WORK.STRAW)) && p.station >= STATION.CANNON) { p.station = STATION.NONE; p.grounded = true; at[k] = -1; input.buttons = BTN.ABILITY; o.qs++; }
+          if (hero === HERO.GALE && !works(WORK.WIND) && Math.abs(Math.sin(input.yaw)) > Math.sin(WIND.bow)) { input.buttons |= BTN.ABILITY; o.qs++; }
+          if ((hero === HERO.SAFFRON && !works(WORK.POT) || hero === HERO.SILK && room.state.hp[p.slot] < 60 && !works(WORK.STRAW)) && p.station >= STATION.CANNON) { p.station = STATION.NONE; p.grounded = true; at[k] = -1; input.buttons = BTN.ABILITY; o.qs++; }
           if (hero === HERO.JUNO && far < 32) { input.aimPitch = Math.atan2(f.pose.y + RAIDER.deck + 0.9 - (room.pose.y + p.y + EYE), far); input.buttons |= BTN.ABILITY; o.qs++; }
         }
-        // The wave runs the way we sail, and wants her lying across it.
-        if (hero === HERO.GALE && full) input.aimYaw = s.heading;
-        const when = hero === HERO.TULLY ? s.flood > 0.6 : hero === HERO.ROOK ? far < 60 : hero === HERO.GALE ? near && Math.abs(Math.sin(f.heading - s.heading)) > 0.75 : hero === HERO.JUNO ? far < 38 : hero === HERO.SAFFRON ? far < 20 : hero === HERO.SILK ? far < 85 : near && off < 0.8;
+        // Gale looks astern for it, so the wave meets us bow on, and she must not be lying the same way. Riding it carries us out of the fight.
+        if (hero === HERO.GALE && full) input.aimYaw = s.heading + Math.PI;
+        const when = hero === HERO.TULLY ? s.flood > 0.6 : hero === HERO.ROOK ? far < 60 : hero === HERO.GALE ? near && Math.cos(f.heading - s.heading) < 0.3 : hero === HERO.JUNO ? far < 38 : hero === HERO.SAFFRON ? far < 20 : hero === HERO.SILK ? far < 85 : near && off < 0.8;
         if (full && when && f.boardable && i % 20 === 0) { input.hands = HANDS.ULT; o.ults++; }
         go[id] = input;
       });

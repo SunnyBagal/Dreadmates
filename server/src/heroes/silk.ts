@@ -97,8 +97,10 @@ export class Silk implements HeroPart {
     // `y` is the speed she keeps.
     kit.put({ kind: WORK.FLEET, slot: st.calling.slot, frame: FRAME.WATER, x: sim.x, y: sim.speed, z: sim.z, yaw: sim.heading, n: (1 << FLEET.ships) - 1, seconds: FLEET.lasts });
     kit.battle.ruses.seeming = (f, ours) => this.seem(f, ours);
+    // Guns that go off together all come as a surprise.
+    kit.battle.ruses.ambush = () => { const w = kit.work(WORK.FLEET), since = kit.st.t - this.shown; return !!w?.n && (since >= 0 || since < FLEET.volley - FLEET.shown); };
   }
-  over(): void { this.kit.battle.ruses.seeming = undefined; const w = this.kit.work(WORK.FLEET); if (w) this.kit.clear(w); }
+  over(): void { this.kit.battle.ruses.seeming = this.kit.battle.ruses.ambush = undefined; for (const f of this.kit.battle.foes) f.alarm = false; const w = this.kit.work(WORK.FLEET); if (w) this.kit.clear(w); }
   private seem(f: Foe, ours: Pose): Seeming | undefined {
     const w = this.kit.work(WORK.FLEET);
     if (!w) return undefined;
@@ -131,6 +133,8 @@ export class Silk implements HeroPart {
       if (kit.has(p.slot, BOON.UNSEEN) && p.blows !== this.blows.get(p.slot)) kit.boon(p.slot, BOON.UNSEEN, 0);
       this.blows.set(p.slot, p.blows);
     }
+    const fleet = kit.work(WORK.FLEET);
+    if (fleet) for (const f of kit.battle.foes) f.alarm = f.sailing && fleet.n > 0;
     // A wind that gets up while it still hangs there is in time.
     if (this.soot && (kit.st.t >= this.soot.until || this.blow(this.soot))) this.soot = undefined;
     if (!s) return;

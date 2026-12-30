@@ -38,7 +38,7 @@ export const FLEET = {
   /** How far to each side they draw off, and in how many seconds. */
   wide: 46, spread: 7,
   /** Seconds one of our own guns gives us away for. */
-  shown: 4, /** Closer than this and nobody is fooled. */ near: 24,
+  shown: 2.5, /** Guns that go off within this of the first are part of the same surprise. */ volley: 0.6, /** Closer than this and nobody is fooled. */ near: 24,
   /** How big round a false ship is to a ball. */ girth: 5.5, high: 9,
 } as const;
 /** Where false ship `i` is, `age` seconds after they came out of the smoke. She keeps our way and speed as they were then, and draws off to one side. */

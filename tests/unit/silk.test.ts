@@ -93,6 +93,21 @@ describe("dead men's fleet", () => {
     for (const fn of battle.fired) fn(-1);
     for (let i = 0; i < 10; i++) { r.run(0.2); expect(battle.ruses.seeming?.(foe, pose)).toBeUndefined(); }
   });
+  test('a gun they did not expect strikes twice as hard, with every gun that goes off beside it', () => {
+    const { r } = fleet(), { battle, pose, sim } = r.room, fire = () => { battle.loaded.fill(0); battle.fire(0, 0, 0, pose, sim); return battle.shots.at(-1).sly; };
+    expect(fire()).toBe(true); expect(fire()).toBe(true);
+    r.run(FLEET.volley + 0.1); expect(fire()).toBe(false);
+    r.run(FLEET.shown + 0.1); expect(fire()).toBe(true);
+    r.run(FLEET.lasts); expect(fire()).toBeFalsy();
+    // And what that comes to in her side.
+    const water = (sly: boolean) => { const o = sea(20), b = o.r.room.battle, s = b.shot(0, 0); Object.assign(s, { sly, x: o.foe.x - 8, y: 1.6, z: o.foe.z, vx: 60, vy: 0, vz: 0 }); b.loose(s); o.r.run(0.3); return o.foe.flood; };
+    expect(water(false)).toBeGreaterThan(0); expect(water(true)).toBeGreaterThan(water(false) * 1.7);
+  });
+  test('all her men stay at the guns while a false ship floats, and nobody mends her', () => {
+    const { r, foe, works } = fleet(), men = foe.crew.fencers.men; for (const z of [-3, 0, 3]) foe.hurts.strike(-RAIDER.beam, z, 1);
+    r.run(4); expect(men.some((m: any) => m.work)).toBe(false);
+    works(WORK.FLEET)[0].n = 0; r.run(4); expect(men.some((m: any) => m.work)).toBe(true);
+  });
   test('one ball ends a false ship and goes no further', () => {
     const { r, works, told } = fleet(120), { battle, st } = { battle: r.room.battle, st: r.room.state }, w = works(WORK.FLEET)[0], at = { x: 0, z: 0, heading: 0 };
     r.run(5);

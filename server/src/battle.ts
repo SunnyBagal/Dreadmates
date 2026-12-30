@@ -1,5 +1,5 @@
 import {
-  GUN, HAVEN, HOTSHOT, MEN, ISLANDS, PLAY, RAIDER, ROCKS, SKIP, TRICK, VERB, WORLD_RADIUS, ballAt, clamp, heelOver, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip, worldToShip,
+  CHOIR, GUN, HAVEN, HOTSHOT, MEN, ISLANDS, PLAY, RAIDER, ROCKS, SKIP, TRICK, VERB, WORLD_RADIUS, ballAt, clamp, heelOver, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip, worldToShip,
   FOES, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import { FOE, Foe, berthFoes, freshShip, type Sim } from './foe.ts';
@@ -29,8 +29,8 @@ const BALL = { harm: 100, radius: 0.3 } as const;
 
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 
-/** A ball in the air, how long it has been there, how many more times it can skip off the sea, whether it has, the crew slot who fired it, or -1, and how hard it sets fire to a raider: 0 for cold iron. */
-export type Flying = Shot & { age: number; skips: number; hopped: boolean; by: number; heat: number };
+/** A ball in the air, how long it has been there, how many more times it can skip off the sea, whether it has, the crew slot who fired it, or -1, how hard it sets fire to a raider: 0 for cold iron, and whether nobody aboard her knew where it came from. */
+export type Flying = Shot & { age: number; skips: number; hopped: boolean; by: number; heat: number; sly?: boolean };
 const shotOf = ({ id, ship, gun, t, x, y, z, vx, vy, vz }: Flying): Shot => ({ id, ship, gun, t, x, y, z, vx, vy, vz });
 
 /** Shots, holes, flooding and the raiders. The room owns the crew and their ship, and calls in here once a step. */
@@ -105,7 +105,7 @@ export class Battle {
     if (this.loaded[gun] > EARLY || ship.flood >= 1) return false;
     this.loaded[gun] += reloadOf(this.def.cannons[gun]);
     const s = this.shot(0, gun);
-    s.skips = skips; s.by = by;
+    s.skips = skips; s.by = by; s.sly = this.ruses.ambush?.();
     launch(this.def, pose, gun, traverse, lay, ship.speed, s);
     this.loose(s);
     for (const fn of this.fired) fn(by);
@@ -331,8 +331,8 @@ export class Battle {
       this.shots.splice(i, 1);
       this.send('hit', { id: s.id, t: s.t + t, k: k || 'sea', ship, x: at.x, y: at.y, z: at.z });
       if (ship === 0) { this.breach(at.x, at.z); this.onBlast(at); if (s.ship && s.heat) { this.breach(at.x, at.z + 0.9, HOTSHOT.hole); this.singe(at); } }
-      // A ball that came skipping strikes at the waterline, where it hurts.
-      const f = this.foes[ship - 1], n = (s.hopped ? 2 : 1) / (f?.hard ?? 1);
+      // A ball that came skipping strikes at the waterline, where it hurts. So does one that nobody saw coming. A red-hot one sears its own hole half shut.
+      const f = this.foes[ship - 1], n = (s.heat ? CHOIR.bite : s.hopped || s.sly ? 2 : 1) / (f?.hard ?? 1);
       if (f && f.flood < 1) { worldToShip(f.pose, at.x, at.y, at.z, this.o); f.flood = Math.min(1, f.flood + RAID.damage * n + f.hurts.strike(this.o.x, this.o.z, n)); if (s.by >= 0) this.home(s.by, f); if (s.heat) f.plights.lay(0, VERB.BURN, s.heat, 4, at); }
     }
   }

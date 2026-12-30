@@ -21,9 +21,9 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
     q: { name: 'Grapple', wait: s(8), charges: 3, lasts: 0,
       line: 'Throws a hook. Swing, haul yourself aboard and land boots first, or drag a man off his feet.',
       cost: 'Three throws, and each takes 8 seconds to come back.', answer: 'A raider beside the hook cuts the line, and Rook drops into the sea.' },
-    ult: { name: 'All Aboard!', shout: 'All aboard!', warn: 1.1, lasts: 14,
+    ult: { name: 'All Aboard!', shout: 'All aboard!', warn: 1.1, lasts: 10,
       line: 'Three lines bite into a raider and drag her alongside, tied fast. Everybody over the rail!',
-      cost: 'We are tied to her too, and cannot sail away.', answer: 'Her men chop the lines. When all three are cut she is free.' },
+      cost: 'We are tied to her too, and cannot sail away.', answer: 'Her men chop the lines, one after another. When all three are cut she is free.' },
   },
   [HERO.EMBER]: {
     q: { name: 'Sticky Keg', wait: s(28), charges: 1, lasts: 6,
@@ -38,7 +38,7 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
       line: 'A burst of swimming that leaves a current for friends, loot and the ship. Leap out of it on to a deck and bowl men over.',
       cost: 'Only starts in the water, or with a dive into it.', answer: 'The current carries anybody. Swim or sail out of it.' },
     ult: { name: 'Chain the Devil', shout: 'Down, you devil!', warn: 1.6, lasts: 12,
-      line: 'A great chain comes up from the deep, takes a raider by the keel and stops her dead, one side pulled under.',
+      line: 'A great chain comes up from the deep, takes a raider by the keel and stops her dead, one side pulled under where nobody can mend it.',
       cost: 'She must be within 90 metres, and her high side can still shoot.', answer: 'Her men hack at the chain. It takes one of them 9 seconds.' },
   },
   [HERO.TULLY]: {
@@ -62,8 +62,8 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
       line: 'Leaves a likeness for them to shoot at and slips off unseen. Press again to change places with it.',
       cost: 'A shot or a cut shows Silk at once.', answer: 'Two hits finish the straw man, in a cloud of soot. A captain close by is not fooled.' },
     ult: { name: "Dead Men's Fleet", shout: 'Count us now!', warn: 1.2, lasts: 16,
-      line: 'Two false ships sail beside us, and raiders fire at the wrong one.',
-      cost: 'Each gun of ours gives us away for 4 seconds.', answer: 'One ball ends a false ship. Only the real one leaves a full wake.' },
+      line: 'Two false ships sail beside us. Raiders fire at the wrong one, none of them mends, and a surprise shot strikes double.',
+      cost: 'Each gun of ours gives us away for 2.5 seconds.', answer: 'One ball ends a false ship. Only the real one leaves a full wake.' },
   },
   [HERO.SAFFRON]: {
     q: { name: 'The Pot', wait: s(32), charges: 1, lasts: 12,

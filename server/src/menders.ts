@@ -24,8 +24,9 @@ export class Menders {
     const { foe, men } = this, { hurts } = foe;
     this.wait = Math.max(0, this.wait - DT);
     if (this.hand >= 0 && (!up(this.hand) || foe.boarded || !foe.sailing || men.men[this.hand].armed > 0)) { this.wait = WHEN.wits; this.leave(); }
+    // Nor can anybody get at a side that is held under.
     const open = hurts.open, going = this.hand >= 0;
-    if (!foe.sailing || foe.boarded || foe.adrift || !(going ? open > 0 || foe.flood > WHEN.dry : open >= WHEN.holes || foe.flood > WHEN.water)) { if (going) this.leave(); return; }
+    if (!foe.sailing || foe.boarded || foe.adrift || foe.alarm || foe.heel || !(going ? open > 0 || foe.flood > WHEN.dry : open >= WHEN.holes || foe.flood > WHEN.water)) { if (going) this.leave(); return; }
     if (!going) {
       if (this.wait > 0 || !this.pick(up)) return;
       this.walked = 0;

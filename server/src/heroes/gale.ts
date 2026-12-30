@@ -101,14 +101,14 @@ export class Gale implements HeroPart {
     }
     for (const f of battle.foes) {
       if (!f.sailing || f.flood >= 1) continue;
+      // No raider has the nerve to ride it. Only her bow saves her.
       const how = meetsWave(c, f);
-      if (how === MEETS.RIDES) rideWave(f, c, dt);
-      else if (how === MEETS.ROLLED && !this.rolled[f.id + 1]) { this.rolled[f.id + 1] = true; this.rollHer(f); }
+      if ((how === MEETS.RIDES || how === MEETS.ROLLED) && !this.rolled[f.id + 1]) { this.rolled[f.id + 1] = true; this.rollHer(f); }
     }
   }
   private rollHer(f: Foe): void {
     const { kit } = this, at = this.a;
-    f.flood = Math.min(1, f.flood + RIDE.water); f.gag = Math.max(f.gag, RIDE.guns);
+    f.speed *= RIDE.stops; f.flood = Math.min(1, f.flood + RIDE.water); f.gag = Math.max(f.gag, RIDE.guns);
     at.x = f.x; at.y = f.pose.y + RAIDER.deck; at.z = f.z;
     kit.near(at, 12, (o) => { o.list.feel?.(o.id, VERB.HOLD, 1, RIDE.down, -1, at); }, KIND.MEN);
     kit.tell('able', { t: kit.st.t, hero: HERO.GALE, k: 'rolled', slot: -1, ship: f.id + 1 });

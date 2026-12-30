@@ -57,8 +57,8 @@ export const RIDE = {
   sits: 9, grip: 0.7,
   /** How much of its height it must have where she is. */
   least: 0.25,
-  /** Rolled: the water it puts in a raider, seconds her guns are drowned, seconds her men are off their feet. We only lose the guns and our feet. */
-  water: 0.24, guns: 8, down: 2.5,
+  /** Rolled: the water it puts in a raider, seconds her guns are drowned, seconds her men are off their feet. We only lose the guns and our feet. What is left of her speed. */
+  water: 0.24, guns: 8, down: 2.5, stops: 0.35,
 } as const;
 export function meetsWave(c: Crest, s: { x: number; z: number; heading: number }): number {
   if (c.high < SWELL.high * 0.4 || swellShape(c, s.x, s.z) < RIDE.least) return MEETS.NOT;
