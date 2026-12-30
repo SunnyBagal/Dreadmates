@@ -1,11 +1,12 @@
 import { Room, type Client } from '@colyseus/core';
 import {
-  hopAshore,  BAIL, BO, BODIES, BTN, ORDER, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LEAK, LOAD, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
+  hopAshore,  AWAY, ORDER, BAIL, BO, BODIES, BTN, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LEAK, LOAD, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
-  HANDS, RAIDER, freshArms, seaBed, shove, waterY, worldY, type Pose, type ShipDef, type Vec3,
+  HANDS, RAIDER, freshArms, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { Arsenal } from './arsenal.ts';
 import { Battle, FOE, freshShip, type Sim } from './battle.ts';
+import { Crew, type Wants } from './crew.ts';
 import { Diving } from './diving.ts';
 import { Guards } from './guards.ts';
 import { Haul } from './haul.ts';
@@ -32,7 +33,13 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     sanitize: { mx: [-1, 1], mz: [-1, 1], hands: [0, HANDS.all] },
   });
 
-  private ship: ShipDef = CUTTER;
+  /** This room's own copy. Everything that needs the ship holds on to it, so `refit` can change it for all of them at once. */
+  private ship: ShipDef = { ...CUTTER };
+  /** Heroes, names, places, the captain and the mates. */
+  readonly crew = new Crew(this.state, {
+    board: (p) => { p.frame = FRAME.SHIP; this.placeOnDeck(p); this.state.hp[p.slot] = HP.full; this.downed[p.slot] = 0; this.diving.fresh(p.slot); },
+    ashore: (p) => { this.haul.drop(p); this.state.busy[p.slot] = 0; },
+  });
   private sea = new Sea();
   private pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
   /** Full-precision ship. The synced copy is written from it each step. */
@@ -72,7 +79,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     // Left to itself, every voyage sets out in the morning.
     this.state.t = finite(options.t, 0, 1e6, options.seed === undefined ? Math.floor(Math.random() * 5) * DAY + Math.random() * 40 : (finite(options.seed, 0, 1e6, 0) * 7.3) % 3600);
     if (options.hour !== undefined) this.state.t = whenHour(finite(options.hour, 0, 24, 8), this.state.t);
-    this.ship = shipOfLevel(finite(options.level, 1, 9, 1));
+    Object.assign(this.ship, shipOfLevel(finite(options.level, 1, 9, 1)));
     this.state.level = this.ship.level;
     this.state.ship = new ShipSchema();
     this.stormTarget = finite(options.storm, 0, 1, 0);
@@ -126,6 +133,12 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       if (v === 'stop') this.bo.stop();
       else if (p && typeof v === 'number' && Number.isFinite(v)) this.order(p, wrapAngle(v));
     });
+    this.onMessage('hero', (c, v: unknown) => { this.crew.pick(c.sessionId, v); });
+    this.onMessage('name', (c, v: unknown) => this.crew.rename(c.sessionId, v));
+    this.onMessage('team', (c, v: unknown) => this.crew.hire(c.sessionId, v));
+    this.onMessage('captain', (c, v: unknown) => this.crew.handOver(c.sessionId, v));
+    // Another ship is had where she lies tied up, and only at the captain's word.
+    this.onMessage('ship', (c, v: unknown) => { if (this.crew.commands(c.sessionId) && this.mayRefit(v) && this.sim.anchor > 0.6 && this.sim.flood < 1 && berthNear(this.ship, this.sim)) this.refit(finite(v, 1, 9, 1)); });
     if (process.env.DM_TEST === '1') this.onMessage('test', (c, m: unknown) => this.testCommand(c, (m ?? {}) as Record<string, unknown>));
     this.setFixedTimestep((ctx) => this.step(ctx.dt), TICK_RATE);
   }
@@ -145,26 +158,28 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     p.x = h.x; p.y = h.y; p.z = h.z; p.station = STATION.HELM; p.ctl = this.sim.wheel; p.ctl2 = 0;
   }
 
-  onJoin(client: Client): void {
-    const used = new Set([...this.state.players.values()].map((p) => p.slot));
-    let slot = 0;
-    while (used.has(slot)) slot++;
-    const p = new PlayerSchema();
-    p.slot = slot;
-    // Unset fields would reach other players as undefined.
-    p.yaw = p.pitch = p.ctl = p.ctl2 = p.held = p.load = 0;
-    Object.assign(p, freshArms());
-    p.frame = FRAME.SHIP;
-    this.placeOnDeck(p);
-    this.state.hp[slot] = HP.full;
-    this.downed[slot] = 0;
-    this.diving.fresh(slot);
-    this.state.players.set(client.sessionId, p);
-  }
-  onLeave(client: Client): void {
-    const p = this.state.players.get(client.sessionId);
-    if (p) { this.haul.drop(p); this.state.busy[p.slot] = 0; }
-    this.state.players.delete(client.sessionId);
+  onJoin(client: Client, options?: Wants): void { this.crew.join(client.sessionId, options); }
+  /** Colyseus calls this instead of `onLeave` when nobody said goodbye. It keeps the seat, and calls `onLeave` if they never return. */
+  onDrop(client: Client): void { this.crew.drop(client.sessionId); this.allowReconnection(client, AWAY); }
+  onReconnect(client: Client): void { this.crew.back(client.sessionId); }
+  onLeave(client: Client): void { this.crew.leave(client.sessionId); }
+
+  /** `brig` is the trader's to set: false until this crew has bought her. */
+  private mayRefit(level: unknown): boolean { return level === 1 || (this.state as { brig?: boolean }).brig !== false; }
+  /** Give the crew another ship where this one lies. Those aboard, and what is in the hold, go with them. */
+  refit(level: number): void {
+    const to = shipOfLevel(level), s = this.sim;
+    if (to.level === this.ship.level) return;
+    const isle = berthNear(this.ship, s);
+    Object.assign(this.ship, to);
+    this.state.level = to.level;
+    if (isle) { const { x, z } = berthOf(isle, to.beam); Object.assign(s, { x, z, speed: 0 }); }
+    this.battle.patchAll();
+    this.bo.rest(s); this.brains.moved(); this.toWheel(this.state.players.get('bo')!);
+    this.haul.reload();
+    for (const p of this.state.players.values()) if (p.frame === FRAME.SHIP) { const load = p.load; p.load = 0; this.placeOnDeck(p); p.load = load; }
+    shipPose(this.ship, s, 0, this.sea, this.pose);
+    this.syncShip();
   }
 
   /** Bo goes the way he is shown. Shown an island, he takes her there and lays her alongside. Called from ashore, he brings her to you. */
@@ -230,6 +245,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
 
   private step(dt: number): void {
     const st = this.state;
+    // Nobody is here, though somebody may be on their way back. The voyage waits for them.
+    if (!this.crew.manned) return;
     st.t += dt;
     st.storm = approach(st.storm, this.stormTarget, dt / 25);
     this.sea.set(st.t, st.storm);
@@ -239,21 +256,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     for (const [id, p] of st.players) {
       let n = 0;
       // Normally one input per tick. Late ones may catch up, but a client cannot bank a burst of speed.
-      for (const input of p.bot ? this.brains.hands(p, dt) : this.inputs.get(id)) {
-        const pressed = input.buttons & ~p.held, fresh = (pressed & BTN.USE) !== 0;
-        const was = p.station, blows = p.blows;
-        stepPlayer(this.ship, p, input, dt);
-        if (p.blows !== blows && st.hp[p.slot] > 0) this.arsenal.blow(p, input, st.t - dt, this.sea);
-        const s = Math.sin(input.yaw), c = Math.cos(input.yaw);
-        this.wish.set([s * input.mz - c * input.mx, c * input.mz + s * input.mx, input.buttons & BTN.DIVE ? -1 : input.buttons & BTN.JUMP], p.slot * 3);
-        const hole = p.station === STATION.NONE && p.frame === FRAME.SHIP && input.buttons & BTN.MEND ? holeInReach(st.holes, p) : undefined;
-        if (hole) this.mend(hole, dt);
-        if ((fresh || (pressed & BTN.FIRE && p.load === LOAD.BUCKET_FULL)) && was === STATION.NONE) this.use(p);
-        this.haul.work(p, input.buttons, pressed, this.pose, this.sea, dt);
-        const gun = p.station - STATION.CANNON;
-        if (input.buttons & BTN.FIRE && this.ship.cannons[gun]) this.battle.fire(gun, p.ctl, p.ctl2, this.pose, this.sim);
-        if (++n >= 4) break;
-      }
+      for (const input of p.bot ? this.brains.hands(p, dt) : this.inputs.get(id)) { this.act(p, input, dt); if (++n >= 4) break; }
       if (!p.bot || !this.bo.frozen) this.applyStation(p);
     }
     this.helm(dt);
@@ -279,6 +282,22 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (this.sim.flood >= 1) this.goDown();
     this.syncShip();
     for (const p of st.players.values()) { this.haulIn(p, dt); this.changeFrame(p, dt); if (p.frame !== FRAME.SHIP && isBucket(p.load)) p.load = LOAD.NONE; }
+  }
+
+  /** One step of one player's hands and feet, whoever moves them. */
+  private act(p: PlayerSchema, input: PlayerInput, dt: number): void {
+    const st = this.state, pressed = input.buttons & ~p.held, fresh = (pressed & BTN.USE) !== 0;
+    const was = p.station, blows = p.blows;
+    stepPlayer(this.ship, p, input, dt);
+    if (p.blows !== blows && st.hp[p.slot] > 0) this.arsenal.blow(p, input, st.t - dt, this.sea);
+    const s = Math.sin(input.yaw), c = Math.cos(input.yaw), i = p.slot * 3;
+    this.wish[i] = s * input.mz - c * input.mx; this.wish[i + 1] = c * input.mz + s * input.mx; this.wish[i + 2] = input.buttons & BTN.DIVE ? -1 : input.buttons & BTN.JUMP;
+    const hole = p.station === STATION.NONE && p.frame === FRAME.SHIP && input.buttons & BTN.MEND ? holeInReach(st.holes, p) : undefined;
+    if (hole) this.mend(hole, dt);
+    if ((fresh || (pressed & BTN.FIRE && p.load === LOAD.BUCKET_FULL)) && was === STATION.NONE) this.use(p);
+    this.haul.work(p, input.buttons, pressed, this.pose, this.sea, dt);
+    const gun = p.station - STATION.CANNON;
+    if (input.buttons & BTN.FIRE && this.ship.cannons[gun]) this.battle.fire(gun, p.ctl, p.ctl2, this.pose, this.sim);
   }
 
   /** The black island: what guards it, and whether its hoard still lies there. */
