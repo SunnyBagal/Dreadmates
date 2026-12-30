@@ -22,22 +22,23 @@
 .ico-breath { --x: 3; --y: 3; }
 .ico-glass { --x: 4; --y: 3; }
 .bar.ship > i::after { background-position: 0px 0px; }
-.bar.me > i::after { background-position: 0px -54px; }
-.bar.mate-hp > i::after { background-position: 0px -95px; }
-.bar.tube > i::after { background-position: 0px -132px; }
-.bar.ship > i > b { background-position: 0px -166px; }
-.bar.ship > .wet > b { background-position: 0px -185px; }
-.bar.me > i > b { background-position: 0px -194px; }
-.bar.mate-hp > i > b { background-position: 0px -212px; }
-.bar.tube > i > b { background-position: 0px -226px; }
-.bar.tube.air > i > b { background-position: 0px -237px; }
-.bar.ship > i > b::after { background-position: -222px -237px; }
-.bar.ship > .wet > b::after { background-position: -232px -237px; }
-.bar.me > i > b::after { background-position: -242px -237px; }
-.bar.mate-hp > i > b::after { background-position: -252px -237px; }
-.bar.tube > i > b::after { background-position: -262px -237px; }
-.bar.tube.air > i > b::after { background-position: -272px -237px; }
-.port { background-position: -282px -237px; }
-.switch::after { background-position: 0px -303px; }
-input[type="range"]::-moz-range-thumb { background-position: 0px -303px; }
-input[type="range"]::-webkit-slider-thumb { background-position: 0px -303px; }
+.bar.me > i::after { background-position: 0px -58px; }
+.bar.mate-hp > i::after { background-position: 0px -102px; }
+.bar.tube > i::after { background-position: 0px -142px; }
+.bar.ship > i > b { background-position: 0px -176px; }
+.bar.ship > .wet > b { background-position: 0px -198px; }
+.bar.me > i > b { background-position: 0px -208px; }
+.bar.mate-hp > i > b { background-position: 0px -229px; }
+.bar.tube > i > b { background-position: 0px -246px; }
+.bar.ship > .wet { background-position: 0px -257px; }
+.bar.tube.air > i > b { background-position: 0px -267px; }
+.bar.ship > i > b::after { background-position: -222px -267px; }
+.bar.ship > .wet > b::after { background-position: -232px -267px; }
+.bar.me > i > b::after { background-position: -242px -267px; }
+.bar.mate-hp > i > b::after { background-position: -252px -267px; }
+.bar.tube > i > b::after { background-position: -262px -267px; }
+.bar.tube.air > i > b::after { background-position: -272px -267px; }
+.port { background-position: -282px -267px; }
+.switch::after { background-position: 0px -333px; }
+input[type="range"]::-moz-range-thumb { background-position: 0px -333px; }
+input[type="range"]::-webkit-slider-thumb { background-position: 0px -333px; }

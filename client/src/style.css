@@ -13,7 +13,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #prompt i { display: inline-block; width: 1.3em; } #prompt { font-variant-numeric: lining-nums; }
 #prompt kbd { min-width: 32px; height: 32px; margin: -4px 7px 0 0; font-size: 20px; line-height: 30px; }
 /* In the middle, but never over what the bars say. */
-#gauges { position: absolute; left: max(50%, 830px); bottom: 66px; transform: translateX(-50%); display: grid; gap: 13px; text-shadow: var(--edged); }
+#gauges { position: absolute; left: max(50%, 865px); bottom: 66px; transform: translateX(-50%); display: grid; gap: 13px; text-shadow: var(--edged); }
 .gauge { display: grid; grid-template-columns: 5em 258px 11em; gap: 8px; align-items: center; white-space: nowrap; font-size: 19px; }
 .gauge > span:first-child { text-align: right; }
 .gauge[hidden] { display: none; }
@@ -22,7 +22,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 /* Words lie straight on the sea and the sky, so each carries its own dark edge. */
 #hold-all, #compass { text-shadow: var(--edged); }
 #vitals { display: grid; gap: 21px; margin: 12px 0 6px; } .mate-hp + .mate-hp { margin-top: -3px; }
-#water { position: absolute; left: calc(var(--long) + 21px); top: 20px; line-height: 1; color: #a9dff0; } .bar.ship .pct { align-self: flex-start; margin-top: -3px; }
+#water { position: absolute; left: calc(var(--long) + 21px); top: 21px; line-height: 1; color: #d6f4ff; } .bar.ship .pct { align-self: flex-start; margin-top: -4px; }
 #eat { margin-left: 6px; } #notes { position: absolute; left: 18px; top: 14px; width: 350px; display: grid; gap: 4px; }
 /* The next thing to do is a scrap of the same map as the logo. */
 #task, #alarm { text-wrap: pretty; } #task { font-size: 18px; line-height: 1.2; }
@@ -62,8 +62,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #keys { position: absolute; bottom: 22px; width: 100%; text-align: center; font-size: 16px; text-shadow: var(--edged); opacity: .9; }
 /* On a narrow window the purse needs the room. */
 @media (max-width: 1100px) { #news { font-size: 25px; } }
-@media (max-width: 1750px) { #keys { width: auto; left: 420px; right: 24px; text-align: right; } }
-@media (max-width: 1180px) { #gauges { left: auto; right: 0; bottom: 24px; transform: none; } .gauge { grid-template-columns: 3.6em 258px 8.4em; font-size: 17px; } #keys { left: 340px; } #gauges:has(.gauge:not([hidden])) ~ #keys { display: none; } #prompt.low { bottom: 37vh; } }
+@media (max-width: 1750px) { #keys { width: auto; left: 350px; right: 24px; text-align: right; } }
+@media (max-width: 1400px) { #keys { font-size: 15px; } }
+@media (max-width: 1180px) { #gauges { left: auto; right: 0; bottom: 24px; transform: none; } .gauge { grid-template-columns: 3.6em 258px 8em; font-size: 17px; } #water { font-size: 16px; } #keys { left: 340px; } #gauges:has(.gauge:not([hidden])) ~ #keys { display: none; } #prompt.low { bottom: 37vh; } }
 #stats { position: fixed; left: 12px; top: 12px; margin: 0; padding: 8px 12px; border-radius: 6px; background: #0b1a20c8; color: #d9efe8; font: 12px/1.5 ui-monospace, Menlo, monospace; pointer-events: none; }
 #menu { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 14px; padding: 7vh 7vw; background: linear-gradient(75deg, #0c2731d9 0, #0c273166 38%, #0c273100 62%); }
 #menu[hidden] { display: none; }

@@ -4,10 +4,10 @@
    .board   planks in an iron edge, for a whole screen         .paper  a scrap of map     .signal  a red flag, for danger
    .plate   the button that matters    .slab  any other        kbd     a key              .port    a round of brass that fills up again */
 @import "./sheet.css";
-:root { --edged: 0 0 2px #000, 0 1px 2px #000d, 0 0 5px #000a, 0 0 12px #0008; }
+:root { --edged: 0 0 2px #000, 0 0 3px #000c, 0 1px 2px #000d, 0 0 5px #000a, 0 0 12px #0008; }
 
 /* Bars. --long and --tall are the window; the frame hangs 21 dots out to the left, 17 right, 11 above and 12 below it. */
-.bar { --long: 250px; --tall: 16px; --deep: var(--tall); position: relative; display: flex; align-items: center; height: var(--deep); margin-left: 18px; white-space: nowrap; }
+.bar { --long: 250px; --tall: 19px; --deep: var(--tall); position: relative; display: flex; align-items: center; height: var(--deep); margin-left: 18px; white-space: nowrap; }
 .bar[hidden] { display: none; }
 .bar > i { position: relative; flex: none; width: var(--long); height: var(--tall); background: #0b0806; contain: layout style; }
 .bar > i::after, .bar > i > b, .bar > i > b::after { background-image: var(--bars); background-repeat: no-repeat; background-size: var(--bars-wide) auto; }
@@ -15,15 +15,15 @@
 .bar > i > b { position: absolute; left: 0; top: 0; height: 100%; transition: width .25s; }
 .bar > i > b::after { content: ""; position: absolute; left: calc(100% - 3px); top: 0; width: 8px; height: 100%; }
 .bar > i > b { width: 0; } .bar > i > b[style*="width: 0%"]::after, .bar > i > b:not([style])::after { display: none; }
-.bar.ship { --long: 300px; --tall: 17px; --deep: 29px; } .bar.mate-hp { --long: 190px; --tall: 12px; } .bar.tube { --long: 220px; --tall: 9px; }
+.bar.ship { --long: 300px; --tall: 20px; --deep: 33px; } .bar.mate-hp { --long: 190px; --tall: 15px; } .bar.tube { --long: 220px; --tall: 9px; }
 /* The ship has two windows: her timber, and under it the water in her. */
 .bar.ship > i { align-self: flex-start; }
-.bar.ship > .wet { position: absolute; left: 0; top: 22px; height: 7px; } .bar.ship > .wet::after { display: none; }
-.bar .name { position: absolute; z-index: 2; left: 9px; top: 0; font: 700 15px/var(--tall) var(--carved); text-shadow: 0 0 2px #000, 0 1px 1px #000, 0 0 5px #000c; }
-.bar.mate-hp .name { font-size: 13px; }
-.pct { margin-left: 21px; min-width: 2.5em; font: 700 21px/1 var(--carved); font-variant-numeric: lining-nums tabular-nums; }
-.mate-hp .pct { font-size: 17px; }
-.bar.low .pct { color: #ff8d78; } .bar .note { font-size: 15px; } .note[hidden] { display: none; }
+.bar.ship > .wet { position: absolute; left: 0; top: 25px; height: 8px; background-color: #0b0806; background-image: var(--bars); background-size: var(--bars-wide) auto; } .bar.ship > .wet::after { display: none; }
+.bar .name { position: absolute; z-index: 2; left: 9px; top: 0; font: 700 19px/calc(var(--tall) - 1px) var(--carved); text-shadow: 0 0 2px #000, 0 1px 1px #000, 0 0 5px #000c; }
+.bar.mate-hp .name { font-size: 16px; }
+.pct { margin-left: 21px; min-width: 2.5em; font: 700 23px/1 var(--carved); font-variant-numeric: lining-nums tabular-nums; }
+.mate-hp .pct { font-size: 19px; }
+.bar.low .pct { color: #ff8d78; } .bar .note { font-size: 18px; } .note[hidden] { display: none; }
 
 /* A small picture. Set --s for its size. */
 .ico { --s: 34px; display: inline-block; flex: none; width: var(--s); height: var(--s); }
