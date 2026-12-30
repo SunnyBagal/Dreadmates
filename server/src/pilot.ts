@@ -62,7 +62,7 @@ export class Helmsman {
   private readonly duel = new Duel();
   private readonly plan = { want: 0, pace: 0 };
   /** How we stand, for a fight. The crew's brain keeps it up to date. */
-  readonly war: War = { holes: 0, hull: 1, guns: true, side: 0 };
+  readonly war: War = { holes: 0, hull: 1, guns: true, side: 0, board: false, aboard: false };
   /** Somewhere to go before anything else: a swimmer to pick up, or loot to lie beside. He stops there. */
   errand: { x: number; z: number; doing: number } | undefined;
   /** How fast she was going before the errand, and whether this one has been begun. */

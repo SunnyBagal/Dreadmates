@@ -11,7 +11,7 @@ export class Controls {
   free = false;
   /** The left button is down: fire, and keep firing as each shot is loaded. */
   firing = false;
-  /** The right button, or Q: the blade is held up. */
+  /** The right button: the blade is held up. */
   warding = false;
   /** Steps for which a click with the blade is still remembered, so one that comes while the last cut is ending is not lost. */
   private strike = 0;
@@ -59,6 +59,7 @@ export class Controls {
       if (e.code === 'KeyF') this.taps |= BTN.USE;
       if (e.code === 'KeyE') this.taps |= BTN.EAT;
       if (e.code === 'KeyC') this.taps |= BTN.DIVE;
+      if (e.code === 'KeyQ') this.taps |= BTN.ABILITY;
       if (e.code === 'KeyR' && !this.mending) this.taps |= BTN.LOAD;
       const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code);
       // The same key again puts the spyglass away.
@@ -111,8 +112,8 @@ export class Controls {
     const full = Math.PI * 2;
     i.yaw = ((this.yaw % full) + full) % full;
     i.pitch = this.pitch;
-    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND | (this.mending ? 0 : BTN.LOAD) : 0) | (this.down.has('KeyE') ? BTN.EAT : 0) | (this.down.has('KeyC') ? BTN.DIVE : 0) | (this.firing || performance.now() < this.pulled ? BTN.FIRE : 0) | this.taps | (this.strike > 0 && this.item === ITEM.SWORD ? BTN.FIRE : 0) : 0;
+    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND | (this.mending ? 0 : BTN.LOAD) : 0) | (this.down.has('KeyE') ? BTN.EAT : 0) | (this.down.has('KeyQ') ? BTN.ABILITY : 0) | (this.down.has('KeyC') ? BTN.DIVE : 0) | (this.firing || performance.now() < this.pulled ? BTN.FIRE : 0) | this.taps | (this.strike > 0 && this.item === ITEM.SWORD ? BTN.FIRE : 0) : 0;
     this.taps = 0; this.strike = Math.max(0, this.strike - 1);
-    i.item = this.peeking && this.item === ITEM.HANDS ? ITEM.GLASS : this.item; i.hands = on && (this.warding || this.down.has('KeyQ')) ? HANDS.GUARD : 0; i.aimYaw = this.aimYaw; i.aimPitch = this.aimPitch; i.seen = this.saw;
+    i.item = this.peeking && this.item === ITEM.HANDS ? ITEM.GLASS : this.item; i.hands = on && this.warding ? HANDS.GUARD : 0; i.aimYaw = this.aimYaw; i.aimPitch = this.aimPitch; i.seen = this.saw;
   };
 }

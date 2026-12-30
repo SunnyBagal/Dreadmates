@@ -10,6 +10,7 @@ const LINES = {
   // And done.
   did1: ['Dry as a bone.', 'She\'s dry.'], did2: ['All patched.', 'She\'ll hold.'], did3: ['Guns secured.'], did4: ['That\'s the lot.', 'Nothing left worth having.'], did5: ['Aye.'], did6: ['That\'s them done.'], did7: ['Got you.', 'Welcome back.'], did8: ['Aye.'], did9: ['Aye.'],
   hole: ['Hole below! On it.', 'She\'s leaking!'], bail: ['I\'ll bail.', 'Water\'s rising!'], man: ['Man overboard!', 'Hang on, coming!'], raider: ['Raider! To the guns!', 'Sail! She means trouble.'],
+  sheer: ['Too much water in her! Sheering off!', 'She can\'t take more. Sheering off!'],
   keg: ['Powder! Run!', 'It\'s lit!'], hurt: ['Argh!', 'That stung.'], haul: ['Got one.', 'Up she comes.'], dig: ['Here, I\'ll help dig.', 'Pass me a spade.'], ashore: ['Wait for me!', 'Coming with you.'], up: ['Up you get.', 'On your feet.'], heavy: ['Heavy, this.', 'Mind your backs.'],
 } as const;
 export type Line = keyof typeof LINES;

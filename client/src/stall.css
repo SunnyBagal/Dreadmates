@@ -18,6 +18,7 @@
 @keyframes stall-no { 25% { translate: -5px; } 60% { translate: 4px; } }
 #stall dl { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 20px; margin: 3px 0 0; } #stall dl div { display: flex; justify-content: space-between; align-items: baseline; } #stall dt { font-weight: 500; font-size: 16px; } #stall dd { margin: 0; } #stall dd b { font-size: 19px; }
 @media (min-height: 1150px) and (min-width: 1900px) { #stall { zoom: 1.35; } }
+@media (min-height: 1300px) and (min-width: 2400px) { #stall { zoom: 1.5; } }
 @media (max-height: 760px) { #stall { zoom: .84; } }
 @media (max-height: 620px) { #stall { zoom: .72; } }
 @media (prefers-reduced-motion: reduce) { #stall li.done, #stall li.shake { animation: none; } }

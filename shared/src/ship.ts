@@ -1,6 +1,6 @@
 import { clamp, lerp } from './constants.ts';
 
-export const STATION = { NONE: 0, HELM: 1, SAIL: 2, CAPSTAN: 3, /** One for each cannon, counting up. */ CANNON: 10, /** Knocked out for a few seconds. */ DOWN: 50, CLIMB_PORT: 100, CLIMB_STARBOARD: 101, CLIMB_MAST: 102, /** Straight up the outside of the hull, wherever you grabbed it. */ CLIMB_HULL: 103 } as const;
+export const STATION = { NONE: 0, HELM: 1, SAIL: 2, CAPSTAN: 3, /** One for each cannon, counting up. */ CANNON: 10, /** Knocked out for a few seconds. */ DOWN: 50, CLIMB_PORT: 100, CLIMB_STARBOARD: 101, CLIMB_MAST: 102, /** Straight up the outside of the hull, wherever you grabbed it. */ CLIMB_HULL: 103, /** On the end of a grapple's rope. */ ROPE: 104 } as const;
 /** Where you stand to use something, and where the thing itself is. */
 export interface Station { id: number; name: string; x: number; y: number; z: number; prop: { x: number; z: number }; hint: string }
 /** A cannon fires where the barrel points. A mortar is told where the ball should land: it is kept for bigger ships. */
@@ -124,7 +124,7 @@ export function cabinFurniture(d: Plan): Furniture[] {
 function design(p: Plan): ShipDef {
   const { deck, quarterdeck, mast, hold, cabin, fit } = p, o = hold.open, foreY = deckHeight(p, p.capstanZ), up = mastLadder(p);
   const stations: Station[] = [
-    { id: STATION.HELM, name: 'Take the wheel', x: 0, y: quarterdeck, z: p.helmZ - 1.25, prop: { x: 0, z: p.helmZ }, hint: 'Hold W  speed up     Hold S  brake, then reverse     Hold A D  steer' },
+    { id: STATION.HELM, name: 'Take the wheel', x: 0, y: quarterdeck, z: p.helmZ - 1.25, prop: { x: 0, z: p.helmZ }, hint: 'W  speed up     S  brake     A D  steer' },
     { id: STATION.SAIL, name: 'Work the sail', x: 0, y: deck, z: mast.z - mast.r - 1.1, prop: { x: 0, z: mast.z - mast.r - 0.36 }, hint: 'W S  more or less sail     A D  swing it to the wind' },
     { id: STATION.CAPSTAN, name: 'Work the anchor', x: 0, y: foreY, z: p.capstanZ - 1, prop: { x: 0, z: p.capstanZ }, hint: 'W  haul it up     S  let it go' },
     { id: STATION.CLIMB_MAST, name: "Climb to the crow's nest", x: up.x, y: deck, z: up.z, prop: { x: MAST_LADDER.x * mast.r, z: mast.z + MAST_LADDER.z * mast.r }, hint: 'W S  climb up and down' },

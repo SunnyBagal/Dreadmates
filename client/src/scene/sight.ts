@@ -23,12 +23,18 @@ export class SightMesh {
   constructor() {
     const c = document.createElement('canvas'); c.width = CELL * CELLS; c.height = HIGH;
     const x = c.getContext('2d')!, map = new THREE.CanvasTexture(c);
-    x.font = '700 50px "Avenir Next", "Segoe UI", system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
-    for (let i = 0; i < 10; i++) {
-      const s = `${i}`, at = (i + 0.5) * CELL;
-      x.strokeStyle = '#160e09'; x.lineWidth = 8; x.strokeText(s, at, 34, CELL - 8);
-      x.fillStyle = '#fff'; x.fillText(s, at, 34, CELL - 8);
-    }
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    // In the lettering of the rest of the display, as soon as it has come.
+    const letters = (): void => {
+      x.clearRect(0, 0, CELL * 10, HIGH); x.font = '700 56px "Grenze", Georgia, serif';
+      for (let i = 0; i < 10; i++) {
+        const s = `${i}`, at = (i + 0.5) * CELL;
+        x.strokeStyle = '#160e09'; x.lineWidth = 8; x.strokeText(s, at, 34, CELL - 8);
+        x.fillStyle = '#fff'; x.fillText(s, at, 34, CELL - 8);
+      }
+      map.needsUpdate = true;
+    };
+    letters(); void document.fonts.load('700 56px "Grenze"', '0123456789').then(letters, () => {});
     x.fillRect(PLAIN * CELL, 0, CELL, HIGH);
     map.generateMipmaps = false; map.minFilter = THREE.LinearFilter;
     const g = new THREE.BufferGeometry(), idx: number[] = [], buf = (n: number) => new THREE.BufferAttribute(new Float32Array(QUADS * 4 * n), n).setUsage(THREE.DynamicDrawUsage);

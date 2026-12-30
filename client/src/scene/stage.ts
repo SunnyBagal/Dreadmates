@@ -3,6 +3,7 @@ import { HEROES, SHIPS } from '@dreadmates/shared';
 import { Builder } from './build.ts';
 import { CrewMesh, type CrewView } from './crew.ts';
 import type { Env } from './env.ts';
+import { settle } from './settle.ts';
 import { ShipMesh, type ShipPose } from './shipmesh.ts';
 
 /** The stage stands high above the real sea, whose colour fades whatever lies below it. */
@@ -43,10 +44,11 @@ export class Stage {
     s.castShadow = true; s.shadow.mapSize.set(1024, 1024); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.05; s.shadow.radius = 3;
     const c = s.shadow.camera; c.left = c.bottom = -9; c.right = c.top = 9; c.near = 1; c.far = 40;
     this.scene.add(s, s.target, new THREE.HemisphereLight(0x9fc0e8, 0x4a3426, 1.7), ...this.lamps, this.quay, this.fleet);
-    this.crew = HEROES.map((h, i) => { const m = new CrewMesh(h.id - 1, env); m.group.rotation.y = i * 1.3; this.quay.add(m.group); return m; });
+    this.crew = HEROES.map((h, i) => { const m = new CrewMesh(h.id - 1, env); m.group.rotation.y = (1.5 - i) * 0.3; this.quay.add(m.group); return m; });
     this.quay.position.y = this.fleet.position.y = HIGH;
     this.quay.add(pier(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 })));
     this.fleet.visible = false;
+    settle(this.scene, env);
   }
 
   /** A hero has just been picked: a small flourish. */
@@ -61,6 +63,7 @@ export class Stage {
       this.fleet.add(turn);
       this.ships.push({ mesh, turn });
     }
+    settle(this.fleet, this.env);
   }
 
   /** `foot` is how much of the page the cards take up at the bottom, from 0 to 1, and `wide` how much of its width they span. */

@@ -36,6 +36,10 @@ const SHOTS = {
   helmdown: { storm: 0, sail: 1, wait: 3000, station: 1, yaw: 0, pitch: -0.65 },
   helmside: { storm: 0, wait: 1500, cam: ship([-2.1, 3.9, -6.4], [-0.3, 3, -4.6]) },
   brighelm: { level: 2, storm: 0, sail: 1, wait: 4000, station: 1 },
+  // The display in bright sun, a dark storm and at night, on a big, a small and a middling screen.
+  displayday: { storm: 0, hour: 11, wait: 1500, size: [2560, 1440], item: 2, test: { breach: 2, flood: 0.3, hurt: 36 } },
+  displaystorm: { storm: 1, hour: 15, sail: 0.7, wait: 1500, station: 1, size: [960, 540] },
+  displaynight: { storm: 0, hour: 1, wait: 1500, station: 10, foe: [60, 40], size: [1440, 900], crew: 1 },
   alarm: { storm: 0, wait: 1500, test: { breach: 3, flood: 0.3 } },
   helm: { storm: 0, sail: 1, wait: 4000, station: 1 },
   hold: { storm: 0, wait: 1500, cam: ship([0.1, 1.05, 1.1], [-0.1, 0.4, -3.4]) },
@@ -109,6 +113,20 @@ const SHOTS = {
   flooded: { storm: 0, wait: 1500, test: { breach: 2, flood: 0.45 }, cam: ship([-0.1, 1.15, 1.6], [0.2, 0.2, -3]) },
   patch: { storm: 0, wait: 1500, test: { breach: 2, flood: 0.1 }, place: [0.7, -0.45, -2.4], yaw: 1.6, pitch: -0.4 },
   sinking: { storm: 0, wait: 5200, test: { flood: 1 }, cam: { ship: false, from: { x: -17, y: 6, z: 10 }, to: { x: 0, y: 0, z: 0 } } },
+  // What a fight leaves on her: half gone, nearly gone, the brig, and a raider the worse for wear.
+  scars: { storm: 0, sail: 1, wait: 4000, test: { hull: 0.5 }, cam: ship([-11, 3, 5], [0, 2.4, 0]) },
+  scarsclose: { storm: 0, wait: 2000, test: { hull: 0.4 }, cam: ship([-5, 1.6, 0.5], [0, 1.1, -1.2]) },
+  scarsbad: { storm: 0, sail: 1, wait: 4000, test: { hull: 0.08 }, cam: ship([13, 4, 9], [0, 4, 0]) },
+  scarsbrig: { level: 2, storm: 0, sail: 1, wait: 4000, test: { hull: 0.2 }, cam: ship([-22, 5, 12], [0, 5, 0]) },
+  scarsfoe: { storm: 0, wait: 3500, foe: { far: 24, bearing: 1.5, heading: 0, flood: 0.7 }, test: { holdFire: true }, cam: ship([6, 3.5, 10], [24, 3, 9]) },
+  mended: { storm: 0, wait: 1500, test: { hull: 0.2 }, then: { hull: 0.75 }, cam: ship([-5, 1.6, 0.5], [0, 1.1, -1.2]) },
+  // Going down with her, through your own eyes and from behind; swimming clear; and the next ship a long way off.
+  ride1: { storm: 0, wait: 2600, test: { flood: 1.01 }, place: [0, 2.2, 1], yaw: 0, pitch: 0 },
+  ride2: { storm: 0, wait: 2600, test: { flood: 1.3 }, place: [0, 2.2, 1], yaw: 0, pitch: 0.25 },
+  ride3: { storm: 0, wait: 1000, test: { flood: 1.65 }, place: [0.9, 1.5, 3], yaw: 3.14, pitch: 0.3 },
+  ridethird: { storm: 0, wait: 2600, test: { flood: 1.3 }, place: [0, 2.2, 1], yaw: 0, pitch: 0, third: true },
+  rideblack: { storm: 0, wait: 1500, test: { flood: 1.8 }, place: [0, 2.2, 1], yaw: 0, pitch: 0 },
+  castaway: { storm: 0, wait: 1500, test: { flood: 1.4 }, swim: true },
   down: { storm: 0, wait: 700, test: { hurt: 100 }, third: true },
   swim: { storm: 0, wait: 2500, swim: true },
   pause: { storm: 0, wait: 1500, pause: true },
@@ -238,11 +256,12 @@ const SHOTS = {
   chooseships: { storm: 0, wait: 2500, choose: 'Ships' },
   choosesmall: { storm: 0, wait: 1800, choose: 'Pirates', crew: 1, size: [960, 540] },
   names: { storm: 0, wait: 1500, crew: 2, cam: ship([-1.4, 3.6, -4.6], [0.2, 2.6, 0.6]) },
+  heroesfar: { at: 'home', storm: 0, wait: 1800, crew: 3, row: [ISLANDS[0].x - 31, ISLANDS[0].z + 9, 2.4], cam: { from: { x: ISLANDS[0].x - 71, y: 3, z: ISLANDS[0].z + 12.6 }, to: { x: ISLANDS[0].x - 31, y: 2, z: ISLANDS[0].z + 12.6 } } },
   namesfar: { storm: 0, wait: 1500, crew: 3, cam: ship([-26, 7, 34], [0, 2.4, 0]) },
   // The world under water.
-  seareef: sea(v(-485, seaBed(-485, -127) + 1.6, -127), v(-492, seaBed(-492, -138) + 0.6, -138)), seaslope: sea(off(1, 2.2, 12, 2), off(1, 2.0, 40, 3)), seashore: sea(off(0, 1.6, 30, 3), off(0, 1.4, 6, 2)), seakelp: sea(off(2, 0.4, 24, 3), off(2, 0.9, 22, 5)), seablack: sea(off(3, 1.8, 16, 2), off(3, 2.3, 16, 1.5)),
-  seahull: { storm: 0, wait: 2500, cam: ship([9, -5.5, -9], [0, -0.6, 0]) }, seakeel: { storm: 0, wait: 2500, sail: 1, cam: ship([2.5, -8, 6], [0, 0, -1]) },
-  seaopen: sea(v(40, -12, -40), v(80, -10, -90)), seaup: sea(v(40, -7, -40), v(42, 2, -36)), seadeep: sea(v(40, -36.5, -40), v(70, -38, -70)), seadown: sea(v(40, -3, -40), v(50, -20, -46)),
+  seareef: sea(off(1, 1.72, 15, 2), off(1, 1.5, 13, 0.4)), seaberth: sea(off(1, 1.57, 25, 5), off(1, 1.6, 9, 0)), seaslope: sea(off(1, 2.2, 12, 2), off(1, 2.0, 40, 3)), seashore: sea(off(0, 1.6, 30, 3), off(0, 1.4, 6, 2)), seakelp: sea(off(2, 0.4, 24, 3), off(2, 0.9, 22, 5)), seablack: sea(off(3, 1.8, 16, 2), off(3, 2.3, 16, 1.5)),
+  seahull: { storm: 0, wait: 2500, cam: ship([9, -5.5, -9], [0, -0.6, 0]) }, seakeel: { storm: 0, wait: 2500, sail: 1, cam: ship([2.5, -8, 6], [0, 0, -1]) }, seabrig: { level: 2, storm: 0, wait: 2500, cam: ship([7, -7, 4], [0, 0, -1]) },
+  seaopen: sea(v(40, -12, -40), v(80, -10, -90)), seaup: sea(v(40, -7, -40), v(42, 2, -36)), seafloor: sea(v(70, seaBed(70, 60) + 2.5, 60), v(90, seaBed(70, 60) + 0.5, 80)), seadeep: sea(v(40, -36.5, -40), v(70, -38, -70)), seadown: sea(v(40, -3, -40), v(50, -20, -46)),
   seawreck: sea(byWreck(0, 11, 5, -9), byWreck(0, 0, 1.6, -1)), seawreckbow: sea(byWreck(0, -8, 3, 13), byWreck(0, 0, 1.2, 3)), seawreckin: sea(byWreck(0, 0.3, 1.7, -0.6), byWreck(0, 0.2, 0.8, -7)), seawreckover: sea(byWreck(1, 3, 9, 3), byWreck(1, 0, 1, -3)),
   seapier: sea(byPier(9, -1.6, 13), byPier(-3, -1.1, 0)), seaunderpier: sea(byPier(2.4, -1.9, 0.3), byPier(-8, -1.3, 0)),
   searock: sea(v(74, -9, 166), v(92, -7, 184)),
@@ -297,6 +316,7 @@ async function one(name) {
   if (s.third && s.yaw === undefined) await p.evaluate(() => { window.__dm.controls.yaw = 0.35; window.__dm.controls.pitch = -0.12; });
   else if (s.yaw !== undefined) await p.evaluate(([y, q]) => { window.__dm.controls.yaw = y; window.__dm.controls.pitch = q; }, [s.yaw, s.pitch]);
   if (s.foe || s.test) await p.evaluate((m) => window.__dm.net().room.send('test', m), { ...s.test, ...(s.foe ? { foe: s.foe } : {}) });
+  if (s.then) { await p.waitForTimeout(1500); await p.evaluate((m) => window.__dm.net().room.send('test', m), s.then); }
   if (s.hands) { await p.waitForTimeout(400); await p.evaluate(() => window.__dm.net().room.send('test', { hands: 1 })); }
   for (const f of s.afloat ?? []) await p.evaluate((f) => window.__dm.net().room.send('test', { afloat: f }), f);
   if (s.ashore) {
@@ -304,6 +324,8 @@ async function one(name) {
     const to = s.ashore === 'shop' ? COUNTER_AT : digSite(0), a = s.ashore === 'shop' ? TRADER_AT.yaw : Math.atan2(to.x - isle.x, to.z - isle.z);
     await p.evaluate(([land, yaw, pitch, held]) => { const d = window.__dm; d.net().room.send('test', held ? { land } : { land, site: 0 }); setTimeout(() => { d.controls.yaw = yaw; d.controls.pitch = pitch; }, 900); }, [[to.x + Math.sin(a) * s.back, to.z + Math.cos(a) * s.back], a + Math.PI, s.pitch ?? 0, !!s.test?.hands]);
   }
+  // The whole crew ashore, side by side.
+  if (s.row) for (const [i, q] of pages.entries()) await q.evaluate(([land, yaw]) => { window.__dm.net().room.send('test', { land }); window.__dm.controls.yaw = yaw; }, [[s.row[0], s.row[1] + i * s.row[2]], -Math.PI / 2 + i * 0.5 - 0.7]);
   if (s.pose) await p.evaluate((h) => { window.__dm.guards.hold = h; }, s.pose);
   if (s.land) await p.evaluate(([land, yaw, pitch]) => { const d = window.__dm; d.net().room.send('test', { land }); setTimeout(() => { d.controls.yaw = yaw; d.controls.pitch = pitch; }, 700); }, [s.land, s.yaw, s.pitch]);
   if (s.hud) await p.evaluate((h) => { const d = window.__dm; d.controls.item = h[0]; d.hud.monster('Something stirs, 60 m', 60, 20); }, s.hud);

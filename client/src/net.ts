@@ -1,12 +1,12 @@
-import { Client, Predict, type Reconciler, type Room } from '@colyseus/sdk';
-import { FRAME, BODIES, PORT, ROOM, shipOfLevel, stepPlayer, type Arms, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState } from '@dreadmates/shared';
+import { Client, CloseCode, Predict, type Reconciler, type Room } from '@colyseus/sdk';
+import { FRAME, BODIES, ride, PORT, ROOM, shipOfLevel, stepPlayer, type Arms, type Flow, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState } from '@dreadmates/shared';
 import { C, M, S, Timeline } from './timeline.ts';
 
 export type Mate = PlayerState & { slot: number; hero: number; name: string; bot: boolean };
 type Crew = Mate;
 interface Fencer { loose: boolean; x: number; y: number; z: number; yaw: number; armed: boolean; blows: number; cut: number; guard: boolean }
 export interface Hole { x: number; y: number; z: number; open: boolean; mend: number; size: number }
-interface Voyage { t: number; storm: number; level: number; captain: number; ship: ShipState; foe: number; enemy: ShipState; men: number; fencers: ArrayLike<Fencer>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; gold: number; food: number; planks: number; stock: ArrayLike<number>; brig: boolean; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
+interface Voyage { t: number; storm: number; level: number; captain: number; ship: ShipState; foe: number; /** She and her crew are missing while she is too far off, or too well hidden by the dark, for us to be told of her. */ enemy?: ShipState; men: number; fencers?: ArrayLike<Fencer>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; brig: boolean; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
 /** What the band plays. See `server/src/conductor.ts`. */
 interface Voyage { tune: number; tuneAt: number; danger: number }
 type Input = { data: PlayerInput; send(): number };
@@ -29,6 +29,9 @@ const seat = {
 };
 /** Keep trying for as long as the server holds our place. */
 const TRIES = 28;
+
+/** Seconds of silence before we say so, and before we give the line up for dead and ask for a new one. The server gives up on us at about the same time. */
+const HUSH = 1.5, DEAD = 9;
 
 /** The connection: sends inputs, predicts our own player, and feeds everyone else to the timeline. */
 export class Net {
@@ -57,6 +60,13 @@ export class Net {
   /** Largest recent correction to our own position, in metres. Fades over a few seconds. */
   correction = 0;
 
+  /** Seconds since we heard anything, counted only while we are drawing: a page that was busy or hidden has not listened yet. */
+  private silent = 0;
+  /** Given the line up, or been told that it is gone: from there on the SDK sees to coming back. */
+  private givenUp = false;
+  /** Has the line gone quiet? */
+  get hushed(): boolean { return this.silent > HUSH && !this.givenUp; }
+
   private constructor(room: Room) {
     this.room = room;
     const state = room.state as Voyage;
@@ -69,7 +79,7 @@ export class Net {
     this.predict = Predict.get(room);
     this.me = this.predict.reconciler(self as never, {
       input,
-      step: (ctx, s, i) => { stepPlayer(ship, s as Crew, i as PlayerInput, ctx.dt); if ((s as Crew).frame === FRAME.WATER) this.adrift(s as Crew); },
+      step: (ctx, s, i) => { stepPlayer(ship, s as Crew, i as PlayerInput, ctx.dt); if ((s as Crew).frame === FRAME.WATER) { this.adrift(s as Crew); ride((state as Voyage).flows, s as Crew, ctx.dt); } },
       smoothMs: 70,
       // Changing frame moves `frame` by 1000, so it cuts cleanly. The renderer glides it in world space.
       snap: 40,
@@ -78,10 +88,10 @@ export class Net {
       warnOnDivergence: 1e6,
     }) as unknown as Reconciler<Crew, PlayerInput>;
     room.onStateChange(() => this.record());
-    for (const type of ['fire', 'hit', 'news', 'sold', 'bought', 'refused', 'bail', 'blast', 'shot', 'cut', 'met', 'say', 'spied']) room.onMessage(type, (m: any) => this.onBattle(type, m));
-    room.reconnection.maxRetries = TRIES; room.reconnection.minUptime = 1000;
-    room.onDrop(() => { this.hold = this.keepSeat(); this.onHold(true); });
-    room.onReconnect(() => { this.keepSeat(); this.timeline.resync(); this.onHold(false); });
+    for (const type of ['fire', 'hit', 'news', 'sold', 'bought', 'refused', 'bail', 'blast', 'shot', 'cut', 'met', 'say', 'skip', 'hook', 'patch', 'spied']) room.onMessage(type, (m: any) => this.onBattle(type, m));
+    room.reconnection.maxRetries = TRIES; room.reconnection.minUptime = 0; // Otherwise a line cut in the first moments aboard is never mended.
+    room.onDrop(() => { this.givenUp = true; this.hold = this.keepSeat(); this.onHold(true); });
+    room.onReconnect(() => { this.silent = 0; this.givenUp = false; this.keepSeat(); this.timeline.resync(); this.onHold(false); });
     room.onLeave(() => { seat.forget(); this.onLost(); });
     seat.forget(); this.keepSeat();
     addEventListener('pagehide', () => { if (!this.left) seat.keep(this.hold, true); });
@@ -115,11 +125,12 @@ export class Net {
     o[S.t] = v.t; o[S.storm] = v.storm;
     o[S.x] = s.x; o[S.z] = s.z; o[S.heading] = s.heading; o[S.speed] = s.speed; o[S.flood] = s.flood;
     o[S.wheel] = s.wheel; o[S.sail] = s.sail; o[S.trim] = s.trim; o[S.anchor] = s.anchor; o[S.pace] = s.pace;
-    const e = v.enemy;
-    o[S.foe] = v.foe ?? 0;
-    if (v.foe) { o[S.fx] = e.x; o[S.fz] = e.z; o[S.fheading] = e.heading; o[S.fspeed] = e.speed; o[S.fflood] = e.flood; o[S.fwheel] = e.wheel; o[S.fsail] = e.sail; o[S.ftrim] = e.trim; }
+    // Before we were ever told of her she is there, but with nothing filled in.
+    const e = v.enemy?.x === undefined ? undefined : v.enemy;
+    o[S.foe] = e ? v.foe ?? 0 : 0;
+    if (e && v.foe) { o[S.fx] = e.x; o[S.fz] = e.z; o[S.fheading] = e.heading; o[S.fspeed] = e.speed; o[S.fflood] = e.flood; o[S.fwheel] = e.wheel; o[S.fsail] = e.sail; o[S.ftrim] = e.trim; }
     for (let i = 0; i < M.count; i++) {
-      const f = v.fencers[i], at = M.at + i * M.size;
+      const f = v.fencers?.[i], at = M.at + i * M.size;
       if (!f) { o[at] = 0; continue; }
       o[at + M.loose] = f.loose ? 1 : 0; o[at + M.x] = f.x; o[at + M.y] = f.y; o[at + M.z] = f.z; o[at + M.yaw] = f.yaw;
       o[at + M.armed] = f.armed ? 1 : 0; o[at + M.blows] = f.blows; o[at + M.cut] = f.cut; o[at + M.guard] = f.guard ? 1 : 0;
@@ -138,6 +149,7 @@ export class Net {
       o[at + C.vx] = p.vx; o[at + C.vz] = p.vz;
     });
     this.timeline.commit(performance.now() / 1000);
+    this.silent = 0; this.givenUp = false;
   }
 
   /** Once per frame: send one input per fixed step, then move the timeline on. */
@@ -153,7 +165,10 @@ export class Net {
       if (Math.abs(c.frame ?? 0) < 1) this.correction = Math.max(this.correction, Math.hypot(c.x ?? 0, c.y ?? 0, c.z ?? 0));
     }
     this.correction *= Math.exp(-dt * 0.8);
-    this.timeline.update(now / 1000, dt);
+    this.silent += dt;
+    // A dead line is never closed by itself: browsers can wait many minutes. This code makes the SDK treat it as a drop at once, and start coming back.
+    if (this.silent > DEAD && !this.givenUp) { this.givenUp = true; this.room.connection.close(CloseCode.MAY_TRY_RECONNECT); }
+    this.timeline.update(now / 1000);
   }
 
   /** Our own predicted player. Read positions through `value` so they are smooth between steps. */

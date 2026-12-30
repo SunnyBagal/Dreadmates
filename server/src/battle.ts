@@ -1,5 +1,5 @@
 import {
-  GUN, HAVEN, ISLANDS, RAIDER, ROCKS, WORLD_RADIUS, ballAt, clamp, inRock, launch, reloadOf, shipPose, shipsApart, stepFlood, stepShip, sweepShip,
+  GUN, HAVEN, ISLANDS, RAIDER, ROCKS, SKIP, WORLD_RADIUS, ballAt, clamp, inRock, launch, reloadOf, shipPose, shipsApart, stepFlood, stepShip, sweepShip,
   type Pose, type Sea, type ShipDef, type ShipState, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import { solve, type Lay } from './mate.ts';
@@ -27,8 +27,9 @@ const BALL = { harm: 100, radius: 0.3 } as const;
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const pose0 = (): Pose => ({ x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 });
 
-/** A ball in the air, and how long it has been there. */
-type Flying = Shot & { age: number };
+/** A ball in the air, how long it has been there, how many more times it can skip off the sea, and whether it has. */
+type Flying = Shot & { age: number; skips: number; hopped: boolean };
+const shotOf = ({ id, ship, gun, t, x, y, z, vx, vy, vz }: Flying): Shot => ({ id, ship, gun, t, x, y, z, vx, vy, vz });
 
 /** Shots, holes, flooding and the enemy ship. The room owns the crew and their ship, and calls in here once a step. */
 export class Battle {
@@ -75,19 +76,19 @@ export class Battle {
   get openHoles(): number { return this.timbers.open; }
 
   /** Fire one of the crew's guns, if it is loaded and the ship still floats. `lay` is as `layOf` gives it. True if it went off. */
-  fire(gun: number, traverse: number, lay: number, pose: Pose, ship: Sim): boolean {
+  fire(gun: number, traverse: number, lay: number, pose: Pose, ship: Sim, skips = 0): boolean {
     if (this.loaded[gun] > EARLY || ship.flood >= 1) return false;
     this.loaded[gun] += reloadOf(this.def.cannons[gun]);
     const s = this.shot(0, gun);
+    s.skips = skips;
     launch(this.def, pose, gun, traverse, lay, ship.speed, s);
     this.loose(s);
     return true;
   }
-  private shot(ship: number, gun: number): Flying { return { id: ++this.ids, ship, gun, t: this.st.t, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0 }; }
+  private shot(ship: number, gun: number): Flying { return { id: ++this.ids, ship, gun, t: this.st.t, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, skips: 0, hopped: false }; }
   private loose(s: Flying): void {
     this.shots.push(s);
-    const { age: _, ...m } = s;
-    this.send('fire', m);
+    this.send('fire', shotOf(s));
   }
 
   /** Gunpowder has gone up against her side. */
@@ -192,6 +193,14 @@ export class Battle {
     return true;
   }
 
+  /** Off the water and on. From here it is a new shot with the old one's number. */
+  private skip(s: Flying, p: Vec3, sea: Sea): void {
+    const vy = s.vy - GUN.gravity * s.age;
+    s.t = s.t + s.age; s.age = 0; s.skips--; s.hopped = true;
+    s.x = p.x; s.z = p.z; s.y = sea.height(p.x, p.z) + 0.05;
+    s.vx *= SKIP.keep; s.vz *= SKIP.keep; s.vy = clamp(-vy * SKIP.bounce, SKIP.low, SKIP.high);
+    this.send('skip', shotOf(s));
+  }
   /** Has the sea stopped this ball? The age at which it went in, or -1. */
   private sunk(s: Flying, p: Vec3, sea: Sea, from: number, to: number): number {
     if (p.y >= sea.height(p.x, p.z)) return -1;
@@ -211,12 +220,14 @@ export class Battle {
         for (const g of this.targets) { const h = g.sweep(this.o, p, BALL.radius); if (h) { k = 'flesh'; g.strike(h.id, BALL.harm, s.vx * 0.05, s.vz * 0.05, -1); break; } }
       }
       if (!k && inRock(p)) k = 'rock';
-      if (!k) { const w = this.sunk(s, p, sea, from, to); if (w >= 0) { k = 'sea'; t = w; ballAt(s, w, p); } }
+      if (!k) { const w = this.sunk(s, p, sea, from, to); if (w >= 0) { ballAt(s, w, p); if (s.skips > 0) { s.age = w; this.skip(s, p, sea); continue; } k = 'sea'; t = w; } }
       if (!k && to < 9) continue;
       this.shots.splice(i, 1);
       this.send('hit', { id: s.id, t: s.t + t, k: k || 'sea', ship, x: at.x, y: at.y, z: at.z });
       if (ship === 0) { this.breach(at.x, at.z); this.onBlast(at); }
-      if (ship === 1 && this.foe.flood < 1) { this.foeHoles++; this.foe.flood = Math.min(1, this.foe.flood + RAID.damage); }
+      // A ball that came skipping strikes at the waterline, where it hurts.
+      const n = s.hopped ? 2 : 1;
+      if (ship === 1 && this.foe.flood < 1) { this.foeHoles += n; this.foe.flood = Math.min(1, this.foe.flood + RAID.damage * n); }
     }
   }
 }

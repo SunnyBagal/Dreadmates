@@ -12,9 +12,12 @@ export const PlayerSchema = schema({
   held: t.uint8(),
   /** What is in their arms: one of LOAD. */
   load: t.uint8(),
-  yaw: t.float32(), pitch: t.float32(),
+  /** As fine as the input they come from, so nothing is lost and prediction still agrees to the last bit. */
+  yaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }), pitch: t.quantized({ min: -1.6, max: 1.6, bits: 16 }),
   /** Weapons. See `Arms` in the shared rules. */
   item: t.uint8(), pistol: t.uint8(), rifle: t.uint8(), wait: t.uint8(), charge: t.uint8(), blows: t.uint8(), guard: t.uint8(), cut: t.uint8(),
+  /** The hero's ability. See `Able` in the shared rules. */
+  cool: t.uint16(), knack: t.uint16(), hook: t.uint8(), ax: t.float32(), ay: t.float32(), az: t.float32(), rope: t.float32(),
   /** Who they are: one of HERO, the name over their head, and whether the server plays them. */
   hero: t.uint8(), name: t.string(), bot: t.boolean(),
 }, 'Player');
@@ -37,13 +40,21 @@ export const HoleSchema = schema({
 }, 'Hole');
 export type HoleSchema = SchemaType<typeof HoleSchema>;
 
+/** What a player is only sent when they could see it. `veil.ts` decides. Unsent, the raider and the guardians are missing, and a loot slot reads as empty. */
+export const SEEN = { FOE: 1, GUARDS: 2, AFLOAT: 4 } as const;
 /** One thing worth having. See `Loot` in the shared rules. */
 export const LootSchema = schema({
-  kind: t.uint8(), frame: t.uint16(),
-  x: t.float32(), y: t.float32(), z: t.float32(), yaw: t.float32(),
+  kind: t.uint8().view(SEEN.AFLOAT), frame: t.uint16(),
+  x: t.float32().view(SEEN.AFLOAT), y: t.float32(), z: t.float32().view(SEEN.AFLOAT), yaw: t.float32(),
   by: t.uint8(), deep: t.boolean(), work: t.float32(), kept: t.boolean(),
 }, 'Loot');
 export type LootSchema = SchemaType<typeof LootSchema>;
+
+/** One link of a current that Nix leaves. See `Flow` in the shared rules. */
+export const FlowSchema = schema({
+  on: t.uint8(), x: t.float32(), y: t.float32(), z: t.float32(), dx: t.float32(), dy: t.float32(), dz: t.float32(),
+}, 'Flow');
+export type FlowSchema = SchemaType<typeof FlowSchema>;
 
 /** One guardian of the black island. See `GUARD` and `ACT` in the shared rules. Asleep, it sends nothing. */
 export const GuardSchema = schema({
@@ -73,15 +84,16 @@ export const VoyageState = schema({
   /** Simulated seconds. Waves, ship and crew are all drawn against this one clock. */
   t: t.float64(),
   storm: t.float32(),
-  /** Which ship this crew sails. Fixed for the voyage. */
+  /** Which ship this crew sails. The captain can change her at a pier. */
   level: t.uint8(),
   ship: ShipSchema,
   /** 0 no enemy, 1 sailing, 2 going down, 3 she has struck her colours to us. */
   foe: t.uint8(),
-  enemy: ShipSchema,
+  /** Only sent to those who could see her. */
+  enemy: t.ref(ShipSchema).view(SEEN.FOE),
   /** Her crew on deck. See `MEN` in the shared rules. */
   men: t.uint8(),
-  fencers: t.array(ManSchema),
+  fencers: t.array(ManSchema).view(SEEN.FOE),
   holes: t.array(HoleSchema),
   /** How sound her timbers are, 0 to 1. Holes wear it down, a patch alone does not bring it back, planks do. */
   hull: t.float32(),
@@ -100,6 +112,7 @@ export const VoyageState = schema({
   /** Breath left by crew slot, in hundredths. Only what is below full matters to anyone. */
   breath: t.array('uint8'),
   loot: t.array(LootSchema),
+  flows: t.array(FlowSchema),
   /** The crew's shared purse and larder, how many chests they have sold, and which spot this map marks. */
   gold: t.uint32(), food: t.uint8(), voyage: t.uint8(), site: t.uint8(),
   /** How many of each thing the trader has left, and whether this crew may sail the Brig. See `WARES`. */
@@ -108,7 +121,8 @@ export const VoyageState = schema({
   mate: t.uint8(),
   /** The island he is bound for, plus one. 0 for none. */
   bound: t.uint8(),
-  guards: t.array(GuardSchema),
+  /** Only sent to those near enough to the black island. */
+  guards: t.array(GuardSchema).view(SEEN.GUARDS),
   sharks: t.array(SharkSchema),
   /** Has this crew been close enough to the black island to know it again? */
   lair: t.boolean(),

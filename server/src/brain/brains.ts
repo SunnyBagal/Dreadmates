@@ -1,5 +1,5 @@
 import {
-  ACT, BO, BTN, FOOD, FRAME, HELM, ISLANDS, ITEM, LAIR, LOOT, ORDER, ROCKS, STATION, TRADER, TREASURE, clamp, groundHeight, inWreck, inland, islandAt, isBucket, isClimbing, onDeck, onShip, shipToWorld, stationById, worldToShip, worldY, wrapAngle,
+  ACT, BO, BTN, FOOD, FRAME, HELM, ISLANDS, ITEM, LAIR, LOOT, ORDER, ROCKS, STATION, TRADER, TREASURE, clamp, groundHeight, inWreck, inland, islandAt, isBucket, isClimbing, onDeck, onFoe, onShip, shipToWorld, stationById, worldToShip, worldY, wrapAngle,
   type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
 import { FOE, type Sim } from '../battle.ts';
@@ -28,6 +28,10 @@ export class Brains {
   /** Off, they only steer, haul the anchor and serve the guns. Tests of other things want them out of the way. */
   free = true;
   foe: Sim | undefined;
+  /** The raider as the helm sees her: also once she has struck, while some of ours are on her deck. */
+  prey: Sim | undefined;
+  /** Is one of the people aboard her? */
+  crossing = false;
   /** Is a person at one of the guns? */
   manned = false;
   holes = 0;
@@ -126,14 +130,14 @@ export class Brains {
     if (this.now - m.told < 2) return false;
     if (m.order === ORDER.BAIL) return sim.flood < 0.03;
     if (m.order === ORDER.MEND) return !needs(this);
-    if (m.order === ORDER.FIGHT && this.prowling()) return false;
+    if (m.order === ORDER.FIGHT && (this.prowling() || this.crossing)) return false;
     if (m.order === ORDER.GUNS || m.order === ORDER.FIGHT) return st.foe !== FOE.SAILING && this.now - m.told > 25 && !(m.order === ORDER.FIGHT && st.guards.some((g) => g.act >= 2 && g.act < 6));
     if (m.order === ORDER.FETCH) { const p = this.person(m.by); return !p || onShip(p.frame); }
     if (m.order === ORDER.LOOT) return this.now - m.told > 20 && this.idleFor > 25;
     return false;
   }
   /** Is there truly nobody left to fight? Guardians we ran from are not done with. */
-  private get beaten(): boolean { const { foe, guards } = this.world.st; return foe === FOE.SINKING || (foe !== FOE.SAILING && guards.length > 0 && guards.every((g) => g.act === ACT.DEAD)); }
+  private get beaten(): boolean { const { foe, guards } = this.world.st; return foe === FOE.SINKING || foe === FOE.TAKEN || (foe !== FOE.SAILING && guards.length > 0 && guards.every((g) => g.act === ACT.DEAD)); }
   private idleFor = 0;
   /** Is a guardian awake and near enough to matter? */
   hunted(p: PlayerSchema): boolean { return this.world.st.guards.some((g) => g.act >= ACT.WAKING && flat(g, p) < 40); }
@@ -161,6 +165,12 @@ export class Brains {
     this.holes = w.battle.openHoles;
     const war = w.helm.war;
     war.holes = this.holes; war.hull = st.hull; war.side = 0;
+    this.crossing = this.folk.some((p) => !p.bot && onFoe(p.frame) && st.hp[p.slot] > 0);
+    // She has struck, but some of ours are still on her: he lies by her until they are off.
+    this.prey = this.foe ?? (st.foe === FOE.TAKEN && this.crossing ? w.battle.foe : undefined);
+    // Told to one mate, it is still Bo who must bring us there, unless he has orders of his own.
+    const his = this.mindOf(BO)?.order;
+    war.board = his === ORDER.FIGHT || (his === ORDER.NONE && this.minds.some((m) => m.order === ORDER.FIGHT)); war.aboard = this.crossing;
     let guns = 0; this.manned = false;
     for (const p of this.folk) { const c = w.def.cannons[p.station - STATION.CANNON]; if (c) { guns++; if (!p.bot) { this.manned = true; war.side = war.side && war.side !== c.side ? 0 : c.side; } } }
     war.guns = guns > 0;
@@ -209,7 +219,7 @@ export class Brains {
     }
     if (best) { helm.errand = { x: best.x, z: best.z, doing: HELM.FETCHING }; this.errandAt = -1; return; }
     const loot = this.minds.some((m) => m.order === ORDER.LOOT), told = helm.told;
-    if (this.foe) { this.errandAt = -1; return; }
+    if (this.prey) { this.errandAt = -1; return; }
     if (helm.docked(def, sim)) { this.errandAt = -1; if (loot && !helm.bent) this.voyage(); return; }
     // Something floating near our way, or anywhere about if we have nothing better to do.
     if (told !== 'stop') {
@@ -251,7 +261,7 @@ export class Brains {
   shown(): number {
     const what = SHOWN[this.mindOf(BO)?.job?.id ?? 0], { helm, sim, def } = this.world;
     if (what !== undefined) return what;
-    if (helm.fights(sim, this.foe)) return helm.fighting;
+    if (helm.fights(sim, this.prey)) return helm.fighting;
     // Between the wheel and the capstan he is still about the voyage he was sent on.
     if (helm.bent) return helm.arriving(def, sim) ? HELM.MOORING : sim.anchor > 0.02 ? HELM.CASTING : HELM.SAILING;
     return HELM.WAITING;

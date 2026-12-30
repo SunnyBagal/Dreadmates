@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FRAME, LOOT, LOOT_SLOTS, PIT, clamp, digSite, groundHeight, rng, type Loot, type Sea } from '@dreadmates/shared';
+import { DRAWN, FRAME, LOOT, LOOT_SLOTS, PIT, clamp, digSite, groundHeight, rng, type Loot, type Sea } from '@dreadmates/shared';
 import { coinGeometry } from './coin.ts';
 import { Builder } from './build.ts';
 import type { Env } from './env.ts';
@@ -87,6 +87,8 @@ export class LootView {
   private gulls: THREE.InstancedMesh; private gullAt = new THREE.Vector3(NaN); private wing = { value: 0 };
   /** How far off things can be seen, and how dark it is. */
   sight = 1e3; dark = 0;
+  /** And how far off things afloat are worth drawing: further through the spyglass. */
+  far: number = DRAWN.afloat;
   /** How high above where it will lie a sinking thing still is, or -1 for one that is not in the depths. A new one falls from the surface. */
   private fall = new Float32Array(LOOT_SLOTS).fill(-1); private begun = false;
   /** Where a sunk chest lies, or undefined. */
@@ -97,9 +99,7 @@ export class LootView {
     const wood = submerge(new THREE.MeshStandardMaterial({ ...tex, vertexColors: true, roughness: 0.8, normalScale: new THREE.Vector2(0.6, 0.6) }), env);
     const metal = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.45, emissive: 0x3a2205, emissiveIntensity: 0.5 }), env), soft = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), env);
     // The models' own wood and metal, which must also look right half under water.
-    const item = itemMaterial().clone(), shine = itemMaterial().onBeforeCompile, wet = submerge(item, env).onBeforeCompile;
-    item.onBeforeCompile = (s, r) => { shine.call(item, s, r); wet.call(item, s, r); };
-    item.customProgramCacheKey = () => 'item in the sea';
+    const item = submerge(itemMaterial().clone(), env);
     const many = (shape: Builder | THREE.BufferGeometry, mat: THREE.Material, n: number, shadow = true): THREE.InstancedMesh => {
       const o = new THREE.InstancedMesh(shape instanceof Builder ? shape.build() : shape, mat, n);
       for (let i = 0; i < n; i++) o.setMatrixAt(i, NOWHERE);
@@ -194,7 +194,7 @@ export class LootView {
       const a = loot[i], k = this.stackOf[a.kind];
       if (!k || a.by || !a.deep || a.frame !== FRAME.WATER) this.fall[i] = -1;
       if (!k) continue;
-      if (!a.by && a.frame !== FRAME.SHIP && !(a.deep && a.frame === FRAME.WATER) && Math.hypot(a.x - eye.x, a.z - eye.z) > Math.min(this.sight, 220)) continue;
+      if (!a.by && a.frame !== FRAME.SHIP && !(a.deep && a.frame === FRAME.WATER) && Math.hypot(a.x - eye.x, a.z - eye.z) > Math.min(this.sight, this.far)) continue;
       const big = a.kind === LOOT.COFFER ? SMALL : 1;
       if (a.by) {
         const h = holders[a.by - 1];
@@ -263,7 +263,7 @@ export class LootView {
     this.wing.value += dt * 8.5;
     // By dark they have gone to roost, unless something in the water keeps them up.
     const awake = this.sunk ? 1 : 1 - this.dark;
-    this.gulls.visible = awake > 0.05 && Math.hypot(eye.x - this.gullAt.x, eye.z - this.gullAt.z) < Math.min(this.sight + 20, 420);
+    this.gulls.visible = awake > 0.05 && Math.hypot(eye.x - this.gullAt.x, eye.z - this.gullAt.z) < Math.min(this.sight + 20, DRAWN.gulls);
     if (!this.gulls.visible) return;
     const wide = this.sunk ? 7 : 24, high = this.sunk ? 7 : 17;
     for (let i = 0; i < GULLS; i++) {

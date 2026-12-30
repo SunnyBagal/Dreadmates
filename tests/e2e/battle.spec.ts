@@ -140,7 +140,7 @@ test('a flooded ship is emptied a bucketful at a time, and the prompt counts the
   expect(faults).toEqual([]);
 });
 
-test('knocked out and back up, then sunk, swimming, and aboard a new ship', async ({ browser }) => {
+test('knocked out and back up, then down with the ship, and awake on the next one', async ({ browser }) => {
   const faults: string[] = [];
   const p = await open(browser, 'seed=5&port=2568', faults);
   await outToSea(p);
@@ -152,14 +152,40 @@ test('knocked out and back up, then sunk, swimming, and aboard a new ship', asyn
   await expect(p.locator('#health .pct')).toHaveText('100%');
 
   await send(p, { breach: 3, flood: 0.999 });
-  await expect(p.locator('#news')).toContainText('The ship is lost');
-  await expect.poll(async () => (await self(p)).frame, { timeout: 9000 }).toBe(1000);
-  await expect(p.locator('#prompt')).toContainText('A new ship is on its way');
-  await expect.poll(async () => (await self(p)).frame, { timeout: 12000 }).toBe(0);
-  await expect(p.locator('#news')).toContainText('A new ship');
+  await expect(p.locator('#news')).toContainText('She is lost');
+  await expect(p.locator('#prompt')).toContainText('Swim for it, or stay with her');
+  const was = await p.evaluate(() => { const n = window.__dm.net().timeline.now; return [n[2], n[3]]; });
+  // Nobody is thrown into the sea: whoever stays aboard goes under with her, and the picture goes dark.
+  await expect(p.locator('#under')).toHaveCSS('opacity', '1', { timeout: 9000 });
+  expect((await self(p)).frame).toBe(0);
+  await expect(p.locator('#veil')).toHaveCSS('opacity', '1', { timeout: 9000 });
+  await expect(p.locator('#news')).toContainText('A new ship', { timeout: 12000 });
+  await expect(p.locator('#veil')).toHaveCSS('opacity', '0', { timeout: 9000 });
+  expect((await self(p)).frame).toBe(0);
+  const far = await p.evaluate(([x, z]) => { const n = window.__dm.net().timeline.now; return Math.hypot(n[2] - x, n[3] - z); }, was);
+  expect(far).toBeGreaterThan(140);
   expect(await flood(p)).toBe(0);
   expect((await self(p)).y).toBeGreaterThan(1.4);
   await expect(p.locator('#water')).toBeHidden();
+  expect(faults).toEqual([]);
+});
+
+test('swim out of a sinking ship, then hold F and wake aboard the next one', async ({ browser }) => {
+  const faults: string[] = [];
+  const p = await open(browser, 'seed=5&port=2568', faults);
+  await outToSea(p);
+  await send(p, { flood: 1.3 });
+  await expect(p.locator('#under')).toHaveCSS('opacity', '1', { timeout: 9000 });
+  await p.keyboard.down('Space');
+  await expect.poll(async () => (await self(p)).frame).toBe(1000);
+  await p.waitForTimeout(1500);
+  await p.keyboard.up('Space');
+  await expect(p.locator('#prompt')).toContainText('Hold to wake on the next ship');
+  await p.keyboard.down('f');
+  await expect(p.locator('#gauge')).toContainText('Give up');
+  await expect.poll(async () => (await self(p)).frame, { timeout: 14000 }).toBe(0);
+  await p.keyboard.up('f');
+  expect(await flood(p)).toBe(0);
   expect(faults).toEqual([]);
 });
 
@@ -189,7 +215,9 @@ test('at night a raider is on the display only while she could be seen', async (
   const p = await open(browser, 'seed=5&port=2568&hour=23', faults);
   await outToSea(p);
   await send(p, { holdFire: true, anchor: 1, foe: { far: 500, bearing: 1.5, heading: 0 } });
-  await expect.poll(() => p.evaluate(() => window.__dm.net().timeline.now[12])).toBe(1);
+  // She is there, but this player is not even told where.
+  await expect.poll(() => p.evaluate(() => window.__dm.net().room.state.foe)).toBe(1);
+  expect(await p.evaluate(() => window.__dm.net().room.state.enemy?.x)).toBeUndefined();
   await expect(p.locator('#foe-line')).toBeHidden();
   await send(p, { holdFire: true, foe: { far: 30, bearing: 1.5, heading: 0 } });
   await expect(p.locator('#foe-line')).toContainText(/^Raider \d+ m/);

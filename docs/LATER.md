@@ -1,22 +1,23 @@
 # Later
 
 - Two people on the capstan raise the anchor faster.
-- Diving below the surface.
 - Players on the same ship can push past each other but not stand in the same spot.
-- Earning the Brig, and a third ship between or beyond the two.
-- Fish and wrecks to spot through the clearer water.
+- A third ship between or beyond the two.
 - Use the captain's chart table for the treasure map and changing ships.
-- Boarding the raider, and shooting her crew slowing her sails and guns.
+- Shooting the raider's crew slowing her sails and guns.
 - Different enemies: bigger, faster, or two at once.
-- Shot marks and torn sails on the outside of both ships.
-- Something to spend gold on, and banking it at home.
+- Something to spend gold on after the Brig, and banking it at home.
 - Two people carrying the chest together, faster than one.
 - A ladder on each pier for swimmers.
 - More treasure islands, and maps that say less.
 - Moving fruit and crates between hands without putting them down.
 - Mortars on a bigger ship: the aiming is built and tested, no ship carries one.
-- Do not send a raider or loot that the dark hides: about 46% less data for a lone player at sea, measured.
+- Send sharks only to those who could see them, as is done for the raider and loot.
+- Stop someone with the room link from holding seats they do not use, up to two minutes today.
 - One shared sea with several crews, starting at 24 players: see HUNDRED_PLAYERS.md for the order of work.
 - Keep the finds left in a pit when the great chest is sold. Today they are lost with the old map.
 - Draw a ramrod while the rifle is loaded.
 - The grey barrels on the islands are scenery from the kit and do not match the barrels you carry.
+- Mates who follow you aboard the raider and are never left there.
+- Mates who dive into wrecks, and buy planks and fruit when short.
+- The flag maker without scrolling on a very small window.

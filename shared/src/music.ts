@@ -2,7 +2,7 @@
 export const TUNE = { NONE: 0, SAIL: 1, NIGHT: 2, LAIR: 3, BATTLE: 4, WON: 5, DRUNKEN: 6, BLOW: 7, HOME: 8 } as const;
 
 /** `beat` is seconds, a part is `beats` long, and the tune ends after `parts`, or never when that is 0. `bar` is in beats. Every tune may stop at the end of a part. */
-export interface TuneDef { name: string; beat: number; bar: number; beats: number; parts: number }
+export interface TuneDef { name: string; beat: number; bar: number; beats: number; parts: number; /** Sung with words: `client/public/songs/<sung>-<part>.mp3`, one file to a part. Without its files the band plays it alone. */ sung?: string }
 /** For the tunes in six-eight, a beat is the dotted one: two to a bar. */
 export const TUNES: readonly TuneDef[] = [
   { name: 'silence', beat: 1, bar: 1, beats: 1, parts: 0 },
