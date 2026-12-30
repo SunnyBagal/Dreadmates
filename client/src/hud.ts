@@ -135,6 +135,8 @@ export class Hud {
   }
   /** How long F has been held to give up and wake aboard. */
   private giving = 0;
+  /** What it was that felled us and what to do about it, if somebody has said. Read while we lie there. */
+  felled = '';
   private bailing = false;
   private gunned = 0; private low = false;
   /** Words lie lower while someone works a station, clear of what they are looking at. */
@@ -316,7 +318,8 @@ export class Hud {
     this.bailing = isBucket(p.load);
     this.warn(open, wet, leakage(net.holes, net.voyage.hull, shutSide(net.voyage.works)));
     this.mate(net, now, p.station);
-    if (p.station === STATION.DOWN) { this.quiet(); return this.say('', wet >= 1 ? 'Knocked out. You will wake on the next ship.' : 'Knocked out. You will be back on your feet in a moment.'); }
+    if (p.station === STATION.DOWN) { this.quiet(); return this.say('', wet >= 1 ? 'Knocked out. You will wake on the next ship.' : `${this.felled || 'Knocked out.'}${this.felled ? '\n' : ' '}You will be back on your feet in a moment.`); }
+    this.felled = '';
     if (p.frame !== FRAME.SHIP) this.manning(false);
     if (wet >= 1 && p.frame === FRAME.SHIP) { this.quiet(); this.manning(false); return wet < 1.8 ? this.say('Space', 'Swim for it, or stay with her to the end') : this.say('', ''); }
     if (p.frame === FRAME.WATER) {

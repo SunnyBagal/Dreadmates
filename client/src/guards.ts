@@ -32,7 +32,7 @@ export class GuardsView {
   private view: GuardView = { act: 0, age: 0, speed: 0, hp: 1, time: 0, part: 0, hold: 0, out: 0, caught: false };
   private havoc: Havoc;
   /** The master of the island, for the bar with his name. */
-  readonly master = { up: false, act: 0, age: 0, hp: 1, part: 0, far: 1e9 };
+  readonly master = { up: false, act: 0, age: 0, hp: 1, part: 0, far: 1e9, /** His weak place shows. */ open: false };
   private net: Net | undefined;
   /** How far each is still knocked back by a cut. */
   private shock = GUARD_POSTS.map(() => 0);
@@ -72,7 +72,7 @@ export class GuardsView {
       const cut = Math.hypot(b[at + 1] - a[at + 1], b[at + 2] - a[at + 2]) > 3 ? 0 : k;
       const x = a[at + 1] + (b[at + 1] - a[at + 1]) * cut, z = a[at + 2] + (b[at + 2] - a[at + 2]) * cut, yaw = a[at + 3] + wrapAngle(b[at + 3] - a[at + 3]) * k;
       if (act !== w.act || a[at + 5] !== w.nth) { const first = w.act < 0; w.act = act; w.nth = a[at + 5]; w.t = first ? a[0] - 99 : a[0]; w.struck = false; w.swings = 0; if (!first && this.group.visible) this.heard(i, act, x, z, eye, audio); }
-      if (m.kind === GUARD.BELLWARDEN) { const o = this.master; o.act = act; o.age = t - w.t; o.hp = a[at + 4]; o.part = a[at + 6]; o.far = Math.hypot(x - eye.x, z - eye.z); o.up = act > ACT.STIRRING && (act !== ACT.DEAD || o.age < 4); }
+      if (m.kind === GUARD.BELLWARDEN) { const o = this.master; o.act = act; o.age = t - w.t; o.hp = a[at + 4]; o.part = a[at + 6]; o.far = Math.hypot(x - eye.x, z - eye.z); const b = blowOf(act, o.part); o.open = act === ACT.REELING || (!!b?.open && o.age > b.wind + a[at + 7] / 100 + b.strike + 0.1); o.up = act > ACT.STIRRING && (act !== ACT.DEAD || o.age < 4); }
       if (!this.group.visible) continue;
       const moved = Math.hypot(x - w.x, z - w.z) / Math.max(dt, 1e-3);
       w.x = x; w.z = z;
