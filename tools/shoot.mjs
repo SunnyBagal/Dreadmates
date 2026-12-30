@@ -364,7 +364,7 @@ async function one(name) {
   if (s.struck) { await p.evaluate(() => { const d = window.__dm; dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }); await p.waitForFunction(() => window.__dm.fight().sight.home, null, { polling: 'raf', timeout: 9000 }); }
   if (s.flash) await p.waitForFunction(() => window.__dm.net().timeline.now[0] % 11.3 < 0.12, null, { polling: 'raf', timeout: 20000 });
   if (s.after2) { await p.evaluate((m) => window.__dm.net().room.send('test', m), s.after2); await p.waitForTimeout(s.then); }
-  if (s.track) await p.evaluate(() => { setInterval(() => { const d = window.__dm, f = d.fight().pose, m = d.memory[d.net().slot].feet; d.controls.yaw = Math.atan2(f.x - m.x, f.z - m.z) - d.pose.heading; d.controls.pitch = 0.01; }, 8); });
+  if (s.track) await p.evaluate(() => { setInterval(() => { const d = window.__dm, f = d.fight().foes[0].pose, m = d.memory[d.net().slot].feet; d.controls.yaw = Math.atan2(f.x - m.x, f.z - m.z) - d.pose.heading; d.controls.pitch = 0.01; }, 8); });
   if (s.item) { await p.evaluate((n) => { window.__dm.controls.item = n; }, s.item); await p.waitForTimeout(s.raise ?? 600); }
   for (let i = 0; i < (s.wheel ?? 0); i++) { await p.mouse.move(800, 450); await p.mouse.wheel(0, -100); await p.waitForTimeout(200); }
   if (s.away) { await p.waitForTimeout(s.away); await p.evaluate(() => { window.__dm.controls.item = 0; }); await p.waitForTimeout(500); }

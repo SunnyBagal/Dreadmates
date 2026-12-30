@@ -135,7 +135,7 @@ test('hold the right button with empty hands: the spyglass comes up, and what it
   await send(a, { anchor: 1, holdFire: true, place: [1.4, 1.5, -0.4], foe: { far: 90, bearing: 1.5, heading: 0 } });
   await a.waitForFunction(() => window.__dm.net().timeline.now[12] === 1);
   // Follow her with the glass.
-  await a.evaluate(() => setInterval(() => { const d = window.__dm, f = d.fight().pose, m = d.memory[d.net().slot].feet; d.controls.yaw = Math.atan2(f.x - m.x, f.z - m.z) - d.pose.heading; d.controls.pitch = 0; }, 8));
+  await a.evaluate(() => setInterval(() => { const d = window.__dm, f = d.fight().foes[0].pose, m = d.memory[d.net().slot].feet; d.controls.yaw = Math.atan2(f.x - m.x, f.z - m.z) - d.pose.heading; d.controls.pitch = 0; }, 8));
   const fov = await a.evaluate(() => window.__dm.camera.fov);
   await a.evaluate(() => window.dispatchEvent(new MouseEvent('mousedown', { button: 2 })));
   await expect(a.locator('#glass')).toBeVisible();
