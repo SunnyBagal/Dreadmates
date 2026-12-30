@@ -69,10 +69,11 @@ export class Names {
   }
   page(w: number, h: number): void { this.u.uPage.value.set(w, h); }
 
-  /** Name `i` hangs `y` metres up at x, z. Empty text hides it. */
-  put(i: number, text: string, captain: boolean, x: number, y: number, z: number): void {
+  /** Name `i` hangs `y` metres up at x, z. Empty text hides it. `parted`: the surface of the sea lies between them and us, and no name shows through that. */
+  put(i: number, text: string, captain: boolean, x: number, y: number, z: number, parted = false): void {
+    this.cut[i] = parted ? 1 : 0;
     this.at.setXYZ(i, x, y, z);
-    this.show.setXY(i, i, text ? this.plain[i] : 0); this.lines[i].on = !!text;
+    this.show.setXY(i, i, text ? this.plain[i] : 0); this.lines[i].on = !!text && !(parted && this.plain[i] < 0.03);
     const id = text && `${captain ? '*' : ''}${text}`;
     if (!id || id === this.written[i]) return;
     this.written[i] = id;
@@ -100,7 +101,7 @@ export class Names {
     this.spread(camera, dt);
     const i = (this.turn = (this.turn + 1) % this.n), o = this.at.array, k = i * 3;
     if (this.show.array[i * 3 + 1] > 0) this.hid[i] = this.blocked(eye, o[k], o[k + 1] - 0.35, o[k + 2], d, pose) ? 1 : 0;
-    for (let j = 0; j < this.n; j++) this.plain[j] += ((this.hid[j] ? BEHIND : 1) - this.plain[j]) * (1 - Math.exp(-dt * 8));
+    for (let j = 0; j < this.n; j++) this.plain[j] += ((this.cut[j] ? 0 : this.hid[j] ? BEHIND : 1) - this.plain[j]) * (1 - Math.exp(-dt * (this.cut[j] ? 16 : 8)));
     this.at.needsUpdate = this.show.needsUpdate = true;
   }
   /** Lay them out on the page as the shader will, and lift those that would lie over one nearer. */
@@ -119,7 +120,7 @@ export class Names {
     stack(this.lines, dt);
     for (let i = 0; i < this.n; i++) this.show.setZ(i, this.lines[i].lift);
   }
-  private hid = new Uint8Array(8);
+  private hid = new Uint8Array(8); private cut = new Uint8Array(8);
   private blocked(eye: Vec3, x: number, y: number, z: number, d: ShipDef, pose: Pose): boolean {
     const far = Math.hypot(x - eye.x, y - eye.y, z - eye.z), n = Math.min(24, Math.ceil(far / 0.5)), a = worldToShip(pose, eye.x, eye.y, eye.z, this.a), b = worldToShip(pose, x, y, z, this.b);
     const isle = far > 2 && ISLANDS.some((q) => Math.min(Math.hypot(q.x - x, q.z - z), Math.hypot(q.x - eye.x, q.z - eye.z)) < q.r + 60);
