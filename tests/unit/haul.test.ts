@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  BTN, COUNTER_AT, CUTTER, DT, FOOD, FRAME, HOARD_AT, HOME, HP, LOAD, LOOT, LOOT_SLOTS, PIT, STATION, Sea, TOIL, TRADER, TRADER_AT, berthOf, chestValue, digSite, groundHeight, landFloor, offer, rng, shipPose, siteCount, stepPlayer, type Pose,
+  BTN, COUNTER_AT, CUTTER, DT, FOOD, FRAME, HOARD_AT, HOME, HP, LOAD, LOOT, LOOT_SLOTS, PIT, PLANKS, STATION, TIMBER, Sea, TOIL, TRADER, TRADER_AT, berthOf, chestValue, digSite, groundHeight, landFloor, offer, rng, shipPose, siteCount, stepPlayer, type Pose,
 } from '@dreadmates/shared';
 import { freshShip } from '../../server/src/battle.ts';
 import { BUSY, Haul } from '../../server/src/haul.ts';
@@ -209,7 +209,7 @@ describe('the pit', () => {
     haul.bury(st.site + 1);
     expect(haul.carried(p)!.kind).toBe(p.load);
     expect(st.loot.slice(0, PIT).every((a) => a.deep && a.by === 0)).toBe(true);
-    expect(st.loot.filter((a) => a.kind && a.kind !== LOOT.FRUIT)).toHaveLength(PIT + 1);
+    expect(st.loot.filter((a) => a.kind && a.kind !== LOOT.FRUIT && a.kind !== LOOT.PLANKS)).toHaveLength(PIT + 1);
   });
 });
 
@@ -273,6 +273,52 @@ describe('floating loot and food', () => {
     expect(st.food).toBe(FOOD.basket);
     for (let i = 0; i < (FOOD.again + 1) * 10; i++) haul.step(ship, pose, 0.1);
     expect(a.kind).toBe(LOOT.FRUIT);
+  });
+});
+
+describe('planks', () => {
+  const aboard = (slot = 0) => crew(slot, { frame: FRAME.SHIP, x: 0, y: CUTTER.deck, z: -2.2 });
+  it('are hooked from the deck, and one press anywhere aboard puts them in the store', () => {
+    const p = crew(0, { frame: FRAME.SHIP, x: 1.7, y: CUTTER.deck, z: 3.2, yaw: 0.9 });
+    Object.assign(pose, { x: 0, z: 0 });
+    expect(st.planks).toBe(PLANKS.start);
+    haul.float(LOOT.PLANKS, 7, 4);
+    expect(press(p)).toBe('hook'); expect(p.load).toBe(LOOT.PLANKS);
+    expect(press(p)).toBe('stow'); expect(p.load).toBe(0);
+    expect(st.planks).toBe(PLANKS.start + PLANKS.bundle); expect(news()).toContain('stowed');
+    expect(st.loot.some((a) => a.kind === LOOT.PLANKS && (a.by || a.frame === FRAME.SHIP))).toBe(false);
+  });
+  it('fill the store and no more: a bundle too many is only put down, to be stowed when there is room', () => {
+    const p = aboard();
+    st.planks = PLANKS.most;
+    haul.give(p, LOOT.PLANKS);
+    expect(press(p)).toBe('drop'); expect(st.planks).toBe(PLANKS.most);
+    st.planks -= 1; expect(press(p)).toBe('lift'); expect(press(p)).toBe('drop');
+    st.planks -= 1; expect(press(p)).toBe('lift'); expect(press(p)).toBe('stow'); expect(st.planks).toBe(PLANKS.most);
+  });
+  it('lie beside the old wrecks, and wash up there again a good while after someone takes them', () => {
+    for (const t of TIMBER) {
+      const p = crew(0, {}), here = () => st.loot.filter((a) => a.kind === LOOT.PLANKS && !a.by && Math.hypot(a.x - t.x, a.z - t.z) < 0.1);
+      land(p, t.x + 0.5, t.z);
+      expect(here()).toHaveLength(1);
+      expect(p.y).toBeGreaterThan(0.4); // Dry, and nothing in the way.
+      expect(press(p)).toBe('lift'); expect(p.load).toBe(LOOT.PLANKS); expect(here()).toHaveLength(0);
+      // Carried off and put down elsewhere, it stays there, and the next one still comes.
+      land(p, t.x + 6, t.z); expect(press(p)).toBe('drop');
+      for (let i = 0; i < (PLANKS.again - 5) * 10; i++) haul.step(ship, pose, 0.1);
+      expect(here()).toHaveLength(0);
+      for (let i = 0; i < 60; i++) haul.step(ship, pose, 0.1);
+      expect(here()).toHaveLength(1);
+      expect(st.loot.filter((a) => a.kind === LOOT.PLANKS && Math.hypot(a.x - t.x, a.z - t.z) < 9)).toHaveLength(2);
+    }
+  });
+  it('go down with the ship, all but one bundle, and a new ship brings a few', () => {
+    Object.assign(pose, { x: 0, z: 0 });
+    const afloat = () => st.loot.filter((a) => a.kind === LOOT.PLANKS && a.frame === FRAME.WATER).length;
+    st.planks = PLANKS.most;
+    for (let i = 0; i < 30; i++) haul.founder(pose);
+    expect(st.planks).toBe(0); expect(afloat()).toBe(1);
+    haul.fitOut(); expect(st.planks).toBe(PLANKS.start);
   });
 });
 

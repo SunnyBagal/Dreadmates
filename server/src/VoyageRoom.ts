@@ -1,6 +1,6 @@
 import { Room, type Client } from '@colyseus/core';
 import {
-  hopAshore,  BAIL, BTN, CUTTER, FOOD, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LEAK, LOAD, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
+  hopAshore,  BAIL, BTN, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LEAK, LOAD, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, worldToShip, wrapAngle,
   RAIDER, freshArms, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
@@ -171,6 +171,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (m.guards === 'wake') this.guards.rouse();
     if (m.guards === 'sleep') this.guards.revive();
     if (m.food !== undefined) this.state.food = finite(m.food, 0, FOOD.most, FOOD.start);
+    if (m.planks !== undefined) this.state.planks = finite(m.planks, 0, PLANKS.most, PLANKS.start);
     if (m.next !== undefined) { this.raids = true; this.battle.next = finite(m.next, 0, 1e6, 0); }
     if (m.breach) for (let i = 0; i < finite(m.breach, 0, 8, 1); i++) this.battle.breach(i % 2 ? -1 : 1, -3 + i * 1.4);
     if (m.hurt) this.hurt(p, finite(m.hurt, 0, 100, 0));
@@ -311,6 +312,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     const { x, z, heading } = s;
     Object.assign(s, freshShip(), { x, z, heading, anchor: 0 });
     this.battle.patchAll();
+    this.haul.fitOut();
     this.mate.reset();
     if (this.state.foe !== FOE.NONE) this.battle.gone(50);
     shipPose(this.ship, s, 0, this.sea, this.pose);
