@@ -1,4 +1,4 @@
-// Is the game still within its budget? One minute, four players, ten scenes, looking all the way round in each. Exits with 1 if not.
+// Is the game still within its budget? One minute, four players, twelve scenes, looking all the way round in each. Exits with 1 if not.
 //   lockf -k /tmp/dreadmates.lock env URL=http://localhost:<client> PORT=<server> node tools/budget.mjs [scene ...]
 // Counts are the same however busy the Mac is, so they are always judged. Times are only judged in a visible window (the default; HEADLESS=1 hides it) and when the load is below 12.
 // SHIP=2 sails the Brig. SHOTS=<folder> keeps a picture of each scene. Build first (`pnpm build`, then `vite preview`): the dev server's pages are slower to start.
@@ -29,6 +29,9 @@ const SCENES = {
   // On the raider's deck with a cutlass, where her crew may well knock you out, and at the longest reach of the spyglass.
   boarded: { mauled: true, hour: 11, storm: 0.3, ...fight, foe: { far: 26, bearing: 1.57, heading: 0 }, holdFire: true, hands: { item: 1 }, then: { aboard: [0.3, -1.2] } },
   glass: { hour: 18, storm: 1, ...fight, foe: { far: 200, bearing: 1.5, heading: 0 }, holdFire: true, place: DECK, hands: { item: 4, zoom: 2 } },
+  // Gale's great wave going under us beside a raider, and Silk's two false ships drawing off from ours.
+  wave: { hour: 18, storm: 0, ...fight, holdFire: true, swell: 0 },
+  fleet: { hour: 12, storm: 0, ...fight, holdFire: true, ult: 100, call: true },
   dive: { hour: 12, storm: 0, ...fight, foe: undefined, sail: 0, speed: 0, anchor: 1, flood: 0, water: [14, -5, 4] },
   // Last, for the guardians knock you out, and after the sinking there is no ship.
   lair: { hour: 18, storm: 0, at: berth(3), anchor: 1, land: land(3), guards: 'wake' },
@@ -46,7 +49,7 @@ const faults = [], open = async (query, size, where = extra) => {
   await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 60000 });
   return p;
 };
-const page = await open(`&seed=5&ship=${SHIP}`, { width: 1920, height: 1080 }, browser), room = new URL(page.url()).searchParams.get('room');
+const page = await open(`&seed=5&hero=6&ship=${SHIP}`, { width: 1920, height: 1080 }, browser), room = new URL(page.url()).searchParams.get('room');
 const start = await page.evaluate(() => {
   const d = window.__dm, list = d.renderer.info.programs.map((q) => ({ big: q.type.includes('Standard') || q.type.includes('Physical'), k: q.cacheKey.split(',') }));
   const half = ({ k }) => [...k.slice(0, -3), k.at(-3) & ~1, k.at(-2) & ~32, k.at(-1)].join();
@@ -63,9 +66,9 @@ const links = await page.evaluate(() => window.links), rows = {}, bad = [];
 for (const name of names) {
   const s = SCENES[name], load = loadavg()[0];
   await page.waitForFunction(() => window.__dm.net().hp > 0, null, { timeout: 30000 });
-  await page.evaluate((s) => { const d = window.__dm, { third, hands, then, mauled, ...m } = s; d.net().room.send('test', { foe: undefined, ...m }); d.thirdPerson(!!third);
+  await page.evaluate((s) => { const d = window.__dm, { third, hands, then, mauled, call, ...m } = s; d.net().room.send('test', { foe: undefined, ...m }); d.thirdPerson(!!third);
     d.controls.zoomed = 0; d.controls.item = hands?.item ?? 0;
-    setTimeout(() => { if (then) d.net().room.send('test', then); if (hands?.zoom) { const up = setInterval(() => { if (d.controls.zooming) { d.controls.zoomed = hands.zoom; clearInterval(up); } }, 50); } }, 900); }, s);
+    setTimeout(() => { if (then) d.net().room.send('test', then); if (call) for (const type of ['keydown', 'keyup']) setTimeout(() => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyX', key: 'x', bubbles: true })), type === 'keyup' ? 80 : 0); if (hands?.zoom) { const up = setInterval(() => { if (d.controls.zooming) { d.controls.zoomed = hands.zoom; clearInterval(up); } }, 50); } }, 900); }, s);
   await page.waitForTimeout(2200);
   const r = await page.evaluate(async () => {
     const d = window.__dm, out = { calls: 0, triangles_k: 0 }; window.watch(); window.lookups = 0; d.stats.reset();
