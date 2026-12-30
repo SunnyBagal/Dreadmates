@@ -55,8 +55,8 @@ test('the longest news keeps clear of the compass and the note', async ({ browse
 test('the gauges of a gun and of the wheel keep clear of the bars, what they say, and the badge', async ({ browser }) => {
   const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults);
   await p.evaluate(() => { document.getElementById('stats')!.hidden = true; });
-  // A gun has one, as the ring on the water shows how far she shoots. The wheel has two.
-  for (const [station, last] of [[12, '#gauge'], [1, '#gauge2']] as const) {
+  // Both have two.
+  for (const [station, last] of [[12, '#gauge2'], [1, '#gauge2']] as const) {
     await send(p, { at: [0, 0, 0], breach: 2, flood: 0.3, station });
     await expect(p.locator(last)).toBeVisible(); await expect(p.locator('#water')).toBeVisible(); await expect(p.locator('#able')).toBeVisible();
     for (const [width, height] of [[960, 540], [1024, 640], [1280, 720], [1512, 860], [1920, 1200], [2560, 1440]]) {

@@ -40,7 +40,7 @@
 
 **Health is kept off the player's predicted state.** Otherwise every wound would look like a correction to the smoothness meter.
 
-**Raiders sail a repainted Cutter without a hold.** Her deck can be boarded. Her captain and two musketeers are synced as one byte. One of her guns fires every 9 seconds and does 0.027 of damage, less than before (0.044), because our own gunners now see where they shoot.
+**Raiders sail a repainted Cutter without a hold.** Her deck can be boarded. Her captain and two musketeers are synced as one byte. One of her guns fires every 9 seconds and does 0.026 of damage.
 
 **All sound is made in code** (`client/src/audio.ts`). No files to load or credit.
 
@@ -146,7 +146,7 @@
 
 **Each stroke of the blade has one path, shared by server and client.** The server's hit is where you saw the steel. The pistol does 15 and finishes or spoils an aim, but steel wins. Under water only steel works. Q is the ability, so the guard is on the right button only.
 
-**A gunner's tilt means a distance.** The gun holds that range as the ship heaves, and the ring glows only when the shot would strike, allowing for the raider's course and the waves. A shot is asked for until the server confirms it, and never so long that one click fires twice.
+**The sights say what the gun does, never whether it would hit.** The ball goes straight along the barrel. Marks show where it will be every 25 m, and the line ends where it meets the sea. The gunner judges the range and the lead. We tried a ring that held its range and glowed for a hit; the owner preferred this. A shot is asked for until the server confirms it, and never so long that one click fires twice.
 
 **What the spyglass marks is checked by the server.** Marks are pale blue, last 20 seconds, and must be there and in range.
 

@@ -23,7 +23,7 @@ Open http://localhost:5173 and use **Copy invite link**. A friend on the same ne
 | Right mouse button | With the cutlass: hold to guard, and click from there to lunge. With empty hands: the spyglass. The wheel zooms, and resting it on something for a second marks it for the crew |
 | E | Eat fruit to heal. At the trader, open or close his price list, and buy with 1 to 4 |
 | W A S D at the wheel | Hold to speed up, steer, brake and reverse |
-| Mouse and click at a cannon | Point the gun and fire. The ring is where the ball lands, and it glows when the shot will strike. Hold to keep firing as it loads |
+| Mouse and click at a cannon | Point the gun and fire. The marks show the distance, and the line ends where the ball meets the sea. Hold to keep firing as it loads |
 | T | Tell Bo, your helmsman, to sail the way you are looking. Look at an island and he docks there. Ashore, T calls the ship to you. Hold T to stop the ship |
 | Hold G | Orders for Bo and the mates: bail, mend, guns, loot, follow, fight, fetch, hold. Lean the mouse and let go, or press a number. **Fight** lays you alongside a raider so you can leap across, **Guns** keeps her at cannon range |
 | Hold R below deck | Patch holes, then nail planks over the damage. Planks bring the hull back, patches only stop the leak |
@@ -48,7 +48,7 @@ pnpm test          # shared rules
 pnpm test:e2e      # real browsers, including 150 ms of delay
 ```
 
-`URL=http://localhost:<client port> PORT=<server port> node tools/shoot.mjs` takes screenshots, and `PORT=<server port> node tools/measure.mjs` measures frame rate in a visible Chrome window, against a preview build on port 4173 unless `URL` says otherwise. `node tools/triangles.mjs` shows where triangles go, `node tools/sweep.mjs` steps through hours and distances, and `node tools/models.mjs` pictures the held and carried models. `node tools/ables.mjs` plays each ability, `node tools/gunnery.mjs` measures how far shots land from the ring, `node tools/duel.mjs` whether a glowing ring hits, and `node tools/ui/bake.mjs` draws the display's pictures again. `node tools/mates/watch.ts [scene] [seed]` writes out what the mates do and why. All that use a browser need a server started with `DM_TEST=1`, on ports of its own, so nobody's game is disturbed. `HOUR=23` pictures any scene at night.
+`URL=http://localhost:<client port> PORT=<server port> node tools/shoot.mjs` takes screenshots, and `PORT=<server port> node tools/measure.mjs` measures frame rate in a visible Chrome window, against a preview build on port 4173 unless `URL` says otherwise. `node tools/triangles.mjs` shows where triangles go, `node tools/sweep.mjs` steps through hours and distances, and `node tools/models.mjs` pictures the held and carried models. `node tools/ables.mjs` plays each ability, `node tools/gunnery.mjs` measures how far shots land from the end of the line, `node tools/duel.mjs` fights raiders with the guns, and `node tools/ui/bake.mjs` draws the display's pictures again. `node tools/mates/watch.ts [scene] [seed]` writes out what the mates do and why. All that use a browser need a server started with `DM_TEST=1`, on ports of its own, so nobody's game is disturbed. `HOUR=23` pictures any scene at night.
 
 `node tools/music.mjs <folder> [tune]` renders the music to WAV files and prints how loud, in tune and in time it is. `node tools/listen.mjs <client port> <server port> <folder>` records it from the running game.
 
