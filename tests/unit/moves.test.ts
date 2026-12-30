@@ -59,6 +59,18 @@ describe('Sticky Keg', () => {
   });
 });
 
+describe('mates', () => {
+  test('run from a keg of ours that is burning on the deck', () => {
+    const w = sea([HERO.EMBER], 0), m = [...w.st.players.values()].find((p: any) => p.bot) as any;
+    w.r.cheat('a', { place: [0, 3, 0] }); Object.assign(m, { x: 0.8, y: 1.5, z: 1, station: 0, frame: FRAME.SHIP, grounded: true });
+    w.r.step({ a: idle({ buttons: Q, aimPitch: -1.5 }) }); w.r.run(1.2);
+    const k = w.work(WORK.KEG); expect(k).toBeDefined(); Object.assign(w.p, { z: 6 });
+    w.r.run(4.2);
+    expect(Math.hypot(m.x - k.x, m.z - k.z)).toBeGreaterThan(3.4);
+    w.r.run(1); expect(w.st.hp[m.slot]).toBeGreaterThan(75);
+  });
+});
+
 describe("Hell's Choir", () => {
   test('plays every gun on the side she looks to, and sets the raider alight', () => {
     const w = sea([HERO.EMBER], 40); w.ult('a');
