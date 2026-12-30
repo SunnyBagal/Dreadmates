@@ -96,6 +96,8 @@ test('a reload, and a lost connection, bring you back to your own hero and place
   expect([back.slot, back.hero]).toEqual([was.slot, 3]);
   // And the hands work again.
   await send(a, { place: [0.9, 1.5, -2.2] }); await face(a, 0); await a.waitForTimeout(400);
+  // Being put there was a jump of its own. From here on nothing should need putting right.
+  await a.evaluate(() => { window.__dm.net().correction = 0; });
   const from = (await self(a)).z;
   await a.keyboard.down('w'); await a.waitForTimeout(500); await a.keyboard.up('w');
   expect((await self(a)).z).toBeGreaterThan(from + 1);
