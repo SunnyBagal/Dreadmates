@@ -132,7 +132,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.targets.push(this.powder);
     for (const f of this.battle.foes) this.targets.push((f.crew = new Raiders(this.state, this.ship, f, this.battle.foes, (type, m) => this.tell(type, m), (p, by) => this.hurt(p, by), this.dice, (p, b) => this.blows.add(p, b, this.state.t))));
     this.battle.targets = this.targets;
-    this.guards = new Guards(this.state, (p, by) => this.hurt(p as PlayerSchema, by), (type, m) => this.tell(type, m), this.dice, (p, b) => this.blows.add(p, b, this.state.t));
+    this.guards = new Guards(this.state, (p, by) => this.hurt(p as PlayerSchema, by), (type, m) => this.tell(type, m), this.dice, (p, b, ago) => this.blows.add(p, b, this.state.t - ago / 60));
     this.guards.ruses = this.battle.ruses;
     this.targets.push(this.guards);
     this.state.lair = false;
@@ -397,7 +397,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     const was = p.station, blows = p.blows, heard = pressed & BTN.ABILITY && st.hp[p.slot] > 0 && hears(p), ready = heard && mayAble(p);
     this.castaways.hear(p.slot, input, dt);
     if (pressed & (BTN.JUMP | BTN.DIVE) && this.sim.flood >= 1 && st.hp[p.slot] > 0) this.swimOut(p);
-    this.guards.drag(p, dt);
+    this.guards.saw(p.slot, input.seen); this.guards.drag(p, dt);
     stepPlayer(this.ship, p, input, dt);
     if (ready) this.ables.press(p, input); else if (heard) this.ables.again(p, input);
     this.ables.hear(p, input, ((input.hands ?? 0) & HANDS.ULT) !== 0);

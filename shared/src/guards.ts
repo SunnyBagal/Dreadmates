@@ -102,11 +102,11 @@ export const footing = (kind: number, x: number, z: number): number => Math.max(
 
 /** How far along a pounce it has got, 0 to 1. */
 export const leap = (t: number): number => smoothstep(0, 1, t);
-/** How far out the anchor is, in metres, `t` seconds after it was let go: out in a blink, then dragged back along the ground. */
+/** How far out the anchor is, in metres, `t` seconds after it was let go: out in a blink, then dragged back along the ground. The chain waits a little, for word to come that it has somebody. */
 export function anchorOut(t: number, act: number = ACT.THROW, part = 0): number {
   const b = blowOf(act, part)!, far = act === ACT.PULL ? SWEEP.pull : SWEEP.throwFar;
   if (t <= 0) return 0;
-  return t < b.strike ? far * Math.sin((t / b.strike) * Math.PI / 2) : far * (1 - smoothstep(b.strike + 0.15, b.strike + b.rest * 0.95, t));
+  return t < b.strike ? far * Math.sin((t / b.strike) * Math.PI / 2) : far * (1 - smoothstep(b.strike + (act === ACT.PULL ? 0.4 : 0.15), b.strike + b.rest * 0.95, t));
 }
 /** How far it has carried itself `t` seconds after the warning ended. `out` is how far this leap goes. */
 export function carried(act: number, t: number, strike: number, out: number): number {
