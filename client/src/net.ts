@@ -1,10 +1,10 @@
 import { Client, Predict, type Reconciler, type Room } from '@colyseus/sdk';
-import { MAX_CREW, PORT, ROOM, shipOfLevel, stepPlayer, type Arms, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState } from '@dreadmates/shared';
+import { FRAME, MAX_CREW, PORT, ROOM, shipOfLevel, stepPlayer, type Arms, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState } from '@dreadmates/shared';
 import { C, S, Timeline } from './timeline.ts';
 
 type Crew = PlayerState & { slot: number };
 export interface Hole { x: number; y: number; z: number; open: boolean; mend: number }
-interface Voyage { t: number; storm: number; level: number; ship: ShipState; foe: number; enemy: ShipState; men: number; holes: ArrayLike<Hole>; hull: number; hp: ArrayLike<number>; mate: number; bo: { x: number; y: number; z: number; yaw: number; station: number; ctl: number; ctl2: number }; bound: number; busy: ArrayLike<number>; loot: ArrayLike<Loot>; gold: number; food: number; planks: number; voyage: number; site: number; lair: boolean; flag: string; captain: number; players: Map<string, Crew> }
+interface Voyage { t: number; storm: number; level: number; ship: ShipState; foe: number; enemy: ShipState; men: number; holes: ArrayLike<Hole>; hull: number; hp: ArrayLike<number>; mate: number; bo: { x: number; y: number; z: number; yaw: number; station: number; ctl: number; ctl2: number }; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; gold: number; food: number; planks: number; voyage: number; site: number; lair: boolean; flag: string; captain: number; players: Map<string, Crew> }
 type Input = { data: PlayerInput; send(): number };
 
 export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number; /** Our own flag, for a ship that is only just setting out. */ flag?: string }
@@ -18,6 +18,8 @@ export class Net {
   readonly slot: number;
   readonly ship: ShipDef;
   onLost: () => void = () => {};
+  /** What the ships do to a swimmer, which the shared step cannot know. The server does the same after its own step. */
+  adrift: (p: Crew) => void = () => {};
   /** Shots, hits and news, as they arrive. Draw them when the timeline reaches their moment. */
   onBattle: (type: string, m: any) => void = () => {};
   private predict: ReturnType<typeof Predict.get>;
@@ -40,7 +42,7 @@ export class Net {
     this.predict = Predict.get(room);
     this.me = this.predict.reconciler(self as never, {
       input,
-      step: (ctx, s, i) => stepPlayer(ship, s as Crew, i as PlayerInput, ctx.dt),
+      step: (ctx, s, i) => { stepPlayer(ship, s as Crew, i as PlayerInput, ctx.dt); if ((s as Crew).frame === FRAME.WATER) this.adrift(s as Crew); },
       smoothMs: 70,
       // Changing frame moves `frame` by 1000, so it cuts cleanly. The renderer glides it in world space.
       snap: 40,
@@ -116,6 +118,8 @@ export class Net {
   /** Tell the helmsman where to go, or to stop. */
   order(o: number | 'stop'): void { this.room.send('order', o); }
   get mate(): number { return (this.room.state as Voyage).mate ?? 0; }
+  /** Our breath, 0 to 1. */
+  get breath(): number { return ((this.room.state as Voyage).breath[this.slot] ?? 100) / 100; }
   get hp(): number { return (this.room.state as Voyage).hp[this.slot] ?? 100; }
   get holes(): ArrayLike<Hole> { return (this.room.state as Voyage).holes; }
   /** Everything about the voyage that needs no smoothing: loot, the purse, the larder and the map. */
