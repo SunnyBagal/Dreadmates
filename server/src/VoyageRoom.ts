@@ -25,6 +25,7 @@ import { Powder } from './powder.ts';
 import { Raiders } from './raiders.ts';
 import { InputSchema, type HoleSchema, PlayerSchema, ShipSchema, VoyageState } from './schema.ts';
 import { Sharks } from './sharks.ts';
+import { Ships } from './ships.ts';
 import type { Targets } from './targets.ts';
 import { Till } from './till.ts';
 
@@ -137,6 +138,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.diving = new Diving(this.state, this.haul, (p, by) => this.hurt(p, by));
     this.sharks = new Sharks(this.state, (p, by) => this.hurt(p, by), (x, z) => this.sea.height(x, z), (p) => { const h = this.hullOf(p.frame); return h ? shipToWorld(h.pose, p.x, p.y, p.z, this.w) : p; });
     this.targets.push(this.sharks);
+    this.targets.push(new Ships(this.battle, (x, z) => this.sea.height(x, z)));
     this.arsenal = new Arsenal(this.ship, RAIDER, this.targets, (type, m) => this.tell(type, m));
     this.state.bound = 0;
     this.brains = new Brains({
@@ -674,6 +676,6 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   }
   private copy(a: ShipSchema, b: Sim): void {
     a.x = b.x; a.z = b.z; a.heading = b.heading; a.speed = b.speed; a.flood = b.flood;
-    a.wheel = b.wheel; a.sail = b.sail; a.trim = b.trim; a.anchor = b.anchor; a.pace = b.pace;
+    a.wheel = b.wheel; a.sail = b.sail; a.trim = b.trim; a.anchor = b.anchor; a.pace = b.pace; a.plight ??= 0;
   }
 }

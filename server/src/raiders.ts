@@ -1,19 +1,25 @@
 import {
-  FRAME, ITEM, MEN, RAIDER, RAIDERS, RAIDER_POSTS, approach, flyBall, gunOf, passes, shipToWorld, wields, worldToShip, worldY,
+  FRAME, ITEM, MEN, VERB, RAIDER, RAIDERS, RAIDER_POSTS, approach, flyBall, gunOf, passes, shipToWorld, wields, worldToShip, worldY,
   type Pose, type Sea, type ShipDef, type Timber, type Vec3,
 } from '@dreadmates/shared';
 import { Past, type ShotNews } from './arsenal.ts';
 import type { Blow } from './blows.ts';
 import { Fencers } from './fencers.ts';
+import { Plights } from './plights.ts';
 import type { PlayerSchema, VoyageState } from './schema.ts';
-import type { Targets } from './targets.ts';
+import { KIND, type Targets } from './targets.ts';
 
 const POSTS = RAIDER_POSTS(RAIDER);
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
+/** How much of what the heroes do to them each feels: her captain stands firmer than his men. */
+const FEELS = [0.6, 1, 1];
 interface Moment { on: boolean; pose: Pose; at: Vec3[] }
 
 /** The raider's crew: a captain at the wheel and two with muskets, who cross to our side of her, take aim, and fire now and then. */
 export class Raiders implements Targets {
+  readonly kind = KIND.MEN;
+  /** What the heroes are doing to each of them. */
+  readonly plights = new Plights(POSTS.length);
   private hp = POSTS.map(() => 0);
   /** Where each of them is, and what he does once there is steel to be used. */
   readonly fencers: Fencers;
@@ -32,13 +38,13 @@ export class Raiders implements Targets {
   constructor(st: VoyageState, def: ShipDef, send: (type: string, m: unknown) => void, hurt: (p: PlayerSchema, by: number) => void, random: () => number = Math.random, cut: (p: PlayerSchema, b: Blow) => void = () => {}) {
     this.st = st; this.send = send; this.hurt = hurt; this.random = random;
     this.wood = [{ def, pose: { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 } }];
-    this.fencers = new Fencers({ st, send, random, hit: cut, feet: (p, out) => this.feet(p, this.wood[0].pose, out) });
+    this.fencers = new Fencers({ st, send, random, plights: this.plights, hit: cut, feet: (p, out) => this.feet(p, this.wood[0].pose, out) });
   }
   /** A new raider, with a full crew. */
   muster(): void {
     this.hp.fill(RAIDERS.health);
     this.wait = POSTS.map((_, i) => 3 + i * 1.7 + this.random() * 2);
-    this.past.clear();
+    this.past.clear(); this.plights.clear();
     this.fencers.muster();
     this.st.men = MEN.all;
   }
@@ -53,12 +59,14 @@ export class Raiders implements Targets {
       // Only change sides when we are clearly round there, so they do not dither while she crosses our bow.
       if (Math.abs(this.a.x) > 4) this.bit(MEN.port, this.a.x > 0);
       const side = st.men & MEN.port ? 1 : -1;
+      this.plights.step(dt);
+      for (let i = 0; i < POSTS.length; i++) { const burn = this.plights.on(i, VERB.BURN); if (burn && this.hp[i] > 0) this.wound(i, burn * dt); }
       this.fencers.step((i) => this.hp[i] > 0, foe, side);
       POSTS.forEach((post, i) => {
         if (!post.crosses || this.hp[i] <= 0) return;
         const to = post.x * side, p = this.fencers.men[i].p, here = this.fencers.posted(i);
         if (here) p.x = approach(p.x, to, RAIDERS.walk * dt);
-        const mark = quiet || !here || p.x !== to ? undefined : this.mark(foe, ours, i);
+        const mark = quiet || !here || p.x !== to || this.plights.on(i, VERB.BLIND) ? undefined : this.mark(foe, ours, i);
         // Nobody to shoot at: he waits with his musket down, ready to take aim.
         this.wait[i] = mark ? this.wait[i] - dt : Math.max(this.wait[i], RAIDERS.aim + 0.5);
         this.bit(MEN.aim << (i - 1), mark !== undefined && this.wait[i] < RAIDERS.aim);
@@ -126,14 +134,30 @@ export class Raiders implements Targets {
   }
   strike(id: number, damage: number, x = 0, z = 0, _slot = -1, shot = true): void {
     if (this.hp[id] <= 0) return;
-    this.hp[id] -= damage * this.fencers.struck(id, x, z, this.pose, shot, damage);
-    if (this.hp[id] > 0) {
+    if (this.wound(id, damage * this.fencers.struck(id, x, z, this.pose, shot, damage))) {
       // Any wound spoils his aim, and he must begin it again.
       this.wait[id] = Math.max(this.wait[id], RAIDERS.aim + RAIDERS.flinch);
       if (id > 0) this.bit(MEN.aim << (id - 1), false);
-      return;
     }
+  }
+  /** So much less of him. False once that has felled him. */
+  private wound(id: number, by: number): boolean {
+    if ((this.hp[id] -= by) > 0) return true;
     this.bit(1 << id, false);
     if (id > 0) this.bit(MEN.aim << (id - 1), false);
+    this.plights.clear(id);
+    return false;
+  }
+
+  each(fn: (id: number, at: Vec3, radius: number) => void): void {
+    if (this.sea && (this.st.foe === 1 || this.st.foe === 3)) for (let i = 0; i < POSTS.length; i++) if (this.hp[i] > 0) fn(i, this.where(i, this.pose, this.d, 0.9), 0.6);
+  }
+  feel(id: number, verb: number, force: number, seconds: number, _slot: number, from: Vec3): number {
+    if (!(this.hp[id] > 0)) return 0;
+    const share = FEELS[id] ?? 1, moves = verb === VERB.PULL || verb === VERB.PUSH;
+    this.plights.lay(id, verb, moves ? force * share : force, moves ? seconds : seconds * share, from);
+    if (verb !== VERB.BURN) { this.wait[id] = Math.max(this.wait[id], RAIDERS.aim + seconds * share); if (id > 0) this.bit(MEN.aim << (id - 1), false); }
+    if (verb !== VERB.BURN) this.fencers.shaken(id, verb, force * share);
+    return share;
   }
 }

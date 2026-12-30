@@ -26,6 +26,8 @@ export type PlayerSchema = SchemaType<typeof PlayerSchema>;
 export const ShipSchema = schema({
   x: t.float32(), z: t.float32(), heading: t.float32(), speed: t.float32(), flood: t.float32(),
   wheel: t.float32(), sail: t.float32(), trim: t.float32(), anchor: t.float32(), pace: t.float32(),
+  /** What is being done to her: bits of PLIGHT. */
+  plight: t.uint8(),
 }, 'Ship');
 export type ShipSchema = SchemaType<typeof ShipSchema>;
 
@@ -63,6 +65,8 @@ export const GuardSchema = schema({
   yaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }),
   /** How much of it is left, 0 to 1. */
   hp: t.quantized({ min: 0, max: 1, bits: 8 }),
+  /** What is being done to it: bits of PLIGHT. */
+  plight: t.uint8(),
 }, 'Guard');
 export type GuardSchema = SchemaType<typeof GuardSchema>;
 /** A shark. See `SHARK` in the shared rules. `y` is measured as a swimmer's is. While none is about, nothing is sent. */
@@ -78,6 +82,8 @@ export const ManSchema = schema({
   yaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }),
   /** Whether his cutlass is out, how many strokes he has begun and which the last one was, and whether his guard is up. */
   armed: t.boolean(), blows: t.uint8(), cut: t.uint8(), guard: t.boolean(),
+  /** What is being done to him: bits of PLIGHT. */
+  plight: t.uint8(),
 }, 'Man');
 export type ManSchema = SchemaType<typeof ManSchema>;
 export const VoyageState = schema({

@@ -1,9 +1,9 @@
 import {
-  FIRES, FRAME, KEG, LOOT, LOOT_SLOTS, STATION, hullHalfWidth, shipToWorld, worldToShip, worldY,
+  FIRES, FRAME, KEG, LOOT, LOOT_SLOTS, STATION, VERB, hullHalfWidth, shipToWorld, worldToShip, worldY,
   type Loot, type Pose, type Sea, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import type { PlayerSchema, VoyageState } from './schema.ts';
-import type { Targets } from './targets.ts';
+import { KIND, type Targets } from './targets.ts';
 
 /** What a blast can reach, which is the room's to know. */
 export interface Surroundings {
@@ -20,6 +20,7 @@ export interface Surroundings {
 
 /** Kegs of gunpowder: struck by anything, or left on a fire, they go up, and set off others near them. A target's id is its place in the loot. */
 export class Powder implements Targets {
+  readonly kind = KIND.POWDER;
   /** Seconds until each goes up. 0 is safe. */
   private fuse = new Float32Array(LOOT_SLOTS);
   private at: Vec3 = { x: 0, y: 0, z: 0 };
@@ -70,6 +71,11 @@ export class Powder implements Targets {
     }
     return best < 0 ? undefined : { id: best, along: near };
   }
+  each(fn: (id: number, at: Vec3, radius: number) => void): void {
+    this.room.st.loot.forEach((a, i) => { if (a.kind === LOOT.POWDER && !a.deep) fn(i, this.where(a, this.at), KEG.r); });
+  }
+  /** Fire is all that powder feels. */
+  feel(id: number, verb: number): number { if (verb !== VERB.BURN) return 0; this.light(id, 0.3); return 1; }
   strike(id: number, damage: number, _pushX = 0, _pushZ = 0, _slot = -1, shot?: boolean): void { if (shot ?? damage >= KEG.tough) this.light(id, 0); }
   private light(id: number, seconds: number): void { const s = Math.max(1e-3, seconds); if (!this.fuse[id] || this.fuse[id] > s) this.fuse[id] = s; }
   /** A cannonball has come in here. */

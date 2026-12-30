@@ -1,10 +1,11 @@
 import {
-  ACT, BLOWS, FRAME, GUARDS, GUARD_POSTS, GUARD_SHORE, LAIR, BODIES, MET, SWEEP, clamp, groundHeight, leap, wrapAngle,
+  ACT, BLOWS, FRAME, GUARDS, GUARD_POSTS, GUARD_SHORE, LAIR, BODIES, MET, SWEEP, VERB, clamp, groundHeight, leap, wrapAngle,
   type Vec3,
 } from '@dreadmates/shared';
 import { land, type Blow } from './blows.ts';
+import { Plights } from './plights.ts';
 import { GuardSchema, type PlayerSchema, type VoyageState } from './schema.ts';
-import type { Targets } from './targets.ts';
+import { KIND, type Targets } from './targets.ts';
 
 /** Steps of their movements kept, for `sweep` to look back on. */
 const PAST = 32;
@@ -27,10 +28,16 @@ const AGAIN = 600;
 /** Leave the island alone this long with the hoard still on it, and whatever you killed there is up again. */
 const RISE = 60;
 
+/** How much of what the heroes do to it each kind feels: a Skullback most of it, a Bellwarden little. */
+const FEELS = [0.7, 0.25];
+
 interface Mind { age: number; wary: number; heard: number; idle: number; gap: number; hp: number; /** Seconds more it stands open, its blow turned. */ reel: number; /** Crew already hit by this blow, as bits. */ hit: number; prey: number; grudge: Float32Array }
 
 /** The guardians of the black island. The server alone moves them and decides what they hit. */
 export class Guards implements Targets {
+  readonly kind = KIND.GUARDS;
+  /** What the heroes are doing to each of them, and who set it alight. */
+  readonly plights = new Plights(GUARD_POSTS.length); private burner = new Int8Array(GUARD_POSTS.length);
   private st: VoyageState;
   private land: (p: PlayerSchema, b: Blow) => void;
   private send: (type: string, m: unknown) => void;
@@ -45,13 +52,13 @@ export class Guards implements Targets {
   constructor(st: VoyageState, hurt: (p: PlayerSchema, by: number) => void, send: (type: string, m: unknown) => void = () => {}, random: () => number = Math.random, strike?: (p: PlayerSchema, b: Blow) => void) {
     this.st = st; this.land = strike ?? ((p, b) => { land(p, b, 0, hurt); }); this.send = send; this.random = random;
     this.minds = GUARD_POSTS.map(() => ({ age: 0, wary: 0, heard: 0, idle: 0, gap: 0, hp: 0, reel: 0, hit: 0, prey: -1, grudge: new Float32Array(BODIES) }));
-    for (const g of GUARD_POSTS) { const s = new GuardSchema(); s.kind = g.kind; s.x = g.x; s.z = g.z; s.yaw = g.yaw; s.act = ACT.ASLEEP; s.hp = 1; st.guards.push(s); }
+    for (const g of GUARD_POSTS) { const s = new GuardSchema(); s.kind = g.kind; s.x = g.x; s.z = g.z; s.yaw = g.yaw; s.act = ACT.ASLEEP; s.hp = 1; s.plight = 0; st.guards.push(s); }
     this.revive();
   }
 
   /** All of them back at their posts, whole and asleep. */
   revive(): void {
-    this.quiet = false; this.kept = 0;
+    this.quiet = false; this.kept = 0; this.plights.clear();
     GUARD_POSTS.forEach((o, i) => {
       const g = this.st.guards[i], m = this.minds[i];
       g.x = o.x; g.z = o.z; g.yaw = o.yaw;
@@ -83,7 +90,8 @@ export class Guards implements Targets {
     if (hoard && this.alone > RISE && this.alive < this.minds.length) this.revive();
     if (this.held && !hoard) this.rouse();
     this.held = hoard;
-    for (let i = 0; i < this.minds.length; i++) this.think(i, dt);
+    this.plights.step(dt);
+    for (let i = 0; i < this.minds.length; i++) if (!this.suffer(i, dt)) this.think(i, dt);
     this.spread();
     this.remember();
   }
@@ -105,6 +113,7 @@ export class Guards implements Targets {
   }
   /** The nearest, but one who has hurt it lately seems nearer than they are. */
   private choose(i: number): PlayerSchema | undefined {
+    if (this.plights.on(i, VERB.BLIND)) { this.minds[i].prey = -1; return undefined; }
     const g = this.st.guards[i], m = this.minds[i];
     let best: PlayerSchema | undefined, least = Infinity;
     for (const p of this.crew) {
@@ -114,6 +123,32 @@ export class Guards implements Targets {
     }
     m.prey = best ? best.slot : -1;
     return best;
+  }
+
+  /** What the heroes have laid on it. True if it is held fast, and does nothing else. */
+  private suffer(i: number, dt: number): boolean {
+    const g = this.st.guards[i], k = this.plights, bits = k.bits(i);
+    if (g.plight !== bits) g.plight = bits;
+    if (g.act === ACT.DEAD) return false;
+    if (k.on(i, VERB.BURN)) this.strike(i, k.on(i, VERB.BURN) * dt, 0, 0, this.burner[i]);
+    if (k.drift(i, g.x, g.z, this.drag, GUARDS[g.kind].body + 0.6)) this.shift(i, this.drag.x * dt, this.drag.z * dt);
+    return k.on(i, VERB.HOLD) > 0;
+  }
+  private drag = { x: 0, z: 0 };
+  each(fn: (id: number, at: Vec3, radius: number) => void): void {
+    this.st.guards.forEach((g, i) => { const k = GUARDS[g.kind]; if (g.act === ACT.DEAD) return; const at = this.mid; at.x = g.x; at.z = g.z; at.y = groundHeight(g.x, g.z) + k.high / 2; fn(i, at, k.r); });
+  }
+  private mid: Vec3 = { x: 0, y: 0, z: 0 };
+  feel(id: number, verb: number, force: number, seconds: number, slot: number, from: Vec3): number {
+    const g = this.st.guards[id];
+    if (!g || g.act === ACT.DEAD) return 0;
+    const share = FEELS[g.kind] ?? 1, moves = verb === VERB.PULL || verb === VERB.PUSH;
+    this.plights.lay(id, verb, moves ? force * share : force, moves || verb === VERB.BURN ? seconds : seconds * share, from);
+    if (verb === VERB.BURN) this.burner[id] = slot;
+    if (g.act <= ACT.STIRRING) this.begin(id, ACT.WAKING);
+    // Taken hold of in the middle of a blow, it must begin again.
+    else if (verb === VERB.HOLD && BLOWS[g.act]) this.begin(id, ACT.HUNTING);
+    return share;
   }
 
   private think(i: number, dt: number): void {
