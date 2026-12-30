@@ -31,7 +31,7 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
       cost: 'It burns for 6 seconds and hurts friends as well.', answer: 'Run from it. A raider who reaches it in time heaves it over the side.' },
     ult: { name: "Hell's Choir", shout: 'Sing, my beauties!', warn: 1.4, lasts: 9,
       line: 'Every gun on one side fires by itself, on the beat: red-hot balls that skip over the sea to where Ember looks.',
-      cost: 'One side only, and Ember stands still to lead it.', answer: 'Get out of the broadside, or put her down.' },
+      cost: 'One side only, and it stops if Ember is felled or leaves the ship.', answer: 'Get out of the broadside, or put her down.' },
   },
   [HERO.NIX]: {
     q: { name: 'Slipstream', wait: s(26), charges: 1, lasts: 14,
@@ -59,7 +59,7 @@ export const PAIRS: readonly Pair[] = [
   { id: 'gangway', heroes: [HERO.ROOK, HERO.TULLY], word: 'Mind the gangway!', line: 'The bulwark falls across to a ship tied alongside, and flattens her crew.' },
   { id: 'hatch', heroes: [HERO.EMBER, HERO.NIX], word: 'Down the hatch!', line: 'A keg on a chained ship is dragged under and blows below the waterline.' },
   { id: 'oak', heroes: [HERO.EMBER, HERO.TULLY], word: 'Oak and iron!', line: 'From behind the bulwark the choir sings twice as fast.' },
-  { id: 'surf', heroes: [HERO.NIX, HERO.TULLY], word: "Surf's up!", line: "Bulwark up on Nix's current: the ship rides it faster still, and rams without harm." },
+  { id: 'surf', heroes: [HERO.NIX, HERO.TULLY], word: "Surf's up!", line: "Bulwark up on Nix's current: the ship rides it faster still, and rams whatever is in the way." },
 ];
 
 /** What stands in the world by somebody's ability. See `Work`. */
