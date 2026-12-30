@@ -18,6 +18,8 @@ export class Raiders implements Targets {
   private wait = POSTS.map(() => 9);
   private past = new Past<Moment>(() => ({ on: false, pose: { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 }, x: POSTS.map(() => 0) }));
   private sea?: Sea;
+  /** Her own, as given last step. */
+  private pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
   private st: VoyageState;
   private wood: Timber[];
   private send: (type: string, m: unknown) => void;
@@ -41,7 +43,7 @@ export class Raiders implements Targets {
   /** Once a step. `there` is false when no raider is about, and `quiet` holds their fire. */
   step(there: boolean, quiet: boolean, foe: Pose, ours: Pose, sea: Sea, dt: number): void {
     const st = this.st;
-    this.sea = sea;
+    this.sea = sea; this.pose = foe;
     if (there) {
       worldToShip(foe, ours.x, ours.y, ours.z, this.a);
       // Only change sides when we are clearly round there, so they do not dither while she crosses our bow.
@@ -66,6 +68,7 @@ export class Raiders implements Targets {
   }
 
   private feet(p: PlayerSchema, ours: Pose, out: Vec3): Vec3 {
+    if (p.frame === FRAME.FOE) return shipToWorld(this.pose, p.x, p.y, p.z, out);
     if (p.frame === FRAME.SHIP) return shipToWorld(ours, p.x, p.y, p.z, out);
     out.x = p.x; out.z = p.z; out.y = p.frame === FRAME.WATER && this.sea ? worldY(p.y, this.sea.height(p.x, p.z)) : p.y;
     return out;

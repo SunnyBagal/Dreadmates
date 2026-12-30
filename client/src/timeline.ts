@@ -85,7 +85,7 @@ export class Timeline {
     if (i === newest && newest > oldest && this.time > a[S.t]) {
       const over = Math.min(this.time - a[S.t], BLIND), before = this.ring[(newest - 1) % RING];
       this.sailOn(a, before, over, S.x, S.z, S.heading, S.speed);
-      if (a[S.foe] === 1 && before[S.foe] === 1) this.sailOn(a, before, over, S.fx, S.fz, S.fheading, S.fspeed);
+      if (a[S.foe] > 0 && a[S.foe] !== 2 && before[S.foe] > 0) this.sailOn(a, before, over, S.fx, S.fz, S.fheading, S.fspeed);
     }
     // The sea keeps moving too.
     this.now[S.t] = this.time;
@@ -102,8 +102,10 @@ export class Timeline {
     const o = this.now;
     for (let i = 0; i < S.crew; i++) o[i] = a[i] + (b[i] - a[i]) * k;
     o[S.heading] = a[S.heading] + wrapAngle(b[S.heading] - a[S.heading]) * k;
+    // How she fares is one thing or another, never between.
+    o[S.foe] = k < 0.5 ? a[S.foe] : b[S.foe];
     // The enemy comes and goes: never blend across that.
-    if (a[S.foe] !== b[S.foe] || Math.hypot(b[S.fx] - a[S.fx], b[S.fz] - a[S.fz]) > 20) for (let i: number = S.foe; i < S.crew; i++) o[i] = b[i];
+    if ((a[S.foe] > 0) !== (b[S.foe] > 0) || Math.hypot(b[S.fx] - a[S.fx], b[S.fz] - a[S.fz]) > 20) for (let i: number = S.foe; i < S.crew; i++) o[i] = b[i];
     else o[S.fheading] = a[S.fheading] + wrapAngle(b[S.fheading] - a[S.fheading]) * k;
     // Nor from a sunk ship to a new one.
     if (b[S.flood] < a[S.flood] - 0.5) for (const i of SHIP) o[i] = b[i];

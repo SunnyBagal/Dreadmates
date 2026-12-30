@@ -34,15 +34,18 @@ export class Powder implements Targets {
   private where(a: Loot, out: Vec3): Vec3 {
     const { st, pose, sea } = this.room;
     if (a.by) {
-      for (const p of st.players.values()) if (p.slot === a.by - 1) { this.stand(p, out); const yaw = p.yaw + (p.frame === FRAME.SHIP ? pose.heading : 0); out.x += Math.sin(yaw) * 0.5; out.z += Math.cos(yaw) * 0.5; out.y += 1; return out; }
+      for (const p of st.players.values()) if (p.slot === a.by - 1) { this.stand(p, out); const yaw = p.yaw + this.heading(p); out.x += Math.sin(yaw) * 0.5; out.z += Math.cos(yaw) * 0.5; out.y += 1; return out; }
     }
     if (a.frame === FRAME.SHIP) return shipToWorld(pose, a.x, a.y + 0.4, a.z, out);
     out.x = a.x; out.z = a.z; out.y = a.frame === FRAME.WATER ? sea.height(a.x, a.z) + 0.15 : a.y + 0.4;
     return out;
   }
+  /** The way the deck under them points, or 0. */
+  private heading(p: PlayerSchema): number { return p.frame === FRAME.SHIP ? this.room.pose.heading : p.frame === FRAME.FOE ? this.room.foe()?.pose.heading ?? 0 : 0; }
   /** Someone's feet, in the world. */
   private stand(p: PlayerSchema, out: Vec3): Vec3 {
-    if (p.frame === FRAME.SHIP) return shipToWorld(this.room.pose, p.x, p.y, p.z, out);
+    const deck = p.frame === FRAME.SHIP ? this.room.pose : p.frame === FRAME.FOE ? this.room.foe()?.pose : undefined;
+    if (deck) return shipToWorld(deck, p.x, p.y, p.z, out);
     out.x = p.x; out.z = p.z; out.y = p.frame === FRAME.WATER ? worldY(p.y, this.room.sea.height(p.x, p.z)) : p.y;
     return out;
   }
@@ -102,7 +105,7 @@ export class Powder implements Targets {
       if (d > KEG.reach) continue;
       if (p.station === STATION.NONE) {
         // Thrown clear, but never faster than a run.
-        const k = KEG.throw / Math.max(0.4, Math.hypot(dx, dz)), x = dx * k, z = dz * k, turn = p.frame === FRAME.SHIP ? pose.heading : 0, c = Math.cos(turn), s = Math.sin(turn);
+        const k = KEG.throw / Math.max(0.4, Math.hypot(dx, dz)), x = dx * k, z = dz * k, turn = this.heading(p), c = Math.cos(turn), s = Math.sin(turn);
         p.vx += c * x - s * z; p.vz += s * x + c * z; p.vy = 4; p.grounded = false;
       }
       this.room.hurt(p, Math.round(KEG.harm * (1 - 0.8 * d / KEG.reach)));

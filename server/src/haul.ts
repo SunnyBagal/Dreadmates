@@ -36,6 +36,8 @@ export class Haul {
   private worked = 0;
   /** Has the chest been aboard on this voyage yet? The first time it leaves harbour, raiders hear of it. */
   aboard = false;
+  /** The raider, while there is one: what is let go of aboard her goes over her side. */
+  hers?: { def: ShipDef; pose: Pose };
   private reach: Handy = { act: '', item: -1 };
   private w: Vec3 = { x: 0, y: 0, z: 0 };
 
@@ -191,6 +193,10 @@ export class Haul {
       const x = Math.max(-hullHalfWidth(d, at.z) + 0.6, Math.min(hullHalfWidth(d, at.z) - 0.6, at.x));
       this.lay(a, a.kind, FRAME.SHIP, x, Math.max(d.hold.floor, floorAt(d, x, at.z, p.y)), at.z, yaw);
       return;
+    }
+    if (p.frame === FRAME.FOE && this.hers) {
+      const side = p.x < 0 ? -1 : 1, w = shipToWorld(this.hers.pose, side * (hullHalfWidth(this.hers.def, p.z) + 0.9), 0, p.z, this.w);
+      return this.into(a, w.x, w.z, 0, yaw + this.hers.pose.heading);
     }
     const at = setDown(p, yaw, (x, z) => { const f = landFloor(x, z, p.y); return p.frame === FRAME.LAND && f > WADE.float && Math.abs(f - p.y) < 0.6; });
     this.into(a, at.x, at.z, p.frame === FRAME.LAND ? p.y : 0, yaw);

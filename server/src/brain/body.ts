@@ -1,4 +1,4 @@
-import { FRAME, ITEM, clamp, wrapAngle, type PlayerInput, type ShipDef } from '@dreadmates/shared';
+import { FRAME, ITEM, RAIDER, clamp, wrapAngle, type PlayerInput, type ShipDef } from '@dreadmates/shared';
 import type { PlayerSchema } from '../schema.ts';
 import { deckOf, shoreAt, type Net, type Ways } from './way.ts';
 
@@ -26,23 +26,24 @@ export class Body {
   private pitch = 0;
   private spin = 0;
   private frame = -1;
+  /** Which way the deck he last stood on pointed, or 0. */
+  private stood = 0;
   private aimed = false;
   private stuck = 0;
   private ax = 0; private az = 0; private since = 0;
   private lx = 0; private lz = 0; private recheck = 0; private goal = -1; private net: Net | undefined;
 
-  /** Before the brain has its say. `heading` is the ship's. */
+  /** Before the brain has its say. `heading` is that of the ship he is on, or 0. */
   begin(p: PlayerSchema, heading: number): void {
     this.p = p;
     const i = this.input;
     if (this.frame < 0) i.yaw = p.yaw;
     else if (this.frame !== p.frame) {
       // The way he looks is measured from the ship while he is aboard, and from the world otherwise.
-      if (this.frame === FRAME.SHIP) i.yaw += heading; else if (p.frame === FRAME.SHIP) i.yaw -= heading;
-      i.yaw = wrapAngle(i.yaw);
+      i.yaw = wrapAngle(i.yaw + this.stood - heading);
       this.goal = -1; this.stuck = 0; this.sx = this.sz = 0;
     }
-    this.frame = p.frame;
+    this.frame = p.frame; this.stood = heading;
     i.mx = i.mz = i.buttons = 0;
     this.wx = this.wz = 0; this.look = undefined; this.pitch = 0; this.aimed = false;
   }
@@ -62,7 +63,7 @@ export class Body {
   walk(d: ShipDef, ways: Ways, x: number, y: number, z: number, near: number, pace = 1, dt = 1 / 60): boolean {
     const p = this.p, far = Math.hypot(x - p.x, z - p.z);
     if (far < near && Math.abs(y - p.y) < 0.9) { this.stuck = 0; return true; }
-    const net = p.frame === FRAME.SHIP ? deckOf(d) : shoreAt(p.x, p.z);
+    const net = p.frame === FRAME.SHIP ? deckOf(d) : p.frame === FRAME.FOE ? deckOf(RAIDER) : shoreAt(p.x, p.z);
     const from = net ? net.near(p.x, p.y, p.z) : -1, to = net ? net.near(x, y, z, 2) : -1;
     if (!net || from < 0 || to < 0) { this.steer(x, z, pace, far); this.watch(dt); return false; }
     if ((this.recheck -= dt) <= 0 || this.goal !== to || this.net !== net) {
@@ -117,7 +118,7 @@ export class Body {
       i.mz = clamp((s * this.sx + c * this.sz) * slow, -1, 1);
       i.mx = clamp((s * this.sz - c * this.sx) * slow, -1, 1);
     }
-    if (!this.aimed) { i.aimYaw = i.yaw + (this.p.frame === FRAME.SHIP ? heading : 0); i.aimPitch = i.pitch; }
+    if (!this.aimed) { i.aimYaw = i.yaw + heading; i.aimPitch = i.pitch; }
     i.seen = Math.round(clock * 60) & 0xffff;
     return this.inputs;
   }

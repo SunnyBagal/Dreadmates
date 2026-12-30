@@ -2,13 +2,14 @@ import { Room, type Client } from '@colyseus/core';
 import {
   hopAshore,  AWAY, BAIL, BO, BODIES, BTN, HULL, canPlank, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LOAD, LOOT, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
-  HANDS, RAIDER, freshArms, leftBehind, onFoe, onShip, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
+  HANDS, RAIDER, freshArms, leftBehind, onDeck, onFoe, onShip, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { Arsenal } from './arsenal.ts';
 import { Castaways, nextBerth } from './castaway.ts';
 import { Battle, FOE, freshShip, type Sim } from './battle.ts';
 import { Conductor } from './conductor.ts';
 import { Crew, type Wants } from './crew.ts';
+import { carry, leap, overside, takeHold, type Hull } from './decks.ts';
 import { Diving } from './diving.ts';
 import { Guards } from './guards.ts';
 import { Haul } from './haul.ts';
@@ -51,6 +52,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private sim: Sim = freshShip();
   private battle!: Battle;
   private haul!: Haul;
+  /** The two decks there are to stand on. */
+  private ours!: Hull; private hers!: Hull;
   private diving!: Diving;
   private sharks!: Sharks;
   private guards!: Guards;
@@ -99,6 +102,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.tune = this.state.tuneAt = this.state.danger = 0;
     this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at));
     this.haul = new Haul(this.state, this.ship, (type, m) => this.tell(type, m));
+    this.ours = { frame: FRAME.SHIP, def: this.ship, pose: this.pose, sim: this.sim }; this.hers = { frame: FRAME.FOE, def: RAIDER, pose: this.battle.foePose, sim: this.battle.foe };
+    this.haul.hers = this.hers;
     this.powder = new Powder({
       st: this.state, def: this.ship, pose: this.pose, sea: this.sea, targets: this.targets,
       foe: () => (this.state.foe === FOE.SAILING ? { def: RAIDER, pose: this.battle.foePose } : undefined),
@@ -114,7 +119,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.lair = false;
     this.layHoard();
     this.diving = new Diving(this.state, this.haul, (p, by) => this.hurt(p, by));
-    this.sharks = new Sharks(this.state, (p, by) => this.hurt(p, by), (x, z) => this.sea.height(x, z), (p) => (p.frame === FRAME.SHIP ? shipToWorld(this.pose, p.x, p.y, p.z, this.w) : p));
+    this.sharks = new Sharks(this.state, (p, by) => this.hurt(p, by), (x, z) => this.sea.height(x, z), (p) => { const h = this.hullOf(p.frame); return h ? shipToWorld(h.pose, p.x, p.y, p.z, this.w) : p; });
     this.targets.push(this.sharks);
     this.arsenal = new Arsenal(this.ship, RAIDER, this.targets, (type, m) => this.tell(type, m));
     this.state.bound = 0;
@@ -188,7 +193,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
 
   /** Bo goes the way he is shown. Shown an island, he takes her there and lays her alongside. Called from ashore, he brings her to you. */
   private order(p: PlayerSchema, yaw: number): void {
-    const raid = this.state.foe === FOE.SAILING, w = p.frame === FRAME.SHIP ? shipToWorld(this.pose, p.x, p.y, p.z, this.w) : p;
+    const raid = this.state.foe === FOE.SAILING, deck = this.hullOf(p.frame), w = deck ? shipToWorld(deck.pose, p.x, p.y, p.z, this.w) : p;
     const isle = p.frame === FRAME.LAND ? islandAt(p.x, p.z) : islandInSight(w.x, w.z, yaw);
     if (!isle) return this.bo.sail(yaw, raid);
     // Already there.
@@ -348,7 +353,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.downed[s] = HP.down; this.castaways.fresh(s);
     // Whatever they carried stays where they fell, and they wake on the ship.
     p.station = STATION.DOWN;
-    if (p.frame === FRAME.SHIP) p.vx = p.vz = 0;
+    if (onDeck(p.frame)) p.vx = p.vz = 0;
   }
   /** Knocked out for a few seconds, then back on deck and fit to fight. So does anyone left behind who has given up. While there is no ship to wake on, everyone waits. */
   private recover(dt: number): void {
@@ -414,7 +419,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private leftBehind(p: PlayerSchema): boolean { return leftBehind(p.frame, Math.hypot(p.x - this.pose.x, p.z - this.pose.z), this.sim.flood); }
   private lost = false;
   /** Blows aimed at the crew, held until each has seen theirs. */
-  private blows = new Blows((p, by) => this.hurt(p, by), (p) => (p.frame === FRAME.SHIP ? this.pose.heading : p.frame === FRAME.FOE ? this.battle.foePose.heading : 0),
+  private blows = new Blows((p, by) => this.hurt(p, by), (p) => this.hullOf(p.frame)?.pose.heading ?? 0,
     (p, b, how) => { if (how) this.broadcast('met', { t: this.state.t, slot: p.slot, how, heavy: !!b.heavy }); });
 
   private use(p: PlayerSchema): void {
@@ -497,15 +502,10 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
 
   /** Anyone in the water, or wading, who comes up against the hull and wants to go up takes hold of it. The climb itself is in the shared step. */
   private grab(p: PlayerSchema): boolean {
-    if (this.loose[p.slot] > 0 || this.wish[p.slot * 3 + 2] < 0 || this.sim.flood >= 1 || (p.frame === FRAME.LAND && p.y > 0.2) || this.state.hp[p.slot] <= 0) return false;
-    const l = this.toShip(p), i = p.slot * 3, sin = Math.sin(this.sim.heading), cos = Math.cos(this.sim.heading), x = this.wish[i], z = this.wish[i + 1];
-    if (!grabsHull(this.ship, l, cos * x - sin * z, sin * x + cos * z, this.wish[i + 2] > 0)) return false;
-    p.frame = FRAME.SHIP;
-    p.x = l.x; p.y = l.y; p.z = l.z;
-    p.vx = p.vy = p.vz = 0;
-    p.station = STATION.CLIMB_HULL;
-    p.grounded = false;
-    return true;
+    const i = p.slot * 3;
+    if (this.loose[p.slot] > 0 || this.wish[i + 2] < 0 || (p.frame === FRAME.LAND && p.y > 0.2) || this.state.hp[p.slot] <= 0) return false;
+    for (const h of [this.ours, this.hers]) if (this.afloat(h) && takeHold(p, h, this.toShip(p, h.pose), this.wish[i], this.wish[i + 1], this.wish[i + 2] > 0)) return true;
+    return false;
   }
   /** A line has been thrown to them: hauled in hand over hand, and then up her side like anybody who takes hold of it. */
   private haulIn(p: PlayerSchema, dt: number): void {
@@ -530,36 +530,31 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     p.station = STATION.NONE;
   }
 
-  private toShip(p: PlayerSchema): Vec3 {
-    return worldToShip(this.pose, p.x, p.frame === FRAME.WATER ? worldY(p.y, this.sea.height(p.x, p.z)) : p.y, p.z, this.v);
+  private toShip(p: PlayerSchema, pose = this.pose): Vec3 {
+    return worldToShip(pose, p.x, p.frame === FRAME.WATER ? worldY(p.y, this.sea.height(p.x, p.z)) : p.y, p.z, this.v);
   }
-  /** Hand someone's own speed over between the deck and the world. `way` is +1 going out of the ship, -1 coming aboard. */
-  private carryOver(p: PlayerSchema, way: 1 | -1): void {
-    const sin = Math.sin(this.sim.heading), cos = Math.cos(this.sim.heading), v = this.sim.speed;
-    if (way < 0) { p.vx -= sin * v; p.vz -= cos * v; }
-    const { vx, vz } = p;
-    p.vx = cos * vx + way * sin * vz; p.vz = -way * sin * vx + cos * vz;
-    if (way > 0) { p.vx += sin * v; p.vz += cos * v; }
-  }
+  private hullOf(frame: number): Hull | undefined { return onShip(frame) ? this.ours : onFoe(frame) ? this.hers : undefined; }
+  /** Is she there, and not going down? */
+  private afloat(h: Hull): boolean { return h.sim.flood < 1 && (h === this.ours || this.state.foe === FOE.SAILING); }
 
-  /** Only the server moves someone between the ship, the water and the shore. */
+  /** Only the server moves someone between the two ships, the water and the shore. */
   private changeFrame(p: PlayerSchema, dt: number): void {
-    const d = this.ship;
-    if (p.frame === FRAME.SHIP) {
-      if (isClimbing(p.station)) return;
-      // Below the floor of the hold there is only sea: someone let go of her side, deep down where she is narrow.
-      const out = Math.abs(p.x) > hullHalfWidth(d, p.z) + 0.15 || p.z < d.stern || p.z > d.bow || p.y < d.hold.floor - 0.4;
+    const d = this.ship, from = this.hullOf(p.frame);
+    if (from) {
+      // The raider goes down, or is gone, from under whoever is aboard her: once they are chest deep they are swimming.
+      const sinks = from === this.hers && !this.afloat(from);
+      if (isClimbing(p.station) && !sinks) return;
+      const out = overside(from.def, p);
+      if (!out && !sinks) return;
+      const w = shipToWorld(from.pose, p.x, p.y, p.z, this.w), y = waterY(w.y, this.sea.height(w.x, w.z));
+      if (sinks && (y < -0.9 || this.state.foe === FOE.NONE)) return this.goSwimming(p, from, w, y);
       if (!out) return;
-      const w = shipToWorld(this.pose, p.x, p.y, p.z, this.w), y = waterY(w.y, this.sea.height(w.x, w.z));
+      const other = from === this.ours ? this.hers : this.ours;
+      if (this.afloat(other) && this.state.hp[p.slot] > 0 && leap(p, from, other, w)) return;
       // Over a pier or the shallows they come down on land. Otherwise they are swimming once they are wet.
       const land = landFloor(w.x, w.z, w.y) > WADE.float;
-      if (!land && (p.y > railTop(d, p.z) || y > 0.1)) return;
-      p.frame = land ? FRAME.LAND : FRAME.WATER;
-      p.x = w.x; p.y = land ? w.y : y; p.z = w.z;
-      this.carryOver(p, 1);
-      this.loose[p.slot] = 0.5;
-      p.station = STATION.NONE;
-      p.grounded = false;
+      if (!land && (p.y > railTop(from.def, p.z) || y > 0.1)) return;
+      this.goSwimming(p, from, w, land ? w.y : y, land);
       return;
     }
     this.loose[p.slot] -= dt;
@@ -571,14 +566,22 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       if (l.z < d.stern + 0.4 || l.z > d.bow - 0.8 || Math.abs(l.x) > hullHalfWidth(d, l.z) - 0.25 || l.y < deckHeight(d, l.z) - 0.6) return;
       p.frame = FRAME.SHIP;
       p.x = l.x; p.y = l.y; p.z = l.z;
-      this.carryOver(p, -1);
+      carry(p, undefined, this.ours);
       return;
     }
     if (groundHeight(p.x, p.z) > WADE.stand) { p.frame = FRAME.LAND; p.y = worldY(p.y, this.sea.height(p.x, p.z)); return; }
     // Nobody is swum through by a hull, ours or hers. A foundering one lets them be.
-    const level = this.sea.height(p.x, p.z), foe = this.battle;
-    if (this.sim.flood < 1) shove(d, this.pose, this.sim.speed, p, level);
-    if (this.state.foe === FOE.SAILING) shove(RAIDER, foe.foePose, foe.foe.speed, p, level);
+    const level = this.sea.height(p.x, p.z);
+    for (const h of [this.ours, this.hers]) if (this.afloat(h)) shove(h.def, h.pose, h.sim.speed, p, level);
+  }
+  /** Off a deck and into the water, or onto the ground under it, with the way they had. */
+  private goSwimming(p: PlayerSchema, from: Hull, w: Vec3, y: number, land = false): void {
+    p.frame = land ? FRAME.LAND : FRAME.WATER;
+    p.x = w.x; p.y = y; p.z = w.z;
+    carry(p, from, undefined);
+    this.loose[p.slot] = 0.5;
+    if (p.station !== STATION.DOWN) p.station = STATION.NONE;
+    p.grounded = false;
   }
 
   private syncShip(): void {
