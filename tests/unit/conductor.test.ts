@@ -19,8 +19,9 @@ const raider = (v: Voyage, far: number) => { v.s.foe = 1; v.s.enemy.x = v.s.ship
 
 describe('the conductor', () => {
   it('takes the singings of a shanty in turn', () => {
-    // Quickly, so that it is still day: by night they sing another.
+    // From early morning, and quickly, so that it stays day: by night they sing another.
     const v = new Voyage(), takes: number[] = [], up = () => { sail(v); let was = 0; v.run(12, (s) => { if (s.tune === TUNE.DRUNKEN && was !== s.tune) takes.push(s.take); was = s.tune; }); };
+    v.s.t = whenHour(6.5);
     for (let i = 0; i < 3; i++) { v.s.ship.anchor = 1; v.s.ship.speed = 0; v.run(110); up(); }
     expect(takes).toEqual([0, 1, 2]);
   });
