@@ -163,7 +163,7 @@ export class Chooser {
       const c = this.hulls[i], here = v.level === d.level, locked = d.level > 1 && v.brig === false;
       c.box.classList.toggle('mine', here); c.box.classList.toggle('locked', locked);
       c.take.disabled = here || locked || !lead || !moored;
-      c.note.textContent = here ? 'Your ship' : locked ? `Buy her from the trader on Penny Cay for ${WARES[WARE.BRIG].gold} gold` : !lead ? 'The captain picks the ship' : !moored ? 'Change ships when tied up at a pier' : '';
+      c.note.textContent = here ? 'Your ship' : locked ? `Buy her from the trader on Penny Cay for ${WARES[WARE.BRIG].gold} gold` : !lead ? 'The captain picks the ship' : !moored ? 'Change ships when tied up at a pier' : 'Yours too. Press to sail her';
     });
     let mates = 0, friends = 0;
     // Bo comes with the ship, and is counted as neither.

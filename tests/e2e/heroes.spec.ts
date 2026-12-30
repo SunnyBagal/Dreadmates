@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { COUNTER_AT, CUTTER, TRADER, TRADER_AT, WARE, WARES, berthOf } from '../../shared/src/index.ts';
 import { face, open, outToSea, self, send, ship } from './helpers.ts';
 
 declare const window: any;
@@ -100,5 +101,35 @@ test('a reload, and a lost connection, bring you back to your own hero and place
   expect((await self(a)).z).toBeGreaterThan(from + 1);
   expect(await a.evaluate(() => window.__dm.net().correction)).toBeLessThan(0.05);
   expect((await self(a)).frame).not.toBe(WATER);
+  expect(faults).toEqual([]);
+});
+
+test('the Brig is locked until the crew have bought her, and then she is yours', async ({ browser }) => {
+  const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults);
+  const ships = async () => { await p.evaluate(() => window.__dm.choose()); await p.getByRole('button', { name: 'Ships', exact: true }).click(); };
+  await ships();
+  await expect(card(p, 'Brig').locator('.who')).toHaveText(/^Buy her from the trader on Penny Cay for \d+ gold$/);
+  await expect(card(p, 'Brig').locator('.take')).toBeDisabled();
+  await p.evaluate(() => window.__dm.board());
+  // At the trader, with the price in hand.
+  const berth = berthOf(TRADER, CUTTER.beam);
+  await send(p, { at: [berth.x, berth.z, 0], anchor: 1, speed: 0, gold: WARES[WARE.BRIG].gold, land: [COUNTER_AT.x, COUNTER_AT.z] });
+  await face(p, TRADER_AT.yaw + Math.PI);
+  await p.waitForFunction(() => window.__dm.handy().act === 'trade');
+  await p.keyboard.press('e');
+  await expect(p.locator('#stall')).toBeVisible();
+  await p.keyboard.press(String(WARE.BRIG + 1));
+  await expect.poll(() => p.evaluate(() => window.__dm.net().voyage.level)).toBe(2);
+  await ships();
+  await expect(card(p, 'Brig').locator('.who')).toHaveText('Your ship');
+  await expect(card(p, 'Cutter').locator('.who')).toHaveText('Yours too. Press to sail her');
+  // And she is there from the start of the next voyage.
+  await p.evaluate(() => { history.replaceState(null, '', location.href.replace(/&room=[^&]*/, '') + '&choose=1'); });
+  await p.reload();
+  await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 });
+  await ships();
+  await expect(card(p, 'Cutter').locator('.who')).toHaveText('Your ship');
+  await expect(card(p, 'Brig').locator('.who')).toHaveText('Yours too. Press to sail her');
+  await expect(card(p, 'Brig').locator('.take')).toBeEnabled();
   expect(faults).toEqual([]);
 });
