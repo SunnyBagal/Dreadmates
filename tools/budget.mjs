@@ -35,7 +35,7 @@ const SCENES = {
   // Gale's great wave going under us beside a raider, and Silk's two false ships drawing off from ours.
   wave: { hour: 18, storm: 0, ...fight, holdFire: true, swell: 0 },
   fleet: { hour: 12, storm: 0, ...fight, holdFire: true, acts: [[1, 'x', 6]] },
-  // Two doubles beside the crew they are copied from.
+  // Two doubles on deck, and Silk a few steps off: from inside one it is not drawn.
   doubles: { hour: 18, storm: 1, ...fight, holdFire: true, acts: [[1, 'q', 6]], again: [1, 'q'] },
   dive: { hour: 12, storm: 0, ...fight, foe: undefined, sail: 0, speed: 0, anchor: 1, flood: 0, water: [14, -5, 4] },
   // Last, for the guardians knock you out, and after the sinking there is no ship.
@@ -80,7 +80,7 @@ for (const name of names) {
     await Promise.all(crew.map((p, n) => p.evaluate(([n, y]) => { const d = window.__dm; d.net().room.send('test', { ult: 100, place: [0.6, y, 2.4 - n * 1.3] }); d.controls.yaw = 1.5; d.controls.pitch = 0.12; }, [n, DECK[1]])));
     await page.waitForTimeout(700);
     for (const [who, key] of s.acts) await crew[who - 1].keyboard.press(key);
-    if (s.again) { await page.waitForTimeout(700); await crew[s.again[0] - 1].keyboard.press(s.again[1]); }
+    if (s.again) { await page.waitForTimeout(700); await crew[s.again[0] - 1].keyboard.press(s.again[1]); await page.waitForTimeout(300); await page.evaluate((m) => window.__dm.net().room.send('test', m), { place: [0.6, DECK[1], -3] }); }
   }
   await page.waitForTimeout(2200);
   const r = await page.evaluate(async () => {
