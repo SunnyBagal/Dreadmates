@@ -448,6 +448,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   /** A ball has come aboard. Anyone close to it is hurt and thrown. */
   private blast(at: Vec3): void {
     this.powder.jolt(shipToWorld(this.pose, at.x, at.y, at.z, this.w), 1.9);
+    this.battle.ruses.jolt(FRAME.SHIP, at, HP.radius);
     for (const p of this.state.players.values()) {
       if (p.frame !== FRAME.SHIP) continue;
       const dx = p.x - at.x, dz = p.z - at.z, far = Math.hypot(dx, p.y + 0.9 - at.y, dz);

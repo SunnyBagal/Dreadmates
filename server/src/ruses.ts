@@ -3,7 +3,7 @@ import type { Foe } from './foe.ts';
 import type { PlayerSchema, VoyageState } from './schema.ts';
 
 /**
- * Something that stands on a deck or ashore and is taken for one of the crew: a straw man, or a pot whose smoke gives it away. It has just
+ * Something that stands on a deck or ashore and is taken for one of the crew: one of Silk's doubles, or a pot whose smoke gives it away. It has just
  * enough of a player about it that whoever aims at one can aim at the other.
  */
 export interface Doll {
@@ -13,10 +13,12 @@ export interface Doll {
   draws: number;
   /** No likeness of anybody, only a thing that draws them. The Bellwarden is not taken in by it. */
   thing?: boolean;
+  /** Goes at a touch: a blast that would hurt somebody standing there is enough. */
+  frail?: boolean;
   /** It has been shot, cut or kicked. */
   hit(): void;
 }
-export const doll = (o: Pick<Doll, 'frame' | 'x' | 'y' | 'z' | 'girth' | 'tall' | 'draws' | 'thing' | 'hit'>): Doll => ({ slot: -1, yaw: 0, item: 0, charge: 0, blows: 0, guard: 0, cut: 0, station: 0, hero: 0, load: 0, ...o });
+export const doll = (o: Pick<Doll, 'frame' | 'x' | 'y' | 'z' | 'girth' | 'tall' | 'draws' | 'thing' | 'frail' | 'hit'>): Doll => ({ slot: -1, yaw: 0, item: 0, charge: 0, blows: 0, guard: 0, cut: 0, station: 0, hero: 0, load: 0, ...o });
 
 /** Whom somebody goes for: one of us, or what he takes for one of us. */
 export type Mark = PlayerSchema | Doll;
@@ -36,5 +38,7 @@ export class Ruses {
   constructor(st: VoyageState) { this.st = st; }
   /** Nobody notices them just now. */
   unseen(slot: number): boolean { return slot >= 0 && ((this.st.boons[slot] ?? 0) & BOON.UNSEEN) !== 0; }
+  /** Something has gone off within `reach` of a place in this frame's own space. */
+  jolt(frame: number, at: { x: number; y: number; z: number }, reach: number): void { for (const d of [...this.dolls]) if (d.frail && d.frame === frame && Math.hypot(d.x - at.x, d.y + 0.9 - at.y, d.z - at.z) < reach) d.hit(); }
   drop(d: Doll): void { const i = this.dolls.indexOf(d); if (i >= 0) this.dolls.splice(i, 1); }
 }

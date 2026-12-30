@@ -63,10 +63,10 @@ function wall(b: Brains, m: Mind): boolean {
   return true;
 }
 
-/** Silk leaves a straw man when somebody has just hurt them and less than half their health is left. */
+/** Silk leaves a double when somebody has just hurt them and less than half their health is left. The second waits until they can be seen again. */
 function straw(b: Brains, m: Mind): boolean {
   const { p, body } = m;
-  return b.world.st.hp[p.slot] < HP.full / 2 && m.hurt < HURT && p.frame !== FRAME.WATER && p.grounded && p.station === STATION.NONE && !p.load && body.press(BTN.ABILITY);
+  return b.world.st.hp[p.slot] < HP.full / 2 && m.hurt < HURT && !(b.world.st.boons[p.slot] & BOON.UNSEEN) && p.frame !== FRAME.WATER && p.grounded && p.station === STATION.NONE && !p.load && body.press(BTN.ABILITY);
 }
 /** Seconds after a wound in which whoever did it is still about. */
 const HURT = 3;

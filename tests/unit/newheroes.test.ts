@@ -49,7 +49,7 @@ describe('Gale', () => {
 });
 
 describe('Silk', () => {
-  it('changes places with the straw man, and back, always to where they themselves have stood', () => {
+  it('changes places with the double, and back, always to where they themselves have stood', () => {
     const p = p0(); S.silk.begin!(p, i0); expect(S.strawOut(p)).toBe(true);
     p.x = -1; p.z = -3;
     expect(S.silk.again!(p, i0)).toBe(true); expect([p.x, p.z, p.ax, p.az]).toEqual([1, 2, -1, -3]);
@@ -58,7 +58,13 @@ describe('Silk', () => {
   it('does nothing swimming, in the air, at work or with arms full, and costs nothing then', () => {
     for (const o of [{ frame: FRAME.WATER }, { grounded: false }, { station: STATION.HELM }, { load: 1 }]) { const p = p0(o); S.silk.begin!(p, i0); expect(p.cool).toBe(0); expect(S.strawOut(p)).toBe(false); }
   });
-  it('is gone when his time is up', () => { const p = p0(); S.silk.begin!(p, i0); for (let i = 0; i < S.STRAW.steps; i++) S.silk.during!(p, i0); expect(S.strawOut(p)).toBe(false); expect(S.silk.again!(p, i0)).toBe(false); });
+  it('is gone when its time is up', () => { const p = p0(); S.silk.begin!(p, i0); for (let i = 0; i < S.STRAW.steps; i++) S.silk.during!(p, i0); expect(S.strawOut(p)).toBe(false); expect(S.silk.again!(p, i0)).toBe(false); });
+  it('takes the likeness of whoever is under the crosshair, and packs it into one byte', () => {
+    const eye = { x: 0, y: 1.56, z: 0 }, on = { x: 0, y: 0, z: 1 };
+    expect(S.lookedAt(eye, on, 0, 1.5, 10)).toBeLessThan(S.lookedAt(eye, on, 0.8, 1.5, 10));
+    expect(S.lookedAt(eye, on, 3, 1.5, 10)).toBe(Infinity); expect(S.lookedAt(eye, on, 0, 1.5, -10)).toBe(Infinity); expect(S.lookedAt(eye, on, 0, 1.5, S.LIKE.far + 1)).toBe(Infinity);
+    for (const who of [0, 4, S.likeMan(0, 0), S.likeMan(1, 2)]) for (const item of [0, 3, 7]) { const n = S.packLike(who, item); expect(n).toBeLessThan(256); expect(S.likeOf(n)).toEqual({ who, item }); }
+  });
   it('sends the false ships out to either side, never through us or one another, without a jump', () => {
     const from = { x: 10, z: 5, yaw: 1.1, speed: 7 }, a = { x: 0, z: 0, heading: 0 }, b = { ...a }, was = { ...a };
     for (let t = 0; t < S.FLEET.lasts; t += DT) {

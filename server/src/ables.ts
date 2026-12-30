@@ -1,5 +1,5 @@
 import {
-  BODIES, CHARGE, EYE, FRAME, HERO, PAIRS, STATION, TAP, WORKS, aimAt, sees, shipToWorld, spend, worldY,
+  BODIES, CHARGE, EYE, FRAME, HERO, PAIRS, STATION, TAP, WORKS, aimAt, sees, shipToWorld, spend, worldToShip, worldY,
   type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
 import { Gale } from './heroes/gale.ts';
@@ -124,6 +124,8 @@ export class Ables {
   }
 
   private thump: Kit['thump'] = (at, reach, harm, out) => {
+    const { battle } = this.world;
+    for (const frame of new Set(battle.ruses.dolls.map((d) => d.frame))) { const h = this.world.hull(frame); battle.ruses.jolt(frame, h ? worldToShip(h.pose, at.x, at.y, at.z, this.feet) : at, reach); }
     for (const p of this.world.st.players.values()) {
       const o = this.where(p, this.feet), dx = o.x - at.x, dz = o.z - at.z, d = Math.hypot(dx, o.y + 0.9 - at.y, dz);
       if (d > reach || this.world.st.hp[p.slot] <= 0) continue;

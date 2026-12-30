@@ -64,7 +64,7 @@ describe('a mate has a Q of their own', () => {
     battle.breach(1, -2); r.run(0.2); expect(oak()).toBeUndefined();
     battle.breach(-1, -1); battle.breach(-1, 1.5); sim.flood = 0.7; r.run(0.5); expect(oak()?.yaw).toBe(-1);
   }));
-  it('Silk leaves a straw man when hurt below half, not before, and does not strike while unseen', () => seeded(() => {
+  it('Silk leaves a double when hurt below half, not before, and does not strike while unseen', () => seeded(() => {
     const { r, m } = crew(HERO.SILK), { state, brains, ship } = r.room, straw = () => state.works.some((w: any) => w.kind === WORK.STRAW);
     r.cheat('a', { holdFire: true, foe: { far: 30, bearing: Math.PI / 2, heading: 0 } }); brains.order(r.player('a'), ORDER.FIGHT, m.slot);
     Object.assign(m, { x: 1, z: 0, y: ship.deck, station: 0, frame: FRAME.SHIP });
