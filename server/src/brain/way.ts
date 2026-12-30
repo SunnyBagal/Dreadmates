@@ -12,7 +12,7 @@ const NONE = -1;
 /** The eight ways out of a square, and how far each is. */
 const DX = [1, -1, 0, 0, 1, 1, -1, -1], DZ = [0, 0, 1, -1, 1, -1, 1, -1], LONG = [1, 1, 1, 1, 1.4142, 1.4142, 1.4142, 1.4142];
 /** Highest step up from one square to the next, and the furthest drop. */
-const UP = PLAYER.step + 0.02, DOWN = 1.6;
+const UP = PLAYER.step + 0.02;
 
 export class Net {
   readonly x0: number; readonly z0: number; readonly cell: number;

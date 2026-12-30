@@ -1,0 +1,105 @@
+import { HELM, ISLANDS, HAVEN, clamp, wrapAngle, type ShipDef } from '@dreadmates/shared';
+import type { Sim } from '../battle.ts';
+
+/** How things stand with us, for whoever decides how to fight her. */
+export interface War {
+  /** Open holes, and how sound the timbers are, 0 to 1. */
+  holes: number; hull: number;
+  /** Somebody is at a gun, or free to run to one. */
+  guns: boolean;
+  /** Which side a person has a gun manned on: 1 port, -1 starboard, 0 neither or both. She is shown to that side. */
+  side: number;
+}
+/** Metres: the range the guns like, the edges of what will do, and out of reach of hers. */
+const RANGE = { like: 44, near: 27, far: 74, safe: 96 } as const;
+/** Seconds a plan is kept, so nobody changes their mind at every wave. */
+const KEEP = 8;
+/** Seconds it takes to bring her beam on. */
+const TURNING = 1.5;
+
+/**
+ * How to fight a raider. The old way was to steer for a place beside her at every moment; she did the same, and the two ships
+ * waltzed round each other. A gunner wants a steady deck. So he picks a course that brings her abeam, lets the wheel be, and
+ * only chooses again when she has drawn out of the arc of the guns.
+ */
+export class Duel {
+  doing: number = HELM.CLOSING;
+  private course: number | undefined;
+  private since = 0;
+  private side = 1;
+  /** The course he is holding for the gunners, if he is holding one. */
+  get held(): number | undefined { return this.course; }
+  reset(): void { this.course = undefined; this.since = 0; this.doing = HELM.CLOSING; }
+
+  /** Gives the course and the pace. */
+  step(d: ShipDef, s: Sim, f: Sim, war: War, dt: number, out: { want: number; pace: number }): number {
+    const dx = f.x - s.x, dz = f.z - s.z, far = Math.hypot(dx, dz), to = Math.atan2(dx, dz), off = wrapAngle(to - s.heading), top = d.handling.top;
+    this.since += dt;
+    const was = this.doing, sticky = this.since < KEEP;
+    // First, are we fit to fight at all?
+    const worn = war.hull < 0.18 || s.flood > (was === HELM.RUNNING ? 0.5 : 0.82) || (war.holes >= 4 && s.flood > 0.5);
+    const wet = s.flood > (was === HELM.EASING ? 0.22 : 0.45) && war.holes > 0;
+    if (worn) this.turn(HELM.RUNNING);
+    else if (wet && f.flood < 0.75) this.turn(HELM.EASING);
+    else if (was === HELM.RUNNING || was === HELM.EASING) this.turn(HELM.CLOSING);
+
+    if (this.doing === HELM.RUNNING) { out.want = this.away(s, to); out.pace = 1; return this.doing; }
+    if (this.doing === HELM.EASING) {
+      // Open the range, with her on the quarter where our guns still reach her, and pump.
+      const side = off < 0 ? -1 : 1;
+      out.want = far < RANGE.safe ? to - side * 2.25 : to - side * 1.7;
+      out.pace = 1;
+      return this.doing;
+    }
+
+    // Where she will be by the time we have turned.
+    const soon = 2.2, fx = f.x + Math.sin(f.heading) * f.speed * soon, fz = f.z + Math.cos(f.heading) * f.speed * soon;
+    // Two ships running at each other close fast, and turning takes time: the turn begins on the range as it will be.
+    const ahead3 = TURNING, near3 = Math.hypot(dx + (Math.sin(f.heading) * f.speed - Math.sin(s.heading) * s.speed) * ahead3, dz + (Math.cos(f.heading) * f.speed - Math.cos(s.heading) * s.speed) * ahead3);
+    if (Math.min(far, this.course === undefined && Math.abs(off) < 1.2 ? near3 : far) > RANGE.far + (this.course === undefined ? 0 : 14)) {
+      // Too far. Close with her, but aim to one side, so the last turn is a small one.
+      if (this.course !== undefined || (was !== HELM.CLOSING && was !== HELM.FINISHING && !sticky)) { this.course = undefined; }
+      this.turn(f.flood > 0.55 ? HELM.FINISHING : HELM.CLOSING);
+      const ahead = clamp(far / 22, 1, 8), px = f.x + Math.sin(f.heading) * f.speed * ahead, pz = f.z + Math.cos(f.heading) * f.speed * ahead;
+      // Come up on the side that leaves us heading her way.
+      const across = wrapAngle(to - f.heading);
+      if (war.side) this.side = war.side; else if (far > 95) this.side = Math.sin(across) > 0 ? 1 : -1;
+      const beam = f.heading + this.side * -Math.PI / 2, x = px + Math.sin(beam) * RANGE.like, z = pz + Math.cos(beam) * RANGE.like;
+      out.want = Math.atan2(x - s.x, z - s.z);
+      out.pace = 1;
+      return this.doing;
+    }
+
+    // Close enough. Pick a steady course with her on the beam, and stay on it while she stays in the arc.
+    const lost = Math.abs(Math.abs(off) - Math.PI / 2) > 0.8 || (war.side !== 0 && Math.sign(off) !== war.side), tight = far < RANGE.near, wide = far > RANGE.far;
+    if (this.course === undefined || ((lost || tight || wide) && !(sticky && Math.abs(wrapAngle(this.course - s.heading)) > 0.12))) {
+      const near = Math.atan2(fx - s.x, fz - s.z), gap = Math.hypot(fx - s.x, fz - s.z), lean = clamp((gap - RANGE.like) / 60, -0.35, 0.35);
+      let best = Infinity, pick = s.heading, stern = false;
+      for (const side of [1, -1]) {
+        const c = wrapAngle(near + side * (Math.PI / 2 - lean));
+        // The less turning the better; going her way keeps us in company; and off her quarter her own guns cannot reach us.
+        const turn = Math.abs(wrapAngle(c - s.heading)), along = Math.abs(wrapAngle(c - f.heading)), behind = Math.cos(wrapAngle(near + Math.PI - f.heading));
+        const cost = turn + along * 1 + (war.side === side ? 7 : 0);
+        if (cost < best) { best = cost; pick = c; stern = behind < -0.45 && along > 0.9; }
+      }
+      this.course = pick;
+      this.doing = stern ? HELM.STERN : f.flood > 0.6 ? HELM.FINISHING : HELM.BROADSIDE;
+      this.since = 0;
+    }
+    out.want = this.course;
+    // Keep level with her: drop back a little if she is astern of the beam, press on if she draws ahead.
+    const lead = Math.cos(off) * far;
+    out.pace = clamp(f.speed / top + 0.1 + lead * 0.035, 0.25, 1);
+    return this.doing;
+  }
+  private turn(to: number): void { if (this.doing === to) return; this.doing = to; this.since = 0; this.course = undefined; }
+  /** Straight away from her, bending toward a harbour if one lies that way: raiders keep out of those. */
+  private away(s: Sim, to: number): number {
+    let want = to + Math.PI, near = 700;
+    for (const i of ISLANDS) {
+      const at = Math.atan2(i.x - s.x, i.z - s.z), far = Math.hypot(i.x - s.x, i.z - s.z) - i.r - HAVEN;
+      if (far < near && Math.abs(wrapAngle(at - to)) > 1.1) { near = far; want = at; }
+    }
+    return want;
+  }
+}
