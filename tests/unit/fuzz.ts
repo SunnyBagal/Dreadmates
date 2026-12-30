@@ -43,7 +43,7 @@ export function fuzz(seed: number, minutes: number, level = 1): { faults: Fault[
     }
     // Someone on the raider's deck, and marks through the spyglass that make some sense.
     if (wild() < 1 / 1500 && st.foe && people().length) { cheated = true; room.cheat(people()[Math.floor(wild() * people().length)], { aboard: [wild() * 2 - 1, wild() * 8 - 4] }); }
-    if (wild() < 1 / 40) { const ids = [...st.players.keys()], who = ids[Math.floor(wild() * ids.length)], h = hands.get(who), m = { what: Math.floor(wild() * 7), id: wild() < 0.7 ? Math.floor(wild() * 5) : Math.floor(wild() * 45) - 1 }; if (h) h.i.item = ITEM.GLASS; try { room.room.onMessageEvents.emit('spy', { sessionId: who }, m); } catch (e) { fault('spying threw', [m, (e as Error).message]); } }
+    if (wild() < 1 / 40) { const ids = [...st.players.keys()], who = ids[Math.floor(wild() * ids.length)], h = hands.get(who), m = { what: Math.floor(wild() * 7), id: wild() < 0.7 ? Math.floor(wild() * 5) : Math.floor(wild() * 45) - 1 }; if (h) h.i.item = ITEM.GLASS; try { room.room.onMessageEvents.emit('spy', { sessionId: who }, m); } catch (e) { fault('spying threw', [m, (e as Error).message]); } if (room.sent.some((s) => s.type === 'spied')) seen.spied = (seen.spied ?? 0) + 1; }
     // Left behind in the sea, where F held gives up, or below by a worn hull with planks to nail on.
     if (wild() < 1 / 1500 && people().length) {
       const id = people()[Math.floor(wild() * people().length)], d = room.room.ship; cheated = true;

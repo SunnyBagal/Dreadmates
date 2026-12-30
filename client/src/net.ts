@@ -168,7 +168,7 @@ export class Net {
     this.silent += dt;
     // A dead line is never closed by itself: browsers can wait many minutes. This code makes the SDK treat it as a drop at once, and start coming back.
     if (this.silent > DEAD && !this.givenUp) { this.givenUp = true; this.room.connection.close(CloseCode.MAY_TRY_RECONNECT); }
-    this.timeline.update(now / 1000, dt);
+    this.timeline.update(now / 1000);
   }
 
   /** Our own predicted player. Read positions through `value` so they are smooth between steps. */

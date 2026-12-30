@@ -32,7 +32,6 @@ function play(net, mateSlot) {
     const now = performance.now(), raw = now - last, dt = Math.min(raw / 1000, 0.1);
     if (raw < 14) return;
     last = now;
-    if (raw > 150) net.timeline.resync();
     net.update(now, dt, (i) => { me.t++; i.mz = Math.floor(me.t / 70) % 2 ? 1 : -1; i.mx = 0; i.yaw = Math.sin(me.t / 200) + 1.2; i.pitch = 0; i.buttons = 0; i.item = 0; });
     const T = net.timeline.now, o = S.crew + mateSlot * C.size, at = [T[o + C.x], T[o + C.z], T[S.x], T[S.z]];
     me.frames++; me.right = Math.max(me.right, net.correction); me.delay += net.timeline.delay;

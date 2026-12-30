@@ -13,9 +13,11 @@ const RING = 32;
 /** What says where the ship is and how she fares. */
 const SHIP = [S.flood, S.x, S.z, S.heading, S.speed] as const;
 /** When nothing newer has come, the world goes on as it was going for this many seconds, and then waits. */
-const GUESS = 0.25;
+const GUESS = 0.5;
 /** How quickly a wrong guess is put right, as a share a second, and how far out it may be before we simply cut. */
-const MEND = 9, CUT = 25;
+const MEND = 8, CUT = 25;
+/** A frame longer than this means the page was busy or hidden, in seconds. */
+const HITCH = 0.15;
 /** Crew fields copied from the newer side instead of blended. */
 const STEPPED = new Set<number>([C.on, C.frame, C.station, C.grounded, C.load]);
 
@@ -25,8 +27,10 @@ const STEPPED = new Set<number>([C.on, C.frame, C.station, C.grounded, C.load]);
  */
 export class Timeline {
   readonly now = new Float64Array(SNAPSHOT_SIZE);
-  /** Render time in simulated seconds. */
+  /** The moment drawn, in simulated seconds. */
   time = 0;
+  /** The moment it would be if news never failed. It runs on through a gap, so there is nothing to catch up afterwards. */
+  private due = 0;
   /** How far behind the newest snapshot we aim to be, in seconds. Grows on uneven connections. */
   delay = 0.1;
   jitter = 0;
@@ -40,7 +44,12 @@ export class Timeline {
   /** What was drawn, less what we have since heard was true. It fades, so putting a guess right never shows as a jump. */
   private slip = new Float64Array(SNAPSHOT_SIZE);
   private guessing = false;
+  /** Which two snapshots the guess goes by, counted from the first ever. */
+  private last = 0; private first = 0;
   private slipping = 0;
+  /** When we last drew, or -1, and until when to put lateness down to the page having been busy. */
+  private drawn = -1;
+  private busy = 0;
 
   /** As `offset`, but by the promptest news alone. A packet can be late and never early, so this is steady where `offset` leans with the traffic. */
   private prompt = -Infinity;
@@ -54,14 +63,17 @@ export class Timeline {
     const t = this.next[S.t];
     if (this.count > 0 && t <= this.ring[(this.count - 1) % RING][S.t]) return;
     const sample = t - localNow;
+    if (this.drawn >= 0 && localNow - this.drawn > HITCH) this.busy = localNow + HITCH;
     // It gives way by a hundredth of a second each second, in case the server itself has fallen behind.
     this.prompt = Math.abs(sample - this.prompt) > 1 ? sample : Math.max(sample, this.prompt - 0.0003);
-    if (this.count === 0 || this.relock || Math.abs(sample - this.offset) > 1) {
+    if (this.count === 0 || this.relock || sample - this.offset > 1 || (this.offset - sample > 1 && localNow >= this.busy)) {
       this.relock = false;
       this.delay = 0.1;
       this.offset = sample;
-      this.time = t - this.delay;
+      this.time = this.due = t - this.delay;
       this.jitter = 0;
+    } else if (localNow < this.busy && sample < this.offset) {
+      // What waited while the page was busy only looks late. It says nothing about the connection, and the clock runs on without it.
     } else {
       const late = Math.abs(sample - this.offset);
       // Remember a bad moment for a while; forget it slowly.
@@ -73,27 +85,33 @@ export class Timeline {
   }
 
   /** Advance the clock and blend the two snapshots around it into `now`. */
-  update(localNow: number, dt: number): void {
+  update(localNow: number): void {
     if (this.count === 0) return;
+    // All the time that has passed, however long the frame: the ship sailed on through it.
+    const dt = this.drawn < 0 ? 0 : Math.max(0, localNow - this.drawn);
+    if (dt > HITCH) this.busy = localNow + HITCH;
+    this.drawn = localNow;
     this.delay += (clamp(0.062 + this.jitter * 2, 0.07, 0.3) - this.delay) * (1 - Math.exp(-dt * 1.5));
     const want = localNow + this.offset - this.delay;
-    const error = want - this.time;
+    const error = want - this.due;
     // Never jump: run up to 8% fast or slow until we are back in step.
-    if (Math.abs(error) > 0.6) this.time = want;
-    else this.time += dt * (1 + clamp(error * 1.5, -0.08, 0.08));
+    if (Math.abs(error) > 0.6) this.due = want;
+    else this.due += dt * (1 + clamp(error * 1.5, -0.08, 0.08));
 
     const newest = this.count - 1, oldest = Math.max(0, this.count - RING + 1);
     // Nor run on for ever with nothing to go on.
-    this.time = Math.min(this.time, this.ring[newest % RING][S.t] + GUESS);
+    this.time = Math.min(this.due, this.ring[newest % RING][S.t] + GUESS);
     let i = newest;
     while (i > oldest && this.ring[i % RING][S.t] > this.time) i--;
     const a = this.ring[i % RING], b = this.ring[Math.min(i + 1, newest) % RING];
     const span = b[S.t] - a[S.t];
     if (i === newest && this.time > a[S.t]) {
       this.starved++;
-      this.guess(a, this.ring[Math.max(oldest, i - 3) % RING]);
+      this.last = i; this.first = Math.max(oldest, i - 3);
+      this.guess(a, this.ring[this.first % RING]);
     } else {
-      if (this.guessing) this.was.set(this.now);
+      // Set the guess for this very moment against the news, or everything would stand still for one frame.
+      if (this.guessing) { if (this.first >= oldest) this.guess(this.ring[this.last % RING], this.ring[this.first % RING]); this.was.set(this.now); }
       this.blend(a, b, span > 0 ? clamp((this.time - a[S.t]) / span, 0, 1) : 0);
       if (this.guessing) this.settle(this.was);
       this.guessing = false;
@@ -108,7 +126,7 @@ export class Timeline {
   private guess(a: Float64Array, before: Float64Array): void {
     this.blend(a, a, 0);
     this.guessing = true;
-    const o = this.now, span = a[S.t] - before[S.t], on = this.time - a[S.t];
+    const o = this.now, span = a[S.t] - before[S.t], on = Math.min(GUESS, this.time - a[S.t]);
     if (span <= 0 || span > 0.5) return;
     const k = on / span;
     if (Math.hypot(a[S.x] - before[S.x], a[S.z] - before[S.z]) < CUT) { this.go(o, a, before, S.x, k); this.go(o, a, before, S.z, k); this.turn(o, a, before, S.heading, k); }
@@ -169,8 +187,8 @@ export class Timeline {
       o[at + M.yaw] = a[at + M.yaw] + wrapAngle(b[at + M.yaw] - a[at + M.yaw]) * k;
     }
   }
-  /** Forget timing learned while the page was busy or hidden, and lock on again from the next snapshot. */
-  resync(): void { this.relock = true; }
+  /** Forget all timing, and lock on again from the next snapshot. This may leap, so it is for a new or mended connection only: a busy page needs no help. */
+  resync(): void { this.relock = true; this.drawn = -1; }
   /** Seconds since anything arrived. */
   silence(localNow: number): number { return localNow - this.lastArrival; }
 }
