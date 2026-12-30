@@ -5,6 +5,7 @@ import {
 } from '@dreadmates/shared';
 import type { Net } from '../net.ts';
 import { Builder } from '../scene/build.ts';
+import { surface } from '../scene/water.ts';
 import { C, S } from '../timeline.ts';
 import type { HeroView, View } from './part.ts';
 
@@ -51,6 +52,9 @@ export class RookView implements HeroView {
     this.mark.visible = false;
     this.group.add(this.line, this.hooks, this.mark);
   }
+
+  /** Before play: iron and cable are lit like everything else. */
+  make(env: View['env']): void { for (const o of [this.hooks, this.cable]) surface(o.material as THREE.MeshStandardMaterial, env); }
 
   /** The word on a throw. Our own is already in the air. */
   told(k: string, m: any, v: View): void {
@@ -214,7 +218,7 @@ export class RookView implements HeroView {
       this.cable.setMatrixAt(i * PIECES + n, m.compose(p, qt, this.last.set(1, 1, p.distanceTo(q) * 1.02)));
       p.copy(q);
     }
-    this.claws.setMatrixAt(i, m.compose(p, qt, this.last.setScalar(fallen ? 0.001 : 4)));
+    this.claws.setMatrixAt(i, m.compose(p, qt, this.last.setScalar(fallen ? 0.001 : 2.6)));
   }
   private towing(net: Net, r: Thrown): boolean { const l = net.voyage.loot[r.item]; return l.kind > 0 && l.by === 0 && l.frame === FRAME.WATER && r.age < r.flight + 5; }
   private adrift(net: Net, r: Thrown): boolean { return net.timeline.now[S.crew + r.mate * C.size + C.frame] === FRAME.WATER && r.age < r.flight + 5; }
