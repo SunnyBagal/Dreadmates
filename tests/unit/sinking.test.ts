@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BTN, FRAME, HAVEN, HP, HULL, ISLANDS, LAIR, LOOT, LOST, PLANKS, ROCKS, SINK_SECONDS, STATION, WORLD_RADIUS, onShip, rng, type PlayerInput } from '@dreadmates/shared';
+import { BTN, FRAME, HAVEN, HP, HULL, ISLANDS, LAIR, LOOT, LOST, PLANKS, ROCKS, SHIPS, SINK_SECONDS, STATION, WORLD_RADIUS, onShip, rng, type PlayerInput } from '@dreadmates/shared';
 import { nextBerth, room } from '../../server/src/castaway.ts';
 import { FOE } from '../../server/src/battle.ts';
 import { TestRoom, idle } from './room.ts';
@@ -212,5 +212,19 @@ describe('Bo, with the next ship', () => {
     expect(p.frame).toBe(FRAME.LAND);
     r.run(1);
     expect(r.room.state.bound).toBe(HOME.id + 1);
+  });
+});
+
+describe.each(SHIPS)('losing the $name', (d) => {
+  it('takes everybody down with her, from any deck, and gives them the same ship again, sound and dry, with room to walk', () => {
+    const r = new TestRoom({ level: d.level }), ids = ['a', 'b', 'c', 'd'];
+    for (const id of ids) r.join(id);
+    r.cheat('a', { at: [0, 0, 0.4], anchor: 0, sail: 0, speed: 0, shark: false, breach: 5, hull: 0.4 });
+    r.cheat('a', { place: [0, d.hold.floor, d.hold.z0 + 3] }); r.cheat('b', { station: STATION.CLIMB_MAST }); r.cheat('c', { station: STATION.CANNON + d.cannons.length - 1 }); r.cheat('d', { place: [0, d.quarterdeck, d.stern + 2] });
+    sink(r, { b: () => idle({ mz: 1 }) });
+    expect(r.room.state.level).toBe(d.level);
+    expect(r.room.state.hull).toBe(1); expect(r.room.battle.openHoles).toBe(0);
+    for (const id of ids) { const p = r.player(id); expect(onShip(p.frame), id).toBe(true); expect(p.y, id).toBeCloseTo(d.deck, 1); }
+    neverStuck(r, ids);
   });
 });
