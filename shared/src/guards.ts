@@ -37,8 +37,8 @@ export interface GuardKind {
   blows: number[];
 }
 export const GUARDS: GuardKind[] = [
-  { health: 250, speed: 6.1, turn: 5.5, body: 0.85, r: 1.05, low: 0, high: 1.75, notice: 7.5, patience: 2.4, wake: 1.2, blows: [ACT.SNAP, ACT.POUNCE] },
-  { health: 900, speed: 4.1, turn: 2.4, body: 1.05, r: 1, low: 0, high: 3.5, notice: 9, patience: 3, wake: 2.2, blows: [ACT.SMASH, ACT.THROW] },
+  { health: 180, speed: 6.1, turn: 5.5, body: 0.85, r: 1.05, low: 0, high: 1.75, notice: 7.5, patience: 2.4, wake: 1.2, blows: [ACT.SNAP, ACT.POUNCE] },
+  { health: 700, speed: 4.1, turn: 2.4, body: 1.05, r: 1, low: 0, high: 3.5, notice: 9, patience: 3, wake: 2.2, blows: [ACT.SMASH, ACT.THROW] },
 ];
 
 /** How far along a pounce it has got, 0 to 1. */
