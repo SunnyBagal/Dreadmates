@@ -57,3 +57,4 @@ kbd { display: inline-block; min-width: 27px; height: 27px; padding: 0 8px; bord
 @media (prefers-reduced-motion: reduce) { .bar > i > b { transition: none; } }
 /* The compass keeps its own shapes, and wears like the rest. */
 .dial::after { content: ""; position: absolute; inset: 0; background: url("/ui/wear.webp") center / 100% 100%; } .dial .marks, .dial .needle { z-index: 1; }
+.bar.air .ico { --s: 32px; margin: -12px 0 -10px 20px; } .bar.air .note { margin-left: 8px; color: #ffb9a8; }
