@@ -17,7 +17,7 @@ import { FoeView } from './foe.ts';
 import { kick } from './kick.ts';
 import { TrickView } from './tricks.ts';
 import { islandName } from './goal.ts';
-import { dugUp, foundOut, goods } from './goods.ts';
+import { dugUp, foundOut, goods, robbed } from './goods.ts';
 import { Sight } from './sight.ts';
 import { boughtNews } from './stall.ts';
 import { C, S } from './timeline.ts';
@@ -39,6 +39,7 @@ const NEWS: Record<string, string> = {
   'trick-cut': 'The line is cut!', 'trick-spoilt': 'That put a stop to it!',
   boarders: 'Boarders! Swords out!', surprise: 'They never saw it coming! Twice the harm.',
   'foe-spares': 'They have had their sport, and let you go. Mend her, and try the next one.',
+  'foe-last': 'She has the better of us, and comes in to finish it! Everybody to the rail!',
   'foe-slips': 'She has slipped away into the distance.',
   'foe-flees': 'She has had enough, and runs! Her cargo is overboard: go and get it.',
   'foe-leaves': 'The raiders turn away. They keep clear of the islands.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
@@ -294,6 +295,7 @@ export class Fight {
         const [, isle, which, left] = m.id.split(':').map(Number);
         this.tell(foundOut(islandName(isle), which, left)); this.newsFor = 8;
       } else if (m.id.startsWith('sunk:')) { this.tell(`${goods(Number(m.id.slice(5))).some} ${Number(m.id.slice(5)) === LOOT.SILVER ? 'have' : 'has'} gone to the bottom.`);
+      } else if (m.id.startsWith('foe-robs')) { this.tell(robbed(m.id.split(':').slice(1).map(Number)));
       } else if (m.id.startsWith('dug:')) {
         const [, kind, left] = m.id.split(':').map(Number);
         this.tell(dugUp(kind, left));

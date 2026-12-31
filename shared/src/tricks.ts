@@ -15,7 +15,7 @@ export const TRICKS = {
 /** How much wilder aim is through her smoke, ours at her and hers at us. */
 export const SMOKE = { wild: 3 } as const;
 /** How many balls one brazier heats, how far a hit singes, by how much, and how big a second hole it opens. */
-export const HOTSHOT = { balls: 3, reach: 3.6, singe: 12, hole: 0.8 } as const;
+export const HOTSHOT = { balls: 3, reach: 3.6, singe: 12, hole: 0.3 } as const;
 /** How far a hook is thrown, how far the line stretches before it parts, metres a second it hauls, how fast we still go with it on us, and what a blade must do to it: two quick cuts, or one heavy one. */
 export const GRAPNEL = { reach: 26, parts: 36, haul: 2.4, tow: 4, tough: 55, r: 0.5, high: 0.95, /** along our deck, on either side: aft and forward, clear of the guns */ at: [-4.1, 3.4] } as const;
 

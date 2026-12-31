@@ -7,8 +7,9 @@ import { raid } from './raid.ts';
 // Now he holds a course, and keeps her off. But a raid is a crew's work: by himself he keeps the wheel, fires nothing, and is knocked about. The guns are for whoever is with him.
 it('Bo alone holds a raider off without waltzing round her, and a crew beats her far sooner', () => {
   const all = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => raid(s, 'idle', 1, 0, 420, { mates: 1, voyage: 2 })), mean = (f: (r: (typeof all)[number]) => number) => all.reduce((n, r) => n + f(r), 0) / all.length;
-  // Seven minutes with nobody at the guns: over 48 raids he loses one in four, which can be three of these eight.
-  expect(all.filter((r) => r.lostUs).length).toBeLessThanOrEqual(3);
+  // Up to seven minutes with nobody at the guns. She may well sink him, but never soon: he gives a crew two minutes at the very least to come to their senses.
+  const kept = all.map((r) => (r.lostUs ? r.seconds : Infinity)).sort((a, b) => a - b);
+  expect(kept[0]).toBeGreaterThanOrEqual(120); expect(kept[3]).toBeGreaterThanOrEqual(150);
   expect(all.map((r) => r.shots)).toEqual(all.map(() => 0));
   expect(mean((r) => r.hurt)).toBeGreaterThan(3);
   expect(mean((r) => r.circles) / mean((r) => r.seconds) * 60).toBeLessThan(1);

@@ -31,3 +31,10 @@ export function dugUp(kind: number, left: number): string {
   return `${goods(kind).some}!${left ? ' There is more below it.' : ' That is the last of it. Lift it with F.'}`;
 }
 export const goods = (kind: number): (typeof NOTHING) => GOODS[kind] ?? NOTHING;
+/** What to say when raiders have beaten us and helped themselves: what they took, one number a piece. */
+export function robbed(kinds: readonly number[]): string {
+  const each = new Map<number, number>(); for (const k of kinds) each.set(k, (each.get(k) ?? 0) + 1);
+  const list = [...each].map(([k, n]) => (k === LOOT.PLANKS || k === LOOT.FRUIT ? goods(k).afloat : n > 1 ? MANY[k]?.(n) ?? `${n} finds` : `a ${goods(k).afloat}`)), last = list.pop();
+  return last === undefined ? 'We are beaten. She finds no goods worth taking, and lets us go.' : `We are beaten. She takes ${list.length ? `${list.join(', ')} and ` : ''}${last}, and lets us go.`;
+}
+const MANY: Record<number, (n: number) => string> = { [LOOT.BARREL]: (n) => `${n} barrels`, [LOOT.POWDER]: (n) => `${n} powder kegs`, [LOOT.RUM]: (n) => `${n} casks of rum`, [LOOT.SPICE]: (n) => `${n} sacks of spice` };

@@ -1,5 +1,5 @@
 import {
-  CHOIR, GUN, HAVEN, HOTSHOT, MEN, ISLANDS, PLAY, PRIZE, RAIDER, ROCKS, SKIP, TRICK, VERB, WORLD_RADIUS, ballAt, callsigns, clamp, dealAces, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip, worldToShip,
+  CHOIR, GUN, HAVEN, HOTSHOT, MEN, ISLANDS, PRIZE, RAIDER, ROCKS, SKIP, VERB, WORLD_RADIUS, ballAt, callsigns, clamp, dealAces, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip, worldToShip,
   FOES, FOE_MEN, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import { FOE, Foe, berthFoes, freshShip, type Sim } from './foe.ts';
@@ -14,10 +14,12 @@ import { Timbers } from './timbers.ts';
 
 export { FOE, Foe, freshShip, type Sim };
 
-/** How the enemy fights: seconds between shots from one gun, how unsteady her gunners are sideways and up and down, in radians, once they have the range (the first shots go wide), and how long a loaded gun waits for its neighbour. */
-export const RAID = { reload: 2.4, hands: [0.3, 0.65, 0.88, 1], alone: 2.2, side: 0.03, up: 0.013, /** and the same for the hands a new crew meets in their very first raid, who are new to it too */ raw: { reload: 4, side: 0.06, up: 0.025 }, patience: 4, reach: 85, traverse: 0.5, damage: 0.0086, leak: 0.00095, wait: 75, again: 75, /** chests one person must have sold before they come in pairs; two people or more need none. And how often they then do, by how many people are aboard: never the first raid of a voyage */ pair: 1, two: [0, 0.45, 0.6, 0.7, 0.75], lost: 230, /** seconds they fight before she runs for good and throws her cargo over */ weary: 270, /** seconds a ship with nobody left alive drifts before she counts as taken */ empty: 20, /** seconds we must have lain still in an island's water to have put in there */ berth: 4, /** and seconds she may take over it */ linger: 90,
+/** How the enemy fights: seconds between shots from one gun, how unsteady her gunners are sideways and up and down, in radians, against a ship that holds her course in a calm (see `AIM` for the rest), and how long a loaded gun waits for its neighbour. */
+export const RAID = { reload: 1.55, /** how many times as long it takes them when the fight begins, and seconds of fighting until they have found their rhythm */ cold: 4.4, warms: 150, /** seconds of fighting after which she no longer holds her fire while she comes in to board */ bold: 130, /** and how much quicker still once she comes in to finish it */ fury: 1.5, hands: [0.3, 0.65, 0.88, 1], alone: 2.2, side: 0.09, up: 0.045, /** and the same for the hands a new crew meets in their very first raid, who are new to it too */ raw: { reload: 4, cold: 1.4, side: 0.1, up: 0.05 }, patience: 4, reach: 85, traverse: 0.5, damage: 0.0086, leak: 0.00095, wait: 75, again: 75, /** what a whole crew on its feet is worth beside a sound side, when it is asked who is worse off */ men: 0.4, /** chests one person must have sold before they come in pairs; two people or more need none. And how often they then do, by how many people are aboard: never the first raid of a voyage */ pair: 1, two: [0, 0.45, 0.6, 0.7, 0.75], lost: 230, /** seconds they fight before it is asked who is worse off. If she is, she runs for good and throws her cargo over. If we are, she comes in for `ends` more to finish it, and then takes what we have and lets us go. And after which it is over whatever happens */ weary: 270, ends: 60, over: 340, /** seconds a ship with nobody left alive drifts before she counts as taken */ empty: 20, /** seconds we must have lain still in an island's water to have put in there */ berth: 4, /** and seconds she may take over it */ linger: 90,
   /** How hard she is, 1 being a fair match for one good hand and a mate: before the first chest is sold, so much more for each one, at most, so much less for the first of each voyage, so much harder by how many people are aboard, and each of a pair as a share of one alone. */ green: 0.8, chest: 0.1, hardest: 1.3, first: 0.1, crew: [1, 1, 1.12, 1.22, 1.3], /** chests sold before a captain may have a trick of his own, and how many of them then do */ wily: 2, trick: 0.6, each: 0.8, /** and how sound we may still be when she lets a crew go who have never sold a chest, and how deep in water */ mercy: 0.2, awash: 0.6 };
 
+/** What spoils her gunners' aim, each as so much more unsteadiness on top of 1: the first broadside, sent to find the range; a ship that turns, or gains or loses way, as hard as `turn` in radians a second or `way` in metres a second squared, felt for about `lag` seconds; the worst of storms, over and above what her own rolling does to it; and a gunner hit in the last `RAIDERS.sore` seconds. */
+export const AIM = { ranging: 5, broadside: 2, swerve: 1, turn: 0.16, way: 1.2, lag: 1.2, sea: 0.15, sore: 1, blind: 5 };
 /** A click this many seconds before a gun is loaded still counts, and the wait is added to the next. The crew's own clocks run a little apart from ours. */
 const EARLY = 0.12;
 
@@ -38,12 +40,16 @@ export class Battle {
   next = RAID.wait;
   /** Tests hold the enemy's fire. */
   holdFire = false;
+  /** How hard our ship is to lead just now, 0 to 1, and how fast she was going a step ago. */
+  private swerve = 0; private pace = 0;
   /** Our ship is close to an island. No raider turns up there. Those about already leave us only once we have put in: see `berthed`. */
   haven = false; private lain = 0;
   /** At anchor, at a berth or lying still in an island's water. Sailing past one saves nobody. */
   get berthed(): boolean { return this.haven && this.lain >= RAID.berth; }
   /** One of them throws her cargo over. The room knows what she carries. */
   drops: (f: Foe) => void = () => {};
+  /** She has beaten us. Whoever of ours is aboard her is put off, and she helps herself in our hold: what she took, one number a piece. */
+  robs: (f: Foe) => number[] = () => [];
   /** What else our balls can strike, besides ships. The room fills it. */
   targets: Targets[] = [];
   /** Something stands between our side and this ball: it has been stopped, and has hurt nothing. */
@@ -171,6 +177,8 @@ export class Battle {
       if (a.is && b.is && a.flood < 1 && b.flood < 1) shipsApart(RAIDER, a, RAIDER, b);
     }
     this.fly(ours, pose, sea, dt);
+    const now = Math.min(1, Math.abs(ours.turn) / AIM.turn + Math.abs(ours.speed - this.pace) / dt / AIM.way); this.pace = ours.speed;
+    this.swerve += (now - this.swerve) * Math.min(1, dt / AIM.lag);
   }
 
   /** One step of one raider. */
@@ -207,10 +215,30 @@ export class Battle {
     const far = Math.hypot(f.x - ours.x, f.z - ours.z);
     // Nobody fights for ever. Once it has begun the time runs on, however far apart two crippled ships have drifted.
     if (far < RAID.lost || f.fought > 0) f.fought += dt;
-    if (!f.fled && !this.spared && !f.boarded && !f.crew?.aboard && f.fought > RAID.weary) { f.fled = true; /* Whom she has already lost gets nothing for keeping away from her. */ if (far < RAID.lost) { this.send('news', 'foe-flees'); this.drops(f); } else this.send('news', 'foe-slips'); }
+    if (!f.fled && !this.spared && f.fought > RAID.weary) {
+      const late = f.fought > RAID.over, among = f.boarded || !!f.crew?.aboard;
+      if (!f.judged && !among) { f.judged = true; f.last = !f.raw && far < RAID.lost && this.better(f, ours); if (f.last) this.send('news', 'foe-last'); else this.runs(f, far); }
+      // Swords settle it where men stand on each other's decks, but not for ever.
+      else if (late || f.last && !among && f.fought > RAID.weary + RAID.ends) this.over(f, ours, far);
+    }
+    // She runs, but with us still on her deck: she gets nowhere, and strikes in the end.
+    if (f.fled && f.boarded && !this.done && f.fought > RAID.over) this.strike(f);
     f.away = this.spared || f.fled || far > RAID.lost * 1.6 ? f.away + dt : 0;
     // Not with some of us still aboard.
     if (f.away && !f.boarded && (f.away > RAID.linger || far > RAID.lost && (this.spared || f.fled))) this.gone(f, RAID.again);
+  }
+  /** Whom she has already lost gets nothing for keeping away from her. */
+  private runs(f: Foe, far: number): void { f.fled = true; f.last = false; if (far < RAID.lost) { this.send('news', 'foe-flees'); this.drops(f); } else this.send('news', 'foe-slips'); }
+  /** Has she more left than we have: of her side, dry below, and of hands on their feet? */
+  private better(f: Foe, ours: Sim): boolean {
+    let all = 0, up = 0, hers = 0; for (const p of this.st.players?.values() ?? []) { all++; if (this.st.hp[p.slot] > 0) up++; }
+    for (let i = 0; i < FOE_MEN; i++) if (f.crew?.up(i)) hers++;
+    return f.hurts.hull - f.flood + RAID.men * hers / FOE_MEN > this.st.hull - ours.flood + RAID.men * up / Math.max(1, all);
+  }
+  /** Time is up. */
+  private over(f: Foe, ours: Sim, far: number): void {
+    if (f.raw || far >= RAID.lost || !this.better(f, ours)) { if (f.boarded) this.strike(f); else this.runs(f, far); return; }
+    f.last = false; f.fled = this.done = true; this.send('news', ['foe-robs', ...this.robs(f)].join(':'));
   }
   private leaving = false;
   /** Our ship is lost, and their work is done. */
@@ -284,14 +312,15 @@ export class Battle {
     const hands = f.crew ? RAID.hands[f.crew.hands] : 1, { cannons } = RAIDER;
     f.salvo = Math.max(0, f.salvo - dt); f.gap = Math.max(0, f.gap - dt);
     for (let g = 0; g < f.guns.length; g++) f.guns[g] -= dt * hands;
-    // A ship she means to board she wants afloat: her guns are quiet till that is settled. He with the hook fires until his line holds us.
-    if (far >= RAID.reach || ours.flood >= 1 || this.holdFire || this.spared || f.fled || f.gag || f.tricks.heating || f.gap > 0 || f.captain.mood === MOOD.BOARD && (f.tricks.kind !== TRICK.HOOK || f.tricks.play !== PLAY.READY)) return;
+    // Coming in to board she holds her fire: it is our ship she wants. Not late in a fight, nor when she comes to finish it: then she fires until the first of her men is over, or her line holds us.
+    if (far >= RAID.reach || ours.flood >= 1 || this.holdFire || this.spared || f.fled || f.gag || f.tricks.heating || f.gap > 0 || f.captain.mood === MOOD.BOARD && (f.raw || !f.last && f.fought < RAID.bold || f.crew?.aboard || f.boarded || f.tricks.hooked)) return;
     for (let g = 0; g < f.guns.length; g++) {
       if (f.guns[g] > 0 || !this.bears(f, g, ours, pose)) continue;
       // They wait for one another and go off together, one just behind the next. Nobody waits for ever.
       if (!f.salvo && f.guns[g] > -RAID.patience && cannons.some((c, i) => i !== g && c.side === cannons[g].side && (f.guns[i] > 0 || !this.bears(f, i, ours, pose)))) continue;
       this.lay(f, g, ours, pose);
-      f.guns[g] = (f.raw ? RAID.raw : RAID).reload / f.hard * (0.9 + this.random() * 0.25); f.salvo = 1; f.gap = 0.16;
+      const { reload, cold } = f.raw ? RAID.raw : RAID;
+      f.guns[g] = reload * (1 + (cold - 1) * Math.max(0, 1 - f.fought / RAID.warms)) / (f.last ? RAID.fury : 1) / f.hard * (0.9 + this.random() * 0.25); f.salvo = 1; f.gap = 0.16;
       return;
     }
   }
@@ -308,7 +337,7 @@ export class Battle {
     if (!this.bears(f, gun, ours, pose)) return;
     const a = this.aim;
     // A captain with nobody left to serve the guns has to do it all, and it shows.
-    const wild = veiled(f) - 1 + (f.crew && !f.crew.hands ? RAID.alone : 1) + 2.8 * Math.exp(-f.volleys++ / 5) + 5 * f.plights.on(0, VERB.BLIND);
+    const wild = veiled(f) - 1 + (f.crew && !f.crew.hands ? RAID.alone : 1) + (f.volleys++ < AIM.broadside ? AIM.ranging : 0) + AIM.swerve * this.swerve + AIM.sea * this.st.storm + (f.crew?.sore ? AIM.sore : 0) + AIM.blind * f.plights.on(0, VERB.BLIND);
     const shake = () => (this.random() + this.random() + this.random() - 1.5) * wild;
     const { side, up } = f.raw ? RAID.raw : RAID;
     const s = this.shot(f.id + 1, gun);

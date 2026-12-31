@@ -89,6 +89,7 @@ export function fight(heroes: readonly number[], seed: number, charge = 0, limit
       if (room.battle.done) { o.why = 'spared'; break; }
       foes.forEach((q: any, j: number) => { if (q.is >= 2) sunk[j] = true; });
       // She runs for good, and leaves us her cargo. It counts by itself, neither as won nor as lost.
+      if (r.sent.some((q) => q.type === 'news' && String(q.m?.id ?? q.m).startsWith('foe-robs'))) { o.lost = true; o.why = ''; break; }
       if (foes.some((q: any) => q.fled)) { /* A win for us only with her cargo in the water. */ o.why = r.sent.some((q) => q.type === 'news' && (q.m?.id ?? q.m) === 'foe-flees') ? 'fled' : 'gone'; break; }
       if (foes.every((q: any) => q.is !== 1)) { o.won = foes.every((_q: any, j: number) => !met[j] || sunk[j]); o.why = o.won ? '' : r.sent.some((q) => q.type === 'news' && (q.m?.id ?? q.m) === 'foe-spares') ? 'spared' : r.sent.some((q) => q.type === 'news' && (q.m?.id ?? q.m) === 'foe-leaves') ? 'haven' : 'gone'; if (process.env.TELL && !o.won) console.log(`  seed ${seed} ${o.why} after ${(n / 60).toFixed(0)} s: hull ${room.state.hull.toFixed(2)}, she lies ${far.toFixed(0)} m off, flood ${f.flood.toFixed(2)}, we are at ${s.x.toFixed(0)},${s.z.toFixed(0)}`); break; }
       if (n || far < 130) n++;

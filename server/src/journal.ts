@@ -43,7 +43,7 @@ export class Journal {
     return this.who.get(session) ?? (this.who.set(session, n < 26 ? String.fromCharCode(65 + n) : `F${n + 1}`), this.who.get(session)!);
   }
   friend(e: Entry, session: string, more: object = {}): void { if (this.write) this.note(e, { p: this.of(session), ...more }); }
-  news(id: string): void { if (NEWS.has(id) || id.startsWith('dug:')) this.note('news', { id }); }
+  news(id: string): void { if (NEWS.has(id) || id.startsWith('dug:') || id.startsWith('foe-robs')) this.note('news', { id }); }
   /** Called each step with the time that passed while somebody was aboard. */
   step(dt: number, aboard: () => number): void { if (this.write && (this.beat += dt) >= PULSE) { this.beat = 0; this.note('on', { n: aboard() }); } }
   /** How the game runs on a friend's own machine, by the word of their page: numbers only, and only sound ones. */

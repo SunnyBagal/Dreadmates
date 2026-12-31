@@ -121,8 +121,8 @@ export class Aces {
     const { foe } = this, crew = foe.crew!;
     if (h === HERO.TULLY) return foe.hurts.open > 0;
     if (h === HERO.SAFFRON) return crew.fencers.men.some((_, i) => crew.up(i) && crew.health(i) < 0.75);
-    // Not to an empty deck.
-    if (h === HERO.ROOK || h === HERO.NIX) return [...this.st.players.values()].some((p) => onShip(p.frame) && this.st.hp[p.slot] > 0);
+    // Not to an empty deck, nor half dead.
+    if (h === HERO.ROOK || h === HERO.NIX) return (foe.raw || crew.game(ACE.men[this.heroes.indexOf(h)])) && [...this.st.players.values()].some((p) => onShip(p.frame) && this.st.hp[p.slot] > 0);
     return true;
   }
   private does(h: number, def: ShipDef, pose: Pose, send: (type: string, m: unknown) => void): void {

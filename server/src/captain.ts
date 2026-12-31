@@ -54,8 +54,8 @@ export class Captain {
     const side = Math.sign(abreast(f, ours)) || 1, pair = other && other.is === FOE.SAILING && !other.boarded && Math.hypot(other.x - ours.x, other.z - ours.z) < 110 ? other : undefined;
     const weak = st.hull < how.weak || ours.flood > how.wet || (st.players.size > 0 && this.hands() <= 1);
     this.still = ours.speed < 1.5 ? this.still + dt : 0;
-    const crew = f.crew, settle = f.fought > CAPTAIN.settle, fit = crew !== undefined && crew.hands > 1 && f.flood < 0.5 && (settle ? this.tries <= CAPTAIN.tries : this.tries < CAPTAIN.tries && (st.voyage ?? 0) >= CAPTAIN.bold);
-    const hurt = f.crew !== undefined && f.crew.hands > 0 && this.runs < how.runs && f.hurts.open > 1 && (f.hurts.hull < how.worn - this.runs * 0.25 || f.flood > how.awash + this.runs * 0.2);
+    const crew = f.crew, settle = f.last || f.fought > CAPTAIN.settle, fit = f.last && crew !== undefined && [1, 2, 3].some(crew.up) || crew !== undefined && crew.hands > 1 && f.flood < 0.5 && (settle ? this.tries <= CAPTAIN.tries : this.tries < CAPTAIN.tries && (st.voyage ?? 0) >= CAPTAIN.bold);
+    const hurt = !f.last && f.crew !== undefined && f.crew.hands > 0 && this.runs < how.runs && f.hurts.open > 1 && (f.hurts.hull < how.worn - this.runs * 0.25 || f.flood > how.awash + this.runs * 0.2);
     if (far < CAPTAIN.locked) this.lock += dt; else if (far > CAPTAIN.free) this.lock = 0;
     const held = far < CAPTAIN.locked && this.lock < CAPTAIN.holds && this.mood !== MOOD.BOARD;
     this.match = far < CAPTAIN.match && Math.cos(f.heading - ours.heading) > 0.8 && ours.speed > 2 ? Math.min(CAPTAIN.matched + 2, this.match + dt) : Math.max(0, this.match - dt);
@@ -76,7 +76,7 @@ export class Captain {
         if (this.since > CAPTAIN.board || far > 70 || !(f.men & MEN.all & ~1)) this.turn(MOOD.BEAM);
         break;
       default: {
-        if (fit && far < 60 && (weak && ours.speed < 7 || this.still > CAPTAIN.still || settle || f.tricks.kind === TRICK.HOOK && this.since > CAPTAIN.eager) && !(pair && pair.captain.mood === MOOD.BOARD)) { this.tries++; this.turn(MOOD.BOARD); break; }
+        if (fit && far < (f.last ? 200 : 60) && (weak && ours.speed < 7 || this.still > CAPTAIN.still || settle || f.tricks.kind === TRICK.HOOK && this.since > CAPTAIN.eager) && !(pair && pair.captain.mood === MOOD.BOARD)) { this.tries++; this.turn(MOOD.BOARD); break; }
         if (held || matched && !(hurt && far < 100)) break;
         if (hurt && far < 100) { this.runs++; this.turn(MOOD.AWAY); break; }
         // Two of them never lie on the same side for long: whoever is further off goes round.
