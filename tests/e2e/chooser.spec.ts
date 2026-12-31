@@ -103,6 +103,22 @@ test('crew seats fill separately from playing a pirate and stay put when a mate 
   await expect(button('Play as Gale')).toHaveAttribute('aria-pressed', 'true');
   await expect(p.locator('.lineup')).toContainText('Gale');
   await expect(p.locator('.lineup .remove')).toHaveCount(3);
+  // A person's seat bears their own name, a mate's that of the pirate. The plate ends where the cards do, whatever the name.
+  for (const name of ['Jo', 'John Wick', 'Wilhelmina Straw']) {
+    await p.getByLabel('Your name').fill(name);
+    await expect(p.locator('.lineup .self b')).toHaveText(name);
+    const edge = (at: string) => p.locator(at).last().evaluate((e) => e.getBoundingClientRect().right);
+    expect(Math.abs(await edge('.me .called') - await edge('.pirates .card')), name).toBeLessThan(1.5);
+    // Nor may the plate end in empty room: its longer line, the name or the words over it, fills it.
+    const spare = await p.locator('.me .called').evaluate((plate) => {
+      const field = plate.querySelector('input')!, over = document.createRange(), pen = document.createElement('canvas').getContext('2d')!;
+      over.selectNodeContents(plate.querySelector('span')!); pen.font = getComputedStyle(field).font;
+      const pencil = parseFloat(getComputedStyle(plate.querySelector('span')!).fontSize) * 1.5;
+      return field.parentElement!.getBoundingClientRect().width - Math.max(pen.measureText(field.value).width, over.getBoundingClientRect().width + pencil);
+    });
+    expect(spare, `room after ${name}`).toBeLessThan(4);
+  }
+  await expect(p.locator('.lineup')).toContainText('Ember');
   expect(faults).toEqual([]);
 });
 

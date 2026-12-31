@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Builder } from './build.ts';
 import type { CrewMesh } from './crew.ts';
 import type { Kit } from './kit.ts';
+import type { Toil } from './toil.ts';
 
 /** Shovels and fruit: in each crew member's hand, and a second set in front of our own eyes. */
 export class Tools {
@@ -27,13 +28,16 @@ export class Tools {
       return { shovel, fruit };
     });
     this.shovel = new THREE.Mesh(spade, mat); this.fruit = new THREE.Mesh(pip, mat);
-    this.shovel.scale.setScalar(0.6);
+    // Slimmer than the one in a mate's hand, which must be seen from afar: this one has to fit our fists.
+    this.shovel.scale.set(0.3, 0.6, 0.2);
     this.mine.add(this.shovel, this.fruit);
     camera.add(this.mine);
     this.mine.visible = false;
   }
   hold(who: number, busy: number): void { const h = this.held[who]; h.shovel.visible = busy === 1; h.fruit.visible = busy === 3; }
 
+  /** Our own hands on the shovel or the fruit. */
+  grip(t: Toil, busy: number): void { if (busy === 1) t.dig(this.shovel); else t.eat(this.fruit); }
   /** Our own hands. True each time the blade bites. */
   work(busy: number, fresh: boolean, eyes: boolean, t: number, dt: number): boolean {
     if (fresh) this.phase = 0;

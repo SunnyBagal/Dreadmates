@@ -101,7 +101,7 @@ export class Calls {
     this.from = t; this.at = t + u.warn; this.shows.shout = u.warn + STAYS;
     this.flare.slot = slot; this.flare.foe = -1; this.flare.left = u.warn;
     const g = v.crew[slot]?.group.position;
-    v.audio.roar(slot === v.net.slot || !g ? 0 : g.distanceTo(v.camera.position), hero);
+    v.audio.roar(slot === v.net.slot || !g ? 0 : g.distanceTo(v.camera.position), hero, v.audio.voices?.say(hero, 'ult', slot === v.net.slot ? undefined : g));
   }
   ult(m: { k: string; slot: number; hero: number; t: number }, v: View): void {
     if (m.k === 'call') {
@@ -125,11 +125,11 @@ export class Calls {
       return v.audio.met();
     }
     const name = v.net.voyage.foes[m.foe]?.called?.split(' ')[m.man];
-    this.who.textContent = `${name || heroOf(m.hero)?.name}: ${u.name}`; this.cry.textContent = u.shout;
+    this.who.textContent = `${name || heroOf(m.hero)?.name}: ${u.name}`; this.cry.textContent = g.cry;
     this.shout.classList.remove('lost', 'on'); void this.shout.offsetWidth; this.shout.classList.add('on', 'foe'); this.bar.hidden = false;
     this.from = m.t; this.at = m.t + g.warn; this.shows.shout = g.warn + STAYS;
     Object.assign(this.flare, { slot: -1, foe: m.foe, man: m.man, left: g.warn });
-    v.audio.roar(Math.hypot(from.x - v.camera.position.x, from.z - v.camera.position.z) * 0.6, m.hero);
+    v.audio.roar(Math.hypot(from.x - v.camera.position.x, from.z - v.camera.position.z) * 0.6, m.hero, v.audio.voices?.say(m.hero, 'ult', from, true));
   }
   private place(foe: number, man: number, v: View): Vec3 {
     const f = v.fight.foes[foe], at = f.men.place(man);

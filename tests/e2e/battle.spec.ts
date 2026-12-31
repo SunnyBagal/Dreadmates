@@ -11,7 +11,10 @@ test('man a cannon and sink a raider with 150 ms of delay, while a mate watches'
   const b = await open(browser, `room=${new URL(a.url()).searchParams.get('room')}&port=2569`, faults);
   // At a cruise: she circles a stopped ship, and half sunk like this she cannot keep up with full sail.
   await send(a, { anchor: 0, sail: 1, speed: 5, trim: 0.25, holdFire: true, place: [0.8, 1.5, 0.85], foe: { far: 36, bearing: 1.5, heading: 0, flood: 0.85 } }); await face(a, Math.PI / 2);
-  await expect(b.locator('#news')).toContainText('Raiders to the left! Man the cannons.');
+  await expect(b.locator('#news')).toContainText('Man the cannons!');
+  // Which way she lies is called by whoever stands watch, and shown for those who cannot hear.
+  await expect(b.locator('#lookout')).toContainText(/left/i);
+  await expect(b.locator('#lookout')).toHaveAttribute('data-side', 'left');
   await expect(b.locator('#foe-line')).toContainText(/^Raider \d+ m/);
   await expect(a.locator('#prompt')).toContainText('Man the cannon');
   await a.keyboard.press('f');

@@ -1,4 +1,4 @@
-import { DEFAULT_FLAG, FLAG_BADGES, FLAG_COLOURS, FLAG_CUTS, FLAG_NAME, FLAG_PATTERNS, FLAG_PLACES, FLAG_SIZES, FLAG_SKULLS, flagLight, flagName, randomFlag, readFlag, writeFlag, type Flag } from '@dreadmates/shared';
+import { DEFAULT_FLAG, FLAG_BADGES, FLAG_COLOURS, FLAG_CUTS, FLAG_NAME, FLAG_OFFERED, FLAG_PATTERNS, FLAG_PLACES, FLAG_SIZES, FLAG_SKULLS, flagLight, flagName, randomFlag, readFlag, writeFlag, type Flag } from '@dreadmates/shared';
 import { drawBadge, fetchSkulls } from './badges.ts';
 import { LETTERS, clothEdge, paintFlag } from './scene/flag.ts';
 import './flagmaker.css';
@@ -22,8 +22,13 @@ export function savedFlag(): string | undefined {
 }
 function saveFlag(text: string): void { try { localStorage.setItem(KEY, text); } catch { /* Private windows may refuse. */ } }
 
+const DRAFT = 'dm-flag-draft';
+/** Changes that were left without being flown, for the next time the page is opened. */
+function draft(): string | undefined { try { const t = localStorage.getItem(DRAFT) ?? ''; return readFlag(t) ? t : undefined; } catch { return undefined; } }
+function keepDraft(text?: string): void { try { if (text) localStorage.setItem(DRAFT, text); else localStorage.removeItem(DRAFT); } catch { /* Private windows may refuse. */ } }
+
 const hex = (c: number): string => `#${FLAG_COLOURS[c].hex.toString(16).padStart(6, '0')}`;
-const swatch = (k: Choice, title: string, labels: readonly string[], kind: string, legend = title, from = 0): string => `<fieldset class="${kind}"><legend>${legend}</legend><div${kind === 'words' ? ' class="seg"' : ''}>${labels.map((l, i) => `<label title="${l}"><input type="radio" name="${k}" value="${from + i}" aria-label="${title}: ${l}"><span>${kind === 'words' ? l : kind === 'dye' ? '' : '<canvas></canvas>'}</span></label>`).join('')}</div></fieldset>`;
+const swatch = (k: Choice, title: string, labels: readonly string[], kind: string, values?: readonly number[], legend = title): string => `<fieldset class="${kind}"><legend>${legend}</legend><div${kind === 'words' ? ' class="seg"' : ''}>${labels.map((l, i) => `<label title="${l}"><input type="radio" name="${k}" value="${values ? values[i] : i}" aria-label="${title}: ${l}"><span>${kind === 'words' ? l : kind === 'dye' ? '' : '<canvas></canvas>'}</span></label>`).join('')}</div></fieldset>`;
 
 /** The flag maker: a page of its own over whatever is open. Everything in it is a choice from a list, but for the name. */
 export class FlagMaker {
@@ -39,6 +44,9 @@ export class FlagMaker {
   private view: CanvasRenderingContext2D;
   private back: Element | null = null;
   private stale = false;
+  /** The flag as it was when the page opened, or was last flown. Anything else is a change that has not been flown. */
+  private flown = '';
+  private note = document.createElement('p');
   private still = matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(to: FlagMakerOptions) {
@@ -46,22 +54,23 @@ export class FlagMaker {
     const r = this.root, names = FLAG_COLOURS.map((c) => c.name);
     r.id = 'flagmaker'; r.hidden = true; r.tabIndex = -1;
     r.setAttribute('role', 'dialog'); r.setAttribute('aria-modal', 'true'); r.setAttribute('aria-labelledby', 'flagmaker-title');
-    r.innerHTML = `<div class="loft board">
+    r.innerHTML = `<div class="loft">
+      <header><h2 id="flagmaker-title">Your flag</h2><button type="button" class="cross" data-do="close" aria-label="Leave the flag maker" title="Leave (Esc)"></button></header>
       <div class="show">
-        <h2 id="flagmaker-title">Your flag</h2>
         <canvas width="960" height="700" role="img" aria-label="Your flag in the wind"></canvas>
         <label class="called"><span>Name on it</span><input type="text" name="name" class="writes" maxlength="${FLAG_NAME}" autocomplete="off" spellcheck="false" placeholder="No name"></label>
-        <div class="acts"><button type="button" class="slab" data-do="random">Surprise me</button><button type="button" class="slab" data-do="undo">Undo</button></div>
-        <div class="acts"><button type="button" class="plate" data-do="fly"></button><button type="button" class="slab" data-do="close">Close</button></div>
-        <p role="status"></p>
       </div>
       <form>
-        ${swatch('pattern', 'Pattern', FLAG_PATTERNS, 'cloths')}
-        <div class="dyes">${swatch('ground', 'Cloth', names, 'dye')}${swatch('second', 'Pattern colour', names, 'dye')}${swatch('ink', 'Badge and name', names, 'dye')}</div>
-        ${swatch('badge', 'Badge', FLAG_BADGES.slice(0, FLAG_SKULLS), 'badges')}
-        ${swatch('badge', 'Badge', FLAG_BADGES.slice(FLAG_SKULLS), 'skulls', 'Skulls', FLAG_SKULLS)}
-        ${swatch('size', 'Badge size', FLAG_SIZES, 'words')}${swatch('place', 'Badge place', FLAG_PLACES, 'words')}${swatch('cut', 'Loose end', FLAG_CUTS, 'words')}
-      </form></div>`;
+        <section><h3>Cloth</h3>${swatch('pattern', 'Pattern', FLAG_PATTERNS, 'cloths')}
+        ${swatch('ground', 'Cloth', names, 'dye', undefined, 'Colour')}${swatch('second', 'Pattern colour', names, 'dye', undefined, 'Pattern')}</section>
+        <section><h3>Badge</h3>${swatch('badge', 'Badge', FLAG_OFFERED.map((i) => FLAG_BADGES[i]), 'badges', FLAG_OFFERED)}
+        ${swatch('ink', 'Badge and name', names, 'dye', undefined, 'Colour')}${swatch('size', 'Badge size', FLAG_SIZES, 'words', undefined, 'Size')}${swatch('place', 'Badge place', FLAG_PLACES, 'words', undefined, 'Place')}</section>
+        <section class="shape"><h3>Shape</h3>${swatch('cut', 'Loose end', FLAG_CUTS, 'words')}</section>
+      </form>
+      <footer><button type="button" class="quiet" data-do="random">Surprise me</button><button type="button" class="quiet" data-do="undo">Undo</button>
+        <p role="status"></p>
+        <button type="button" class="quiet" data-do="close">Close</button><button type="button" class="main" data-do="fly"></button></footer></div>`;
+    this.note.id = 'flag-note'; this.note.setAttribute('role', 'status'); document.body.append(this.note);
     document.body.append(r);
     this.view = r.querySelector<HTMLCanvasElement>('.show canvas')!.getContext('2d')!;
     this.cloth.canvas.width = 780; this.cloth.canvas.height = 520;
@@ -94,12 +103,14 @@ export class FlagMaker {
 
   show(): void {
     if (this.open) return;
-    const mine = this.to.commands(), f = readFlag((mine ? undefined : savedFlag()) ?? this.to.flying()) ?? readFlag(DEFAULT_FLAG)!;
-    this.f = f; this.past = []; this.named = f.name !== '' && f.name !== readFlag(DEFAULT_FLAG)!.name;
+    const mine = this.to.commands(), now = readFlag((mine ? undefined : savedFlag()) ?? this.to.flying()) ?? readFlag(DEFAULT_FLAG)!, left = readFlag(draft()), f = left ?? now;
+    this.flown = writeFlag(now); this.note.classList.remove('on');
+    // Undo leads from what was left unflown back to the flag that flies.
+    this.f = f; this.past = left ? [this.flown] : []; this.named = f.name !== '' && f.name !== readFlag(DEFAULT_FLAG)!.name;
     this.back = document.activeElement;
     this.root.hidden = false;
     this.root.querySelector('[data-do="fly"]')!.textContent = mine ? 'Fly it' : 'Keep it for later';
-    this.say(mine ? '' : 'The captain chooses the flag here. Yours is kept for a ship of your own.');
+    this.say(left ? 'Your changes from last time. They are not flying yet.' : mine ? '' : 'The captain chooses the flag here. Yours is kept for a ship of your own.');
     this.fill();
     this.root.focus();
     fetchSkulls().then(() => { this.stale = true; }, () => {});
@@ -109,12 +120,16 @@ export class FlagMaker {
   close(flown: boolean): void {
     if (!this.open) return;
     this.root.hidden = true;
+    // Nothing is lost by leaving: what was not flown waits here, and we say so.
+    const text = writeFlag(this.f), waits = text !== this.flown;
+    keepDraft(waits ? text : undefined);
+    if (waits) { this.note.textContent = 'Not flown yet. Your changes are kept in the flag maker.'; this.note.classList.remove('on'); void this.note.offsetWidth; this.note.classList.add('on'); }
     if (this.back instanceof HTMLElement) this.back.focus();
     this.to.closed?.(flown);
   }
   private fly(): void {
     const text = writeFlag(this.f), mine = this.to.commands();
-    saveFlag(text);
+    saveFlag(text); this.flown = text;
     if (mine) this.to.hoist(text);
     this.close(mine);
   }
@@ -130,7 +145,7 @@ export class FlagMaker {
   private change(f: Flag, fill = true): void {
     const was = writeFlag(this.f);
     if (writeFlag(f) !== was) { this.past.push(was); if (this.past.length > 60) this.past.shift(); }
-    this.f = f;
+    this.f = f; this.say('');
     if (fill) this.fill(); else { this.stale = true; this.undoable(); }
   }
   private undoable(): void { this.root.querySelector<HTMLButtonElement>('[data-do="undo"]')!.disabled = !this.past.length; }
@@ -159,15 +174,13 @@ export class FlagMaker {
       k.setTransform(dpr, 0, 0, dpr, 0, 0); k.clearRect(0, 0, cw, ch);
       draw(k, i);
     });
-    each('cloths', 60, 40, (k, i) => paintFlag(k, { ...f, pattern: i, badge: 0, name: '' }, 60, 40, false, false));
-    each('badges', 44, 44, (k, i) => {
-      k.fillStyle = hex(f.ground); k.fillRect(0, 0, 44, 44);
-      if (i) drawBadge(k, i, 22, 22, 35, hex(f.ink));
-      else { k.strokeStyle = hex(f.ink); k.lineWidth = 2; k.beginPath(); k.moveTo(15, 29); k.lineTo(29, 15); k.stroke(); }
-    });
-    each('skulls', 72, 72, (k, i) => {
+    each('cloths', 72, 48, (k, i) => paintFlag(k, { ...f, pattern: i, badge: 0, name: '' }, 72, 48, false, false));
+    each('badges', 72, 72, (k, n) => {
+      const i = FLAG_OFFERED[n];
       k.fillStyle = hex(f.ground); k.fillRect(0, 0, 72, 72);
-      drawBadge(k, FLAG_SKULLS + i, 36, 36, 60, hex(f.ink), undefined, undefined, flagLight(f.ink) > flagLight(f.ground));
+      if (i >= FLAG_SKULLS) drawBadge(k, i, 36, 36, 62, hex(f.ink), undefined, undefined, flagLight(f.ink) > flagLight(f.ground));
+      else if (i) drawBadge(k, i, 36, 36, 56, hex(f.ink));
+      else { k.strokeStyle = hex(f.ink); k.lineWidth = 3; k.beginPath(); k.moveTo(25, 47); k.lineTo(47, 25); k.stroke(); }
     });
   }
 

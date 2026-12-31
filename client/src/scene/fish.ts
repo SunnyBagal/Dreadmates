@@ -36,7 +36,7 @@ export class Shoals {
       base.call(m, s, renderer);
       Object.assign(s.uniforms, { uShoal: { value: this.at }, uHow: { value: this.how }, uTint: { value: this.tint } });
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-        attribute vec4 seat; attribute float shoal; uniform vec4 uShoal[${SHOALS}], uHow[${SHOALS}]; uniform vec3 uTint[${SHOALS}]; uniform float uClock;
+        attribute vec4 seat; attribute float shoal; uniform vec4 uShoal[${SHOALS}], uHow[${SHOALS}]; uniform vec3 uTint[${SHOALS}];
         vec3 face(vec3 p, float g) { float c = cos(g), s = sin(g); return vec3(c * p.x + s * p.z, p.y, c * p.z - s * p.x); }`)
         .replace('#include <beginnormal_vertex>', `
           int k = int(shoal + 0.5);

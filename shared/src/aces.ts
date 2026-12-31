@@ -27,17 +27,17 @@ export const ACES: Readonly<Record<number, { warn: number; lasts: number; again:
  * One of her heroes calls an ultimate, once in a fight. It is screamed over the water, and until the warning is over one good hit stops it for good.
  * Seconds of warning, seconds it then lasts, and from how near and how far off it is called.
  */
-export const GRANDS: Readonly<Record<number, { warn: number; lasts: number; from: number; near: number }>> = {
+export const GRANDS: Readonly<Record<number, { /** other words than ours have for it, so that nobody takes the one for the other */ cry: string; warn: number; lasts: number; from: number; near: number }>> = {
   /** Every gunner of hers swings over at once. */
-  [HERO.ROOK]: { warn: 2.4, lasts: 0, from: 0, near: 42 },
+  [HERO.ROOK]: { cry: "Your ship is mine!", warn: 2.4, lasts: 0, from: 0, near: 42 },
   /** Her whole broadside again at once, and red hot. */
-  [HERO.EMBER]: { warn: 2.8, lasts: 7, from: 0, near: 75 },
+  [HERO.EMBER]: { cry: "Burn, burn, burn!", warn: 2.8, lasts: 7, from: 0, near: 75 },
   /** Every hole in her shut. */
-  [HERO.TULLY]: { warn: 3.4, lasts: 0, from: 0, near: 110 },
+  [HERO.TULLY]: { cry: "You'll never sink us!", warn: 3.4, lasts: 0, from: 0, near: 110 },
   /** The great wave, from behind her and on to us. Take it on the stern or the bow. */
-  [HERO.GALE]: { warn: 2.6, lasts: 14, from: 55, near: 120 },
+  [HERO.GALE]: { cry: "Drown them all!", warn: 2.6, lasts: 14, from: 55, near: 120 },
   /** All of them on their feet again, and fed. */
-  [HERO.SAFFRON]: { warn: 3.4, lasts: 0, from: 0, near: 110 },
+  [HERO.SAFFRON]: { cry: "Eat fire!", warn: 3.4, lasts: 0, from: 0, near: 110 },
 };
 /** `first`: seconds into the fight before anybody calls one. `apart`: between any two big things of theirs, whichever ship they come from. `up`: how much of a felled man Saffron's supper gives back. `balls`: Ember's, red hot. `ahead`: metres past her at which the wave stands up. */
 export const GRAND = { first: 22, apart: 2.5, up: 0.5, balls: 4, ahead: 12 } as const;

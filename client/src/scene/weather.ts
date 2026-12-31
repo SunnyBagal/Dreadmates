@@ -4,15 +4,54 @@ import type { Audio } from '../audio.ts';
 import type { BattleFx } from './battle.ts';
 import type { Env } from './env.ts';
 
-interface Bolt { t: number; x: number; z: number; mast: number; heard: boolean; size: number; turn: number }
+interface Bolt { t: number; x: number; z: number; mast: number; heard: boolean; size: number; turn: number; shape: number }
 /** Metres from which a bolt starts, and how many drops strike the deck at once. */
 const TALL = 260, DROPS = 260;
+/** How many different bolts there are, and corners in each. */
+const SHAPES = 4;
+
+/**
+ * Bolts, one after another in one mesh, each one high in its own space with its foot at the middle. A way is bent in two at its middle over and over,
+ * so it is as jagged close by as far off, and limbs run out from it and fork again. Each carries a second, wide ribbon for the air that glows about it.
+ */
+function forks(): { g: THREE.BufferGeometry; each: number } {
+  const r = rng(43), pos: number[] = [], out: number[] = [], k: number[] = [];
+  type P = [number, number];
+  const bend = (a: P, b: P, deep: number, wild: number): P[] => {
+    if (!deep) return [a];
+    const dx = b[0] - a[0], dy = b[1] - a[1], off = (r() - 0.5) * wild, m: P = [(a[0] + b[0]) / 2 - dy * off, (a[1] + b[1]) / 2 + dx * off * 0.6];
+    return [...bend(a, m, deep - 1, wild), ...bend(m, b, deep - 1, wild)];
+  };
+  const ribbon = (p: P[], air: number, w: number, dim: number, ends: number): void => {
+    const side = p.map((_, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; });
+    for (let i = 0; i + 1 < p.length; i++) for (const [j, s] of [[i, -1], [i, 1], [i + 1, 1], [i, -1], [i + 1, 1], [i + 1, -1]]) {
+      const t = 1 - (1 - ends) * j / (p.length - 1);
+      pos.push(p[j][0], p[j][1], 0); out.push(...side[j]); k.push(air, w * t, s, dim * (air ? t : 0.4 + 0.6 * t));
+    }
+  };
+  const limb = (a: P, b: P, deep: number, w: number, dim: number, ends: number): P[] => {
+    const p = [...bend(a, b, deep, 0.62), b];
+    ribbon(p, 0, w, dim, ends); ribbon(p.filter((_, i) => i % 4 === 0), 1, w, dim, ends);
+    return p;
+  };
+  for (let n = 0; n < SHAPES; n++) {
+    const main = limb([(r() - 0.5) * 0.3, 1], [0, 0], 6, 1, 1, 0.8);
+    for (let i = 0; i < 3; i++) {
+      const from = main[Math.round((0.24 + i * 0.2 + r() * 0.1) * 64)], way = ((i + n) % 2 ? 1 : -1), long = 0.2 + r() * 0.18, lean = 0.5 + r() * 0.5;
+      const arm = limb(from, [from[0] + way * long * lean, Math.max(0.05, from[1] - long)], 4, 0.6, 0.75, 0.25), at = arm[7 + Math.floor(r() * 4)];
+      limb(at, [at[0] + way * (r() * 0.5 - 0.12) * long, Math.max(0.03, at[1] - long * 0.6)], 3, 0.4, 0.5, 0.2);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('out2', new THREE.Float32BufferAttribute(out, 2)); g.setAttribute('k', new THREE.Float32BufferAttribute(k, 4));
+  return { g, each: pos.length / 3 / SHAPES };
+}
 
 /** Lightning, thunder, the bank of cloud a storm is seen by, and rain where it strikes the deck. One draw call for the rain, and one more for the third of a second a bolt is seen. */
 export class WeatherView {
   readonly group = new THREE.Group();
   private bolts: Bolt[] = [];
-  private streak: THREE.Mesh; private bright = { value: 0 };
+  private streak: THREE.Mesh; private bright = { value: 0 }; private tall = { value: 1 }; private far = { value: 1 }; private each: number;
   private patter: THREE.Mesh | undefined; private patterOn = { value: 0 };
   private env: Env;
   private still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -22,25 +61,17 @@ export class WeatherView {
 
   constructor(env: Env) {
     this.env = env;
-    // One jagged fork with three limbs, one high in its own space and turned to face whoever looks.
-    const r = rng(41), pos: number[] = [], limb = (x: number, y: number, dx: number, down: number, n: number, w: number): void => {
-      for (let i = 0; i < n; i++) {
-        const nx = x + dx + (r() - 0.5) * 0.075, ny = y - down * (0.7 + r() * 0.6), a = w * (1 - i / n * 0.6), b = w * (1 - (i + 1) / n * 0.6);
-        pos.push(x - a, y, 0, x + a, y, 0, nx + b, ny, 0, x - a, y, 0, nx + b, ny, 0, nx - b, ny, 0);
-        x = nx; y = ny;
-        if (w > 0.004 && (i === 3 || i === 6 || i === 9)) limb(x, y, (i === 6 ? -1 : 1) * 0.035, 0.05, 6, 0.0026);
-      }
-    };
-    limb(0, 1, 0, 1 / 14, 14, 0.0055);
-    // Its foot is just where it strikes, whatever way it took.
-    let end = 1; for (let i = 1; i < pos.length; i += 3) end = Math.min(end, pos[i]);
-    let foot = 0; for (let i = 0; i < pos.length; i += 3) if (pos[i + 1] === end) foot = pos[i];
-    for (let i = 0; i < pos.length; i += 3) { const y = (pos[i + 1] - end) / (1 - end); pos[i] -= foot * (1 - y); pos[i + 1] = y; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    const { g, each } = forks(); this.each = each;
     this.streak = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { uBright: this.bright }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
-      vertexShader: 'varying float vY; void main() { vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform float uBright; varying float vY; void main() { gl_FragColor = vec4(vec3(0.82, 0.88, 1.0) * uBright * smoothstep(1.02, 0.8, vY), 1.0); }',
+      uniforms: { uBright: this.bright, uTall: this.tall, uFar: this.far }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+      // As wide on the screen a kilometre off as close by, or it would be lost: a hair of white in a wide blue air.
+      vertexShader: `attribute vec2 out2; attribute vec4 k; uniform float uTall, uFar; varying vec4 vK; varying float vY;
+        void main() { vK = k; vY = position.y; float wide = uFar * k.y * mix(0.0052, 0.055, k.x); gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy + out2 * k.z * wide / uTall, 0.0, 1.0); }`,
+      fragmentShader: `uniform float uBright; varying vec4 vK; varying float vY;
+        void main() {
+          float a = 1.0 - abs(vK.z); vec3 core = mix(vec3(0.5, 0.62, 1.0), vec3(1.5), smoothstep(0.35, 0.7, a)) * smoothstep(0.0, 0.5, a), air = vec3(0.3, 0.42, 1.0) * a * a * a * 0.5;
+          gl_FragColor = vec4(mix(core, air, vK.x) * vK.w * uBright * smoothstep(1.0, 0.86, vY), 1.0);
+        }`,
     }));
     this.streak.visible = false; this.streak.frustumCulled = false; this.streak.renderOrder = 7;
     this.group.add(this.streak);
@@ -78,7 +109,7 @@ export class WeatherView {
   }
 
   receive(type: string, m: { t: number; id?: string; x: number; z: number; mast: number }): void {
-    if (type === 'bolt') this.bolts.push({ t: m.t, x: m.x, z: m.z, mast: m.mast, heard: false, size: 0.8 + Math.random() * 0.5, turn: Math.random() < 0.5 ? 1 : -1 });
+    if (type === 'bolt') this.bolts.push({ t: m.t, x: m.x, z: m.z, mast: m.mast, heard: false, size: 0.8 + Math.random() * 0.5, turn: Math.random() < 0.5 ? 1 : -1, shape: Math.floor(Math.random() * SHAPES) });
     else if (m.id === 'mast-hums') this.hums = m.t + STORM.hums;
     else if (m.id === 'mast-struck') this.hums = 0;
   }
@@ -113,15 +144,15 @@ export class WeatherView {
     if (seen) { const far = Math.hypot(seen.x - eye.x, seen.z - eye.z) || 1; u.uBolt.value.set((seen.x - eye.x) / far, (seen.z - eye.z) / far, flash); }
     else u.uBolt.value.z = 0;
     // The fork itself, unless light is to be spared.
-    const s = this.streak, show = seen && !dry && !calm && t - seen.t < 0.34;
+    const s = this.streak, show = seen && !dry && !calm && t - seen.t < 0.42;
     s.visible = !!show;
     if (show) {
       const y = seen!.mast ? head.y : Math.max(-1, groundHeight(seen!.x, seen!.z)), tall = seen!.mast ? 110 : TALL * seen!.size;
       if (seen!.mast) s.position.set(head.x, y, head.z); else s.position.set(seen!.x, y, seen!.z);
-      // Thicker with distance than it is, or it would be lost a kilometre off.
-      const wide = tall * clamp(Math.hypot(s.position.x - eye.x, s.position.z - eye.z) / 260, 0.35, 2.2);
-      s.scale.set(wide * seen!.turn, tall, 1); s.rotation.y = Math.atan2(eye.x - s.position.x, eye.z - s.position.z);
-      this.bright.value = Math.min(1, flash * 1.6) * 3;
+      this.tall.value = tall; this.far.value = Math.max(70, Math.hypot(s.position.x - eye.x, s.position.z - eye.z));
+      s.geometry.setDrawRange(seen!.shape * this.each, this.each);
+      s.scale.set(tall * seen!.turn, tall, 1); s.rotation.y = Math.atan2(eye.x - s.position.x, eye.z - s.position.z);
+      this.bright.value = Math.min(1, flash * 1.9);
     }
     // Blue fire at the masthead, before it is struck.
     if (this.hums > t && t > this.hums - STORM.hums - 1) {

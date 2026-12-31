@@ -28,6 +28,10 @@ export const FLAG_BADGES = ['None', 'Skull', 'Crossed blades', 'Kraken', 'Hourgl
   'Captain and anchor', 'Skull in uniform', 'Bandana skull', 'Skull, anchor and ribbon', 'Weathered captain'] as const;
 /** The first of the owner's skulls in FLAG_BADGES. Everything after it is one too, until a badge of another kind is added. */
 export const FLAG_SKULLS = 17;
+/** Kept so that old flags still fly, but no longer offered or drawn by chance: the owner did without them. */
+const RETIRED: readonly string[] = ['Crown', 'Key', 'Lantern', 'Moon and star', 'Bottle'];
+/** What the flag maker offers, by its place in FLAG_BADGES and in the order it is shown: no badge, the skulls, then the rest. */
+export const FLAG_OFFERED: readonly number[] = [0, 1, ...FLAG_BADGES.map((_, i) => i).slice(FLAG_SKULLS), ...FLAG_BADGES.map((_, i) => i).slice(2, FLAG_SKULLS).filter((i) => !RETIRED.includes(FLAG_BADGES[i]))];
 export const FLAG_SIZES = ['Small', 'Medium', 'Large'] as const;
 export const FLAG_PLACES = ['Middle', 'By the mast', 'Loose end', 'Top corner'] as const;
 export const FLAG_CUTS = ['Straight', 'Swallowtail', 'Pointed', 'Battle-torn'] as const;
@@ -94,7 +98,7 @@ export function randomFlag(random: () => number): Flag {
   // A badge sits where its pattern leaves room for it.
   const kind = FLAG_PATTERNS[pattern], place = kind === 'Side by side' || kind === 'Wedge' ? (random() < 0.5 ? 1 : 0) : kind === 'Quarters' ? (random() < 0.4 ? 3 : 0) : kind === 'Plain' || kind === 'Bars' ? [0, 0, 1, 3][pick(4)] : 0;
   const name = `${random() < 0.75 ? 'The ' : ''}${FIRST[pick(FIRST.length)]} ${LAST[pick(LAST.length)]}`;
-  return { pattern, ground, second, ink, badge: 1 + pick(FLAG_BADGES.length - 1), size: place === 3 ? pick(2) : random() < 0.7 ? 2 : 1, place, cut: [0, 0, 0, 1, 2, 3][pick(6)], name: flagName(name) };
+  return { pattern, ground, second, ink, badge: FLAG_OFFERED[1 + pick(FLAG_OFFERED.length - 1)], size: place === 3 ? pick(2) : random() < 0.7 ? 2 : 1, place, cut: [0, 0, 0, 1, 2, 3][pick(6)], name: flagName(name) };
 }
 
 const at = (list: readonly string[], v: string): number => list.indexOf(v);

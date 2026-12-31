@@ -3,6 +3,7 @@
 | Asset | Author | Licence | Source | Used for |
 |---|---|---|---|---|
 | Pirate Kit 2.1 | Kenney | CC0 1.0 | https://kenney.nl/assets/pirate-kit, downloaded 30 December 2026 | Island props, the shovel and the hole. 21 of its models and its colour sheet are in `assets/kit`, with its licence, and `node tools/kit.mjs` bakes them into `client/public/kit.bin` |
+| Generic hand, right, of `@webxr-input-profiles/assets` 1.0.20 | WebXR Input Profiles contributors, copyright 2019 Amazon | MIT | https://github.com/immersive-web/webxr-input-profiles, the file from https://cdn.jsdelivr.net/npm/@webxr-input-profiles/assets@1.0/dist/profiles/generic-hand/right.glb, downloaded 31 December 2026 | The bones and first shape of the first-person hands. `node tools/hands/bake.ts` makes it broader and rounder, adds a forearm, carves knuckles, creases and nails, closes it on each thing held and bakes the light into `client/public/hands.bin`. Its own surface pictures are not used. The original and its licence are in `assets/hands`, and the licence is served as `client/public/hands-LICENSE.txt`. Gloves, wraps, rings and sleeves are ours, in code |
 | Grenze Bold and Grenze Gotisch Bold, Latin letters | The Grenze Project Authors and The Grenze Gotisch Project Authors (Omnibus-Type) | SIL Open Font License 1.1 | https://fonts.google.com/specimen/Grenze and https://fonts.google.com/specimen/Grenze+Gotisch, downloaded 30 December 2026 | Original lettering on the flag, compass, sights and health bars. `client/public/fonts`, with the licence |
 | Alegreya Bold, Latin | The Alegreya Project Authors | SIL Open Font License 1.1 | https://fontsource.org/fonts/alegreya | Title screen actions and menu headings. Licence in `client/public/fonts/alegreya-OFL.txt` |
 | Barlow Condensed Bold and Barlow Semi Condensed Medium and SemiBold, Latin | The Barlow Project Authors | SIL Open Font License 1.1 | https://fontsource.org/fonts/barlow-condensed and https://fontsource.org/fonts/barlow-semi-condensed | Pirate names, menu labels and body text. Both families share the licence in `client/public/fonts/barlow-condensed-OFL.txt` |
@@ -29,6 +30,8 @@ Music is played by instruments made in code (`client/src/music`): no recordings 
 | Blow the Man Down | Traditional, public domain. Quoted in the *Syracuse Daily Courier*, 25 July 1867, and included in Laura Alexandrine Smith, *The Music of the Waters*, 1888. Notes checked against two transcriptions on https://abcnotation.com |
 
 The dates are as Wikipedia gives them. The arrangements are ours. All three are sung by a model on our own computer: see `docs/SHANTIES.md` for it, its licence and the settings. The band plays the tunes alone when a file is missing.
+
+The pirates' spoken lines (`client/public/voices`) are made by Qwen3-TTS, Apache 2.0 for code and weights, on our own computer from descriptions we wrote. No voice copies a real person or another game's character: see `docs/VOICES.md`.
 
 Checked, not included:
 

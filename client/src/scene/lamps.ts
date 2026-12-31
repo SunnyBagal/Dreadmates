@@ -5,7 +5,7 @@ import { shopLamps } from './shop.ts';
 import { BELL } from './tollwater.ts';
 
 /** A light that stays where it is: a lantern, or a fire. `size` 1 is a ship's lantern. */
-export interface Lamp { x: number; y: number; z: number; size: number; /** Someone else draws the lantern. */ hung?: boolean; fire?: boolean }
+export interface Lamp { x: number; y: number; z: number; size: number; /** Someone else draws the lantern. */ hung?: boolean; fire?: boolean; /** How many times larger than itself its glow is drawn. */ glow?: number }
 
 /** Where the lights of an island are. Everything here follows from its own plan, so a new pier or hut is lit by itself. */
 export function shoreLamps(i: Island): Lamp[] {
@@ -24,7 +24,7 @@ export function shoreLamps(i: Island): Lamp[] {
     else if (o.kind === 'structure-roof') out.push({ x, y: y + 1.75 * o.size, z, size: 1.1 });
   }
   // The fire in a crater: seen on the clouds of its own smoke long before the island is.
-  if (i.fire) out.push({ x: i.x + i.fire.x, y: groundHeight(i.x + i.fire.x, i.z + i.fire.z) + 2.4, z: i.z + i.fire.z, size: 3.4, hung: true });
+  if (i.fire) out.push({ x: i.x + i.fire.x, y: groundHeight(i.x + i.fire.x, i.z + i.fire.z) + 2.4, z: i.z + i.fire.z, size: 3.4, hung: true, glow: 2.6 });
   // The stall's own two, already hung there.
   if (i.trader) for (const [x, y, z] of shopLamps()) out.push({ x, y, z, size: 1.2, hung: true });
   return out;
@@ -110,7 +110,7 @@ export class Lamps {
 
     if (afloat) for (const l of ours) { v.set(l[0], l[1], l[2]).applyMatrix4(ship); this.add(v.x, v.y, v.z, 1); }
     for (let i = 0; i < FOES; i++) { const foe = foes[i]; if (foe && this.foeLit[i] > 0.02) for (const l of theirs) { v.set(l[0], l[1], l[2]).applyMatrix4(foe); this.add(v.x, v.y, v.z, this.foeLit[i]); } }
-    for (const l of this.shore) if (Math.hypot(l.x - eye.x, l.z - eye.z) < 760) this.add(l.x, l.y, l.z, l.hung ? l.size * 1.5 : l.size);
+    for (const l of this.shore) if (Math.hypot(l.x - eye.x, l.z - eye.z) < 760) this.add(l.x, l.y, l.z, l.size * (l.glow ?? (l.hung ? 1.5 : 1)));
     this.geometry.instanceCount = this.n;
     this.attr.needsUpdate = true;
 
