@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BASKETS, CUTTER, DT, FRAME, HOARD_AT, ISLANDS, COUNTER_AT, digSite, freshArms, landFloor, SHIPS, rng, siteCount, stepPlayer, type ShipDef } from '@dreadmates/shared';
+import { BASKETS, CUTTER, DT, FRAME, HOARD_AT, ISLANDS, PLACES_ON, COUNTER_AT, digSite, freshArms, landFloor, SHIPS, rng, siteCount, stepPlayer, type ShipDef } from '@dreadmates/shared';
 import { Body } from '../../server/src/brain/body.ts';
 import { PlayerSchema } from '../../server/src/schema.ts';
 import { Ways, deckOf, shoreOf } from '../../server/src/brain/way.ts';
@@ -45,7 +45,7 @@ describe.each(SHIPS)('finding a way about the $name', (d) => {
 
 describe('finding a way ashore', () => {
   it('goes from the landing to everything worth going to, and back', () => {
-    const goals: [number, number][] = [...BASKETS.map((b): [number, number] => [b.x, b.z]), ...Array.from({ length: siteCount }, (_, i): [number, number] => [digSite(i).x + 1, digSite(i).z]), [COUNTER_AT.x, COUNTER_AT.z], [HOARD_AT.x - 1.2, HOARD_AT.z]];
+    const goals: [number, number][] = [...BASKETS.map((b): [number, number] => [b.x, b.z]), ...Array.from({ length: siteCount }, (_, i): [number, number] => [digSite(i).x + 1, digSite(i).z]), ...PLACES_ON.flat().map((o): [number, number] => [o.x, o.z]), [COUNTER_AT.x, COUNTER_AT.z], [HOARD_AT.x - 1.2, HOARD_AT.z]];
     for (const [x, z] of goals) {
       const isle = ISLANDS.find((i) => Math.hypot(i.x - x, i.z - z) < i.r)!, net = shoreOf(isle), a = isle.pier ? net.near(isle.quay.x - isle.side, 1.3, isle.quay.z, 3) : net.near(isle.quay.x - isle.side * 4, 0, isle.quay.z, 4);
       const p = walker(FRAME.LAND, net.x(a), net.y[a], net.z(a)), y = landFloor(x, z, 9, 9), where = `${isle.name} ${(x - isle.x).toFixed(0)}, ${(z - isle.z).toFixed(0)}`;

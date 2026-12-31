@@ -198,6 +198,8 @@ function deckNet(d: ShipDef): Net {
 
 /** Ground nobody should walk to: deeper than this you swim. */
 const DEEP = -0.95;
+/** The most a pier's planks may stand above the sand where he steps on to them. */
+const LEDGE = 0.25;
 /** An island, its pier and its shallows. */
 function shoreNet(i: Island): Net {
   const r = i.r * 1.25, dry = (x: number, z: number): number => landFloor(x, z, 9, 9);
@@ -210,7 +212,11 @@ function shoreNet(i: Island): Net {
     // Not on top of walls and counters.
     if (y > groundHeight(x, z) + 1.6 && !i.boxes.some((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1)) return;
     out.push(y);
-  }, (a, b, x, z) => Math.abs(a - b) < UP || Math.abs(groundHeight(x, z) - (a + b) / 2) < 0.4);
+  }, (a, b, x, z) => {
+    // On to a pier only where its planks are nearly level with the sand: coming up beside them any lower, he would slide along the edge and off again.
+    if (Math.abs(a - b) > LEDGE && i.boxes.some((k) => Math.abs(Math.max(a, b) - k.top) < 0.01 && x > k.x0 - 0.8 && x < k.x1 + 0.8 && z > k.z0 - 0.8 && z < k.z1 + 0.8)) return false;
+    return Math.abs(a - b) < UP || Math.abs(groundHeight(x, z) - (a + b) / 2) < 0.4;
+  });
 }
 
 /** By the ship's level: every room has its own copy of her, and a crew may change ships. */

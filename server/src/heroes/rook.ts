@@ -195,6 +195,8 @@ export class Rook implements HeroPart {
     const strength = ((w.n & 1) + (w.n >> 1 & 1) + (w.n >> 2 & 1)) / 3, sin = Math.sin(sim.heading), cos = Math.cos(sim.heading), off = side * (def.beam + RAIDER.beam + LINES.gap);
     const dx = sim.x + cos * off - f.x, dz = sim.z - sin * off - f.z, far = Math.hypot(dx, dz), by = Math.min(far, Math.min(LINES.haul, 1.5 + far * 1.4) * (0.4 + 0.6 * strength) * dt);
     if (far > 1e-3) { f.x += dx / far * by; f.z += dz / far * by; }
+    // The lines hold her to a ship under way too: she is carried along with us, or she would never come the last metre.
+    f.x += sin * sim.speed * dt; f.z += cos * sim.speed * dt;
     // Whichever way round she lies already.
     const turn = wrapAngle(sim.heading - f.heading), to = Math.abs(turn) < Math.PI / 2 ? turn : wrapAngle(turn + Math.PI);
     f.heading = wrapAngle(f.heading + to * (1 - Math.exp(-1.6 * dt))); f.turn = 0;

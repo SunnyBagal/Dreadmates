@@ -1,5 +1,5 @@
 import { BTN, FRAME, GRAVITY, approach, clamp, onFoe, smoothstep } from './constants.ts';
-import { RAIDER, STATION, deckHeight, holdCeiling, houseCeiling, inHouse, holdHalfWidth, hullHalfWidth, mastLadder, overOpening, railTop, solidTop, stationById, type Ladder, type ShipDef, type Station } from './ship.ts';
+import { RAIDER, STATION, deckHeight, holdCeiling, houseCeiling, inHouse, holdHalfWidth, hullHalfWidth, mastLadder, onSprit, overOpening, overSprit, railLift, railTop, solidTop, spritTop, stationById, type Ladder, type ShipDef, type Station } from './ship.ts';
 import { PIER, islandAt, landFloor, type Island } from './islands.ts';
 import { ROCKS } from './sailing.ts';
 import { BODY, offWrecks, seaBed, stackWidth } from './deep.ts';
@@ -48,8 +48,8 @@ export const PLAYER = {
 const WHEEL_RATE = 1.9, SPRING_RATE = 2.6, SAIL_RATE = 0.42, TRIM_RATE = 0.7, HAUL_RATE = 0.24, DROP_RATE = 0.9, CLIMB_RATE = 3.3, PEDAL_RATE = 4;
 
 /** What can be in someone's arms, and how much of their speed it leaves them. */
-export const LOAD = { NONE: 0, CHEST: 1, CRATE: 2, /** Never in the arms: it goes straight to the larder. */ FRUIT: 3, /** Goods to sell. */ BARREL: 4, /** Gunpowder: worth a lot, and it goes up. */ POWDER: 5, /** The bailing bucket, empty and full. Never sold. */ BUCKET: 6, BUCKET_FULL: 7, /** A small chest. */ COFFER: 8, /** The guarded hoard of the black island. */ HOARD: 9, /** A bundle of repair planks. */ PLANKS: 10 } as const;
-const PACE: Record<number, number> = { [LOAD.CHEST]: 0.9, [LOAD.CRATE]: 0.9, [LOAD.BARREL]: 0.9, [LOAD.POWDER]: 0.9, [LOAD.COFFER]: 0.95, [LOAD.HOARD]: 0.75, [LOAD.PLANKS]: 0.9, [LOAD.BUCKET_FULL]: 0.95 };
+export const LOAD = { NONE: 0, CHEST: 1, CRATE: 2, /** Never in the arms: it goes straight to the larder. */ FRUIT: 3, /** Goods to sell. */ BARREL: 4, /** Gunpowder: worth a lot, and it goes up. */ POWDER: 5, /** The bailing bucket, empty and full. Never sold. */ BUCKET: 6, BUCKET_FULL: 7, /** A small chest. */ COFFER: 8, /** The guarded hoard of the black island. */ HOARD: 9, /** A bundle of repair planks. */ PLANKS: 10, /** What the islands hide: see `riches.ts`. A cask that floats, a sack the sea spoils, bars that weigh you down, a shell of pearls, and an idol that breaks if you fall with it. */ RUM: 11, SPICE: 12, SILVER: 13, PEARLS: 14, RELIC: 15 } as const;
+const PACE: Record<number, number> = { [LOAD.CHEST]: 0.9, [LOAD.CRATE]: 0.9, [LOAD.BARREL]: 0.9, [LOAD.POWDER]: 0.9, [LOAD.COFFER]: 0.95, [LOAD.HOARD]: 0.75, [LOAD.PLANKS]: 0.9, [LOAD.BUCKET_FULL]: 0.95, [LOAD.RUM]: 0.9, [LOAD.SPICE]: 0.97, [LOAD.SILVER]: 0.72, [LOAD.RELIC]: 0.85 };
 const ease = (p: PlayerState): number => (PACE[p.load] ?? 1) * (p.guard ? WARD.pace : 1);
 
 export const isClimbing = (station: number): boolean => station >= STATION.CLIMB_PORT;
@@ -218,7 +218,10 @@ function stepDeck(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number): void 
     p.grounded = false;
     return;
   }
-  wish(p, i, PLAYER.walk * ease(p), p.grounded ? 16 : flying(p) ? 0.4 : 3.5, dt);
+  // Coming down on it from a jump, your feet look for it too.
+  const spar = (p.grounded || p.vy < 0) && onSprit(d, p);
+  wish(p, i, PLAYER.walk * ease(p) * (spar && p.grounded ? SPAR.pace : 1), p.grounded ? 16 : flying(p) ? 0.4 : 3.5, dt);
+  if (spar) balance(p, i, dt);
   // Standing still on deck is quite still. Otherwise the last of it fades for ever, and everyone is told of it thirty times a second.
   if (!i.mx && !i.mz && Math.abs(p.vx) + Math.abs(p.vz) < 0.001) p.vx = p.vz = 0;
   if (p.grounded && i.buttons & BTN.JUMP) { p.vy = PLAYER.jump; p.grounded = false; }
@@ -230,6 +233,14 @@ function stepDeck(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number): void 
   collide(d, p, x, z);
 
   settle(p, y, floorAt(d, p.x, p.z, p.y));
+}
+/** Out on the bowsprit: how much of your speed it leaves you, how squarely you must go for its side to step off, and how quickly your feet find its middle again. */
+const SPAR = { pace: 0.6, off: 0.8, home: 5, most: 1 } as const;
+/** Walking along the spar, near enough, your feet keep to it. Turn to its side and walk, and off you go. */
+function balance(p: PlayerState, i: PlayerInput, dt: number): void {
+  const n = Math.hypot(i.mx, i.mz), aside = Math.abs(Math.sin(i.yaw) * i.mz - Math.cos(i.yaw) * i.mx);
+  if (!n || lunging(p) || aside > SPAR.off * n) return;
+  p.vx += (clamp(-p.x * SPAR.home, -SPAR.most, SPAR.most) - p.vx) * (1 - Math.exp(-24 * dt));
 }
 /** Come to rest on `floor`, or keep falling. `y` is where this step began. */
 function settle(p: PlayerState, y: number, floor: number): void {
@@ -249,6 +260,8 @@ const below = (v: number, was: number, lim: number): number =>
 const above = (v: number, was: number, lim: number): number => -below(-v, -was, -lim);
 /** How close to the top of the rail counts as being over it. */
 const RAIL = 0.25;
+/** The top of the bowsprit's foot is this far within reach of whoever has jumped the rail in her bows. */
+const SPRING = 0.85;
 /** Outboard of the middle of the rail, all the way round. */
 const outboard = (d: ShipDef, x: number, z: number): boolean =>
   Math.abs(x) > hullHalfWidth(d, z) - 0.05 || z < d.stern + 0.12 || z > d.bow - 0.45;
@@ -324,10 +337,11 @@ export function floorAt(d: ShipDef, x: number, z: number, y: number): number {
   // Anything up to here is a step you can take. Higher than that is a wall or a ceiling.
   const reach = y + PLAYER.step + 0.25;
   if (d.nest.y <= y + 0.3 && Math.hypot(x - d.mast.x, z - d.mast.z) < d.nest.r) return d.nest.y;
+  if (overSprit(d, x, z)) { const top = spritTop(d, z); if (top <= y + SPRING) return top; }
   if (z < d.stern || z > d.bow) return -Infinity;
   const w = hullHalfWidth(d, z), a = Math.abs(x), h = d.hold;
   if (a > w + 0.12) return -Infinity;
-  if ((a > w - 0.2 || z < d.stern + 0.3) && railTop(d, z) <= y + RAIL + 0.01) return railTop(d, z);
+  if ((a > w - 0.2 || z < d.stern + 0.3) && railTop(d, z) <= y + RAIL + 0.01) return railTop(d, z) + railLift(d, z);
   if (outboard(d, x, z)) return -Infinity;
   let floor = z > h.z0 && z < h.z1 ? h.floor : d.deck;
   if (d.deck <= reach && !overOpening(d, x, z)) floor = d.deck;
@@ -351,7 +365,8 @@ interface Heft { up: number; down: number; idle: number }
 const FREE: Heft = { up: PLAYER.swim, down: PLAYER.swim, idle: 0.1 }, WOOD: Heft = { up: PLAYER.swim, down: 1.1, idle: 0.9 };
 const HEFT: Record<number, Heft> = {
   [LOAD.CHEST]: { up: 1.6, down: PLAYER.swim, idle: -0.8 }, [LOAD.HOARD]: { up: 1.3, down: PLAYER.swim, idle: -1 }, [LOAD.COFFER]: { up: 2.4, down: PLAYER.swim, idle: -0.3 },
-  [LOAD.CRATE]: WOOD, [LOAD.BARREL]: WOOD, [LOAD.POWDER]: WOOD, [LOAD.PLANKS]: WOOD,
+  [LOAD.CRATE]: WOOD, [LOAD.BARREL]: WOOD, [LOAD.POWDER]: WOOD, [LOAD.PLANKS]: WOOD, [LOAD.RUM]: WOOD, [LOAD.SPICE]: WOOD,
+  [LOAD.SILVER]: { up: 1.2, down: PLAYER.swim, idle: -1.1 }, [LOAD.RELIC]: { up: 2, down: PLAYER.swim, idle: -0.5 },
 };
 const BUOY = { lift: 0.6, from: 2.4, to: 7 } as const;
 /** Someone knocked out floats up. */

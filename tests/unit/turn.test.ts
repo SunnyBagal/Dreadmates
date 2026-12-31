@@ -25,6 +25,8 @@ it('worktrees take turns, however many jobs one of them has waiting', () => {
   const j = (id: string, at: string, how = 'unit', running = false) => ({ id, how, running, at });
   expect(next([j('a', 'foes', 'unit', true), j('b', 'foes', 'unit', true), j('c', 'foes'), j('d', 'world')])).toEqual(['d']);
   expect(next([j('a', 'foes'), j('b', 'foes'), j('c', 'foes'), j('d', 'world'), j('e', 'looks')])).toEqual(['a', 'd', 'e']);
+  // A second worktree of the same thread wins it nothing.
+  expect(next([j('a', '/w/r7-foes-28814893cec61d61', 'unit', true), j('b', '/w/r7-foes', 'unit', true), j('c', '/w/r7-foes-base'), j('d', '/w/r7-world-1')])).toEqual(['d']);
   // A landing comes first, both halves of it.
   expect(next([j('01', 'merge'), j('02', 'merge'), j('a', 'foes'), j('b', 'world')])).toEqual(['01', '02', 'a']);
 });

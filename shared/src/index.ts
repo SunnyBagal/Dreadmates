@@ -43,3 +43,4 @@ export * from './blade.ts';
 export * from './castaway.ts';
 export * from './code.ts';
 export * from './chart.ts';
+export * from './riches.ts';
