@@ -1,5 +1,5 @@
 // T twice and three times on a raider: does Bo hold the ship where he was asked to? `node tests/unit/beside.ts [2|3] [cases each] [name]`. `FROM=100` takes seeds nobody has steered by.
-import { HAVEN, RAIDER, ROCKS, STATION, rng, wrapAngle } from '@dreadmates/shared';
+import { HAVEN, ISLANDS, RAIDER, ROCKS, STATION, rng, wrapAngle } from '@dreadmates/shared';
 import { safeHeading } from '../../server/src/pilot.ts';
 import { gapOf } from './alongside.ts';
 import { TestRoom } from './room.ts';
@@ -35,7 +35,7 @@ export function beside(way: Way, seed: number, presses: number, trace = false): 
       const s = room.sim, dx = s.x - f.x, dz = s.z - f.z, off = Math.abs(dx * Math.cos(f.heading) - dz * Math.sin(f.heading)), on = Math.abs(dx * Math.sin(f.heading) + dz * Math.cos(f.heading)), turn = wrapAngle(s.heading - f.heading), askew = Math.min(Math.abs(turn), Math.PI - Math.abs(turn));
       const rail = Math.hypot(off, Math.max(0, on - RAIDER.bow)) - room.ship.beam;
       const fits = presses === 3 ? gapOf(room.ship, room.pose, f.pose, g).gap < FITS.leap : rail > FITS.least && rail < FITS.most && askew < FITS.askew && on < 14;
-      if (trace && i % 180 === 0) console.log((i / 60).toFixed(0).padStart(3), 'do', room.state.mate, 'rail', rail.toFixed(1), 'on', on.toFixed(0), 'askew', askew.toFixed(2), 'v', s.speed.toFixed(1), f.speed.toFixed(1), 'turn', f.turn.toFixed(2), 'mood', f.captain.mood, fits ? 'yes' : '');
+      if (trace && i % 180 === 0) console.log((i / 60).toFixed(0).padStart(3), 'do', room.state.mate, 'rail', rail.toFixed(1), 'on', on.toFixed(0), 'askew', askew.toFixed(2), 'v', s.speed.toFixed(1), f.speed.toFixed(1), 'turn', f.turn.toFixed(2), 'mood', f.captain.mood, 'shore', Math.min(...[...ROCKS, ...ISLANDS].map((k) => Math.hypot(k.x - s.x, k.z - s.z) - k.r)).toFixed(0), 'pace', s.pace.toFixed(1), fits ? 'yes' : '');
       if (fits && o.first < 0) o.first = i / 60;
       if (i >= TIME.there * 60) { n++; if (fits) o.kept += 1; o.far += rail; o.askew += askew; }
     }
