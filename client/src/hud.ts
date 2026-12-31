@@ -1,7 +1,7 @@
 import { goalIsle, FOR_SALE, maySail, BREATH, isUnder, WRECKS, BAIL, throwsLeft, canPlank, leakage, shutSide, leftBehind, LOST, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, MEN, TRADER_AT, atTrader, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, worth, reachOf, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import { goods, sinks } from './goods.ts';
-import { glimpse, islandLabel, astray, nearestAfloat, nextGoal, type Goal } from './goal.ts';
+import { glimpse, idles, islandLabel, astray, nearestAfloat, nextGoal, type Goal } from './goal.ts';
 import { Bar, bar } from './look.ts';
 import type { Net } from './net.ts';
 import { C, S } from './timeline.ts';
@@ -417,7 +417,7 @@ export class Hud {
     else if (there) this.say('T', there);
     // Not when she lies at the island the mark is on: the task says what to do there. Nor at the lair, in the middle of that fight, nor with a raider close.
     else if (now[S.anchor] > 0.6 && this.started > 2 && !fight.foes.some((f) => f.is(now) === 1 && Math.hypot(now[S.fx + f.o] - me.x, now[S.fz + f.o] - me.z) < CLOSE) && !(this.goal.title && islandAt(this.goal.x, this.goal.z, 0) === islandAt(now[S.x], now[S.z], 20)) && islandAt(now[S.x], now[S.z], 20) !== LAIR) this.say('', 'Find the gold mark on the compass, look that way and press T. Bo will take her there.');
-    else if (now[S.anchor] < 0.6 && now[S.sail] < 0.05 && now[S.speed] < 0.5) this.say('', 'The anchor is up. Take the wheel and hold W.');
+    else if (idles(now[S.anchor], now[S.sail], now[S.speed], net.mate)) this.say('', 'The anchor is up. Take the wheel and hold W.');
     else this.say('', '');
   }
 }
