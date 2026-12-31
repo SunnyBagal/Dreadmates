@@ -31,7 +31,7 @@ function forks(): { g: THREE.BufferGeometry; each: number } {
   };
   const limb = (a: P, b: P, deep: number, w: number, dim: number, ends: number): P[] => {
     const p = [...bend(a, b, deep, 0.62), b];
-    ribbon(p, 0, w, dim, ends); ribbon(p.filter((_, i) => i % 8 === 0), 1, w, dim, ends);
+    ribbon(p, 0, w, dim, ends); ribbon(p.filter((_, i) => i % 4 === 0), 1, w, dim, ends);
     return p;
   };
   for (let n = 0; n < SHAPES; n++) {

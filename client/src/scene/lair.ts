@@ -113,7 +113,7 @@ export class LairSmoke {
           vec3 c = mix(vec3(0.045, 0.035, 0.045), vec3(dot(uHorizon, vec3(0.3, 0.5, 0.2))) * mix(vec3(0.17, 0.15, 0.19), vec3(0.4, 0.36, 0.36), vFire), 0.25 + n * 0.5 + vK.x * 0.2);
           c += vec3(1.0, 0.22, 0.04) * exp(-vK.x * 16.0) * (0.6 + 0.4 * sin(uTime * 3.0 + vK.y * 6.0));
           // By night the crater lights the smoke of the mountain from below, a long way up: it is steered by from afar.
-          float lit = vFire * uDark * exp(-vK.x * 5.5) * (0.88 + 0.12 * sin(uTime * 2.3 + vK.y * 5.0));
+          float lit = vFire * uDark * exp(-vK.x * 4.2) * (0.88 + 0.12 * sin(uTime * 2.3 + vK.y * 5.0));
           c += mix(vec3(0.75, 0.13, 0.025), vec3(1.0, 0.36, 0.07), lit) * lit * (0.35 + 0.95 * n);
           c = mix(uFog, c, exp(-vFar * vFar * 0.0000009));
           // By day it towers over the haze. By night the dark takes it, like everything else.
