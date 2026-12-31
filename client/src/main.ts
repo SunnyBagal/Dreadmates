@@ -22,6 +22,8 @@ import { lookOn, outOf } from './fallen.ts';
 import { MasterBar, felledBy } from './master.ts';
 import { Hud } from './hud.ts';
 import { joinFor } from './join.ts';
+import { Chatter } from './chatter.ts';
+import { Lookout } from './lookout.ts';
 import { Mark } from './mark.ts';
 import { Orders } from './orders.ts';
 import { Net } from './net.ts';
@@ -181,7 +183,7 @@ addEventListener('resize', resize);
 resize();
 
 controls.free = loose;
-const hud = new Hud(), advice = new Advice(), orders = new Orders(controls, $('hud'), (hero) => chooser.face(hero)), marked = new Mark($('hud')), stall = new Stall($('hud')), chart = new SeaChart($('hud'), controls);
+const hud = new Hud(), advice = new Advice(), orders = new Orders(controls, $('hud'), (hero) => chooser.face(hero)), chatter = new Chatter(), lookout = new Lookout($('hud'), (hero) => chooser.face(hero)), marked = new Mark($('hud')), stall = new Stall($('hud')), chart = new SeaChart($('hud'), controls);
 const stats = new Stats();
 const sea = new Sea();
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
@@ -290,6 +292,7 @@ function frame(now: number): void {
   glass.update(net, fight, sea, camera, env.sight, controls.yaw + (deckPose(net.self.frame)?.heading ?? 0), hud, dt);
   marked.update(net, fight, camera, env.sight, dt);
   orders.update(net, fight, pose, env.sight, mode === 'playing', camera, feetOf, audio, dt);
+  lookout.update(net, fight, pose, env.sight, mode === 'playing', feetOf, audio.voices, dt); chatter.update(net, mode === 'playing', feetOf, audio.voices, dt);
   weapons.view.dress(lookOf(net.self.hero));
   advice.update(net, fight, guards, memory[net.slot].feet, mode === 'playing' && !stall.open && !abilities.calls.loud, dt);
   chart.update(net, fight, glass, hud.goal, pose, camera.position, env.sight, feetOf, dt);
@@ -313,6 +316,7 @@ function frame(now: number): void {
   // Its word takes half a ping to get here, so on a slow line the band would come in late by that much: reckon it in, and mates singing along keep together.
   audio.band(net.timeline.clock(now / 1000) + Math.min(0.4, net.ping / 2000), net.voyage.tune, net.voyage.tuneAt, net.voyage.take, net.voyage.danger);
   audio.sink(under);
+  audio.voices?.hear(camera);
   const mine = memory[net.slot].feet, away = Math.hypot(mine.x - pose.x, mine.z - pose.z);
   env.u.uSeaY.value = under ? level : away > 30 ? sea.height(mine.x, mine.z) : sea.height(pose.x, pose.z);
   ocean.update(sea, camera.position, ship.group.matrix, env, lost, into);
@@ -724,6 +728,7 @@ async function grabMouse(say: HTMLElement): Promise<void> {
 }
 // A test goes straight on deck, and so does whoever comes back to a place they already had.
 board.onclick = () => { if ((testing && params.get('choose') !== '1') || net?.returned) void grabMouse(status); else setMode('choosing'); };
+chooser.onPick = (hero) => audio.voices?.greet(hero);
 chooser.onReady = () => void grabMouse(status);
 $('crewing').onclick = () => setMode('choosing');
 $('resume').onclick = () => grabMouse(hint);
@@ -918,6 +923,7 @@ async function start(): Promise<void> {
   joined.onBattle = (type, m) => { if (type === 'rock' || type === 'news') volcano.receive(type, m); if (type === 'bolt' || type === 'news') weather.receive(type, m); if (type !== 'rock' && type !== 'bolt') told(type, m); };
   const told = (type: string, m: any): void => type === 'spied' ? glass.receive(m) : type === 'felled' ? (m.slot === joined.slot ? hud.fell(felledBy(m.act, m.kind)) : undefined) : type === 'say' ? orders.hear(m) : (type === 'refused' ? stall.refused(m.ware, m.no) : (type === 'shot' || type === 'cut' || type === 'met' ? weapons : fight).receive(type, m));
   fight.onBought = (m) => { stall.bought(m.ware); if (m.ware === WARE.SHIP) save('fleet', String((lastChoice().fleet ?? 0) | 1 << FOR_SALE)); };
+  fight.onNews = (m) => { if (m.id === 'foe-sighted') lookout.sighted(pose, m.to ?? 0, m.n ?? 1); else chatter.news(m.id, joined, feetOf, audio.voices); };
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
   mark('ship');
   // Start warming the ship and sea first.
@@ -958,7 +964,7 @@ if (testing) {
     __dm: {
       ready: () => !!net && !board.disabled,
       net: () => net, draw: () => renderer.render(scene, camera), constellations, parts: () => ({ sky, stars: constellations.mesh, ocean: ocean.mesh, ship: ship.group, enemy: fight.foes[0].ship.group, enemy2: fight.foes[1].ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group, below: depths.group, guards: guards.group }), env, pace: () => ({ sharp: pace.sharp, shadows: pace.shadows }), def: () => def, stats, controls, renderer, fight: () => fight, weapons: () => weapons, hud, sea, pose, memory, handy: () => reachable,
-      invite: inviteLink, weather, volcano, crew, abilities, guards, sharks, depths, names, flagMaker, ship: () => ship,
+      invite: inviteLink, weather, volcano, crew, abilities, guards, sharks, depths, names, flagMaker, lookout, ship: () => ship,
       audio,
       loadMs: () => loadMs,
       board: () => setMode('playing'), pause: () => setMode('paused'), choose: () => setMode('choosing'),

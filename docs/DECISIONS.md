@@ -271,3 +271,9 @@
 **Tollwater's tide takes 300 s:** high 115, falling 40, low 100, rising 45, and the bell rings 20 s before it rises. It is worked out from the clock in the shared rules, so server and page always agree.
 
 **Every rock from Cinderhorn is announced by a mark where it will land.** A hit costs 34, a near miss 12. The fire opal is worth 450, wakes the mountain for 65 s and burns its bearer after 11 s. Mates leave it to people.
+
+**First-person hands have a lens of their own, 54 degrees,** and really grip what they hold: weapons, wheel, bucket, loads, shovel and fruit. Chests have handles. Hands are among the things the owner cares about most.
+
+**The pirates' shapes are the owner's choice:** Ember a man of fire, Nix a hammerhead, Smoke a lantern in a hood, Rook with nothing on his back. Saffron and Juno are charming grown women, always dressed; the others look strong or scary.
+
+**Badges may be retired from the flag maker but never from the list,** so old flags still fly. Leaving the flag maker keeps unflown changes in the browser and says so.

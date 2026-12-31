@@ -37,6 +37,9 @@ const SHIP_LINES: Record<number, string> = {
   3: 'Heavy guns behind thick oak. She turns slowly and wants all hands.',
 };
 
+/** The same picture on another canvas. */
+function copy(from: HTMLCanvasElement, to: HTMLCanvasElement): void { to.width = from.width; to.height = from.height; to.getContext('2d')!.drawImage(from, 0, 0); }
+
 interface Card { box: HTMLElement; take: HTMLButtonElement; who: HTMLElement; face: HTMLCanvasElement; add: HTMLButtonElement }
 
 /** Whoever is looked at, in full: both moves with a small moving picture of each, and who they sail well with. */
@@ -79,6 +82,8 @@ export class Chooser {
   readonly root = el('section', 'choose');
   /** They are ready to go on deck. */
   onReady: () => void = () => {};
+  /** They took this pirate. */
+  onPick: (hero: number) => void = () => {};
   /** More pages can be put here, such as the flag. */
   readonly tabs = el('nav', 'choose-tabs');
   private stage: Stage | undefined;
@@ -95,6 +100,8 @@ export class Chooser {
   private help = el('p', 'roster-hint');
   /** The ship we sail, on every page, and the way to the others. */
   private vessel = el('button', 'vessel');
+  /** Our own face beside our name. */
+  private mine = el('canvas'); private shown = 0;
   private portrait = el('div', 'portrait');
   private fleet = el('div', 'fleet');
   private about = new About();
@@ -119,7 +126,7 @@ export class Chooser {
       add.title = `Add ${h.name} to crew`;
       add.setAttribute('aria-label', add.title);
       box.append(take, who, add);
-      take.onclick = () => { this.net?.pickHero(h.id); write('hero', String(h.id)); };
+      take.onclick = () => { this.net?.pickHero(h.id); write('hero', String(h.id)); this.onPick(h.id); };
       const preview = () => { this.eyed = h.id; };
       box.onpointerenter = preview; box.addEventListener('focusin', preview);
       add.onclick = () => this.hire(h.id, true);
@@ -154,18 +161,25 @@ export class Chooser {
     this.name.maxLength = NAME_LONG; this.name.spellcheck = false; this.name.autocomplete = 'off'; this.name.value = read('name');
     this.name.oninput = () => { const n = cleanName(this.name.value); write('name', n); this.net?.rename(n); };
     this.name.onkeydown = (e) => { if (e.key === 'Enter') { this.name.blur(); this.go.focus(); } };
-    const label = el('label', 'called', 'Your name');
-    label.append(this.name);
+    // Who we are: face, name and ship. The name is written straight onto the plate.
+    const label = el('label', 'called'), plate = el('div', 'me'), written = el('div');
+    this.mine.setAttribute('aria-hidden', 'true');
+    written.append(el('span', '', 'Your name'), this.name); label.append(this.mine, written); plate.append(this.vessel, label);
+    // One place for bringing friends: the code to read out, and the button that copies the link.
     const [code, invite] = ['.code', '.invite'].map((c) => document.querySelector(`#pause ${c}`)!.cloneNode(true) as HTMLButtonElement);
+    const friends = el('section', 'friends'), both = el('div');
+    code.replaceChildren(el('b'), el('span', '', 'Copy')); code.setAttribute('aria-label', 'Copy the code of your ship');
+    both.append(code, invite); friends.append(el('h2', '', 'Bring friends'), both);
     this.go.onclick = () => this.onReady();
     const bar = el('div', 'choose-bar');
-    const top = el('header', 'choose-head'), caption = el('div', 'crew-size', 'Your crew');
+    const top = el('header', 'choose-head'), crew = el('section', 'company'), caption = el('h2', 'crew-size', 'Your crew ');
     this.vessel.onclick = () => this.show('ships');
-    top.append(this.tabs, this.vessel, label);
+    top.append(this.tabs, plate);
     this.say.setAttribute('role', 'status');
     this.crew.setAttribute('aria-label', 'Your crew');
     caption.append(this.count);
-    bar.append(caption, this.crew, this.say, code, invite, this.go);
+    crew.append(caption, this.crew);
+    bar.append(crew, this.say, friends, this.go);
     this.root.append(top, heroes, ships, bar);
     this.tab('heroes', 'Pirates'); this.tab('ships', 'Ships');
     document.body.append(this.root);
@@ -279,10 +293,18 @@ export class Chooser {
         : !lead ? `${skipper} is captain and picks the ship` : tied ? 'Press to sail her' : 'Press, and she waits for you at the next pier';
     });
     const name = (level: number) => LINEUP.find((d) => d.level === level)?.name ?? '';
-    this.vessel.replaceChildren('Your ship ', el('b', '', name(v.level)), v.next ? `, then the ${name(v.next)}` : '');
+    this.vessel.replaceChildren(el('span', '', 'Your ship '), el('b', '', name(v.level)), v.next ? `, then the ${name(v.next)}` : '');
+    if (me !== this.shown) { const face = this.face(me); if (face) { this.shown = me; copy(face, this.mine); } }
     const friends = people.length - mates.length;
     this.say.textContent = `${friends === 1 ? 'You sail alone' : `${friends} friends aboard`}${mates.length ? `, with ${mates.length} hired ${mates.length === 1 ? 'mate' : 'mates'}` : ''}. ${lead ? 'You are the captain.' : ''}`;
     this.name.placeholder = heroOf(me)?.name ?? '';
+  }
+  /** Shows where a mate is added, and puts the keyboard there. */
+  private point(): void {
+    this.show('heroes');
+    const roster = this.pages.heroes.querySelector('.roster')!;
+    roster.classList.remove('point'); void (roster as HTMLElement).offsetWidth; roster.classList.add('point');
+    this.cards.find((c) => !c.add.hidden && !c.add.disabled)?.add.focus();
   }
   private showCrew(n: Net, people: Mate[]): void {
     const v = n.voyage, lead = n.captain;
@@ -292,13 +314,18 @@ export class Chooser {
       const p = people.find((m) => m.slot === slot);
       const key = p ? JSON.stringify([p.hero, p.name, p.bot, this.isMate(p.hero), lead, v.captain]) : 'empty';
       if (seat.getAttribute('data-member') === key) continue;
-      seat.setAttribute('data-member', key);
-      if (!p) { seat.replaceChildren(el('span', 'open-seat', 'Open')); continue; }
+      seat.setAttribute('data-member', key); seat.classList.toggle('self', slot === n.slot);
+      if (!p) {
+        // The captain may fill it: the plus signs on the pirates light up. Everybody else sees that there is room.
+        const open = el(lead ? 'button' : 'div', 'open-seat');
+        open.append(el('i'), el('b', '', 'Open seat'), el('span', '', lead ? 'Add a mate' : 'Room for a friend'));
+        if (lead) open.onclick = () => this.point();
+        seat.replaceChildren(open); continue;
+      }
       const h = heroOf(p.hero)!;
       const mine = slot === n.slot, hired = this.isMate(p.hero);
       const face = el('canvas'), source = this.cards[HEROES.indexOf(h)].face;
-      face.width = source.width; face.height = source.height;
-      face.getContext('2d')!.drawImage(source, 0, 0);
+      copy(source, face);
       const label = el('div'), name = el('b', '', p.name);
       name.title = p.name;
       label.append(name);
@@ -309,7 +336,7 @@ export class Chooser {
         label.append(crown);
       } else {
         const title = v.captain === slot + 1 ? 'Captain' : hired ? 'Mate' : p.bot ? 'Back soon' : 'Player';
-        label.append(el('span', '', mine ? `You · ${title}` : title));
+        label.append(el('span', '', mine && title === 'Player' ? 'You' : title));
       }
       if (lead && hired) {
         const remove = el('button', 'remove', '×');

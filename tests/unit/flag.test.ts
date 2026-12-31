@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { SKULL_PATHS } from '../../client/src/skulls.ts';
-import { DEFAULT_FLAG, FLAG_BADGES, FLAG_COLOURS, FLAG_NAME, FLAG_SKULLS, FLAG_TEXT, RAIDER_FLAGS, flagContrast, flagName, randomFlag, readFlag, rng, writeFlag, type Flag } from '@dreadmates/shared';
+import { DEFAULT_FLAG, FLAG_BADGES, FLAG_COLOURS, FLAG_NAME, FLAG_OFFERED, FLAG_SKULLS, FLAG_TEXT, RAIDER_FLAGS, flagContrast, flagName, randomFlag, readFlag, rng, writeFlag, type Flag } from '@dreadmates/shared';
 
 const plain: Flag = { pattern: 0, ground: 0, second: 1, ink: 2, badge: 1, size: 1, place: 0, cut: 0, name: 'The Salted Crows' };
 
@@ -63,5 +63,16 @@ test('a flag by chance can always be read, and they differ', () => {
     expect(f.badge).toBeGreaterThan(0);
   }
   expect(seen.size).toBeGreaterThan(1200);
-  expect(badges.size).toBe(FLAG_BADGES.length - 1);
+  // Every badge on offer turns up, and none of the retired ones.
+  expect([...badges].sort((a, b) => a - b)).toEqual(FLAG_OFFERED.slice(1).sort((a, b) => a - b));
+});
+
+test('five badges are no longer offered, but a flag made with one still flies', () => {
+  const gone = ['Crown', 'Key', 'Lantern', 'Moon and star', 'Bottle'];
+  expect(FLAG_OFFERED.map((i) => FLAG_BADGES[i]).filter((n) => gone.includes(n))).toEqual([]);
+  expect(FLAG_OFFERED.length).toBe(FLAG_BADGES.length - gone.length);
+  expect(new Set(FLAG_OFFERED).size).toBe(FLAG_OFFERED.length);
+  // Skulls come first.
+  expect(FLAG_OFFERED.slice(0, 2 + FLAG_BADGES.length - FLAG_SKULLS).slice(1).every((i) => FLAG_BADGES[i] === 'Skull' || i >= FLAG_SKULLS)).toBe(true);
+  for (const n of gone) { const badge = FLAG_BADGES.indexOf(n as typeof FLAG_BADGES[number]); expect(readFlag(writeFlag({ ...plain, badge }))).toMatchObject({ badge }); }
 });
