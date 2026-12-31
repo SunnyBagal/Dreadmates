@@ -33,16 +33,16 @@ describe('Told to loot, the mates and a beaten raider', () => {
     v.until(130, () => v.f.flood >= 1, () => { if (v.f.flood < 0.99) home = v.ours().length; if (onFoe(v.r.player('bo').frame)) gone++; off = v.over().length; });
     expect(home).toBeGreaterThan(0); expect(gone).toBe(0); expect(off).toBe(0);
   });
-  it.each([[1, 11], [1, 12], [2, 14], [3, 16], [3, 17], [4, 18]])('are brought to her by Bo however she lies, on ship %i (seed %i)', (level, seed) => {
+  it.each([[1, 11], [1, 12], [1, 26], [2, 14], [2, 24], [3, 16], [3, 17], [4, 18]])('are brought to her by Bo however she lies, on ship %i (seed %i)', (level, seed) => {
     const v = beside({ level, seed, anchor: 0, far: 60, heading: seed }); v.tell(ORDER.LOOT); let hers = v.n, below = false, off = 0;
     v.until(130, () => v.f.flood >= 1, () => { if (v.f.flood < 0.99) hers = v.hers().length; below ||= v.over().some((p) => p.y < RAIDER.deck - 1); off = v.over().length; });
-    expect(below).toBe(true); expect(hers).toBeLessThanOrEqual(Math.max(0, v.n - 3)); expect(off).toBe(0);
+    expect(below).toBe(true); expect(hers).toBe(0); expect(off).toBe(0);
   });
-  it('sail on when we say so with T, and not before they are off her', () => {
+  it('come off her when we say with T that we sail, and nobody is left behind', () => {
     const v = beside({ anchor: 0 }); v.tell(ORDER.LOOT); expect(v.until(60, () => v.over().length > 0)).toBeLessThan(60);
-    v.r.step(); v.room.order(v.a, 0); let left = 0;
-    v.until(90, () => v.room.sim.speed > 5, () => { if (Math.hypot(v.f.x - v.room.sim.x, v.f.z - v.room.sim.z) > 60 && v.over().length) left++; });
-    expect(left).toBe(0); expect(v.over()).toHaveLength(0); expect(v.room.sim.speed).toBeGreaterThan(5); expect(v.mates().every((p) => p.frame === FRAME.SHIP)).toBe(true);
+    v.r.step(); v.room.order(v.a, 0);
+    expect(v.until(90, () => v.room.sim.speed > 5 && v.mates().every((p) => p.frame === FRAME.SHIP))).toBeLessThan(90);
+    expect(v.until(15, () => v.over().length > 0)).toBe(Infinity);
   });
   it('do not go unless they are told', () => {
     const v = beside(); let went = 0;

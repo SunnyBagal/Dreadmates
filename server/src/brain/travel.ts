@@ -1,4 +1,4 @@
-import { STATION, BTN, FRAME, LOAD, bucketHook, hullHalfWidth, foeOf, isBucket, islandAt, landFloor, onDeck, onFoe, onShip, RAIDER, shipToWorld, stationById, worldToShip, type Pose, type ShipDef } from '@dreadmates/shared';
+import { STATION, BTN, FRAME, LOAD, bucketHook, deckHeight, hullHalfWidth, foeOf, isBucket, islandAt, landFloor, onDeck, onFoe, onShip, RAIDER, shipToWorld, stationById, worldToShip, type Pose, type ShipDef } from '@dreadmates/shared';
 import { VAULT, dash, vault } from './quick.ts';
 import type { Brains } from './brains.ts';
 import { flat, vec, type Mind } from './mind.ts';
@@ -14,7 +14,8 @@ export function railOf(d: ShipDef): Rail[] {
   const net = deckOf(d), best = new Map<string, Rail>();
   for (let i = 0; i < net.size; i++) {
     const x = net.x(i), y = net.y[i], z = net.z(i), side = x < 0 ? -1 : 1;
-    if (!(y > d.deck - 0.1) || z > d.bow - 1.8 || z < d.stern + 1 || Math.abs(x) < hullHalfWidth(d, z) - 1.05) continue;
+    // On the open deck, and not in a cabin under it.
+    if (!(y > deckHeight(d, z) - 0.1) || z > d.bow - 1.8 || z < d.stern + 1 || Math.abs(x) < hullHalfWidth(d, z) - 1.05) continue;
     const key = `${side} ${z}`, was = best.get(key);
     if (!was || Math.abs(x) > Math.abs(was.x)) best.set(key, { x, y, z, side });
   }
@@ -69,7 +70,7 @@ function overboard(b: Brains, m: Mind, x: number, z: number, dt: number): void {
   worldToShip(pose, x, 0, z, l);
   const side = Math.abs(l.x) < d.beam && Math.abs(l.z) < d.bow ? 1 : l.x < 0 ? -1 : 1;
   const r = railBy(d, l.x, Math.max(d.stern + 1.5, Math.min(d.bow - 2.5, l.z)), side);
-  if (p.y > d.deck + d.rail - 0.3 && Math.abs(p.x) > hullHalfWidth(d, p.z) - 0.6 && p.z > d.quarterZ) { body.drift(side, 0); return; }
+  if (p.y > d.deck + d.rail - 0.3 && Math.abs(p.x) > hullHalfWidth(d, p.z) - 0.6 && p.z > d.quarterZ) { body.drift(side, 0); if (p.grounded) body.hold(BTN.JUMP); return; }
   if (!p.grounded) { body.drift(side, 0); return; }
   if (!body.walk(d, b.ways, r.x, r.y, r.z, 0.35, 1, dt)) return;
   const out = side * Math.PI / 2;
