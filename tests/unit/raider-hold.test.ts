@@ -45,9 +45,12 @@ describe("the raider's lower deck", () => {
     for (let i = 0; i < 60 * 15 && !met; i++) { w.r.state.hp[w.a.slot] = 100; w.room.step({ a: idle() }); met = w.men.some((m) => m.p.y < deck - 1 && Math.hypot(m.p.x - w.a.x, m.p.z - w.a.z) < 2.5); }
     expect(met).toBe(true);
     w.room.cheat('a', { place: [0, w.r.ship.deck, 0.6] });
-    w.room.run(20, { a: idle() });
-    for (const m of w.men) expect(m.p.y).toBeGreaterThan(deck - 0.1);
-    expect(w.men.map((m) => m.loose)).toEqual([false, false, false, false]);
+    // Our mate may have shot some of them by now, and one may be mending her side. Every other man goes home.
+    const away = () => w.men.filter((m, i) => w.foe.crew.up(i) && m.loose && !m.errand);
+    for (let i = 0; i < 60 && (i < 5 || away().length); i++) w.room.run(1, { a: idle() });
+    expect(away()).toEqual([]);
+    w.men.forEach((m, i) => { if (w.foe.crew.up(i)) expect(m.p.y).toBeGreaterThan(deck - 0.1); });
+    expect(w.men.some((_, i) => w.foe.crew.up(i))).toBe(true);
   });
 });
 
