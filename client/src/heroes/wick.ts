@@ -38,7 +38,7 @@ function shafts(): THREE.BufferGeometry {
 /** A round of light that fades to nothing at its rim. */
 function halo(): THREE.BufferGeometry {
   const pos = [0, 0, 0], col = [1, 0.96, 0.82, 1], at: number[] = [], N = 28, R: [number, number][] = [[0.1, 1], [0.17, 0.85], [0.42, 0.4], [1, 0]];
-  R.forEach(([k, a], j) => { for (let i = 0; i < N; i++) { const g = i / N * Math.PI * 2, o = 1 + j * N; pos.push(Math.cos(g) * k, Math.sin(g) * k, 0); col.push(1, [0.9, 0.62, 0.4, 0.3][j], [0.6, 0.18, 0.08, 0.05][j], a); const n = (i + 1) % N; if (!j) at.push(0, o + i, o + n); else at.push(o - N + i, o + i, o + n, o - N + i, o + n, o - N + n); } });
+  R.forEach(([k, a], j) => { for (let i = 0; i < N; i++) { const g = i / N * Math.PI * 2, o = 1 + j * N; pos.push(Math.cos(g) * k, Math.sin(g) * k, 0); col.push(1, [0.86, 0.46, 0.2, 0.12][j], [0.55, 0.12, 0.05, 0.03][j], a); const n = (i + 1) % N; if (!j) at.push(0, o + i, o + n); else at.push(o - N + i, o + i, o + n, o - N + i, o + n, o - N + n); } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(at);
   return g;
 }
@@ -79,6 +79,8 @@ export class WickView implements HeroView {
     } else if (k === 'burst') {
       for (const f of this.flights) if (f.slot === m.slot) f.on = false;
       for (let i = 0; i < 46; i++) { const a = r() * 6.283, up = off(2), s = 5 + r() * 6; fx.sparkAt(m.x, m.y, m.z, Math.cos(a) * s, up * 4 + 2, Math.sin(a) * s, 0.09, 0.5 + r() * 0.7); }
+      // A white burst, and by day that is what is seen first.
+      for (let i = 0; i < 12; i++) { const a = r() * 6.283; fx.puffAt(m.x, m.y, m.z, Math.cos(a) * 3.4, off(3), Math.sin(a) * 3.4, 0.5, 1.4, 0.3, 0.8); }
       v.audio.play(far, 70, (g, a) => { a.tone(0.6 * g, 340, 80, 0.2, 0, 'triangle'); a.hiss(0.7 * g, 5200, 1400, 0.6, 0, 'highpass'); for (const n of [1568, 2093, 2637]) a.tone(0.09 * g, n, n * 0.995, 1.6, 0.05, 'sine'); });
     } else if (k === 'wreck') {
       v.fight.shake = Math.max(v.fight.shake, Math.max(0, 0.9 - far / 70));
@@ -106,7 +108,9 @@ export class WickView implements HeroView {
       const since = v.t - f.born, age = Math.max(0, since - f.late * Math.min(1, since / 0.4));
       if (since > FLARE.fuse + 0.5 || (!f.sure && since > WAITS)) { f.on = false; continue; }
       const a = flareAt(f.from, f.v, age, this.a);
-      this.shine(v, this.halo, a.x, a.y, a.z, 0.8);
+      this.shine(v, this.halo, a.x, a.y, a.z, 0.3 + Math.min(1.2, age * 3));
+      // The smoke of its fuse draws the arc on the sky, once it is far enough off not to be a fog before our eyes.
+      if (age > 0.22 && r() < v.dt * 45) v.fight.fx.puffAt(a.x, a.y, a.z, 0, 0.3, 0, 0.16, 0.9, 0.3, 0.7);
       for (let n = r() < v.dt * 50 ? 1 : 0; n > 0; n--) v.fight.fx.sparkAt(a.x, a.y, a.z, off(1.5), off(1.5), off(1.5), 0.08, 0.35);
     }
   }
@@ -117,7 +121,7 @@ export class WickView implements HeroView {
       this.shine(v, this.halo, x, y, z, 4.6 * k * beat);
       if (r() < v.dt * 40) v.fight.fx.sparkAt(x + off(0.4), y - 0.2, z + off(0.4), off(1.2), -1 - r() * 1.5, off(1.2), 0.07, 0.8 + r() * 0.8);
       // By day it is the smoke that shows where it hangs.
-      if (r() < v.dt * 9) v.fight.fx.puffAt(x, y + 0.5, z, off(0.4), 1.3, off(0.4), 0.35, 2.2, 0.5, 0.55);
+      if (r() < v.dt * 12) v.fight.fx.puffAt(x, y + 0.5, z, off(0.4), 1.6, off(0.4), 0.5, 2.6, 0.5, 0.75);
       bodies(v, (b) => {
         if (shown >= MARKS || Math.hypot(b.x - x, b.y - y, b.z - z) > FLARE.marks) return;
         const size = b.tall / 1.79;

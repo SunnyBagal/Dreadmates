@@ -58,7 +58,7 @@ export interface Kit extends AbleWorld {
   /** What they are looking at, within so many radians of the crosshair and so many metres. `kinds` are bits of KIND. */
   aim(p: PlayerSchema, i: PlayerInput, cone: number, far: number, kinds?: number): Found | undefined;
   /** Everything within so far of a point. The same `Found` is used again for the next. */
-  near(at: Vec3, r: number, fn: (f: Found) => void, kinds?: number): void;
+  near(at: Vec3, r: number, fn: (f: Found) => void, kinds?: number, ago?: number): void;
   /** Two heroes have done something together. Everyone sees the word, now and then, and both ultimates fill. `id` is one of PAIRS. */
   pair(id: string, a: number, b: number, at?: Vec3): void;
   /** Fill somebody's ultimate by so many points. */

@@ -27,9 +27,10 @@ export function fight(heroes: readonly number[], seed: number, charge = 0, limit
     for (let i = 0; i < limit * 60; i++) {
       // Whichever of them is nearest and still fights.
       if (two && i % 60 === 0) f = room.battle.nearest(room.sim, (o: any) => o.sailing) ?? f;
-      const s = room.sim, far = Math.hypot(f.x - s.x, f.z - s.z), go: Record<string, ReturnType<typeof idle>> = {}, taken = new Set<number>();
+      // They see things as they are, and say so: without it the room takes them for people on a very slow line.
+      const now = Math.round(room.state.t * 60) & 0xffff, s = room.sim, far = Math.hypot(f.x - s.x, f.z - s.z), go: Record<string, ReturnType<typeof idle>> = {}, taken = new Set<number>();
       ids.forEach((id, k) => {
-        const p = ps[k], input = idle(), hero = heroes[k], full = room.state.ults[p.slot] >= 100 && !room.state.calling.hero;
+        const p = ps[k], input = idle({ seen: now }), hero = heroes[k], full = room.state.ults[p.slot] >= 100 && !room.state.calling.hero;
         // Each to a gun of their own, whichever bears best.
         let best = -1, off = 9;
         d.cannons.forEach((_c: unknown, g: number) => { if (taken.has(g)) return; solve(d, room.pose, g, s.speed, f.x, f.z, f.pose.y + 1.1, Math.sin(f.heading) * f.speed, Math.cos(f.heading) * f.speed, lay); if (Math.abs(lay.traverse) < off) { off = Math.abs(lay.traverse); best = g; } });
