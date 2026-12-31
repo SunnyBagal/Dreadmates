@@ -10,13 +10,16 @@ const GHOST = { strength: 0.5, off: 0.022, wide: 960 } as const;
 export class Dazed {
   private canvas = document.createElement('canvas'); private g = this.canvas.getContext('2d', { alpha: false });
   private still = matchMedia('(prefers-reduced-motion: reduce)');
-  private was = 0; private on = false;
-  constructor() {
-    Object.assign(this.canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: '1', opacity: '0' });
-    this.canvas.hidden = true; document.body.append(this.canvas);
+  private picture: HTMLCanvasElement; private was = 0; private on = false;
+  /** It lies on the picture of the game, and under every word and dial. */
+  constructor(picture: HTMLCanvasElement) {
+    this.picture = picture;
+    Object.assign(this.canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', opacity: '0' });
+    this.canvas.hidden = true; picture.after(this.canvas);
   }
   /** In the same breath as the picture was drawn, or there is nothing left of it to copy. */
-  update(me: { daze?: number }, picture: HTMLCanvasElement, sway: number, clock: number, audio: Audio): void {
+  update(me: { daze?: number }, sway: number, clock: number, audio: Audio): void {
+    const { picture } = this;
     const n = me.daze ?? 0;
     // Heard whatever the setting is.
     if (n > this.was + 30) audio.play(0, 10, (g, a) => { a.tone(0.09 * g, 3150, 3120, 3.4, 0.05, 'sine'); a.tone(0.05 * g, 4710, 4690, 2.6, 0.05, 'sine'); a.tone(0.5 * g, 70, 34, 0.7, 0, 'sine'); });
