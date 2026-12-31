@@ -352,6 +352,10 @@ for (const [k, hour] of [['', 11], ['night', 23]]) Object.assign(SHOTS, {
   [`rholdthird${k}`]: { ...below([0, -1.2, 0, -0.45], 0.5, -0.1, { third: true }), hour }, [`rcabin${k}`]: { ...below([0.1, -2.3, 0, -0.45], 3.2, -0.2), hour },
   [`rholdfrom${k}`]: { ...below([0.3, -1.2], 0, 0), hour, cam: ship([4, 12, 2], [26, 1, 2]) },
 });
+// Each thing in the arms, from the eyes of whoever carries it and as the others see it. `LOAD` in shared has the numbers.
+for (const [k, hands] of [['chest', 1], ['barrel', 4], ['keg', 5], ['coffer', 8], ['hoard', 9], ['planks', 10]]) Object.assign(SHOTS, {
+  [`arms_${k}`]: { storm: 0, hour: 11, wait: 2500, place: [0.3, 1.5, 3.4], yaw: 1.2, pitch: 0, test: { hands, holdFire: true, anchor: 1 } }, [`arms_${k}third`]: { storm: 0, hour: 11, wait: 2500, place: [0.3, 1.5, 3.4], yaw: 1.2, pitch: -0.1, test: { hands, holdFire: true, anchor: 1 }, third: true },
+});
 // Told to go once she fills.
 SHOTS.rfilling = below([0, 0.9, 0, -0.45], 3.14, -0.12, { then: 1500, foe: { far: 26, bearing: 1.57, heading: 0, flood: 0.3 }, away: 62000 });
 // The dearest thing these cost: a Galleon, two raiders, and one of us at the open hatch with all three in sight.
