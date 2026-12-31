@@ -31,6 +31,12 @@ const TOGETHER = 4;
 const CLOSING = 45;
 const SHOWN = 3.4;
 
+/** The server says that `n` raiders come. Which of it is still news to a page that last saw each of them at `last`? One it has just seen for itself it has called already. */
+export function stillNews(last: readonly number[], now: number, n: number): { first: boolean; two: boolean } {
+  const seen = (i: number): boolean => now - last[i] <= LOST;
+  return { first: !seen(0), two: n > 1 && !(seen(0) && seen(1)) };
+}
+
 interface Call { line: Line; x: number; z: number; at: number }
 
 /**
@@ -63,10 +69,10 @@ export class Lookout {
 
   /** The server says raiders are out there: `to` is which way, in eighths of a turn from the bow round by the left, and `n` how many. */
   sighted(ours: Pose, to: number, n: number): void {
-    const now = performance.now() / 1000, way = ours.heading + to * Math.PI / 4, x = ours.x + Math.sin(way) * 100, z = ours.z + Math.cos(way) * 100;
+    const now = performance.now() / 1000, way = ours.heading + to * Math.PI / 4, x = ours.x + Math.sin(way) * 100, z = ours.z + Math.cos(way) * 100, news = stillNews(this.raiders.map((r) => r.last), now, n);
     for (const r of this.raiders) if (now - r.last > LOST) { r.first = now; r.last = now + CLOSING; }
-    this.call(sideOf(ours, x, z), x, z, now);
-    if (n > 1) this.call('two', x, z, now + 1.5);
+    if (news.first) this.call(sideOf(ours, x, z), x, z, now);
+    if (news.two) this.call('two', x, z, now + 1.5);
   }
 
   /** Once a frame. `ours` is our ship as drawn, and `feet` where each of the crew stands in the world. */
