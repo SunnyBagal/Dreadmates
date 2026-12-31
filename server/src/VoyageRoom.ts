@@ -422,14 +422,14 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.helm(dt);
     stepShip(this.ship, this.sim, st.t, st.storm, dt);
     shipPose(this.ship, this.sim, this.sim.turn, this.sea, this.pose);
-    const haven = inHaven(this.sim.x, this.sim.z), { foes } = this.battle, sailing = foes.map((f) => f.sailing);
+    const haven = inHaven(this.sim.x, this.sim.z), { foes } = this.battle, was = foes.map((f) => f.is);
     this.battle.haven = haven;
     // Word of a chest travels fast.
     if (!this.haul.aboard) this.tempted = false;
     else if (!this.tempted && !haven) { this.tempted = true; if (this.raids) this.battle.next = Math.min(this.battle.next, GREED); }
     this.battle.step(this.sim, this.pose, this.sea, dt);
     for (const f of foes) {
-      if (sailing[f.id] && f.is === FOE.SINKING) this.haul.spill(f.x, f.z);
+      if (f.is === FOE.SINKING && was[f.id] !== FOE.SINKING) this.haul.lose(f.id, f.pose); else if (f.is === FOE.NONE) this.haul.forget(f.id, f.pose);
       f.crew!.step(f.is !== FOE.NONE, !f.sailing || this.battle.spared || this.battle.holdFire || this.sim.flood >= 1, this.pose, this.sea, dt);
       this.board(f);
     }
@@ -454,9 +454,10 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private board(f: Foe): void {
     const { fencers } = f.crew!;
     f.boarded = f.is !== FOE.NONE && fencers.boarded;
+    if (f.boarded && f.sailing) this.haul.lade(f.id);
     if (!f.sailing || !fencers.landed || f.men & MEN.all) return;
     this.battle.strike(f);
-    this.haul.prize(this.sim.flood < 1 && Math.hypot(f.x - this.sim.x, f.z - this.sim.z) < 90, f.x, f.z);
+    this.haul.yield(f.id);
   }
 
   /** One step of one player's hands and feet, whoever moves them. */

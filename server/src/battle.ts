@@ -21,8 +21,8 @@ export const RAID = { reload: 4.8, hands: [0.2, 0.45, 0.75, 1], alone: 2.2, side
 /** A click this many seconds before a gun is loaded still counts, and the wait is added to the next. The crew's own clocks run a little apart from ours. */
 const EARLY = 0.12;
 
-/** A ship that has struck: seconds before the water in her begins to gain, and how fast it does. */
-const PRIZE = { rest: 20, fill: 0.025 } as const;
+/** A ship that has struck: seconds before the water in her begins to gain, and how fast it does. Time to carry what is below across to ours. */
+const PRIZE = { rest: 60, fill: 0.025 } as const;
 
 /** What a cannonball does to anything in `targets`, and how near it must pass. */
 const BALL = { harm: 100, radius: 0.3 } as const;

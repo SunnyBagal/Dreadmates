@@ -260,6 +260,7 @@ export class Hud {
         this.say('F', `Sell ${b.n === 1 ? 'one more thing' : `the other ${b.n} things`} from the ship for ${b.gold} gold`, 'Tab', list);
         return true;
       }
+      case 'guarded': this.say('', `Beat her crew, and ${goods(a.kind).the} ${a.kind === LOOT.PLANKS ? 'are' : 'is'} yours`); return true;
       case 'lift': this.say('F', goods(a.kind).lift); return true;
       case 'hook': this.say('F', `Hook the floating ${goods(a.kind).afloat}`); return true;
       case 'dig': case 'haul':

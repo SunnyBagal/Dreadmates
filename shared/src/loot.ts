@@ -23,6 +23,7 @@ export interface Loot extends Vec3 {
   /**
    * Buried, or on the sea bed: it takes work to get at. `work` is how far along that is, 0 to 1.
    * Below 0 it has only just been uncovered: everyone catches their breath and looks at the last find while it climbs to 0.
+   * In a raider's hold it means her crew still stand between you and it.
    */
   deep: boolean;
   work: number;
@@ -72,7 +73,7 @@ export function haulage(loot: ArrayLike<Loot>, pose: Pose, voyage: number, out: 
 /** Is what they carry something the trader sold them? */
 function boughtBy(p: PlayerState, loot: ArrayLike<Loot>): boolean { for (let i = 0; i < loot.length; i++) if (loot[i].by && loot[i].by - 1 === p.slot) return !!loot[i].kept; return false; }
 
-export type Act = '' | 'climb' | 'rescue' | 'drop' | 'sell' | 'sellall' | 'lift' | 'ashore' | 'station' | 'hook' | 'dig' | 'haul' | 'bucket' | 'fill' | 'throw' | 'hang' | 'stow' | 'trade';
+export type Act = '' | 'climb' | 'rescue' | 'drop' | 'sell' | 'sellall' | 'lift' | 'ashore' | 'station' | 'hook' | 'dig' | 'haul' | 'bucket' | 'fill' | 'throw' | 'hang' | 'stow' | 'trade' | /** Hers, while any of her men stands. Nothing happens. */ 'guarded';
 export interface Handy { act: Act; item: number; station?: Station; ladder?: Ladder }
 
 /** Feet deeper than this and a swimmer is down among things, not floating above them. */
@@ -111,8 +112,19 @@ export function hopAshore(pose: Pose, p: PlayerState, side: number): void {
 export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw: number, loot: ArrayLike<Loot>, out: Handy, bail?: Bailing, digging = false, room = false): Handy {
   out.act = ''; out.item = -1; out.station = undefined; out.ladder = undefined;
   if (p.station !== 0) return out;
-  // Nothing aboard the raider is of any use to us but the way off her.
-  if (onFoe(p.frame)) { if (p.load) out.act = 'drop'; return out; }
+  // Aboard a raider there are only her goods, down in the hold, and the way off her.
+  if (onFoe(p.frame)) {
+    if (p.load) { out.act = 'drop'; return out; }
+    let best = 99;
+    for (let i = 0; i < loot.length; i++) {
+      const a = loot[i];
+      if (!a.kind || a.by || a.frame !== p.frame || Math.abs(a.y - p.y) > 1.2) continue;
+      const dx = a.x - p.x, dz = a.z - p.z, far = Math.hypot(dx, dz), facing = far < 0.6 ? 0.7 : (Math.sin(yaw) * dx + Math.cos(yaw) * dz) / far, off = far + (1 - facing) * 6;
+      if (far < REACH.lift && facing > 0.2 && off < best) { best = off; out.item = i; }
+    }
+    if (out.item >= 0) out.act = loot[out.item].deep ? 'guarded' : 'lift';
+    return out;
+  }
   const aboard = p.frame === FRAME.SHIP, full = p.load > 0, gone = (bail?.flood ?? 0) >= 1;
   if (bail && aboard && bucketAct(d, p, yaw, bail, out)) return out;
   // Where they are, in the world and beside the ship.
@@ -134,7 +146,8 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
   const reach = p.frame === FRAME.WATER ? REACH.swim : REACH.lift, swims = p.frame === FRAME.WATER, dives = swims && p.y < DIVING;
   for (let i = 0; i < loot.length; i++) {
     const a = loot[i];
-    if (!a.kind || a.by) continue;
+    // What lies in a raider is only for those who are aboard her.
+    if (!a.kind || a.by || onFoe(a.frame)) continue;
     if (a.frame === FRAME.SHIP) { shipToWorld(pose, a.x, a.y, a.z, o); if (aboard && Math.abs(a.y - p.y) > 1.2) continue; } else { o.x = a.x; o.y = a.y; o.z = a.z; }
     const far = Math.hypot(o.x - wx, o.z - wz);
     if (a.deep) {

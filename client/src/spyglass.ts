@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BODIES, FRAME, GLASS, ISLANDS, ITEM, LOOT, RAIDER, ROCKS, SPY, approach, clamp, isUnder, spot, wields, type Sea, type Spied, type Vec3 } from '@dreadmates/shared';
+import { BODIES, FRAME, GLASS, ISLANDS, ITEM, LOOT, RAIDER, ROCKS, SPY, approach, clamp, isUnder, onDeck, spot, wields, type Sea, type Spied, type Vec3 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
 import type { Controls } from './controls.ts';
 import type { Fight } from './fight.ts';
@@ -120,7 +120,7 @@ export class Spyglass {
     if (what === SPY.SHARK) { const g = this.sharks[id]?.group, a = g?.position; return !!a && g!.visible && a.y > sea.height(a.x, a.z) - 1.6 && at(a.x, a.y + 0.6, a.z); }
     if (what === SPY.LOOT) {
       const l = net.voyage.loot[id];
-      return !!l && l.kind !== LOOT.NONE && !l.deep && !l.by && l.frame !== FRAME.SHIP && at(l.x, l.frame === FRAME.WATER ? sea.height(l.x, l.z) + l.y + 0.3 : l.y + 0.3, l.z);
+      return !!l && l.kind !== LOOT.NONE && !l.deep && !l.by && !onDeck(l.frame) && at(l.x, l.frame === FRAME.WATER ? sea.height(l.x, l.z) + l.y + 0.3 : l.y + 0.3, l.z);
     }
     if (what === SPY.SWIMMER) {
       const s = S.crew + id * C.size, f = this.feet[id].feet;

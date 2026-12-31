@@ -15,7 +15,9 @@ export const PLANKS = { start: 2, most: 6, bundle: 2, again: 420 } as const;
 export const DRIFT: readonly [kind: number, share: number][] = [[LOAD.BARREL, 72], [LOAD.PLANKS, 8], [LOAD.FRUIT, 12], [LOAD.POWDER, 8]];
 /** What bobs up when a raider goes down: how likely each thing is. */
 export const CARGO: readonly [kind: number, chance: number][] = [[LOAD.BARREL, 1], [LOAD.BARREL, 0.3], [LOAD.PLANKS, 0.3], [LOAD.FRUIT, 0.4], [LOAD.COFFER, 0.15], [LOAD.POWDER, 0.04]];
-/** What is handed across when one is taken with her hold still dry: about twice as much. */
+/** How likely each thing still in her hold is to float up when she goes down. */
+export const LEFT_BELOW = 0.5;
+/** What lies in a raider's hold, for whoever beats her crew and carries it home: about twice as much. */
 export const PRIZES: readonly [kind: number, chance: number][] = [[LOAD.BARREL, 1], [LOAD.BARREL, 0.6], [LOAD.BARREL, 0.3], [LOAD.PLANKS, 0.6], [LOAD.FRUIT, 0.6], [LOAD.COFFER, 0.5], [LOAD.POWDER, 0.15]];
 
 /** What the great chest brings. Each map leads to a richer one than the last. */

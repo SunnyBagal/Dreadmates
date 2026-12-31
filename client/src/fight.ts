@@ -37,7 +37,7 @@ const NEWS: Record<string, string> = {
   'ace-6': 'Silk is with them, about to hide the ship! Shoot now.', 'ace-7': 'Saffron is with them, dishing out soup! Spill it, or they all heal.',
   'trick-cut': 'The line is cut!', 'trick-spoilt': 'That put a stop to it!',
   boarders: 'Boarders! Swords out!', surprise: 'They never saw it coming! Twice the harm.',
-  'foe-taken': 'She strikes her colours! Her cargo is ours.',
+  'foe-taken': 'She strikes her colours! Her cargo is below. Carry it home before she sinks.',
   'foe-spares': 'They have had their sport, and let you go. Mend her, and try the next one.',
   'foe-leaves': 'The raiders turn away. They keep clear of the islands.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
   'lair-found': 'Widowmaw. The charts say nothing of it, and sailors will not speak of it.', 'lair-quiet': 'The island is quiet. For now.', 'hoard-sunk': 'The hoard has gone to the bottom!',

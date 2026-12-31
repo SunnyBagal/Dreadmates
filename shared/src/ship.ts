@@ -266,6 +266,15 @@ export const RAIDER = design({
   handling: { ...CUTTER.handling, top: 10.5, fast: 0.44 },
   paint: { hull: 0x2a2221, band: 0x7a1c18, inside: 0x40332d, trim: 0x3a2d28 },
 });
+/** Crates lashed down either side of her stairs, in the hold. They are nailed shut: what is worth having lies loose in `GOODS`. */
+export const STORES: readonly { x: number; z: number; size: number; high: number }[] = [
+  { x: 0.98, z: 1.95, size: 0.56, high: 0.56 }, { x: 0.95, z: 2.6, size: 0.5, high: 0.86 }, { x: -0.98, z: 2, size: 0.56, high: 0.84 }, { x: -0.93, z: 2.65, size: 0.5, high: 0.5 },
+];
+RAIDER.solids.push(...STORES.map((s) => box(s.x, s.z, s.size, s.size, RAIDER.hold.floor + s.high, RAIDER.hold.floor)));
+/** Where her goods lie, along the sides of the hold below. The first is in the captain's own cabin, for the small chest. */
+export const GOODS: readonly { x: number; z: number }[] = [
+  { x: -0.85, z: -4.1 }, { x: 1.15, z: -1.3 }, { x: -1.15, z: -1.3 }, { x: 1.2, z: -0.5 }, { x: -1.2, z: -0.5 }, { x: 1.2, z: 0.4 }, { x: -1.2, z: 0.4 },
+];
 
 /** In the order of their `level`, which is only a number they are known by. */
 export const SHIPS: ShipDef[] = [CUTTER, BRIG, GALLEON, SLOOP];
