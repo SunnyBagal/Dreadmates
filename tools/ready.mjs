@@ -26,6 +26,8 @@ try {
   const b = await friend(link);
   await a.p.waitForFunction(() => window.__dm.net().crewSize === 2, null, { timeout: 10_000 }).catch(() => {});
   say(await a.p.evaluate(() => window.__dm.net().crewSize) === 2, `the second, by the first one's link, is on the same ship after ${b.secs.toFixed(1)} s`);
+  const code = new URL(link).searchParams.get('room'), is = await a.p.evaluate(async (c) => { const of = async (x) => (await (await fetch(`/ship/${x}`)).json()).is; return [await of(c.toLowerCase()), await of('nothing')]; }, code).catch((e) => [e.message]);
+  say(is[0] === 'here' && is[1] === 'none', `the ship's code, ${code}, is known, and a wrong one is not (${is.join(', ')})`);
   await a.p.waitForTimeout(4000);
   const [ping, jitter] = await a.p.evaluate(() => { const n = window.__dm.net(); return [n.ping, n.timeline.jitter * 1000]; });
   say(ping < 150, `the line takes ${ping.toFixed(0)} ms there and back, give or take ${jitter.toFixed(0)}`);

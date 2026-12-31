@@ -156,7 +156,7 @@ export class Chooser {
     this.name.onkeydown = (e) => { if (e.key === 'Enter') { this.name.blur(); this.go.focus(); } };
     const label = el('label', 'called', 'Your name');
     label.append(this.name);
-    const invite = document.querySelector('#extras .invite')!.cloneNode(true) as HTMLButtonElement;
+    const [code, invite] = ['.code', '.invite'].map((c) => document.querySelector(`#pause ${c}`)!.cloneNode(true) as HTMLButtonElement);
     this.go.onclick = () => this.onReady();
     const bar = el('div', 'choose-bar');
     const top = el('header', 'choose-head'), caption = el('div', 'crew-size', 'Your crew');
@@ -165,7 +165,7 @@ export class Chooser {
     this.say.setAttribute('role', 'status');
     this.crew.setAttribute('aria-label', 'Your crew');
     caption.append(this.count);
-    bar.append(caption, this.crew, this.say, invite, this.go);
+    bar.append(caption, this.crew, this.say, code, invite, this.go);
     this.root.append(top, heroes, ships, bar);
     this.tab('heroes', 'Pirates'); this.tab('ships', 'Ships');
     document.body.append(this.root);

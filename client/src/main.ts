@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FOR_SALE,
   DRAWN, GLASS, walledAt,
-  STRAW, foeOf, onDeck, onFoe, onShip, seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, SLOOP, STATION, Sea, clamp, lerp, deckHeight, handy, holdCeiling, inHouse, captainsRoom, roomHalfWidth, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
+  STRAW, foeOf, onDeck, onFoe, onShip, seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, SLOOP, STATION, Sea, readCode, type Afloat, clamp, lerp, deckHeight, handy, holdCeiling, inHouse, captainsRoom, roomHalfWidth, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
   TRADER, TRADER_AT, WARE, BUCKETS, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { GunView } from './aim.ts';
@@ -155,7 +155,8 @@ warm.onShown = () => mark('shown');
 
 /** Eases off by itself on a slow machine. `?pace=0` holds full quality. */
 const feel = new Feel();
-const pace = new Pace(), easing = params.get('pace') !== '0';
+const easing = params.get('pace') !== '0', paceKept = (): string => { try { return localStorage.getItem('dm-pace') ?? ''; } catch { return ''; } };
+const pace = new Pace(easing ? paceKept() : '');
 let picture = 1, baseFov = 74;
 /** Sharp on small screens, but never more than about 3.7 million pixels. */
 const MAX_PIXELS = 3.7e6;
@@ -335,7 +336,7 @@ function frame(now: number): void {
   const script = performance.now() - start;
   stats.frame(raw, script);
   if (mode === 'playing') feel.frame(raw, net, easing ? pace.sharp : 1, storm);
-  if (pace.frame(raw, script) && easing) resize();
+  if (pace.frame(raw, script) && easing) { resize(); save('pace', pace.kept); }
   stats.show(now, net, renderer.info, `${canvas.width}x${canvas.height}`);
 }
 
@@ -746,6 +747,35 @@ for (const b of document.querySelectorAll<HTMLElement>('.invite')) b.onclick = a
   catch { b.textContent = 'Copy the address bar instead'; }
   setTimeout(() => { b.textContent = b.dataset.label!; }, 2500);
 };
+for (const b of document.querySelectorAll<HTMLElement>('.code')) b.onclick = async () => {
+  const says = b.querySelector('span')!;
+  try { await navigator.clipboard.writeText(net!.room.roomId); says.textContent = 'Copied'; }
+  catch { says.textContent = 'Read it out'; }
+  setTimeout(() => { says.textContent = 'Copy'; }, 2500);
+};
+/** Why a friend cannot come aboard, with the code they gave. */
+const NO_SHIP: Record<Exclude<Afloat, 'here'>, (code: string) => string> = {
+  full: (c) => `Every place on ship ${c} is taken. Four is a full crew.`,
+  gone: (c) => `The voyage of ship ${c} is over. Ask your friends for their new code.`,
+  none: (c) => `No ship has the code ${c}. Check each letter.`,
+};
+const join = $<HTMLFormElement>('join'), joinCode = $<HTMLInputElement>('join-code'), joinSay = $('join-say');
+joinCode.oninput = () => { joinSay.textContent = ''; };
+join.onsubmit = async (e) => {
+  e.preventDefault();
+  const code = readCode(joinCode.value);
+  if (!code) { joinSay.textContent = joinCode.value.trim() ? 'A code is five letters, like KBMTX. A whole invite link works too.' : 'Type the code your friend sees on their screen.'; joinCode.focus(); return; }
+  joinCode.value = code;
+  if (code === net?.room.roomId) { joinSay.textContent = 'That is your own ship. Give this code to a friend.'; return; }
+  joinSay.textContent = 'Looking for her…';
+  const is = await Net.ask(code, num('port')).catch(() => undefined);
+  if (is !== 'here') { joinSay.textContent = is ? NO_SHIP[is](code) : 'The server does not answer. Try again in a moment.'; joinCode.select(); return; }
+  joinSay.textContent = `Going to ship ${code}…`;
+  await net?.leave().catch(() => {});
+  const u = new URL(location.href);
+  u.searchParams.set('room', code);
+  location.assign(u.href);
+};
 const saved = (k: string, or: string) => { try { return localStorage.getItem(`dm-${k}`) ?? or; } catch { return or; } };
 const save = (k: string, v: string) => { try { localStorage.setItem(`dm-${k}`, v); } catch { /* Private windows may refuse. */ } };
 const DEFAULTS: Record<string, string> = { motion: '0.5', picture: '1', sens: '1', fov: '74', volume: '0.8', music: '0.5', effects: '1', voices: '1', invert: '0', hints: '1' };
@@ -813,7 +843,7 @@ if (testing) stats.toggle();
 async function start(): Promise<void> {
   const began = performance.now();
   void audio.ready();
-  const roomId = params.get('room');
+  const link = params.get('room'), roomId = link && (readCode(link) ?? link);
   let note = '';
   const choice = lastChoice();
   if (num('ship') !== undefined) delete choice.level;
@@ -823,10 +853,14 @@ async function start(): Promise<void> {
   const before = status.textContent;
   const { net: joined, fresh } = await joinFor(roomId, (id) => Net.join({ roomId: id, ...options }), (what) => { status.textContent = what; });
   status.textContent = before;
-  if (fresh) note = 'That voyage is over or full, so here is a fresh ship. ';
+  if (fresh) {
+    const is = await Net.ask(roomId!, options.port).catch(() => undefined);
+    note = `${is && is !== 'here' && readCode(roomId!) ? NO_SHIP[is](roomId!) : 'That voyage is over or full.'} Here is a ship of your own. `;
+  }
   mark('joined');
   params.set('room', joined.room.roomId);
   history.replaceState(null, '', `?${params}`);
+  for (const b of document.querySelectorAll('.code b')) b.textContent = joined.room.roomId;
   joined.onHold = (waiting) => { $('cut-off').hidden = !waiting; };
   joined.onLost = () => {
     $('cut-off').hidden = true;

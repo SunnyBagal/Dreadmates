@@ -7,6 +7,7 @@ import {
 } from '@dreadmates/shared';
 import { Ables } from './ables.ts';
 import { Arsenal } from './arsenal.ts';
+import { codes } from './codes.ts';
 import { Colours } from './colours.ts';
 import { Castaways, nextBerth } from './castaway.ts';
 import { Battle } from './battle.ts';
@@ -108,6 +109,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private w: Vec3 = { x: 0, y: 0, z: 0 };
 
   onCreate(options: { t?: number; storm?: number; seed?: number; level?: number; foe?: number; hour?: number; fleet?: number; mates?: number; flag?: string } = {}): void {
+    this.roomId = codes.give(() => this.locked);
     // A seed settles where in the wind and wave pattern a voyage starts, and every throw of the dice in its fights.
     if (options.seed !== undefined) this.dice = rng(finite(options.seed, 0, 1e6, 0) + 1);
     // Left to itself, every voyage sets out in the morning.
@@ -222,9 +224,10 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   onReconnect(client: Client): void { this.journal.friend('back', client.sessionId); this.crew.back(client.sessionId); const p = this.state.players.get(client.sessionId); if (p) this.hands.fresh(p.slot); }
   onLeave(client: Client): void { this.journal.friend('leave', client.sessionId); const p = this.state.players.get(client.sessionId); if (p) this.blows.forget(p); this.crew.leave(client.sessionId); }
 
-  onDispose(): void { this.journal.note('end', { gold: this.state.gold, chests: this.state.voyage }); }
+  onDispose(): void { codes.free(this.roomId); this.journal.note('end', { gold: this.state.gold, chests: this.state.voyage }); }
   /** A friend's own doings, for the log. What the mates do is not in it. */
   private jot(e: Entry, slot: number, more: object = {}): void { for (const [id, p] of this.state.players) if (p.slot === slot && !p.bot) this.journal.friend(e, id, { hero: p.hero, ...more }); }
+
 
   private faults = 0;
   /** Something went wrong in here. Say so, and sail on: otherwise one bad step would take every other crew's room down with it. */

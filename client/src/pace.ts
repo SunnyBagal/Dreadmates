@@ -12,6 +12,14 @@ export class Pace {
   private n = 0; private slow = 0; private late = 0; private busy = 0; private span = 0; private count = 0;
   private calm = 0; private patience = 12; private risen = Infinity; private last: 'pixels' | 'work' = 'pixels';
 
+  /** Begins where this machine ended last time, as `kept` wrote it, so a weak one is smooth from the first minute. */
+  constructor(kept = '') {
+    const m = /^([0-4])([0-2])$/.exec(kept);
+    if (m) { this.pixels = Number(m[1]); this.work = Number(m[2]); this.set(); }
+  }
+  /** What to remember for next time. */
+  get kept(): string { return `${this.pixels}${this.work}`; }
+
   /** `raw` is the time since the last frame and `script` what our own code took of it, in milliseconds. True when something has changed. */
   frame(raw: number, script: number): boolean {
     // A hidden tab or a one-off stall says nothing about the machine.
@@ -34,7 +42,7 @@ export class Pace {
       // Our own code is the brake: fewer pixels would not help it.
       const code = script_ > Math.min(11, mean * 0.55);
       if (code && this.work < WORK.length - 1) { this.work++; this.last = 'work'; }
-      else if (this.pixels < PIXELS.length - 1) { this.pixels++; this.last = 'pixels'; }
+      else if (this.pixels < PIXELS.length - 1) { this.pixels = this.enough(mean); this.last = 'pixels'; }
       else if (this.work < WORK.length - 1) { this.work++; this.last = 'work'; }
       else return false;
       return this.set();
@@ -45,6 +53,12 @@ export class Pace {
     this.calm = 0; this.risen = 0;
     if (this.last === 'work' ? this.work : !this.pixels) this.work--; else this.pixels--;
     return this.set();
+  }
+  /** The next step down, or, for a machine that is far off, as many at once as it is sure to need. Going one by one took it a quarter of a minute. */
+  private enough(mean: number): number {
+    let to = this.pixels + 1;
+    if (mean > LATE) { const share = PIXELS[this.pixels] ** 2 * 16.7 / mean; while (to < PIXELS.length - 1 && PIXELS[to + 1] ** 2 >= share) to++; }
+    return to;
   }
   private clear(): void { this.n = this.span = this.busy = this.slow = this.late = 0; }
   private set(): boolean { this.sharp = PIXELS[this.pixels]; this.shadows = WORK[this.work]; return true; }

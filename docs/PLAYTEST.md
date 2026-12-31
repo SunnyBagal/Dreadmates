@@ -14,7 +14,7 @@ Then choose how friends reach it. **Take the tunnel for the first evening.** It 
 
 | Way | Costs | Good | Bad |
 |---|---|---|---|
-| **Same house** | Nothing | The shortest delay there is | Everyone must be on your Wi-Fi. Open the "In the same house" address yourself too, and give friends the address from the address bar: the copy button needs https |
+| **Same house** | Nothing | The shortest delay there is | Everyone must be on your Wi-Fi. Open the "In the same house" address yourself too, and tell friends the address and the ship's code: the copy button needs https |
 | **Cloudflare quick tunnel** | Nothing, no account | One command, an https address | A new address each time, and Cloudflare promises nothing: it is meant for testing |
 | **Tailscale Funnel** | Nothing, needs an account | The address stays the same. The `tailscale` command is already on this Mac | Its speed is limited, and Tailscale does not say to what |
 | **ngrok** | Nothing up to 1 GB a month, needs an account | Already on this Mac | Friends meet a warning page first, and the 1 GB is soon gone |
@@ -31,7 +31,7 @@ What the game needs: a first visit fetches about 6.4 MB, and a player costs abou
 2. `pnpm play`, and leave it running.
 3. In a second window: `cloudflared tunnel --url http://localhost:8080`. It prints an address ending in `trycloudflare.com`.
 4. `node tools/ready.mjs https://that-address`. It opens the address as two friends would and says whether they get aboard the same ship, how fast, and how long the line takes. Every line should say yes.
-5. Open the address yourself, board, and send friends the link from **Copy invite link**.
+5. Open the address yourself, board, and send friends the link from **Copy invite link**. Whoever has the plain address can type the ship's five-letter code instead. It stands on the title, in the choosing screen and in Esc, and is easy to say aloud on a call. A code is only good on your address, and only while that ship sails.
 
 The Mac has to stay awake and plugged in: `caffeinate -dims` in a third window. A closed lid ends the evening. Play on another computer if you can, since the server and the game share this one.
 
