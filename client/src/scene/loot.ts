@@ -22,6 +22,10 @@ function gable(b: Builder, x: number, y: number, rise: number, deep: number, hex
   const at = (i: number): [number, number] => { const g = (i / 8 - 0.5) * Math.PI; return [y + Math.cos(g) * rise, Math.sin(g) * deep]; };
   b.color(hex); for (const s of [1, -1]) for (let i = 0; i < 8; i++) { const [y0, z0] = at(i), [y1, z1] = at(i + 1); b.quad([s * x, y, z0], [s * x, y, z1], [s * x, y1, z1], [s * x, y0, z0], [s, 0, 0]); }
 }
+/** A bail on each side, long enough to take hold of at the near end, where a bearer sees his own knuckles. `z` is half its length. */
+function handles(b: Builder, x: number, y: number, z: number, hex: number): void {
+  b.color(hex); for (const s of [1, -1]) { b.path([[s * (x - 0.01), y - 0.03, -z], [s * (x + 0.07), y, -z - 0.004], [s * (x + 0.105), y, -z + 0.04], [s * (x + 0.105), y, z - 0.04], [s * (x + 0.07), y, z + 0.004], [s * (x - 0.01), y - 0.03, z]], 0.017, 6); for (const e of [1, -1]) b.boxAt(0.02, 0.075, 0.06, s * (x + 0.012), y - 0.03, e * z, 0, 0.006); }
+}
 /** The full chest: planks, iron bands with rivets, a domed lid held ajar by the gold inside it, or `shut` to be carried. 0.95 m wide. */
 export function chest(wood: Builder, metal: Builder, shut = false): void {
   const W = 0.94, D = 0.6, H = 0.4;
@@ -41,7 +45,7 @@ export function chest(wood: Builder, metal: Builder, shut = false): void {
   }
   for (const s of [1, -1]) for (const x of [1, -1]) metal.boxAt(0.07, H + 0.02, 0.07, x * (W / 2 - 0.02), H / 2 + 0.02, s * (D / 2 - 0.02));
   metal.color(0xe0a43a); metal.boxAt(0.17, 0.17, 0.035, 0, H - 0.03, D / 2 + 0.02, 0, 0.015); metal.color(0x2b1c10); metal.boxAt(0.03, 0.07, 0.01, 0, H - 0.05, D / 2 + 0.04);
-  metal.color(0x5a5e66); for (const s of [1, -1]) metal.path([[s * (W / 2 + 0.01), 0.27, -0.1], [s * (W / 2 + 0.06), 0.2, -0.06], [s * (W / 2 + 0.06), 0.2, 0.06], [s * (W / 2 + 0.01), 0.27, 0.1]], 0.016, 5);
+  handles(metal, W / 2, 0.27, 0.28, 0x5a5e66);
   if (shut) return gable(wood, W / 2 - 0.03, H + 0.01, 0.22, D / 2 - 0.03, 0x755234);
   // Gold, heaped to the brim.
   const r = rng(3);
