@@ -480,11 +480,13 @@ export class Brains {
         const far = flat(a, sim), off = Math.abs(wrapAngle(Math.atan2(a.x - sim.x, a.z - sim.z) - sim.heading));
         if (far > near || (!loot && (told === 'keep' ? sim.speed < 1 && far > 35 : off > 0.7))) continue;
         if (sim.anchor > 0.6 && !loot) continue;
+        // With nobody to haul it in but himself, no mate and no person with their hands free, he does not stop a ship under way for it.
+        if (!loot && !this.others && sim.speed > 1 && this.errandAt !== i && !this.folk.some((p) => !p.bot && onShip(p.frame) && !p.load && p.station === STATION.NONE && st.hp[p.slot] > 0)) continue;
         // The anchor stays down while somebody is over the side for it.
         if (sim.anchor > 0.6 && this.minds.some((m) => m.job?.id === JOB.SWIM && m.at === i)) continue;
         near = far; at = i;
       }
-      if (at !== this.errandAt) { this.errandAt = at; this.errandSince = this.now; }
+      if (at !== this.errandAt) { this.errandAt = at; this.idled = sim.speed <= 1; this.errandSince = this.now; }
       // Long enough at one thing: leave it.
       if (at >= 0 && this.now - this.errandSince > 75) { this.lootGiven.set(at, this.now + 150); this.errandAt = -1; at = -1; }
       if (at >= 0) { const a = st.loot[at]; helm.errand = { x: a.x, z: a.z, doing: HELM.SALVAGE }; this.idleFor = 0; return; }
@@ -530,14 +532,18 @@ export class Brains {
   get trespass(): boolean { return this.world.battle.foes.some((f) => f.sailing && (f.tricks.hooked || f.crew!.fencers.men.some((o, i) => o.over && (f.men >> i & 1) === 1))); }
   /** Bo has the wheel of a ship under way. He keeps it: only an order takes him off, boarders, a friend's life, the anchor, or a ship that leaks with no raider near or is about to go down. */
   private wedded(m: Mind): boolean { return m.p.slot === BO && m.p.station === STATION.HELM && m.job?.id === JOB.STEER && m.order === ORDER.NONE && this.world.sim.anchor <= 0.6; }
+  /** Is there a hired mate aboard and on their feet, to do what Bo would have to leave the wheel for? */
+  private get others(): boolean { return this.minds.some((m) => m.p.slot !== BO && !m.down && !m.kept && onShip(m.p.frame)); }
+  /** Did she lie still when he first saw the thing he is beside now? Then he may see to it himself, for no ship under way loses her helmsman by it. */
+  private idled = false;
   private worth(job: Job): boolean {
     const { helm, sim, def } = this.world;
     switch (job.id) {
       case JOB.STEER: case JOB.WEIGH: case JOB.MOOR: case JOB.RESCUE: case JOB.REVIVE: return true;
       case JOB.FIGHT: return this.trespass;
-      case JOB.MEND: case JOB.BAIL: return !this.foe || this.doom < DROWNING;
-      // Lying still beside what she was brought to.
-      case JOB.HOOK: case JOB.RAISE: return !!helm.errand && sim.speed < 1.2 && flat(helm.errand, sim) < def.beam + 9;
+      case JOB.MEND: case JOB.BAIL: return this.doom < DROWNING || (!this.foe && !this.others);
+      // Lying still beside what she was brought to, with nobody else to do it.
+      case JOB.HOOK: case JOB.RAISE: return !this.foe && !this.others && this.idled && !!helm.errand && sim.speed < 1.2 && flat(helm.errand, sim) < def.beam + 9;
       default: return false;
     }
   }
