@@ -8,7 +8,7 @@ import { PRESS } from '../pilot.ts';
 import { choose } from './foes.ts';
 import type { LootSchema, PlayerSchema } from '../schema.ts';
 import { GUNNER, PRIZED, TOLD } from './kinds.ts';
-import { prize } from './jobs-loot.ts';
+import { prize, struck } from './jobs-loot.ts';
 import { JOB, JOBS, ORDERED, SHOWN, needs } from './jobs.ts';
 import { DONE, FAIL, Mind, flat, vec, type Job, type World } from './mind.ts';
 import { Trail, apart, within } from './company.ts';
@@ -67,6 +67,8 @@ export class Brains {
   keeper: Mind | undefined;
   /** When T was last used, and whether what it asked for is still to be done. */
   sailedAt = -99;
+  /** Beaten raiders that a person at the wheel has sailed away from: Bo does not turn back for them. And the one he lies by. */
+  readonly passed = new Set<number>(); private wreck: Foe | undefined; private closest = Infinity;
   get asked(): boolean { return this.sailedAt > 0 && this.world.helm.bent; }
   now = 0;
   /** When each guardian began what it is doing. */
@@ -470,12 +472,19 @@ export class Brains {
     // Some of ours are on her, whether she has struck or not: he lies beside her until they are off.
     // And beside a beaten one whose hold the mates were told to empty.
     const spoils = theirs || this.foe ? undefined : prize(this);
-    this.prey = theirs?.is === FOE.TAKEN ? theirs : this.foe ?? spoils;
+    // And beside any that has struck, until she sinks. One that still fights comes first, but not one that only runs.
+    for (const f of w.battle.foes) if (f.is !== FOE.TAKEN) this.passed.delete(f.id);
+    const was = this.wreck, busy = this.foe && (!this.foe.fled || w.helm.hunt);
+    this.wreck = theirs || busy ? undefined : struck(this, was, this.closest, this.steered);
+    if (this.wreck) { const far = flat(this.wreck, w.sim); this.closest = this.wreck === was ? Math.min(this.closest, far) : far; }
+    if (this.wreck && this.wreck !== was && this.wreck.held < 5) { const m = this.mindOf(BO); if (m && !m.down) this.answers.push({ m, at: this.now + 1.2, what: this.steered ? 'goods' : 'prize' }); }
+    this.prey = theirs?.is === FOE.TAKEN ? theirs : busy ? this.foe : spoils ?? this.wreck ?? this.foe;
+    war.won = this.prey?.is === FOE.TAKEN;
     // Told to one mate, it is still Bo who must bring us there, unless he has orders of his own.
     const bo = this.mindOf(BO), own = bo?.order === ORDER.NONE || bo?.order === ORDER.FIGHT;
     war.board = theirs !== undefined || w.helm.close || (own && this.minds.some((m) => this.crosses(m))); war.aboard = theirs !== undefined; war.beside = w.helm.nigh === NIGH.BESIDE;
     if (st.nigh !== w.helm.nigh) st.nigh = w.helm.nigh;
-    if (spoils || (this.foe && this.foe === prize(this))) war.board = true;
+    if (spoils || (this.wreck && this.prey === this.wreck) || (this.foe && this.foe === prize(this))) war.board = true;
     let guns = 0; this.manned = false;
     for (const p of this.folk) { const c = w.def.cannons[p.station - STATION.CANNON]; if (c) { guns++; if (!p.bot) { this.manned = true; war.side = war.side && war.side !== c.side ? 0 : c.side; } } }
     war.guns = guns > 0;

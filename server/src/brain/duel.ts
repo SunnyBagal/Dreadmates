@@ -15,6 +15,8 @@ export interface War {
   beside: boolean;
   /** Some of ours are on her deck. Her guns are silent, and nobody leaves them there. */
   aboard: boolean;
+  /** She has struck: there is nothing in her to run from, and only a ship of ours that is going down leaves her. */
+  won: boolean;
   /** Somebody has marked her with T: 1, he closes and does not ease off for a little water. 2, told so twice, he does not run either. */
   sent: number;
 }
@@ -44,7 +46,7 @@ export class Duel {
   reset(): void { this.course = undefined; this.since = 0; this.berth = this.end = 0; this.doing = HELM.CLOSING; }
 
   /** Is she in no state to fight anybody? Then he runs. */
-  worn(s: Sim, war: War): boolean { return war.hull < 0.18 || s.flood > (this.doing === HELM.RUNNING ? 0.5 : 0.82) || (war.holes >= 4 && s.flood > 0.5); }
+  worn(s: Sim, war: War): boolean { return war.won ? s.flood > 0.82 : war.hull < 0.18 || s.flood > (this.doing === HELM.RUNNING ? 0.5 : 0.82) || (war.holes >= 4 && s.flood > 0.5); }
   /** Gives the course and the pace. */
   step(d: ShipDef, s: Sim, f: Sim, war: War, dt: number, out: { want: number; pace: number }): number {
     const dx = f.x - s.x, dz = f.z - s.z, far = Math.hypot(dx, dz), to = Math.atan2(dx, dz), off = wrapAngle(to - s.heading), top = d.handling.top;
@@ -52,7 +54,7 @@ export class Duel {
     const was = this.doing, sticky = this.since < KEEP;
     // First, are we fit to fight at all?
     const worn = war.sent < 2 && this.worn(s, war);
-    const wet = !war.sent && s.flood > (was === HELM.EASING ? 0.22 : 0.45) && war.holes > 0;
+    const wet = !war.sent && !war.won && s.flood > (was === HELM.EASING ? 0.22 : 0.45) && war.holes > 0;
     if (war.board && war.aboard) this.turn(HELM.BOARDING);
     else if (worn) this.turn(HELM.RUNNING);
     else if (wet && f.flood < 0.75) this.turn(HELM.EASING);

@@ -18,6 +18,7 @@ const LINES = {
   yes13: ['I\'ll carry. Lead on!', 'Arms free, right behind you.'], no13: ['Lead on.'], did13: ['Aye.'], bring1: ['I\'ll get that aboard.', 'That one? Got it!', 'Mine. Taking it aboard.'], busy: ['Can\'t get to that now.', 'No hands free for it!'],
   close: ['Closing with her! Stand by to board!', 'Rail to rail it is!'],
   unfit: ['She\'d sink under us! T again and I\'ll go in all the same.', 'We\'d go under first! T again if you mean it.'], reck: ['In we go, then!', 'On your head be it! At her!'],
+  prize: ['She\'s ours! I\'ll lie by her. Her goods are below: hold T and say Loot!', 'Laying us beside her. Hold T, Loot, and we\'ll empty her!'], goods: ['Her goods lie below! Bring us alongside, then hold T and say Loot.', 'There\'s cargo in her hold. Lie by her, hold T and say Loot!'],
   sheer: ['Too much water in her! Sheering off!', 'She can\'t take more. Sheering off!'],
   keg: ['Powder! Run!', 'It\'s lit!'], hurt: ['Argh!', 'That stung.'], haul: ['Got one.', 'Up she comes.'], dig: ['Here, I\'ll help dig.', 'Pass me a spade.'], ashore: ['Wait for me!', 'Coming with you.'], up: ['Up you get.', 'On your feet.'], heavy: ['Heavy, this.', 'Mind your backs.'],
 } as const;
