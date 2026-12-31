@@ -153,7 +153,8 @@ const warm = new Warm(renderer, scene, camera, env);
 warm.onShown = () => mark('shown');
 
 /** Eases off by itself on a slow machine. `?pace=0` holds full quality. */
-const pace = new Pace(), easing = params.get('pace') !== '0';
+const easing = params.get('pace') !== '0', paceKept = (): string => { try { return localStorage.getItem('dm-pace') ?? ''; } catch { return ''; } };
+const pace = new Pace(easing ? paceKept() : '');
 let picture = 1, baseFov = 74;
 /** Sharp on small screens, but never more than about 3.7 million pixels. */
 const MAX_PIXELS = 3.7e6;
@@ -332,7 +333,7 @@ function frame(now: number): void {
   stats.triangles = renderer.info.render.triangles;
   const script = performance.now() - start;
   stats.frame(raw, script);
-  if (pace.frame(raw, script) && easing) resize();
+  if (pace.frame(raw, script) && easing) { resize(); save('pace', pace.kept); }
   stats.show(now, net, renderer.info, `${canvas.width}x${canvas.height}`);
 }
 
