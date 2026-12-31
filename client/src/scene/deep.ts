@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BANKS, DEEP, WRECKS, clamp, rng, seaBed, smoothstep } from '@dreadmates/shared';
 import type { Env } from './env.ts';
-import { gardens, type Patch } from './garden.ts';
+import type { Patch } from './garden.ts';
 import { Shoals } from './fish.ts';
 import { lattice, woodTextures } from './textures.ts';
 import { DEPTHS_GLSL, UNDER_GLSL, submerge, underUniforms } from './water.ts';
@@ -16,7 +16,7 @@ export class Underworld {
   readonly group = new THREE.Group();
   readonly shoals: Shoals;
   private floor: THREE.Mesh; private banks: { mesh: THREE.Mesh; x: number; z: number; r: number }[] = [];
-  private patches: { mesh: THREE.Mesh; at: Patch }[] = [];
+  private alive: THREE.Material; private patches: { mesh: THREE.Mesh; at: Patch }[] = [];
   private hulks: { mesh: THREE.Mesh; x: number; z: number }[] = [];
   private bubbles: THREE.BufferAttribute; private rise = new Float32Array(BUBBLES * 4); private next = 0; private live = 0;
 
@@ -42,7 +42,7 @@ export class Underworld {
     const alive = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), env, { key: 'alive', surge: true, color: /* glsl */ `{ /* Whatever grows right against your eyes thins away, so a coral never fills the view. */ if (uUnder > 0.5 && length(vSea - cameraPosition) < 0.7 + 0.55 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard; vec2 g = vec2(vSea.x + vSea.y * 0.7, vSea.z - vSea.y * 0.6); float a = texture2D(uNoise, g * 0.9).b, b = texture2D(uNoise, g * 0.31).g; diffuseColor.rgb *= (0.62 + a * 0.6 + b * 0.55) * 1.05; }`, normal: /* glsl */ `if (!gl_FrontFacing) normal = -normal;
       // Pits and polyps, felt only from close by.
       { vec2 g = vec2(vSea.x + vSea.y * 0.7, vSea.z - vSea.y * 0.6) * 1.3; vec3 rub = vec3(texture2D(uNoise, g).b, texture2D(uNoise, g.yx + 0.37).b, texture2D(uNoise, g * 1.6 + 0.71).g) - 0.5; normal = normalize(normal + rub * 0.6 * (1.0 - smoothstep(4.0, 16.0, length(vViewPosition)))); }` });
-    for (const at of gardens()) this.patches.push({ mesh: this.add(new THREE.Mesh(at.geometry, alive)), at });
+    this.alive = alive;
     const timber = submerge(new THREE.MeshStandardMaterial({ ...woodTextures(), vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), env, { key: 'wreck' }), shape = wreck();
     for (const w of WRECKS) {
       const mesh = this.add(new THREE.Mesh(shape, timber));
@@ -57,6 +57,8 @@ export class Underworld {
     this.group.traverse((o) => { o.castShadow = false; });
     this.group.visible = false;
   }
+  /** What grows on the sea floor arrives a moment after the rest. */
+  plant(gardens: Patch[]): void { for (const at of gardens) { const mesh = this.add(new THREE.Mesh(at.geometry, this.alive)); mesh.castShadow = false; this.patches.push({ mesh, at }); } }
   private add<T extends THREE.Mesh>(m: T): T { m.receiveShadow = false; this.group.add(m); return m; }
 
   /** Open water in every direction, drawn where nothing else is. */
