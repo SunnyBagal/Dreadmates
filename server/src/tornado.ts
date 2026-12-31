@@ -1,4 +1,4 @@
-import { FRAME, HAVEN, ISLANDS, LIFT, TORNADO, WORLD_RADIUS, approach, clamp, draught, holdAt, inHaven, isleOn, noTornado, tornadoAt, tornadoForce, windDirection, wrapAngle, type ShipDef } from '@dreadmates/shared';
+import { HAVEN, ISLANDS, LIFT, TORNADO, WORLD_RADIUS, approach, clamp, draught, holdAt, inHaven, inRock, noTornado, tornadoAt, tornadoForce, wrapAngle } from '@dreadmates/shared';
 import type { Battle } from './battle.ts';
 import type { Foe, Sim } from './foe.ts';
 import type { VoyageState } from './schema.ts';
@@ -8,7 +8,6 @@ export interface Kit {
   send: (type: string, m: unknown) => void;
   /** She is in pieces: throw her people clear and her cargo about. `foe` is undefined for our own ship. */
   wreck: (foe: Foe | undefined, x: number, z: number) => void;
-  def: () => ShipDef;
 }
 /** Seconds between two looks at where to go next, metres it keeps from a ship at anchor, and how near it is before we are warned. */
 const LEG = 4, BERTHED = 150, NEAR = 170;
@@ -41,7 +40,7 @@ export class Whirler {
     this.k.send('news', 'tornado-seen');
   }
   /** Tests: one so many metres off our bow, whatever the weather. */
-  call(metres: number): void { const { sim } = this.k; this.set(sim.x + Math.sin(sim.heading) * metres, sim.z + Math.cos(sim.heading) * metres, 600); this.called = true; this.k.st.tornado.from -= TORNADO.falls; }
+  call(metres: number): void { const { sim } = this.k; this.set(sim.x + Math.sin(sim.heading) * metres, sim.z + Math.cos(sim.heading) * metres, 600); this.called = true; this.k.st.tornado.from = Math.max(0.01, this.k.st.t - TORNADO.falls); }
 
   /** Before the ships are stepped: when it comes, where it wanders, and how it draws whatever floats. */
   step(dt: number): void {
@@ -126,8 +125,8 @@ export class Whirler {
     Object.assign(w, { x: at.x, z: at.z, at: st.t, vx: Math.sin(best) * v, vz: Math.cos(best) * v });
   }
 }
-/** Where the pieces of a ship come down: the angle is anybody's, the ring is the rule's, and none of it on land. */
+/** Where the pieces of a ship come down: the angle is anybody's, the ring is the rule's, and none of it on a rock. */
 export function ringSpot(x: number, z: number, random: () => number, out: { x: number; z: number }): { x: number; z: number } {
-  for (let i = 0; i < 12; i++) { const g = random() * 6.283, r = Math.sqrt(random() * (TORNADO.ring.to ** 2 - TORNADO.ring.from ** 2) + TORNADO.ring.from ** 2); out.x = x + Math.sin(g) * r; out.z = z + Math.cos(g) * r; if (!isleOn(out.x, out.z)) break; }
+  for (let i = 0; i < 12; i++) { const g = random() * 6.283, r = Math.sqrt(random() * (TORNADO.ring.to ** 2 - TORNADO.ring.from ** 2) + TORNADO.ring.from ** 2); out.x = x + Math.sin(g) * r; out.z = z + Math.cos(g) * r; if (!inRock({ x: out.x, y: 0, z: out.z })) break; }
   return out;
 }

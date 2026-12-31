@@ -46,6 +46,8 @@ export class Battle {
   shield: (s: Shot, at: Vec3) => boolean = () => false;
   /** Somebody may have this raider on a line. Called once a step, before she is laid on the waves. */
   tug: (f: Foe, dt: number) => void = () => {};
+  /** The tornado may have hold of her. Called once she has been stepped, in place of anything else that would move her. */
+  hoist: (f: Foe) => void = () => {};
   /** Something may throw her up out of the sea. Called when she has been laid on the waves. */
   toss: (f: Foe) => void = () => {};
   /** A ball that `slot` fired has gone home in a raider. */
@@ -176,7 +178,7 @@ export class Battle {
     f.flood = f.flood < 1 ? Math.min(1, f.flood + (f.is === FOE.TAKEN ? 0 : f.hurts.leaking * RAID.leak * dt)) : stepFlood(f.flood, 1, dt);
     stepShip(RAIDER, f, st.t, st.storm, dt);
     if (f.flood < 1 && ours.flood < 1) shipsApart(this.def, ours, RAIDER, f);
-    this.tug(f, dt);
+    this.tug(f, dt); this.hoist(f);
     shipPose(RAIDER, f, f.turn, sea, f.pose);
     this.toss(f);
     if (f.is === FOE.TAKEN && (f.held += dt) > PRIZE.rest) f.flood = Math.min(1, f.flood + PRIZE.fill * dt);
