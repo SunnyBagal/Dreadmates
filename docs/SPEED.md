@@ -124,11 +124,11 @@ The owner felt a halt when our ship and a raider used their powers together. Pla
 | Chrome, shaders never compiled before | 17 ms | all 138 changed for the run |
 | Chrome beside two whole unit runs | 18 ms | load 10 to 12. On the night of the halt it was 60 to 100 |
 | Chrome beside two 1920x1080 test pages and four small ones | 26 to 32 ms | about 134 missed beats a scene; 95 in 100 frames within 17 ms, as in the owner's five bad minutes |
-| Brave, first use after opening, Smoke against Gale | **300, 66 and 50 ms in 3 of 30** | the other 27 at most 18 ms. None on a second use, and none in 204 quiet seconds |
+| Brave, first use after opening, Smoke against Gale | **300, 66 and 50 ms in 3 of 39** | the other 36 at most 18 ms. None on a second use, and none in 204 quiet seconds |
 
-**The halts in Brave are not explained.** None of the 16 runs that were recorded had one. Known of the three: they fell as a power was called or took hold, our script had taken 1 to 2 ms, the page was not busy, and no shader of ours was made.
+**The halts in Brave are not explained.** None of the 17 runs that were recorded had one. Known of the three: they fell as a power was called or took hold, our script had taken 1 to 2 ms, the page was not busy, and no shader of ours was made.
 
-**The best lead is the words over the game, not the game.** Nearly every first use misses one beat (15 to 18 ms). One record was read for it, and there the graphics process spent 13.6 ms in one piece on painting the shout, 74 px letters with four blurred shadows, and our picture waited behind it. The next longest such job, 10 ms, came 1.4 s later, about when the ultimate takes hold, with the notes painted anew. That a halt is the same thing grown long is a guess. To try: paint the shout once, unseen, before play, or give it cheaper shadows, and see whether the missed beat goes.
+**It is not the words over the game, as far as one beat can tell.** Nearly every first use misses one beat (15 to 18 ms) as the shout comes up, and the longest single job in the graphics process just then is the browser painting it with the gauges about it (11 ms), then another as the ultimate takes hold (11 ms). With a small layer kept for the shout, the dial and the notes, and the shout tried out unseen on coming aboard, those jobs fell to 5 ms and to nothing. The beat was still missed: in 7 of 8 first uses before and 8 of 8 after, taking turns in Brave. In the records of both the late picture had slipped before the painting began, and afterwards nothing long was at work in the page or the graphics process. So it was taken out again. What the beat waits for is not known. Whether shorter paint jobs would prevent a halt cannot be told either, as none has been recorded.
 
 The log now has a line `halt` for each picture over 100 ms, with the powers on in both ships (`node tools/evening.mjs --story`).
 
