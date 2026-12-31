@@ -25,7 +25,7 @@ const isDrawn = (o: THREE.Object3D): o is Drawn => o instanceof THREE.Mesh || o 
 export class Warm {
   /** `shown` once the title can be drawn, `done` once everything has been. */
   shown = false; done = false;
-  private left: Drawn[] = []; private first: Drawn[] | undefined;
+  private left: Drawn[] = []; private first: Drawn[] | undefined; private soon: Drawn[] | undefined;
   private attic = new THREE.Group(); private batch = 3; private plain = Infinity;
   /** The title has its first picture. */
   onShown: () => void = () => {};
@@ -77,26 +77,41 @@ export class Warm {
     if (this.done) return this.renderer.render(this.scene, this.camera);
     if (!this.shown) {
       if (!this.first) this.sort();
-      if (!this.first!.every((o) => this.ready(o)) || ![...this.shadows].every((p) => p.isReady())) return;
-      this.shown = true;
+      if (!this.first!.every((o) => this.ready(o)) || ![...this.shadows].every((p) => p.isReady())) return this.early();
+      this.shown = true; this.plain = Infinity; this.batch = 3;
       this.renderer.render(this.scene, this.camera);
       this.onShown();
       return;
     }
-    // As many at once as this machine takes in its stride. The drawing itself is timed, not the time from frame to frame: a page the
-    // browser holds to 30 pictures a second has long frames however little there is to draw. The first time goes to a frame with nothing extra.
-    const some: Drawn[] = [], first = this.plain === Infinity;
-    if (!first) for (let i = 0; i < this.left.length && some.length < this.batch; i++) if (this.ready(this.left[i])) some.push(...this.left.splice(i--, 1));
-    const from = performance.now();
-    this.peep(some);
-    drawn(this.renderer.getContext());
-    const took = performance.now() - from;
-    this.plain = Math.min(this.plain, took);
-    if (some.length) this.batch = nextBatch(this.batch, took - this.plain);
+    this.some(this.left);
     if (this.left.length) return;
     this.scene.remove(this.attic);
     this.done = true;
     this.finish();
+  }
+
+  /** Draws a few of these that are ready, and takes them off the list. As many at once as this machine takes in its stride. */
+  private some(from: Drawn[], picked: (some: Drawn[]) => void = () => {}): void {
+    // The drawing itself is timed, not the time from frame to frame: a page the browser holds to 30 pictures a second has long
+    // frames however little there is to draw. The first time goes to a frame with nothing extra.
+    const some: Drawn[] = [], start = performance.now();
+    if (this.plain < Infinity) for (let i = 0; i < from.length && some.length < this.batch; i++) if (this.ready(from[i])) some.push(...from.splice(i--, 1));
+    picked(some);
+    this.peep(some);
+    drawn(this.renderer.getContext());
+    const took = performance.now() - start;
+    this.plain = Math.min(this.plain, took);
+    if (some.length) this.batch = nextBatch(this.batch, took - this.plain);
+  }
+
+  /** While the title waits for its last shaders, those that are ready get their first draw, alone and without shadows. */
+  private early(): void {
+    this.soon ??= [...this.first!];
+    const { shadowMap } = this.renderer, { autoUpdate, needsUpdate } = shadowMap, all = [...this.first!, ...this.left], masks = all.map((o) => o.layers.mask);
+    shadowMap.autoUpdate = shadowMap.needsUpdate = false;
+    this.some(this.soon, (some) => { for (const o of all) if (!some.includes(o)) o.layers.mask = 0; });
+    shadowMap.autoUpdate = autoUpdate; shadowMap.needsUpdate = needsUpdate;
+    all.forEach((o, i) => { o.layers.mask = masks[i]; });
   }
 
   /** What this frame shows comes first; all the rest can wait. */
