@@ -61,7 +61,7 @@ test('the skulls are fetched when first needed, reached by keyboard, and seen by
   const page = a.getByRole('dialog', { name: 'Your flag' });
   await expect.poll(() => fetched(a)).toBe(1);
   // From the first skull the arrow key walks on through every other, and each comes into view.
-  await page.getByRole('radio', { name: 'Badge: Skull', exact: true }).check({ force: true });
+  await page.getByRole('radio', { name: 'Badge: Skull', exact: true }).focus();
   for (const name of FLAG_BADGES.slice(FLAG_SKULLS)) {
     await a.keyboard.press('ArrowRight');
     const one = page.getByRole('radio', { name: `Badge: ${name}`, exact: true });

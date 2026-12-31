@@ -13,6 +13,8 @@ if not jobs: sys.exit("nothing to do")
 mx.set_cache_limit(300 << 20)  # What is not in use goes back to the Mac.
 began = time.time(); model = load_model(folder); print(f"loaded in {time.time() - began:.0f} s", flush=True)
 for j in jobs:
+    # Others wait for the Mac as well. Four minutes, then somebody else's turn: 3 means there is more to do.
+    if time.time() - began > 240: sys.exit(3)
     t = time.time(); mx.random.seed(j["seed"])
     # No line of ours is longer than 12 seconds. A take that runs on is a take gone wrong.
     more = dict(max_tokens=j.get("max", 150), temperature=j.get("temperature", 0.9))

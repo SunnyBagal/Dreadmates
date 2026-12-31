@@ -1,12 +1,15 @@
 """Measures spoken takes, since nobody at the desk can hear: the words against the line, how loud, clipped or not, pitch, and how much of a shout it is.
    tools/turn.sh model ~/dreadmates-voices/ears/.venv/bin/python -I tools/voices/check.py <takes folder> <jobs.json>   writes <takes folder>/heard.json"""
-import difflib, json, os, re, sys
+import difflib, json, os, re, sys, time
 import librosa, mlx_whisper, numpy as np
 
 def words(s): return re.findall(r"[a-z]+", s.lower().replace("'", ""))
 folder, jobs = sys.argv[1], json.load(open(sys.argv[2])); book = f"{folder}/heard.json"
 said = json.load(open(book)) if os.path.exists(book) else {}
+def keep(): json.dump(said, open(book, "w"), indent=0, ensure_ascii=False)
+began = time.time()
 for j in jobs:
+    if time.time() - began > 240: keep(); sys.exit(3)  # More to do, in another turn.
     path = f"{folder}/{j['name']}.wav"
     if j["name"] in said or not os.path.exists(path): continue
     y, sr = librosa.load(path, sr=16000)
@@ -24,4 +27,4 @@ for j in jobs:
         # A shout has its strength high up: energy from 1 to 4 kHz against that below, in dB. Talk lies near -15, a scream near 0.
         shout=round(float(10 * np.log10(power[(hz > 1000) & (hz < 4000)].sum() / power[(hz > 80) & (hz <= 1000)].sum())), 1))
     print(j["name"], json.dumps(said[j["name"]], ensure_ascii=False), flush=True)
-json.dump(said, open(book, "w"), indent=0, ensure_ascii=False)
+keep()
