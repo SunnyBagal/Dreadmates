@@ -23,6 +23,8 @@ export const CAPTAIN = {
   bold: 1, still: 7, /** and how long one with a hook waits, whoever he has before him */ eager: 14, tries: 2, /** seconds into a fight after which she comes in to board whoever we are, to have it over, once more than she otherwise would */ settle: 190, board: 48, haul: 0.9,
   /** Hull to hull there is no slipping away: how near that is, how long she lies there and fights it out, and how far off she must get before it can happen again. */
   locked: 15, holds: 30, free: 32,
+  /** So much nearer than usual a rock must be before he will not turn across it. */
+  nigh: -18,
   /** A ship that lies broadside to broadside with him this near, for so many seconds, has found her match: he neither edges out nor tries her stern, but gives it back gun for gun, and never slower than this share of his speed. */
   match: 36, matched: 2.5, stands: 0.45,
 } as const;
@@ -132,7 +134,10 @@ export class Captain {
     if (out < MAW.wide + 14 && st.t - m.from > 2 + 1.4 * ((m.from * 7.31) % 1)) { want = Math.atan2(f.x - m.x, f.z - m.z); f.pace = 1; f.sail = Math.min(1, f.sail + dt * 0.5); }
     // A tornado he sees too late, or he would never be lured into one: only when it already has the wind out of his sails.
     if (st.tornado?.from && tornadoForce(st.tornado, st.t) > 0.3) { const o = tornadoAt(st.tornado, st.t, this.eye); if (Math.hypot(f.x - o.x, f.z - o.z) < 48) { want = Math.atan2(f.x - o.x, f.z - o.z); f.pace = 1; f.sail = Math.min(1, f.sail + dt * 0.5); } }
-    const safe = safeHeading(RAIDER, f, want, HAVEN);
+    let safe = safeHeading(RAIDER, f, want, HAVEN);
+    // The way she wants may be clear, and a rock lie close by between that and where she heads now. She does not swing her bow across it, but goes by on this side of it first.
+    const turn = wrapAngle(safe - f.heading), clear = (h: number): boolean => safeHeading(RAIDER, f, h, HAVEN, undefined, CAPTAIN.nigh) === h;
+    if (Math.abs(turn) > 0.3 && clear(f.heading)) for (let a = 0.15; a < Math.abs(turn); a += 0.15) { const h = f.heading + Math.sign(turn) * a; if (!clear(h)) { safe = f.heading + Math.sign(turn) * (a - 0.15); break; } }
     // Round a rock she goes on from there on the course that took her past it.
     if (this.course !== undefined && Math.abs(wrapAngle(safe - want)) > 0.05) this.course = safe;
     // No room to go round there.
