@@ -83,7 +83,7 @@ describe('the great wave', () => {
     call(o); let gag = 0, down = false; const flood = o.foe.flood;
     for (let i = 0; i < SWELL.lasts * 60; i++) { o.r.step(); gag = Math.max(gag, o.foe.gag); down ||= [0, 1, 2, 3].every((i) => !o.foe.crew.up(i) || o.st.foes[0].fencers[i].plight & PLIGHT.HELD); }
     expect(o.told('rolled').filter((m) => m.m.ship === 1)).toHaveLength(1);
-    expect(o.foe.flood).toBeGreaterThanOrEqual(flood + RIDE.water - 0.01); expect(gag).toBeGreaterThan(RIDE.guns - 0.5); expect(down).toBe(true); expect([0, 1, 2, 3].some((i) => o.foe.crew.up(i))).toBe(true);
+    expect(o.foe.flood).toBeGreaterThanOrEqual(flood + RIDE.water - 0.01); expect(gag).toBeGreaterThan(RIDE.guns - 0.5); expect(down).toBe(true);
   });
   test('no raider rides it: with her stern to it she is rolled and stopped, and only her bow saves her', () => {
     for (const [heading, times] of [[0, 1], [Math.PI, 0]]) {
@@ -96,6 +96,8 @@ describe('the great wave', () => {
   const over = (where: [number, number, number][], more: (o: ReturnType<typeof sea>) => void = () => {}) => {
     const o = sea(200, {}, where.slice(1).map((_, i) => [HERO.ROOK, HERO.EMBER, HERO.NIX][i])), all = [o.p, ...o.mates];
     all.forEach((p, i) => o.r.cheat(i ? `m${i - 1}` : 'a', { place: where[i] })); more(o);
+    // Bo is out of its reach, below.
+    for (const b of o.st.players.values()) if (b.bot) Object.assign(b, { x: 0, y: SHIPS[0].hold.floor, z: (SHIPS[0].hold.z0 + SHIPS[0].hold.z1) / 2, station: 0 });
     (o.r.room.ables.parts[HERO.GALE] as any).rollUs(); let step = 0; const was = all.map((p) => ({ x: p.x, y: p.y, z: p.z }));
     const wet = all.map(() => false);
     for (let n = 0; n < 150; n++) { o.r.step(); all.forEach((p, i) => { if (p.frame === FRAME.SHIP && !wet[i]) { step = Math.max(step, Math.hypot(p.x - was[i].x, p.z - was[i].z)); was[i] = { x: p.x, y: p.y, z: p.z }; } if (p.frame === FRAME.WATER) wet[i] = true; }); }

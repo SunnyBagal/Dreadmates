@@ -265,7 +265,7 @@ describe('The Maw', () => {
       const old = part.whirl?.work; if (old) w.r.room.ables.kit.clear(old); w.st.maw.from = 0; part.ult(w.p);
       for (let i = 0; i < 300; i++) { w.r.step(); if (w.f.spun) { had++; break; } }
     }
-    expect(had).toBeGreaterThan(13); expect(had).toBeLessThan(23);
+    expect(had).toBeGreaterThan(14); expect(had).toBeLessThan(23);
   });
   test('takes our own ship too if we lie too near, but never founders her', () => {
     const w = sea([HERO.NIX], 12); Object.assign(w.sim, { anchor: 0, flood: 0.9 }); w.ult('a'); Object.assign(w.sim, { x: w.st.maw.x + 14, z: w.st.maw.z }); let near = 99;
@@ -301,7 +301,7 @@ describe('The Maw', () => {
       if (caught) { w.ult('b'); for (let i = 0; i < 300 && !w.f.spun; i++) w.r.step(); } else w.r.run(1.75);
       expect(w.f.spun).toBe(caught);
       const z = w.crew.fencers.men[1].p.z - 1.8, to = shipToWorld(w.f.pose, -hullHalfWidth(RAIDER, z), railTop(RAIDER, z), z, { x: 0, y: 0, z: 0 });
-      Object.assign(w.p, { frame: FRAME.FOE, station: STATION.ROPE, hook: HOOK.HAUL, knack: 0, x: -RAIDER.beam - 1, y: 0.6, z, ax: -RAIDER.beam, az: z }); void to;
+      Object.assign(w.p, { frame: FRAME.FOE, station: STATION.ROPE, hook: HOOK.HAUL, knack: 0, x: -RAIDER.beam - 9, y: 0.6, z, ax: -RAIDER.beam, az: z }); void to;
       w.r.run(2);
       expect(w.told('cut')).toHaveLength(caught ? 0 : 1);
     }

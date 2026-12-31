@@ -7,19 +7,20 @@ import type { Env } from '../scene/env.ts';
  * one looks through it. Whichever it is, it is one draw call, however big.
  */
 const VERTEX = /* glsl */ `
-uniform vec3 uAt, uSize; uniform float uInside, uTime, uLump; varying vec3 vDir, vPos;
+uniform vec3 uAt, uSize; uniform float uInside, uTime, uLump; varying vec3 vDir, vPos; varying float vHeap;
 void main() {
-  vDir = normalize(position);
+  vDir = normalize(position); vHeap = 0.5;
   // Seen from inside it only carries the picture, so it goes with the eye.
   if (uInside > 0.5) { vPos = cameraPosition + position; gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0); return; }
   // Billows: rounded heaps with creases between them, that swell and sink.
   vec3 p = vDir * uLump; float t = uTime * 0.35;
   float a = abs(sin(p.x * 1.7 + sin(p.z * 1.3 + t) + t * 0.4)) * abs(sin(p.z * 1.9 - t * 0.5 + sin(p.y * 1.6))), b = abs(sin(p.x * 3.7 - t * 0.6 + p.y * 2.0)) * abs(sin(p.z * 3.3 + t * 0.7 + p.y * 2.9));
-  vPos = uAt + vDir * uSize * (0.88 + 0.16 * a + 0.07 * b);
+  vHeap = a * 0.65 + b * 0.35;
+  vPos = uAt + vDir * uSize * (0.8 + 0.22 * a + 0.1 * b);
   gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
 }`;
 const FRAGMENT = /* glsl */ `
-uniform vec3 uAt, uSize, uTint, uSunDir, uCloud, uCloudShade, uHorizon, uAir, uGlowAt; uniform float uInside, uTime, uThick, uSoot, uVeil, uGlow, uDark; uniform sampler2D uNoise; varying vec3 vDir, vPos;
+uniform vec3 uAt, uSize, uTint, uSunDir, uCloud, uCloudShade, uHorizon, uAir, uGlowAt; uniform float uInside, uTime, uThick, uSoot, uVeil, uGlow, uDark; uniform sampler2D uNoise; varying vec3 vDir, vPos; varying float vHeap;
 void main() {
   vec3 v = normalize(vPos - cameraPosition), n = normalize(vDir / uSize); float alpha, lit;
   float size = min(uSize.x, uSize.y);
@@ -39,12 +40,13 @@ void main() {
     float m = texture2D(uNoise, p.zy + t).g * w.x + texture2D(uNoise, p.xz - t).g * w.y + texture2D(uNoise, p.xy + vec2(t, -t)).g * w.z;
     float f = texture2D(uNoise, p.zy * 3.1 - t).a * w.x + texture2D(uNoise, p.xz * 3.1 + t).a * w.y + texture2D(uNoise, p.xy * 3.1 + t).a * w.z;
     float face = -dot(n, v);
-    lit = 0.34 + 0.3 * dot(n, uSunDir) + 0.2 * n.y + (m - 0.5) * 1.5 + (f - 0.5) * 0.7;
+    // The tops of the heaps catch the light, and it is dim down in the creases and near the sea.
+    lit = 0.06 + 0.32 * dot(n, uSunDir) + 0.22 * n.y + 0.75 * smoothstep(0.02, 0.62, vHeap) + (m - 0.5) * 1.3 + (f - 0.5) * 0.8;
     // Frayed at the rim, and gone where it would touch the eye.
-    alpha = smoothstep(0.02, 0.34, face + (m - 0.5) * 0.7 + (f - 0.5) * 0.35) * smoothstep(0.0, size * 0.35, length(vPos - cameraPosition)) * uThick;
+    alpha = smoothstep(0.0, 0.5, face + (m - 0.5) * 0.9 + (f - 0.5) * 0.6) * smoothstep(0.0, size * 0.35, length(vPos - cameraPosition)) * uThick;
   }
   lit = clamp(lit, 0.0, 1.0);
-  vec3 fog = mix(mix(uCloudShade, uHorizon, 0.35), mix(uCloud, vec3(dot(uCloud, vec3(0.333))), 0.45), lit) * uTint, soot = mix(vec3(0.018, 0.017, 0.022), vec3(0.17, 0.165, 0.185), lit) * mix(vec3(1.0), uAir, uDark);
+  vec3 fog = mix(mix(uCloudShade, uHorizon, 0.2) * 0.72, mix(uCloud, vec3(dot(uCloud, vec3(0.333))), 0.45), lit) * uTint, soot = mix(vec3(0.018, 0.017, 0.022), vec3(0.17, 0.165, 0.185), lit) * mix(vec3(1.0), uAir, uDark);
   vec3 c = mix(fog, soot, uSoot) + vec3(2.6, 1.15, 0.32) * glow;
   gl_FragColor = vec4(c, clamp(alpha + glow * 0.3 * uThick, 0.0, 1.0));
   #include <tonemapping_fragment>

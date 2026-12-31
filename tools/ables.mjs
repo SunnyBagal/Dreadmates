@@ -139,23 +139,23 @@ const S = {
   /** The great wave taken side on: us off our own rail, and her men off hers. Then the same again with our bow to it. */
   async surge() {
     for (const [n, rail] of [['ours', 0.4], ['her', 2.5]]) {
-      const p = await sea(5, 45), beam = await p.evaluate(() => window.__dm.net().ship.beam); await send(p, { place: [beam - rail, 1.5, 0.6], ult: 100 }); await aim(p); await wait(p, 500); await p.keyboard.press('x');
-      for (let i = 0; i < 24; i++) { await wait(p, 330); const o = await p.evaluate(() => { const n = window.__dm.net(), s = n.voyage; return [s.t, s.swell.from ? +(s.t - s.swell.from).toFixed(1) : -1, s.foes[0].men]; }); log(n, i, o, await me(p)); if (n === 'her' && i === 5) await her(p, -9, 7, 9); if (i > 4 && i < 20) await shot(p, `surge-${n}-${i}`); }
+      const p = await sea(5, n === 'her' ? 24 : 45), beam = await p.evaluate(() => window.__dm.net().ship.beam); await send(p, { place: [beam - rail, 1.5, 0.6], ult: 100 }); await aim(p); await wait(p, 500); await p.keyboard.press('x');
+      for (let i = 0; i < 24; i++) { await wait(p, 330); const o = await p.evaluate(() => { const n = window.__dm.net(), s = n.voyage; return [s.t, s.swell.from ? +(s.t - s.swell.from).toFixed(1) : -1, s.foes[0].men]; }); log(n, i, o, await me(p)); if (n === 'her' && i > 3) await her(p, -11, 7, 9); if (i > 4 && i < 20) await shot(p, `surge-${n}-${i}`); }
       await p.context().close();
     }
   },
   /** On a raider's deck as the whale comes up under her: from our own eyes, and from beside her with her men reeling. */
   async dazed() {
     for (const n of ['eyes', 'beside']) {
-      const p = await sea(9, 42); await send(p, { place: [1.2, 1.5, 0.6], ult: 100, mates: false }); await aim(p); await wait(p, 500); await p.keyboard.press('x'); await wait(p, 2700); await send(p, { aboard: [0, 1] }); await look(p, 0, -0.1);
-      for (let i = 0; i < 14; i++) { await wait(p, 420); if (n === 'beside') await her(p, -8, 6, 6, 2.4); await shot(p, `dazed-${n}-${i}`); log('dazed', n, i, await me(p), await p.evaluate(() => { const s = window.__dm.net(); return [s.self.daze, [...s.voyage.foes[0].fencers].map((m) => m.plight), +s.voyage.foes[0].ship.flood.toFixed(2)]; })); }
+      const p = await sea(9, 42); await send(p, { place: [1.2, 1.5, 0.6], ult: 100, mates: false }); await aim(p); await wait(p, 500); await p.keyboard.press('x'); await wait(p, 3000); await send(p, { aboard: [0, 1] }); await look(p, 0, -0.1);
+      for (let i = 0; i < 14; i++) { await wait(p, 150); if (n === 'beside') await her(p, -8, 6, 6, 2.4); await shot(p, `dazed-${n}-${i}`); log('dazed', n, i, await me(p), await p.evaluate(() => { const s = window.__dm.net(); return [s.self.daze, [...s.voyage.foes[0].fencers].map((m) => m.plight), +s.voyage.foes[0].ship.flood.toFixed(2)]; })); }
       await p.context().close();
     }
   },
   /** The smoke bomb among her men by day and by night, from our deck, from beside her, and from inside it on her deck; and one at our own feet. */
   async bomb() {
     for (const hour of [11, 23]) {
-      const p = await sea(10, 15, `hour=${hour}`); await send(p, { place: [1.2, 1.5, 0.6] }); await wait(p, 500); await aim(p, 2.2); await wait(p, 100); await p.keyboard.press('q'); for (let i = 0; i < 4; i++) { await wait(p, 60); await shot(p, `bomb-fly-${hour}-${i}`); }
+      const p = await sea(10, 15, `hour=${hour}`); await send(p, { place: [1.2, 1.5, 0.6] }); await wait(p, 300); await aim(p, 2.6, 6.5); await wait(p, 40); await p.keyboard.press('q'); for (let i = 0; i < 4; i++) { await wait(p, 60); await shot(p, `bomb-fly-${hour}-${i}`); }
       await wait(p, 500); await shot(p, `bomb-burst-${hour}`); log('bomb', await works(p)); await her(p, -9, 6, 8); await wait(p, 200); await shot(p, `bomb-her-${hour}`); const w = (await works(p)).find((o) => o.kind === 17); await cam(p);
       if (w) { await send(p, { aboard: [w.x, w.z] }); await wait(p, 500); await shot(p, `bomb-in-${hour}`); await send(p, { aboard: [w.x, w.z - 4.5] }); await look(p, 0, -0.05); await wait(p, 400); await shot(p, `bomb-aboard-${hour}`); } await p.context().close();
     }
