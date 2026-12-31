@@ -345,6 +345,8 @@ for (const [n, level, k] of [['sloop', 4, 0.8], ['cutter', 1, 1], ['brig', 2, 1.
     [`far_${n}`]: { ...side, cam: ship([-195, 6, 44], [0, 8, 0]) },
   });
 }
+// Either side of where a raider changes to her plain far shape. See `peek` in shipmesh.ts.
+for (const far of [70, 90]) SHOTS[`foeswap${far}`] = { storm: 0, hour: 11, wait: 3000, foe: { far, bearing: 1.5, heading: 0.4 }, test: { holdFire: true }, cam: ship([3, 6, 0], [60, 5, 4]) };
 // The raider beside ours, near, and at 200 metres by day, at dusk and at night.
 for (const [n, hour, storm] of [['', 11, 0], ['dusk', 19.6, 0], ['night', 23, 0], ['storm', 11, 1]]) Object.assign(SHOTS, {
   [`foenear${n}`]: { storm, hour, sail: 1, wait: 3500, foe: { far: 30, bearing: 1.5, heading: 0 }, test: { holdFire: true }, cam: ship([-14, 5, -12], [16, 6, 2]) },
