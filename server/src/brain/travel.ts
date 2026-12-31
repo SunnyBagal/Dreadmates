@@ -1,4 +1,4 @@
-import { STATION, BTN, FRAME, LOAD, bucketHook, hullHalfWidth, foeOf, isBucket, islandAt, landFloor, onDeck, onFoe, onShip, RAIDER, shipToWorld, stationById, worldToShip, type ShipDef } from '@dreadmates/shared';
+import { STATION, BTN, FRAME, LOAD, bucketHook, deckHeight, hullHalfWidth, foeOf, isBucket, islandAt, landFloor, onDeck, onFoe, onShip, RAIDER, shipToWorld, stationById, worldToShip, type Pose, type ShipDef } from '@dreadmates/shared';
 import { VAULT, dash, vault } from './quick.ts';
 import type { Brains } from './brains.ts';
 import { flat, vec, type Mind } from './mind.ts';
@@ -14,7 +14,8 @@ export function railOf(d: ShipDef): Rail[] {
   const net = deckOf(d), best = new Map<string, Rail>();
   for (let i = 0; i < net.size; i++) {
     const x = net.x(i), y = net.y[i], z = net.z(i), side = x < 0 ? -1 : 1;
-    if (!(y > d.deck - 0.1) || z > d.bow - 1.8 || z < d.stern + 1 || Math.abs(x) < hullHalfWidth(d, z) - 1.05) continue;
+    // On the open deck, and not in a cabin under it.
+    if (!(y > deckHeight(d, z) - 0.1) || z > d.bow - 1.8 || z < d.stern + 1 || Math.abs(x) < hullHalfWidth(d, z) - 1.05) continue;
     const key = `${side} ${z}`, was = best.get(key);
     if (!was || Math.abs(x) > Math.abs(was.x)) best.set(key, { x, y, z, side });
   }
@@ -34,8 +35,9 @@ export function go(b: Brains, m: Mind, frame: number, x: number, y: number, z: n
   const { p, body } = m, d = b.world.def;
   if (onShip(p.frame) && onShip(frame)) return body.walk(d, b.ways, x, y, z, near, pace, dt);
   if (onFoe(p.frame) && p.frame === frame) return body.walk(RAIDER, b.ways, x, y, z, near, pace, dt);
-  if (onDeck(p.frame)) { if (onShip(frame)) overboard(b, m, b.world.pose.x, b.world.pose.z, dt); else overboard(b, m, x, z, dt); return false; }
+  if (onDeck(p.frame)) { const to = onShip(frame) ? b.world.pose : onFoe(frame) ? b.world.battle.foes[foeOf(frame)].pose : undefined; overboard(b, m, to ? to.x : x, to ? to.z : z, dt); return false; }
   if (onShip(frame)) { board(b, m, dt); return false; }
+  if (onFoe(frame)) { scale(b, m, b.world.battle.foes[foeOf(frame)].pose); return false; }
   const far = Math.hypot(x - p.x, z - p.z);
   if (far < near) return true;
   if (p.frame === FRAME.LAND) {
@@ -68,7 +70,7 @@ function overboard(b: Brains, m: Mind, x: number, z: number, dt: number): void {
   worldToShip(pose, x, 0, z, l);
   const side = Math.abs(l.x) < d.beam && Math.abs(l.z) < d.bow ? 1 : l.x < 0 ? -1 : 1;
   const r = railBy(d, l.x, Math.max(d.stern + 1.5, Math.min(d.bow - 2.5, l.z)), side);
-  if (p.y > d.deck + d.rail - 0.3 && Math.abs(p.x) > hullHalfWidth(d, p.z) - 0.6 && p.z > d.quarterZ) { body.drift(side, 0); return; }
+  if (p.y > d.deck + d.rail - 0.3 && Math.abs(p.x) > hullHalfWidth(d, p.z) - 0.6 && p.z > d.quarterZ) { body.drift(side, 0); if (p.grounded) body.hold(BTN.JUMP); return; }
   if (!p.grounded) { body.drift(side, 0); return; }
   if (!body.walk(d, b.ways, r.x, r.y, r.z, 0.35, 1, dt)) return;
   const out = side * Math.PI / 2;
@@ -77,6 +79,16 @@ function overboard(b: Brains, m: Mind, x: number, z: number, dt: number): void {
   if (m.handy(b).act === 'ashore') { body.press(BTN.USE); return; }
   shipToWorld(pose, side * (hullHalfWidth(d, p.z) + 1.5), 0, p.z, w);
   body.drift(side, 0); body.hold(BTN.JUMP);
+}
+
+/** Up a raider's side from the water, wherever he comes to it. */
+function scale(b: Brains, m: Mind, pose: Pose): void {
+  const { p, body } = m;
+  worldToShip(pose, p.x, 0, p.z, l);
+  const z = Math.max(RAIDER.stern + 1.5, Math.min(RAIDER.bow - 3, l.z)), side = l.x < 0 ? -1 : 1;
+  shipToWorld(pose, side * hullHalfWidth(RAIDER, z), 0, z, w);
+  if (Math.hypot(w.x - p.x, w.z - p.z) < 3) body.hold(BTN.JUMP);
+  body.drift(w.x - p.x, w.z - p.z);
 }
 
 /** Back aboard from the shore or the water, by the nearest ladder or straight up the side. */

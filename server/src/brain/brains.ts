@@ -8,6 +8,7 @@ import { PRESS } from '../pilot.ts';
 import { choose } from './foes.ts';
 import type { LootSchema, PlayerSchema } from '../schema.ts';
 import { GUNNER, PRIZED, TOLD } from './kinds.ts';
+import { prize } from './jobs-loot.ts';
 import { JOB, JOBS, ORDERED, SHOWN, needs } from './jobs.ts';
 import { DONE, FAIL, Mind, flat, vec, type Job, type World } from './mind.ts';
 import { Trail, apart, within } from './company.ts';
@@ -198,7 +199,7 @@ export class Brains {
   private left: Foe | undefined;
   private visited(over: PlayerSchema | undefined): Foe | undefined {
     const { battle, st } = this.world, one = over ?? this.folk.find((p) => onFoe(p.frame) && st.hp[p.slot] > 0), her = one ? battle.foes[foeOf(one.frame)] : this.left;
-    this.left = her?.boardable && (one || this.folk.some((p) => !p.bot && p.frame === FRAME.WATER && st.hp[p.slot] > 0 && flat(p, her) < BESIDE)) ? her : undefined;
+    this.left = her?.boardable && (one || this.folk.some((p) => p.frame === FRAME.WATER && st.hp[p.slot] > 0 && flat(p, her) < BESIDE)) ? her : undefined;
     return this.left;
   }
   /** Which raiders have been near enough to fight us. */
@@ -416,10 +417,13 @@ export class Brains {
     this.foe = this.foes.find((f) => f === theirs) ?? choose(this.foes, st.mark - 1, w.sim, this.foe);
     this.target = this.foe?.boarded ? choose(this.foes, st.mark - 1, w.sim, this.target, true) ?? this.foe : this.foe;
     // Some of ours are on her, whether she has struck or not: he lies beside her until they are off.
-    this.prey = theirs?.is === FOE.TAKEN ? theirs : this.foe;
+    // And beside a beaten one whose hold the mates were told to empty.
+    const spoils = theirs || this.foe ? undefined : prize(this);
+    this.prey = theirs?.is === FOE.TAKEN ? theirs : this.foe ?? spoils;
     // Told to one mate, it is still Bo who must bring us there, unless he has orders of his own.
     const his = this.mindOf(BO)?.order;
     war.board = theirs !== undefined || w.helm.close || his === ORDER.FIGHT || (his === ORDER.NONE && this.minds.some((m) => m.order === ORDER.FIGHT)); war.aboard = theirs !== undefined;
+    if (spoils || (this.foe && this.foe === prize(this))) war.board = true;
     let guns = 0; this.manned = false;
     for (const p of this.folk) { const c = w.def.cannons[p.station - STATION.CANNON]; if (c) { guns++; if (!p.bot) { this.manned = true; war.side = war.side && war.side !== c.side ? 0 : c.side; } } }
     war.guns = guns > 0;

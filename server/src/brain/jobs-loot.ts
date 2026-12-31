@@ -1,4 +1,5 @@
-import { BO, ACT, BTN, COUNTER_AT, FRAME, HERO, LOOT, ORDER, PIT, TRADER, TREASURE, atTrader, digSite, inWreck, PLAYER, SHARK, worth, isBucket, landFloor, onShip } from '@dreadmates/shared';
+import { BO, ACT, BTN, COUNTER_AT, FRAME, HERO, LOOT, LOOT_SLOTS, MEN, ORDER, PIT, PRIZE, RAIDER, TRADER, TREASURE, atTrader, digSite, inWreck, PLAYER, SHARK, worth, isBucket, floatsFor, foeOf, landFloor, onFoe, onShip } from '@dreadmates/shared';
+import { FOE, type Foe } from '../foe.ts';
 import type { Brains } from './brains.ts';
 import { JOB } from './kinds.ts';
 import { DONE, FAIL, GOING, flat, vec, type Job, type Mind } from './mind.ts';
@@ -139,12 +140,64 @@ const DIG: Job = {
   },
 };
 
-/** Pick something up off the ground, or off our own deck when it is to be sold. */
+/** Metres from a raider at which a mate will swim across to her. */
+const ACROSS = 40;
+/** Seconds it takes to go down into a raider's hold and be off her again from close by, for each metre further, and only to get off her. Metres at which nobody need think of sharks. */
+const BELOW = { trip: 26, metre: 0.7, out: 14, near: 16 } as const;
+/** Seconds until a beaten raider goes down. */
+const left = (f: Foe): number => floatsFor(f.flood) - (f.is === FOE.TAKEN ? Math.min(PRIZE.rest, f.held) : 0);
+/** Are her crew all down, and is she still afloat? */
+const beaten = (f: Foe): boolean => f.boardable && !(f.men & MEN.all);
+/** A beaten raider worth lying beside, for the mates who were told to loot and have heard nothing newer from the helm. */
+export function prize(b: Brains): Foe | undefined {
+  const { battle, st, sim } = b.world;
+  if (!b.minds.some((m) => m.order === ORDER.LOOT && !m.down && m.told >= b.sailedAt)) return undefined;
+  return battle.foes.find((f) => beaten(f) && flat(f, sim) < 150 && left(f) > BELOW.trip + 6 && (f.sailing || st.loot.some((a) => a.kind && !a.by && a.frame === f.frame)));
+}
+/** May he go over to her, or stay aboard her for one thing more? Only if he was told to loot, and while there is time. */
+function crosses(b: Brains, m: Mind, f: Foe): boolean {
+  const { sim, st } = b.world, { p } = m;
+  if (m.order !== ORDER.LOOT || !beaten(f) || sim.flood >= 1) return false;
+  // Told since then to sail somewhere: he comes off her.
+  if (b.asked && m.told < b.sailedAt) return false;
+  if (p.frame === f.frame) return left(f) > (p.y < RAIDER.deck - 1 ? BELOW.out + 2 : BELOW.out + 8);
+  // Bo stays by our ship unless it was he who was told, and so does whoever minds her.
+  if ((p.slot === BO && !m.named) || m === b.keeper || st.hp[p.slot] < 50) return false;
+  const far = flat(b.at(p, w), f);
+  if (left(f) < BELOW.trip + Math.max(0, far - BELOW.near) * BELOW.metre) return false;
+  if (p.frame === FRAME.WATER) return far < ACROSS;
+  // Not from a ship under way, nor to one.
+  return sim.speed < 1.5 && f.speed < 1.5 && far < ACROSS && (far < BELOW.near || !st.sharks.some((s) => s.act !== SHARK.GONE && s.act !== SHARK.DEAD));
+}
+
+/** Off a raider who is about to go down, whatever else he was told. Only with whom he was told to follow does he stay a little longer. */
+const QUIT: Job = {
+  id: JOB.QUIT, name: 'leave her', shared: true, laden: true,
+  seek(b, m, offer) {
+    const f = b.world.battle.foes[foeOf(m.p.frame)], chief = m.order === ORDER.FOLLOW ? b.person(m.by) : undefined;
+    if (f && beaten(f) && left(f) < BELOW.out && chief?.frame !== m.p.frame && b.world.sim.flood < 1) offer(0, 130);
+  },
+  act(b, m, dt) { if (!onFoe(m.p.frame)) return DONE; go(b, m, FRAME.SHIP, 0, 0, 0, 1, dt); return GOING; },
+};
+/** Pick something up off the ground, out of a beaten raider's hold, or off our own deck when it is to be sold. */
 const LIFT: Job = {
   id: JOB.LIFT, name: 'fetch', fills: true,
   seek(b, m, offer) {
     const { st, sim, pose } = b.world, selling = b.world.helm.docked(b.world.def, sim) === TRADER && m.order === ORDER.LOOT;
-    if (m.p.load || m.p.frame === FRAME.WATER || (sim.speed > 1.5 && onShip(m.p.frame))) return;
+    if (m.p.load) return;
+    // Bo leaves the wheel for it when it was he who was told.
+    const keen = m.p.slot === BO && onShip(m.p.frame) ? 12 : 0;
+    for (const f of b.world.battle.foes) {
+      if (!crosses(b, m, f)) continue;
+      // Nobody has set foot on her yet: she is ours as soon as somebody does.
+      if (f.sailing) { if (m.p.frame !== f.frame) offer(LOOT_SLOTS + f.id, 45 + keen); continue; }
+      for (let i = 0; i < st.loot.length; i++) {
+        const a = st.loot[i];
+        if (!a.kind || a.by || a.deep || a.frame !== f.frame || (a.kind === LOOT.FRUIT && b.full) || theirs(b, a.x, a.z, a.frame)) continue;
+        offer(i, (BIG(a.kind) || a.kind === LOOT.COFFER ? 49 : 45) - (m.p.frame === f.frame ? flat(a, m.p) * 0.1 : 1) + keen);
+      }
+    }
+    if (m.p.frame === FRAME.WATER || (sim.speed > 1.5 && onShip(m.p.frame))) return;
     for (let i = 0; i < st.loot.length; i++) {
       const a = st.loot[i];
       if (!a.kind || a.by || a.deep) continue;
@@ -164,7 +217,14 @@ const LIFT: Job = {
   act(b, m, dt) {
     const a = b.world.st.loot[m.at], { p, body } = m;
     if (p.load && !isBucket(p.load)) return DONE;
+    if (m.at >= LOOT_SLOTS) {
+      const f = b.world.battle.foes[m.at - LOOT_SLOTS];
+      if (p.frame === f.frame || !crosses(b, m, f)) return DONE;
+      go(b, m, f.frame, 0, RAIDER.deck, 0, 1, dt);
+      return GOING;
+    }
     if (!a.kind || a.by || a.deep) return DONE;
+    if (onFoe(a.frame) && !crosses(b, m, b.world.battle.foes[foeOf(a.frame)])) return DONE;
     const far = Math.hypot(a.x - p.x, a.z - p.z);
     if (p.frame === a.frame && far < 1.7 && Math.abs(a.y - p.y) < 1.2) {
       const yaw = body.toward(a.x, a.z);
@@ -198,7 +258,9 @@ const STOW: Job = {
     if (!a) return;
     const trader = m.p.frame === FRAME.LAND && Math.hypot(m.p.x - TRADER.x, m.p.z - TRADER.z) < TRADER.r + 20;
     if ((trader && forSale(a)) || (m.order === ORDER.LOOT && forSale(a) && b.world.helm.docked(b.world.def, b.world.sim) === TRADER)) return;
-    offer(0, onShip(m.p.frame) ? 53 : 51);
+    // Off a raider with it, whatever he has been told since: set down there it would go to the bottom with her.
+    const out = (onFoe(m.p.frame) || m.p.frame === FRAME.WATER) && m.order !== ORDER.FOLLOW && m.order !== ORDER.HOLD;
+    offer(0, onShip(m.p.frame) ? 53 : out ? 91 : 51);
   },
   act(b, m, dt) {
     const a = b.carried(m.p), { p, body } = m;
@@ -249,4 +311,4 @@ const SELL: Job = {
     return GOING;
   },
 };
-export const FINDS: readonly Job[] = [HOOK, SWIM, RAISE, DIG, LIFT, STOW, SELL];
+export const FINDS: readonly Job[] = [HOOK, SWIM, RAISE, DIG, LIFT, STOW, SELL, QUIT];
