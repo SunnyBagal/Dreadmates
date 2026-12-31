@@ -20,8 +20,8 @@ export function lastChoice(): { hero?: number; name?: string; team?: number[]; f
 
 /** The pictures of each hero's two moves: on Q, and on X. */
 export const ABLE: Record<number, [Icon, Icon]> = {
-  [HERO.ROOK]: ['grapple', 'aboard'], [HERO.EMBER]: ['keg', 'choir'], [HERO.NIX]: ['stream', 'chain'], [HERO.TULLY]: ['bulwark', 'spared'],
-  [HERO.GALE]: ['gale', 'wave'], [HERO.SILK]: ['straw', 'fleet'], [HERO.SAFFRON]: ['pot', 'supper'], [HERO.JUNO]: ['figs', 'family'], [HERO.MARLOW]: ['harpoon', 'whale'], [HERO.SMOKE]: ['flare', 'beacon'],
+  [HERO.ROOK]: ['grapple', 'aboard'], [HERO.EMBER]: ['keg', 'choir'], [HERO.NIX]: ['stream', 'maw'], [HERO.TULLY]: ['bulwark', 'spared'],
+  [HERO.GALE]: ['gale', 'wave'], [HERO.SILK]: ['straw', 'fleet'], [HERO.SAFFRON]: ['pot', 'supper'], [HERO.JUNO]: ['figs', 'family'], [HERO.MARLOW]: ['harpoon', 'whale'], [HERO.SMOKE]: ['bomb', 'fog'],
 };
 
 /** Does she lie tied up where ships are changed? Near enough: the server has the last word, and where it says no she waits at the next pier. */
@@ -318,7 +318,7 @@ export class Chooser {
       if (!p) {
         // The captain may fill it: the plus signs on the pirates light up. Everybody else sees that there is room.
         const open = el(lead ? 'button' : 'div', 'open-seat');
-        open.append(el('i'), el('b', '', 'Open seat'), el('span', '', lead ? 'Add a mate' : 'Room for a friend'));
+        open.append(el('i'), el('b', '', 'Open seat'), el('span', '', lead ? 'Add a mate' : 'For a friend'));
         if (lead) open.onclick = () => this.point();
         seat.replaceChildren(open); continue;
       }

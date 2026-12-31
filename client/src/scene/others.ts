@@ -1,7 +1,7 @@
 import { B, type Look } from './bones.ts';
 import type { V } from './build.ts';
 import { mix, ring, step, type Clay } from './clay.ts';
-import { arc, arm, boot, edge, face, hands, leg, mouth, rope, skirt } from './five.ts';
+import { arc, arm, boot, edge, face, hands, leg, mouth, rope, skirt, type Skin } from './five.ts';
 
 /** Gale, Silk, Saffron, Juno and Marlow, sculpted whole like the first five. */
 
@@ -10,6 +10,8 @@ const open = (n: number, y: number, rx: number, rz: number, gap: number, lift: (
 /** A band with thickness, round the body or a limb: a belt, a cuff, a ring of iron. */
 const band = (c: Clay, o: V, rx: number, rz: number, high: number, n = 14, thick = 0.018): void => c.loft([ring([o[0], o[1] + high / 2, o[2]], rx - thick, rz - thick, n), ring([o[0], o[1] + high / 2 - 0.004, o[2]], rx, rz, n), ring([o[0], o[1] - high / 2 + 0.004, o[2]], rx, rz, n), ring([o[0], o[1] - high / 2, o[2]], rx - thick, rz - thick, n)]);
 const buckle = (c: Clay, y: number, z: number, hex: number, dark: number, w = 0.11): void => { c.color(hex); c.shine = 1; c.box([0, y, z], w, w * 0.86, 0.026); c.shine = 0; c.color(dark); c.box([0, y, z + 0.009], w * 0.52, w * 0.42, 0.02); };
+/** A colour part of the way from one to another. */
+const between = (a: number, b: number, k: number): number => [16, 8, 0].reduce((n, q) => n | (Math.round(mix(a >> q & 255, b >> q & 255, k)) << q), 0);
 const strands = (_: number, i: number): number => (i % 2 ? 1.14 : 0.84);
 
 /**
@@ -137,6 +139,123 @@ function silk(c: Clay, K: Look): void {
     for (let k = 0; k < 3; k++) { const g = -0.3 + k * 0.26, o: V = put([[-0.215 + k * 0.012, 1.655, 0.06 - k * 0.012]])[0], q = (u: number, v: number): V => [o[0] - 0.008 * k - 0.012 + (u * Math.cos(g) - v * Math.sin(g)) * 0.45 - v * 0.12, o[1] + u * Math.sin(g) + v * Math.cos(g), o[2] + u * Math.cos(g) * 0.9 + 0.012 * k]; c.color(china); c.loft([[q(-0.04, 0), q(0.04, 0)], [q(-0.04, 0.17), q(0.04, 0.17)]], { open: true, lining: china }); } }
 }
 
+/** Dark lashes along the edge of each lid, drawn out to a point, and a touch of colour above them. `lid` and `slant` as the face has them. */
+function lashes(c: Clay, on: Skin, R: number, lid: number, slant: number, hex: number, powder: number, skin: number): void {
+  const down = (0.22 + lid * 0.42) * Math.PI, wide = Math.sin(down) * 1.13 * R, high = Math.cos(down) * 1.13 * R;
+  c.both((s) => {
+    const o: V = [s * 0.086, 1.452, on(0.086, 1.452)[2] - 0.02], tilt = slant * s, at = (x: number, y: number, z: number): V => [o[0] + x * Math.cos(tilt) - y * Math.sin(tilt), o[1] + x * Math.sin(tilt) + y * Math.cos(tilt), o[2] + z], rim = arc(5, (t) => { const g = Math.PI * (1 - t); return at(s * Math.cos(g) * wide * 1.03, high, Math.sin(g) * Math.sin(down) * 0.0407 + 0.002); });
+    c.color(hex); c.tube([...rim, at(s * (wide + 0.02), high + 0.019, 0.003)], [0.001, 0.003, 0.005, 0.006, 0.007, 0.0065, 0.0005], 3); c.tube([rim[4], at(s * (wide + 0.007), high + 0.027, 0.017)], [0.005, 0.0005], 3);
+    c.color(powder); c.loft([0.55, 0.9].map((k) => arc(5, (t): V => { const g = Math.PI * (0.93 - t * 0.86), a = down * k; return at(s * Math.cos(g) * Math.sin(a) * 1.17 * R, Math.cos(a) * 1.17 * R, Math.sin(g) * Math.sin(a) * 0.0385 + 0.0012); })), { open: true, hex: (r) => (r ? powder : skin) });
+  });
+}
+/** Full lips, shut, in a smile that keeps its reasons to itself, and a little colour on each cheek. */
+function smile(c: Clay, on: Skin, w: number, y: number, up: number, lip: number, blush: number, skin: number, lean = 0): void {
+  const mid = (t: number): number => y + (2 * t - 1) ** 2 * up + (t - 0.5) * lean, full = (t: number): number => Math.sin(t * Math.PI), line = (drop: number, lift: number, r: number[]): void => c.tube(arc(6, (t) => on(mix(-w, w, t), mid(t) + full(t) * drop, lift)), r, 4);
+  c.color(lip, 1.05); line(0.0075, 0.004, [0.0012, 0.0052, 0.0078, 0.0066, 0.0078, 0.0052, 0.0012]); c.color(lip, 1.22); line(-0.0125, 0.004, [0.0012, 0.006, 0.0098, 0.0112, 0.0098, 0.006, 0.0012]); c.color(0x3a1210); line(-0.001, 0.0095, [0.001, 0.0022, 0.0028, 0.0026, 0.0028, 0.0022, 0.001]);
+  c.color(between(skin, blush, 0.4)); c.both((s) => c.loft([0.45, 1].map((k) => Array.from({ length: 8 }, (_, i): V => { const g = i / 8 * Math.PI * 2; return on(s * (0.15 + Math.cos(g) * 0.042 * k), 1.366 + Math.sin(g) * 0.026 * k, 0.0014); })), { caps: [true, false], hex: (r) => (r ? skin : between(skin, blush, 0.4)) }));
+}
+/** A long lock of hair along a path, thick in the middle, with a wave in it. */
+function lock(c: Clay, path: V[], wide: number, wave: number, seed: number, n = 8, sides = 5): void {
+  const at = (t: number): V => { const f = t * (path.length - 1), i = Math.min(path.length - 2, Math.floor(f)), k = f - i, a = path[i], b = path[i + 1]; return [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)]; };
+  c.tube(arc(n, (t) => { const p = at(t), g = t * 9 + seed; return [p[0] + Math.cos(g) * wave * t, p[1], p[2] + Math.sin(g) * wave * t]; }), Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return Math.max(0.002, wide * Math.sin(Math.PI * Math.min(1, 0.22 + t * 0.78)) ** 0.7 * (i % 2 ? 1.1 : 0.94)); }), sides, { shade: strands });
+}
 
+/**
+ * Saffron, the Cook. The warmest person on any sea and the last one to cross. A full-figured woman with a mane of dark waves under a saffron
+ * scarf, a bodice laced over her blouse, leather at her shoulders and forearms, and her copper pot, still hot, on her back.
+ */
+function saffron(c: Clay, K: Look): void {
+  const gold = 0xf0bd3c, sun = K.coat, cream = K.trim, wine = K.legs, copper = 0xc8703a, hide = 0x6b3a22, N = 14;
+  // Dark stockings, and boots laced with gold up the front.
+  c.both((s) => {
+    c.color(0x2a1a18); leg(c, s, [0.112, 0.088, 0.07]); boot(c, s, hide, 0.36, { r: 0.082, toe: 0.02 }); c.on = s > 0 ? B.footL : B.footR; c.color(hide, 0.75); band(c, [s * 0.13, 0.352, -0.005], 0.106, 0.106, 0.045, 10);
+    c.color(gold); for (let k = 0; k < 3; k++) { const y = 0.16 + k * 0.055, z = 0.082 + k * 0.005; for (const e of [1, -1]) c.tube([[s * 0.13 - e * 0.032, y, z - 0.004], [s * 0.13 + e * 0.032, y + 0.045, z - 0.003]], [0.005, 0.005], 3, { caps: [false, false] }); }
+  });
+  // A sleeveless blouse up to the collarbones, a full figure under it, and a wine bodice laced from beneath the bust to the hip.
+  const bust = (k: number) => (g: number): number => Math.max(0, Math.sin(g)) ** 1.6 * k * (1 - 0.16 * Math.exp(-(((g - Math.PI / 2) / 0.2) ** 2)));
+  c.on = B.torso; c.color(K.skin); c.loft([ring([0, 1.29, -0.015], 0.076, 0.072, 12), ring([0, 1.235, -0.012], 0.084, 0.078, 12), ring([0, 1.205, -0.008], 0.16, 0.112, 12), ring([0, 1.18, -0.004], 0.22, 0.14, 12)]);
+  c.color(cream); c.loft([ring([0, 1.2, -0.004], 0.19, 0.13, N), ring([0, 1.212, -0.002], 0.216, 0.15, N, { push: (_, i) => (i % 2) * 0.008 }), ring([0, 1.17, 0], 0.242, 0.17, N, { push: bust(0.03) }), ring([0, 1.115, 0.004], 0.256, 0.18, N, { push: bust(0.1) }), ring([0, 1.06, 0.004], 0.254, 0.178, N, { push: bust(0.114) }), ring([0, 1.005, 0.002], 0.22, 0.166, N, { push: bust(0.064) }), ring([0, 0.96, 0], 0.18, 0.152, N)], { shade: (r, i) => (i % 2 ? 1.04 : 0.92) * (r > 4 ? 0.82 : r === 1 ? 0.86 : 1) });
+  const waist = [ring([0, 1.0, 0.002], 0.227, 0.174, N, { push: bust(0.062), lift: (g) => -Math.max(0, Math.sin(g)) * 0.012 }), ring([0, 0.945, 0], 0.186, 0.16, N), ring([0, 0.875, 0], 0.158, 0.14, N), ring([0, 0.81, 0], 0.184, 0.162, N), ring([0, 0.738, 0], 0.262, 0.234, N, { lift: (g) => -(Math.max(0, Math.sin(g)) ** 6) * 0.05 })];
+  c.color(wine); c.loft(waist, { shade: (_, i) => (i % 2 ? 1.14 : 0.92) }); edge(c, [...waist[0], waist[0][0]], gold, 0.007); { const hem = ring([0, 1.212, -0.002], 0.219, 0.153, N); edge(c, [...hem, hem[0]], sun, 0.008); }
+  c.color(gold); for (let k = 0; k < 4; k++) { const y = 0.8 + k * 0.042, z = (h: number): number => (h < 0.875 ? mix(0.164, 0.142, step(0.81, 0.875, h)) : mix(0.142, 0.196, step(0.875, 0.99, h))); for (const e of [1, -1]) c.tube([[-0.034 * e, y, z(y)], [0, y + 0.02, z(y + 0.02) + 0.006], [0.034 * e, y + 0.04, z(y + 0.04)]], [0.005, 0.0055, 0.005], 3); }
+  // Two skirts to the knee, swinging: saffron with a wine border and gold diamonds along it, and cream beneath.
+  const M = 16, fold = (k: number) => (g: number, i: number): number => (i % 2 ? k : -k) + Math.sin(g * 3) * k * 0.6, side = (g: number): number => Math.max(0, Math.cos(g - 0.65)) ** 3; c.on = skirt(0.36, 0.72, 0.35); c.sway = (p) => step(0.7, 0.35, p[1]) * 0.03;
+  { const under = [ring([0, 0.52, -0.005], 0.29, 0.265, M), ring([0, 0.37, -0.012], 0.395, 0.37, M, { push: fold(0.018) })]; c.color(cream); c.loft(under, { lining: 0xb7a78c, shade: (_, i) => (i % 2 ? 1.04 : 0.84) });
+    const up = 0.13, over = [ring([0, 0.765, 0], 0.208, 0.184, M), ring([0, 0.7, 0], 0.284, 0.256, M, { push: fold(0.004) }), ring([0, 0.585, -0.004], 0.338, 0.312, M, { push: fold(0.011), lift: (g) => side(g) * up * 0.4 }), ring([0, 0.475, -0.008], 0.392, 0.366, M, { push: fold(0.017), lift: (g) => side(g) * up * 0.9 }), ring([0, 0.42, -0.01], 0.42, 0.392, M, { push: fold(0.02), lift: (g) => side(g) * up })];
+    c.color(sun); c.loft(over.slice(0, 4), { lining: 0xa86f12, shade: (r, i) => (i % 2 ? 1.12 : 0.84) * (r === 0 ? 0.85 : 1) }); c.color(wine); c.loft(over.slice(3), { lining: 0x5a1c1b, shade: (_, i) => (i % 2 ? 1.2 : 0.86) }); edge(c, [...over[4], over[4][0]], gold, 0.007);
+    c.color(gold); for (let i = 0; i < M; i += 2) { const a = over[3][i + 1], b = over[4][i + 1]; const p: V = [(a[0] + b[0]) / 2 * 1.012, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 * 1.012]; c.ball(p, 0.013, 0.016, 0.013, 4, 2); } }
+  // A broad belt slung on the hip, with a spice pouch, a sprig of herbs and a cook's knife in its sheath.
+  c.sway = 0; c.on = B.hips; { const at = (g: number, y = 0, off = 0): V => [Math.cos(g) * (0.29 + off), 0.705 - Math.cos(g - 0.4) * 0.028 + y, Math.sin(g) * (0.262 + off)]; c.color(hide); c.tube(arc(12, (t) => at(t * Math.PI * 2)), Array(13).fill([0.021, 0.009]), 4, { caps: [false, false], up: [0, 1, 0] }); const q = at(1.35, 0, 0.012); c.shine = 1; c.color(gold); c.box(q, 0.06, 0.054, 0.02, [0, 0.2, 0], 0.006); c.shine = 0; c.color(0x3a1d12); c.box([q[0], q[1], q[2] + 0.007], 0.03, 0.026, 0.016, [0, 0.2, 0], 0.002);
+    const b = at(2.45, -0.06, 0.02); c.color(0x9a6234); c.ball(b, 0.055, 0.062, 0.045, 7, 4); c.color(gold); c.ball([b[0] - 0.02, b[1] + 0.02, b[2] + 0.036], 0.01, 0.01, 0.008, 5, 3); const l = at(0.2, 0, 0.024); c.color(hide, 0.7); c.tube([[l[0], l[1] + 0.02, l[2]], [l[0] + 0.05, l[1] - 0.17, l[2] - 0.02]], [[0.012, 0.03], [0.008, 0.014]], 5); c.color(0xe9d3a2); c.tube([[l[0], l[1] + 0.02, l[2]], [l[0] - 0.012, l[1] + 0.105, l[2] + 0.004]], [0.013, 0.016], 6); }
+  // Bare arms, a leather guard on each shoulder edged in gold, and laced bracers.
+  c.both((s) => {
+    c.color(K.skin); arm(c, s, [0.084, 0.07, 0.063, 0.051], 10); c.on = s > 0 ? B.armL : B.armR; const cap = [ring([s * 0.285, 1.232, 0], 0.035, 0.05, 10), ring([s * 0.315, 1.205, 0], 0.09, 0.106, 10), ring([s * 0.34, 1.145, 0], 0.118, 0.13, 10), ring([s * 0.35, 1.085, 0], 0.122, 0.134, 10, { lift: (g) => -Math.max(0, s * Math.cos(g)) * 0.04 })]; c.color(wine); c.loft(cap, { caps: [true, false], lining: 0x3a1d12, shade: (r, i) => (r === 1 ? 1.25 : 0.95) * (i % 2 ? 1.06 : 0.94) }); edge(c, [...cap[3], cap[3][0]], gold, 0.007); 
+    c.on = s > 0 ? B.handL : B.handR; c.color(hide, 0.62); c.loft([ring([s * 0.366, 0.845, 0], 0.062, 0.062, 10), ring([s * 0.366, 0.84, 0], 0.079, 0.079, 10), ring([s * 0.381, 0.69, 0], 0.064, 0.064, 10), ring([s * 0.381, 0.686, 0], 0.05, 0.05, 10)]); c.color(gold); band(c, [s * 0.367, 0.832, 0], 0.082, 0.082, 0.014, 10, 0.01);
+  });
+  hands(c, K.skin, 1.3, 0.0148);
+  // A pendant, a red stone in gold, close at her throat.
+  c.on = B.torso; c.shine = 1; c.color(gold); c.tube([[-0.082, 1.262, 0.02], [-0.07, 1.215, 0.11], [0, 1.165, 0.226], [0.07, 1.215, 0.11], [0.082, 1.262, 0.02]], Array(5).fill(0.0055), 4); c.ball([0, 1.142, 0.252], 0.021, 0.027, 0.01, 7, 4); c.color(0xe0402c); c.ball([0, 1.142, 0.261], 0.012, 0.016, 0.008, 6, 3); c.shine = 0;
+  // The pot, polished copper, riding high on her back; steam, and the ladle.
+  { const o: V = [-0.03, 0.78, -0.4]; c.color(copper); c.shine = 1; c.spin(o, [[-0.03, 0.03], [-0.01, 0.13], [0.07, 0.2], [0.18, 0.225], [0.28, 0.205], [0.32, 0.18], [0.34, 0.205], [0.365, 0.205], [0.365, 0.175]], 12, { shade: (r, i) => (i % 2 ? 1.1 : 0.92) }); c.color(gold); c.spin(o, [[0.155, 0.226], [0.165, 0.235], [0.19, 0.235], [0.2, 0.225]], 12); c.both((s) => c.tube(arc(3, (t) => [o[0] + s * (0.2 + Math.sin(t * Math.PI) * 0.07), 1.03 + Math.cos(t * Math.PI) * 0.045, o[2]]), Array(4).fill(0.013), 4)); c.color(0xd9dde0); c.tube([[-0.1, 1.05, -0.44], [-0.24, 1.38, -0.5], [-0.27, 1.45, -0.52]], [0.011, 0.01, 0.009], 5); c.ball([-0.29, 1.5, -0.53], 0.052, 0.046, 0.052, 8, 4); c.shine = 0;
+    c.color(0xffb23a); c.glow = 0.7; c.spin(o, [[0.345, 0.18], [0.352, 0.09], [0.35, 0.001]], 12); c.glow = 0; c.color(hide); c.both((s) => c.tube([[s * 0.13, 1.19, -0.16], [s * 0.15, 1.02, -0.22], [s * 0.1, 0.86, -0.24]], Array(3).fill([0.022, 0.01]), 4)); }
+  // Her face: calm dark eyes under heavy lashes, arched brows, a small smile, and a beauty spot.
+  const on = face(c, { skin: K.skin, jaw: 0.8, long: 1.06, iris: 0x9a5a1e, lid: 0.5, slant: 0.05, eye: 0.054, brow: [1.527, 1.54], browHex: 0x1d1210, browThick: 0.0085, nose: [0.021, -0.006] });
+  lashes(c, on, 0.054, 0.5, 0.05, 0x120a0a, 0xa8642f, K.skin); smile(c, on, 0.05, 1.29, 0.011, 0xa8302f, 0xa8503a, K.skin, 0.006); c.color(0x1d0f0c); c.ball(on(0.088, 1.312, 0.0005), 0.0055, 0.0055, 0.003, 6, 3);
+  c.color(gold); c.shine = 1; c.both((s) => { c.tube(arc(8, (t) => [s * 0.25, 1.315 + Math.cos(t * 6.283) * 0.046, 0.012 + Math.sin(t * 6.283) * 0.046]), Array(9).fill(0.0075), 3, { caps: [false, false] }); }); c.shine = 0;
+  // A mane of dark waves, parted at one side, down past her shoulders, and one long fall in front.
+  c.on = B.head; c.color(K.hair, 1.25); c.loft([ring([0.02, 1.715, -0.03], 0.02, 0.02, 14), ring([0.01, 1.69, -0.03], 0.13, 0.13, 14), ring([0, 1.6, -0.04], 0.236, 0.226, 14, { lift: (g) => Math.max(0, Math.sin(g)) * 0.02 }), ring([0, 1.48, -0.065], 0.262, 0.215, 14, { lift: (g) => Math.max(0, Math.sin(g)) * 0.14 }), ring([0, 1.32, -0.09], 0.25, 0.17, 14, { lift: (g) => Math.max(0, Math.sin(g)) * 0.3 }), ring([0, 1.22, -0.1], 0.2, 0.12, 14, { lift: (g) => Math.max(0, Math.sin(g)) * 0.4 })], { shade: strands });
+  { const falls: [V[], number, number][] = [[[[0.2, 1.6, -0.02], [0.3, 1.44, -0.03], [0.32, 1.27, 0.0], [0.27, 1.12, 0.12], [0.22, 0.95, 0.22]], 0.07, 0.02], [[[0.2, 1.6, -0.08], [0.35, 1.44, -0.12], [0.4, 1.27, -0.14], [0.37, 1.1, -0.17]], 0.086, 0.022], [[[-0.2, 1.6, -0.02], [-0.3, 1.45, -0.04], [-0.33, 1.3, -0.05], [-0.3, 1.18, -0.03]], 0.07, 0.018], [[[-0.2, 1.6, -0.08], [-0.35, 1.44, -0.12], [-0.4, 1.27, -0.15], [-0.38, 1.1, -0.18]], 0.086, 0.022], [[[0.07, 1.66, -0.15], [0.13, 1.42, -0.27], [0.13, 1.24, -0.27], [0.1, 1.1, -0.23]], 0.1, 0.022], [[[-0.07, 1.66, -0.15], [-0.13, 1.42, -0.27], [-0.13, 1.24, -0.27], [-0.1, 1.1, -0.23]], 0.1, 0.022]];
+    falls.forEach(([path, w, wave], k) => { c.on = (p) => { const q = step(1.28, 1.14, p[1]) * 0.8; return [[B.head, 1 - q], [B.torso, q]]; }; c.color(K.hair, 1.2 + (k * 3 % 4) * 0.16); lock(c, path, w, wave, k * 1.7, 7); }); }
+  c.on = B.head; for (const [k, u, y, w] of [[0, -0.05, 1.552, 0.04], [1, -0.13, 1.53, 0.042], [2, -0.19, 1.485, 0.036], [3, 0.14, 1.545, 0.036], [4, 0.19, 1.5, 0.032]] as const) { c.color(K.hair, 1.35 + (k % 2) * 0.2); c.tube([[0.06, 1.65, 0.12], on(mix(0.06, u, 0.55), 1.595, 0.02), on(u, y, 0.018), on(u * 1.12, y - 0.05, 0.008)], [[w * 0.7, 0.02], [w, 0.02], [w * 0.8, 0.014], 0.002], 5, { up: [0, 0, 1], shade: strands }); }
+  // The scarf across her hair, knotted low on one side, its two ends flying.
+  { const tie = [[1.575, 0.236, 0.226], [1.582, 0.258, 0.246], [1.635, 0.245, 0.232], [1.69, 0.18, 0.172], [1.706, 0.13, 0.125]].map(([y, rx, rz]) => ring([0, y, -0.024], rx, rz, 16, { lift: (g) => Math.sin(g) * 0.042 - Math.cos(g) * 0.014 })); c.color(sun); c.loft(tie, { shade: (r, i) => (i % 2 ? 1.08 : 0.88) * (r === 2 ? 1.1 : 1) }); }
+  c.color(sun); c.ball([0.268, 1.585, 0.03], 0.036, 0.042, 0.042, 6, 3); c.sway = (p) => step(1.6, 1.3, p[1]) * 0.03; for (const [z, y, x, w] of [[-0.03, 1.3, 0.5, 0.055], [0.05, 1.42, 0.47, 0.046]]) { const e: V[][] = [[[0.275, 1.6, z * 0.4 - 0.004], [0.285, 1.565, z * 0.4 + 0.024]], [[0.4, 1.53, z - w * 0.5], [0.385, 1.48, z + w * 0.7]], [[x, y, z - w * 0.8], [x - 0.045, y - 0.02, z + w]]]; c.color(sun); c.loft(e, { open: true, lining: 0xa86f12 }); edge(c, e[2], wine, 0.005); } c.sway = 0; c.color(sun);
+}
 
-export const OTHERS: Record<number, (c: Clay, K: Look) => void> = { 8: gale, 9: silk, 12: marlow };
+/**
+ * Juno, and Figs. A grown woman, quick as a cat, who has never paid for anything and never been caught twice. Long chestnut hair swept across one
+ * eye and tied up behind, leather straps, long gloves with no fingers; and on her back a carpet that was somebody's this morning.
+ */
+function juno(c: Clay, K: Look): void {
+  const rose = K.coat, jade = K.trim, plum = K.legs, gold = 0xf4c84a, cream = 0xf6ead0, hide = 0x5b3826, dark = 0x39221a, N = 14;
+  // Breeches, and high boots with two straps to each.
+  c.both((s) => {
+    c.color(plum); leg(c, s, [0.106, 0.082, 0.066]); boot(c, s, hide, 0.42, { r: 0.08, toe: 0.014 }); c.on = s > 0 ? B.footL : B.footR; c.color(hide, 1.35); c.loft([ring([s * 0.13, 0.425, -0.005], 0.08, 0.08, 10), ring([s * 0.13, 0.435, -0.005], 0.108, 0.108, 10, { lift: (g) => Math.max(0, Math.sin(g)) * 0.04 }), ring([s * 0.13, 0.37, -0.005], 0.112, 0.112, 10, { lift: (g) => Math.max(0, Math.sin(g)) * -0.03 })], { lining: 0x3a2217 });
+    for (const y of [0.24]) { c.color(dark); band(c, [s * 0.13, y, -0.006], 0.088 + (y - 0.17) * 0.06, 0.088 + (y - 0.17) * 0.06, 0.024, 10, 0.012); c.color(gold); c.box([s * 0.13 + s * 0.02, y, 0.084 + (y - 0.17) * 0.05], 0.026, 0.03, 0.01, [0, s * 0.2, 0], 0.003); }
+  });
+  c.on = B.legR; c.color(dark); band(c, [-0.129, 0.59, 0], 0.113, 0.113, 0.028, 10, 0.012); c.color(hide, 1.3); c.box([-0.236, 0.575, 0.01], 0.045, 0.085, 0.075, [0, 0, 0], 0.01); c.color(gold); c.ball([-0.26, 0.59, 0.01], 0.007, 0.01, 0.01, 5, 3);
+  // A sleeveless rose top, high at the neck, ribbed, with a jade edge and jade buttons down one side.
+  c.on = B.torso; c.color(K.skin); c.loft([ring([0, 1.29, -0.015], 0.072, 0.068, 12), ring([0, 1.235, -0.012], 0.078, 0.073, 12)]);
+  const top = [ring([0, 1.258, -0.012], 0.082, 0.078, N), ring([0, 1.215, -0.01], 0.1, 0.09, N), ring([0, 1.2, -0.004], 0.19, 0.128, N), ring([0, 1.16, 0], 0.228, 0.158, N, { push: (g) => Math.max(0, Math.sin(g)) ** 2 * 0.018 }), ring([0, 1.09, 0.002], 0.23, 0.166, N, { push: (g) => Math.max(0, Math.sin(g)) ** 2 * 0.036 }), ring([0, 1.02, 0.002], 0.208, 0.16, N, { push: (g) => Math.max(0, Math.sin(g)) ** 2 * 0.016 }), ring([0, 0.94, 0], 0.172, 0.144, N), ring([0, 0.87, 0], 0.158, 0.138, N), ring([0, 0.82, 0], 0.176, 0.156, N)]; c.color(rose); c.loft(top, { shade: (_, i) => (i % 2 ? 1.1 : 0.88) }); edge(c, [...top[0], top[0][0]], jade, 0.008);
+  c.color(jade); for (const [x, y, z] of [[0.05, 1.18, 0.158], [0.062, 1.12, 0.195], [0.062, 1.06, 0.19], [0.056, 1.0, 0.165]]) c.ball([x, y, z], 0.0095, 0.0095, 0.008, 6, 3);
+  c.color(plum); c.loft([ring([0, 0.85, 0], 0.166, 0.146, N), ring([0, 0.76, 0], 0.216, 0.19, N), ring([0, 0.67, 0], 0.23, 0.204, N)]);
+  // Leather: two straps crossing at a ring over her chest, buckled, and two belts, one straight and one slung.
+  c.both((s) => { c.color(hide); c.tube([[s * 0.13, 1.205, -0.13], [s * 0.172, 1.228, -0.02], [s * 0.15, 1.19, 0.125], [s * 0.075, 1.12, 0.21], [0, 1.045, 0.197]], Array(5).fill([0.019, 0.007]), 4); c.tube([[0, 1.045, 0.197], [s * 0.1, 0.985, 0.158], [s * 0.18, 0.93, 0.04], [s * 0.16, 0.9, -0.09]], Array(4).fill([0.017, 0.007]), 4); c.color(gold); c.shine = 1; c.box([s * 0.116, 1.158, 0.176], 0.044, 0.032, 0.014, [-0.5, s * 0.5, s * 0.8], 0.004); c.shine = 0; });
+  c.shine = 1; c.color(gold); c.tube(arc(10, (t) => [Math.cos(t * 6.283) * 0.03, 1.045 + Math.sin(t * 6.283) * 0.03, 0.205]), Array(11).fill(0.0075), 4, { caps: [false, false] }); c.shine = 0;
+  c.color(jade); band(c, [0, 0.845, 0], 0.18, 0.16, 0.055, N); c.color(hide); band(c, [0, 0.79, 0], 0.212, 0.188, 0.036, N); buckle(c, 0.79, 0.188, gold, 0x2a1a13, 0.062);
+  c.on = B.hips; c.color(dark); c.tube(arc(12, (t) => { const g = t * Math.PI * 2; return [Math.cos(g) * 0.238, 0.715 + Math.cos(g) * 0.04, Math.sin(g) * 0.212]; }), Array(13).fill([0.015, 0.007]), 4, { caps: [false, false], up: [0, 1, 0] }); c.color(0x8a5a34); c.ball([-0.2, 0.65, 0.12], 0.052, 0.058, 0.04, 8, 5); c.color(gold); c.ball([-0.213, 0.665, 0.157], 0.01, 0.01, 0.008, 5, 3);
+  c.color(jade); c.sway = (p) => step(0.8, 0.35, p[1]) * 0.035; for (const [x, w, y] of [[0.17, 0.05, 0.4], [0.215, 0.045, 0.5]]) c.loft([[[x - 0.02, 0.83, 0.12], [x + 0.03, 0.83, 0.09]], [[x - w * 0.5, 0.64, 0.22], [x + w * 0.9, 0.64, 0.165]], [[x - w * 0.6, y, 0.245], [x + w * 1.1, y + 0.05, 0.185]]], { open: true, lining: 0x33806c, shade: (r, i) => (i ? 1.05 : 0.85) }); c.sway = 0; c.color(jade); c.ball([0.168, 0.843, 0.112], 0.04, 0.034, 0.032, 7, 4);
+  // Bare shoulders, and long gloves with no fingers: rose leather to above the elbow on the left, a buckled bracer on the right.
+  c.both((s) => {
+    c.color(K.skin); arm(c, s, [0.076, 0.066, 0.06, 0.05], 10); const low = s > 0 ? B.handL : B.handR, up = s > 0 ? B.armL : B.armR; if (s > 0) { c.on = (p) => { const k = step(0.92, 0.82, p[1]); return [[up, 1 - k], [low, k]]; }; c.color(rose, 0.72); c.tube([[0.334, 1.03, 0], [0.348, 0.96, 0], [0.36, 0.89, 0], [0.37, 0.8, 0], [0.382, 0.68, 0]], [0.083, 0.08, 0.075, 0.069, 0.06], 10, { caps: [false, false], shade: (i) => (i % 2 ? 1.08 : 0.92) }); c.on = up; c.color(gold); band(c, [0.335, 1.025, 0], 0.086, 0.086, 0.016, 10, 0.012); c.on = low; for (const y of [0.77]) { c.color(dark); band(c, [mix(0.379, 0.369, (y - 0.7) / 0.1), y, 0], 0.074, 0.074, 0.022, 10, 0.012); c.color(gold); c.box([0.376, y, 0.073], 0.026, 0.028, 0.01, [0, 0, 0], 0.003); } }
+    else { c.on = up; c.color(jade); band(c, [-0.322, 1.085, 0], 0.083, 0.083, 0.022, 10, 0.012); c.on = low; c.color(hide); c.loft([ring([-0.366, 0.845, 0], 0.06, 0.06, 10), ring([-0.366, 0.84, 0], 0.076, 0.076, 10), ring([-0.381, 0.69, 0], 0.063, 0.063, 10), ring([-0.381, 0.686, 0], 0.05, 0.05, 10)]); for (const y of [0.77]) { c.color(dark); band(c, [-0.372, y, 0], 0.076, 0.076, 0.02, 10, 0.012); c.color(gold); c.box([-0.372, y, 0.076], 0.026, 0.028, 0.01, [0, 0, 0], 0.003); } }
+  });
+  hands(c, K.skin, 1.28, 0.0148);
+  // A padded perch on her left shoulder, for him. A pack, a rolled carpet across it, and a spyglass that caught her eye.
+  c.on = B.torso; c.color(0x9a6a3c); c.ball([0.32, 1.185, 0], 0.115, 0.038, 0.11, 10, 4); c.color(gold); c.tube(arc(8, (t) => [0.32 + Math.cos(t * 6.283) * 0.113, 1.186, Math.sin(t * 6.283) * 0.108]), Array(9).fill(0.007), 4, { caps: [false, false] });
+  c.color(0x9c6d3f); c.loft([ring([0, 0.72, -0.26], 0.15, 0.08, 10, { square: 3 }), ring([0, 0.75, -0.28], 0.19, 0.11, 10, { square: 3 }), ring([0, 0.95, -0.29], 0.2, 0.12, 10, { square: 3 }), ring([0, 1.08, -0.28], 0.18, 0.11, 10, { square: 3 }), ring([0, 1.11, -0.28], 0.14, 0.08, 10, { square: 3 })], { caps: [true, true], shade: (_, i) => (i % 2 ? 1.08 : 0.92) }); c.color(0x6d4727); { const f = (y: number, z: number): V[] => arc(5, (t) => [mix(-0.19, 0.19, t), y - Math.sin(t * Math.PI) * (y < 1.03 ? 0.05 : 0), z]); c.loft([f(1.12, -0.19), f(1.135, -0.32), f(1.06, -0.41), f(0.94, -0.425)], { open: true, lining: 0x4a2f1c }); } c.color(gold); c.shine = 1; c.box([0, 0.905, -0.427], 0.05, 0.05, 0.015, [0, 0, 0], 0.006); c.shine = 0;
+  { const at = (x: number): V => [x, 0.67, -0.36], roll = 0.095; c.color(0xb5304a); c.tube([at(-0.54), at(0.54)], [roll, roll], 10, { caps: [false, false] }); for (const s of [1, -1]) { c.color(gold); c.tube([at(s * 0.48), at(s * 0.515)], [roll + 0.005, roll + 0.005], 10, { caps: [false, false] }); c.color(cream); c.tube([at(s * 0.535), at(s * 0.555)], [roll * 0.98, roll * 0.94], 10); c.color(0x7b1f36); c.tube([at(s * 0.554), at(s * 0.558)], [0.052, 0.052], 8); } c.color(hide); for (const x of [-0.13, 0.13]) c.tube([[x, 1.08, -0.39], [x, 0.8, -0.44], [x, 0.65, -0.46], [x, 0.57, -0.38]], Array(4).fill([0.016, 0.007]), 4); }
+  c.shine = 1; c.color(0xc9d2d8); c.tube([[0.12, 1.1, -0.3], [0.16, 1.24, -0.33]], [0.026, 0.026], 7); c.color(gold); c.tube([[0.16, 1.24, -0.33], [0.185, 1.33, -0.348]], [0.033, 0.036], 7); c.shine = 0;
+  // Her face: cool green eyes with a wing to the lashes, one brow a touch higher, a small crooked smile, and a few freckles.
+  const on = face(c, { skin: K.skin, jaw: 0.76, long: 1.08, iris: 0x3fae86, lid: 0.46, slant: 0.09, eye: 0.053, brow: [1.522, 1.546], browHex: 0x3a1c12, browThick: 0.0085, nose: [0.018, -0.006] });
+  lashes(c, on, 0.053, 0.46, 0.09, 0x1c0f0d, 0xc07a74, K.skin); smile(c, on, 0.046, 1.286, 0.009, 0xb23a48, 0xe58f74, K.skin, 0.012); c.color(0xb0693f); for (const [x, y] of [[0.115, 1.386], [0.145, 1.39], [-0.115, 1.386], [-0.145, 1.39]]) c.ball(on(x, y, 0.0024), 0.0036, 0.0036, 0.002, 5, 2);
+  c.shine = 1; c.both((s) => { c.color(gold); c.tube([[s * 0.245, 1.375, 0.01], [s * 0.25, 1.31, 0.014]], [0.005, 0.004], 4); c.color(jade); c.ball([s * 0.251, 1.288, 0.014], 0.013, 0.027, 0.013, 6, 4); }); c.shine = 0;
+  // Long chestnut hair: swept from a side parting across her brow, two falls before the ears, the rest tied high and hanging to her waist.
+  c.on = B.head; c.color(K.hair); c.loft([ring([0.02, 1.71, -0.03], 0.02, 0.02, 14), ring([0.01, 1.685, -0.03], 0.13, 0.13, 14), ring([0, 1.6, -0.035], 0.22, 0.214, 14), ring([0, 1.5, -0.055], 0.244, 0.215, 14, { lift: (g) => Math.max(0, Math.sin(g)) * 0.11 }), ring([0, 1.36, -0.075], 0.23, 0.18, 14, { lift: (g) => Math.max(0, Math.sin(g)) * 0.25 }), ring([0, 1.28, -0.08], 0.17, 0.12, 14, { lift: (g) => Math.max(0, Math.sin(g)) * 0.33 })], { shade: strands });
+  for (const [k, u, y, w] of [[0, -0.02, 1.572, 0.046], [1, -0.09, 1.55, 0.05], [2, -0.155, 1.51, 0.05], [3, -0.2, 1.45, 0.044], [4, 0.16, 1.565, 0.044], [5, 0.205, 1.51, 0.036]] as const) { c.color(K.hair, 1.12 + (k % 2) * 0.22); c.tube([[0.08, 1.67, 0.09], on(mix(0.08, u, 0.5), 1.62, 0.022), on(u, y, 0.022), on(u * 1.08, y - 0.06, 0.012)], [[w * 0.7, 0.02], [w, 0.022], [w * 0.8, 0.016], 0.002], 5, { up: [0, 0, 1], shade: strands }); }
+  c.both((s) => { c.color(K.hair, 1.2); lock(c, [[s * 0.18, 1.6, 0.1], [s * 0.238, 1.48, 0.095], [s * 0.244, 1.34, 0.09], [s * 0.2, 1.22, 0.13], [s * 0.185, 1.1, 0.19]], s < 0 ? 0.034 : 0.027, 0.012, s); });
+  c.color(jade); c.tube([[-0.045, 1.67, -0.15], [-0.095, 1.74, -0.225]], [0.07, 0.062], 9); c.sway = (p) => step(1.6, 0.9, p[1]) * 0.03; c.on = (p) => { const q = step(1.45, 1.1, p[1]) * 0.7; return [[B.head, 1 - q], [B.torso, q]]; };
+  ([[[[-0.07, 1.7, -0.19], [-0.2, 1.81, -0.3], [-0.38, 1.66, -0.36], [-0.46, 1.36, -0.38], [-0.46, 1.06, -0.42], [-0.38, 0.84, -0.47]], 0.094, 0.024], [[[-0.07, 1.7, -0.19], [-0.13, 1.78, -0.32], [-0.27, 1.62, -0.42], [-0.35, 1.36, -0.45], [-0.36, 1.12, -0.48], [-0.28, 0.97, -0.5]], 0.078, 0.024], [[[-0.07, 1.7, -0.19], [-0.25, 1.77, -0.25], [-0.44, 1.6, -0.3], [-0.54, 1.36, -0.32], [-0.54, 1.18, -0.34], [-0.6, 1.02, -0.36]], 0.06, 0.022]] as [V[], number, number][]).forEach(([p, w, wave], k) => { c.color(K.hair, 1 + k * 0.17); lock(c, p, w, wave, k * 2, 10, 5); }); c.sway = 0;
+}
+
+export const OTHERS: Record<number, (c: Clay, K: Look) => void> = { 8: gale, 9: silk, 10: saffron, 11: juno, 12: marlow };

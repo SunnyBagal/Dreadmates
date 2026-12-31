@@ -10,5 +10,7 @@ it('a new crew stands at its posts at once, though one of the last crew was on o
   Object.assign(T, { [m + M.loose]: 1, [m + M.over]: 1, [m + M.x]: -3, [m + M.y]: 1.2, [m + M.z]: -6 });
   draw(); expect(men.over[2]).toBe(true); expect(men.place(2)).toMatchObject({ x: -3, z: -6 });
   T.fill(0, m, m + M.size);
-  draw(); expect(men.over[2]).toBe(false); expect(Math.abs(men.place(2).x)).toBeCloseTo(posts[2].x); expect(men.place(2)).toMatchObject({ y: posts[2].y, z: posts[2].z });
+  draw(); expect(men.over[2]).toBe(false); expect(Math.abs(men.place(2).x)).toBeCloseTo(posts[2].x); expect(men.place(2).y).toBe(posts[2].y);
+  // Gunners step about at their posts, so he may have begun one step already. Coming over from our deck would be metres.
+  expect(Math.abs(men.place(2).z - posts[2].z)).toBeLessThan(0.05);
 });

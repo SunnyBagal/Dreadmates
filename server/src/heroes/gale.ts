@@ -1,7 +1,7 @@
 import {
-  BLOWS_ON, FRAME, GUST, HERO, HOOK, HP, MEETS, PLIGHT, RAIDER, RIDE, STATION, SWELL, VERB, WIND, WORK, crestAt, flungAside, inWind, meetsWall, meetsWave, noCrest, onFoe, onShip, overRail,
-  rideWave, windFill, windOn, windSide, worldToShip, wrapAngle,
-  type Crest, type PlayerInput, type Vec3,
+  BLOWS_ON, FRAME, GUST, HERO, HOOK, HP, MEETS, PLIGHT, RAIDER, RIDE, STATION, SWELL, VERB, WASH, WIND, WORK, crestAt, flungAside, inWind, meetsWall, meetsWave, noCrest, railGap, railTop, onFoe, onShip, overRail,
+  isClimbing, rideWave, windFill, windOn, windSide, worldToShip, wrapAngle,
+  GRAVITY, type Crest, type PlayerInput, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import type { Flying } from '../battle.ts';
 import type { Foe } from '../foe.ts';
@@ -15,6 +15,9 @@ const AGAIN = 6, TOUCH = 9;
 /** How much water a ram behind the bulwark lets into her. */
 const RAM = 0.22;
 
+/** Somebody on a deck the wave goes over, in her space, and how they go over the side: which way, and how far it is. */
+interface Washed extends Vec3 { go(x: number, z: number, gap: number): void }
+
 /** Gale: the wind that goes where she looks, and the great wave. */
 export class Gale implements HeroPart {
   private kit: Kit;
@@ -23,8 +26,11 @@ export class Gale implements HeroPart {
   private facing = 0; private ago = 0;
   private crest: Crest = noCrest();
   /** How she looked when she called, and who has been rolled by this wave: us, then each raider. */
-  private way = 0; private rolled: boolean[] = [];
+  private way = 0; private rolled: boolean[] = []; private last = 0;
   private rammed = -99;
+  /** Who of us is on the way over the rail, which way, how fast, and for how much longer it bears them. */
+  private borne: { p: PlayerSchema; x: number; z: number; fast: number; left: number }[] = [];
+  private toRail = { x: 0, z: 0 };
 
   constructor(kit: Kit) { this.kit = kit; kit.battle.wards.push((s, from, to) => this.wall(s, from, to)); }
 
@@ -88,7 +94,7 @@ export class Gale implements HeroPart {
     return ((plight ?? 0) & PLIGHT.BURNING) !== 0;
   }
   /** Name a pair that has come off, if the other of them is aboard. */
-  private with(id: string, slot: number, hero: number, at?: Vec3): void { for (const o of this.kit.st.players.values()) if (o.hero === hero) this.kit.pair(id, slot, o.slot, at); }
+  private with(id: string, slot: number, hero: number, at?: Vec3): void { if (slot >= 0) for (const o of this.kit.st.players.values()) if (o.hero === hero) this.kit.pair(id, slot, o.slot, at); }
 
   /** The wind on this side of our ship, if it is up. */
   private get up(): WorkSchema | undefined { const w = this.kit.work(WORK.WIND); return w?.n === BLOWS_ON.WALL ? w : undefined; }
@@ -115,6 +121,7 @@ export class Gale implements HeroPart {
 
   step(dt: number): void {
     const { kit } = this, { st, sim, def, battle } = kit;
+    this.bear(dt);
     // Up, or she was stopped in the middle of the shout.
     if (st.t >= kit.due.from || st.calling.hero !== HERO.GALE) kit.due.from = 0;
     const wind = kit.work(WORK.WIND);
@@ -129,9 +136,11 @@ export class Gale implements HeroPart {
 
     const c = crestAt(st.swell, st.t, this.crest);
     if (!c.high) { if (st.swell.from && st.t - st.swell.from > SWELL.lasts) st.swell.from = 0; return; }
+    // A raider's Gale can call one too.
+    if (this.last !== st.swell.from) { this.last = st.swell.from; this.rolled = []; }
     if (sim.flood < 1) {
       const how = meetsWave(c, sim);
-      if (how === MEETS.RIDES) { rideWave(sim, c, dt); this.ram(st.calling.slot); }
+      if (how === MEETS.RIDES) { rideWave(sim, c, dt); this.ram(st.calling.hero === HERO.GALE ? st.calling.slot : -1); }
       else if (how === MEETS.ROLLED && !this.rolled[0]) { this.rolled[0] = true; this.rollUs(); }
     }
     for (const f of battle.foes) {
@@ -145,6 +154,8 @@ export class Gale implements HeroPart {
     const { kit } = this, at = this.a;
     f.speed *= RIDE.stops; f.flood = Math.min(1, f.flood + RIDE.water); f.gag = Math.max(f.gag, RIDE.guns);
     at.x = f.x; at.y = f.pose.y + RAIDER.deck; at.z = f.z;
+    const men = f.crew?.fencers.men ?? [];
+    this.wash(RAIDER, men.flatMap((m, i) => (f.crew!.up(i) && !m.over && !m.leap ? [{ ...this.spot(m.p), go: (x: number, z: number) => this.throwHim(f, i, x, z) }] : [])));
     kit.near(at, 12, (o) => { o.list.feel?.(o.id, VERB.HOLD, 1, RIDE.down, -1, at); }, KIND.MEN);
     kit.tell('able', { t: kit.st.t, hero: HERO.GALE, k: 'rolled', slot: -1, ship: f.id + 1 });
   }
@@ -154,6 +165,44 @@ export class Gale implements HeroPart {
     kit.battle.drown(RIDE.guns);
     kit.tell('able', { t: kit.st.t, hero: HERO.GALE, k: 'rolled', slot: -1, ship: 0 });
     for (const p of kit.st.players.values()) if (onShip(p.frame) && p.station !== STATION.HELM && p.station < STATION.CLIMB_PORT) kit.hurt(p, Math.min(12, Math.max(0, kit.st.hp[p.slot] - HP.full * 0.1)));
+    const all: Washed[] = [];
+    for (const p of kit.st.players.values()) if (onShip(p.frame) && kit.st.hp[p.slot] > 0 && p.station !== STATION.DOWN && p.station !== STATION.ROPE && !isClimbing(p.station)) all.push({ ...this.spot(p), go: (x, z, gap) => this.throwUs(p, x, z, gap) });
+    // Those of theirs who are aboard us have no better hold than we have.
+    for (const f of kit.battle.foes) f.crew?.fencers.men.forEach((m, i) => { if (m.over && !m.leap && f.crew!.up(i)) all.push({ ...this.spot(m.p), go: (x, z) => this.throwHim(f, i, x, z) }); });
+    this.wash(kit.def, all);
+  }
+  private spot(p: Vec3): Vec3 { return { x: p.x, y: p.y, z: p.z }; }
+  /** The sea goes right over her: everybody near the rail goes with it. If nobody is, it takes whoever is nearest to it, unless they are all below. */
+  private wash(def: ShipDef, all: Washed[]): void {
+    let near = Infinity, last: (() => void) | undefined, any = false;
+    for (const o of all) {
+      const gap = railGap(def, o.x, o.y, o.z, this.toRail), { x, z } = this.toRail;
+      if (gap < WASH.rail) { any = true; o.go(x, z, gap); } else if (gap < near) { near = gap; last = () => o.go(x, z, gap); }
+    }
+    if (!any) last?.();
+  }
+  /** One of theirs, drawn as when Rook's boots do it. */
+  private throwHim(f: Foe, i: number, x: number, z: number): void {
+    const { kit } = this, m = f.crew!.fencers.men[i], { heading } = m.over ? kit.pose : f.pose, s = Math.sin(heading), c = Math.cos(heading), at = { x: 0, y: 0, z: 0 };
+    f.crew!.stands(i, at);
+    kit.tell('able', { t: kit.st.t, hero: HERO.ROOK, k: 'overboard', slot: -1, foe: f.id, man: i, ...at, dx: c * x + s * z, dz: c * z - s * x });
+    f.crew!.overboard(i, WASH.swims);
+  }
+  /** One of us: off whatever they held, up, and out over the rail. */
+  private throwUs(p: PlayerSchema, x: number, z: number, gap: number): void {
+    const { kit } = this, up = Math.sqrt(2 * GRAVITY * Math.max(0.7, railTop(kit.def, p.z) - p.y + 0.5)), fast = Math.min(14, (gap + 0.9) * 3.5 / (1 - Math.exp(-3.5 * 1.5 * up / GRAVITY)));
+    p.station = STATION.NONE; p.grounded = false; p.vy = up;
+    this.borne.push({ p, x, z, fast, left: 1.2 });
+    const at = kit.where(p, { x: 0, y: 0, z: 0 });
+    kit.tell('able', { t: kit.st.t, hero: HERO.GALE, k: 'washed', slot: p.slot, ...at });
+  }
+  /** Until they are over it. Nothing they do with their feet helps them. */
+  private bear(dt: number): void {
+    for (const o of [...this.borne]) {
+      const { p } = o, gone = (o.left -= dt) <= 0 || !onShip(p.frame) || p.y < railTop(this.kit.def, p.z) - 1.2;
+      if (!gone) { p.vx = o.x * o.fast; p.vz = o.z * o.fast; }
+      else this.borne.splice(this.borne.indexOf(o), 1);
+    }
   }
   /** Driven into her by wind or wave with Tully's bulwark up: all the harm is hers. */
   private ram(slot: number): void {

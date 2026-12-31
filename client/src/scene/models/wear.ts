@@ -100,6 +100,8 @@ export class Outfit {
     this.skinTight((i, p) => { if (this.lines.some((l, k) => l.own[i] > (k === 4 ? 0.35 : 0.5))) return -1; const q = p.z - this.wrist.z - at + (p.y - this.wrist.y) * slant + (p.x - this.wrist.x) * lean; return Math.min(q + wide / 2, wide / 2 - q); }, lift, hex);
   }
 
+  /** Paint on the nails. */
+  nails(hex: number): void { for (let i = this.hand.nails; i < this.hand.n; i++) { c.setHex(hex); this.tint(i); } }
   /** Claws in place of nails, `long` metres of them past the end of each finger. */
   claws(hex: number, long: number): void {
     const { rest } = this.hand, seg = 7; for (const f of [...FINGER, THUMB]) {
@@ -226,19 +228,20 @@ const SETS: Record<number, (h: Hand, skin: number, coat: number, trim: number, l
     for (let k = 0; k < 3; k++) { const rim = (i: number, inner: number): Ring => ({ at: 0.03 + k * 0.011 + i * 0.006, r: 0.0515 - k * 0.001 - i * 0.0042 - inner, hex: 0xf8f3e8, fold: 0.0036 * (1 - i / 5), k: (inner ? 0.6 : 1.05) - i * 0.12 }); o.sleeve([3, 2, 1, 0].map((i) => rim(i, 0.0016)).concat([0, 1, 2, 3, 4].map((i) => rim(i, 0))), { seed: k * 3, seg: 34 }); }
     turned(o, 0.06, 0.0475, 0.05, 0xa3203f, trim, 3); o.sleeve(run(0.1, 0.051, coat, 0.0032), { seed: 6 }); return o;
   },
-  // The cook: flour to the wrists, three gold bangles and two rings.
-  [HERO.SAFFRON]: (h, skin, coat) => {
-    const o = new Outfit(h, skin, (p, n, along, own, out) => { let k = step(0, 0.7, blot(p.x * 110, p.y * 110, p.z * 90)) * 0.16 * step(-0.05, 0, p.z); for (let f = 0; f < 5; f++) if (own(f) > 0.4) k = Math.max(k, (0.5 + blot(p.x * 300, p.y * 300, p.z * 300) * 0.22) * step(0.014, 0.06, along(f)) * own(f)); stain(out, 0xf4ead8, k * (0.7 + 0.3 * Math.abs(n.x))); });
+  // The cook: laced leather bracers with gold at the edges, two rings, wine-red nails and a little flour.
+  [HERO.SAFFRON]: (h, skin, _coat, trim) => {
+    const o = new Outfit(h, skin, (p, _n, along, own, out) => { let k = 0; for (let f = 0; f < 5; f++) if (own(f) > 0.4) k = Math.max(k, (0.22 + blot(p.x * 300, p.y * 300, p.z * 300) * 0.2) * step(0.02, 0.06, along(f)) * own(f)); stain(out, 0xf4ead8, k); }); o.nails(0xb52f32);
     o.band(2, 0.013, 0.0185, 0.0022, 0xf0bd3c, 1); o.band(0, 0.014, 0.0185, 0.002, 0xf0bd3c, 1); o.stone(2, 0.0158, [0.005, 0.004, 0.005], 0xd8412c);
-    for (let k = 0; k < 3; k++) { const a = 0.024 + k * 0.0115; o.sleeve(Array.from({ length: 9 }, (_, i): Ring => { const g = i / 8 * Math.PI * 2; return { at: a - Math.cos(g) * 0.0044, r: 0.0405 + k * 0.0012 + Math.sin(g) * 0.0036, hex: k === 1 ? 0xd8412c : 0xf0b93a, k: 0.8 + 0.35 * Math.sin(g) }; }), { shine: k === 1 ? 0 : 1, seg: 26 }); }
-    rolled(o, 0.092, 0.05, coat, 2, 5); o.sleeve(run(0.118, 0.0545, coat, 0.0052), { seed: 2 }); return o;
+    o.sleeve([{ at: 0.016, r: 0.034, hex: 0x43241a, k: 0.6 }, { at: 0.018, r: 0.0395, hex: 0xf0bd3c }, { at: 0.024, r: 0.0405, hex: 0xf0bd3c }, ...Array.from({ length: 6 }, (_, i): Ring => ({ at: 0.026 + i * 0.012, r: 0.0405 + i * 0.0013, hex: 0x6b3a22, fold: 0.0008, k: 0.9 })), { at: 0.088, r: 0.049, hex: 0xf0bd3c }, { at: 0.095, r: 0.049, hex: 0xf0bd3c }, { at: 0.096, r: 0.042, hex: 0x43241a, k: 0.6 }], { seed: 5 });
+    for (let k = 0; k < 3; k++) for (const e of [1, -1]) o.stud(0.036 + k * 0.018, Math.PI + e * 0.26, 0.0425 + k * 0.0018, [0.0038, 0.003, 0.0038], 0xf0bd3c);
+    o.sleeve(run(0.092, 0.044, skin, 0.0006), { seed: 2 }); void trim; return o;
   },
-  // The keeper of apes: string and beads from every harbour, a plaster over a bite, and a patch on the elbow side.
+  // The keeper of apes: a long rose glove with no fingers on one arm, a buckled bracer on the other, jade on her nails.
   [HERO.JUNO]: (h, skin, coat, trim, left) => {
-    const o = new Outfit(h, skin, (p, n, _a, _o, out) => { if (n.x < -0.3) for (const [y, z] of [[-0.02, 0.004], [-0.012, -0.004], [-0.027, -0.007], [0.001, 0.012], [-0.016, 0.014]]) if (Math.hypot(p.y - y, p.z - z) < 0.0026) stain(out, 0xa4623c, 0.5); });
-    if (left) o.band(0, 0.008, 0.021, 0.0011, 0xf0dcb8); o.band(1, 0.01, 0.0135, 0.0019, trim);
-    [0x5ec0a5, 0xf4c84a, 0xb5304a, 0xf6ead0].forEach((hex, k) => { const a = 0.018 + k * 0.0088; o.sleeve(Array.from({ length: 7 }, (_, i): Ring => { const g = i / 6 * Math.PI; return { at: a - Math.cos(g) * 0.0044, r: 0.0365 + Math.sin(g) * 0.0045, hex, k: 0.5 + 0.6 * Math.sin(g) }; }), { seg: 20 }); });
-    turned(o, 0.066, 0.046, 0.036, trim, 0xf4c84a, 5); o.sleeve(run(0.09, 0.05, coat, 0.0046), { seed: 4 }); return o;
+    const o = new Outfit(h, skin); o.nails(trim); o.band(1, 0.01, 0.0145, 0.0021, 0xf4c84a, 1);
+    if (left) { o.glove(coat, 0.013, 0.01, 0.03, 0.0014, (p, _, out) => { out.multiplyScalar(0.86 + blot(p.x * 120, p.y * 120, p.z * 120) * 0.1); }); o.sleeve([{ at: 0.02, r: 0.034, hex: coat, k: 0.6 }, ...Array.from({ length: 9 }, (_, i): Ring => ({ at: 0.024 + i * 0.0105, r: 0.0385 + i * 0.0009, hex: coat, fold: 0.0012, k: 0.86 })), { at: 0.113, r: 0.047, hex: 0xf4c84a }, { at: 0.12, r: 0.047, hex: 0xf4c84a }, { at: 0.121, r: 0.04, hex: 0xf4c84a, k: 0.6 }], { seed: 3 }); for (let k = 0; k < 4; k++) o.stud(0.036 + k * 0.02, Math.PI, 0.0405 + k * 0.0016, [0.0045, 0.0035, 0.0045], 0xf4c84a); }
+    else { o.sleeve([{ at: 0.016, r: 0.033, hex: 0x39221a, k: 0.6 }, ...Array.from({ length: 6 }, (_, i): Ring => ({ at: 0.018 + i * 0.0125, r: 0.0385 + i * 0.0013, hex: 0x5b3826, fold: 0.0008, k: 0.9 })), { at: 0.082, r: 0.039, hex: 0x39221a, k: 0.6 }], { seed: 6 }); for (const a of [0.034, 0.062]) { o.sleeve([{ at: a - 0.006, r: 0.038, hex: 0x39221a }, { at: a - 0.005, r: 0.0425 + a * 0.05, hex: 0x39221a }, { at: a + 0.005, r: 0.0425 + a * 0.05, hex: 0x39221a }, { at: a + 0.006, r: 0.038, hex: 0x39221a }], { seg: 20 }); o.stud(a, Math.PI, 0.0445 + a * 0.05, [0.0065, 0.0035, 0.0065], 0xf4c84a); } }
+    o.sleeve(run(left ? 0.115 : 0.078, left ? 0.043 : 0.0405, skin, 0.0005), { seed: 4 }); return o;
   },
   // The whaler: rope burns and old white scars, tarred twine on two fingers, whale line wound to the elbow.
   [HERO.MARLOW]: (h, skin, coat, trim, left) => {

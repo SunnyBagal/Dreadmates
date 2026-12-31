@@ -1,4 +1,4 @@
-// Four friends on four pages, thrown into the thick of it: the whale and the false beacon, four of Ember's kegs, a fight with a pair of raiders, or a lost ship.
+// Four friends on four pages, thrown into the thick of it: the whale and the great fog, four of Ember's kegs, a fight with a pair of raiders, or a lost ship.
 //   node tools/four.mjs http://localhost:2906 <folder for pictures> powers|keg|pair|pair-t|loss
 //   pair: everybody at the guns, nobody steers and nobody calls. pair-t: as pair, but Marlow marks a raider with T, and the next when that one is done with
 // The raiders are set down near by and the ultimates are filled, so the server must run with DM_TEST=1. From there on it is real keys, real guns and the server's own rules. The script does the aiming.
@@ -69,16 +69,12 @@ try {
     await marlow.waitForTimeout(2500); s = await look(marlow);
     say(high - y > 1, `it threw her ${(high - y).toFixed(1)} m up (3.4 if struck in full), and her water went from ${flood.toFixed(2)} to ${s.foes[0].flood?.toFixed(2)}`);
     s = await wait(marlow, 5000, (o) => !o.calling); say(!s.calling && !s.works.some((w) => w.kind === WORK.WHALE), 'and it was over, with nothing left lying about');
-    // The beacon, thirty to forty metres off, with her on the far side of it.
-    await test(smoke, { ult: 100, foe: { far: 120, bearing: 1.4, heading: -1.7 }, hour: 22 }); await smoke.waitForTimeout(900);
-    s = await look(smoke); const f0 = s.foes[0]; await face(smoke, f0.x, f0.z, 0.1); await face(marlow, f0.x, f0.z); await smoke.waitForTimeout(150); await smoke.keyboard.press('KeyX');
-    s = await wait(smoke, 6000, (o) => o.works.some((w) => w.kind === WORK.BEACON)); let w = s.works.find((o) => o.kind === WORK.BEACON);
-    say(!!w, w ? `X lit the beacon ${Math.hypot(w.x - s.ship.x, w.z - s.ship.z).toFixed(0)} m from us` : 'no beacon was lit');
-    if (w) {
-      const gap = (o) => Math.hypot(o.foes[0].x - w.x, o.foes[0].z - w.z), first = gap(s), wet = s.foes[0].flood; let least = first, shown = false, most = wet;
-      for (let i = 0; i < 110 && s.calling; i++) { await smoke.waitForTimeout(120); s = await look(smoke); if (s.foes[0].x === undefined) break; least = Math.min(least, gap(s)); most = Math.max(most, s.foes[0].flood); if (!shown && i > 18) { shown = true; await Promise.all([shot(smoke, 'beacon-Smoke'), shot(marlow, 'beacon-Marlow')]); } }
-      await shot(smoke, 'beacon-end'); say(least < first - 10, `she went for it: from ${first.toFixed(0)} to ${least.toFixed(0)} m off it, and her water from ${wet.toFixed(2)} to ${most.toFixed(2)}`);
-    }
+    // The great fog, with her guns bearing on us from the start.
+    await test(smoke, { ult: 100, foe: { far: 60, bearing: 1.4, heading: 0 }, hour: 14 }); await smoke.waitForTimeout(900);
+    s = await look(smoke); const f0 = s.foes[0]; await face(smoke, f0.x, f0.z); await face(marlow, f0.x, f0.z); await smoke.waitForTimeout(150); await smoke.keyboard.press('KeyX');
+    s = await wait(smoke, 6000, (o) => o.works.some((w) => w.kind === WORK.FOG)); const w = s.works.find((o) => o.kind === WORK.FOG);
+    say(!!w, w ? 'X called the fog' : 'no fog came');
+    if (w) { await smoke.waitForTimeout(3500); await Promise.all([shot(smoke, 'fog-Smoke'), shot(marlow, 'fog-Marlow')]); s = await wait(smoke, 22_000, (o) => !o.calling); await shot(smoke, 'fog-end'); say(!s.calling && !s.works.some((o) => o.kind === WORK.FOG), 'and it lifted, with nothing left lying about'); }
     const told = (await news(crew[2])).filter((n) => n.type === 'ult').map((n) => `${n.hero} ${n.k}`); say(['9 call', '9 on', '9 over', '10 call', '10 on', '10 over'].every((k) => told.includes(k)), `Rook, who did nothing, was told of both: ${told.join(', ')}`);
   }
   if (what === 'keg') {

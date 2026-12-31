@@ -1,58 +1,74 @@
 import { describe, expect, test } from 'vitest';
-import { BEACON, BTN, CHARGE, FLARE, FRAME, HANDS, HERO, MOVES, PLIGHT, WORK } from '@dreadmates/shared';
+import { ACT, BOMB, BTN, CHARGE, FOG, FRAME, HANDS, HERO, LAIR, MOVES, PLIGHT, WORK, fogAt, shipToWorld, landFloor } from '@dreadmates/shared';
+import { board, look } from './play.ts';
 import { TestRoom, idle } from './room.ts';
 
 const Q = { buttons: BTN.ABILITY };
 /** Smoke on our deck, with a raider lying off our left side. */
-function sea(far = 14) {
+function sea(far = 14, fire = false) {
   const r = new TestRoom(), p = r.join('a', { hero: HERO.SMOKE }), st = r.room.state, foe = r.room.battle.foes[0];
-  r.cheat('a', { at: [0, 0, 0], anchor: 1, speed: 0, holdFire: true, foe: { far, bearing: Math.PI / 2, heading: 0 } });
+  r.cheat('a', { at: [0, 0, 0], anchor: 1, speed: 0, holdFire: !fire, foe: { far, bearing: Math.PI / 2, heading: 0 } });
   Object.assign(foe, { speed: 0, sail: 0 }); r.cheat('a', { place: [1, r.room.ship.deck, 0] }); r.run(0.2);
   const works = (kind: number) => st.works.filter((w: any) => w.kind === kind), blind = (i: number) => (st.foes[0].fencers[i].plight & PLIGHT.BLIND) !== 0;
-  const look = (yaw: number, pitch: number, more = {}) => ({ a: idle({ yaw, aimYaw: yaw, aimPitch: pitch, ...more }) }), told = (k: string) => r.sent.filter((m) => m.type === 'able' && m.m.k === k);
-  return { r, p, st, foe, works, blind, look, told };
+  const told = (k: string) => r.sent.filter((m) => m.type === 'able' && m.m.k === k);
+  /** The bomb goes off at this man's feet. */
+  const at = (i: number) => { const m = foe.crew.fencers.men[i].p; r.room.ables.parts[HERO.SMOKE].burst(p.slot, shipToWorld(foe.pose, m.x, m.y + 0.5, m.z, { x: 0, y: 0, z: 0 })); };
+  const call = () => { r.room.ables.ults.charge(p.slot, CHARGE.full); r.step({ a: idle({ hands: HANDS.ULT }) }); r.run(MOVES[HERO.SMOKE].ult.warn + FOG.roll); };
+  return { r, p, st, foe, works, blind, told, at, call, ruses: r.room.battle.ruses };
 }
 
-describe('the flare', () => {
-  test('bursts over her deck, sails along with her, and blinds whoever looks at it, once', () => {
-    const w = sea(); w.r.step(w.look(Math.PI / 2, 0.02, Q)); w.r.run(0.8);
-    expect(w.told('burst')).toHaveLength(1); expect(w.works(WORK.FLARE)[0]).toMatchObject({ frame: w.foe.frame });
-    expect(w.p.cool).toBeGreaterThan(MOVES[HERO.SMOKE].q.wait - 60);
-    expect([0, 1, 2].some(w.blind)).toBe(true); expect(w.st.foes[0].ship.plight & PLIGHT.BLIND).toBeTruthy();
-    // Nobody is blind for as long as it burns.
-    w.r.run(FLARE.gunners + 0.6); expect([1, 2].filter(w.blind).length).toBeLessThan(2); w.r.run(3); expect(w.works(WORK.FLARE)).toHaveLength(0);
+describe('the smoke bomb', () => {
+  test('is thrown on to her deck, goes along with her, and blinds whoever stands in it, but nobody else', () => {
+    const w = sea(), man = w.foe.crew.fencers.men[2].p, o = shipToWorld(w.foe.pose, man.x, man.y + 1, man.z, { x: 0, y: 0, z: 0 }), l = look(w, w.p, o.x, o.y, o.z), far = Math.hypot(o.x, o.z);
+    w.r.step({ a: idle({ ...l, aimPitch: l.aimPitch + BOMB.gravity * far / (2 * BOMB.speed ** 2) - BOMB.up, ...Q }) }); w.r.run(0.9);
+    expect(w.told('throw')).toHaveLength(1); expect(w.told('burst')).toHaveLength(1); expect(w.works(WORK.BOMB)[0]).toMatchObject({ frame: w.foe.frame });
+    expect(w.p.cool).toBeGreaterThan(MOVES[HERO.SMOKE].q.wait - 70);
+    const b = w.works(WORK.BOMB)[0]; let inside = 0;
+    w.foe.crew.fencers.men.forEach((m: any, i: number) => { const off = Math.hypot(m.p.x - b.x, m.p.z - b.z); if (off < BOMB.wide - 0.8) { inside++; expect(w.blind(i)).toBe(true); } if (off > BOMB.wide + 2) expect(w.blind(i)).toBe(false); });
+    expect(inside).toBeGreaterThan(0); expect(w.st.foes[0].ship.plight & PLIGHT.BLIND).toBeTruthy();
+    w.r.run(BOMB.lasts + BOMB.blind + 0.5); expect(w.works(WORK.BOMB)).toHaveLength(0); expect([0, 1, 2, 3].some(w.blind)).toBe(false);
   });
-  test('whoever has his back to it sees as well as ever', () => {
-    const w = sea(), part = w.r.room.ables.parts[HERO.SMOKE] as any, men = w.foe.crew.fencers.men, him = { x: 0, y: 2, z: 0 }, light = { x: 6, y: 5, z: 0 };
-    men[1].p.yaw = Math.PI / 2 - w.foe.heading; expect(part.faces(w.foe.crew, 1, him, light)).toBe(true);
-    men[1].p.yaw = -Math.PI / 2 - w.foe.heading; expect(part.faces(w.foe.crew, 1, him, light)).toBe(false);
-    expect(part.faces(w.foe.crew, 1, him, { x: 0.5, y: 5, z: 0 })).toBe(true);
+  test('a blind man gropes about, strikes at nothing, and does us no harm', () => {
+    const w = sea(); w.at(1); w.r.run(0.1); expect(w.blind(1)).toBe(true);
+    const m = w.foe.crew.fencers.men[1].p, blows = w.st.foes[0].fencers[1].blows, hp = w.st.hp[w.p.slot]; board(w, w.p, m.x, m.z + 0.9);
+    for (const i of [0, 2, 3]) w.foe.crew.wound(i, 1e4);
+    w.r.run(4); expect(w.st.foes[0].fencers[1].blows).not.toBe(blows); expect(w.st.hp[w.p.slot]).toBe(hp);
   });
-  test('thrown at nobody it hangs where its fuse ran out', () => { const w = sea(150); w.r.step(w.look(0, 0.3, Q)); w.r.run(FLARE.fuse + 0.2); expect(w.works(WORK.FLARE)[0].frame).toBe(FRAME.WATER); expect(w.works(WORK.FLARE)[0].y).toBeGreaterThan(3); });
+  test('whoever of us stands in it is seen only for a moment now and then', () => {
+    const w = sea(30); w.r.room.ables.parts[HERO.SMOKE].burst(w.p.slot, { x: 1, y: 2, z: 0 }); let seen = 0, n = 0;
+    for (; n < 60 * 4.8; n++) { w.r.step(); if (!w.ruses.unseen(w.p.slot)) seen++; }
+    expect(seen).toBeGreaterThan(10); expect(seen / n).toBeLessThan(0.13);
+    w.r.cheat('a', { place: [0, w.r.room.ship.deck, 5] }); w.r.step(); expect(w.ruses.unseen(w.p.slot)).toBe(false);
+  });
+  test('takes a guardian once for each bomb, and for less time', () => {
+    const w = sea(0), { guards, ables } = w.r.room; w.r.cheat('a', { land: [LAIR.x - 14, LAIR.z] }); w.r.step(); guards.rouse(); w.r.run(3);
+    const i = w.st.guards.findIndex((g: any) => g.act !== ACT.DEAD), g = w.st.guards[i]; let blind = 0, spells = 0, was = false;
+    ables.parts[HERO.SMOKE].burst(w.p.slot, { x: g.x, y: landFloor(g.x, g.z, 9, 9) + 1, z: g.z });
+    for (let n = 0; n < 60 * BOMB.lasts; n++) { const b = w.works(WORK.BOMB)[0]; if (b) { b.x = g.x; b.z = g.z; b.y = landFloor(g.x, g.z, 9, 9) + 1; } w.r.step(); const now = (g.plight & PLIGHT.BLIND) !== 0; if (now) blind++; if (now && !was) spells++; was = now; }
+    expect(spells).toBe(1); expect(blind / 60).toBeLessThanOrEqual(BOMB.beasts + 0.05); expect(blind).toBeGreaterThan(5);
+  });
+  test('thrown at nobody it falls into the sea and stands there', () => { const w = sea(150); w.r.step({ a: idle({ yaw: 0, aimYaw: 0, aimPitch: 0.3, ...Q }) }); w.r.run(BOMB.fuse + 0.2); expect(w.works(WORK.BOMB)[0]).toMatchObject({ frame: FRAME.WATER }); expect(w.works(WORK.BOMB)[0].y).toBeCloseTo(BOMB.high, 1); });
 });
 
-describe('the false beacon', () => {
-  const call = (w: ReturnType<typeof sea>, yaw = -Math.PI / 2, pitch = -0.08) => { w.r.room.ables.ults.charge(w.p.slot, CHARGE.full); w.r.step(w.look(yaw, pitch, { hands: HANDS.ULT })); w.r.run(MOVES[HERO.SMOKE].ult.warn + 0.2); };
-  test('she leaves us for it, aims at it, and strikes its rocks', () => {
-    const w = sea(60); call(w, 0.9, -0.05);
-    const b = w.works(WORK.BEACON)[0], far = () => Math.hypot(w.foe.x - b.x, w.foe.z - b.z); expect(b.n).toBe(BEACON.balls);
-    Object.assign(w.foe, { x: b.x, z: b.z - 45, heading: 0, speed: 6, sail: 1 }); const was = far();
-    expect(w.r.room.battle.ruses.seeming(w.foe, w.r.room.pose)).toMatchObject({ x: b.x, z: b.z });
-    w.r.run(3); expect(far()).toBeLessThan(was - 10); expect(w.told('wreck')).toHaveLength(0);
-    w.r.run(6); expect(w.told('wreck')).toHaveLength(1); expect(w.foe.flood).toBeGreaterThan(0.1);
-    // Once bitten.
-    expect(w.r.room.battle.ruses.lure(w.foe)).toBeUndefined();
+describe('the great fog', () => {
+  test('hides us from her: she aims where she last saw us, at none of us on deck, and holds her course before she comes looking', () => {
+    const w = sea(60); w.call(); expect(w.works(WORK.FOG)[0]).toMatchObject({ frame: FRAME.SHIP });
+    expect(w.ruses.lost(w.foe)).toBe(true); w.r.cheat('a', { at: [0, 30, 0] }); w.r.step();
+    const at = w.ruses.seeming(w.foe, w.r.room.pose); expect(at.z).toBeLessThan(5); expect(w.foe.crew.mark(w.r.room.pose, 1)).toBeUndefined();
+    const on = w.ruses.lure(w.foe); expect(Math.atan2(on.x - w.foe.x, on.z - w.foe.z)).toBeCloseTo(w.foe.heading, 1);
+    w.r.run(FOG.gropes); if (w.ruses.lost(w.foe)) expect(w.ruses.lure(w.foe)).toMatchObject({ x: at.x, z: at.z });
   });
-  test('each gun of ours breaks the spell for a moment, and when it is over so is the spell', () => {
-    const w = sea(60); call(w); const { battle } = w.r.room;
-    expect(battle.ruses.lure(w.foe)).toBeDefined(); for (const fn of battle.fired) fn(0); expect(battle.ruses.lure(w.foe)).toBeUndefined();
-    w.r.run(BEACON.shown + 0.1); expect(battle.ruses.lure(w.foe)).toBeDefined();
-    w.r.run(12); expect(w.works(WORK.BEACON)).toHaveLength(0); expect(battle.ruses.lure).toBeUndefined(); expect(battle.ruses.seeming).toBeUndefined();
+  test('a gun of ours glows, and shows her where we are now', () => {
+    const w = sea(60); w.call(); w.r.cheat('a', { at: [0, 20, 0] }); w.r.step();
+    for (const fn of w.r.room.battle.fired) fn(0);
+    expect(w.told('glow')).toHaveLength(1); expect(w.ruses.seeming(w.foe, w.r.room.pose).z).toBeCloseTo(20, 0); expect(w.ruses.lost(w.foe)).toBe(true);
   });
-  test('three balls put it out', () => {
-    const w = sea(60); call(w); const part = w.r.room.ables.parts[HERO.SMOKE] as any, b = w.works(WORK.BEACON)[0], ball = (y: number, off = 0) => part.douse({ x: b.x - 5, y, z: b.z + off }, { x: b.x + 5, y, z: b.z + off });
-    expect(ball(20)).toBeUndefined(); expect(ball(5, 6)).toBeUndefined(); for (let i = 0; i < BEACON.balls; i++) expect(ball(5)).toBe('spent');
-    w.r.step(); expect(w.works(WORK.BEACON)).toHaveLength(0); expect(w.r.room.battle.ruses.lure).toBeUndefined();
+  test('she finds us if she sails into it, and nobody of hers leaps across', () => {
+    const w = sea(60); w.call(); Object.assign(w.foe, { x: 15, z: 0 }); expect(w.ruses.lost(w.foe)).toBe(false); expect(w.ruses.seeming(w.foe, w.r.room.pose)).toBeUndefined();
+    expect(w.ruses.lost).toBeDefined();
   });
-  test('is lit clear of our own ship', () => { const w = sea(60); call(w, 0, -1.4); const b = w.works(WORK.BEACON)[0]; expect(Math.hypot(b.x, b.z)).toBeGreaterThan(BEACON.clear - 1); });
+  test('thins at the end, and leaves nothing behind', () => {
+    expect(fogAt(0)).toBe(0); expect(fogAt(6)).toBe(1); expect(fogAt(FOG.lasts - 1)).toBeLessThan(0.5); expect(FOG.wide * 2).toBeGreaterThanOrEqual(60);
+    const w = sea(60); w.call(); w.r.run(FOG.lasts); expect(w.works(WORK.FOG)).toHaveLength(0); expect([w.ruses.lost, w.ruses.lure, w.ruses.seeming]).toEqual([undefined, undefined, undefined]);
+  });
 });

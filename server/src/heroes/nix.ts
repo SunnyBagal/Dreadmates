@@ -1,14 +1,13 @@
 import {
-  DEVIL, FLOW, FRAME, HERO, RACE, RAIDER, SPLASH, SPOUT, STREAM, VERB, WORK, onFoe, onShip, ride, worldToShip,
+  DEVIL, FLOW, FRAME, HERO, MAW, RACE, RAIDER, SPLASH, SPOUT, STREAM, VERB, WORK, clamp, mawFlow, mawForce, onFoe, onShip, ride, shelter, worldToShip, wrapAngle,
   type Vec3,
 } from '@dreadmates/shared';
-import { chore, type Chore } from '../chores.ts';
-import type { Foe } from '../foe.ts';
-import { FlowSchema, type PlayerSchema } from '../schema.ts';
-import { KIND, type Targets } from '../targets.ts';
+import type { Foe, Sim } from '../foe.ts';
+import { FlowSchema, type PlayerSchema, type WorkSchema } from '../schema.ts';
+import { KIND } from '../targets.ts';
 import type { HeroPart, Kit } from './kit.ts';
 
-/** The water Nix leaves behind, what it carries off, and the chain. */
+/** The water Nix leaves behind, what it carries off, and the whirlpool. */
 export class Nix implements HeroPart {
   private kit: Kit;
   /** Seconds each link of a current has left, and whose it is. */
@@ -19,7 +18,8 @@ export class Nix implements HeroPart {
   private leaping = new Set<number>();
   /** Who has gone up in a spout, and is not down yet. */
   readonly thrown = new Set<number>();
-  private chain: { f?: Foe; beast?: { list: Targets; id: number; at: Vec3; left: number; felt: boolean }; job?: Chore; slot: number } | undefined;
+  /** The whirlpool that is open: whose it is, and which ships it has had, 0 for ours. */
+  private whirl: { slot: number; had: Set<number>; work: WorkSchema | undefined } | undefined; private flow = { x: 0, z: 0 };
   private rammed = 0;
   private w: Vec3 = { x: 0, y: 0, z: 0 };
   constructor(kit: Kit) {
@@ -44,7 +44,7 @@ export class Nix implements HeroPart {
       a.x = last.x; a.y = last.y; a.z = last.z; a.dx = dx / far; a.dy = dy / far; a.dz = dz / far; a.on = FLOW.RUNS; this.life[n] = STREAM.lasts; this.whose[n] = p.slot;
       last.x = p.x; last.y = p.y; last.z = p.z;
     }
-    if (this.chain) this.drag(this.chain, dt);
+    this.maw(dt);
     this.rammed -= dt;
     if (!any) return;
     this.race(dt);
@@ -122,51 +122,66 @@ export class Nix implements HeroPart {
     this.kit.tell('able', { t: this.kit.st.t, hero: HERO.NIX, k: 'splash', slot: p.slot, x: at.x, y: at.y - 0.9, z: at.z, n, spout });
   }
 
-  // The chain.
+  // The whirlpool.
 
+  /** The raider she means it for. */
   private quarry(p: PlayerSchema): Foe | undefined { const at = this.kit.where(p, this.w); return this.kit.battle.nearest(at, (f) => f.boardable && Math.hypot(f.x - at.x, f.z - at.z) < DEVIL.reach); }
-  private beast(p: PlayerSchema): { list: Targets; id: number; at: Vec3 } | undefined {
-    let best: { list: Targets; id: number; at: Vec3 } | undefined;
-    this.kit.near(this.kit.where(p, { x: 0, y: 0, z: 0 }), DEVIL.reach, (f) => { best ??= { list: f.list, id: f.id, at: { ...f.at } }; }, KIND.BEASTS);
-    return best;
+  /** Beside her, on the side away from us, and a little ahead of where she is going. She can still get clear of it from there, if she is quick. */
+  private spot(f: Foe): { x: number; z: number } {
+    const { sim } = this.kit, dx = f.x - sim.x, dz = f.z - sim.z, far = Math.hypot(dx, dz) || 1, on = f.speed * DEVIL.lead;
+    return { x: Math.fround(f.x + dx / far * DEVIL.off + Math.sin(f.heading) * on), z: Math.fround(f.z + dz / far * DEVIL.off + Math.cos(f.heading) * on) };
   }
-  may(p: PlayerSchema): string | undefined { return this.quarry(p) || this.beast(p) ? undefined : 'Nothing within 90 metres to chain'; }
+  may(p: PlayerSchema): string | undefined {
+    const f = this.quarry(p);
+    if (!f) return 'No raider within 90 metres';
+    const o = this.spot(f); return shelter(o.x, o.z) < 0.6 ? 'Too near land' : undefined;
+  }
   ult(p: PlayerSchema): void {
-    const { st, sim } = this.kit, seconds = st.calling.until - st.t, b = this.beast(p), f = b ? undefined : this.quarry(p);
-    if (b) {
-      // Taken hold of once. It is for the monster to say how much of that it feels, and then it tears loose.
-      const felt = b.list.feel?.(b.id, VERB.HOLD, 1, seconds, p.slot, b.at) ?? 0;
-      this.chain = { beast: { ...b, left: seconds * felt, felt: felt > 0 }, slot: p.slot };
-      this.kit.put({ kind: WORK.CHAIN, slot: p.slot, frame: FRAME.WATER, x: b.at.x, y: 0, z: b.at.z, seconds });
-      return;
-    }
+    const { st } = this.kit, f = this.quarry(p);
     if (!f) return this.kit.end(p.slot);
-    // The side she shows us goes under.
-    const low = worldToShip(f.pose, sim.x, 0, sim.z, this.w).x < 0 ? -1 : 1;
-    this.kit.put({ kind: WORK.CHAIN, slot: p.slot, frame: f.frame, x: low * RAIDER.beam * 0.8, y: 0.2, z: 0, yaw: low, seconds });
-    f.heel = -low * DEVIL.list;
-    const job = chore(low * (RAIDER.beam - 0.9), RAIDER.deck, 0.4, DEVIL.hack, () => { this.kit.tell('able', { t: this.kit.st.t, hero: HERO.NIX, k: 'hacked', slot: p.slot }); this.kit.end(p.slot); });
-    f.crew?.fencers.chores.push(job);
-    this.chain = { f, job, slot: p.slot };
+    const o = this.spot(f);
+    Object.assign(st.maw, { from: st.t, ...o });
+    this.whirl = { slot: p.slot, had: new Set(), work: this.kit.put({ kind: WORK.MAW, slot: p.slot, frame: FRAME.WATER, ...o, y: 0, n: 0, seconds: MAW.lasts }) };
   }
-  private drag(c: NonNullable<Nix['chain']>, dt: number): void {
-    if (c.beast) { if ((c.beast.left -= dt) <= 0) this.torn(c.beast, c.slot); return; }
-    const f = c.f!;
-    if (!f.boardable) return this.kit.end(c.slot);
-    f.plights.lay(0, VERB.HOLD, 1, 0.3, f.pose);
-    this.kit.battle.flooding(f, DEVIL.water * dt);
+  /** One step of it. It makes no difference between friend and foe: whatever floats goes round. */
+  private maw(dt: number): void {
+    const { st, sim, battle } = this.kit, { maw } = st, age = st.t - maw.from, o = this.whirl;
+    if (!maw.from) return;
+    if (age >= MAW.lasts) { maw.from = 0; this.whirl = undefined; for (const f of battle.foes) f.spun = false; return; }
+    const force = mawForce(age), out = age > MAW.lasts - MAW.sink * 0.7;
+    for (const s of [sim, ...battle.foes]) {
+      const f = s === sim ? undefined : s as Foe, id = f ? f.id + 1 : 0;
+      if (f ? !f.boardable : sim.flood >= 1) { if (f) f.spun = false; continue; }
+      // Our anchor holds us, more or less. A raider's cable parts.
+      const holds = !f && s.anchor > 0.6 ? 0.3 : 1, eases = 1 - this.fights(s) * (o?.had.has(id) ? 0 : DEVIL.fights); mawFlow(maw, force, s.x, s.z, MAW.hull, this.flow);
+      s.x += this.flow.x * holds * eases * dt; s.z += this.flow.z * holds * eases * dt;
+      const r = Math.hypot(s.x - maw.x, s.z - maw.z), in_ = !out && age > DEVIL.slack && r < DEVIL.grip && holds === 1;
+      if (in_) {
+        if (!o?.had.has(id)) { o?.had.add(id); if (f && o?.work) o.work.n |= 1 << f.id; if (f && o) this.kit.harm(o.slot, 40); }
+        // The wheel is no use to anybody. She goes the way the water goes.
+        s.speed *= Math.exp(-2.4 * dt);
+        s.heading = wrapAngle(s.heading + clamp(wrapAngle(Math.atan2(this.flow.x, this.flow.z) - s.heading), -1, 1) * (1 - Math.exp(-1.6 * dt)));
+        if (f) { battle.flooding(f, DEVIL.water * dt); f.gag = Math.max(f.gag, 0.3); }
+        else { sim.flood = Math.min(DEVIL.most, Math.max(sim.flood, sim.flood + DEVIL.water * 0.5 * dt)); battle.drown(0.3); }
+      }
+      if (f) f.spun = in_;
+      if (out && o?.had.delete(id)) this.spit(s, f, o.slot);
+    }
+    for (const a of st.loot) if (a.kind && !a.by && !a.deep && a.frame === FRAME.WATER && mawFlow(maw, force, a.x, a.z, MAW.body, this.flow)) { a.x += this.flow.x * dt; a.z += this.flow.z * dt; }
   }
-  /** Loose again: it has hurt itself on the iron. One that would not be held at all costs Nix only half. */
-  private torn(b: { list: Targets; id: number; at: Vec3; felt: boolean }, slot: number): void {
-    this.kit.tell('able', { t: this.kit.st.t, hero: HERO.NIX, k: 'hacked', slot, x: b.at.x, z: b.at.z });
-    this.kit.end(slot, b.felt ? 0 : 0.5);
-    if (b.felt) { b.list.strike(b.id, DEVIL.tear, 0, 0, slot); this.kit.harm(slot, DEVIL.tear); }
+  /** How well she fights the water, 0 to 1: with way on her, and her helm hard over away from the eye or her stern already to it. */
+  private fights(s: Sim): number {
+    const { maw } = this.kit.st, off = wrapAngle(Math.atan2(s.x - maw.x, s.z - maw.z) - s.heading);
+    return clamp((s.speed - 2) / 3, 0, 1) * (Math.abs(off) < 0.6 ? 1 : clamp(-s.wheel * Math.sign(off) * 1.5, 0, 1));
   }
-  over(): void {
-    const c = this.chain, w = this.kit.work(WORK.CHAIN), all = c?.f?.crew?.fencers.chores, i = c?.job && all ? all.indexOf(c.job) : -1;
-    if (w) this.kit.clear(w);
-    if (i >= 0) all!.splice(i, 1);
-    if (c?.f) c.f.heel = 0;
-    this.chain = undefined;
+  /** The sea closes and throws out what it had. */
+  private spit(s: Sim, f: Foe | undefined, slot: number): void {
+    const { st, battle } = this.kit, { maw } = st, at = { x: maw.x, y: 0, z: maw.z };
+    if (f) {
+      f.plights.lay(0, VERB.PUSH, DEVIL.spit, 1.1, at); battle.flooding(f, DEVIL.hurt / f.hard);
+      for (const z of [-3, 2]) f.hurts.strike((z < 0 ? -1 : 1) * RAIDER.beam * 0.8, z, 1);
+      this.kit.harm(slot, 40);
+    } else { s.speed = Math.max(s.speed, 7); battle.breach(this.kit.def.beam * 0.8, 1); }
+    this.kit.tell('able', { t: st.t, hero: HERO.NIX, k: 'spat', slot, ship: f ? f.id + 1 : 0, x: s.x, z: s.z });
   }
 }

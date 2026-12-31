@@ -1,9 +1,9 @@
 import { Room, type Client } from '@colyseus/core';
 import {
-  ACES,
+  ACE, heroOf,
   DT, ebb, standAt, HEROES, ISLANDS, startsFor, hopAshore, rng,  AWAY, ORDER, BAIL, BO, BODIES, BTN, HULL, canPlank, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LOAD, LOOT, MEN, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, isleOn, openWater, placeOf, islandAt, islandInSight, landFloor, railTop, shipOfLevel, FOR_SALE, maySail, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
-  CHARGE, FOE_MEN, HOTSHOT, HANDS, PISTOL, RIFLE, RAIDER, foeFrame, foeOf, SPY, bursting, freshAble, freshArms, hears, leftBehind, mayAble, onDeck, onFoe, onShip, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
+  CHARGE, FOE_MEN, HOTSHOT, HANDS, PISTOL, RIFLE, RAIDER, momentOf, whirl, foeFrame, foeOf, SPY, bursting, freshAble, freshArms, hears, leftBehind, mayAble, onDeck, onFoe, onShip, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
   MARK, RAIDER_SIZE, hides, sightNow,
 } from '@dreadmates/shared';
 import { Ables } from './ables.ts';
@@ -31,7 +31,7 @@ import { Brains } from './brain/brains.ts';
 import { Helmsman, MATE, berthNear, warp } from './pilot.ts';
 import { Powder } from './powder.ts';
 import { Raiders } from './raiders.ts';
-import { InputSchema, type HoleSchema, PlayerSchema, ShipSchema, SwellSchema, FrontSchema, VoyageState } from './schema.ts';
+import { InputSchema, type HoleSchema, MawSchema, PlayerSchema, ShipSchema, SwellSchema, FrontSchema, VoyageState } from './schema.ts';
 import { Sharks } from './sharks.ts';
 import { Ships } from './ships.ts';
 import type { Targets } from './targets.ts';
@@ -133,6 +133,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.front = Object.assign(new FrontSchema(), { from: 0, dir: 0, holds: 0 });
     this.state.mark = this.state.nigh = 0;
     this.state.swell = this.sea.swell = this.bo.swell = Object.assign(new SwellSchema(), { from: 0, x: 0, z: 0, dir: 0 });
+    this.state.maw = this.sea.maw = this.bo.maw = Object.assign(new MawSchema(), { from: 0, x: 0, z: 0 });
     this.state.mate = MATE.WAITING;
     for (let i = 0; i < BODIES; i++) { this.state.hp.push(HP.full); this.state.told.push(0); this.state.doing.push(0); }
     const colours = new Colours(this.state, this.crew, options.flag);
@@ -347,6 +348,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (typeof m.storm === 'number') this.state.storm = this.stormTarget = finite(m.storm, 0, 1, 0);
     s.flood = finite(m.flood, 0, 2, s.flood);
     // The great wave, running this many radians off her heading.
+    if (Array.isArray(m.maw)) Object.assign(this.state.maw, { from: this.state.t, x: finite(m.maw[0], -999, 999, 0), z: finite(m.maw[1], -999, 999, 0) });
     if (typeof m.swell === 'number') Object.assign(this.state.swell, { from: this.state.t, x: s.x, z: s.z, dir: s.heading + finite(m.swell, -4, 4, 0) });
     if (typeof m.holdFire === 'boolean') this.battle.holdFire = m.holdFire;
     if (Array.isArray(m.at)) { s.x = Number(m.at[0]); s.z = Number(m.at[1]); s.heading = Number(m.at[2] ?? s.heading); s.turn = 0; shipPose(this.ship, s, 0, this.sea, this.pose); this.bo.rest(s); }
@@ -360,7 +362,9 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     // `bloody` takes so much from one of the first raider's plain hands.
     if (m.bloody) this.battle.foes[0].crew?.strike(1, finite(m.bloody, 0, 99, 0), 0, 0, -1, true, false);
     // `aces` puts these heroes aboard the first raider, `aces2` aboard the second.
-    for (const [id, o] of [m.aces, m.aces2].entries()) if (Array.isArray(o)) this.battle.foes[id].aces.deal(o.map(Number).filter((h) => ACES[h]).slice(0, 2));
+    for (const [id, o] of [m.aces, m.aces2].entries()) if (Array.isArray(o)) this.battle.foes[id].aces.deal(o.map(Number).filter((h) => heroOf(h)).slice(0, ACE.men.length));
+    // And `grand` lets them call their ultimate as soon as there is cause.
+    if (m.grand) for (const f of this.battle.foes) f.aces.hasten();
     if (m.trick) { const { tricks } = this.battle.foes[0]; tricks.deal(finite(m.trick, 1, 3, 1)); tricks.now = true; }
     if (m.site !== undefined) this.haul.bury(finite(m.site, 0, 20, 0));
     if (m.hands) { const c = this.haul.chest; if (m.hands === 1) { this.haul.drop(p); c.by = p.slot + 1; c.deep = false; p.load = LOOT.CHEST; } else this.haul.give(p, Number(m.hands)); }
@@ -451,7 +455,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
         const line = this.inputs.get(id), most = this.hands.most(p.slot, line.size);
         if (most) for (const input of line) { this.act(p, sound(input), dt); if (++n >= most) break; }
         const still = this.hands.used(p, n);
-        if (still) { this.guards.drag(p, dt); stepPlayer(this.ship, p, still, dt, ebb(p.x, p.z, st.t)); }
+        if (still) { this.guards.drag(p, dt); stepPlayer(this.ship, p, still, dt, ebb(p.x, p.z, st.t)); whirl(st.maw, p, momentOf(still.seen, st.t), dt); }
       }
       if (!p.bot || !this.bo.frozen) this.applyStation(p);
     }
@@ -503,7 +507,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.castaways.hear(p.slot, input, dt);
     if (pressed & (BTN.JUMP | BTN.DIVE) && this.sim.flood >= 1 && st.hp[p.slot] > 0) this.swimOut(p);
     this.guards.saw(p.slot, input.seen); this.guards.drag(p, dt);
-    stepPlayer(this.ship, p, input, dt, p.frame === FRAME.LAND || p.frame === FRAME.WATER ? ebb(p.x, p.z, st.t) : 0);
+    stepPlayer(this.ship, p, input, dt, p.frame === FRAME.LAND || p.frame === FRAME.WATER ? ebb(p.x, p.z, st.t) : 0); whirl(st.maw, p, momentOf(p.bot ? undefined : input.seen, st.t), dt);
     if (ready) { this.ables.press(p, input); /* A hook that catches nothing costs nothing, and is no use of it. */ if (p.cool > cool) this.jot('q', p.slot); } else if (heard) this.ables.again(p, input);
     this.ables.hear(p, input, ((input.hands ?? 0) & HANDS.ULT) !== 0);
     if (st.hp[p.slot] > 0) { if (p.blows !== blows) this.arsenal.blow(p, input, st.t - dt, this.sea); this.arsenal.swing(p, input, st.t - dt, this.sea); }

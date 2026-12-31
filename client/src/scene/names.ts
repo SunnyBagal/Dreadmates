@@ -13,7 +13,7 @@ const BEHIND = 0.34;
 /** The clear edge under the letters, as a share of a line. The line is set this much lower, so the letters themselves sit just over the hat. Lines may overlap by as much at top and bottom. */
 const EDGE = 0.17;
 /** The letters of our own, of whoever has the say among them, and of those who sail against us. */
-const INK = { ours: '#fff3dc', captain: '#ffd98a', foe: '#ff9b84' } as const;
+const INK = { ours: '#fff3dc', captain: '#ffd98a', foe: '#ffd0c0' } as const;
 /** From how many metres off a raider's name begins to fade, and where it is gone. */
 const FAR = { from: 45, gone: 70 } as const;
 
@@ -107,6 +107,8 @@ export class Names {
     this.wide[i] = (w + hat + 10) / TALL;
     c.strokeStyle = '#120a06e0'; c.lineWidth = 9; c.shadowColor = '#000b'; c.shadowBlur = 5;
     c.strokeText(text, x + hat, mid, w);
+    // Hers are read against red sails and a pale sky: a broad dark edge with no light through it.
+    if (this.foe[i]) { c.strokeStyle = '#250306'; c.lineWidth = 12; c.strokeText(text, x + hat, mid, w); }
     c.shadowBlur = 0; c.fillStyle = this.foe[i] ? INK.foe : captain ? INK.captain : INK.ours;
     c.fillText(text, x + hat, mid, w);
     if (captain) tricorne(c, x + 24, mid + 2);

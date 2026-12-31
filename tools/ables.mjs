@@ -53,9 +53,13 @@ const S = {
     await p.evaluate(() => { const d = window.__dm, f = d.fight().foes[0], o = d.camera.position.clone(), e = d.camera.position; const on = () => { let best = 99, at; for (const c of f.crew) { c.group.getWorldPosition(o); const far = o.distanceTo(e); if (c.group.visible && far < best) { best = far; at = o.clone(); } } if (at) { const x = at.x - e.x, z = at.z - e.z; d.controls.yaw = Math.atan2(x, z) - d.pose.heading; d.controls.pitch = Math.atan2(at.y + 0.9 - e.y, Math.hypot(x, z)); } requestAnimationFrame(on); }; on(); });
     await wait(p, 150); await shot(p, 'gaff-mark'); await p.keyboard.press('q'); await wait(p, 450); await shot(p, 'gaff-pull');
   },
-  async chain() {
-    const p = await sea(3, 45); await send(p, { place: [1, 1.5, 0.6], ult: 100 }); await aim(p); await wait(p, 500); await p.keyboard.press('x'); await wait(p, 1900); await shot(p, 'chain-rise'); await wait(p, 900); await shot(p, 'chain-eyes');
-    await her(p, -13, 5, 6); await wait(p, 700); await shot(p, 'chain-low'); await her(p, 11, 8, -8); await wait(p, 300); await shot(p, 'chain-high'); log('chain', await works(p));
+  /** The whirlpool under a raider under way: from Nix's eyes, from beside, from high up, and as it is from inside the hole. Start the server with COLYSEUS_LATENCY=150 to see it from far off. */
+  async maw() {
+    const p = await sea(3, 45), tell = (n) => p.evaluate((n) => { const d = window.__dm, s = d.net().voyage, f = d.fight().foes[0].pose; return [n, 'age', +(s.t - s.maw.from).toFixed(1), 'off', +Math.hypot(f.x - s.maw.x, f.z - s.maw.z).toFixed(1), 'y', +f.y.toFixed(1), 'roll', +f.roll.toFixed(2), 'water', +s.foes[0].ship.flood.toFixed(2), 'corr', +d.net().correction.toFixed(3)].join(' '); }, n);
+    const eye = async (side, up, back, n) => { const m = await p.evaluate(() => { const m = window.__dm.net().voyage.maw; return [m.x, m.z]; }); await cam(p, [m[0] + side, up, m[1] + back], [m[0], -4, m[1]], false); await wait(p, 250); await shot(p, n); log(await tell(n)); };
+    await send(p, { place: [1, 1.5, 0.6], ult: 100 }); await aim(p); await wait(p, 500); await p.keyboard.press('x'); await wait(p, 2600); await shot(p, 'maw-opens'); log(await tell('opens')); await wait(p, 1800); await shot(p, 'maw-eyes'); log(await tell('eyes'));
+    await eye(-30, 16, -22, 'maw-side'); await eye(-10, 55, -30, 'maw-high'); await eye(-9, 3, -12, 'maw-low'); await cam(p); await wait(p, 1800); await shot(p, 'maw-late'); log(await tell('late'));
+    await eye(-34, 14, 10, 'maw-end'); for (let i = 0; i < 6; i++) { await wait(p, 600); await shot(p, `maw-end-${i}`); log(await tell(`end ${i}`)); }
   },
   async leap() {
     const p = await sea(3, 40); const at = await p.evaluate(() => { const o = window.__dm.fight().foes[0].pose; return [o.x + Math.sin(o.heading) * 3, o.z + Math.cos(o.heading) * 3]; }); await send(p, { water: [at[0] - 7, -9, at[1]] }); await wait(p, 300); await look(p, 1.57, 1.05); await p.keyboard.down('w'); await p.keyboard.press('q'); await wait(p, 700); await shot(p, 'leap-deep'); await her(p, -9, 6, -10);
@@ -132,16 +136,39 @@ const S = {
     for (let i = 0; i < 9; i++) { await wait(p, 230); await shot(p, `whale-${i}`); } log('whale', await works(p), await p.evaluate(() => window.__dm.fight().foes[0].pose));
     await p.context().close(); const q = await sea(9, 42); await send(q, { place: [1.2, 1.5, 0.6], ult: 100 }); await aim(q); await wait(q, 500); await q.keyboard.press('x'); await her(q, 26, 7, -14, 3); await wait(q, 3150); for (let i = 0; i < 9; i++) { await shot(q, `whale-near-${i}`); await wait(q, 250); }
   },
-  async flare() {
-    for (const hour of [11, 23]) {
-      const p = await sea(10, 15, `hour=${hour}`); await send(p, { place: [1.2, 1.5, 0.6] }); await wait(p, 500); await aim(p, 3.2); await wait(p, 100); await p.keyboard.press('q'); for (let i = 0; i < 8; i++) { await wait(p, 40); await shot(p, `flare-fly-${hour}-${i}`); }
-      await wait(p, 200); await shot(p, `flare-burst-${hour}`); await wait(p, 1400); await shot(p, `flare-eyes-${hour}`); log('flare', await works(p)); await her(p, -9, 7, 8); await wait(p, 200); await shot(p, `flare-her-${hour}`); await p.context().close();
+  /** The great wave taken side on: us off our own rail; and a raider met by it before her captain can come round. */
+  async surge() {
+    for (const n of ['ours', 'her']) {
+      const p = await sea(5, 45), beam = await p.evaluate(() => window.__dm.net().ship.beam), age = () => p.evaluate(() => { const s = window.__dm.net().voyage; return s.swell.from ? s.t - s.swell.from : -1; });
+      await send(p, { place: [beam - 0.4, 1.5, 0.6], ult: 100 }); await aim(p); await wait(p, 500); await p.keyboard.press('x');
+      if (n === 'her') { while (await age() < 5.2) await wait(p, 50); const dir = await p.evaluate(() => { const d = window.__dm; return d.net().voyage.swell.dir - d.pose.heading; }); await send(p, { foe: { far: 45, bearing: dir, heading: 0 } }); }
+      for (let i = 0; i < 16; i++) { await wait(p, n === 'her' ? 60 : 330); if (n === 'her') await her(p, -11, 7, 9); const o = await p.evaluate(() => { const n = window.__dm.net(), s = n.voyage; return [s.foes[0].men & 15, s.foes[0].ship?.flood]; }); log(n, i, (await age()).toFixed(1), o, await me(p)); if (n === 'her' || i > 4) await shot(p, `surge-${n}-${i}`); }
+      await p.context().close();
     }
   },
-  async beacon() {
-    for (const hour of [11, 22]) {
-      const p = await sea(10, 55, `hour=${hour}`); await send(p, { place: [1.2, 1.5, 0.6], ult: 100 }); await look(p, 1.0, -0.05); await wait(p, 500); await p.keyboard.press('x'); await wait(p, 2600); await shot(p, `beacon-lit-${hour}`);
-      await cam(p, [-6, 14, -16], [34, 2, 22]); for (let i = 0; i < 6; i++) { await wait(p, 1500); await shot(p, `beacon-${hour}-${i}`); } log('beacon', await works(p)); await p.context().close();
+  /** On a raider's deck as the whale comes up under her: from our own eyes, and from beside her with her men reeling. */
+  async dazed() {
+    for (const n of ['eyes', 'beside']) {
+      const p = await sea(9, 42); await send(p, { place: [1.2, 1.5, 0.6], ult: 100, mates: false }); await aim(p); await wait(p, 500); await p.keyboard.press('x'); await wait(p, 2500); await send(p, { aboard: [0, 1] }); await look(p, 0, -0.1);
+      for (let i = 0; i < 14; i++) { await wait(p, 150); if (n === 'beside') await her(p, -8, 6, 6, 2.4); await shot(p, `dazed-${n}-${i}`); log('dazed', n, i, await me(p), await p.evaluate(() => { const s = window.__dm.net(); return [s.self.daze, [...s.voyage.foes[0].fencers].map((m) => m.plight), +s.voyage.foes[0].ship.flood.toFixed(2)]; })); }
+      await p.context().close();
+    }
+  },
+  /** The smoke bomb among her men by day and by night, from our deck, from beside her, and from inside it on her deck; and one at our own feet. */
+  async bomb() {
+    for (const hour of [11, 23]) {
+      const p = await sea(10, 15, `hour=${hour}`); await send(p, { place: [1.2, 1.5, 0.6] }); await wait(p, 300); await aim(p, 2.2, 0.5); await wait(p, 40); await p.keyboard.press('q'); await wait(p, 250); await shot(p, `bomb-fly-${hour}`);
+      await wait(p, 500); await shot(p, `bomb-burst-${hour}`); log('bomb', await works(p)); const w = (await works(p)).find((o) => o.kind === 17);
+      if (w && w.frame !== 1000) { await send(p, { aboard: [w.x, w.z] }); await wait(p, 150); await shot(p, `bomb-in-${hour}`); await send(p, { aboard: [w.x, w.z - 4.5] }); await look(p, 0, -0.05); await wait(p, 100); await shot(p, `bomb-aboard-${hour}`); await her(p, -9, 6, 8); await wait(p, 60); await shot(p, `bomb-her-${hour}`); } await p.context().close();
+    }
+    const p = await sea(10, 30); await send(p, { place: [0, 1.5, 1] }); await look(p, 0.3, -1.2); await wait(p, 400); await p.keyboard.press('q'); await wait(p, 1300); await look(p, 1.57, 0); await wait(p, 100); await shot(p, 'bomb-own'); await p.evaluate(() => window.__dm.thirdPerson(true)); await cam(p, [-8, 5, 8], [0, 2, 0]); await wait(p, 200); await shot(p, 'bomb-hide');
+  },
+  /** The great fog by day and by night: rolling out, from our deck, from a raider's distance, with a gun going off in it, and at its end. */
+  async fog() {
+    for (const hour of [11, 18, 23]) {
+      const p = await sea(10, 55, `hour=${hour}`); await send(p, { place: [1.2, 1.5, 0.6], ult: 100 }); await look(p, 1.57, 0); await wait(p, 500); await p.keyboard.press('x'); await wait(p, 1900); await shot(p, `fog-roll-${hour}`); await wait(p, 2000); await shot(p, `fog-eyes-${hour}`); await look(p, 0, 0.1); await wait(p, 200); await shot(p, `fog-bow-${hour}`);
+      await cam(p, [62, 6, 20], [0, 7, 0]); await wait(p, 250); await shot(p, `fog-hers-${hour}`); await cam(p, [-70, 45, -70], [0, 5, 0]); await wait(p, 250); await shot(p, `fog-high-${hour}`);
+      await cam(p, [62, 6, 20], [0, 7, 0]); await wait(p, 5200); await shot(p, `fog-late-${hour}`); await wait(p, 2700); await shot(p, `fog-thin-${hour}`); log('fog', await works(p)); await p.context().close();
     }
   },
   /** Face to face with one of her men while the supper burns: from her own eyes, from beside, and from a friend's. */

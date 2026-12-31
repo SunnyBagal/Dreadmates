@@ -110,8 +110,6 @@ function whale(g: G, x: number, y: number, a: number, size = 1): void {
     g.beginPath(); g.moveTo(-1, 2); g.quadraticCurveTo(-10, 2, -20, 5); g.quadraticCurveTo(-12, 9.5, -4, 5); g.closePath(); g.fillStyle = '#d9d6c4'; g.fill(); g.lineWidth = 0.8; g.stroke(); dot(g, -17, -1, 1.1, INK);
   });
 }
-/** Rays round a light. */
-const rays = (g: G, x: number, y: number, r: number, k: number, u: number): void => thin(g, k, () => { for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU + u * 2, q = i % 2 ? 1 : 0.72; line(g, 1.9, GLOW, x + Math.cos(a) * r * 0.45, y + Math.sin(a) * r * 0.45, x + Math.cos(a) * r * q, y + Math.sin(a) * r * q); } });
 /** Somebody knocked off their feet: falls back as `k` goes from 0 to 1. */
 const felled = (g: G, x: number, y: number, k: number, far = 8): void => man(g, x + far * k, y - hop(k) * 6, THEIRS, { left: true, lean: k * 1.5, arm: 0.4 + k * 2, other: -k * 2 });
 
@@ -160,11 +158,15 @@ export const PICTURES: Readonly<Record<number, { q: Scene; ult: Scene }>> = {
       puff(g, 101, 33, at(u, 0.65, 0.85), '#e8f2ee', 12);
     },
     ult: (g, u) => {
-      const up = go(u, 0.12, 0.42), down = go(u, 0.42, 0.62) * (1 + Math.sin(u * 30) * 0.05);
-      ship(g, 76 - (1 - go(u, 0, 0.42)) * 16, 47 + down * 5, 1.05, { theirs: true, lean: -down * 0.36, sail: 1 - down * 0.4 });
-      sea(g, u, 48);
-      for (let i = 0; i < 9; i++) { const k = i / 8; if (k > up) break; const x = mix(30, 62, k) + Math.sin(k * 5) * 5, y = mix(76, 52, k); g.lineWidth = 1.8; g.strokeStyle = '#1f1a18'; g.beginPath(); g.ellipse(x, y, 3.4, 2, -0.8 + (i % 2) * 1.2, 0, TAU); g.stroke(); }
-      puff(g, 62, 50, at(u, 0.4, 0.66), '#e8f2ee', 13);
+      // The sea opens beside her, she goes round and down in it, and is thrown out again.
+      const open = go(u, 0.06, 0.3) * (1 - go(u, 0.78, 0.92)), turn = at(u, 0.24, 0.78), out = go(u, 0.78, 0.94), hole = (x: number): number => { const k = 1 - Math.abs(x - 60) / 46; return k > 0 ? -23 * open * k * k : 0; };
+      const a = 0.4 + turn * TAU * 1.4, r = mix(40, 15, go(u, 0.2, 0.5)), x = mix(60 + Math.cos(a) * r, 100, out), deep = Math.sin(a) > 0;
+      const her = (): void => ship(g, x, 50 - hole(x) - hop(out) * 16, 0.72, { theirs: true, left: deep, lean: open * 0.5 * Math.sign(60 - x) + hop(out) * 0.6 });
+      if (!deep) her();
+      sea(g, u, 50, hole);
+      for (let n = 0; n < 4; n++) { const k = (n + 1) / 5; g.lineWidth = 1.5; g.strokeStyle = '#d8efe9'; thin(g, open, () => { g.beginPath(); g.ellipse(60, 52 + 22 * open * (1 - k) ** 2, 44 * k, 6 * k, 0, u * 40 + n, u * 40 + n + 4); g.stroke(); }); }
+      if (deep) her();
+      puff(g, 86, 52, at(u, 0.78, 1), '#e8f2ee', 14);
     },
   },
   [HERO.TULLY]: {
@@ -274,20 +276,23 @@ export const PICTURES: Readonly<Record<number, { q: Scene; ult: Scene }>> = {
   },
   [HERO.SMOKE]: {
     q: (g, u) => {
-      g.fillStyle = '#1d2740aa'; g.fillRect(0, 0, 120, 72); deck(g, 56);
-      const k = go(u, 0.08, 0.32), lit = u > 0.32 && u < 0.9, x = mix(26, 84, k), y = 34 - hop(k) * 10 - k * 20;
-      if (lit) thin(g, 0.5 * (1 - at(u, 0.78, 0.9)), () => { g.fillStyle = GLOW; g.beginPath(); g.moveTo(84, 14); g.lineTo(52, 56); g.lineTo(118, 56); g.fill(); });
-      man(g, 18, 56, '#2b3568', { arm: u < 0.2 ? 2.6 : 0.8 });
-      for (const q of [74, 98]) man(g, q, 56, THEIRS, { left: true, arm: lit ? 2.75 : 1.5, other: lit ? 2.6 : -0.3, gun: !lit, lean: lit ? 0.12 : 0 });
-      if (u > 0.05 && u < 0.92) { if (lit) rays(g, 84, 14, 17, 1.2 - at(u, 0.7, 0.9), u); dot(g, x, y, 3.2, GLOW, true); }
+      deck(g, 56);
+      const k = go(u, 0.08, 0.28), thick = go(u, 0.28, 0.38) * (1 - at(u, 0.86, 1)), slip = go(u, 0.42, 0.72), blind = u > 0.32;
+      if (u > 0.04 && k < 1) dot(g, mix(26, 84, k), 34 - hop(k) * 18 + k * 18, 2.6, INK);
+      for (const q of [76, 98]) man(g, q + (blind ? Math.sin(u * 22 + q) * 2 : 0), 56, THEIRS, { left: !blind || Math.sin(u * 14 + q) > 0, arm: blind ? 1.6 + Math.sin(u * 40 + q) : 1.5, blade: blind ? '#c9d2d4' : undefined, gun: !blind });
+      man(g, mix(18, 58, slip), 56, '#2b3568', { arm: u < 0.2 ? 2.6 : 0.8, step: slip * 3 });
+      thin(g, thick * 0.86, () => { for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + u; dot(g, 84 + Math.cos(a) * 20, 40 + Math.sin(a) * 11, 11 + (i % 3) * 2, i % 2 ? '#2a2730' : '#3a3742'); } dot(g, 84, 40, 17, '#2f2c36'); });
+      // Two pale eyes are all that anybody makes out.
+      if (thick > 0.6 && Math.sin(u * 34) > 0.75) { dot(g, 70, 38, 1, '#e8f2ee'); dot(g, 74, 38, 1, '#e8f2ee'); }
     },
     ult: (g, u) => {
-      g.fillStyle = '#1d274099'; g.fillRect(0, 0, 120, 72);
-      const on = go(u, 0.1, 0.26) * (1 - at(u, 0.92, 1)), come = go(u, 0.22, 0.7), bang_ = at(u, 0.7, 0.9), a = Math.sin(u * TAU * 1.5) * 0.6;
-      thin(g, on * 0.55, () => { g.fillStyle = GLOW; for (const s of [1, -1]) { g.beginPath(); g.moveTo(84, 19); g.lineTo(84 + s * 90, 19 + a * 30 - 13); g.lineTo(84 + s * 90, 19 + a * 30 + 13); g.fill(); } });
-      thin(g, on, () => { area(g, '#6a5a4e', 66, 60, 74, 48, 95, 48, 104, 60); area(g, '#e9dcc0', 78, 50, 80.5, 24, 87.5, 24, 90, 50); area(g, RED, 79, 42, 80, 33, 88, 33, 89, 42); dot(g, 84, 19, 4.6, GLOW, true); });
-      ship(g, mix(4, 53, come), 57, 0.86, { theirs: true, lean: -go(u, 0.7, 0.86) * 0.34 }); ship(g, 12, 70, 0.4);
-      sea(g, u, 59); puff(g, 66, 56, bang_, '#eef6f3', 12); puff(g, 64, 50, bang_, '#8a5a30', 8);
+      const roll = go(u, 0.1, 0.36) * (1 - at(u, 0.9, 1)), shot = at(u, 0.52, 0.66), miss = at(u, 0.66, 0.84), glow = at(u, 0.84, 0.9);
+      ship(g, 32, 56, 0.9); ship(g, 102, 56, 0.72, { theirs: true, left: true });
+      sea(g, u, 59);
+      if (shot > 0 && shot < 1) ball(g, mix(94, 14, shot), 44 - hop(shot) * 12); puff(g, 10, 58, miss, '#eef6f3', 8);
+      thin(g, roll * 0.95, () => { for (let i = 0; i < 12; i++) dot(g, 32 + Math.cos(i * 2.4) * 27 * roll, 38 + Math.sin(i * 1.7) * 17 + Math.sin(u * TAU + i) * 1.5, 15, i % 2 ? '#c3ccd2' : '#aeb9c1'); });
+      if (glow > 0 && glow < 1) dot(g, 52, 42, 4, GLOW, true);
+      if (u > 0.4 && u < 0.84) thin(g, 0.9, () => { g.lineWidth = 2; g.strokeStyle = RED; g.beginPath(); g.arc(101, 16, 4, Math.PI, TAU + 1); g.lineTo(101, 25); g.stroke(); dot(g, 101, 29, 1.2, RED); });
     },
   },
 };

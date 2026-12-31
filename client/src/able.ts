@@ -52,6 +52,7 @@ export class Abilities {
     if (!v.net) return;
     if (type === 'hook') this.views[HERO.ROOK]!.told!('hook', m, v);
     else if (type === 'able') this.views[m.hero]?.told?.(m.k, m, v);
+    else if (type === 'ult' && m.foe !== undefined) this.calls.theirs(m, v);
     else if (type === 'ult') { this.calls.ult(m, v); this.views[m.hero]?.ult?.(m.k, m, v); }
     else if (type === 'pair') this.calls.pair(m, v);
     else if (type === 'not-yet') this.calls.no(m.why);
