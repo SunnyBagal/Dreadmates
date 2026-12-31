@@ -130,3 +130,25 @@ test('a change of sharpness never shows an empty picture', async ({ browser }) =
   console.log('sharpness', seen);
   expect(seen.sizes.length).toBeGreaterThan(1); expect(seen.empty).toBe(0); expect(faults).toEqual([]);
 });
+
+test('the words in the middle keep clear of the bars, with four mates hurt and the longest there are', async ({ browser }) => {
+  const faults: string[] = [], a = await open(browser, 'seed=5&port=2568', faults);
+  for (const [width, height] of [[960, 540], [1120, 630], [1000, 700], [1180, 760], [1280, 720], [1440, 900]]) {
+    await a.setViewportSize({ width, height });
+    const over = await a.evaluate(() => {
+      const $ = (id: string) => document.getElementById(id)!, real = $('prompt'), words = real.cloneNode(false) as HTMLElement, out: string[] = [];
+      for (const m of document.querySelectorAll<HTMLElement>('#vitals .mate-hp')) { m.hidden = false; m.querySelector('.pct')!.textContent = '57%'; }
+      for (const id of ['water', 'eat']) $(id).hidden = false;
+      $('water').textContent = '100% water, going down';
+      real.after(words);
+      const box = (e: Element) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
+      for (const [cls, text] of [['on', 'Find the gold mark on the compass, look that way and press T. Bo will take her there.'], ['on', 'Swim for it, or stay with her to the end'], ['on low', 'F Let go      W S sail      A D steer      Mouse look']]) {
+        words.className = cls; words.textContent = text; const w = box(words);
+        for (const e of document.querySelectorAll('#vitals .bar:not([hidden]) > *')) { const k = box(e).width ? box(e) : e.getBoundingClientRect(); if (k.width && k.left < w.right && k.right > w.left && k.top < w.bottom && k.bottom > w.top) out.push(`${text.slice(0, 12)} over ${e.className || e.id || e.tagName}`); }
+      }
+      words.remove(); return { mates: document.querySelectorAll('#vitals .mate-hp:not([hidden])').length, out };
+    });
+    expect(over, `${width}x${height}`).toEqual({ mates: 4, out: [] });
+  }
+  expect(faults).toEqual([]);
+});
