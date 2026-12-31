@@ -22,7 +22,6 @@
 - Mates: stepping out of the Bellwarden's leap and smash better, and the second halves of Q (Gale's sail and gust, Saffron's kick, Juno's fetching).
 - "Hold here" in a fight leaves one mate both to steer and to fire.
 - The Galleon is still rolled in about a quarter of raids with the great wave: she turns too slowly.
-- A harder raid for judging crews of two or more: two players without heroes already win nine in ten.
 - Rook alone wins a little too often (79%, aim 75), and Juno hardly more than no hero.
 - Predict the knock-back of blows: at 150 ms it comes one trip late.
 - Guardians and swimmers seen at long range.
@@ -30,3 +29,9 @@
 - A first visit on a slow computer takes about 11 s, most of it shaders.
 - The harbour ends a raid: sail on, and raiders leave after about 50 s.
 - Saffron's flame is hidden inside a man at arm's length, and Juno's ultimate is refused at 45 m.
+- A beaten raider still gets away when Bo must first save our own ship: she is past the 450 m by then, mends herself, and sails about for minutes without fighting or leaving. Seen once with four at the guns.
+- Fights of four people against two raiders are often not over after six minutes in simulation.
+- Whether Bo should patch a little earlier: more raiders were sunk that way (35 of 60 against 25), but 60 raids do not prove it.
+- The second pistol shot at 150 ms missed in 4 of 32 runs on the builds of 31 December before Bo kept the wheel, and in none of 16 after. The cause was never found.
+- Raiders' strength for a crew of three was not measured, nor the four new pairs of heroes.
+- Bo lying alongside in a storm was not measured.

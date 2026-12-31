@@ -40,7 +40,7 @@
 
 **Health is kept off the player's predicted state.** Otherwise every wound would look like a correction to the smoothness meter.
 
-**Raiders sail a repainted Cutter without a hold.** Her deck can be boarded. Her captain and two musketeers are synced as one byte. One of her guns fires every 9 seconds and does 0.026 of damage.
+**Raiders sail a repainted Cutter.** (Since round 6 she has a hold and four men, and shoots faster; see the end.) Her deck can be boarded. Her captain and two musketeers are synced as one byte. One of her guns fires every 9 seconds and does 0.026 of damage.
 
 **All sound is made in code** (`client/src/audio.ts`). No files to load or credit.
 
@@ -231,3 +231,25 @@
 **T on a raider means after her as well as fire at her.** Bo gives chase as far as she can be seen, until a newer order. A ship in no state to fight is mended first.
 
 **Within a minute of the berth he was sent to, Bo passes loose cargo by,** but not a treasure chest.
+
+**Bo is the ship's guardian and her helmsman, as the owner asked in round 6.** He keeps the wheel until somebody takes it with F. He leaves it by himself only for boarders, a friend's life, the anchor, or a ship that is going down. When a person steers he mans the gun that bears. He does not patch earlier than 45 s from sinking: 60 raids each at 45, 90 and 150 s showed no clear gain.
+
+**Nobody follows unless told, and an order belongs to whoever gave it.** It goes when they leave the game. Bo stays aboard when we go ashore. A tap on E with nothing to do gives no order.
+
+**T once marks her and keeps gun range, T twice brings us alongside.** Both must come from the same person, except when Bo has asked for a second word.
+
+**While any of ours is aboard a raider, Bo lies alongside her and waits.** The captain's stop, a course and a hand on the wheel still win.
+
+**A raider's goods lie in her hold.** They can be lifted only there and only when her crew are beaten; she floats up to 100 s. Mates fetch them when told to loot. Sunk without being boarded, she leaves the usual cargo. What is let go of on a sinking raider lies in the sea.
+
+**A practised player alone with Bo should lose two or three fights in ten to a pair of raiders, a beginner at most one first raid in twenty.** Measured at the end of round 6: 27% alone, 23% with four, 2% for a beginner. The people in these trials stay at their guns.
+
+**E gives orders, G eats, F or Tab trades.** The ring has eight places, and the powers of the mates are two of them.
+
+**Room codes come from the server.** Whoever has the code or the link is let in.
+
+**Only the captain sets a course on the map.** Everybody can read it.
+
+**A ship asked for at sea waits at the next pier.**
+
+**One queue for everything heavy on the Mac** (`tools/turn.sh`). A landing goes first, and a unit run may use the room a waiting browser cannot.
