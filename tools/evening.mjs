@@ -52,7 +52,9 @@ export function gate(voyages) {
 
 const count = (o) => Object.entries(o).map(([k, n]) => `${k} ${n}`).join(', ');
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const file = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? 'logs/voyages.jsonl', voyages = read(readFileSync(file, 'utf8'));
+  const file = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? 'logs/voyages.jsonl', all = read(readFileSync(file, 'utf8')), voyages = all.filter((v) => v.minutes >= 0.2);
+  // Whoever joins by a code leaves the ship their own page had begun with.
+  if (all.length > voyages.length) console.log(`Left out: ${all.length - voyages.length} left within seconds, as when a friend joins another ship by its code.`);
   if (!voyages.length) console.log('Nobody has sailed yet.');
   for (const v of voyages) {
     const n = (id) => v.news[id] ?? 0;
