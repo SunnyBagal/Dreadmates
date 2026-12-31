@@ -6,6 +6,7 @@ import { FOE, type Foe } from '../foe.ts';
 import { choose } from './foes.ts';
 import type { LootSchema, PlayerSchema } from '../schema.ts';
 import { GUNNER, PRIZED } from './kinds.ts';
+import { prize } from './jobs-loot.ts';
 import { JOB, JOBS, ORDERED, SHOWN, needs } from './jobs.ts';
 import { DONE, FAIL, Mind, flat, vec, type Job, type World } from './mind.ts';
 import { Trail, apart, within } from './company.ts';
@@ -386,10 +387,13 @@ export class Brains {
     this.foe = this.foes.find((f) => f === theirs) ?? choose(this.foes, st.mark - 1, w.sim, this.foe);
     this.target = this.foe?.boarded ? choose(this.foes, st.mark - 1, w.sim, this.target, true) ?? this.foe : this.foe;
     // She has struck, but some of ours are still on her: he lies by her until they are off.
-    this.prey = theirs?.is === FOE.TAKEN ? theirs : this.foe;
+    // And by one whose hold the mates were told to empty.
+    const spoils = prize(this);
+    this.prey = theirs?.is === FOE.TAKEN ? theirs : this.foe ?? spoils;
     // Told to one mate, it is still Bo who must bring us there, unless he has orders of his own.
     const his = this.mindOf(BO)?.order;
     war.board = his === ORDER.FIGHT || (his === ORDER.NONE && this.minds.some((m) => m.order === ORDER.FIGHT)); war.aboard = this.crossing;
+    if (spoils && this.prey === spoils) { war.board = true; war.aboard ||= spoils.boarded; }
     let guns = 0; this.manned = false;
     for (const p of this.folk) { const c = w.def.cannons[p.station - STATION.CANNON]; if (c) { guns++; if (!p.bot) { this.manned = true; war.side = war.side && war.side !== c.side ? 0 : c.side; } } }
     war.guns = guns > 0;
