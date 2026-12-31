@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { appendFileSync, mkdirSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
 
@@ -20,8 +21,8 @@ const PULSE = 60;
  * Written only when `DM_LOG` names a file.
  */
 export class Journal {
-  /** Told apart from other voyages by a number that means nothing. */
-  private id = Math.random().toString(36).slice(2, 7);
+  /** Told apart from other voyages by a number that means nothing. Never from `Math.random`: a throw of those dice would change every seeded fight after it. */
+  private id = randomBytes(4).toString('hex');
   private began = Date.now();
   private who = new Map<string, string>();
   private beat = 0;
