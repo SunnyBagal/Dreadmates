@@ -77,6 +77,8 @@ mark('code');
 
 const canvas = $<HTMLCanvasElement>('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+// Asking after each shader whether it is sound holds up a first visit. Tests and the page we work on still ask; `check=0` is for timing.
+renderer.debug.checkShaderErrors = import.meta.env.DEV || (testing && params.get('check') !== '0');
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = EXPOSURE;
 renderer.shadowMap.enabled = true;
