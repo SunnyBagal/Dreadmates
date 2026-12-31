@@ -65,7 +65,7 @@ describe('told to fight, with a raider about', () => {
     for (let i = 0; i < 80 * 60 && gap() > 1.5; i++) r.step();
     expect(gap()).toBeLessThanOrEqual(1.5);
     Object.assign(a, { frame: FRAME.FOE, x: 0.5, y: RAIDER.deck, z: -1.2, station: STATION.NONE, grounded: true });
-    for (let i = 0; i < 3; i++) r.room.battle.foes[0].crew.strike(i, 999);
+    for (let i = 0; i < 4; i++) r.room.battle.foes[0].crew.strike(i, 999);
     r.run(2); expect(state.foes[0].is).toBe(3);
     for (let i = 0; i < 20 * 60; i++) { r.step(); if (a.frame === FRAME.FOE) expect(far()).toBeLessThan(14); }
     expect(a.frame).toBe(FRAME.FOE);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FOR_SALE,
   DRAWN, GLASS, walledAt,
-  STRAW, foeOf, onDeck, onFoe, onShip, seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, SLOOP, STATION, Sea, clamp, lerp, deckHeight, handy, holdCeiling, inHouse, captainsRoom, roomHalfWidth, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
+  STRAW, foeOf, onDeck, onFoe, onShip, seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, SLOOP, STATION, Sea, readCode, type Afloat, clamp, lerp, deckHeight, handy, holdCeiling, inHouse, captainsRoom, roomHalfWidth, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
   TRADER, TRADER_AT, WARE, BUCKETS, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { GunView } from './aim.ts';
@@ -27,10 +27,12 @@ import { Orders } from './orders.ts';
 import { Net } from './net.ts';
 import { Diver } from './diver.ts';
 import { Pace } from './pace.ts';
+import { SeaChart } from './seachart.ts';
 import { Stall } from './stall.ts';
 import { SharksView } from './sharks.ts';
 import { Spyglass } from './spyglass.ts';
 import { Stats } from './stats.ts';
+import { Feel } from './feel.ts';
 import { C, S } from './timeline.ts';
 import { Warm } from './warm.ts';
 import { Weapons } from './weapons.ts';
@@ -42,6 +44,7 @@ import { Constellations } from './scene/constellations.ts';
 import { HoldDamage } from './scene/hold.ts';
 import { Islands } from './scene/islands.ts';
 import { loadKit } from './scene/kit.ts';
+import { loadLand } from './scene/parcel.ts';
 import { Lamps } from './scene/lamps.ts';
 import { Names } from './scene/names.ts';
 import { LootView, type Holder } from './scene/loot.ts';
@@ -80,9 +83,10 @@ const sky = createSky(env), constellations = new Constellations(env), rocks = ne
 scene.add(camera, sky, constellations.mesh, rocks.group, lamps.group, spray.group, ...crew.map((c) => c.group));
 /** The islands and everything on them. Their models arrive while we are connecting. */
 let islands: Islands, loot: LootView, tools: Tools;
-const kitReady = loadKit().then((kit) => {
+const kitting = loadKit();
+const kitReady = Promise.all([kitting, loadLand(() => kitting)]).then(([kit, land]) => {
   mark('files');
-  islands = new Islands(env, kit); loot = new LootView(env, kit); tools = new Tools(kit, camera, crew);
+  islands = new Islands(env, land.isles); depths.plant(land.gardens); loot = new LootView(env, kit); tools = new Tools(kit, camera, crew);
   scene.add(islands.group, loot.group);
   // A lit fuse spits.
   loot.onSpark = (x, y, z) => { if (Math.random() < 0.6) fight.fx.puffAt(x, y, z, (Math.random() - 0.5) * 2, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.05, 0.3, 1, 1); };
@@ -120,7 +124,7 @@ function launch(d: ShipDef, slot: number): void {
   fight.onAble = (type, m) => abilities.told(type, m);
   weapons = new Weapons(camera, slot, d, pose, crew, fight, spray, wake, audio);
   scene.add(weapons.view.streaks, weapons.view.trails.mesh);
-  weapons.steel.guards = guards; abilities.guards = guards; abilities.arms = weapons.view; weapons.steel.sharks = sharks; audio.forge(); audio.brew();
+  weapons.steel.guards = guards; abilities.guards = guards; abilities.arms = weapons.view; weapons.steel.sharks = sharks; audio.brew();
   glass = new Spyglass(memory, sharks.meshes, audio);
 }
 
@@ -153,7 +157,9 @@ const warm = new Warm(renderer, scene, camera, env);
 warm.onShown = () => mark('shown');
 
 /** Eases off by itself on a slow machine. `?pace=0` holds full quality. */
-const pace = new Pace(), easing = params.get('pace') !== '0';
+const feel = new Feel();
+const easing = params.get('pace') !== '0', paceKept = (): string => { try { return localStorage.getItem('dm-pace') ?? ''; } catch { return ''; } };
+const pace = new Pace(easing ? paceKept() : '');
 let picture = 1, baseFov = 74;
 /** Sharp on small screens, but never more than about 3.7 million pixels. */
 const MAX_PIXELS = 3.7e6;
@@ -169,7 +175,7 @@ addEventListener('resize', resize);
 resize();
 
 controls.free = loose;
-const hud = new Hud(), advice = new Advice(), orders = new Orders(controls, $('hud')), marked = new Mark($('hud')), stall = new Stall($('hud'));
+const hud = new Hud(), advice = new Advice(), orders = new Orders(controls, $('hud'), (hero) => chooser.face(hero)), marked = new Mark($('hud')), stall = new Stall($('hud')), chart = new SeaChart($('hud'), controls);
 const stats = new Stats();
 const sea = new Sea();
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
@@ -272,9 +278,10 @@ function frame(now: number): void {
   weapons.show(hud, net.self);
   glass.update(net, fight, sea, camera, env.sight, controls.yaw + (deckPose(net.self.frame)?.heading ?? 0), hud, dt);
   marked.update(net, fight, camera, env.sight, dt);
-  orders.update(net, mode === 'playing', camera, feetOf, audio, dt);
+  orders.update(net, fight, pose, env.sight, mode === 'playing', camera, feetOf, audio, dt);
   weapons.view.dress(lookOf(net.self.hero));
   advice.update(net, fight, guards, memory[net.slot].feet, mode === 'playing' && !stall.open && !abilities.calls.loud, dt);
+  chart.update(net, fight, glass, hud.goal, pose, camera.position, env.sight, feetOf, dt);
   hud.update(net, reachable, memory[net.slot].feet, controls.yaw + (deckPose(net.self.frame)?.heading ?? 0), fight, pose, camera.position, env.sight, dt);
 
   const level = sea.height(camera.position.x, camera.position.z);
@@ -320,7 +327,7 @@ function frame(now: number): void {
     holders[i].within = within;
     if (i !== net.slot && (within || hidden(f.x, f.z, 1))) crew[i].mesh.visible = false;
   }
-  ship.peek(camera.position);
+  { const lens = camera.fov / 70; ship.peek(camera.position, lens); for (const f of fight.foes) f.ship.peek(camera.position, lens); }
   drawNames(dt);
 
   renderer.info.reset();
@@ -332,7 +339,8 @@ function frame(now: number): void {
   stats.triangles = renderer.info.render.triangles;
   const script = performance.now() - start;
   stats.frame(raw, script);
-  if (pace.frame(raw, script) && easing) resize();
+  if (mode === 'playing') feel.frame(raw, net, easing ? pace.sharp : 1, storm);
+  if (pace.frame(raw, script) && easing) { resize(); save('pace', pace.kept); }
   stats.show(now, net, renderer.info, `${canvas.width}x${canvas.height}`);
 }
 
@@ -429,7 +437,7 @@ function drawVoyage(t: number, dt: number): void {
   handy(def, pose, me.frame === FRAME.WATER ? sea.height(me.x, me.z) : 0, me, controls.yaw, v.loot, reachable, bail, digging && controls.holding('KeyF'), roomForPlanks(v.planks));
   // Our own hands start at once; the server decides when the work is done.
   eating = Math.max(0, eating - dt);
-  if (playing && controls.holding('KeyE') && eating === 0 && !stall.near && n.hp < 100 && n.hp > 0 && v.food > 0 && !me.load && me.station === STATION.NONE) { eating = FOOD.bite; audio.munch(); }
+  if (playing && controls.holding('KeyG') && eating === 0 && n.hp < 100 && n.hp > 0 && v.food > 0 && !me.load && me.station === STATION.NONE) { eating = FOOD.bite; audio.munch(); }
   const was = busyFor, spot = v.loot[Math.max(0, reachable.item)];
   digging = playing && controls.holding('KeyF') && reachable.act === 'dig';
   busyFor = eating > 0 ? 3 : digging && spot.work >= 0 ? 1 : playing && controls.holding('KeyF') && reachable.act === 'haul' ? 2 : 0;
@@ -636,7 +644,8 @@ function setMode(to: typeof mode): void {
   mode = to;
   const on = to === 'playing';
   controls.active = on;
-  if (!on) { controls.release(); lent = false; }
+  if (on) feel.deck();
+  if (!on) { controls.release(); lent = false; chart.show(false); }
   $('menu').hidden = to !== 'title';
   if (to === 'choosing') chooser.open(net!); else chooser.close();
   $('hud').hidden = !on;
@@ -688,6 +697,8 @@ $('resume').onclick = () => grabMouse(hint);
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement === canvas) { lent = false; setMode('playing'); }
   else if (mode === 'playing' && lent) return;
+  // Esc folds the map up. The browser has let go of the mouse for it, so the next click takes it back.
+  else if (mode === 'playing' && chart.open) { chart.show(false); lent = true; }
   else if (mode === 'playing') { setMode('paused'); pausedAt = performance.now(); }
   grab.hidden = !!document.pointerLockElement;
 });
@@ -741,6 +752,35 @@ for (const b of document.querySelectorAll<HTMLElement>('.invite')) b.onclick = a
   try { await navigator.clipboard.writeText(inviteLink()); b.textContent = 'Link copied'; }
   catch { b.textContent = 'Copy the address bar instead'; }
   setTimeout(() => { b.textContent = b.dataset.label!; }, 2500);
+};
+for (const b of document.querySelectorAll<HTMLElement>('.code')) b.onclick = async () => {
+  const says = b.querySelector('span')!;
+  try { await navigator.clipboard.writeText(net!.room.roomId); says.textContent = 'Copied'; }
+  catch { says.textContent = 'Read it out'; }
+  setTimeout(() => { says.textContent = 'Copy'; }, 2500);
+};
+/** Why a friend cannot come aboard, with the code they gave. */
+const NO_SHIP: Record<Exclude<Afloat, 'here'>, (code: string) => string> = {
+  full: (c) => `Every place on ship ${c} is taken. Four is a full crew.`,
+  gone: (c) => `The voyage of ship ${c} is over. Ask your friends for their new code.`,
+  none: (c) => `No ship has the code ${c}. Check each letter.`,
+};
+const join = $<HTMLFormElement>('join'), joinCode = $<HTMLInputElement>('join-code'), joinSay = $('join-say');
+joinCode.oninput = () => { joinSay.textContent = ''; };
+join.onsubmit = async (e) => {
+  e.preventDefault();
+  const code = readCode(joinCode.value);
+  if (!code) { joinSay.textContent = joinCode.value.trim() ? 'A code is five letters, like KBMTX. A whole invite link works too.' : 'Type the code your friend sees on their screen.'; joinCode.focus(); return; }
+  joinCode.value = code;
+  if (code === net?.room.roomId) { joinSay.textContent = 'That is your own ship. Give this code to a friend.'; return; }
+  joinSay.textContent = 'Looking for her…';
+  const is = await Net.ask(code, num('port')).catch(() => undefined);
+  if (is !== 'here') { joinSay.textContent = is ? NO_SHIP[is](code) : 'The server does not answer. Try again in a moment.'; joinCode.select(); return; }
+  joinSay.textContent = `Going to ship ${code}…`;
+  await net?.leave().catch(() => {});
+  const u = new URL(location.href);
+  u.searchParams.set('room', code);
+  location.assign(u.href);
 };
 const saved = (k: string, or: string) => { try { return localStorage.getItem(`dm-${k}`) ?? or; } catch { return or; } };
 const save = (k: string, v: string) => { try { localStorage.setItem(`dm-${k}`, v); } catch { /* Private windows may refuse. */ } };
@@ -796,11 +836,13 @@ controls.onKey = (code) => {
     return;
   }
   if (mode !== 'playing') return;
+  if (code === 'KeyM') return orders.shown ? undefined : chart.show(!chart.open);
+  if (chart.open) { if (code === 'Escape') return chart.show(false); if (code === 'KeyE' || code === 'KeyT') chart.show(false); }
   if (stall.key(code, reachable.act)) return;
   // With the mouse captured the browser takes Esc itself, and the lock change above opens the panel.
   if (code === 'Escape') return setMode('paused');
   if (code === 'KeyV') first = !first;
-  if (code === 'KeyG') orders.show(controls.yaw + (net!.self.frame === FRAME.SHIP ? pose.heading : 0), feetOf);
+  if (code === 'KeyE') orders.press(() => controls.yaw + (deckPose(net!.self.frame)?.heading ?? 0), feetOf);
   if (code === 'KeyT') held = 0;
   if (code === 'KeyB') { stormy = !stormy; net?.weather(stormy ? 1 : 0); }
 };
@@ -809,7 +851,9 @@ if (testing) stats.toggle();
 async function start(): Promise<void> {
   const began = performance.now();
   void audio.ready();
-  const roomId = params.get('room');
+  // Most shaders are known already. The browser builds them by itself while we join and put the ship together.
+  warm.ask();
+  const link = params.get('room'), roomId = link && (readCode(link) ?? link);
   let note = '';
   const choice = lastChoice();
   if (num('ship') !== undefined) delete choice.level;
@@ -819,10 +863,14 @@ async function start(): Promise<void> {
   const before = status.textContent;
   const { net: joined, fresh } = await joinFor(roomId, (id) => Net.join({ roomId: id, ...options }), (what) => { status.textContent = what; });
   status.textContent = before;
-  if (fresh) note = 'That voyage is over or full, so here is a fresh ship. ';
+  if (fresh) {
+    const is = await Net.ask(roomId!, options.port).catch(() => undefined);
+    note = `${is && is !== 'here' && readCode(roomId!) ? NO_SHIP[is](roomId!) : 'That voyage is over or full.'} Here is a ship of your own. `;
+  }
   mark('joined');
   params.set('room', joined.room.roomId);
   history.replaceState(null, '', `?${params}`);
+  for (const b of document.querySelectorAll('.code b')) b.textContent = joined.room.roomId;
   joined.onHold = (waiting) => { $('cut-off').hidden = !waiting; };
   joined.onLost = () => {
     $('cut-off').hidden = true;
@@ -878,7 +926,7 @@ if (testing) {
       audio,
       loadMs: () => loadMs,
       board: () => setMode('playing'), pause: () => setMode('paused'), choose: () => setMode('choosing'),
-      glass: () => glass, camera,
+      glass: () => glass, chart, camera,
       thirdPerson: (on: boolean) => { first = !on; },
       sway: (v: number) => { sway = v; },
       cam: (c: typeof fixedCamera) => { fixedCamera = c; },

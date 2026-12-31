@@ -20,9 +20,9 @@ test('two friends buy at the counter with keys alone, over a slow line, and only
   await expect.poll(async () => (await books(b)).gold).toBe(500);
   const was = await books(a), fruit = WARES[WARE.FRUIT].gold, item = await a.evaluate(() => window.__dm.controls.item);
 
-  // Nothing is up until it is asked for. F opens it with empty hands, and so does E.
+  // Nothing is up until it is asked for. F opens it with empty hands, and Tab at any time.
   await expect(a.locator('#stall')).toBeHidden();
-  await a.keyboard.press('f'); await b.keyboard.press('e');
+  await a.keyboard.press('f'); await b.keyboard.press('Tab');
   await expect(a.locator('#stall')).toBeVisible(); await expect(b.locator('#stall')).toBeVisible();
   await expect(a.locator('#stall li').nth(WARE.SHIP)).toContainText('not enough gold');
 

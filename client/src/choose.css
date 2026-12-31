@@ -93,8 +93,11 @@
 .lineup .open-seat { font-size: .95em; }
 .lineup .remove { margin-left: auto; color: #ebcfbf; padding: .24em; font-size: 1.55em; line-height: 1; }
 .lineup .remove:hover { color: #ff895f; }
-.choose-bar .invite, .choose-bar .main { padding: 0 1.25em; height: 3.3em; border-radius: .25em; }
-.choose-bar .invite { border: 1px solid #bacfe946; font-weight: 600; }
+.choose-bar :is(.invite, .code), .choose-bar .main { padding: 0 1.1em; height: 3.3em; border-radius: .25em; white-space: nowrap; }
+.choose-bar .code b { letter-spacing: .1em; color: var(--accent); margin-inline: .25em .7em; }
+.choose-bar .code span { color: var(--quiet); font-size: .9em; }
+.choose-bar .code:hover { border-color: var(--quiet); }
+.choose-bar :is(.invite, .code) { border: 1px solid #bacfe946; font-weight: 600; }
 .choose-bar .main { background: var(--accent); color: #1b130e; height: 2.58em; }
 .choose-bar .invite:hover { border-color: var(--quiet); }
 .choose-bar .main:hover { background: #ffdda3; }
@@ -130,7 +133,7 @@
   .hulls .card { gap: .5em; padding: .72em; }
   .hulls dl { row-gap: .1em; }
   .choose-bar, .lineup { gap: .5em; }
-  .choose-bar .invite, .choose-bar .main { padding-inline: .9em; }
+  .choose-bar :is(.invite, .code), .choose-bar .main { padding-inline: .7em; }
 }
 @media (max-width: 800px) {
   .choose { grid-template-rows: 9% minmax(0, 1fr) auto; }

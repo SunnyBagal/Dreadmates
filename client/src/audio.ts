@@ -1,4 +1,4 @@
-import { BLADES, forge, type BladeSound } from './forge.ts';
+import { forge, type BladeSound } from './forge.ts';
 import { Player } from './music/player.ts';
 import { RATE } from './music/synth.ts';
 import { TOLD, type Told, type Wrath } from './wrath.ts';
@@ -128,16 +128,15 @@ export class Audio {
   private blades = new Map<BladeSound, Float32Array<ArrayBuffer>[]>();
   private cast = new Map<BladeSound, AudioBuffer[]>();
   private turn = 0;
-  /** Works out every sound a blade makes, before play begins. */
-  forge(): void { if (!this.blades.size) for (const k of BLADES) this.blades.set(k, [1, 2, 3, 4].map((n) => forge(k, n))); }
+  /** Every sound a blade makes comes from the worker, before play begins. One wanted sooner is made on the spot. */
+  private forged(k: BladeSound): Float32Array<ArrayBuffer>[] { let l = this.blades.get(k); if (!l || l.length < 4) this.blades.set(k, (l = [1, 2, 3, 4].map((n) => forge(k, n)))); return l; }
   /** One of them, never the same one twice running and never quite the same pitch. `slow` below 1 is for under water. */
   blade(k: BladeSound, far: number, loud = 1, after = 0, slow = 1): void {
     const v = this.near(far, 13) * loud;
     if (v < 0.03) return;
-    this.forge();
     const c = this.ctx!, t = c.currentTime + after;
     let set = this.cast.get(k);
-    if (!set) this.cast.set(k, (set = this.blades.get(k)!.map((x) => { const b = c.createBuffer(1, x.length, 44100); b.copyToChannel(x, 0); return b; })));
+    if (!set) this.cast.set(k, (set = this.forged(k).map((x) => { const b = c.createBuffer(1, x.length, 44100); b.copyToChannel(x, 0); return b; })));
     const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
     this.turn = (this.turn + 1 + Math.floor(Math.random() * 3)) % 4;
     s.buffer = set[this.turn]; s.playbackRate.value = slow * (0.95 + Math.random() * 0.1); g.gain.value = v * (0.88 + Math.random() * 0.24);
@@ -147,12 +146,12 @@ export class Audio {
   }
   private told = new Map<Wrath, (Told | AudioBuffer)[]>();
   private brewing = false;
-  /** Has the guardians' sounds made, off to the side, before anyone can reach the black island. */
+  /** Has the blades' sounds made, and then the guardians', off to the side, before anyone can draw steel or reach the black island. */
   brew(): void {
     if (this.brewing) return;
     this.brewing = true;
     const w = new Worker(new URL('./wrath-worker.ts', import.meta.url), { type: 'module' });
-    w.onmessage = (e: MessageEvent<Told & { kind: Wrath }>) => { const { kind, l, r } = e.data, had = this.told.get(kind); if (had) had.push({ l, r }); else this.told.set(kind, [{ l, r }]); };
+    w.onmessage = (e: MessageEvent<(Told & { kind: Wrath }) | { blade: BladeSound; made: Float32Array<ArrayBuffer>[] }>) => { if ('blade' in e.data) { this.blades.set(e.data.blade, e.data.made); return; } const { kind, l, r } = e.data, had = this.told.get(kind); if (had) had.push({ l, r }); else this.told.set(kind, [{ l, r }]); };
   }
   /** One of the guardians' sounds. `pitch` below 1 is bigger and slower. The band steps back for the great ones, so that they land in a hush. */
   wrath(kind: Wrath, far: number, loud = 1, pitch = 1): void {

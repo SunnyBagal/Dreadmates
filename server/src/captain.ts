@@ -1,4 +1,4 @@
-import { FRAME, HAVEN, RAIDER, SWELL, TRICK, aheadOf, clamp, crestAt, noCrest, shipToWorld, wrapAngle, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import { FRAME, HAVEN, MEN, RAIDER, SWELL, TRICK, aheadOf, clamp, crestAt, noCrest, shipToWorld, wrapAngle, type ShipDef, type Vec3 } from '@dreadmates/shared';
 import { FOE, type Foe, type Sim } from './foe.ts';
 import { alongside, safeHeading, steer } from './pilot.ts';
 import type { VoyageState } from './schema.ts';
@@ -61,7 +61,7 @@ export class Captain {
       case MOOD.BOARD:
         // Beaten off, or it came to nothing. She does not sail away from men of hers who are still with us.
         if (crew?.aboard) this.since = Math.min(this.since, CAPTAIN.board - 4);
-        if (this.since > CAPTAIN.board || far > 70 || !(f.men & 6)) this.turn(MOOD.BEAM);
+        if (this.since > CAPTAIN.board || far > 70 || !(f.men & MEN.all & ~1)) this.turn(MOOD.BEAM);
         break;
       default: {
         if (fit && far < 60 && (weak && ours.speed < 7 || this.still > CAPTAIN.still || f.tricks.kind === TRICK.HOOK && this.since > CAPTAIN.eager) && !(pair && pair.captain.mood === MOOD.BOARD)) { this.tries++; this.turn(MOOD.BOARD); break; }

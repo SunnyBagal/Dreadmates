@@ -26,11 +26,11 @@ const one = async (name) => {
   await p.waitForTimeout(600);
   if (s.order) await p.evaluate((order) => window.__dm.net().room.send('crew', { order, who: -1 }), s.order);
   if (s.cam) await p.evaluate((c) => window.__dm.cam(c), s.cam);
-  if (s.wheel) { await p.keyboard.down('g'); await p.waitForTimeout(400); if (s.lean) { await p.evaluate((l) => window.__dm.controls.lean?.(...l), s.lean); await p.waitForTimeout(150); } }
+  if (s.wheel) { await p.keyboard.down('e'); await p.waitForTimeout(400); if (s.lean) { await p.evaluate((l) => window.__dm.controls.lean?.(...l), s.lean); await p.waitForTimeout(150); } }
   if (s.wait) await p.waitForTimeout(s.wait);
   for (let i = 0; i < s.shots; i++) {
     await p.screenshot({ path: `${OUT}mates-${name}-${i}.png` });
-    if (s.wheel) { if (!s.lean) await p.keyboard.press('Digit1'); await p.keyboard.up('g'); }
+    if (s.wheel) { if (!s.lean) await p.keyboard.press('Digit2'); await p.keyboard.up('e'); }
     await p.waitForTimeout(s.every);
   }
   console.log(name, 'done'); await ctx.close();

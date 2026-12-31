@@ -46,7 +46,8 @@ export interface Island extends Plan {
 export const PIER = { top: 1.3, thick: 0.3, reach: 12, half: 1.4, head: 8 } as const;
 const SEABED = -40;
 
-const edgeAt = (i: Plan, dx: number, dz: number): number => {
+/** How far from its middle the waterline is, that way. */
+export const edgeAt = (i: Plan, dx: number, dz: number): number => {
   const g = Math.atan2(dx, dz);
   let e = 1;
   for (const [n, a, t] of i.wobble) e += a * Math.sin(n * g + t);

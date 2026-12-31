@@ -1,5 +1,5 @@
 import { Client, CloseCode, Predict, type Reconciler, type Room } from '@colyseus/sdk';
-import { FOES, FOE_MEN, FRAME, BODIES, drag, ride, PORT, ROOM, shipOfLevel, stepPlayer, type Arms, type Calling, type Drawing, type Flow, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState, type Swell, type Work } from '@dreadmates/shared';
+import { FOES, FOE_MEN, FRAME, BODIES, drag, ride, PORT, ROOM, shipOfLevel, stepPlayer, type Afloat, type Arms, type Calling, type Drawing, type Flow, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState, type Swell, type Work } from '@dreadmates/shared';
 import { Pull } from './pull.ts';
 import { C, M, RAID, S, Timeline } from './timeline.ts';
 
@@ -9,14 +9,14 @@ interface Fencer { loose: boolean; x: number; y: number; z: number; yaw: number;
 export interface Hole { x: number; y: number; z: number; open: boolean; mend: number; size: number }
 /** `ship` and `fencers` are missing while she is too far off, or too well hidden by the dark, for us to be told of her. */
 interface Raider { is: number; ship?: ShipState; hull?: number; men: number; trick?: number; fencers?: ArrayLike<Fencer> }
-interface Voyage { t: number; storm: number; swell?: Swell; level: number; /** The ship waiting at the next pier, or 0. */ next?: number; captain: number; ship: ShipState; foes: ArrayLike<Raider>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; fleet: number; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
+interface Voyage { t: number; storm: number; swell?: Swell; level: number; /** The ship waiting at the next pier, or 0. */ next?: number; captain: number; ship: ShipState; foes: ArrayLike<Raider>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; /** Or the place on the chart he is bound for; both 0 for none. */ toX: number; toZ: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; fleet: number; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
 /** The enemy marked for the guns, plus one. */
 interface Voyage { mark?: number }
 /** What the band plays. See `server/src/conductor.ts`. */
 interface Voyage { /** Missing until we are near the black island. */ guards?: ArrayLike<Drawing> }
 interface Voyage { tune: number; tuneAt: number; take: number; danger: number }
 /** What the abilities have set up in the world and laid on the crew, and the ultimates. See `moves.ts` in the shared rules. */
-interface Voyage { works: ArrayLike<Work>; boons: ArrayLike<number>; ults: ArrayLike<number>; calling: Calling }
+interface Voyage { works: ArrayLike<Work>; boons: ArrayLike<number>; ults: ArrayLike<number>; /** By slot, for the mates: ORDER and HELM. */ told?: ArrayLike<number>; doing?: ArrayLike<number>; calling: Calling }
 type Input = { data: PlayerInput; send(): number };
 
 export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number; mates?: number; hero?: number; name?: string; team?: number[]; fleet?: number; /** Our own flag, for a ship that is only just setting out. */ flag?: string }
@@ -111,9 +111,16 @@ export class Net {
   private left = false;
   private keepSeat(): Seat { this.hold = { room: this.room.roomId, token: this.room.reconnectionToken }; seat.keep(this.hold); return this.hold; }
 
+  /** Where the server is. A built page is handed out by the game server itself, so it is where the page came from. While developing they are two. */
+  private static at(port?: number): string { return `${location.protocol}//${port ? `${location.hostname}:${port}` : import.meta.env.DEV ? `${location.hostname}:${PORT}` : location.host}`; }
+  /** How the ship with this code stands. Throws when the server does not answer. */
+  static async ask(code: string, port?: number): Promise<Afloat> {
+    const r = await fetch(`${Net.at(port)}/ship/${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(6000) });
+    return (await r.json() as { is: Afloat }).is;
+  }
+
   static async join(o: JoinOptions): Promise<Net> {
-    const secure = location.protocol === 'https:';
-    const client = new Client(`${secure ? 'https' : 'http'}://${location.hostname}:${o.port ?? PORT}`);
+    const client = new Client(Net.at(o.port));
     const options = { seed: o.seed, storm: o.storm, level: o.level, foe: o.foe, hour: o.hour, mates: o.mates, hero: o.hero, name: o.name, team: o.team, fleet: o.fleet, flag: o.flag };
     const held = o.roomId ? seat.read(o.roomId) : undefined;
     const old = held && await client.reconnect(held.token).catch(() => undefined);
@@ -187,6 +194,8 @@ export class Net {
   value(f: 'x' | 'y' | 'z' | 'ctl' | 'ctl2'): number { return this.me.value(f); }
   get ping(): number { return this.room.clock.smoothedRtt(); }
   /** Tell the helmsman where to go, or to stop. */
+  /** The captain points at a place on the chart. */
+  plot(x: number, z: number): void { this.room.send('sail', { x, z }); }
   order(o: number | 'stop'): void { this.room.send('order', o); }
   /** Mark an enemy for every gun the mates have. */
   markFoe(id: number): void { this.room.send('mark', id); }

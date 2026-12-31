@@ -1,5 +1,5 @@
 import {
-  CARGO, CHARGE, ERRAND, FAMILY, FIGS_DOES, FRAME, HERO, LOOT, RAIDER, VERB, WORK, chasedOut, errand, foeFrame, sees,
+  CARGO, CHARGE, ERRAND, FAMILY, FIGS_DOES, FOE_MEN, FRAME, HERO, LOOT, RAIDER, VERB, WORK, chasedOut, errand, foeFrame, sees,
   type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
 import type { Foe } from '../foe.ts';
@@ -145,7 +145,7 @@ export class Juno implements HeroPart {
     const r = this.raid, { kit } = this;
     if (!r) return;
     const { foe } = r;
-    let men = 0; for (let i = 0; i < 3; i++) if (foe.crew?.stands(i, this.a)) men++;
+    let men = 0; for (let i = 0; i < FOE_MEN; i++) if (foe.crew?.stands(i, this.a)) men++;
     r.left = chasedOut(r.left, men, dt);
     if (r.left <= 0 || !foe.sailing || foe.flood >= 1) return kit.end(r.by);
     // No gun fires, the sail comes down, and nobody has the wheel but a monkey.

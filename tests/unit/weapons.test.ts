@@ -144,7 +144,7 @@ describe('what a blow strikes', () => {
     }
   });
   it('one rifle ball to the body fells none of them, and one to the head any of them', () => {
-    for (const id of [0, 1, 2]) for (const [high, up] of [[1.1, true], [MAN_HEAD.y, false]] as const) {
+    for (const id of [0, 1, 2, 3]) for (const [high, up] of [[1.1, true], [MAN_HEAD.y, false]] as const) {
       const w = meet(), p = player({ item: ITEM.RIFLE }), at = { x: 0, y: 0, z: 0 }; w.step(60);
       const m = w.men.fencers.men[id].p; shipToWorld(w.foe, m.x, m.y + high, m.z, at);
       w.arsenal.blow(p, input(aim(p, w.ours, at)), w.st.t, w.sea);
@@ -230,8 +230,8 @@ describe("the raider's crew", () => {
       const before = w.log.length, was = w.st.foes[0].men;
       w.step(1, false);
       if (w.st.hp[0] < 50) w.st.hp[0] = HP.full;
-      if (w.log.length > before) { shots++; expect(was & (MEN.aim * 3)).not.toBe(0); expect(aimed).toBeGreaterThan(30); }
-      aimed = w.st.foes[0].men & (MEN.aim * 3) ? aimed + 1 : 0;
+      if (w.log.length > before) { shots++; expect(was & (MEN.aim * 7)).not.toBe(0); expect(aimed).toBeGreaterThan(30); }
+      aimed = w.st.foes[0].men & (MEN.aim * 7) ? aimed + 1 : 0;
     }
     expect(w.st.foes[0].men & MEN.port).toBe(0); // We lie on her starboard side.
     expect(shots).toBeGreaterThan(8); expect(shots).toBeLessThan(26);
@@ -247,7 +247,7 @@ describe("the raider's crew", () => {
     expect(quiet({ frame: FRAME.WATER, x: 8, y: -1.2, z: 0, item: ITEM.PISTOL })).toBeGreaterThan(0);
     expect(quiet({}, true)).toBe(0);
     expect(quiet({}, false, (w) => { w.foe.x = 70; })).toBe(0);
-    expect(quiet({}, false, (w) => { for (const id of [0, 1, 2]) w.men.strike(id, 999); expect(w.st.foes[0].men & MEN.all).toBe(0); })).toBe(0);
+    expect(quiet({}, false, (w) => { for (const id of [0, 1, 2, 3]) w.men.strike(id, 999); expect(w.st.foes[0].men & MEN.all).toBe(0); })).toBe(0);
     expect(quiet({})).toBeGreaterThan(0);
   });
 });

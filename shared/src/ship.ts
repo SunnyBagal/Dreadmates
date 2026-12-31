@@ -209,7 +209,7 @@ export const SLOOP = design({
   helmZ: -3.45, anchorZ: 3.1, ladderZ: 0.35, fit: 0.66, stout: 0.8, roomy: 0.8, holes: 6, cannonZ: [-0.95],
   spawns: [{ x: 0, z: -1.4 }, { x: -0.7, z: 0.2 }, { x: 0.7, z: 0.2 }, { x: -0.8, z: 1.1 }],
   handling: { top: 12, gather: 0.6, coast: 0.25, brake: 3.8, slow: 0.2, fast: 0.6, answer: 2.4 },
-  paint: { hull: 0xc48a52, band: 0x3f7d5a, inside: 0xcaa273, trim: 0xefe0b8 },
+  paint: { hull: 0x6e5238, band: 0x2b3f36, inside: 0x7a6047, trim: 0xa08348 },
 });
 
 export const CUTTER = design({
@@ -224,7 +224,7 @@ export const CUTTER = design({
   helmZ: -4.7, anchorZ: 4.6, ladderZ: -0.65, fit: 0.72, stout: 1, roomy: 1, holes: 8, cannonZ: [-1.6, 0.95],
   spawns: [{ x: 0, z: -2.5 }, { x: -0.75, z: -1 }, { x: 0.75, z: -1.9 }, { x: -0.8, z: 0.8 }],
   handling: { top: 11.5, gather: 0.5, coast: 0.22, brake: 3.4, slow: 0.16, fast: 0.52, answer: 2 },
-  paint: { hull: 0xb87843, band: 0x24566e, inside: 0xc49a68, trim: 0xe9d3a4 },
+  paint: { hull: 0x553f2d, band: 0x223039, inside: 0x6d543d, trim: 0x9c7d42 },
 });
 
 /** Six guns, a room under the quarterdeck, and more timber and more hold than the Cutter. */
@@ -240,7 +240,7 @@ export const BRIG = design({
   helmZ: -7.7, anchorZ: 8.2, ladderZ: 0.05, fit: 1, stout: 1.35, roomy: 1.35, holes: 10, cannonZ: [-1.9, 2, 5.9],
   spawns: [{ x: 0.9, z: -1.6 }, { x: -0.9, z: -1.6 }, { x: 1.6, z: 0.7 }, { x: -1.5, z: 0.6 }],
   handling: { top: 11, gather: 0.3, coast: 0.15, brake: 2.3, slow: 0.1, fast: 0.36, answer: 1.4 },
-  paint: { hull: 0xa9693a, band: 0x1f6f73, inside: 0x9a3a2c, trim: 0xe0a43a },
+  paint: { hull: 0x463428, band: 0x75592f, inside: 0x5d2f26, trim: 0xb08640 },
 });
 
 /** What gold is for: ten guns on two decks, a mortar behind the wheel, two masts and thick oak. She answers late and turns wide, and no one pirate can work her. */
@@ -257,14 +257,14 @@ export const GALLEON = design({
   helmZ: -9.9, anchorZ: 12, ladderZ: 7.4, fit: 1.08, stout: 1.8, roomy: 1.8, holes: 12, cannonZ: [-3.6, 0.7, 5], lowerZ: [-1.45, 2.85], mortarZ: -13.2,
   spawns: [{ x: 1, z: -2.2 }, { x: -1, z: -2.2 }, { x: 1.7, z: 0.6 }, { x: -1.6, z: 0.6 }],
   handling: { top: 10.4, gather: 0.24, coast: 0.12, brake: 1.9, slow: 0.08, fast: 0.29, answer: 1.1 },
-  paint: { hull: 0x7c4428, band: 0x7d2230, inside: 0x8a5a34, trim: 0xe7b550 },
+  paint: { hull: 0x382a22, band: 0x501f20, inside: 0x5c4431, trim: 0xba9044 },
 });
 
 /** The enemy: the Cutter's hull in black and blood red. Nobody sails her but the server. */
 export const RAIDER = design({
   ...CUTTER, name: 'Raider', level: 9,
   handling: { ...CUTTER.handling, top: 10.5, fast: 0.44 },
-  paint: { hull: 0x3d3230, band: 0x8f1f1c, inside: 0x4a3a34, trim: 0x2a2220 },
+  paint: { hull: 0x2a2221, band: 0x7a1c18, inside: 0x40332d, trim: 0x3a2d28 },
 });
 
 /** In the order of their `level`, which is only a number they are known by. */

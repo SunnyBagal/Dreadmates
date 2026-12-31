@@ -22,11 +22,13 @@ Open http://localhost:5173 and use **Copy invite link**. A friend on the same ne
 | X | Your pirate's ultimate, once it has filled. It fills by helping the crew. Eighteen pairs of pirates do more together: the choosing screen names them and **Controls** says how |
 | 1 to 5, or the mouse wheel | Empty hands, cutlass, pistol, rifle, spyglass. Click to swing or shoot, R to reload. Three cuts follow one another |
 | Right mouse button | With the cutlass: hold to guard, and click from there to lunge. With empty hands: the spyglass. The wheel zooms, and resting it on something for a second marks it for the crew |
-| E | Eat fruit to heal. At the trader, open or close his price list, and buy with 1 to 4 |
+| G | Eat fruit to heal |
+| F, at the trader | Sell, then open or close his price list, and buy with 1 to 4. Tab opens it at any time |
 | W A S D at the wheel | Hold to speed up, steer, brake and reverse |
 | Mouse and click at a cannon | Point the gun and fire. The marks show the distance, and the line ends where the ball meets the sea. Hold to keep firing as it loads |
 | T | Tell Bo, your helmsman, to sail the way you are looking. Look at an island and he docks there. Ashore, T calls the ship to you. Hold T to stop the ship. On a raider, T marks her for every gun and Bo goes after her |
-| Hold G | Orders for Bo and the mates: bail, mend, guns, loot, follow, fight, fetch, hold. Lean the mouse and let go, or press a number. Tab goes to the next mate, Q calls a mate's ability and X the ultimate. **Fight** lays you alongside a raider so you can leap across, **Guns** keeps her at cannon range |
+| E | Tap: give the mates the order that makes most sense now, which stands in small letters under the compass. Hold: guns, board her, save the ship, loot, with me or stay here, as you see fit. Lean the mouse and let go. With E held, 1 to 4 choose the mate, Q calls for an ability and X for an ultimate |
+| M | The sea chart: islands, your ship, friends, the wind, what the crew have marked, and raiders and cargo while you can see them. The captain clicks a place and Bo sails there. M or Esc folds it up |
 | Hold R below deck | Patch holes, then nail planks over the damage. Planks bring the hull back, patches only stop the leak |
 | F with the bucket | Take it from the front of the mast, fill it below, throw it over the side (or click). The prompt counts how many are left |
 | Space or C in a sinking ship | Swim out. Or stay, and wake on the next one |

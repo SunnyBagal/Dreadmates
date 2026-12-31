@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FRAME, ORDER, STATION, TRADER, berthOf } from '@dreadmates/shared';
+import { FRAME, HELM, ORDER, RING, STATION, TRADER, berthOf, orderName, wise, type Plight } from '@dreadmates/shared';
 import { TestRoom } from './room.ts';
 
 /** At sea with nothing about, a player who does nothing, and Bo told what to do. */
@@ -51,6 +51,19 @@ describe('Orders to the mates', () => {
     expect(v.a.frame).toBe(FRAME.WATER);
     v.tell(ORDER.FETCH);
     expect(v.until(100, () => v.a.frame === FRAME.SHIP)).toBeLessThan(90);
+  });
+  it('saves the ship: patches and bails until she is dry and tight, with one word', () => {
+    const v = sea({ breach: 3, flood: 0.5 });
+    v.tell(ORDER.SAVE); v.r.step();
+    expect(v.room.state.told[v.bo.slot]).toBe(ORDER.SAVE);
+    expect(v.until(120, () => v.room.battle.openHoles === 0 && v.room.sim.flood < 0.03)).toBeLessThan(110);
+    // All the while it stood as that one order, and then it was done with.
+    expect(v.until(60, () => v.room.state.told[v.bo.slot] === ORDER.NONE)).toBeLessThan(60);
+    const n = v.said().length; v.tell(ORDER.SAVE); v.until(1, () => false); expect(v.said().slice(n).join()).toMatch(/already/);
+  });
+  it('tells everyone what each mate is about', () => {
+    const v = sea({ flood: 0.6 }); v.tell(ORDER.BAIL);
+    expect(v.until(20, () => v.room.state.doing[v.bo.slot] === HELM.BAILING)).toBeLessThan(20);
   });
   it('takes orders for one mate only, and nonsense from nobody', () => {
     const v = sea();
@@ -111,6 +124,11 @@ describe('A crew with some sense', () => {
     const peace = most({}), fight = most({ holdFire: true, foe: { far: 60, bearing: 1.5, heading: 0 } });
     expect(peace.n).toBe(2); expect(fight.n).toBe(1); expect(fight.guns).toBeGreaterThan(0); expect(peace.left).toBeLessThan(5);
   });
+  it('told to save her, one patches while another bails', () => {
+    const v = crew({ breach: 3, flood: 0.5 }); v.tell(ORDER.SAVE); let both = 0;
+    v.until(20, () => false, () => { const jobs = v.bots().map((p) => v.job(p)); if (jobs.includes('patch') && jobs.includes('bail')) both++; });
+    expect(both / 60).toBeGreaterThan(5);
+  });
   it('told to mend before a raider came, spare the second for the guns when she does', () => {
     const v = crew({ breach: 4 }); v.tell(ORDER.MEND); const at = () => v.bots().filter((p) => v.job(p) === 'patch').length;
     expect(v.until(4, () => at() === 2)).toBeLessThan(4);
@@ -121,4 +139,16 @@ describe('A crew with some sense', () => {
     const v = crew({ breach: 5 }); let n = 0;
     expect(v.until(60, () => v.room.battle.openHoles === 0, () => { n = Math.max(n, v.bots().filter((p) => v.job(p) === 'patch').length); })).toBeLessThan(60); expect(n).toBe(2);
   });
+});
+
+describe('the one order a tap gives', () => {
+  const calm: Plight = { overboard: false, ashore: false, boarding: false, foe: Infinity, weak: false, holes: 0, flood: 0, loot: false, told: ORDER.NONE };
+  it.each([
+    ['nothing about', {}, ORDER.FOLLOW], ['nothing about, with an order standing', { told: ORDER.FOLLOW }, ORDER.FREE],
+    ['a raider', { foe: 120 }, ORDER.GUNS], ['a raider and a hole or two', { foe: 60, holes: 2, flood: 0.2 }, ORDER.GUNS], ['a raider while we go down', { foe: 60, holes: 4, flood: 0.6 }, ORDER.SAVE],
+    ['a beaten raider close by', { foe: 25, weak: true }, ORDER.FIGHT], ['a beaten raider far off', { foe: 140, weak: true }, ORDER.GUNS], ['one far out of range', { foe: 400 }, ORDER.FOLLOW],
+    ['us on her deck', { foe: 5, boarding: true }, ORDER.FIGHT], ['holes in peace', { holes: 1 }, ORDER.SAVE], ['water in the hold', { flood: 0.2, loot: true }, ORDER.SAVE], ['barrels afloat', { loot: true }, ORDER.LOOT],
+    ['us in the water', { overboard: true, foe: 50, flood: 0.7 }, ORDER.FETCH], ['us ashore', { ashore: true }, ORDER.FOLLOW], ['us ashore with them', { ashore: true, told: ORDER.FOLLOW }, ORDER.HOLD],
+  ] as [string, Partial<Plight>, number][])('with %s', (_n, p, order) => { expect(wise({ ...calm, ...p })).toBe(order); expect(orderName(order)).not.toBe(''); });
+  it('leaves six on the ring', () => expect(RING).toHaveLength(6));
 });

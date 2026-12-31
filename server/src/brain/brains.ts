@@ -233,7 +233,7 @@ export class Brains {
   /** An order from somebody to one mate, or to all of them (-1). */
   order(from: PlayerSchema, order: number, who: number, yaw = from.yaw + this.heading(from), pitch = 0): void {
     if (order === ORDER.ABILITY || order === ORDER.ULTIMATE) return calls(this, from, order, who, yaw, pitch);
-    if (!(order > ORDER.NONE && order <= ORDER.FREE)) return;
+    if (!((order > ORDER.NONE && order <= ORDER.FREE) || order === ORDER.SAVE)) return;
     let n = 0;
     const all = who < 0 && this.minds.length > 1, few = all ? this.pick(order) : undefined, bring = (order === ORDER.FOLLOW || order === ORDER.FIGHT) && from.frame === FRAME.LAND && !within(this, from);
     for (const m of this.minds) {
@@ -241,7 +241,8 @@ export class Brains {
       // As many as it takes. The rest go on with what they were told before, or find work.
       if (few && !few.includes(m)) { if (m.order === order || order === ORDER.GUNS) { m.order = ORDER.NONE; m.think = 0; } if (m.job && ORDERED[order]!.includes(m.job.id) && order !== ORDER.GUNS) { m.begin(undefined, -1); m.think = 0; } continue; }
       m.named = !all && order !== ORDER.FREE;
-      m.order = order === ORDER.FREE ? ORDER.NONE : order; m.by = from.slot; m.told = this.now; m.think = 0;
+      m.saving = order === ORDER.SAVE;
+      m.order = order === ORDER.FREE ? ORDER.NONE : m.saving ? this.saves(m, few ?? [m]) : order; m.by = from.slot; m.told = this.now; m.think = 0;
       if (order === ORDER.HOLD) Object.assign(m.post, { frame: m.p.frame, x: m.p.x, y: m.p.y, z: m.p.z });
       // Answers come one after another, not in chorus.
       m.said = this.now - 9;
@@ -251,15 +252,24 @@ export class Brains {
     if (order === ORDER.FETCH || order === ORDER.LOOT || order === ORDER.FREE) this.world.helm.quit();
     if (order === ORDER.FETCH && from.frame === FRAME.LAND) { const isle = islandAt(from.x, from.z); if (isle) this.world.helm.go(isle, true); }
   }
+  /** Somebody told to save her: does he mend, or bail? The first mends while there is a hole, unless she is all but full, and a second bails. */
+  private saves(m: Mind, all: readonly Mind[]): number {
+    const { flood } = this.world.sim, wet = flood >= 0.03;
+    if (!wet) return ORDER.MEND;
+    if (!needs(this) || (all.length < 2 ? flood > 0.8 : all.indexOf(m) % 2 === 1)) return ORDER.BAIL;
+    return this.holes ? ORDER.MEND : ORDER.BAIL;
+  }
   /** Told to all of them: who does it? Two patch or bail, and only one while there is a fight on. All go to the guns but one at the wheel and one for the holes. Anything else is for everybody. */
   private pick(order: number): Mind[] | undefined {
     const { MEND, BAIL, GUNS } = ORDER;
-    if (order !== MEND && order !== BAIL && order !== GUNS) return undefined;
+    if (order !== MEND && order !== BAIL && order !== GUNS && order !== ORDER.SAVE) return undefined;
     const fit = (m: Mind, work: number): number => {
       const { p } = m;
       return (onShip(p.frame) ? 40 : 0) + (m.down ? -60 : 0) + (m.job?.id === work ? 12 : 0) + (p.hero === (work === JOB.MEND ? HERO.TULLY : HERO.NIX) ? 8 : 0) + (m.order === ORDER.NONE ? 6 : m.named ? -10 : 0) - (m === this.keeper ? 30 : 0) - (m === this.gunner ? 25 : 0) - (m.kept ? 50 : 0);
     };
     const best = (work: number): Mind[] => [...this.minds].sort((a, b) => fit(b, work) - fit(a, work));
+    // About to go down, everybody who can be spared.
+    if (order === ORDER.SAVE) return best(this.holes ? JOB.MEND : JOB.BAIL).slice(0, this.foe && this.doom > 30 ? 1 : 2);
     if (order !== GUNS) return best(order === MEND ? JOB.MEND : JOB.BAIL).slice(0, this.foe ? 1 : 2);
     const guns = this.minds.filter((m) => m !== this.keeper), mender = this.holes && guns.length > 1 ? best(JOB.MEND).find((m) => guns.includes(m)) : undefined;
     return guns.filter((m) => m !== mender);
@@ -304,6 +314,7 @@ export class Brains {
     const { st, sim } = this.world;
     if (order === ORDER.BAIL) return sim.flood > 0.03;
     if (order === ORDER.MEND) return needs(this);
+    if (order === ORDER.SAVE) return sim.flood > 0.03 || needs(this);
     if (order === ORDER.FIGHT) return !!this.foe || st.guards.some((g) => g.act >= 2 && g.act !== 6) || this.prowling();
     return true;
   }
@@ -385,6 +396,7 @@ export class Brains {
     this.post();
     if ((this.planned -= dt) <= 0) { this.planned = 0.4; this.plan(); }
     for (let i = this.answers.length - 1; i >= 0; i--) if (this.answers[i].at <= this.now) { const { m, what } = this.answers.splice(i, 1)[0]; m.said = -9; this.say(m, what, 0); }
+    this.report();
     // One mate thinks in any one step.
     for (const m of this.minds) m.think -= dt;
     for (let k = 0; k < this.minds.length; k++) {
@@ -482,13 +494,24 @@ export class Brains {
     if (helm.bent) return helm.arriving(def, sim) ? HELM.MOORING : sim.anchor > 0.02 ? HELM.CASTING : HELM.SAILING;
     return HELM.WAITING;
   }
+  /** What each mate was told and is about, for whoever gives the orders. */
+  private report(): void {
+    const { st } = this.world;
+    for (const m of this.minds) {
+      const i = m.p.slot, told = m.saving && (m.order === ORDER.MEND || m.order === ORDER.BAIL) ? ORDER.SAVE : m.order;
+      const doing = m.p.slot === BO ? this.shown() : SHOWN[m.job?.id ?? 0] ?? (m.p.station === STATION.HELM ? HELM.SAILING : HELM.WAITING);
+      if (st.told[i] !== told) st.told[i] = told;
+      if (st.doing[i] !== doing) st.doing[i] = doing;
+    }
+  }
   get full(): boolean { return this.world.st.food >= FOOD.most; }
 
   /** Weigh up everything there is to do. */
   private think(m: Mind): void {
     const { st } = this.world, p = m.p;
     if (st.hp[p.slot] <= 0) { m.begin(undefined, -1); return; }
-    if (m.order && this.settled(m)) { const was = m.order; m.order = ORDER.NONE; if (was !== ORDER.FIGHT || this.beaten) this.say(m, `did${was}` as Line, 1); }
+    if (m.saving && (m.order === ORDER.MEND || m.order === ORDER.BAIL) && this.settled(m) && (needs(this) || st.ship.flood > 0.03)) m.order = m.order === ORDER.MEND ? ORDER.BAIL : ORDER.MEND;
+    else if (m.order && this.settled(m)) { const was = m.order; m.order = ORDER.NONE; if (was !== ORDER.FIGHT || this.beaten) this.say(m, `did${was}` as Line, 1); }
     let best: Job | undefined, at = -1, top = -Infinity;
     const wanted = ORDERED[m.order];
     for (const job of JOBS) {
