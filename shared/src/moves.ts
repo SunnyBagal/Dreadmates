@@ -94,7 +94,7 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
   [HERO.SMOKE]: {
     q: { name: 'Smoke Bomb', wait: s(22), charges: 1, lasts: BOMB.lasts,
       line: 'Throws a bomb that bursts into a ball of black smoke. Enemies in it are blind: they cannot aim and strike at nothing. We can hide in it, and see their outlines.',
-      cost: 'It covers five metres, and it hides them from our friends as well.', answer: 'Walk out of it. Sight comes back after 3 seconds.' },
+      cost: 'It covers eight metres, and it hides them from our friends as well.', answer: 'Walk out of it. Sight comes back after 3 seconds.' },
     ult: { name: 'Dead Reckoning', shout: 'Now you see nothing!', warn: 1.4, lasts: FOG.lasts,
       line: 'Fog rolls out from our ship and hides her, masts and all. Raiders fire at where they last saw us, and nobody boards us.',
       cost: 'Each gun of ours glows in it, and shows them where we are.', answer: 'Fire at the glow, or sail right into the fog.' },

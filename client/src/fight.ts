@@ -146,7 +146,7 @@ export class Fight {
     for (let i = 0; i < this.loading.length; i++) this.loading[i] = Math.max(0, this.loading[i] - dt);
     for (let i = 0; i < this.since.length; i++) this.since[i] += dt;
 
-    for (const f of this.foes) { f.hull = net.voyage.foes[f.id].hull ?? 1; f.update(T, t, net.voyage.voyage ?? 0, ours, this.wake, this, dt); if (f.seen && T[S.fflood + f.o] >= 1) this.founder(f.pose, RAIDER, sea, dt); const her = net.voyage.foes[f.id]; f.dress(her.aces ?? 0); this.tricks.draw(f, her.trick ?? 0, her.aces ?? 0, this.def, ours, this.fx, this.audio, this.ear, T[S.fspeed + f.o], t, dt); }
+    for (const f of this.foes) { const last = net.voyage.foes[f.id]; f.hull = last.hull ?? 1; f.lost = !last.is || (last.ship?.flood ?? 0) >= 1.97; f.update(T, t, net.voyage.voyage ?? 0, ours, this.wake, this, dt); if (f.seen && T[S.fflood + f.o] >= 1) this.founder(f.pose, RAIDER, sea, dt); const her = net.voyage.foes[f.id]; f.dress(her.aces ?? 0); this.tricks.draw(f, her.trick ?? 0, her.aces ?? 0, this.def, ours, this.fx, this.audio, this.ear, T[S.fspeed + f.o], t, dt); }
     this.tricks.flush();
 
     // Guns point where their gunners look; an untended one settles level.
@@ -303,6 +303,8 @@ export class Fight {
         this.tell(`${m.id === 'foe-empty' ? 'Nobody is left aboard her: she is ours!' : 'She strikes her colours!'} Her cargo is below, and she floats for ${Math.floor(floatsFor(wet) / 5) * 5} seconds.`);
       // After a tornado the next ship is there at once, and what has just happened matters more.
       } else if (m.id === 'new-ship' && this.newsId === 'tornado-broke') { this.newsFor = 8;
+      // Nor does she only go down: she has just come apart in the air.
+      } else if (m.id === 'foe-sunk' && this.newsId === 'tornado-broke-foe') { this.newsFor = Math.max(this.newsFor, 5);
       } else { this.tell(NEWS[m.id] ?? ''); if (m.id === 'sunk') this.audio.bell(5); }
       if (m.id === 'raised') this.audio.coins(false);
       if (m.id === 'new-ship') { this.loading.fill(0); this.renewed = 90; }

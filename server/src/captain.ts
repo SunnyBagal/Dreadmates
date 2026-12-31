@@ -127,9 +127,9 @@ export class Captain {
     // The great wave: bow into it, whatever else there was to do, once he sees how high it stands. That may be soon enough, and may not.
     const c = crestAt(st.swell, st.t, this.crest);
     if (c.high > 1) { const a = aheadOf(c, f.x, f.z); if (a > -SWELL.back * 0.4 && a < 45 + 55 * ((st.swell.from * 7.31) % 1)) { want = Math.atan2(-c.dx, -c.dz); f.pace = 0.7; } }
-    // The sea opens beside her: away from it with all she has, as soon as he has grasped what it is. Some take a second and a half over that, some nearly three. Once it holds her that is no use.
+    // The sea opens beside her: away from it with all she has, as soon as he has grasped what it is. Some take two seconds over that, some more than three. Once it holds her that is no use.
     const m = st.maw, out = m?.from ? Math.hypot(f.x - m.x, f.z - m.z) : Infinity;
-    if (out < MAW.wide + 14 && st.t - m.from > 1.4 + 1.4 * ((m.from * 7.31) % 1)) { want = Math.atan2(f.x - m.x, f.z - m.z); f.pace = 1; f.sail = Math.min(1, f.sail + dt * 0.5); }
+    if (out < MAW.wide + 14 && st.t - m.from > 2 + 1.4 * ((m.from * 7.31) % 1)) { want = Math.atan2(f.x - m.x, f.z - m.z); f.pace = 1; f.sail = Math.min(1, f.sail + dt * 0.5); }
     // A tornado he sees too late, or he would never be lured into one: only when it already has the wind out of his sails.
     if (st.tornado?.from && tornadoForce(st.tornado, st.t) > 0.3) { const o = tornadoAt(st.tornado, st.t, this.eye); if (Math.hypot(f.x - o.x, f.z - o.z) < 48) { want = Math.atan2(f.x - o.x, f.z - o.z); f.pace = 1; f.sail = Math.min(1, f.sail + dt * 0.5); } }
     const safe = safeHeading(RAIDER, f, want, HAVEN);

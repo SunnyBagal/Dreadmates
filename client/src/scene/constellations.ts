@@ -113,7 +113,7 @@ export class Constellations {
           float hid = cloudiness(d, q, warp, n, cover);
           float moon = smoothstep(0.9975, 0.9991, dot(d, uSunDir)) * uLit;
           c *= clear * clear * (1.0 - hid * 0.97) * (1.0 - moon) * smoothstep(0.1, 0.36, d.y);
-          gl_FragColor = vec4(c, 1.0);
+          gl_FragColor = vec4(c * (1.0 - uShroud.a), 1.0);
         }`,
     });
     this.mesh = new THREE.Mesh(this.build(), m);

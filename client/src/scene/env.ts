@@ -6,6 +6,8 @@ import { DEPTHS_GLSL } from './water.ts';
 
 /** Must match the renderer's. */
 export const EXPOSURE = 0.92;
+/** How bright the great fog is beside a cloud in the sky. */
+const GLOOM = 0.3;
 /** Moonlight and starlight from everywhere at once: enough to walk your own deck by. */
 const STARLIGHT = new THREE.Color().setRGB(0.22, 0.36, 0.72), DECKLIGHT = new THREE.Color().setRGB(0.12, 0.17, 0.3);
 /** Lantern light, as painted on whatever stands near one. */
@@ -37,6 +39,8 @@ export class Env {
     uLamps: { value: Array.from({ length: SEA_LAMPS }, () => new THREE.Vector4()) },
     /** How far below level the sky's own haze must reach, where the sea is not drawn out to the horizon. */
     uDip: { value: 0.004 },
+    /** The great fog about the eye: its colour, and 0 to 1 how much of it stands there. */
+    uShroud: { value: new THREE.Vector4() },
     uNoise: { value: noiseTexture() }, uRipple: { value: rippleNormals() },
     /** Turns the stars from where they stand at one in the morning to where they are now. */
     uTurn: { value: new THREE.Matrix3() },
@@ -96,15 +100,24 @@ export class Env {
     this.fill.intensity = lerp(2.9 + k * 2.6, 0.5 + k * 0.1, dark) + flash * lerp(2.4, 4.6, dark);
     this.fog.color.copy(u.uHorizon.value).lerp(u.uZenith.value, 0.25);
     if (dark > 0) this.fog.color.lerp(film(this.night.copy(u.uHorizon.value).lerp(u.uBand.value, 0.25).addScalar(flash * 0.05), EXPOSURE), dark);
-    this.fog.density = h.haze;
+    this.fog.density = this.haze;
+    // Dark, and as grey as it is cold. Things, sea and sky all go into the one colour.
+    const g = this.gloom.copy(u.uCloudShade.value).lerp(u.uCloud.value, 0.45), grey = (g.r + g.g + g.b) / 3 * GLOOM + 0.007 * dark;
+    g.setRGB(grey * 0.93, grey, grey * 1.1);
+    u.uShroud.value.set(g.r, g.g, g.b, this.shroud);
+    if (this.shroud > 0) this.fog.color.lerp(film(g, EXPOSURE), this.shroud);
     // With neither sun nor moon there are no shadows to draw. The strength fades first, so none is ever seen to go.
     this.sun.shadow.intensity = smoothstep(0.02, 0.25, h.lit) * (1 - k * dark);
   }
-  private under = new THREE.Color();
+  private under = new THREE.Color(); private gloom = new THREE.Color();
+  /** How much of the great fog stands about the eye, 0 to 1. Whoever draws the fog says so, for the next frame. */
+  shroud = 0;
+  /** How thick the haze is where we are. In the great fog a ship at 45 metres is a shape, and at 70 there is nothing. */
+  get haze(): number { return lerp(this.hours.haze, 0.029, this.shroud); }
   /** The eye is under water, this deep. Sets what `drown` in water.ts reads, and the plain fog of whatever is not drawn through it, to match. */
   dive(deep: number): void {
     const u = this.u, d = u.uSunDir.value, k = smoothstep(0.1, 0.8, u.uStorm.value), side = 0.75;
-    u.uEyeDeep.value = Math.max(0, deep);
+    u.uEyeDeep.value = Math.max(0, deep); u.uShroud.value.w = 0;
     u.uSunIn.value.set(d.x * side, Math.sqrt(Math.max(0.05, 1 - side * side * (d.x * d.x + d.z * d.z))), d.z * side).normalize();
     // A low sun mostly glances off, but less light must not mean none: evenings are when people play.
     u.uGlow.value.copy(u.uSun.value).multiplyScalar((0.45 + 0.55 * smoothstep(0.05, 0.6, d.y)) * (1 - k * 0.85) * lerp(1, 0.3, this.dark));
@@ -117,7 +130,7 @@ export class Env {
   /** How far a diver sees before the water has swallowed everything, in metres. */
   get murkSight(): number { return 62 / this.u.uMurk.value; }
   /** How far off the haze hides everything, in metres. What lies beyond need not be drawn. */
-  get sight(): number { return 2.05 / this.hours.haze; }
+  get sight(): number { return 2.05 / this.haze; }
   /**
    * Keep the shadow area over whatever the player is standing on. On a slow machine shadows are drawn afresh only every
    * so many frames (`every`). In between the old ones are carried along with the ship they fall on, or they would slip across her deck.
@@ -144,6 +157,7 @@ uniform float uStorm, uTime, uFlash, uLit, uRose, uDark;
 uniform vec2 uWind;
 uniform sampler2D uNoise;
 uniform vec3 uFront, uBolt;
+uniform vec4 uShroud;
 /** How much of this direction the storm's bank of cloud hides. rag tears its edge. */
 float bankOf(vec3 d, float rag) {
   float to = dot(d.xz, uFront.xy) / (length(d.xz) + 1e-4), k = uFront.z;
@@ -170,7 +184,7 @@ vec3 skyBase(vec3 d) {
   // Lightning lights the whole sky, and most of all where it falls. The sea mirrors it, for this is the sky it looks up.
   float toward = 0.5 + 0.5 * pow(max(0.0, dot(d.xz, uBolt.xy)), 4.0);
   c += vec3(0.5, 0.62, 0.85) * uBolt.z * toward * mix(0.46, 0.36, uDark);
-  return c;
+  return mix(c, uShroud.rgb, uShroud.a);
 }`;
 
 /** How much cloud lies in a direction, 0 to 1, and the workings the sky needs to light it. Needs SKY_GLSL. */
@@ -250,7 +264,7 @@ export function createSky(env: Env): THREE.Mesh {
           }
           c += uSun * smoothstep(0.99915, 0.9994, s) * 5.0 * (1.0 - a * 0.85) * clear * (1.0 - uDark);
         }
-        gl_FragColor = vec4(c, 1.0);
+        gl_FragColor = vec4(mix(c, uShroud.rgb, uShroud.a), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

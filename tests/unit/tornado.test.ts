@@ -91,6 +91,38 @@ describe('the tornado', () => {
     let held = false; for (let i = 0; i < 60 * 25 && f.is; i++) { r.step({ a: idle() }); held ||= st.tornado.held === 2; }
     expect(held).toBe(true); expect(f.is).toBe(0);
   });
+  /** A raider in its grip, and what befalls her there. */
+  const gripped = (then: (r: TestRoom, f: any) => void): { r: TestRoom; f: any; st: any; drop: number } => {
+    const { r, st } = out({ foe: { far: 60, bearing: 1.57, heading: 0 } }), f = r.room.battle.foes[0];
+    r.cheat('a', { holdFire: true }); r.room.whirler.set(f.x + 30, f.z, 200); st.tornado.from = st.t - TORNADO.falls;
+    for (let i = 0; i < 60 * 25 && st.tornado.held !== 2; i++) r.step({ a: idle() });
+    for (let i = 0; i < 180; i++) r.step({ a: idle() });
+    then(r, f);
+    let drop = 0; for (let i = 0, was = f.pose.y; i < 60 * 9 && f.is; i++) { r.step({ a: idle() }); if (f.is) drop = Math.max(drop, was - f.pose.y); was = f.pose.y; }
+    return { r, f, st, drop };
+  };
+  it.each([['has had enough and runs', (_: TestRoom, f: any) => { f.fled = true; f.away = 1e4; }], ['fills with water', (_: TestRoom, f: any) => { f.flood = 1; }]] as const)('breaks a raider who %s while it has her, and lets nobody vanish or fall out of the sky', (_, then) => {
+    const { r, f, drop } = gripped(then);
+    // Filling her in one step sets her a good metre lower.
+    expect(f.is).toBe(0); expect(drop).toBeLessThan(1.5);
+    expect(r.sent.filter((s) => s.type === 'broke').length).toBe(1);
+  });
+  it('has a raider who stands on our deck go over the side when it takes his ship, and not vanish later', () => {
+    const { r, st } = out({ foe: { far: 24, bearing: 1.57, heading: 0 } }), f = r.room.battle.foes[0], man = f.crew.fencers.men[1];
+    r.cheat('a', { holdFire: true }); r.room.whirler.set(f.x + 30, f.z, 200); st.tornado.from = st.t - TORNADO.falls;
+    for (let i = 0; i < 60 * 25 && st.tornado.held !== 2; i++) r.step({ a: idle() });
+    man.over = true; expect(f.crew.hp[1]).toBeGreaterThan(0);
+    for (let i = 0; i < 10; i++) r.step({ a: idle() });
+    expect(f.is).toBe(1); expect(f.crew.hp[1]).toBeLessThanOrEqual(0); expect(f.crew.hp[2]).toBeGreaterThan(0);
+  });
+  it('breaks our own ship too if she fills with water up there', () => {
+    const { r, a, st } = out(); r.cheat('a', { tornado: 60 });
+    for (let i = 0; i < 60 * 40 && !st.tornado.held; i++) r.step({ a: idle() });
+    for (let i = 0; i < 180; i++) r.step({ a: idle() });
+    r.room.sim.flood = 1;
+    for (let i = 0; i < 60 * 9 && a.frame === FRAME.SHIP; i++) r.step({ a: idle() });
+    expect(r.sent.filter((s) => s.type === 'broke').length).toBe(1); expect(a.frame).toBe(FRAME.WATER); expect(st.hp[a.slot]).toBeGreaterThan(0);
+  });
   // The tightest places it may stand in: as near as it is let to every rock, island and the edge of the world.
   const edge = (o: object): boolean => !('r' in o);
   const tight = [...ROCKS.map((o) => ({ ...o, name: `rock ${o.x} ${o.z}` })), ...ISLANDS, { x: 0, z: 0, name: 'the edge' }].map((o) => {
@@ -125,7 +157,8 @@ describe('the tornado', () => {
   it('is followed by the next ship, which Bo truly sails to whoever swims, and the compass leads to the chests', () => {
     const { r, a, st } = out({}, { mates: 1 }); r.cheat('a', { tornado: 40 });
     for (let i = 0; i < 60 * 40 && !st.tornado.held; i++) r.step({ a: idle() });
-    st.tornado.until = st.t + LIFT.breaks + TORNADO.fades + 3;
+    // However long it might have stayed, it goes once it has had our ship.
+    expect(st.tornado.until).toBeGreaterThan(st.t + 100);
     while (a.frame === FRAME.SHIP) r.step({ a: idle() });
     const off = (): number => Math.hypot(st.ship.x - a.x, st.ship.z - a.z), g: Goal = { title: '', text: '', x: 0, z: 0, place: '' };
     expect(astray(a.frame, a, r.room.pose, 0, g, true)).toBe(true); expect(g.title).toContain('next ship'); expect(g.text).toContain('sails her to you');
