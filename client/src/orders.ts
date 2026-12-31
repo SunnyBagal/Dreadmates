@@ -40,6 +40,8 @@ export class Orders {
   private says: HTMLElement; private name: HTMLElement; private ready: HTMLElement;
   private spots: HTMLElement[] = [];
   private bubbles: Bubble[] = [];
+  /** How far down the lookout's box reaches just now: words of somebody out of sight stand below it. */
+  below = 0;
   /** The compass with the wind and all the lines under it: no bubble covers those. */
   private compass = new DOMRect();
   private x = 0; private y = 0;
@@ -272,7 +274,7 @@ export class Orders {
       p.project(camera);
       const seen = far < EARSHOT && p.z < 1 && Math.abs(p.x) < 0.94 && p.y > -0.85 && p.y < 0.93;
       if (seen === b.aside) this.write(net, i, b, !seen);
-      const x = Math.round(seen ? (p.x + 1) / 2 * innerWidth : innerWidth / 2), y = Math.round(seen ? (1 - p.y) / 2 * innerHeight : innerHeight * 0.27 + row++ * 38);
+      const x = Math.round(seen ? (p.x + 1) / 2 * innerWidth : innerWidth / 2), y = Math.round(seen ? (1 - p.y) / 2 * innerHeight : Math.max(innerHeight * 0.27, this.below + 46 - ASIDE) + row++ * 38);
       if (x !== b.x || y !== b.y) {
         b.x = x; b.y = y;
         const low = y + (seen ? -LIFT : ASIDE), move = clearOf({ left: x - b.wide / 2, right: x + b.wide / 2, top: low - b.tall, bottom: low }, this.compass);

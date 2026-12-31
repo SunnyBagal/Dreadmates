@@ -110,6 +110,9 @@ export type FrontSchema = SchemaType<typeof FrontSchema>;
 /** The great wave. See `Swell` in the shared rules. `from` is 0 until one has been called. */
 export const SwellSchema = schema({ from: t.float64(), x: t.float32(), z: t.float32(), dir: t.float32() }, 'Swell');
 export type SwellSchema = SchemaType<typeof SwellSchema>;
+/** See `Tornado` in the shared rules. `from` is 0 while there is none. */
+export const TornadoSchema = schema({ from: t.float64(), until: t.float64(), x: t.float32(), z: t.float32(), at: t.float64(), vx: t.float32(), vz: t.float32(), held: t.uint8(), since: t.float64(), out: t.float32(), turn: t.float32() }, 'Tornado');
+export type TornadoSchema = SchemaType<typeof TornadoSchema>;
 /** Nix's whirlpool. See `Maw` in the shared rules. */
 export const MawSchema = schema({ from: t.float64(), x: t.float32(), z: t.float32() }, 'Maw');
 export type MawSchema = SchemaType<typeof MawSchema>;
@@ -139,6 +142,7 @@ export const VoyageState = schema({
   front: FrontSchema,
   swell: SwellSchema,
   maw: MawSchema,
+  tornado: TornadoSchema,
   /** Which ship this crew sails. The captain can change her at a pier. */
   level: t.uint8(),
   /** The ship that waits for them at the next pier, by her level. 0 for none. */

@@ -115,6 +115,8 @@ export function inArms(kind: number, body: THREE.Object3D, out: THREE.Matrix4): 
 interface Stack { meshes: THREE.InstancedMesh[]; n: number }
 export interface Holder { group: THREE.Object3D; mine: boolean; /** The camera is inside them, so neither they nor their load are drawn. */ within: boolean }
 
+/** What of a broken ship's cargo is worth pointing out, the best first. */
+const PRIZES: readonly number[] = [LOOT.HOARD, LOOT.CHEST, LOOT.OPAL, LOOT.COFFER, LOOT.RELIC, LOOT.SILVER, LOOT.PEARLS];
 /** Draws everything that can be carried, and the marks that show where to look for it. All pooled: nothing is made while playing. */
 export class LootView {
   readonly group = new THREE.Group();
@@ -229,6 +231,22 @@ export class LootView {
     this.flying = 2.2;
   }
 
+  /** Seconds until each comes down out of the air, how long that takes, and from where: the cargo of a ship the tornado has broken. */
+  private falls = new Float32Array(LOOT_SLOTS); private takes = new Float32Array(LOOT_SLOTS).fill(1); private broke = { x: 0, y: 0, z: 0 };
+  /** The best of it, which is what they will swim for: it falls last, turning slowly, glinting, and larger than life until it is nearly down. */
+  private prize = new Uint8Array(LOOT_SLOTS);
+  /** Gives the best of it, as places in the loot. */
+  rain(m: { x: number; y: number; z: number; fell: number[] }, loot: ArrayLike<Loot>): number[] {
+    this.broke = { x: m.x, y: m.y, z: m.z }; this.prize.fill(0);
+    const best = m.fell.filter((i) => PRIZES.includes(loot[i]?.kind)).sort((a, b) => PRIZES.indexOf(loot[a].kind) - PRIZES.indexOf(loot[b].kind)).slice(0, 3);
+    m.fell.forEach((i, n) => { this.falls[i] = this.takes[i] = 2.4 + (n % 9) * 0.32; });
+    best.forEach((i, n) => { this.prize[i] = 1; this.falls[i] = this.takes[i] = 4.6 + n * 0.7; });
+    return best;
+  }
+  /** Something of worth is falling here, and catches the light. */
+  onGlint: (x: number, y: number, z: number) => void = () => {};
+  /** Something heavy has struck the sea. */
+  onSplash: (x: number, y: number, z: number) => void = () => {};
   /** `holders` are the crew by slot. `ship` places what lies on our own deck, and `hers` what lies in a raider, unless nobody could see it. */
   update(loot: ArrayLike<Loot>, site: number, holders: Holder[], ship: THREE.Matrix4, hers: (id: number, y: number) => THREE.Matrix4 | undefined, sea: Sea, eye: THREE.Vector3, close: boolean, bubble: (x: number, y: number, z: number) => void, dt: number): void {
     for (const k of this.stacks) k.n = 0;
@@ -252,6 +270,19 @@ export class LootView {
       if (!k) continue;
       if (!a.by && !onDeck(a.frame) && !(a.deep && a.frame === FRAME.WATER) && Math.hypot(a.x - eye.x, a.z - eye.z) > Math.min(this.sight, this.far)) continue;
       const big = a.kind === LOOT.COFFER ? SMALL : 1;
+      if (this.falls[i] > 0) {
+        this.falls[i] -= dt; this.fall[i] = -1;
+        if (a.frame === FRAME.WATER && !a.by) {
+          const u = Math.max(0, this.falls[i]) / this.takes[i], y = sea.height(a.x, a.z), b = this.broke, rich = this.prize[i], turn = rich ? 0.45 : 1;
+          if (this.falls[i] <= 0) this.onSplash(a.x, y, a.z);
+          m.compose(at.set(a.x + (b.x - a.x) * u, y + (b.y - y) * u + (rich ? 60 : 34) * u * (1 - u), a.z + (b.z - a.z) * u), q.setFromEuler(e.set(u * 9 * turn, a.yaw + u * 7 * turn, u * 5 * turn)), size.setScalar(big * (rich ? 1 + 1.7 * Math.min(1, u * 4) : 1)));
+          if (rich && Math.random() < dt * 30) this.onGlint(at.x, at.y, at.z);
+          for (const o of k.meshes) o.setMatrixAt(k.n, m);
+          k.n++;
+          continue;
+        }
+        this.falls[i] = 0;
+      }
       if (a.by) {
         const h = holders[a.by - 1];
         if (h.within) continue;

@@ -14,6 +14,17 @@ test('a new crew starts on the Sloop and the invite names the friend already abo
   expect(faults).toEqual([]);
 });
 
+test("the choosing screen's styles stay in it: at sea our own bar reads like the ship's", async ({ browser }) => {
+  const faults: string[] = [], p = await open(browser, 'seed=5&port=2569', faults);
+  const look = (at: string) => p.locator(at).evaluate((e) => { const c = getComputedStyle(e); return [c.fontSize, c.fontFamily, c.fontWeight, c.color, c.letterSpacing, c.lineHeight]; });
+  expect(await look('#health .pct')).toEqual(await look('#ship .pct'));
+  // A label's line is one dot less than its bar is tall, and the ship's bar is the taller of the two.
+  expect((await look('#health .name')).slice(0, -1)).toEqual((await look('#ship .name')).slice(0, -1));
+  const shape = (at: string) => p.locator(at).evaluate((e) => { const c = getComputedStyle(e); return [c.display, c.alignItems, c.gap]; });
+  expect(await shape('#health')).toEqual(await shape('#ship'));
+  expect(faults).toEqual([]);
+});
+
 test('previewing a pirate keeps every target still and leaving keeps the preview', async ({ browser }) => {
   const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults);
   await p.evaluate(() => window.__dm.choose());

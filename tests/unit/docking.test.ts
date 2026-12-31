@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CUTTER, DT, HAVEN, HELM_SAIL, HOME, ISLANDS, ROCKS, SHIPS, Sea, berthOf, inHaven, inland, rng, shipPose, stepShip } from '@dreadmates/shared';
-import { Battle, FOE, freshShip } from '../../server/src/battle.ts';
+import { Battle, FOE, RAID, freshShip } from '../../server/src/battle.ts';
 import { Helmsman, MATE } from '../../server/src/pilot.ts';
 import { ShipSchema, VoyageState } from '../../server/src/schema.ts';
 
@@ -37,6 +37,17 @@ describe.each(SHIPS)('Bo brings the $name in', (d) => {
 });
 
 describe('raiders and islands', () => {
+  it('let nobody off who only sails past one, and turn away once we have put in there', () => {
+    const st = new VoyageState(), pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 }, sea = new Sea(), log: any[] = [];
+    st.ship = new ShipSchema(); st.t = 50; st.storm = 0;
+    const b = new Battle(st, CUTTER, (type, m) => log.push([type, m]), () => {}, rng(3)), ours = { ...freshShip(), ...berthOf(HOME, CUTTER.beam), anchor: 0, speed: 5 };
+    const run = (seconds: number, way: number) => { for (let i = 0; i < seconds * 60; i++) { st.t += DT; ours.speed = way; sea.set(st.t, 0); b.step(ours, pose, sea, DT); } };
+    b.haven = true; b.arrive(ours, 130, 1); run(10, 5);
+    expect(b.spared).toBe(false); expect(log.some(([t, m]) => t === 'news' && m === 'foe-leaves')).toBe(false);
+    run(RAID.berth + 1, 0); expect(b.spared).toBe(true); expect(log.filter(([t, m]) => t === 'news' && m === 'foe-leaves')).toHaveLength(1);
+    // At anchor there is nothing to wait for.
+    run(1, 5); expect(b.spared).toBe(false); ours.anchor = 1; run(0.1, 0); expect(b.spared).toBe(true);
+  });
   it('leave a ship in harbour alone, keep out of its waters, and are gone', () => {
     for (let seed = 1; seed <= 4; seed++) {
       const st = new VoyageState(), pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 }, sea = new Sea(), log: any[] = [];

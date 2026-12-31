@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FOR_SALE,
   DRAWN, GLASS, walledAt,
-  FOES, FOE_MEN, type Timber, STRAW, foeOf, onDeck, onFoe, onShip, seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, SLOOP, STATION, Sea, readCode, type Afloat, clamp, lerp, deckHeight, handy, holdCeiling, inHouse, captainsRoom, roomHalfWidth, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
+  FOES, FOE_MEN, type Timber, STRAW, foeOf, onDeck, onFoe, onShip, seaBed, shove, stillThere, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, SLOOP, STATION, Sea, readCode, type Afloat, clamp, lerp, deckHeight, handy, holdCeiling, inHouse, captainsRoom, roomHalfWidth, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
   TRADER, TRADER_AT, WARE, BUCKETS, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { GunView } from './aim.ts';
@@ -54,6 +54,7 @@ import { loadLand } from './scene/parcel.ts';
 import { Lamps } from './scene/lamps.ts';
 import { VolcanoView } from './scene/volcano.ts';
 import { WeatherView } from './scene/weather.ts';
+import { TornadoView } from './scene/tornado.ts';
 import { Names } from './scene/names.ts';
 import { inArms, LootView, type Holder } from './scene/loot.ts';
 import { Ocean } from './scene/ocean.ts';
@@ -99,6 +100,8 @@ const kitReady = Promise.all([kitting, loadLand(() => kitting), loadHand()]).the
   // A lit fuse spits.
   loot.onSpark = (x, y, z) => { if (Math.random() < 0.6) fight.fx.puffAt(x, y, z, (Math.random() - 0.5) * 2, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.05, 0.3, 1, 1); };
   // Sand flies as a find comes up.
+  loot.onGlint = (x, y, z) => { const R = Math.random; fight.fx.sparkAt(x + R() - 0.5, y + R() - 0.5, z + R() - 0.5, (R() - 0.5) * 2, 1 + R() * 2, (R() - 0.5) * 2, 0.16, 0.7 + R() * 0.5); };
+  loot.onSplash = (x, y, z) => { spray.splash(x, y, z, 7, 40); audio.splash(Math.hypot(x - camera.position.x, z - camera.position.z)); };
   loot.onFind = (x, y, z) => { for (let i = 0; i < 9; i++) { const g = i * 0.7, k = 1.4 + Math.random() * 1.4; fight.fx.puffAt(x, y, z, Math.sin(g) * k, 1 + Math.random() * 1.4, Math.cos(g) * k, 0.1, 0.45, -0.15, 0.45); } };
 });
 const trader = new CrewMesh(7, env, env.u.uLamplight);
@@ -118,8 +121,8 @@ scene.add(depths.group);
 const sharks = new SharksView(env), diver = new Diver(), feetOf = (i: number): THREE.Vector3 => memory[i].feet;
 scene.add(sharks.group);
 sharks.onFin = (x, z) => { wake.puck(x, z, 0, 0, 0.35, 0.55, 1.1); };
-const volcano = new VolcanoView(), weather = new WeatherView(env), masthead = new THREE.Vector3();
-scene.add(volcano.group, weather.group);
+const volcano = new VolcanoView(), weather = new WeatherView(env), tornado = new TornadoView(env), masthead = new THREE.Vector3();
+scene.add(volcano.group, weather.group, tornado.group);
 const tide = new Tide(), audio = new Audio(), controls = new Controls();
 const abilities = new Abilities(audio, spray, depths, env);
 scene.add(abilities.group);
@@ -233,8 +236,11 @@ function adrift(p: { frame: number; x: number; y: number; z: number; vx: number;
     Object.assign(soon, at); soon.x += Math.sin(at.heading) * speed * ahead; soon.z += Math.cos(at.heading) * speed * ahead;
     shove(d, soon, speed, p, lift());
   };
-  if (T[S.flood] < 1) by(def, pose, T[S.speed]);
-  for (const f of fight.foes) if (f.is(T) === 1 || f.is(T) === 3) by(RAIDER, f.pose, T[S.fspeed + f.o]);
+  if (T[S.flood] < 1 && stillThere(pose, n.voyage.ship)) by(def, pose, T[S.speed]);
+  for (const f of fight.foes) {
+    const l = n.voyage.foes[f.id];
+    if ((f.is(T) === 1 || f.is(T) === 3) && (l?.is === 1 || l?.is === 3) && stillThere(f.pose, l.ship?.x === undefined ? undefined : l.ship)) by(RAIDER, f.pose, T[S.fspeed + f.o]);
+  }
 }
 const foesAt: (THREE.Matrix4 | undefined)[] = [];
 const soon: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
@@ -255,7 +261,7 @@ function frame(now: number): void {
 
   if (stale) { stale = false; refit(); }
   const T = net.timeline.now, t = T[S.t], storm = T[S.storm];
-  sea.swell = net.voyage.swell; sea.maw = net.voyage.maw;
+  sea.swell = net.voyage.swell; sea.maw = net.voyage.maw; sea.tornado = net.voyage.tornado;
   sea.set(t, storm);
   env.update(t, storm);
   const swing = wrapAngle(T[S.heading] - lastHeading) / dt;
@@ -298,7 +304,7 @@ function frame(now: number): void {
   marked.update(net, fight, camera, env.sight, dt);
   point.update(net, loot, sea, camera, (id) => fight.foes[id].pose, mode === 'playing' && !glass.eye && !orders.shown, dt);
   orders.update(net, fight, pose, env.sight, mode === 'playing', camera, feetOf, audio, dt);
-  lookout.update(net, fight, pose, env.sight, mode === 'playing', feetOf, audio.voices, dt);
+  lookout.update(net, fight, pose, env.sight, mode === 'playing', feetOf, audio.voices, dt); orders.below = lookout.bottom;
   // Nobody's talk is fetched while the game itself is still on its way.
   chatter.update(net, mode === 'playing', feetOf, warm.done ? audio.voices : undefined, dt);
   weapons.view.dress(lookOf(net.self.hero));
@@ -343,6 +349,7 @@ function frame(now: number): void {
   foundering.update(net, def, pose, sea, feetOf, under, depths, audio, dt);
   depths.update(camera.position, under, level, sight, t, dt);
   islands.update(camera.position, sight, under, sea.t);
+  if (fight) fight.shake = Math.max(fight.shake, tornado.update(t, net.voyage.tornado, camera.position, sea, audio));
   if (fight) fight.shake = Math.max(fight.shake, volcano.update(net.timeline.now[0], camera.position, fight.fx, audio, dt));
   if (!notYet()) tide.update(sea.t, mine.x, mine.z, net.self.frame === FRAME.LAND || net.self.frame === FRAME.WATER, audio, (text) => fight.advise(text));
   rocks.update(camera.position, sight);
@@ -944,10 +951,10 @@ async function start(): Promise<void> {
   joined.timeline.update(performance.now() / 1000);
   launch(joined.ship, joined.slot);
   joined.onRefit = () => { stale = true; };
-  joined.onBattle = (type, m) => { if (type === 'rock' || type === 'news') volcano.receive(type, m); if (type === 'bolt' || type === 'news') weather.receive(type, m); if (type !== 'rock' && type !== 'bolt') told(type, m); };
+  joined.onBattle = (type, m) => { if (type === 'rock' || type === 'news') volcano.receive(type, m); if (type === 'bolt' || type === 'news') weather.receive(type, m); if (type === 'broke') { tornado.receive(m, camera.position, fight.fx, audio); fight.prize(loot.rain(m, joined.voyage.loot)); return; } if (type !== 'rock' && type !== 'bolt') told(type, m); };
   const told = (type: string, m: any): void => type === 'spied' ? glass.receive(m) : type === 'felled' ? (m.slot === joined.slot ? hud.fell(felledBy(m.act, m.kind)) : undefined) : type === 'say' ? orders.hear(m) : (type === 'refused' ? stall.refused(m.ware, m.no) : (type === 'shot' || type === 'cut' || type === 'met' ? weapons : fight).receive(type, m));
   fight.onBought = (m) => { stall.bought(m.ware); if (m.ware === WARE.SHIP) save('fleet', String((lastChoice().fleet ?? 0) | 1 << FOR_SALE)); };
-  fight.onNews = (m) => { if (m.id === 'foe-sighted') lookout.sighted(pose, m.to ?? 0, m.n ?? 1); else chatter.news(m.id, joined, feetOf, audio.voices); };
+  fight.onNews = (m) => { if (m.id === 'foe-sighted') lookout.sighted(pose, m.to ?? 0, m.n ?? 1); else if (m.id === 'tornado-seen') lookout.call('tornado', m.x ?? 0, m.z ?? 0); else chatter.news(m.id, joined, feetOf, audio.voices); };
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
   mark('ship');
   // Start warming the ship and sea first.

@@ -40,17 +40,18 @@ export function nextGoal(loot: ArrayLike<Loot>, site: number, bound: number, slo
   return out;
 }
 /** How far off floating cargo is still pointed out. */
-const CARGO_SEEN = 90;
-/** The nearest few things afloat, nearest first, as places in `loot`. -1 where there are no more. */
-export function nearestAfloat(loot: ArrayLike<Loot>, me: { x: number; z: number }, out: Int8Array): Int8Array {
+const CARGO_SEEN = 90, FIRST = 1e4;
+/** The nearest few things afloat, nearest first, as places in `loot`. -1 where there are no more. `prizes` are the chests of a ship the tornado has broken: those come before all else, further off and on the bottom too. */
+export function nearestAfloat(loot: ArrayLike<Loot>, me: { x: number; z: number }, out: Int8Array, prizes: readonly number[] = []): Int8Array {
   out.fill(-1);
+  const rank = (i: number): number => Math.hypot(loot[i].x - me.x, loot[i].z - me.z) - (prizes.includes(i) ? FIRST : 0);
   for (let i = 0; i < loot.length; i++) {
     const a = loot[i];
-    if (!a.kind || a.by || a.deep || a.frame !== FRAME.WATER) continue;
-    const far = Math.hypot(a.x - me.x, a.z - me.z);
-    if (far > CARGO_SEEN) continue;
+    const prize = prizes.includes(i);
+    if (!a.kind || a.by || (a.deep && !prize) || a.frame !== FRAME.WATER) continue;
+    if (rank(i) > (prize ? CARGO_SEEN * 3 - FIRST : CARGO_SEEN)) continue;
     let at = i;
-    for (let k = 0; k < out.length && at >= 0; k++) { const b = loot[out[k]]; if (!b || Math.hypot(loot[at].x - me.x, loot[at].z - me.z) < Math.hypot(b.x - me.x, b.z - me.z)) { const was = out[k]; out[k] = at; at = was; } }
+    for (let k = 0; k < out.length && at >= 0; k++) { if (out[k] < 0 || rank(at) < rank(out[k])) { const was = out[k]; out[k] = at; at = was; } }
   }
   return out;
 }
@@ -59,11 +60,11 @@ export const islandName = (id: number): string => ISLANDS[id]?.name ?? '';
 export const islandLabel = (id: number, found: boolean): string => (id === LAIR.id && !found ? 'the black island' : islandName(id));
 
 /** Left behind by the ship, or waiting for the next one: she comes first, before any treasure. False if we are not. */
-export function astray(frame: number, me: Vec3, ship: Pose, flood: number, out: Goal): boolean {
+export function astray(frame: number, me: Vec3, ship: Pose, flood: number, out: Goal, /** She is not the one we were on: that is gone. */ next = false): boolean {
   const far = Math.hypot(ship.x - me.x, ship.z - me.z);
   if (flood >= 1 || !leftBehind(frame, far, flood) || (frame !== FRAME.LAND && far < 60)) return false;
-  out.title = 'The ship is a long way off'; out.x = ship.x; out.z = ship.z; out.place = 'the ship';
-  out.text = `${frame === FRAME.LAND ? 'Press T and Bo will bring her to you.' : 'Bo is bringing her to you.'} Or hold F for ${LOST.give} seconds to wake aboard.`;
+  out.title = next ? 'The next ship is here' : 'The ship is a long way off'; out.x = ship.x; out.z = ship.z; out.place = 'the ship';
+  out.text = `${frame === FRAME.LAND ? 'Press T and Bo will bring her to you.' : next ? 'Bo is aboard her, and sails her to you.' : 'Bo is bringing her to you.'} Or hold F for ${LOST.give} seconds to wake aboard.`;
   return true;
 }
 
