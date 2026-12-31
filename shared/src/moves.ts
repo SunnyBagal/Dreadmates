@@ -1,3 +1,4 @@
+import { MAW } from './funnel.ts';
 import { HERO } from './heroes.ts';
 
 /** What each hero can do, in words and in the numbers everybody reads: the shared step, the server, the display and the choosing screen. How it is done lies in a file for each hero. */
@@ -37,9 +38,9 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
     q: { name: 'Slipstream', wait: s(20), charges: 1, lasts: 14,
       line: 'A burst of swimming that leaves a current. Press again and a spout throws you on to a deck, flattening men. Friends can follow.',
       cost: 'Only starts in the water, or with a dive into it. One spout to a burst.', answer: 'Stand clear of where Nix comes down, and sail out of the current.' },
-    ult: { name: 'Chain the Devil', shout: 'Down, you devil!', warn: 1.6, lasts: 12,
-      line: 'A great chain comes up from the deep, takes a raider by the keel and stops her dead, one side pulled under where nobody can mend it.',
-      cost: 'She must be within 90 metres, and her high side can still shoot.', answer: 'Her men hack at the chain. It takes one of them 9 seconds.' },
+    ult: { name: 'The Maw', shout: 'Down, you devil!', warn: 1.6, lasts: MAW.lasts,
+      line: 'The sea opens beside a raider and drags her round and down. Her guns cannot bear, water pours in, and she is spat out with new holes.',
+      cost: 'It takes whatever floats: keep our own ship and swimmers 35 metres off.', answer: 'Hard over and full sail in the first two seconds, and she skirts the rim.' },
   },
   [HERO.TULLY]: {
     q: { name: 'Bulwark', wait: s(32), charges: 1, lasts: 10,
@@ -103,9 +104,9 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
 export interface Pair { id: string; heroes: readonly [number, number]; word: string; line: string }
 export const PAIRS: readonly Pair[] = [
   { id: 'room', heroes: [HERO.ROOK, HERO.EMBER], word: 'Room service!', line: "Ember's keg sticks to Rook, who drops it where he lands." },
-  { id: 'sinker', heroes: [HERO.ROOK, HERO.NIX], word: 'Hook, line and sinker!', line: 'Nobody on a chained ship can cut the rope, and boots first sends men overboard.' },
+  { id: 'sinker', heroes: [HERO.ROOK, HERO.NIX], word: 'Hook, line and sinker!', line: 'Nobody can cut his rope on a ship in the whirlpool, and boots first sends men overboard.' },
   { id: 'gangway', heroes: [HERO.ROOK, HERO.TULLY], word: 'Mind the gangway!', line: 'The bulwark falls across to a ship tied alongside, and flattens her crew.' },
-  { id: 'hatch', heroes: [HERO.EMBER, HERO.NIX], word: 'Down the hatch!', line: 'A keg on a chained ship is dragged under and blows below the waterline.' },
+  { id: 'hatch', heroes: [HERO.EMBER, HERO.NIX], word: 'Down the hatch!', line: 'A keg on a ship in the whirlpool is sucked under and blows below the waterline.' },
   { id: 'oak', heroes: [HERO.EMBER, HERO.TULLY], word: 'Oak and iron!', line: 'From behind the bulwark the choir sings twice as fast.' },
   { id: 'surf', heroes: [HERO.NIX, HERO.TULLY], word: "Surf's up!", line: "Bulwark up on Nix's current: the ship rides it faster still, and rams whatever is in the way." },
   { id: 'fanned', heroes: [HERO.GALE, HERO.EMBER], word: 'Fanned!', line: "Wind on men set alight by Ember's keg spreads the fire." },
@@ -124,7 +125,7 @@ export const PAIRS: readonly Pair[] = [
 
 /** What stands in the world by somebody's ability. See `Work`. */
 export const WORK = {
-  NONE: 0, KEG: 1, /** Rook's lines. `n` has a bit for each that still holds. */ LINES: 2, CHOIR: 3, CHAIN: 4, /** `n` is how many balls it can still take, `yaw` which side: 1 or -1. */ BULWARK: 5, /** The ship held up. */ SPARED: 6,
+  NONE: 0, KEG: 1, /** Rook's lines. `n` has a bit for each that still holds. */ LINES: 2, CHOIR: 3, /** Nix's whirlpool. `n` has a bit for each raider it has caught. */ MAW: 4, /** `n` is how many balls it can still take, `yaw` which side: 1 or -1. */ BULWARK: 5, /** The ship held up. */ SPARED: 6,
   WIND: 7, WAVE: 8, STRAW: 9, FLEET: 10, POT: 11, SUPPER: 12, FIGS: 13, FAMILY: 14, /** Marlow's iron: in a man, or in a raider with a cask on its line. */ IRON: 15, WHALE: 16, FLARE: 17, BEACON: 18,
 } as const;
 /** How many can stand at once. */

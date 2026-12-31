@@ -106,6 +106,9 @@ export type CallingSchema = SchemaType<typeof CallingSchema>;
 /** The great wave. See `Swell` in the shared rules. `from` is 0 until one has been called. */
 export const SwellSchema = schema({ from: t.float64(), x: t.float32(), z: t.float32(), dir: t.float32() }, 'Swell');
 export type SwellSchema = SchemaType<typeof SwellSchema>;
+/** Nix's whirlpool. See `Maw` in the shared rules. */
+export const MawSchema = schema({ from: t.float64(), x: t.float32(), z: t.float32() }, 'Maw');
+export type MawSchema = SchemaType<typeof MawSchema>;
 /** One raider. Where she is and how she fares is only sent to those who could see her. */
 export const FoeSchema = schema({
   /** 0 not there, 1 sailing, 2 going down, 3 she has struck her colours to us. */
@@ -127,6 +130,7 @@ export const VoyageState = schema({
   t: t.float64(),
   storm: t.float32(),
   swell: SwellSchema,
+  maw: MawSchema,
   /** Which ship this crew sails. The captain can change her at a pier. */
   level: t.uint8(),
   /** The ship that waits for them at the next pier, by her level. 0 for none. */

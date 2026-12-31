@@ -1,4 +1,4 @@
-import { PLACE, HELM, ISLANDS, RIDE, ROCKS, SWELL, TRIM_MAX, WORLD_RADIUS, approach, berthOf, clamp, windDirection, wrapAngle, type Island, type ShipDef, type Swell } from '@dreadmates/shared';
+import { PLACE, HELM, ISLANDS, MAW, RIDE, ROCKS, SWELL, TRIM_MAX, WORLD_RADIUS, approach, berthOf, clamp, windDirection, wrapAngle, type Island, type Maw, type ShipDef, type Swell } from '@dreadmates/shared';
 import type { Sim } from './foe.ts';
 import { Duel, type War } from './brain/duel.ts';
 
@@ -93,7 +93,9 @@ export class Helmsman {
   private way = 0; private turned = false;
   /** Gale's great wave, the state's own. The room hands it over. */
   swell: Swell | undefined;
-  /** And the one she is still shouting for. */
+  /** Nix's whirlpool, the state's own. */
+  maw: Maw | undefined;
+  /** And the great wave she is still shouting for. */
   readonly due: Swell = { from: 0, x: 0, z: 0, dir: 0 };
   /** The wave he last made up his mind about, by when it was called, and whether he takes it on the bow. */
   private met = 0; private bows = false;
@@ -189,6 +191,9 @@ export class Helmsman {
    * come round, he keeps her bow to it, for half way round is where it would roll her.
    */
   wave(d: ShipDef, s: Sim, t: number, foe?: Sim): number | undefined {
+    // A hole in the sea beside us: away from it, whoever called it.
+    const m = this.maw;
+    if (m?.from && t - m.from < MAW.lasts - 1 && s.anchor <= 0.6 && s.flood < 1 && !this.war.aboard && Math.hypot(s.x - m.x, s.z - m.z) < MAW.wide + 12) { this.bows = false; return Math.atan2(s.x - m.x, s.z - m.z); }
     const w = this.due.from ? this.due : this.swell;
     if (!w?.from || s.anchor > 0.6 || s.flood >= 1 || this.war.aboard) return undefined;
     const { dir } = w, sin = Math.sin(dir), cos = Math.cos(dir), age = t - w.from, ahead = (s.x - w.x) * sin + (s.z - w.z) * cos - SWELL.speed * age + SWELL.off, left = SWELL.lasts - SWELL.sink / 2 - age;
