@@ -41,6 +41,13 @@ Until you can board, in ms, one run each.
 | First visit, ready, two runs each | 10,201 and 10,173 | 7,254 and 7,388 |
 | Later visit, ready, one run each | 6,473 | 3,725 |
 
+**Then** the page began to ask for the shaders it knows of before it joins the crew, not after. Measured the same way against `ac504bb`, which has all of the above, two runs each in one turn, battery about 32%, load 6 to 9:
+
+| | Before | After |
+|---|---|---|
+| First visit, ready | 7,103 and 7,085 | 6,578 and 6,479 |
+| Later visit, ready | 3,620 and 3,647 | 3,592 and 3,618: no real change |
+
 ## The server
 
 One room: a step takes 0.07 to 0.19 ms (middle) of the 16.7 it has. With 100 players in 25 rooms: middle 0.22, slowest in a hundred 0.36 ms, no late steps, 47% of one core, and 5.7 KB/s to each player. Light enough that we left it alone.
