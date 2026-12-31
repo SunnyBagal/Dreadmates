@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HELM, HERO, STATION, wrapAngle } from '@dreadmates/shared';
+import { HELM, HELM_SAYS, HERO, MAW, STATION, wrapAngle } from '@dreadmates/shared';
 import { TestRoom, idle } from './room.ts';
 import { reefs, wave } from './wave.ts';
 
@@ -29,6 +29,16 @@ describe('whoever steers for us, and the great wave', () => {
     expect(v.room.state.swell.from).toBe(0); expect(v.room.state.mate).toBe(HELM.WAVE); expect(v.s.heading).toBeGreaterThan(0.05);
     v.r.run(45);
     expect(v.rolled()).toBe(false); expect(v.room.state.mate).not.toBe(HELM.WAVE); expect(Math.abs(wrapAngle(v.s.heading))).toBeLessThan(0.1);
+  });
+  it('says which it is that Bo steers for: the wave, the whirlpool or the tornado', () => {
+    const said = (then: (v: ReturnType<typeof shout>) => void, seconds: number): Set<string> => {
+      const v = shout(), words = new Set<string>(); v.room.bo.sail(0, false); v.r.run(2); then(v);
+      for (let i = 0; i < seconds * 60; i++) { v.r.step(); if (v.room.state.mate !== HELM.SAILING) words.add(HELM_SAYS[v.room.state.mate]); }
+      return words;
+    };
+    expect([...said((v) => v.call(), 6)]).toEqual(['meeting the great wave']);
+    expect([...said((v) => v.r.cheat('g', { tornado: 120 }), 6)]).toEqual(['keeping clear of the tornado']);
+    expect([...said((v) => { Object.assign(v.room.state.maw, { from: v.room.state.t, x: v.s.x + MAW.wide, z: v.s.z + 6 }); }, 3)]).toEqual(['keeping clear of the whirlpool']);
   });
   it('leaves a person at the wheel alone', () => {
     const v = shout(); v.a.station = STATION.HELM; v.r.run(2); v.call(); const was = v.s.heading;
