@@ -1,16 +1,25 @@
-/* Orders to the mates: the wheel under G, and what they say back. */
-#orders { position: absolute; left: 50%; top: 50%; width: 500px; height: 500px; margin: -250px; border-radius: 50%; background: radial-gradient(circle, #0b0806c9 0 32%, #cd853d 32.4%, #0e070485 32.8% 66%, #ae692b 66.4%, #0d0805 67% 69%, #f8c775 69.4%, #100804 70%), var(--sailcloth); text-shadow: var(--edged); }
+/* Orders to the mates: the ring under E, and what they say back. */
+#orders { position: absolute; left: 50%; top: 50%; width: 460px; height: 460px; margin: -230px; border-radius: 50%; background: radial-gradient(circle, #0b0806c9 0 32%, #cd853d 32.4%, #0e070485 32.8% 66%, #ae692b 66.4%, #0d0805 67% 69%, #f8c775 69.4%, #100804 70%), var(--sailcloth); text-shadow: var(--edged); }
 #orders[hidden] { display: none; }
 #hud.ordering #prompt, #hud.ordering .speech, #hud.ordering #news { visibility: hidden; }
-#orders > span { position: absolute; left: 50%; top: 50%; width: 112px; margin: -48px -56px; text-align: center; font-size: 17px; line-height: 1.05; opacity: .82; }
-#orders > span .ico { --s: 52px; display: block; margin: 0 auto 3px; }
-#orders > span kbd { position: absolute; left: 14px; top: -4px; }
+#orders > span { position: absolute; left: 50%; top: 50%; width: 130px; margin: -46px -65px; text-align: center; font-size: 18px; line-height: 1.05; opacity: .82; }
+#orders > span b { font-weight: 600; }
+#orders > span .ico { --s: 58px; display: block; margin: 0 auto 3px; }
 /* Scaling the translated order would also push it out across the rim. */
 #orders > span.on { opacity: 1; color: var(--sun); }
 #orders > span.on .ico { background-color: #7e2108; box-shadow: 0 0 0 2px #ffe596, 0 0 12px 2px #ff6724; }
-#orders > p { position: absolute; left: 50%; top: 50%; width: 176px; margin: 0; transform: translate(-50%, -50%); text-align: center; font-size: 16px; line-height: 1.15; }
+#orders > p { position: absolute; left: 50%; top: 50%; width: 168px; margin: 0; transform: translate(-50%, -50%); text-align: center; font-size: 16px; line-height: 1.15; }
 #orders > p b { display: block; font: 700 25px/1.1 var(--carved); color: var(--sun); }
-#orders .ready { display: block; margin: 2px 0 5px; font-style: normal; font-size: 15px; white-space: pre-line; color: #f3e3c0; }
+#orders .ready { display: block; margin-top: 6px; font-style: normal; font-size: 14px; white-space: pre-line; color: #f3e3c0; }
+/* Who it is for: faces with their numbers, beside the ring. */
+#orders ol { position: absolute; right: calc(100% + 14px); top: 50%; transform: translateY(-50%); display: grid; gap: 8px; width: 236px; margin: 0; padding: 0; list-style: none; }
+#orders li { display: flex; gap: 10px; align-items: center; padding: 6px; background: #0e0704c9; border: 1px solid #ae692b80; opacity: .6; }
+#orders li[hidden] { display: none; } #orders li.on { opacity: 1; border-color: #f8c775; }
+#orders canvas { width: 52px; height: 52px; flex: none; } #orders li kbd { flex: none; }
+#orders li div { min-width: 0; flex: 1; } #orders li b { display: block; font-size: 18px; line-height: 1.1; } #orders li span { display: block; font-size: 14px; line-height: 1.25; color: #f3e3c0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#orders u { display: block; height: 5px; margin-top: 4px; background: #000a; } #orders u i { display: block; height: 100%; background: #7fae4b; } #orders .low u i { background: #d8492a; }
+#tap { font-size: .86em; opacity: .92; } #tap kbd { margin-right: 6px; }
+@media (prefers-reduced-motion: no-preference) { #tap.given { animation: given .7s ease-out; } @keyframes given { from { color: var(--sun); transform: scale(1.14); } } }
 /* Held a little above the head, so the name there can still be read. */
 .speech { position: absolute; left: 0; top: 0; margin-top: -26px; text-shadow: none; padding: 8px 13px; background: var(--sailcloth); border: 1px solid var(--thread); color: var(--cream); font-size: 18px; line-height: 1.15; white-space: nowrap; filter: drop-shadow(0 2px 3px #0008); will-change: transform; }
 .speech[hidden] { display: none; } .speech.aside { margin-top: 30px; }

@@ -60,7 +60,7 @@ export class Controls {
       this.down.add(e.code); this.fresh.add(e.code);
       if (e.code === 'Space') this.taps |= BTN.JUMP;
       if (e.code === 'KeyF') this.taps |= BTN.USE;
-      if (e.code === 'KeyE') this.taps |= BTN.EAT;
+      if (e.code === 'KeyG') this.taps |= BTN.EAT;
       if (e.code === 'KeyC') this.taps |= BTN.DIVE;
       if (e.code === 'KeyQ') this.taps |= BTN.ABILITY;
       if (e.code === 'KeyX') this.called = true;
@@ -116,7 +116,7 @@ export class Controls {
     const full = Math.PI * 2;
     i.yaw = ((this.yaw % full) + full) % full;
     i.pitch = this.pitch;
-    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND | (this.mending ? 0 : BTN.LOAD) : 0) | (this.down.has('KeyE') ? BTN.EAT : 0) | (this.down.has('KeyQ') ? BTN.ABILITY : 0) | (this.down.has('KeyC') ? BTN.DIVE : 0) | (this.firing || performance.now() < this.pulled ? BTN.FIRE : 0) | this.taps | (this.strike > 0 && this.item === ITEM.SWORD ? BTN.FIRE : 0) : 0;
+    i.buttons = on ? (this.down.has('Space') ? BTN.JUMP : 0) | (this.down.has('KeyF') ? BTN.USE : 0) | (this.down.has('KeyR') ? BTN.MEND | (this.mending ? 0 : BTN.LOAD) : 0) | (this.down.has('KeyG') ? BTN.EAT : 0) | (this.down.has('KeyQ') ? BTN.ABILITY : 0) | (this.down.has('KeyC') ? BTN.DIVE : 0) | (this.firing || performance.now() < this.pulled ? BTN.FIRE : 0) | this.taps | (this.strike > 0 && this.item === ITEM.SWORD ? BTN.FIRE : 0) : 0;
     this.taps = 0; this.strike = Math.max(0, this.strike - 1);
     i.item = this.peeking && this.item === ITEM.HANDS ? ITEM.GLASS : this.item; i.hands = on ? (this.warding ? HANDS.GUARD : 0) | (this.called || this.down.has('KeyX') ? HANDS.ULT : 0) : 0; this.called = false; i.aimYaw = this.aimYaw; i.aimPitch = this.aimPitch; i.seen = this.saw;
   };

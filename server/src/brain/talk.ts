@@ -4,9 +4,9 @@ import { HERO } from '@dreadmates/shared';
 const LINES = {
   // Told to do something, and doing it. The number is the order's.
   yes1: ['Bailing!', 'Bucket, aye.'], yes2: ['I\'ll patch her.', 'Hammer and nails, aye.'], yes3: ['To the guns!', 'Guns, aye.'], yes4: ['Loot it is.', 'I like that order.'],
-  yes5: ['Right behind you.', 'With you.'], yes6: ['At them!', 'With pleasure.'], yes7: ['Coming for you!', 'Hold on, coming about.'], yes8: ['Holding here.', 'I\'ll stay put.'], yes9: ['Aye. I\'ll find work.', 'Leave it to me.'],
+  yes5: ['Right behind you.', 'With you.'], yes6: ['At them!', 'With pleasure.'], yes7: ['Coming for you!', 'Hold on, coming about.'], yes8: ['Holding here.', 'I\'ll stay put.'], yes12: ['Hammer and bucket, aye!', 'She\'ll not go down today.'], yes9: ['Aye. I\'ll find work.', 'Leave it to me.'],
   // Nothing to be done about it.
-  no1: ['She\'s dry already.'], no2: ['Not a hole in her.'], no3: ['Guns, aye.'], no4: ['Nothing to loot.'], no5: ['Aye.'], no6: ['Nobody to fight.', 'Fight who?'], no7: ['Aye.'], no8: ['Aye.'], no9: ['Aye.'],
+  no1: ['She\'s dry already.'], no2: ['Not a hole in her.'], no3: ['Guns, aye.'], no4: ['Nothing to loot.'], no5: ['Aye.'], no6: ['Nobody to fight.', 'Fight who?'], no7: ['Aye.'], no8: ['Aye.'], no9: ['Aye.'], no12: ['Dry and tight already.'],
   // To where the ship should go.
   sail: ['Aye, taking the wheel!', 'I have her. On our way!'], stop: ['Bringing her to a stop.', 'Taking the way off her.'], here: ['She\'s here already.', 'We are there!'], bring: ['Stay there! Bringing her round to you!', 'Coming in to fetch you!'],
   // And done.

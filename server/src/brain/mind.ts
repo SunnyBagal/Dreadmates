@@ -52,7 +52,7 @@ export class Mind {
   age = 0; step = 0; timer = 0;
   /** What he told us he was doing last, so he does not say it twice. */
   said = 0;
-  order: number = ORDER.NONE; by = -1; told = 0; /** He was told by name, and not as one of all. */ named = false; /** Where he was told to stay. */ readonly post = { frame: 0, x: 0, y: 0, z: 0 };
+  order: number = ORDER.NONE; by = -1; told = 0; /** He was told by name, and not as one of all. */ named = false; /** Told to save the ship: he turns from mending to bailing and back until she is dry and tight. */ saving = false; /** Where he was told to stay. */ readonly post = { frame: 0, x: 0, y: 0, z: 0 };
   think = 0;
   /** Seconds since something hit him. */
   hurt = 9; hp = 100;
