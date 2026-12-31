@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BASKETS, BTN, COUNTER_AT, CUTTER, LOAD, DT, FRAME, HOARD_AT, ISLANDS, PIER, PLACES_ON, PLAYER, SHIPS, STATION, Sea, TRADER, TRADER_AT, ashoreFrom, berthOf, deckHeight, digSite, groundHeight, hopAshore, hullHalfWidth, inland, islandAt, islandInSight, keepAfloat, landFloor, rng, shelter, shipPose, siteCount, stepPlayer, stepShip,
-  SHOP, TIDE, wrapAngle, atTrader, shopWalls, walledAt,
+  LOOT, SHOP, TIDE, goalIsle, wrapAngle, atTrader, shopWalls, walledAt,
   type PlayerInput, type PlayerState,
 } from '@dreadmates/shared';
 
@@ -149,6 +149,28 @@ describe('the lie of the land', () => {
       expect(islandInSight(p.x, p.z, yaw)).toBe(b);
       expect(islandInSight(p.x, p.z, yaw + 0.3)).not.toBe(b);
     }
+  });
+  it('takes the island the gold mark is on from every berth, however far off and whatever lies before it', () => {
+    for (const a of ISLANDS) for (const b of ISLANDS) {
+      if (a === b) continue;
+      const p = berthOf(a, 2.45), yaw = Math.atan2(b.x - p.x, b.z - p.z);
+      expect(islandInSight(p.x, p.z, yaw + 0.03, b, a)).toBe(b);
+      // Well to one side of it, the mark decides nothing.
+      expect(islandInSight(p.x, p.z, yaw + 0.7, b, a)).toBe(islandInSight(p.x, p.z, yaw + 0.7, undefined, a));
+      // And with no mark there, the island she is moored at hides none behind it.
+      if (Math.hypot(b.x - p.x, b.z - p.z) < 900) expect(islandInSight(p.x, p.z, yaw, undefined, a)).not.toBe(a);
+    }
+  });
+  it('still knows the island she is moored at when there is nothing behind it', () => {
+    for (const a of ISLANDS) {
+      const p = berthOf(a, 2.45), over = Array.from({ length: 63 }, (_, i) => islandInSight(p.x, p.z, i / 10, undefined, a));
+      expect(over).toContain(a); expect(islandInSight(p.x, p.z, Math.atan2(a.x - p.x, a.z - p.z), a, a)).toBeDefined();
+    }
+  });
+  it('sends the crew where the chest is, and with the chest to the trader', () => {
+    const at = (o: object) => goalIsle([{ kind: LOOT.CHEST, by: 0, frame: FRAME.LAND, deep: true, x: 0, y: 0, z: 0, yaw: 0, ...o }] as never, 0), isle = digSite(0).isle;
+    expect(at({})).toBe(isle); expect(at({ deep: false, x: isle.x, z: isle.z })).toBe(isle);
+    expect(at({ by: 2 })).toBe(TRADER); expect(at({ frame: FRAME.SHIP, deep: false })).toBe(TRADER); expect(at({ frame: FRAME.WATER })).toBeUndefined();
   });
   it('hardly slows you to carry a chest or a barrel, and knocked out you go nowhere', () => {
     const far = (o: Partial<PlayerState>) => { const s = digSite(1), p = ashore(s.x, s.z, o); for (let i = 0; i < 60; i++) stepPlayer(CUTTER, p, input({ mz: 1, yaw: 2.2 }), DT); return Math.hypot(p.x - s.x, p.z - s.z); };

@@ -2,7 +2,7 @@ import { Room, type Client } from '@colyseus/core';
 import {
   ACE, heroOf,
   DT, ebb, standAt, HEROES, ISLANDS, startsFor, hopAshore, rng,  AWAY, BAIL, BO, BODIES, BTN, HULL, canPlank, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LOAD, LOOT, MEN, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
-  holeInReach, hullHalfWidth, inHaven, isClimbing, isleOn, openWater, placeOf, islandAt, islandInSight, landFloor, railTop, shipOfLevel, FOR_SALE, maySail, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
+  holeInReach, hullHalfWidth, inHaven, isClimbing, isleOn, openWater, placeOf, goalIsle, islandAt, islandInSight, landFloor, railTop, shipOfLevel, FOR_SALE, maySail, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
   CHARGE, FOE_MEN, HOTSHOT, HANDS, PISTOL, RIFLE, RAIDER, momentOf, whirl, eddy, noTornado, tornadoAt, TORNADO, foeFrame, foeOf, SPY, bursting, freshAble, freshArms, hears, leftBehind, mayAble, onDeck, onFoe, onShip, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
   MARK, RAIDER_SIZE, hides, sightNow,
 } from '@dreadmates/shared';
@@ -303,13 +303,14 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   /** Bo goes the way he is shown. Shown an island, he takes her there and lays her alongside. Called from ashore, he brings her to you. */
   private order(p: PlayerSchema, yaw: number): void {
     const raid = this.raiding, deck = this.hullOf(p.frame), w = deck ? shipToWorld(deck.pose, p.x, p.y, p.z, this.w) : p;
-    const isle = p.frame === FRAME.LAND ? islandAt(p.x, p.z) : islandInSight(w.x, w.z, yaw);
+    const at = this.sim.anchor > 0.6 ? berthNear(this.ship, this.sim, 4) : undefined;
+    const isle = p.frame === FRAME.LAND ? islandAt(p.x, p.z) : islandInSight(w.x, w.z, yaw, goalIsle(this.state.loot, this.state.site), at);
     // Nearly at a raider is meant for her. Taken for a course it would send him past her, and off.
     const e = p.frame === FRAME.LAND ? undefined : this.nearly(w, yaw, isle ? NEARLY / 2 : NEARLY);
     if (e) return this.brains.mark(e.id, p.slot);
     if (!isle) { this.brains.sailed('sail'); return this.bo.sail(yaw, raid); }
     // Already there.
-    if (this.sim.anchor > 0.6 && berthNear(this.ship, this.sim, 4) === isle) return this.brains.sailed('here');
+    if (isle === at) return this.brains.sailed('here');
     this.brains.sailed('sail');
     this.bo.go(isle, raid);
   }

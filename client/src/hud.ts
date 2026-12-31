@@ -1,4 +1,4 @@
-import { FOR_SALE, maySail, BREATH, isUnder, WRECKS, BAIL, throwsLeft, canPlank, leakage, shutSide, leftBehind, LOST, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, MEN, TRADER_AT, atTrader, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, worth, reachOf, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
+import { goalIsle, FOR_SALE, maySail, BREATH, isUnder, WRECKS, BAIL, throwsLeft, canPlank, leakage, shutSide, leftBehind, LOST, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, MEN, TRADER_AT, atTrader, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, worth, reachOf, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import { goods, sinks } from './goods.ts';
 import { glimpse, islandLabel, astray, nearestAfloat, nextGoal, type Goal } from './goal.ts';
@@ -402,7 +402,7 @@ export class Hud {
     }
     this.quiet();
     // Looking at an island: Bo can take her there.
-    const isle = islandInSight(me.x, me.z, view), moored = now[S.anchor] > 0.6 && isle !== undefined && Math.hypot(now[S.x] - isle.x, now[S.z] - isle.z) < isle.r + 32;
+    const at = now[S.anchor] > 0.6 ? islandAt(now[S.x], now[S.z], 32) : undefined, isle = islandInSight(me.x, me.z, view, goalIsle(net.voyage.loot, net.voyage.site), at), moored = isle !== undefined && isle === at;
     const there = isle && !moored && net.voyage.bound !== isle.id + 1 && !fight.foes.some((f) => f.is(now) === 1) ? `Sail to ${islandLabel(isle.id, net.voyage.lair)}` : '';
     const near = handy.act === 'station' ? handy.station : undefined;
     if (near) {

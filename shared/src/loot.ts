@@ -1,7 +1,7 @@
 import { FRAME, onFoe } from './constants.ts';
 import { leftBehind } from './castaway.ts';
 import { bucketAct, type Bailing } from './bail.ts';
-import { ISLANDS, LAIR, TRADER, TREASURE, islandAt, landFloor } from './islands.ts';
+import { ISLANDS, LAIR, TRADER, TREASURE, islandAt, landFloor, type Island } from './islands.ts';
 import { LOAD, isClimbing, ladderInReach, stationInReach, type PlayerState } from './player.ts';
 import { shipToWorld, worldToShip, type Pose, type Vec3 } from './sailing.ts';
 import { inWreck, worldY } from './deep.ts';
@@ -209,6 +209,13 @@ export const atTrader = (x: number, z: number): boolean => x > TRADER.x + (Math.
 /** Everywhere the great chest may lie, and on which island. Those on Gullbone Isle come first: rooms that are not drawn afresh keep to them. */
 const SITES = [TREASURE, ...ISLANDS.filter((i) => i !== TREASURE)].flatMap((isle) => isle.sites.map((s) => ({ x: isle.x + s.x, z: isle.z + s.z, clue: s.clue, isle })));
 export const digSite = (n: number): (typeof SITES)[number] => SITES[n % SITES.length];
+/** The island the voyage's chest sends the crew to: where it is buried or lies, or the trader's once it is in somebody's arms or aboard. */
+export function goalIsle(loot: ArrayLike<Loot>, site: number): Island | undefined {
+  const c = loot[0];
+  if (c?.kind !== LOOT.CHEST) return undefined;
+  if (c.by || c.frame === FRAME.SHIP) return TRADER;
+  return c.frame !== FRAME.LAND ? undefined : c.deep ? digSite(site).isle : islandAt(c.x, c.z);
+}
 export const siteCount = SITES.length, gullbone = TREASURE.sites.length;
 /** Open fires, in the world. */
 export const FIRES = ISLANDS.flatMap((i) => i.props.filter((o) => o.kind === 'fire').map((o) => ({ x: i.x + o.x, z: i.z + o.z })));
