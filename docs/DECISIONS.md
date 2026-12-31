@@ -261,3 +261,9 @@
 **The server alone decides where a thing comes to lie:** the nearest clear spot, so that no two overlap. Cargo goes below, from the foot of the stairs outward; chests and the hoard stay on deck, where they can be seen. A change of ships stows loose cargo the same way. There is room for 36 things in the state.
 
 **The rifle does 30, double to the head, and loads in 2 s.** Four to the body or two to the head fell anybody of 91 to 120 health. The pistol is the better gun within 8 m, the rifle beyond 25 m. What a rifle ball does to guardians (82) was set by whole fights, so the black island is as hard as it was.
+
+**The anchor's lever stands by the wheel on every ship,** and C works it from the wheel. Only a person's order lowers it, or a new ship coming to fetch somebody left ashore. A mate at the lever never undoes a person's press.
+
+**The bowsprit is a place for people,** never for mates or boarders. Rigging nearer than about a metre to the eye is not drawn.
+
+**Each island hides one kind of treasure,** dealt by the server from the voyage's seed and told to nobody before they land. Voyages start from safe places only, never in sight of the black island. Seeded and test voyages stay as they were unless they ask for the draw.
