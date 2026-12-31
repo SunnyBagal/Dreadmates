@@ -1,4 +1,4 @@
-import { HAVEN, ISLANDS, LIFT, TORNADO, WORLD_RADIUS, approach, clamp, draught, holdAt, inHaven, inRock, noTornado, tornadoAt, tornadoForce, wrapAngle } from '@dreadmates/shared';
+import { HAVEN, ISLANDS, LIFT, ROCKS, TORNADO, WORLD_RADIUS, approach, clamp, draught, holdAt, inHaven, inRock, noTornado, tornadoAt, tornadoForce, wrapAngle } from '@dreadmates/shared';
 import type { Battle } from './battle.ts';
 import type { Foe, Sim } from './foe.ts';
 import type { VoyageState } from './schema.ts';
@@ -11,6 +11,10 @@ export interface Kit {
 }
 /** Seconds between two looks at where to go next, metres it keeps from a ship at anchor, and how near it is before we are warned. */
 const LEG = 4, BERTHED = 150, NEAR = 170;
+/** Metres it keeps from the side of a rock: as far as a ship swings in its hold, and a body flies from there. */
+const CLEAR = 52;
+/** Metres ahead at which it feels its way: close together for as far as it goes before it looks again. */
+const AHEAD = [3, 7, 11, 15, 35, 60];
 
 /** Where the tornado goes and what it does to ships. The rules are in `shared/src/tornado.ts`. */
 export class Whirler {
@@ -25,10 +29,11 @@ export class Whirler {
   private at = { x: 0, z: 0 }; private flow = { x: 0, z: 0 }; private hold = { x: 0, z: 0, up: 0, yaw: 0 };
   constructor(k: Kit) { this.k = k; }
 
-  /** Water it may stand on: clear of land and of every haven, and inside the world. */
-  static open(x: number, z: number): boolean {
-    if (Math.hypot(x, z) > WORLD_RADIUS - 60) return false;
-    for (const i of ISLANDS) if (Math.hypot(i.x - x, i.z - z) < i.r * 1.2 + HAVEN + TORNADO.shy) return false;
+  /** Water it may stand on: clear of land and of every haven, so far from any rock that nobody is thrown against one, and inside the world with all it scatters. */
+  static open(x: number, z: number, more = 0): boolean {
+    if (Math.hypot(x, z) > WORLD_RADIUS - TORNADO.ring.to - 20 - more) return false;
+    for (const r of ROCKS) if (Math.hypot(r.x - x, r.z - z) < r.r + CLEAR + more) return false;
+    for (const i of ISLANDS) if (Math.hypot(i.x - x, i.z - z) < i.r * 1.2 + HAVEN + TORNADO.shy + more) return false;
     return true;
   }
   /** One comes down here. */
@@ -111,17 +116,17 @@ export class Whirler {
     for (let i = 0; i < 13; i++) {
       const g = next + Math.ceil(i / 2) * (i % 2 ? 1 : -1) * 0.5;
       let n = 0;
-      for (const far of [15, 35, 60]) {
+      for (const far of AHEAD) {
         const px = at.x + Math.sin(g) * far, pz = at.z + Math.cos(g) * far;
-        if (!Whirler.open(px, pz) || (rides && Math.hypot(px - sim.x, pz - sim.z) < BERTHED && Math.hypot(px - sim.x, pz - sim.z) < Math.hypot(at.x - sim.x, at.z - sim.z))) break;
+        if (!Whirler.open(px, pz, 1.5) || (rides && Math.hypot(px - sim.x, pz - sim.z) < BERTHED && Math.hypot(px - sim.x, pz - sim.z) < Math.hypot(at.x - sim.x, at.z - sim.z))) break;
         n++;
       }
       if (n > most) { most = n; best = g; }
-      if (n === 3) break;
+      if (n === AHEAD.length) break;
     }
     this.heading = wrapAngle(best);
     // Hemmed in altogether, it stands where it is.
-    const v = most > 0 ? TORNADO.drift : 0;
+    const v = most > 3 ? TORNADO.drift : 0;
     Object.assign(w, { x: at.x, z: at.z, at: st.t, vx: Math.sin(best) * v, vz: Math.cos(best) * v });
   }
 }

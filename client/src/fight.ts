@@ -60,6 +60,11 @@ export class Fight {
   readonly loading: number[];
   news = '';
   private newsFor = 0; private newsId = '';
+  /** Seconds for which a ship that has just come is still called the next one. */
+  renewed = 0;
+  /** The best of what the tornado has thrown about, as places in the loot, and for how long the compass leads there. */
+  prizes: readonly number[] = []; private prized = 0;
+  prize(slots: readonly number[]): void { this.prizes = slots; this.prized = 150; }
   /** Something was sold. The trader's counter is not ours to draw. */
   onSold: (m: { kind: number; gold: number }) => void = () => {};
   /** Somebody in the crew has bought something. */
@@ -132,6 +137,7 @@ export class Fight {
   update(net: Net, controls: Controls, sea: Sea, ours: Pose, shipMesh: ShipMesh, tilt: THREE.Quaternion, lens: THREE.PerspectiveCamera, playing: boolean, dt: number): void {
     this.ear.copy(lens.position);
     const camera = lens.position, T = net.timeline.now, t = T[S.t], me = net.self, gun = me.station - STATION.CANNON, manned = this.def.cannons[gun] !== undefined;
+    this.renewed -= dt; if ((this.prized -= dt) <= 0 && this.prizes.length) this.prizes = [];
     this.newsFor -= dt; if (this.newsFor <= 0) this.news = '';
     this.shake *= Math.exp(-dt * 5);
     this.sloshed = Math.max(0, this.sloshed - dt);
@@ -297,7 +303,7 @@ export class Fight {
       } else if (m.id === 'new-ship' && this.newsId === 'tornado-broke') { this.newsFor = 8;
       } else { this.tell(NEWS[m.id] ?? ''); if (m.id === 'sunk') this.audio.bell(5); }
       if (m.id === 'raised') this.audio.coins(false);
-      if (m.id === 'new-ship') this.loading.fill(0);
+      if (m.id === 'new-ship') { this.loading.fill(0); this.renewed = 90; }
       this.newsId = m.id;
       return;
     }

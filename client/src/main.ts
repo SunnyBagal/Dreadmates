@@ -99,6 +99,7 @@ const kitReady = Promise.all([kitting, loadLand(() => kitting), loadHand()]).the
   // A lit fuse spits.
   loot.onSpark = (x, y, z) => { if (Math.random() < 0.6) fight.fx.puffAt(x, y, z, (Math.random() - 0.5) * 2, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.05, 0.3, 1, 1); };
   // Sand flies as a find comes up.
+  loot.onGlint = (x, y, z) => { const R = Math.random; fight.fx.sparkAt(x + R() - 0.5, y + R() - 0.5, z + R() - 0.5, (R() - 0.5) * 2, 1 + R() * 2, (R() - 0.5) * 2, 0.16, 0.7 + R() * 0.5); };
   loot.onSplash = (x, y, z) => { spray.splash(x, y, z, 7, 40); audio.splash(Math.hypot(x - camera.position.x, z - camera.position.z)); };
   loot.onFind = (x, y, z) => { for (let i = 0; i < 9; i++) { const g = i * 0.7, k = 1.4 + Math.random() * 1.4; fight.fx.puffAt(x, y, z, Math.sin(g) * k, 1 + Math.random() * 1.4, Math.cos(g) * k, 0.1, 0.45, -0.15, 0.45); } };
 });
@@ -926,7 +927,7 @@ async function start(): Promise<void> {
   joined.timeline.update(performance.now() / 1000);
   launch(joined.ship, joined.slot);
   joined.onRefit = () => { stale = true; };
-  joined.onBattle = (type, m) => { if (type === 'rock' || type === 'news') volcano.receive(type, m); if (type === 'bolt' || type === 'news') weather.receive(type, m); if (type === 'broke') { tornado.receive(m, camera.position, fight.fx, audio); loot.rain(m); return; } if (type !== 'rock' && type !== 'bolt') told(type, m); };
+  joined.onBattle = (type, m) => { if (type === 'rock' || type === 'news') volcano.receive(type, m); if (type === 'bolt' || type === 'news') weather.receive(type, m); if (type === 'broke') { tornado.receive(m, camera.position, fight.fx, audio); fight.prize(loot.rain(m, joined.voyage.loot)); return; } if (type !== 'rock' && type !== 'bolt') told(type, m); };
   const told = (type: string, m: any): void => type === 'spied' ? glass.receive(m) : type === 'felled' ? (m.slot === joined.slot ? hud.fell(felledBy(m.act, m.kind)) : undefined) : type === 'say' ? orders.hear(m) : (type === 'refused' ? stall.refused(m.ware, m.no) : (type === 'shot' || type === 'cut' || type === 'met' ? weapons : fight).receive(type, m));
   fight.onBought = (m) => { stall.bought(m.ware); if (m.ware === WARE.SHIP) save('fleet', String((lastChoice().fleet ?? 0) | 1 << FOR_SALE)); };
   fight.onNews = (m) => { if (m.id === 'foe-sighted') lookout.sighted(pose, m.to ?? 0, m.n ?? 1); else chatter.news(m.id, joined, feetOf, audio.voices); };

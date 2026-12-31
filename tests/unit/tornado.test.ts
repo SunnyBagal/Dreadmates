@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FRAME, LIFT, LOOT, SHIPS, Sea, TORNADO, drawn, holdAt, noTornado, shipPose, tornadoAt, tornadoForce } from '@dreadmates/shared';
+import { FRAME, ISLANDS, LIFT, LOOT, ROCKS, SHIPS, WORLD_RADIUS, inRock, Sea, TORNADO, drawn, holdAt, noTornado, shipPose, tornadoAt, tornadoForce } from '@dreadmates/shared';
+import { astray, nearestAfloat, type Goal } from '../../client/src/goal.ts';
 import { Whirler } from '../../server/src/tornado.ts';
 import { TestRoom, idle } from './room.ts';
 
@@ -70,14 +71,53 @@ describe('the tornado', () => {
     let held = false; for (let i = 0; i < 60 * 25 && f.is; i++) { r.step({ a: idle() }); held ||= st.tornado.held === 2; }
     expect(held).toBe(true); expect(f.is).toBe(0);
   });
+  // The tightest places it may stand in: as near as it is let to every rock, island and the edge of the world.
+  const edge = (o: object): boolean => !('r' in o);
+  const tight = [...ROCKS.map((o) => ({ ...o, name: `rock ${o.x} ${o.z}` })), ...ISLANDS, { x: 0, z: 0, name: 'the edge' }].map((o) => {
+    let at: { x: number; z: number } | undefined;
+    for (let g = 0; g < 6.28 && !at; g += 0.4) for (let r = edge(o) ? WORLD_RADIUS : 0; !at && r >= 0 && r <= WORLD_RADIUS; r += edge(o) ? -1 : 1) { const x = o.x + Math.sin(g) * r, z = o.z + Math.cos(g) * r; if (Whirler.open(x, z)) at = { x, z }; }
+    return [o.name, at!, o] as const;
+  });
+  it.each(tight)('throws nobody and nothing on to rock or land, nor out of the world, by %s', (_, w, o) => {
+    const g = Math.atan2(o.x - w.x, o.z - w.z), { r, a, st } = out({ at: [w.x + Math.sin(g) * 20, w.z + Math.cos(g) * 20, g] }, { seed: 4 });
+    const b = r.join('b', { hero: 1 }); r.cheat('b', { place: [0, r.room.ship.deck, 2] }); r.cheat('a', { place: [0, r.room.ship.deck, -2] });
+    r.room.haul.stow([LOOT.CHEST, LOOT.COFFER, LOOT.BARREL, LOOT.BARREL, LOOT.SILVER]);
+    r.room.whirler.set(w.x, w.z, 300); st.tornado.from = st.t - TORNADO.falls; st.tornado.vx = st.tornado.vz = 0;
+    let i = 0; for (; i < 60 * 12 && a.frame === FRAME.SHIP; i++) r.step({ a: idle(), b: idle() });
+    expect(a.frame).toBe(FRAME.WATER); expect(b.frame).toBe(FRAME.WATER);
+    const was = [a, b].map((p) => ({ x: p.x, z: p.z }));
+    for (i = 0; i < 60 * 5; i++) {
+      r.step({ a: idle(), b: idle() });
+      for (const [k, p] of [a, b].entries()) {
+        expect(p.frame).toBe(FRAME.WATER); expect(inRock({ x: p.x, y: 0, z: p.z })).toBe(false); expect(Math.hypot(p.x, p.z)).toBeLessThan(WORLD_RADIUS);
+        expect(Math.hypot(p.x - was[k].x, p.z - was[k].z)).toBeLessThan(0.3); was[k] = { x: p.x, z: p.z };
+      }
+    }
+    for (const l of st.loot) if (l.kind && l.frame === FRAME.WATER) { expect(inRock({ x: l.x, y: 0, z: l.z })).toBe(false); expect(Math.hypot(l.x, l.z)).toBeLessThan(WORLD_RADIUS); }
+    expect(st.hp[a.slot]).toBeGreaterThan(0); expect(st.hp[b.slot]).toBeGreaterThan(0);
+  });
+  it('is followed by the next ship, which Bo truly sails to whoever swims, and the compass leads to the chests', () => {
+    const { r, a, st } = out({}, { mates: 1 }); r.cheat('a', { tornado: 40 });
+    for (let i = 0; i < 60 * 40 && !st.tornado.held; i++) r.step({ a: idle() });
+    st.tornado.until = st.t + LIFT.breaks + TORNADO.fades + 3;
+    while (a.frame === FRAME.SHIP) r.step({ a: idle() });
+    const off = (): number => Math.hypot(st.ship.x - a.x, st.ship.z - a.z), g: Goal = { title: '', text: '', x: 0, z: 0, place: '' };
+    expect(astray(a.frame, a, r.room.pose, 0, g, true)).toBe(true); expect(g.title).toContain('next ship'); expect(g.text).toContain('sails her to you');
+    expect(off()).toBeGreaterThan(100); for (let i = 0; i < 60 * 45 && off() > 15 && a.frame === FRAME.WATER; i++) r.step({ a: idle() });
+    expect(off()).toBeLessThan(16);
+    const at = (x: number, kind: number, deep = false): any => ({ kind, by: 0, deep, frame: FRAME.WATER, x, y: 0, z: 0 }), loot = [at(120, LOOT.CHEST, true), at(20, LOOT.BARREL), at(60, LOOT.COFFER, true), at(10, LOOT.PLANKS)];
+    expect([...nearestAfloat(loot, { x: 0, z: 0 }, new Int8Array(3), [0, 2])]).toEqual([2, 0, 3]);
+    expect([...nearestAfloat(loot, { x: 0, z: 0 }, new Int8Array(3))]).toEqual([3, 1, -1]);
+  });
   it('never wanders near an island, and lets a ship at anchor lie', () => {
-    let steps = 0;
+    let steps = 0, way = 0;
     for (let seed = 1; seed <= 12; seed++) {
       const { r, st } = out({ anchor: 1 }, { seed }); const p = { x: 0, z: 0 };
       for (let k = 0, g = seed; k < 40; k++, g += 1.7) { const x = Math.sin(g) * (100 + k * 14), z = Math.cos(g) * (100 + k * 14); if (Whirler.open(x, z)) { r.room.whirler.set(x, z, 200); break; } }
-      for (let i = 0; i < 60 * 150; i++) { st.t += 1 / 60; r.room.whirler.step(1 / 60); if (i % 30) continue; tornadoAt(st.tornado, st.t, p); steps++; expect(Whirler.open(p.x, p.z), `${p.x} ${p.z}`).toBe(true); }
+      st.storm = 1; const from = { x: st.tornado.x, z: st.tornado.z };
+      for (let i = 0; i < 60 * 150; i++) { st.t += 1 / 60; r.room.whirler.step(1 / 60); if (i % 30) continue; expect(st.tornado.from).toBeGreaterThan(0); tornadoAt(st.tornado, st.t, p); steps++; way = Math.max(way, Math.hypot(p.x - from.x, p.z - from.z)); expect(Whirler.open(p.x, p.z), `${p.x} ${p.z}`).toBe(true); }
     }
-    expect(steps).toBeGreaterThan(1000);
+    expect(steps).toBeGreaterThan(1000); expect(way).toBeGreaterThan(80);
   });
   it('comes only in a storm, one at a time, and not in every storm', () => {
     let storms = 0, came = 0;
