@@ -28,8 +28,8 @@ export class Foe implements Sim {
   crew: Raiders | undefined;
   /** Her side, and what is wrong with it. */
   readonly hurts = new Hurts();
-  /** How far something from below holds her over, in radians, and how far it wants to. */
-  list = 0; heel = 0;
+  /** Going round in Nix's whirlpool: nobody can mend her. */
+  spun = false;
   /** What the heroes are doing to her. */
   readonly plights = new Plights(1);
   /** How good her gunners and how stout her side: 1 is a fair match for one good hand and a mate. The battle says when she turns up. */
@@ -58,7 +58,7 @@ export class Foe implements Sim {
   /** A new ship, out of the yard. */
   fit(at: Partial<Sim>): void {
     Object.assign(this, freshShip(), at);
-    this.hurts.renew(); this.captain.reset(); this.volleys = this.held = this.away = 0; this.gag = 0; this.boarded = this.adrift = this.alarm = false; this.list = this.heel = 0; this.plights.clear();
+    this.hurts.renew(); this.captain.reset(); this.volleys = this.held = this.away = 0; this.gag = 0; this.boarded = this.adrift = this.alarm = false; this.spun = false; this.plights.clear();
     this.guns = [3, 5, 4, 6];
   }
 }

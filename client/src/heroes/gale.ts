@@ -42,6 +42,11 @@ export class GaleView implements HeroView {
   }
 
   told(k: string, m: any, v: View): void {
+    if (k === 'washed') {
+      const far = Math.hypot(m.x - v.eye.x, m.z - v.eye.z), own = m.slot === v.net.slot;
+      v.spray.splash(m.x, m.y + 0.4, m.z, 5, 40); if (own) v.fight.shake = 1.2;
+      v.audio.play(own ? 0 : far, 50, (g, a) => { a.hiss(0.9 * g, 3000, 300, 0.8); a.tone(0.3 * g, 380, 700, 0.25, 0.05, 'sawtooth'); a.tone(0.3 * g, 680, 220, 0.8, 0.25, 'sawtooth'); }); return;
+    }
     if (k !== 'rolled' && k !== 'ram') return;
     const pose = m.ship ? v.fight.foes[m.ship - 1]?.pose : v.pose;
     if (!pose) return;

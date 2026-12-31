@@ -1,6 +1,6 @@
 import { clamp, wrapAngle } from '../constants.ts';
 import type { ShipState } from '../sailing.ts';
-import { hullHalfWidth, type ShipDef } from '../ship.ts';
+import { deckHeight, hullHalfWidth, inHouse, type ShipDef } from '../ship.ts';
 import { SWELL, aheadOf, swellShape, type Crest } from '../swell.ts';
 
 /** Gale's wind blows the way she looks, and what it does there depends on what there is to blow on. */
@@ -57,6 +57,17 @@ export function windFill(d: ShipDef, s: ShipState, dt: number): void {
   if (s.anchor > 0.6 || s.flood >= 1) return;
   const to = d.handling.top * WIND.best * (1 - 0.4 * clamp(s.flood, 0, 1));
   if (s.speed < to) s.speed += (to - s.speed) * (1 - Math.exp(-WIND.gather * dt));
+}
+
+/** The wave right over a ship: how near the rail it takes anybody, and seconds a raider's man swims before he is back at her rail. */
+export const WASH = { rail: 1.2, swims: 14 } as const;
+/** Metres from the nearest rail to somebody on deck here, in her own space, and in `out` the way to it. Infinity for whoever is below, in the cabin or up the mast: nothing takes them. */
+export function railGap(d: ShipDef, x: number, y: number, z: number, out: { x: number; z: number }): number {
+  out.x = x < 0 ? -1 : 1; out.z = 0;
+  if (Math.abs(y - deckHeight(d, z)) > 1.2 || inHouse(d, y, z)) return Infinity;
+  const side = hullHalfWidth(d, z) - Math.abs(x), aft = z - d.stern, fore = d.bow - z;
+  if (Math.min(aft, fore) < side) { out.x = 0; out.z = aft < fore ? -1 : 1; }
+  return Math.max(0, Math.min(side, aft, fore));
 }
 
 /** How a ship stands to the great wave: not in it, bow to it, carried along, or caught side-on. */

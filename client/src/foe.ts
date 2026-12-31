@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  ACE, GUN, RAIDER, aceOf, heave, heelOver, RAIDER_FLAGS, RAIDER_POSTS, clamp, sailEfficiency, shipPose, windDirection, wrapAngle,
+  ACE, GUN, RAIDER, aceOf, heave, RAIDER_FLAGS, RAIDER_POSTS, clamp, sailEfficiency, shipPose, windDirection, wrapAngle,
   type Pose, type Sea,
   type Work,
 } from '@dreadmates/shared';
@@ -46,8 +46,6 @@ export class FoeView {
   private fired = { value: 0 };
   private rig: ShipPose = { wheel: 0, sail: 1, trim: 0, anchor: 0, fill: 0.8, heading: 0, wind: 0 };
   private view: CrewView = { frame: 0, speed: 0, forward: 0, station: 0, grounded: true, ctl: 0, pitch: 0, time: 0, y: 0, busy: 0, load: 0 };
-  /** How far over she is being pulled, in radians, and how far she has gone. */
-  heel = 0; private list = 0;
   private turn = 0; private lastHeading = 0;
 
   constructor(id: number, env: Env, light?: THREE.IUniform) {
@@ -106,7 +104,6 @@ export class FoeView {
     this.lastHeading = T[S.fheading + o];
     this.turn += (swing - this.turn) * (1 - Math.exp(-dt * 5));
     shipPose(RAIDER, { x: T[S.fx + o], z: T[S.fz + o], heading: T[S.fheading + o], speed: T[S.fspeed + o], flood: T[S.fflood + o] }, this.turn, sea, this.pose);
-    this.list = heelOver(this.pose, this.list, this.heel, dt);
     if (this.whale?.n) heave(this.whale, this.id, T[S.t], this.pose);
     this.tilt.setFromEuler(e.set(this.pose.pitch, this.pose.heading, this.pose.roll));
     this.ship.group.matrix.compose(at.set(this.pose.x, this.pose.y, this.pose.z), this.tilt, one);

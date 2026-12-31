@@ -61,7 +61,7 @@ export class Raiders implements Targets {
   muster(): void {
     this.hp.fill(RAIDERS.health); this.hp[0] = RAIDERS.captain;
     this.wait = POSTS.map((_, i) => 3 + i * 1.7 + this.random() * 2);
-    this.past.clear(); this.plights.clear();
+    this.past.clear(); this.plights.clear(); this.swims.fill(0);
     this.low.fill(0); this.bold.fill(0); this.felt.fill(0); this.armed = false; this.fetching = 0; this.fencers.gun(0);
     this.fencers.muster(); this.menders.reset(); this.boarders.reset();
     this.foe.men = MEN.all;
@@ -92,7 +92,7 @@ export class Raiders implements Targets {
       // Only change sides when we are clearly round there, so they do not dither while she crosses our bow.
       if (Math.abs(this.a.x) > 4) this.bit(MEN.port, this.a.x > 0);
       const side = this.foe.men & MEN.port ? 1 : -1;
-      this.plights.step(dt);
+      this.plights.step(dt); this.climb(side, dt);
       for (let i = 0; i < POSTS.length; i++) { const burn = this.plights.on(i, VERB.BURN); if (burn && this.hp[i] > 0) this.wound(i, burn * dt); }
       this.menders.step(this.up, side);
       this.boarders.step(this.up, this.wood[0]);
@@ -163,9 +163,10 @@ export class Raiders implements Targets {
   /** The nearest of the crew he can see and reach. Nobody shoots at someone below or knocked out, nor at a swimmer who offers no harm. */
   private mark(ours: Pose, i: number): Mark | undefined {
     let best: Mark | undefined, near: number = RAIDERS.range;
+    const lost = this.foe.ruses.lost?.(this.foe) ?? false;
     this.where(i, this.b);
     for (const p of this.st.players.values()) {
-      if (this.harmless(p) || (p.frame === FRAME.SHIP && p.y < this.wood[0].def.deck - 0.5) || this.st.hp[p.slot] <= 0 || this.foe.ruses.unseen(p.slot)) continue;
+      if (this.harmless(p) || (p.frame === FRAME.SHIP && p.y < this.wood[0].def.deck - 0.5) || this.st.hp[p.slot] <= 0 || this.foe.ruses.unseen(p.slot) || lost && p.frame !== this.foe.frame) continue;
       const at = this.feet(p, ours, this.c), far = Math.hypot(at.x - this.b.x, at.z - this.b.z);
       if (far < near) { near = far; best = p; }
     }
@@ -178,7 +179,7 @@ export class Raiders implements Targets {
     return best;
   }
   private fire(i: number, mark: Mark, ours: Pose, sea: Sea): void {
-    const { a, b, c, d } = this, bell = () => (this.random() + this.random() + this.random() - 1.5) * 2 * RAIDERS.spread;
+    const { a, b, c, d } = this, bell = () => (this.random() + this.random() + this.random() - 1.5) * 2 * RAIDERS.spread * (this.plights.on(i, VERB.DAZE) ? 4 : 1);
     this.where(i, a, 1.35);
     this.feet(mark, ours, c);
     d.x = c.x - a.x; d.y = c.y + 1.1 - a.y; d.z = c.z - a.z;
@@ -225,6 +226,24 @@ export class Raiders implements Targets {
       if (id > 0) this.bit(MEN.aim << (id - 1), false);
     }
   }
+  /** Seconds until each who went over the side is back at her rail, and how much there was of him. */
+  private swims = new Float32Array(POSTS.length); private kept = new Float32Array(POSTS.length);
+  /** Over the side with him: not hurt, but out of it until he has swum round and climbed back. */
+  overboard(id: number, seconds: number): boolean {
+    if (!(this.hp[id] > 0)) return false;
+    this.kept[id] = this.hp[id]; this.swims[id] = seconds;
+    this.foe.tricks.struck(id, this.send); this.foe.aces.struck(id, this.send);
+    this.wound(id, 1e4);
+    return true;
+  }
+  private climb(side: number, dt: number): void {
+    for (let i = 0; i < POSTS.length; i++) {
+      if (!(this.swims[i] > 0) || (this.swims[i] -= dt) > 0) continue;
+      // Nobody climbs aboard a ship that is lost.
+      if (!this.foe.sailing || this.foe.boarded) continue;
+      this.hp[i] = this.kept[i]; this.wait[i] = RAIDERS.every; this.fencers.back(i, side); this.bit(1 << i, true);
+    }
+  }
   /** So much less of him. False once that has felled him. */
   private wound(id: number, by: number): boolean {
     if ((this.hp[id] -= by) > 0) return true;
@@ -244,7 +263,7 @@ export class Raiders implements Targets {
     this.plights.lay(id, verb, moves ? force * share : force, moves ? seconds : seconds * share, from);
     if (verb !== VERB.BURN) { this.wait[id] = Math.max(this.wait[id], RAIDERS.aim + seconds * share); if (id > 0) this.bit(MEN.aim << (id - 1), false); }
     if (verb !== VERB.BURN) { this.foe.tricks.struck(id, this.send); this.foe.aces.struck(id, this.send); }
-    if (verb !== VERB.BURN) this.fencers.shaken(id, verb, force * share);
+    if (verb !== VERB.BURN && verb !== VERB.DAZE) this.fencers.shaken(id, verb, force * share);
     return share;
   }
 }

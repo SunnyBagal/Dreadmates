@@ -285,3 +285,13 @@
 **A pirate's shown name is written once, in `shared/src/heroes.ts`;** other texts ask for it with `called(HERO.X)`. The ids stay: `HERO.GALE` is Tempest, `HERO.SILK` Nightshade and `HERO.MARLOW` Harrow.
 
 **Voices may take 5.5 MB in all,** at 56 kbit/s. The screams are fetched first, each pirate's talk only when that pirate is about, and nothing before the first picture stands.
+
+**Every man of a raider plays a hero,** and at least three of them use their Q. A raider has one ultimate a fight, always with a warning, and a hit stops it. Two raiders share one clock: never two ultimates at once, and 2.5 s between big things.
+
+**A hole in the sea is a `Pit` in `shared/src/funnel.ts`;** the rules and the shader share the formula. A raider's anchor does not spare her from the whirlpool, ours helps us.
+
+**Whoever sees the great wave or the whirlpool needs a moment to grasp it,** different each time: 45 to 100 m for the wave, 1.4 to 2.8 s for the whirlpool. Some raiders save themselves and some do not.
+
+**A dazed man cannot start a power,** a raider's hero included. A dazed person keeps the mouse, and reduced motion turns the swaying off.
+
+**At most 70 shader programs** (was 60, set before the islands, storms, hands and pirates of round 7). What it protects is the first visit.

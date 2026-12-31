@@ -18,13 +18,13 @@ describe("Marlow's and Smoke's pairs", () => {
     part.press(w.p, idle({ ...l, aimPitch: l.aimPitch + IRON.gravity * far / (2 * IRON.speed ** 2) - IRON.up })); w.r.run(0.7);
     expect(w.told('bit').map((m: any) => m.on)).toEqual(['flesh']); expect(w.pairs()).toEqual(['hotiron']); expect(w.st.foes[0].fencers[1].plight & PLIGHT.BURNING).toBeTruthy();
   });
-  test('Short fuse: a flare over a keg sets it off', () => {
+  test('Short fuse: a smoke bomb by a keg sets it off', () => {
     const w = sea([HERO.SMOKE, HERO.EMBER], 16), at = shipToWorld(w.f.pose, 0, 2.6, 0, V());
     w.r.step({ b: idle({ buttons: Q, ...look(w, w.ps[1], at.x, at.y + 1, at.z) }) }); w.r.run(1); expect(w.work(WORK.KEG)).toBeDefined();
     w.r.room.ables.parts[HERO.SMOKE].burst(0, at); w.r.run(0.5);
     expect(w.pairs()).toEqual(['fuse']); expect(w.work(WORK.KEG)).toBeUndefined(); expect(w.f.flood).toBeGreaterThan(0.05);
   });
-  test('Flash powder: soot under a flare goes up', () => {
+  test('Flash powder: soot in the smoke goes up', () => {
     const w = sea([HERO.SMOKE, HERO.SILK], 16), at = shipToWorld(w.f.pose, w.crew.fencers.men[1].p.x, 3, w.crew.fencers.men[1].p.z, V()), was = w.crew.health(1);
     w.r.room.ables.parts[HERO.SMOKE].burst(0, { ...at, y: at.y + 3 }); w.r.room.ables.parts[HERO.SILK].burst({ ...at, slot: 1, frame: FRAME.FOE, until: 99 }, false);
     expect(w.pairs()).toEqual(['flash']); expect(w.crew.health(1)).toBeLessThan(was - 0.2);

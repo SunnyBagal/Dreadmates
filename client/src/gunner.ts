@@ -18,7 +18,7 @@ export class Gunner {
 
   solve(d: ShipDef, gun: number, pose: Pose, speed: number, traverse: number, lay: number, sea: Sea): void {
     launch(d, pose, gun, traverse, lay, 0, this.aim);
-    this.then.swell = sea.swell;
+    this.then.swell = sea.swell; this.then.maw = sea.maw;
     const wx = Math.sin(pose.heading) * speed, wz = Math.cos(pose.heading) * speed;
     let from = 0, to = STEP;
     while (to < LONGEST && this.flies(to, wx, wz, sea)) { from = to; to += STEP; }

@@ -26,8 +26,10 @@ export interface Able {
   hook: number; ax: number; ay: number; az: number; rope: number;
   /** Gale's wind is up behind Rook: one of GUST. The server says so, and the shared step makes use of it. */
   gust: number;
+  /** Steps until their head is clear again: something great has struck the deck they stood on. The server lays it on, and the shared step makes them reel. */
+  daze: number;
 }
-export const freshAble = (): Omit<Able, 'hero'> => ({ cool: 0, beat: 0, knack: 0, hook: 0, ax: 0, ay: 0, az: 0, rope: 0, gust: 0 });
+export const freshAble = (): Omit<Able, 'hero'> => ({ cool: 0, beat: 0, knack: 0, hook: 0, ax: 0, ay: 0, az: 0, rope: 0, gust: 0, daze: 0 });
 /** No wind, a wind to let go into, or thrown by it and not yet down. */
 export const GUST = { NONE: 0, UP: 1, FLUNG: 2 } as const;
 
@@ -36,8 +38,15 @@ export const TAP = 30;
 /** How many charges are ready, and how much of the next is still to come, 1 to 0. */
 export const charges = (p: { hero?: number; cool?: number }): number => { const q = MOVES[p.hero ?? 0]?.q; return q ? q.charges - Math.ceil((p.cool ?? 0) / q.wait) : 0; };
 export const waiting = (p: { hero?: number; cool?: number }): number => { const q = MOVES[p.hero ?? 0]?.q, c = p.cool ?? 0; return q && c > 0 ? (c % q.wait || q.wait) / q.wait : 0; };
+/** Struck silly: for how many steps, how much of their pace is left, how hard they are drawn aside as they walk, and how far off the crosshair a shot goes, in radians. */
+export const DAZE = { steps: 240, pace: 0.55, reel: 0.38, stray: 0.07 } as const;
+/** How much of it there is left, 1 to 0: it passes off gently. */
+export const dazed = (p: { daze?: number }): number => Math.min(1, (p.daze ?? 0) / 90);
+/** Which way it draws them just now, from -1 to 1, and where their shots go. The same for the page and the server. */
+export const reeling = (p: { daze?: number }): number => dazed(p) * Math.sin((p.daze ?? 0) * 0.075);
+export const strays = (p: { daze?: number }, out: { yaw: number; pitch: number }): void => { const k = dazed(p) * DAZE.stray, n = p.daze ?? 0; out.yaw = k * Math.sin(n * 0.11); out.pitch = k * 0.6 * Math.sin(n * 0.17 + 1); };
 /** Is the key listened to in the step about to be taken, with or without a charge? */
-export const hears = (p: PlayerState): boolean => !!p.hero && !!MOVES[p.hero] && p.cool !== undefined && !((p.beat ?? 0) > 1) && p.station !== STATION.ROPE && p.station !== STATION.DOWN;
+export const hears = (p: PlayerState): boolean => !!p.hero && !!MOVES[p.hero] && p.cool !== undefined && !((p.beat ?? 0) > 1) && !p.daze && p.station !== STATION.ROPE && p.station !== STATION.DOWN;
 /** Would a press use a charge in the step about to be taken? */
 export const mayAble = (p: PlayerState): boolean => hears(p) && charges({ hero: p.hero, cool: Math.max(0, p.cool! - 1) }) > 0;
 /** It came to something: that is one charge gone. The shared step does this for what cannot fail, and the server for the rest. */

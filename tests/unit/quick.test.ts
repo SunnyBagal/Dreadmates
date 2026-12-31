@@ -123,7 +123,18 @@ describe('a mate has a Q of their own', () => {
       const w = fight(); w.play(4, () => Object.assign(w.a, { frame: FRAME.WATER, x: 25, z: 1, y: PLAYER.float, station: 0 })); expect(threw(w.r)).toBe(0);
     }));
   });
-  it.each([HERO.ROOK, HERO.TULLY, HERO.EMBER, HERO.GALE, HERO.SILK, HERO.SAFFRON, HERO.JUNO])('hero %i does not press it in a quiet hour with nothing to use it on', (hero) => seeded(() => {
+  it('Smoke throws his bomb on to the deck of a raider near by, under way or not, and at none too far off', () => seeded(() => {
+    for (const [us, her, far] of [[0, 0, 20], [6, 8, 20], [0, 0, 60]]) {
+      const { r, m } = crew(HERO.SMOKE), f = r.room.battle.foes[0], s = r.room.sim;
+      r.cheat('a', { anchor: 0, sail: 1, speed: us, holdFire: true, foe: { far, bearing: Math.PI / 2, heading: 0 } });
+      Object.assign(m, { x: 1, z: 0, y: r.room.ship.deck, station: 0, frame: FRAME.SHIP });
+      const burst = () => r.sent.some((o) => o.type === 'able' && o.m.k === 'burst'); let off = -4;
+      for (let i = 0; i < 6 * 60 && !burst(); i++) { off += (her - us) / 60; Object.assign(f, { x: s.x + far, z: s.z + off, heading: 0, speed: her }); Object.assign(s, { heading: 0, speed: us }); r.step(); }
+      expect(burst()).toBe(far < 27);
+      if (far < 27) expect(r.room.state.works.find((w: any) => w.kind === WORK.BOMB)?.frame).toBe(f.frame);
+    }
+  }));
+  it.each([HERO.ROOK, HERO.TULLY, HERO.EMBER, HERO.GALE, HERO.SILK, HERO.SAFFRON, HERO.JUNO, HERO.NIX, HERO.MARLOW, HERO.SMOKE])('hero %i does not press it in a quiet hour with nothing to use it on', (hero) => seeded(() => {
     const { r, m } = crew(hero); r.run(20); expect(m.cool).toBe(0); expect(r.sent.some((s) => s.type === 'hook')).toBe(false);
   }));
 });

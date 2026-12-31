@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { BTN, CHARGE, FRAME, HANDS, HERO, IRON, MOVES, PLIGHT, WHALE, WORK, tossed } from '@dreadmates/shared';
+import { BTN, CHARGE, DAZE, DT, FRAME, HANDS, HERO, IRON, MOVES, PLIGHT, WHALE, WORK, hears, stepPlayer, strays, tossed } from '@dreadmates/shared';
 import { TestRoom, idle } from './room.ts';
 
 const V = () => ({ x: 0, y: 0, z: 0 }), Q = { buttons: BTN.ABILITY };
@@ -71,5 +71,26 @@ describe('the whale', () => {
     const w = sea(150); call(w); expect(w.st.calling.hero).toBe(0);
     w.p.frame = FRAME.LAND; expect(w.r.room.ables.parts[HERO.MARLOW].may(w.p)).toBe('Only at sea');
     expect(tossed(0.5)).toBe(0); expect(tossed(WHALE.rises + 0.55)).toBeCloseTo(1, 1); expect(tossed(WHALE.rises + 2.3)).toBe(0);
+  });
+  /** Struck in full, a moment ago. */
+  const struck = (before = (_w: ReturnType<typeof sea>) => {}) => { const w = sea(45); call(w); w.r.run(MOVES[HERO.MARLOW].ult.warn + 0.2); before(w); w.r.run(WHALE.rises + 0.2); return w; };
+  test('holes her, and leaves her men reeling for a while: slow, wild and with no trick up their sleeves', () => {
+    const w = struck(); expect(w.foe.hurts.open).toBe(WHALE.holes);
+    const dazed = (i: number) => w.st.foes[0].fencers[i].plight & PLIGHT.DAZED;
+    for (let i = 0; i < 4; i++) expect(dazed(i)).toBeTruthy();
+    w.r.run(WHALE.flat + 1.6); expect(dazed(1)).toBeTruthy(); w.r.run(WHALE.dazes); expect(dazed(1)).toBeFalsy();
+  });
+  test('one of us aboard her reels as well, and hears no Q until it is over; ashore of it nobody does', () => {
+    const w = struck((o) => { Object.assign(o.p, { frame: o.foe.frame, x: 0, y: 1.6, z: 0, station: 0, grounded: true }); });
+    expect(w.p.daze).toBeGreaterThan(DAZE.steps * 0.8); expect(hears(w.p)).toBe(false);
+    w.r.run(DAZE.steps / 60 + 0.1); expect(w.p.daze).toBe(0); expect(hears(w.p)).toBe(true);
+    expect(struck().p.daze).toBe(0);
+  });
+  test('whoever reels is slow and drawn aside, shoots wide, and may look where they like', () => {
+    const w = sea(150), walk = (daze: number) => { const p = { ...w.p.toJSON?.() ?? w.p, frame: FRAME.SHIP, x: 0, y: w.r.room.ship.deck, z: -2, vx: 0, vy: 0, vz: 0, station: 0, grounded: true, daze } as any; for (let i = 0; i < 16; i++) stepPlayer(w.r.room.ship, p, idle({ mz: 1 }), DT); return p; };
+    const well = walk(0), ill = walk(DAZE.steps), aim = { yaw: 0, pitch: 0 }; let wide = 0;
+    expect(ill.z + 2).toBeLessThan((well.z + 2) * 0.75); expect(Math.abs(ill.x - well.x)).toBeGreaterThan(0.1); expect(ill.yaw).toBe(well.yaw); expect(ill.daze).toBe(DAZE.steps - 16);
+    for (let n = DAZE.steps; n > 0; n--) { strays({ daze: n }, aim); wide = Math.max(wide, Math.hypot(aim.yaw, aim.pitch)); }
+    expect(wide).toBeGreaterThan(0.05); expect(wide).toBeLessThan(0.1); strays({ daze: 0 }, aim); expect(Math.abs(aim.yaw) + Math.abs(aim.pitch)).toBe(0);
   });
 });

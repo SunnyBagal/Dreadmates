@@ -186,7 +186,7 @@ export class Ember implements HeroPart, Targets {
     return out;
   }
   private boom(k: Keg): void {
-    const { st, battle } = this.kit, at = this.at(k, { x: 0, y: 0, z: 0 }), chain = this.kit.work(WORK.CHAIN), hot = this.kit.has(k.slot, BOON.HOT), more = hot ? 1.5 : 1;
+    const { st, battle } = this.kit, at = this.at(k, { x: 0, y: 0, z: 0 }), maw = this.kit.work(WORK.MAW), hot = this.kit.has(k.slot, BOON.HOT), more = hot ? 1.5 : 1;
     // A hand still burning from the pot makes twice the blaze.
     if (hot) for (const p of st.players.values()) if (p.hero === HERO.SAFFRON) { this.kit.pair('done', k.slot, p.slot, at); break; }
     this.kit.tell('blast', { t: st.t, x: at.x, y: at.y, z: at.z });
@@ -208,8 +208,8 @@ export class Ember implements HeroPart, Targets {
       const l = worldToShip(h.pose, at.x, at.y, at.z, this.l), z = clamp(l.z, h.def.stern, h.def.bow);
       if (Math.hypot(Math.max(0, Math.abs(l.x) - hullHalfWidth(h.def, z)), l.z - z) > 1.6) continue;
       if (!foe) { battle.breach(l.x < 0 ? -1 : 1, z); continue; }
-      const deep = chain && chain.frame === frame;
-      if (deep) this.kit.pair('hatch', k.slot, chain.slot, at);
+      const deep = maw && foe.spun;
+      if (deep) this.kit.pair('hatch', k.slot, maw.slot, at);
       battle.batter(foe, (deep ? 1 : STICKY.holes) * more); this.kit.charge(k.slot, 6);
     }
   }

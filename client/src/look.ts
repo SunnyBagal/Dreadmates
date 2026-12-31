@@ -1,5 +1,5 @@
 /** Makes the shared pieces of the display that have moving parts. Their looks are in look.css, and /look.html shows them all. */
-export const NAMES = ['fruit', 'planks', 'gold', 'powder', 'barrel', 'bucket', 'mend', 'guns', 'loot', 'follow', 'fight', 'fetch', 'hold', 'free', 'grapple', 'aboard', 'keg', 'choir', 'stream', 'chain', 'bulwark', 'spared', 'breath', 'glass', 'ship', 'gale', 'straw', 'pot', 'figs', 'wave', 'fleet', 'supper', 'family', 'harpoon', 'whale', 'flare', 'beacon'] as const;
+export const NAMES = ['fruit', 'planks', 'gold', 'powder', 'barrel', 'bucket', 'mend', 'guns', 'loot', 'follow', 'fight', 'fetch', 'hold', 'free', 'grapple', 'aboard', 'keg', 'choir', 'stream', 'maw', 'bulwark', 'spared', 'breath', 'glass', 'ship', 'gale', 'straw', 'pot', 'figs', 'wave', 'fleet', 'supper', 'family', 'harpoon', 'whale', 'bomb', 'fog'] as const;
 export type Icon = (typeof NAMES)[number];
 
 const make = (tag: string, cls: string): HTMLElement => { const e = document.createElement(tag); e.className = cls; return e; };
