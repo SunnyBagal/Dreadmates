@@ -123,7 +123,15 @@ export class Duel {
     if (this.berth === 0 || Math.abs(x) > beam) this.berth = x < 0 ? -1 : 1;
     const ex = this.berth * beam - x, ez = -z, swing = f.turn * this.berth * beam;
     // She lies still, or all but, or has some of ours on her: he stops beside her, and backs down again if he has run past.
-    if ((war.aboard || still) && far < 22 && Math.abs(ex) < 8) {
+    const along = Math.cos(s.heading - way), beside = (war.aboard || still) && far < 22 && Math.abs(ex) < 8;
+    // Come to a stop with her bow or stern to the other's side, a ship cannot turn: he takes way on again, past her if he must, until she lies along her.
+    if (!still || (beside && along > 0.85)) this.crosswise = false; else if (beside && along < 0.6 && Math.abs(s.speed) < 1.2) this.crosswise = true;
+    if (this.crosswise) {
+      out.want = way + Math.sign(ex) * Math.min(Math.acos(clamp(1 - Math.abs(ex) / 14, 0, 1)), ez > 15 ? Math.atan2(Math.abs(ex), ez - 10) : Math.PI);
+      out.pace = clamp((clamp(3.2 + Math.max(0, ez) * 0.1, 3.2, 7) - s.speed) * 0.6, -1, 1);
+      return;
+    }
+    if (beside) {
       const go = clamp(speed + (Math.abs(ez) < 1.5 ? 0 : ez * 0.3), -1.5, 3);
       out.want = way + clamp(ex * 0.15, -0.5, 0.5) * (s.speed < 0 ? -1 : 1);
       out.pace = clamp((go - s.speed) * 0.6, -1, 1);
@@ -141,6 +149,8 @@ export class Duel {
   private berth = 0;
   /** Beside one lying still: 1 to lie as she does, -1 the other way about, 0 while she is under way. */
   private end = 0;
+  /** He came in across her and lost his way: he is working round to lie along her. */
+  private crosswise = false;
   private turn(to: number): void { if (this.doing === to) return; this.doing = to; this.since = 0; this.course = undefined; }
   /** Straight away from her, bending toward a harbour if one lies that way: raiders keep out of those. */
   private away(s: Sim, to: number): number {

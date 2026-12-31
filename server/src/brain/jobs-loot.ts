@@ -141,22 +141,25 @@ const DIG: Job = {
 };
 
 /** Metres from a raider at which a mate will swim across to her. */
-export const ACROSS = 40;
+const ACROSS = 40;
 /** Seconds it takes to go down into a raider's hold and be off her again from close by, for each metre further, and only to get off her. Metres at which nobody need think of sharks. */
 const BELOW = { trip: 26, metre: 0.7, out: 14, near: 16 } as const;
 /** Seconds until a beaten raider goes down. */
 const left = (f: Foe): number => floatsFor(f.flood) - (f.is === FOE.TAKEN ? Math.min(PRIZE.rest, f.held) : 0);
 /** Are her crew all down, and is she still afloat? */
 const beaten = (f: Foe): boolean => f.boardable && !(f.men & MEN.all);
-/** The beaten raider we lie beside for as long as somebody told to loot has business aboard her. */
+/** A beaten raider worth lying beside, for the mates who were told to loot and have heard nothing newer from the helm. */
 export function prize(b: Brains): Foe | undefined {
-  const { battle, st, sim } = b.world, told = b.minds.some((m) => m.order === ORDER.LOOT && !m.down);
-  return battle.foes.find((f) => beaten(f) && flat(f, sim) < 150 && (b.minds.some((m) => m.p.frame === f.frame || (m.p.frame === FRAME.WATER && flat(m.p, f) < BELOW.near)) || (told && left(f) > BELOW.trip + 6 && (f.sailing || st.loot.some((a) => a.kind && !a.by && a.frame === f.frame)))));
+  const { battle, st, sim } = b.world;
+  if (!b.minds.some((m) => m.order === ORDER.LOOT && !m.down && m.told >= b.sailedAt)) return undefined;
+  return battle.foes.find((f) => beaten(f) && flat(f, sim) < 150 && left(f) > BELOW.trip + 6 && (f.sailing || st.loot.some((a) => a.kind && !a.by && a.frame === f.frame)));
 }
 /** May he go over to her, or stay aboard her for one thing more? Only if he was told to loot, and while there is time. */
 function crosses(b: Brains, m: Mind, f: Foe): boolean {
   const { sim, st } = b.world, { p } = m;
   if (m.order !== ORDER.LOOT || !beaten(f) || sim.flood >= 1) return false;
+  // Told since then to sail somewhere: he comes off her.
+  if (b.asked && m.told < b.sailedAt) return false;
   if (p.frame === f.frame) return left(f) > (p.y < RAIDER.deck - 1 ? BELOW.out + 2 : BELOW.out + 8);
   // Bo stays by our ship unless it was he who was told, and so does whoever minds her.
   if ((p.slot === BO && !m.named) || m === b.keeper || st.hp[p.slot] < 50) return false;
@@ -182,14 +185,16 @@ const LIFT: Job = {
   seek(b, m, offer) {
     const { st, sim, pose } = b.world, selling = b.world.helm.docked(b.world.def, sim) === TRADER && m.order === ORDER.LOOT;
     if (m.p.load) return;
+    // Bo leaves the wheel for it when it was he who was told.
+    const keen = m.p.slot === BO && onShip(m.p.frame) ? 12 : 0;
     for (const f of b.world.battle.foes) {
       if (!crosses(b, m, f)) continue;
       // Nobody has set foot on her yet: she is ours as soon as somebody does.
-      if (f.sailing) { if (m.p.frame !== f.frame) offer(LOOT_SLOTS + f.id, 45); continue; }
+      if (f.sailing) { if (m.p.frame !== f.frame) offer(LOOT_SLOTS + f.id, 45 + keen); continue; }
       for (let i = 0; i < st.loot.length; i++) {
         const a = st.loot[i];
         if (!a.kind || a.by || a.deep || a.frame !== f.frame || (a.kind === LOOT.FRUIT && b.full) || theirs(b, a.x, a.z, a.frame)) continue;
-        offer(i, (BIG(a.kind) || a.kind === LOOT.COFFER ? 49 : 45) - (m.p.frame === f.frame ? flat(a, m.p) * 0.1 : 1));
+        offer(i, (BIG(a.kind) || a.kind === LOOT.COFFER ? 49 : 45) - (m.p.frame === f.frame ? flat(a, m.p) * 0.1 : 1) + keen);
       }
     }
     if (m.p.frame === FRAME.WATER || (sim.speed > 1.5 && onShip(m.p.frame))) return;

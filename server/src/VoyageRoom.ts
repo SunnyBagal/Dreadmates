@@ -185,7 +185,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     });
     this.onMessage('order', (c, v: unknown) => {
       const p = this.state.players.get(c.sessionId);
-      if (v === 'stop') { this.bo.stop(this.battle.foes.some((f) => f.sailing)); this.brains.sailed('stop'); }
+      if (v === 'stop') { this.bo.stop(this.raiding); this.brains.sailed('stop'); }
       else if (p && typeof v === 'number' && Number.isFinite(v)) this.order(p, wrapAngle(v));
     });
     this.onMessage('sail', (c, m: unknown) => { this.plot(c.sessionId, m); });
@@ -262,9 +262,12 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.syncShip();
   }
 
+  /** Is there a raider about, or any of us aboard one? Then an order to the helm is also one to let her be. */
+  private get raiding(): boolean { return this.battle.foes.some((f) => f.sailing || [...this.state.players.values()].some((p) => p.frame === f.frame)); }
+
   /** Bo goes the way he is shown. Shown an island, he takes her there and lays her alongside. Called from ashore, he brings her to you. */
   private order(p: PlayerSchema, yaw: number): void {
-    const raid = this.battle.foes.some((f) => f.sailing), deck = this.hullOf(p.frame), w = deck ? shipToWorld(deck.pose, p.x, p.y, p.z, this.w) : p;
+    const raid = this.raiding, deck = this.hullOf(p.frame), w = deck ? shipToWorld(deck.pose, p.x, p.y, p.z, this.w) : p;
     const isle = p.frame === FRAME.LAND ? islandAt(p.x, p.z) : islandInSight(w.x, w.z, yaw);
     // Nearly at a raider is meant for her. Taken for a course it would send him past her, and off.
     const e = p.frame === FRAME.LAND ? undefined : this.nearly(w, yaw, isle ? NEARLY / 2 : NEARLY);
@@ -281,7 +284,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     const at = placeOf(m);
     if (!at || !this.crew.commands(id)) return;
     const { x, z } = at;
-    const raid = this.battle.foes.some((f) => f.sailing), isle = isleOn(x, z), s = this.sim;
+    const raid = this.raiding, isle = isleOn(x, z), s = this.sim;
     if (s.anchor > 0.6 && isle && berthNear(this.ship, s, 4) === isle) return this.brains.sailed('here');
     this.brains.sailed('sail');
     if (isle) return this.bo.go(isle, raid);

@@ -8,7 +8,7 @@ import { PRESS } from '../pilot.ts';
 import { choose } from './foes.ts';
 import type { LootSchema, PlayerSchema } from '../schema.ts';
 import { GUNNER, PRIZED, TOLD } from './kinds.ts';
-import { ACROSS, prize } from './jobs-loot.ts';
+import { prize } from './jobs-loot.ts';
 import { JOB, JOBS, ORDERED, SHOWN, needs } from './jobs.ts';
 import { DONE, FAIL, Mind, flat, vec, type Job, type World } from './mind.ts';
 import { Trail, apart, within } from './company.ts';
@@ -28,6 +28,8 @@ const LED = 20;
 const BREATH = 6;
 /** Metres from which a raider we are after is one to sail after, and not one to fight. */
 const OFF = 150, CLOSE = 80;
+/** Metres from a raider within which a swimmer is one of ours on the way back from her. */
+const BESIDE = 45;
 /** How full of water she is when she is as good as beaten. */
 const BEATEN = 0.3;
 /** Seconds from sinking at which Bo lets go of the wheel in a fight to patch her, if nobody else has. */
@@ -168,8 +170,8 @@ export class Brains {
     const { helm, sim, battle } = this.world, e = battle.foes.find((f) => f.id === id && f.sailing), again = st.mark === id + 1, bo = this.mindOf(BO);
     if (!e) return;
     if (again && helm.hunt) {
-      // The second T must come from the same hand: two friends who each point at her once mean no more than one.
-      if (!this.markers.has(by)) { this.markers.add(by); return; }
+      // The second T must come from the same hand: two friends who each point at her once mean no more than one. But whoever answers his warning has heard it.
+      if (!this.markers.has(by) && !(this.warned && !helm.reck)) { this.markers.add(by); return; }
       // Marked already: now he closes with her until she can be boarded. If he has said that we would sink of it, he is told once more.
       const reck = this.warned && !helm.reck, close = !helm.close;
       if (!this.steered && (reck || close)) { helm.close = true; helm.reck ||= reck; if (bo) { if (bo.order !== ORDER.FIGHT) { bo.order = ORDER.NONE; bo.named = false; } bo.think = 0; if (!bo.down) this.answers.push({ m: bo, at: this.now + 0.25, what: reck ? 'reck' : 'close' }); } }
@@ -193,6 +195,13 @@ export class Brains {
   private unseen = 0; private cried = false;
   /** He has warned that she would sink if he took her in, and waits to be told again. */
   private warned = false;
+  /** The raider some of ours are aboard, a person before a mate, or are swimming back from. */
+  private left: Foe | undefined;
+  private visited(over: PlayerSchema | undefined): Foe | undefined {
+    const { battle, st } = this.world, one = over ?? this.folk.find((p) => onFoe(p.frame) && st.hp[p.slot] > 0), her = one ? battle.foes[foeOf(one.frame)] : this.left;
+    this.left = her?.boardable && (one || this.folk.some((p) => p.frame === FRAME.WATER && st.hp[p.slot] > 0 && flat(p, her) < BESIDE)) ? her : undefined;
+    return this.left;
+  }
   /** Which raiders have been near enough to fight us. */
   private met = 0;
   /** One that has fought us and is beaten does not get away to mend herself: with no other order he goes after her, while she can be seen and we are fit for it. */
@@ -403,15 +412,18 @@ export class Brains {
     this.holes = w.battle.openHoles;
     const war = w.helm.war;
     war.holes = this.holes; war.hull = st.hull; war.side = 0;
-    const over = this.folk.find((p) => !p.bot && onFoe(p.frame) && st.hp[p.slot] > 0), theirs = over && w.battle.foes[foeOf(over.frame)];
+    const over = this.folk.find((p) => !p.bot && onFoe(p.frame) && st.hp[p.slot] > 0), theirs = this.visited(over);
     this.crossing = over !== undefined;
     this.foe = this.foes.find((f) => f === theirs) ?? choose(this.foes, st.mark - 1, w.sim, this.foe);
     this.target = this.foe?.boarded ? choose(this.foes, st.mark - 1, w.sim, this.target, true) ?? this.foe : this.foe;
-    // She has struck, but some of ours are still on her: he lies by her until they are off.
-    this.prey = theirs?.is === FOE.TAKEN ? theirs : this.foe;
+    // Some of ours are on her, whether she has struck or not: he lies beside her until they are off.
+    // And beside a beaten one whose hold the mates were told to empty.
+    const spoils = theirs || this.foe ? undefined : prize(this);
+    this.prey = theirs?.is === FOE.TAKEN ? theirs : this.foe ?? spoils;
     // Told to one mate, it is still Bo who must bring us there, unless he has orders of his own.
     const his = this.mindOf(BO)?.order;
-    war.board = w.helm.close || his === ORDER.FIGHT || (his === ORDER.NONE && this.minds.some((m) => m.order === ORDER.FIGHT)); war.aboard = this.crossing;
+    war.board = theirs !== undefined || w.helm.close || his === ORDER.FIGHT || (his === ORDER.NONE && this.minds.some((m) => m.order === ORDER.FIGHT)); war.aboard = theirs !== undefined;
+    if (spoils || (this.foe && this.foe === prize(this))) war.board = true;
     let guns = 0; this.manned = false;
     for (const p of this.folk) { const c = w.def.cannons[p.station - STATION.CANNON]; if (c) { guns++; if (!p.bot) { this.manned = true; war.side = war.side && war.side !== c.side ? 0 : c.side; } } }
     war.guns = guns > 0;
@@ -469,14 +481,6 @@ export class Brains {
       if (far < least) { least = far; best = p; }
     }
     if (best) { helm.errand = { x: best.x, z: best.z, doing: HELM.FETCHING }; this.errandAt = -1; return; }
-    // A beaten raider whose hold the mates were told to empty: he heaves to a short swim from her and waits there. A newer word with T comes first, but not before they are off her.
-    const spoils = prize(this);
-    if (spoils && (!this.foe || this.foe === spoils) && (this.minds.some((m) => m.p.frame === spoils.frame || (m.order === ORDER.LOOT && m.told >= this.sailedAt)))) {
-      const far = flat(spoils, sim), off = Math.min(1, (def.bow + 3) / Math.max(1, far));
-      this.errandAt = -1; this.idleFor = 0;
-      if (sim.anchor < 0.6 || far > ACROSS) helm.errand = { x: spoils.x + (sim.x - spoils.x) * off, z: spoils.z + (sim.z - spoils.z) * off, doing: HELM.SALVAGE };
-      return;
-    }
     const loot = this.minds.some((m) => m.order === ORDER.LOOT), told = helm.told;
     if (this.prey) { this.errandAt = -1; return; }
     if (helm.docked(def, sim)) { this.errandAt = -1; if (loot && !helm.bent) this.voyage(); return; }
