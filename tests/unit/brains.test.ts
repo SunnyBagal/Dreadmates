@@ -70,8 +70,10 @@ describe('mates in trouble', () => {
     const with3 = Array.from({ length: 20 }, (_, i) => lair(i + 1, 3, GOOD)), alone = many(1, 10);
     const mean = (a: number[]): number => a.reduce((x, y) => x + y, 0) / a.length, wins = with3.filter((o) => o.won).length;
     expect(alone.some((o) => o.won)).toBe(false);
-    expect(mean(with3.map((o) => o.least))).toBeLessThan(mean(alone.map((o) => o.health)) - 0.35);
-    // About one in five, over many more fights than these. One fight says little, and ten not much more.
+    // Over 60 fights a crew brings the guardian 0.42 further down. Twenty with and ten without wander by 0.08 of that, so
+    // this allows two such steps. It was 0.35 while the slower rifle left somebody alone with next to nothing done.
+    expect(mean(with3.map((o) => o.least))).toBeLessThan(mean(alone.map((o) => o.health)) - 0.25);
+    // About one in four, over many more fights than these. One fight says little, and ten not much more.
     expect(wins).toBeLessThan(9);
   });
 
