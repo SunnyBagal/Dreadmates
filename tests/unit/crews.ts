@@ -12,7 +12,7 @@ import { TestRoom, idle } from './room.ts';
 export interface Play { raid?: 'first' | 'next' | 'pair'; aims?: boolean }
 /** How a practised hand shoots: seconds before they see what is up, and how far wide, in radians. */
 const HAND = { sees: 0.7, boards: 0.9, wide: 0.014, near: 11, far: 45 } as const;
-export interface Fight { /** Shots fired at men, powers of theirs seen beginning, and those stopped. */ aimed: number; begun: number; stopped: number; /** Seconds any of theirs stood on our deck. */ aboard: number; /** Why it is neither won nor lost: `time`, `haven` near an island, or `spared` by her. */ why: string; won: boolean; lost: boolean; seconds: number; hurt: number; ults: number; qs: number; pairs: number }
+export interface Fight { /** Shots fired at men, powers of theirs seen beginning, and those stopped. */ aimed: number; begun: number; stopped: number; /** Seconds any of theirs stood on our deck. */ aboard: number; /** Why it is neither won nor lost: `time`, `haven` near an island, `spared` by her, who had us beaten, or `gone` for no reason known. */ why: string; won: boolean; lost: boolean; seconds: number; hurt: number; ults: number; qs: number; pairs: number }
 /** `heroes` may name one twice, which the game itself does not allow. */
 export function fight(heroes: readonly number[], seed: number, charge = 0, limit = Number(process.env.LIMIT ?? 260), play: Play = {}): Fight {
   const real = Math.random; Math.random = rng(seed * 13 + 1);
@@ -87,9 +87,12 @@ export function fight(heroes: readonly number[], seed: number, charge = 0, limit
       });
       r.step(go);
       if (s.flood >= 1.5) { o.lost = true; o.why = ''; break; }
+      // She had us, and lets us go. It ends there, and not when she is out of sight.
+      if (room.battle.done) { o.why = 'spared'; break; }
       foes.forEach((q: any, j: number) => { if (q.is >= 2) sunk[j] = true; });
-      if (foes.every((q: any) => q.is !== 1)) { o.won = foes.every((_q: any, j: number) => !met[j] || sunk[j]); o.why = o.won ? '' : r.sent.some((q) => q.type === 'news' && (q.m?.id ?? q.m) === 'foe-spares') ? 'spared' : 'haven'; break; }
+      if (foes.every((q: any) => q.is !== 1)) { o.won = foes.every((_q: any, j: number) => !met[j] || sunk[j]); o.why = o.won ? '' : r.sent.some((q) => q.type === 'news' && (q.m?.id ?? q.m) === 'foe-spares') ? 'spared' : r.sent.some((q) => q.type === 'news' && (q.m?.id ?? q.m) === 'foe-leaves') ? 'haven' : 'gone'; if (process.env.TELL && !o.won) console.log(`  seed ${seed} ${o.why} after ${(n / 60).toFixed(0)} s: hull ${room.state.hull.toFixed(2)}, she lies ${far.toFixed(0)} m off, flood ${f.flood.toFixed(2)}, we are at ${s.x.toFixed(0)},${s.z.toFixed(0)}`); break; }
       if (n || far < 130) n++;
+      if (process.env.TRACE && n % 1200 === 1) console.log(`  ${(n / 60).toFixed(0)} s: ${far.toFixed(0)} m, mood ${f.captain.mood}, she ${f.speed.toFixed(1)} m/s flood ${f.flood.toFixed(2)} holes ${f.hurts.open} men ${[0, 1, 2, 3].filter((m) => f.crew.up(m)).length}, we ${s.speed.toFixed(1)} m/s sail ${s.sail.toFixed(1)} flood ${s.flood.toFixed(2)} hull ${room.state.hull.toFixed(2)} hp ${ps.map((p: any) => room.state.hp[p.slot].toFixed(0))} at ${ps.map((p: any) => `${p.frame}/${p.station}`)} holed ${r.sent.filter((q) => q.type === 'hit' && q.m.k === 'ship').map((q) => q.m.ship).reduce((c, w) => (w ? [c[0] + 1, c[1]] : [c[0], c[1] + 1]), [0, 0])}`);
     }
     for (const { type, m } of r.sent) { if (type === 'hit' && m.k === 'ship' && !m.ship) o.hurt++; if (type === 'pair') o.pairs++; if (type === 'news' && (m?.id ?? m) === 'trick-spoilt') o.stopped++; }
     o.seconds = n / 60;

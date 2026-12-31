@@ -10,7 +10,7 @@ export interface Stage { free: number }
 export class Aces {
   heroes: number[] = []; play: number = PLAY.READY;
   /** Which of them is at it. */
-  private which = 0; private left = 0; private rest = ACE.men.map(() => 0); private pause = 0;
+  private which = 0; /** How many of them, from the first on, use a power. */ private able = 0; private left = 0; private rest = ACE.men.map(() => 0); private pause = 0;
   /** It is an ultimate that is being called, or runs. Which of them has one, or -1, and seconds until they may. */
   private grand = false; private has = -1; private due = 0;
   /** Shared by both raiders. */
@@ -21,7 +21,8 @@ export class Aces {
   private foe: Foe; private st: VoyageState;
   constructor(st: VoyageState, foe: Foe) { this.st = st; this.foe = foe; }
 
-  deal(heroes: number[]): void { this.heroes = heroes; this.play = PLAY.READY; this.which = this.left = this.pause = 0; this.rest = ACE.men.map((_, k) => ACE.first + k * 5); this.grand = false; this.due = GRAND.first; const able = heroes.map((_, k) => k).filter((k) => GRANDS[heroes[k]]); this.has = able.length ? able[(heroes.reduce((n, h) => n * 11 + h, 0)) % able.length] : -1; this.show(); }
+  /** `gentle`: a crew's very first raider. They meet the faces and the names, one power, and no ultimate. */
+  deal(heroes: number[], gentle = false): void { this.heroes = heroes; this.able = gentle ? ACE.gentle : heroes.length; this.play = PLAY.READY; this.which = this.left = this.pause = 0; this.rest = ACE.men.map((_, k) => ACE.first + k * 5); this.grand = false; this.due = GRAND.first; const able = heroes.map((_, k) => k).filter((k) => GRANDS[heroes[k]]); this.has = able.length && !gentle ? able[(heroes.reduce((n, h) => n * 11 + h, 0)) % able.length] : -1; this.show(); }
   /** The man who is at it, or was last. */
   private get man(): number { return ACE.men[this.which]; }
   get hero(): number { return this.heroes[this.which] ?? 0; }
@@ -52,7 +53,7 @@ export class Aces {
       if (far < 120) this.due -= dt;
       if (this.pause > 0 || foe.tricks.warns || this.st.t < this.stage.free) return;
       if (this.calls(far, send)) return;
-      for (let k = 0; k < this.heroes.length; k++) {
+      for (let k = 0; k < this.able; k++) {
         const h = this.heroes[k];
         if (!ACES[h] || this.rest[k] > 0 || far > ACES[h].near || !this.free(k) || !this.wants(h) || !this.ripe(h, k)) continue;
         this.which = k; this.play = PLAY.WARNING; this.left = ACES[h].warn; this.stage.free = this.st.t + this.left + GRAND.apart; this.show();

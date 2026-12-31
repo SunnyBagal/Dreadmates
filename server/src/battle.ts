@@ -228,7 +228,7 @@ export class Battle {
   }
 
   /** Four heroes go aboard her, none that anybody in our crew plays. */
-  private man(f: Foe, taken: readonly number[]): void { f.aces.deal(dealAces([...(this.st.players?.values() ?? [])].map((p) => p.hero), taken, this.random)); }
+  private man(f: Foe, taken: readonly number[]): void { f.aces.deal(dealAces([...(this.st.players?.values() ?? [])].map((p) => p.hero), taken, this.random), this.voyage === 0 && this.met <= 1); }
 
   /** How hard the next is: by the chests we have sold, whether she is the first since the last of them, and how many people are aboard to meet her. */
   hardness(voyage: number, first: boolean): number { return (Math.min(RAID.hardest, RAID.green + RAID.chest * voyage) - (first ? RAID.first : 0)) * RAID.crew[this.people]; }
