@@ -15,6 +15,8 @@ export const FOE = { NONE: 0, SAILING: 1, SINKING: 2, /** Her crew are down and 
 
 /** Seconds of fighting until a raider's crew have found their rhythm. */
 export const WARMS = 150;
+/** How good those who will be better than most are when it begins: worse than most, so that nobody is sunk before the fight has got going. */
+export const OPENS = 0.4;
 
 /** One raider: her hull as the server sails her, and all that is hers alone. There are always `FOES` of them, and most of the time they are nowhere. */
 export class Foe implements Sim {
@@ -39,8 +41,8 @@ export class Foe implements Sim {
   hard = 1;
   /** How much better than that her gunners alone are, and how much oftener her heroes have their powers. */
   skill = 1;
-  /** As much of it as they have found by now: it comes with the fight, as the rhythm of their guns does. */
-  get wit(): number { return 1 + (this.skill - 1) * Math.min(1, this.fought / WARMS); }
+  /** As much of it as they have found by now: it comes with the fight, as the rhythm of their guns does, slowly at first. */
+  get wit(): number { return this.skill > 1 ? OPENS + (this.skill - OPENS) * Math.min(1, this.fought / WARMS) ** 1.5 : 1; }
   /** She came with another against one person alone, and hangs back until that one is beaten or some time has gone. */
   shy = false;
   /** New hands, whom a new crew meets first: they shoot and mend as anybody would. All others know their trade. */
