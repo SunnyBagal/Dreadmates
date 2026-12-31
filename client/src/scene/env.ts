@@ -148,8 +148,12 @@ uniform vec3 uFront, uBolt;
 float bankOf(vec3 d, float rag) {
   float to = dot(d.xz, uFront.xy) / (length(d.xz) + 1e-4), k = uFront.z;
   float top = mix(0.02, 0.5, k * k) * smoothstep(mix(0.97, -0.1, k), 1.0, to + rag * 0.12) + rag * 0.05 * k;
+  // Where there is none its edge lies on the horizon, never below it, or the sky above would count as inside.
+  top = max(top, 0.0);
   return smoothstep(top, top * 0.55 - 0.004, d.y) * smoothstep(0.0, 0.12, k);
 }
+/** Its colour: slate at any hour. A little of the evening's warmth, or it would look cut out, and no more, or it would look like dust. */
+vec3 slateOf() { return mix(vec3(dot(uCloudShade, vec3(0.3, 0.55, 0.15))) * vec3(0.84, 0.98, 1.16), uCloudShade, 0.16); }
 vec3 skyBase(vec3 d) {
   float h = max(d.y, 0.0);
   float s = max(dot(d, uSunDir), 0.0);
@@ -162,7 +166,7 @@ vec3 skyBase(vec3 d) {
   c = mix(c, vec3(0.93, 0.50, 0.42), clear * uRose * exp(-h * 9.0) * 0.6 * smoothstep(0.5, -0.8, dot(normalize(d.xz + 1e-5), normalize(uSunDir.xz))));
   c += uSun * mix(1.0, 0.16, uDark) * (pow(s, 6.0) * 0.2 + pow(s, 48.0) * 0.5 + pow(s, 400.0) * 0.9) * (0.12 + 0.88 * clear);
   // The storm's bank: slate, darkest at the foot, where its rain hides the horizon.
-  c = mix(c, uCloudShade * mix(vec3(0.42, 0.46, 0.56), vec3(0.3, 0.34, 0.42), smoothstep(0.3, 0.0, h)), bankOf(d, 0.0) * 0.9);
+  c = mix(c, slateOf() * mix(vec3(0.42, 0.46, 0.56), vec3(0.3, 0.34, 0.42), smoothstep(0.3, 0.0, h)), bankOf(d, 0.0) * 0.9);
   // Lightning lights the sky it falls from most, and all of it a little.
   float toward = 0.25 + 0.75 * pow(max(0.0, dot(d.xz, uBolt.xy)), 6.0);
   c += vec3(0.5, 0.62, 0.85) * uBolt.z * toward * mix(0.3, 0.2, uDark);
@@ -240,7 +244,7 @@ export function createSky(env: Env): THREE.Mesh {
             // Torn along the top, with rain hanging under it in slanting veils, and lit from inside by its own lightning.
             float rag = texture2D(uNoise, vec2(atan(d.x, d.z) * 1.3, d.y * 1.5) + uTime * 0.0012).g - 0.5 + (texture2D(uNoise, vec2(atan(d.x, d.z) * 4.0, d.y * 5.0)).b - 0.5) * 0.5,
               veil = texture2D(uNoise, vec2(atan(d.x, d.z) * 7.0 + d.y * 2.0, d.y * 0.4 - uTime * 0.01)).g, m = bankOf(d, rag * 2.0);
-            vec3 slate = uCloudShade * mix(0.3, 0.62, smoothstep(0.02, 0.4, d.y) + rag * 0.5) * mix(vec3(0.85, 0.95, 1.12), vec3(1.0), 0.4) * (0.82 + 0.36 * veil * smoothstep(0.16, 0.0, d.y));
+            vec3 slate = slateOf() * mix(0.3, 0.62, smoothstep(0.02, 0.4, d.y) + rag * 0.5) * mix(vec3(0.85, 0.95, 1.12), vec3(1.0), 0.4) * (0.82 + 0.36 * veil * smoothstep(0.16, 0.0, d.y));
             slate += vec3(0.7, 0.8, 1.0) * uBolt.z * pow(max(0.0, dot(d.xz, uBolt.xy)), 10.0) * (0.5 + rag) * mix(1.2, 0.6, uDark);
             c = mix(c, slate, m * 0.93);
           }
