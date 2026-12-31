@@ -32,10 +32,12 @@ const abreast = (f: Sim, ours: Sim): number => (f.x - ours.x) * Math.cos(ours.he
 export class Captain {
   mood: number = MOOD.BEAM;
   private since = 0; private runs = 0; private tries = 0; private still = 0; private across = 1; private way = 1; private lock = 0; private match = 0;
+  /** The course she holds beside a ship that has matched her. */
+  private course: number | undefined;
   private crest = noCrest(); private p: Vec3 = { x: 0, y: 0, z: 0 };
   private st: VoyageState;
   constructor(st: VoyageState) { this.st = st; }
-  reset(): void { this.mood = MOOD.BEAM; this.since = this.runs = this.tries = this.still = this.lock = this.match = 0; }
+  reset(): void { this.mood = MOOD.BEAM; this.since = this.runs = this.tries = this.still = this.lock = this.match = 0; this.course = undefined; }
   private turn(mood: number): void { this.mood = mood; this.since = 0; }
 
   /** How many of us stand on our own deck. */
@@ -111,10 +113,11 @@ export class Captain {
       }
     }
     if (matched && !held && (this.mood === MOOD.BEAM || this.mood === MOOD.CLOSE)) {
-      // As we go, and level with us. Nearer than her guns like she still gives us room, or two hulls grind on each other.
-      want = ours.heading + side * clamp((CAPTAIN.close - 5 - Math.abs(abreast(f, ours))) / 40, 0, 0.12);
+      // She holds her course, level with us, and it is for us to come nearer or draw off. Nearer than her guns like she still gives us room, or two hulls grind on each other.
+      if (this.course === undefined || Math.abs(wrapAngle(this.course - ours.heading)) > 0.5) this.course = f.heading;
+      want = this.course + side * clamp((CAPTAIN.close - 5 - Math.abs(abreast(f, ours))) / 40, 0, 0.12);
       f.pace = clamp(ours.speed / 10.5 - ahead * 0.03, CAPTAIN.stands, 1);
-    }
+    } else this.course = undefined;
     // A light where there is none.
     const lure = f.ruses.lure?.(f);
     if (lure) { want = Math.atan2(lure.x - f.x, lure.z - f.z); f.pace = 1; f.sail = Math.min(1, f.sail + dt * 0.3); }
@@ -122,6 +125,8 @@ export class Captain {
     const c = crestAt(st.swell, st.t, this.crest);
     if (c.high > 1) { const a = aheadOf(c, f.x, f.z); if (a > -SWELL.back * 0.4 && a < 95) { want = Math.atan2(-c.dx, -c.dz); f.pace = 0.7; } }
     const safe = safeHeading(RAIDER, f, want, HAVEN);
+    // Round a rock she goes on from there on the course that took her past it.
+    if (this.course !== undefined && Math.abs(wrapAngle(safe - want)) > 0.05) this.course = safe;
     // No room to go round there.
     if (this.mood === MOOD.RAKE && Math.abs(wrapAngle(safe - want)) > 0.25) this.turn(MOOD.BEAM);
     steer(f, safe, dt);

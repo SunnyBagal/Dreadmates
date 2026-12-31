@@ -40,7 +40,7 @@ export function callsign(random: () => number): string {
 }
 /** A crew's worth: no two alike, no two on the same word, and none that anybody in `taken` goes by. */
 export function callsigns(n: number, taken: Iterable<string>, random: () => number): string[] {
-  const plain = (s: string): string => s.toLowerCase().replace(/[^a-z]/g, ''), had = new Set([...taken].map(plain)), out: string[] = [];
+  const plain = (s: string | undefined): string => (s ?? '').toLowerCase().replace(/[^a-z]/g, ''), had = new Set([...taken].map(plain)), out: string[] = [];
   while (out.length < n) {
     const s = callsign(random), p = plain(s);
     if (had.has(p) || [...LAST, ...LONE].some((w) => p.includes(w.toLowerCase()) && out.some((o) => plain(o).includes(w.toLowerCase())))) continue;
