@@ -12,6 +12,10 @@ const MEN = 100;
 const LINE = 99;
 /** How much more pressing that is than a gun, and than boarders are. */
 const HOOKED = 84;
+/** What Bo thinks of boarders: only rocks ahead matter more. */
+const GUARDIAN = 104;
+/** Told to come along he still fights what comes at him, before he walks on; but he does not run off after it, further than so many metres. */
+const ALONG = { score: 92, far: 20 } as const;
 const shipOf = (b: Brains, id: number): Foe => b.world.battle.foes[Math.floor((id - MEN) / FOE_MEN)], manOf = (id: number): number => (id - MEN) % FOE_MEN, numberOf = (f: Foe, i: number): number => MEN + f.id * FOE_MEN + i;
 /** Seconds to settle an aim, and how far off it is, in radians. */
 const SETTLE = { rifle: 0.45, pistol: 0.2 } as const, UNSTEADY = 0.03;
@@ -33,7 +37,7 @@ const shake = (b: Brains): number => (b.random() + b.random() + b.random() - 1.5
 export const combat = {
   /** Whom to fight: whatever is awake and nearest ashore, or a raider with a musket. */
   pick(b: Brains, m: Mind): typeof best | undefined {
-    const { p } = m, { st } = b.world, told = m.order === ORDER.FIGHT;
+    const { p } = m, { st } = b.world, told = m.order === ORDER.FIGHT, along = m.order === ORDER.FOLLOW;
     best.id = -1; best.score = 0;
     const there = p.frame === FRAME.LAND && Math.hypot(p.x - LAIR.x, p.z - LAIR.z) < LAIR.r + 10;
     // From the ship he goes only if he was told to come along or to fight.
@@ -44,15 +48,15 @@ export const combat = {
         // He lets sleeping monsters lie, unless he is told to go for them.
         if (g.act === ACT.DEAD || (!up && !told)) continue;
         const far = flat(g, b.at(p, w)) - (m.at === i && m.job?.id === JOB.FIGHT ? 6 : 0) + (up ? 0 : 60 + (g.kind ? 30 : 0)) - (up && bare(b, i) ? 12 : 0);
-        if (there && up && !told && far > 38) continue;
-        if (far < near) { near = far; best.id = i; best.score = up ? (there ? 72 : 56) : 30; }
+        if (there && up && !told && far > (along ? ALONG.far : 38)) continue;
+        if (far < near) { near = far; best.id = i; best.score = up ? (there ? (along ? ALONG.score : 72) : 56) : 30; }
       }
       return best.id < 0 ? undefined : best;
     }
     if (onFoe(p.frame)) {
       let near = Infinity;
       const f = b.world.battle.foes[foeOf(p.frame)];
-      f.crew!.fencers.men.forEach((o, i) => { if (!(f.men >> i & 1)) return; const far = flat(o.p, p); if (far < near) { near = far; best.id = numberOf(f, i); best.score = 74; } });
+      f.crew!.fencers.men.forEach((o, i) => { if (!(f.men >> i & 1)) return; const far = flat(o.p, p); if (far < near) { near = far; best.id = numberOf(f, i); best.score = along ? ALONG.score : 74; } });
       return best.id < 0 ? undefined : best;
     }
     // The wheel is Bo's when he is to lay us alongside: he leaves the muskets to the others.
@@ -60,8 +64,9 @@ export const combat = {
     if (onShip(p.frame) && b.world.sim.flood < 1) {
       // One of us cuts her line, whoever is nearest to it.
       for (const f of b.world.battle.foes) if (f.tricks.hooked && !p.load && nearest(b, m, f.tricks.holds)) { best.id = LINE - f.id; best.score = HOOKED; return best; }
-      let near = 14;
-      for (const f of b.world.battle.foes) if (f.sailing) f.crew!.fencers.men.forEach((o, i) => { if (!o.over || o.leap || !(f.men >> i & 1)) return; const far = flat(o.p, p); if (far < near) { near = far; best.id = numberOf(f, i); best.score = 82; } });
+      // Bo is her guardian: from wherever he is, and before the wheel itself, if there is sea room.
+      const bo = p.slot === BO; let near = bo ? 60 : 14;
+      for (const f of b.world.battle.foes) if (f.sailing) f.crew!.fencers.men.forEach((o, i) => { if (!o.over || o.leap || !(f.men >> i & 1)) return; const far = flat(o.p, p); if (far < near) { near = far; best.id = numberOf(f, i); best.score = bo ? GUARDIAN : 82; } });
       if (best.id >= 0) return best;
     }
     if (onShip(p.frame) && b.foe && !(p.slot === BO && b.world.helm.war.board && !b.spoken(STATION.HELM)) && b.world.sim.flood < 1) {
@@ -90,11 +95,22 @@ function shoot(b: Brains, m: Mind, item: number, ready: boolean, dt: number): vo
   if (ready && m.timer > (item === ITEM.RIFLE ? SETTLE.rifle : SETTLE.pistol) && body.press(BTN.FIRE)) { const wild = m.at >= MEN ? veiled(shipOf(b, m.at)) : 1; m.shakeX = shake(b) * wild; m.shakeY = shake(b) * wild; m.timer = 0; }
 }
 
-/** Aboard her, steel to steel: close in, cut, and get the blade up when one comes the other way. */
+/** How near and how far off a raider on the same deck is worth a pistol ball, and from how far there is time to load. */
+const PISTOLS = { near: 2.7, far: 14, load: 7 } as const;
+/** Is anybody of ours in the way of a shot at the one at `at`? */
+const masked = (b: Brains, m: Mind, at: Vec3): boolean => {
+  const { p } = m, dx = at.x - p.x, dz = at.z - p.z, far = Math.hypot(dx, dz) || 1;
+  return b.folk.some((o) => { if (o === p || o.frame !== p.frame) return false; const ox = o.x - p.x, oz = o.z - p.z, along = (ox * dx + oz * dz) / far; return along > 0 && along < far + 1 && Math.abs(ox * dz - oz * dx) / far < 0.8; });
+};
+/** With a raider on the same deck: a pistol ball while he is still coming, then steel to steel: close in, cut, and get the blade up when one comes the other way. */
 function fence(b: Brains, m: Mind, dt: number): number {
   const { p, body } = m, i = manOf(m.at), f = shipOf(b, m.at), o = f.crew!.fencers.men[i];
   if (!(f.men >> i & 1) || (o.over ? !onShip(p.frame) : foeOf(p.frame) !== f.id)) return DONE;
   const dx = o.p.x - p.x, dz = o.p.z - p.z, far = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz), k = strokeOf(o.cut, HAND.RAIDER);
+  if (far > PISTOLS.near && far < PISTOLS.far && Math.abs(o.p.y - p.y) < 1.5 && !p.load) {
+    if (p.pistol > 0 && !masked(b, m, o.p) && mark(b, m.at)) { shoot(b, m, ITEM.PISTOL, true, dt); return GOING; }
+    if (!p.pistol && far > PISTOLS.load) { body.face(yaw); body.input.item = ITEM.PISTOL; if (!p.charge && p.wait === 0 && p.item === ITEM.PISTOL) body.press(BTN.LOAD); return GOING; }
+  }
   body.input.item = ITEM.SWORD;
   if (far > 2.4) { body.walk(o.over ? b.world.def : RAIDER, b.ways, o.p.x, o.p.y, o.p.z, 1.6, 1, dt); return GOING; }
   body.aim(yaw + b.heading(p), Math.atan2(o.p.y - p.y - 0.5, Math.max(far, 0.6)), b.heading(p));

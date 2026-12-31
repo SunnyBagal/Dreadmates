@@ -113,7 +113,8 @@ export class Helmsman {
   quit(): void { this.hunt = this.reck = false; }
   /** Would she truly sink if he took her in now? */
   unfit(s: Sim): boolean { return this.duel.worn(s, this.war); }
-  stop(): void { this.order = 'stop'; this.way = 0; this.bound = this.place = undefined; this.chase = this.lay = false; }
+  /** Lie still. Told so with a raider about, he lets her be. One that turns up later he fights, and lies still again after. */
+  stop(raid = false): void { this.order = 'stop'; this.leave = raid; this.way = 0; this.bound = this.place = undefined; this.chase = this.lay = false; }
   /** Someone else has the wheel. When they let go he carries on the way they were heading. */
   rest(s: Sim): void { this.order = 'keep'; this.bound = this.place = undefined; this.course = s.heading; this.leave = this.chase = this.lay = false; this.way = 0; this.duel.reset(); }
 
@@ -135,7 +136,7 @@ export class Helmsman {
     if (this.chase && Math.hypot(foe!.x - s.x, foe!.z - s.z) < 100) this.chase = false;
     if (this.errand) { if (!this.turned) { this.turned = true; this.way = Math.max(this.way, s.speed); } return this.visit(d, s, this.errand, dt); }
     this.turned = false;
-    if (this.order === 'stop' && !this.hunt) {
+    if (this.order === 'stop' && !this.hunt && !this.fights(s, foe)) {
       steer(s, s.heading, dt);
       if (s.speed < 0.3 && s.sail < 0.02) { this.course = s.heading; return MATE.WAITING; }
       if (s.speed > 0.3) s.pace = -1; else s.sail = Math.max(0, s.sail - dt * 0.8);

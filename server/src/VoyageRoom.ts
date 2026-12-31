@@ -185,7 +185,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     });
     this.onMessage('order', (c, v: unknown) => {
       const p = this.state.players.get(c.sessionId);
-      if (v === 'stop') { this.bo.stop(); this.brains.sailed('stop'); }
+      if (v === 'stop') { this.bo.stop(this.battle.foes.some((f) => f.sailing)); this.brains.sailed('stop'); }
       else if (p && typeof v === 'number' && Number.isFinite(v)) this.order(p, wrapAngle(v));
     });
     this.onMessage('sail', (c, m: unknown) => { this.plot(c.sessionId, m); });
