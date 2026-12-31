@@ -1,5 +1,5 @@
 import {
-  CARGO, CHARGE, ERRAND, FAMILY, FIGS_DOES, FOE_MEN, FRAME, HERO, LOOT, VERB, WORK, chasedOut, errand, foeFrame, sees,
+  CARGO, CHARGE, ERRAND, FAMILY, FIGS_DOES, FOE_MEN, FRAME, HERO, LOOT, RAIDER, VERB, WORK, chasedOut, errand, foeFrame, sees,
   type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
 import type { Foe } from '../foe.ts';
@@ -153,6 +153,8 @@ export class Juno implements HeroPart {
     foe.sail = Math.max(0, foe.sail - dt * 0.7); foe.wheel = Math.sin(kit.st.t * 1.9);
     if ((r.due -= dt) > 0 || r.stolen >= FAMILY.steals) return;
     r.due = FAMILY.every; r.stolen++;
+    // What they pull at is not always goods. Some of it was holding the sea out.
+    foe.hurts.strike((r.stolen % 2 ? 1 : -1) * RAIDER.beam * 0.9, (r.stolen - 2) * 2.4, FAMILY.hole); kit.battle.flooding(foe, FAMILY.gulp / foe.hard);
     const { sim } = kit, dx = sim.x - foe.x, dz = sim.z - foe.z, far = Math.hypot(dx, dz) || 1, kind = CARGO[Math.floor(Math.abs(Math.sin(kit.st.t * 7.3)) * CARGO.length) % CARGO.length][0];
     kit.haul.float(kind, sim.x - (dx / far) * 7, sim.z - (dz / far) * 7);
     kit.charge(r.by, CHARGE.treasure / 2);

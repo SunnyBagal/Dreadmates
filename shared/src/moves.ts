@@ -74,11 +74,11 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
       cost: 'It burns 15 health going down, but never fells anyone.', answer: 'Sheer off, throw water, or jump into the sea.' },
   },
   [HERO.JUNO]: {
-    q: { name: 'Fetch!', wait: s(25), charges: 1, lasts: 4,
+    q: { name: 'Fetch!', wait: s(21), charges: 1, lasts: 4,
       line: 'Figs goes for what she looks at: steals a gun, covers a guardian\'s eyes, or brings back loot.',
       cost: 'He can do one thing at a time, and runs home if she falls.', answer: 'A friend beside the victim pulls him off in half the time.' },
     ult: { name: 'The Whole Family', shout: 'Everybody, dinner!', warn: 1.4, lasts: 10,
-      line: 'A dozen monkeys swarm a raider: no gun fires, her sail drops, her wheel spins, and they bring back her goods.',
+      line: 'A dozen monkeys swarm a raider: no gun fires, her sail drops, her wheel spins, and they bring back her goods and some of her planks.',
       cost: 'Our own cannon frightens them off her.', answer: 'Every man still standing drives them out sooner.' },
   },
   [HERO.MARLOW]: {
@@ -90,7 +90,7 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
       cost: 'Too near it, we are soaked and thrown about as well.', answer: 'It rises where she is heading. Whoever turns hard in time feels only the tail.' },
   },
   [HERO.WICK]: {
-    q: { name: 'Flare', wait: s(26), charges: 1, lasts: 7,
+    q: { name: 'Flare', wait: s(22), charges: 1, lasts: 7,
       line: 'Throws a light that bursts and hangs over them. Whoever looks at it is blind, and whoever is under it shows through wood, dark and smoke.',
       cost: 'It dazzles us as well if we stare at it.', answer: 'Whoever has his back to it sees as well as ever.' },
     ult: { name: 'False Beacon', shout: 'This way home!', warn: 1.4, lasts: 13,

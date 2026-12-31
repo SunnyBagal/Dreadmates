@@ -1017,6 +1017,10 @@ export function farShip(def: ShipDef): THREE.BufferGeometry {
   b.color(PINE, 0.62); b.bar([0, H, D.bow - 0.1], R.tip, 0.2 * D.fit, 0.09 * D.fit, 5);
   b.color(PINE); for (const m of R.masts) b.bar([0, m.y, m.z], [0, m.top, m.z], m.r, 0.06, 6);
   b.color(OAK_DARK); b.spin([0, D.nest.y, D.mast.z], [0, 1, 0], [[-0.3, 0.3], [0, D.nest.r], [0.12, D.nest.r], [0.12, 0]], 8);
+  // Its railing too: against the sky that is what tells a crow's nest from a plate, and it must not spring up at the change.
+  const rim = (i: number, h: number): V => [Math.cos(i * 0.7854) * D.nest.r, D.nest.y + h, D.mast.z + Math.sin(i * 0.7854) * D.nest.r];
+  for (let i = 0; i < 8; i++) b.bar(rim(i, 0), rim(i, D.nest.rail), 0.045, 0.045, 3, false);
+  b.color(RED); for (const [h, t] of [[D.nest.rail, 0.06], [D.nest.rail * 0.5, 0.04]]) for (let i = 0; i < 8; i++) b.bar(rim(i, h), rim(i + 1, h), t, t, 3, false);
   gaffSpars(b);
   D = was; R = had;
   return b.build();

@@ -851,6 +851,8 @@ if (testing) stats.toggle();
 async function start(): Promise<void> {
   const began = performance.now();
   void audio.ready();
+  // Most shaders are known already. The browser builds them by itself while we join and put the ship together.
+  warm.ask();
   const link = params.get('room'), roomId = link && (readCode(link) ?? link);
   let note = '';
   const choice = lastChoice();
