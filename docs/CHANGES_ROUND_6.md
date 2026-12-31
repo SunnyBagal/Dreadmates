@@ -42,6 +42,9 @@ Written as it happens, newest at the bottom of each table. "Checked" says how we
 | 8 | A beaten raider does not slip away | Done | When she draws off to mend herself, Bo goes after her by himself, out to 450 m, as long as our own ship is fit. Stop, a set course and T still win | `server/src/pilot.ts` |
 | 4 | The treasure chest is no longer lost with a sinking raider | Done | Put down on her deck, or let go by somebody knocked out aboard, a chest or barrel now lies in the sea and can be hauled up. **Undo:** revert 05e94cf | `server/src/haul.ts` |
 | 6 | A tap on E no longer takes Bo off the ship by accident | Done | Aboard with nothing to do, a tap told everyone "With me", and Bo left the ship at the next island. Now such a tap gives no order. "With me" is on the wheel, and on the tap ashore. **Undo:** revert 12dba2a | `shared/src/orders.ts` |
+| 8 | Bo leaves the gun for boarders | Done | While you steered and Bo worked a cannon, he ignored raiders who came aboard. Now he and hired mates go for them at once, and back to the gun when they are dead | `server/src/brain/brains.ts` |
+| 8 | Bo does not leave the wheel for small things | Done | Under way he no longer goes to hook a barrel, and told "Stay here" at the wheel he goes on steering | `server/src/brain/brains.ts` |
+| 8 | Orders belong to the one who gave them | Done | When a friend leaves the game, their orders to the mates go too, so Bo does not follow whoever joins next. T twice must come from the same person | `server/src/brain/brains.ts` |
 
 ## Frame budget, loop 1
 
