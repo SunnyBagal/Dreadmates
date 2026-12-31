@@ -49,8 +49,25 @@ test('a raider on the left is called once, with a face and a name for those who 
   await expect(box).toBeVisible();
   await expect(box).toHaveAttribute('data-side', 'left');
   await expect(box).toContainText(/left/i);
+  // It never lies over the big news, one line or three, nor over what mates out of sight are saying, in a small window or a large one.
+  const apart = async (what: string): Promise<void> => {
+    const [b, n] = await p.evaluate(() => ['lookout', 'news'].map((id) => { const e = document.getElementById(id)!, r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, text: e.textContent }; }));
+    expect(n.text, what).not.toBe(''); expect(b.top, what).toBeGreaterThanOrEqual(n.bottom);
+    const said = await p.evaluate(() => [...document.querySelectorAll('.speech.aside:not([hidden])')].map((e) => e.getBoundingClientRect().top));
+    for (const top of said) expect(top, `${what}, words aside`).toBeGreaterThanOrEqual(b.bottom);
+  };
+  await expect(p.locator('#news')).toHaveText('Man the cannons!');
+  await apart('one line');
   await expect(box).toBeHidden({ timeout: 8000 });
   await p.waitForTimeout(3000);
   await expect(box).toBeHidden();
+  for (const [width, height] of [[960, 540], [1280, 720], [1920, 1200]]) {
+    await p.setViewportSize({ width, height });
+    await p.evaluate(() => { const d = window.__dm; d.fight().tell('Storm ahead of us, and a raider coming out of it with all her guns run out! Reef the sail, close the hatches, and hold on to something until she is by.'); d.lookout.call('storm', d.pose.x + 90, d.pose.z); });
+    await expect(box).toBeVisible(); await expect(p.locator('#news')).toHaveText(/^Storm ahead/);
+    await p.waitForTimeout(100);
+    await apart(`three lines at ${width}`);
+    await expect(box).toBeHidden({ timeout: 8000 });
+  }
   expect(faults).toEqual([]);
 });
