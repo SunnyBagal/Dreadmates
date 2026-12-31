@@ -22,6 +22,7 @@ import { Hands, sound } from './hands.ts';
 import { Haul } from './haul.ts';
 import { Riches } from './riches.ts';
 import { Volcano } from './volcano.ts';
+import { Weather } from './weather.ts';
 import { Lookout } from './lookout.ts';
 import { Journal, type Entry } from './journal.ts';
 import { Veil } from './veil.ts';
@@ -30,7 +31,7 @@ import { Brains } from './brain/brains.ts';
 import { Helmsman, MATE, berthNear, warp } from './pilot.ts';
 import { Powder } from './powder.ts';
 import { Raiders } from './raiders.ts';
-import { InputSchema, type HoleSchema, PlayerSchema, ShipSchema, SwellSchema, VoyageState } from './schema.ts';
+import { InputSchema, type HoleSchema, PlayerSchema, ShipSchema, SwellSchema, FrontSchema, VoyageState } from './schema.ts';
 import { Sharks } from './sharks.ts';
 import { Ships } from './ships.ts';
 import type { Targets } from './targets.ts';
@@ -111,10 +112,11 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   /** What lies about the islands, on a voyage that is drawn afresh. */
   private riches: Riches | undefined;
   private volcano!: Volcano;
+  private weather!: Weather;
   private v: Vec3 = { x: 0, y: 0, z: 0 };
   private w: Vec3 = { x: 0, y: 0, z: 0 };
 
-  onCreate(options: { t?: number; storm?: number; seed?: number; level?: number; foe?: number; hour?: number; fleet?: number; mates?: number; flag?: string; /** 1 draws the start, the map and what the islands hold afresh, as every real voyage does. */ drawn?: number; /** Which of `startsFor` to begin at. */ start?: number } = {}): void {
+  onCreate(options: { t?: number; storm?: number; seed?: number; level?: number; foe?: number; hour?: number; fleet?: number; mates?: number; flag?: string; /** 1 draws the start, the map and what the islands hold afresh, as every real voyage does. */ drawn?: number; /** Which of `startsFor` to begin at. */ /** 1 lets storms come by themselves, as on every real voyage. */ tempest?: number; start?: number } = {}): void {
     this.roomId = codes.give(() => this.locked);
     // A seed settles where in the wind and wave pattern a voyage starts, and every throw of the dice in its fights.
     if (options.seed !== undefined) this.dice = rng(finite(options.seed, 0, 1e6, 0) + 1);
@@ -126,6 +128,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.ship = new ShipSchema();
     this.stormTarget = finite(options.storm, 0, 1, 0);
     this.state.storm = this.stormTarget;
+    this.state.front = Object.assign(new FrontSchema(), { from: 0, dir: 0, holds: 0 });
     this.state.mark = 0;
     this.state.swell = this.sea.swell = this.bo.swell = Object.assign(new SwellSchema(), { from: 0, x: 0, z: 0, dir: 0 });
     this.state.mate = MATE.WAITING;
@@ -162,6 +165,9 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.haul.onTreasure = (slot) => this.ables.ults.charge(slot, CHARGE.treasure);
     this.battle.homes.push((slot) => this.ables.ults.charge(slot, CHARGE.ball));
     this.state.bound = 0;
+    this.weather = new Weather(this.state, this.ship, (p, by) => this.hurt(p, by), (type, m) => this.tell(type, m), this.dice);
+    // Storms come by themselves, except where a test or a link has said what weather it wants.
+    if (options.tempest === undefined ? options.storm === undefined && options.seed === undefined && process.env.DM_TEST !== '1' : options.tempest === 1) this.weather.begin();
     this.volcano = new Volcano(this.state, this.haul, (p, by) => this.hurt(p, by), (type, m) => this.tell(type, m), this.dice);
     this.haul.onMap = () => { this.volcano.renew(); this.riches?.deal(); };
     this.brains = new Brains({
@@ -187,7 +193,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (process.env.DM_TEST === '1' || options.foe === 0) { this.raids = false; this.battle.next = Infinity; }
     this.syncShip();
     this.veil = new Veil(this.state, this.ship, this.pose);
-    this.onMessage('weather', (_c, v: unknown) => { this.stormTarget = finite(v, 0, 1, this.stormTarget); });
+    if (process.env.DM_TEST === '1') this.onMessage('weather', (_c, v: unknown) => { this.stormTarget = finite(v, 0, 1, this.stormTarget); });
     this.onMessage('crew', (c, m: unknown) => {
       const p = this.state.players.get(c.sessionId), o = (m ?? {}) as Record<string, unknown>;
       if (p) this.brains.order(p, Math.floor(finite(o.order, 0, ORDER.SAVE, 0)), Math.floor(finite(o.who, -1, BO, -1)), finite(o.yaw, -10, 10, p.yaw), finite(o.pitch, -1.6, 1.6, 0));
@@ -357,6 +363,9 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (m.bucket !== undefined) p.load = m.bucket === 2 ? LOAD.BUCKET_FULL : m.bucket === 1 ? LOAD.BUCKET : LOAD.NONE;
     if (Array.isArray(m.afloat)) this.haul.float(Number(m.afloat[0]), Number(m.afloat[1]), Number(m.afloat[2]));
     if (Array.isArray(m.land)) { p.station = STATION.NONE; p.frame = FRAME.LAND; p.x = Number(m.land[0]); p.z = Number(m.land[1]); p.y = standAt(p.x, p.z); p.vx = p.vy = p.vz = 0; p.grounded = true; }
+    // A storm that arrives in so many seconds, or a bolt for our mast.
+    if (typeof m.front === 'number') this.weather.call(finite(m.front, 0, 600, 0));
+    if (m.bolt) this.weather.aim();
     if (m.volcano) this.volcano.rouse();
     if (m.guards === 'wake') this.guards.rouse();
     if (m.shark !== undefined) { this.sharks.calm = m.shark === false; if (m.shark) this.sharks.come(p, Number(m.shark)); }
@@ -418,6 +427,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (!this.crew.manned) return;
     st.t += dt;
     this.journal.step(dt, () => this.crew.friends());
+    this.stormTarget = this.weather.step() ?? this.stormTarget;
     st.storm = approach(st.storm, this.stormTarget, dt / 25);
     this.sea.set(st.t, st.storm);
 

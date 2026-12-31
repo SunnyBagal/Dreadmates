@@ -48,6 +48,7 @@ import { loadKit } from './scene/kit.ts';
 import { loadLand } from './scene/parcel.ts';
 import { Lamps } from './scene/lamps.ts';
 import { VolcanoView } from './scene/volcano.ts';
+import { WeatherView } from './scene/weather.ts';
 import { Names } from './scene/names.ts';
 import { LootView, type Holder } from './scene/loot.ts';
 import { Ocean } from './scene/ocean.ts';
@@ -110,8 +111,8 @@ scene.add(depths.group);
 const sharks = new SharksView(env), diver = new Diver(), feetOf = (i: number): THREE.Vector3 => memory[i].feet;
 scene.add(sharks.group);
 sharks.onFin = (x, z) => { wake.puck(x, z, 0, 0, 0.35, 0.55, 1.1); };
-const volcano = new VolcanoView();
-scene.add(volcano.group);
+const volcano = new VolcanoView(), weather = new WeatherView(env), masthead = new THREE.Vector3();
+scene.add(volcano.group, weather.group);
 const tide = new Tide(), audio = new Audio(), controls = new Controls();
 const abilities = new Abilities(audio, spray, depths, env);
 scene.add(abilities.group);
@@ -135,7 +136,7 @@ function launch(d: ShipDef, slot: number): void {
 /** Everything shaped to the ship we sail. */
 function fitOut(hold: HoldDamage): void {
   ocean = new Ocean(env, wake, def);
-  ship = new ShipMesh(env, def);
+  ship = new ShipMesh(env, def); weather.board(def, ship.group);
   abilities.fit(ship);
   ship.group.matrixAutoUpdate = false;
   ourLamps = lanternsOf(def);
@@ -315,9 +316,8 @@ function frame(now: number): void {
   ocean.update(sea, camera.position, ship.group.matrix, env, lost, into);
   if (under) env.dive(level - camera.position.y);
   constellations.update(camera, canvas.height, under, dt);
-  // Distant lightning, timed by the shared clock so everyone sees the same flash.
-  const beat = t % 11.3;
-  env.u.uFlash.value = storm > 0.7 && beat < 0.5 ? Math.exp(-beat * 9) + (beat > 0.18 ? Math.exp(-(beat - 0.18) * 14) * 0.7 : 0) : 0;
+  // The masthead: where lightning strikes, if it strikes us.
+  fight.shake = Math.max(fight.shake, weather.update(t, storm, net.voyage.front, camera.position, masthead.set(def.mast.x, def.mast.top, def.mast.z).applyMatrix4(ship.group.matrix), under, fight.fx, audio, dt));
   spray.update(dt, under ? 0 : storm);
   const ashore = net.self.frame === FRAME.LAND && away > 14, boarded = fight.foes[foeOf(net.self.frame)];
   env.follow(ashore || boarded ? mine : shipAt, boarded ? boarded.ship.group.matrix : ashore ? undefined : ship.group.matrix, under ? 4 : easing ? pace.shadows : 1);
@@ -904,7 +904,7 @@ async function start(): Promise<void> {
   joined.timeline.update(performance.now() / 1000);
   launch(joined.ship, joined.slot);
   joined.onRefit = () => { stale = true; };
-  joined.onBattle = (type, m) => { if (type === 'rock' || type === 'news') volcano.receive(type, m); if (type !== 'rock') told(type, m); };
+  joined.onBattle = (type, m) => { if (type === 'rock' || type === 'news') volcano.receive(type, m); if (type === 'bolt' || type === 'news') weather.receive(type, m); if (type !== 'rock' && type !== 'bolt') told(type, m); };
   const told = (type: string, m: any): void => type === 'spied' ? glass.receive(m) : type === 'felled' ? (m.slot === joined.slot ? hud.fell(felledBy(m.act, m.kind)) : undefined) : type === 'say' ? orders.hear(m) : (type === 'refused' ? stall.refused(m.ware, m.no) : (type === 'shot' || type === 'cut' || type === 'met' ? weapons : fight).receive(type, m));
   fight.onBought = (m) => { stall.bought(m.ware); if (m.ware === WARE.SHIP) save('fleet', String((lastChoice().fleet ?? 0) | 1 << FOR_SALE)); };
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
@@ -945,7 +945,7 @@ if (testing) {
     __dm: {
       ready: () => !!net && !board.disabled,
       net: () => net, draw: () => renderer.render(scene, camera), constellations, parts: () => ({ sky, stars: constellations.mesh, ocean: ocean.mesh, ship: ship.group, enemy: fight.foes[0].ship.group, enemy2: fight.foes[1].ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group, below: depths.group, guards: guards.group }), env, pace: () => ({ sharp: pace.sharp, shadows: pace.shadows }), def: () => def, stats, controls, renderer, fight: () => fight, weapons: () => weapons, hud, sea, pose, memory, handy: () => reachable,
-      invite: inviteLink, crew, abilities, guards, sharks, depths, names, flagMaker, ship: () => ship,
+      invite: inviteLink, weather, volcano, crew, abilities, guards, sharks, depths, names, flagMaker, ship: () => ship,
       audio,
       loadMs: () => loadMs,
       board: () => setMode('playing'), pause: () => setMode('paused'), choose: () => setMode('choosing'),

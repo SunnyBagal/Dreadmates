@@ -1,8 +1,9 @@
 import { WORLD_RADIUS, approach, clamp, lerp, wrapAngle } from './constants.ts';
-import { groundHeight, keepAfloat } from './islands.ts';
+import { groundHeight, keepAfloat, shelter } from './islands.ts';
 import type { ShipDef } from './ship.ts';
 import { ebb } from './tides.ts';
 import type { Sea } from './waves.ts';
+import { SQUALL, gustAt } from './weather.ts';
 
 export interface ShipState {
   x: number; z: number; heading: number; speed: number; flood: number;
@@ -21,7 +22,7 @@ export const windDirection = (t: number): number => 0.5 + Math.sin(t * 0.011) * 
 export const windStrength = (storm: number): number => lerp(0.85, 1.25, storm);
 
 /** What the crew is told, gusts and all. */
-export const windKnots = (t: number, storm: number): number => lerp(12, 34, storm) + (Math.sin(t * 0.31) + Math.sin(t * 0.113 + 2)) * lerp(0.8, 2.5, storm);
+export const windKnots = (t: number, storm: number): number => lerp(12, 34, storm) + (Math.sin(t * 0.31) + Math.sin(t * 0.113 + 2)) * lerp(0.8, 2.5, storm) + gustAt(t, storm) * SQUALL.knots;
 export const KNOTS = 1.944;
 /** Shares of top speed: with the sail furled, left to run with the sail out, and going astern. */
 const BARE = 0.3, CRUISE = 0.42, ASTERN = 0.24;
@@ -75,6 +76,14 @@ export function stepShip(def: ShipDef, s: ShipState & { turn: number }, t: numbe
   s.heading = wrapAngle(s.heading + s.turn * dt);
   s.x += Math.sin(s.heading) * s.speed * dt;
   s.z += Math.cos(s.heading) * s.speed * dt;
+
+  // A gust shoves her sideways and turns her head with it, out where nothing breaks the wind.
+  const gust = down ? 0 : gustAt(t, storm);
+  if (gust > 0) {
+    const w = windDirection(t), open = gust * clamp((shelter(s.x, s.z) - 0.4) / 0.6, 0, 1) / Math.sqrt(def.stout);
+    s.x += Math.sin(w) * SQUALL.push * open * dt; s.z += Math.cos(w) * SQUALL.push * open * dt;
+    s.heading = wrapAngle(s.heading + Math.sin(w - s.heading) * SQUALL.yaw * open * dt);
+  }
 
   for (const r of ROCKS) pushOut(s, r.x, r.z, r.r + def.beam + 1.3);
   if (keepAfloat(def, s)) s.speed = approach(s.speed, 0, 0.12);

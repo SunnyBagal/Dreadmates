@@ -418,6 +418,13 @@ Object.assign(SHOTS, {
   firefall: { at: 'fire', storm: 0, wait: 2000, then: { volcano: 1 }, away: 7000, land: [412, -100], yaw: 1.4, pitch: -0.2 },
   fireseen: { at: 'fire', storm: 0, wait: 2000, then: { volcano: 1 }, away: 6900, cam: { from: { x: 342, y: 10, z: -70 }, to: { x: 432, y: 18, z: -110 } } },
 });
+// A storm: the bank it is seen by at its first, half way and as it arrives; the rain on deck; lightning, far and down the mast; and its back as it leaves.
+Object.assign(SHOTS, {
+  bankfirst: { storm: 0, wait: 1500, test: { front: 80 }, bank: true }, bankhalf: { storm: 0, wait: 1500, test: { front: 45 }, bank: true }, bankhere: { storm: 0, wait: 1500, test: { front: 6 }, bank: true },
+  stormdeck: { storm: 1, wait: 2500, place: [0.8, 1.5, -1], yaw: 0.2, pitch: -0.35 }, stormhelm: { storm: 1, wait: 2500, station: 1, sail: 1, yaw: 0, pitch: 0.02 },
+  stormflash: { storm: 1, wait: 1500, station: 1, sail: 1, yaw: 0, pitch: 0.12, flash: true }, stormside: { storm: 1, wait: 1500, flash: true, cam: ship([-20, 7, -26], [0, 7, 4]) },
+  mastflash: { storm: 1, wait: 1000, test: { bolt: 1 }, until: () => window.__dm.env.u.uFlash.value > 0.6 && window.__dm.weather.bolts.some((b) => b.mast), cam: ship([-16, 5, -20], [0, 9, 2]) },
+});
 const want = process.argv.slice(2);
 // No defaults: 5173 and 2567 are the game people play on.
 const base = process.env.URL, port = process.env.PORT;
@@ -471,7 +478,9 @@ async function one(name) {
   if (s.hud) await p.evaluate((h) => { const d = window.__dm; d.controls.item = h[0]; d.hud.monster('Something stirs, 60 m', 60, 20); }, s.hud);
   if (s.cam) await p.evaluate((c) => window.__dm.cam(c), { ship: false, ...s.cam });
   await p.waitForTimeout(s.wait ?? 1000);
-  // Catch the lightning, which comes round every 11.3 seconds of the shared clock.
+  // Look the way the bank lies.
+  if (s.bank) { await p.evaluate(() => { const d = window.__dm, f = d.net().voyage.front, a = f.dir, e = d.pose; d.cam({ ship: false, from: { x: e.x, y: 9, z: e.z }, to: { x: e.x + Math.sin(a) * 60, y: 17, z: e.z + Math.cos(a) * 60 } }); }); await p.waitForTimeout(500); }
+  // Wait for lightning. In a storm there is some every five to thirteen seconds, near or far.
   if (s.chase) { await p.evaluate(() => {
     const d = window.__dm, f = d.fight(), w = (a) => Math.atan2(Math.sin(a), Math.cos(a));
     const lead = () => {
@@ -487,7 +496,7 @@ async function one(name) {
   if (s.struck) { await p.evaluate(() => { const d = window.__dm; dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }); await p.waitForFunction(() => window.__dm.fight().sight.home, null, { polling: 'raf', timeout: 9000 }); }
   // Wait for something to happen, and then a moment more.
   if (s.until) { await p.waitForFunction(s.until, null, { polling: 'raf', timeout: 15000 }); await p.waitForTimeout(s.still ?? 0); }
-  if (s.flash) await p.waitForFunction(() => window.__dm.net().timeline.now[0] % 11.3 < 0.12, null, { polling: 'raf', timeout: 20000 });
+  if (s.flash) await p.waitForFunction(() => window.__dm.env.u.uFlash.value > 0.45, null, { polling: 'raf', timeout: 60000 });
   if (s.after2) { await p.evaluate((m) => window.__dm.net().room.send('test', m), s.after2); await p.waitForTimeout(s.then); }
   if (s.track) await p.evaluate(() => { setInterval(() => { const d = window.__dm, f = d.fight().foes[0].pose, m = d.memory[d.net().slot].feet; d.controls.yaw = Math.atan2(f.x - m.x, f.z - m.z) - d.pose.heading; d.controls.pitch = 0.01; }, 8); });
   if (s.item) { await p.evaluate((n) => { window.__dm.controls.item = n; }, s.item); await p.waitForTimeout(s.raise ?? 600); }
