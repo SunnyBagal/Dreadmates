@@ -49,7 +49,7 @@ export class Weapons {
   private slot: number;
   private fight: Fight; private spray: Spray; private wake: Wake; private audio: Audio; private crew: CrewMesh[];
 
-  constructor(camera: THREE.Camera, slot: number, def: ShipDef, ours: Pose, crew: CrewMesh[], fight: Fight, spray: Spray, wake: Wake, audio: Audio) {
+  constructor(camera: THREE.PerspectiveCamera, slot: number, def: ShipDef, ours: Pose, crew: CrewMesh[], fight: Fight, spray: Spray, wake: Wake, audio: Audio) {
     this.slot = slot; this.fight = fight; this.spray = spray; this.wake = wake; this.audio = audio; this.crew = crew;
     this.view = new ArmsView(camera, slot);
     this.steel = new Steel(fight, audio);
@@ -131,7 +131,7 @@ export class Weapons {
       this.strikes(slot);
       if (item === ITEM.SWORD) this.steel.swing(me.cut ?? 0, 0, me.frame === FRAME.WATER);
     }
-    this.view.update(eyes && !this.busy, item, this.since[slot], loading(item, me.charge ?? 0), me.cut ?? 0, me.guard ?? 0, me.frame === FRAME.WATER, me.grounded ? Math.hypot(me.vx, me.vz) : 0, dt);
+    this.view.update(eyes, this.busy ? ITEM.HANDS : item, this.since[slot], loading(item, me.charge ?? 0), me.cut ?? 0, me.guard ?? 0, me.frame === FRAME.WATER, me.grounded ? Math.hypot(me.vx, me.vz) : 0, dt);
     this.eye.copy(camera.position);
     if (item === ITEM.SWORD) this.steel.update(this.view.fencer, me.frame === FRAME.WATER, feet, controls.aimYaw, controls.aimPitch, this.timber(T), dt);
     this.trail(slot, eyes, camera);

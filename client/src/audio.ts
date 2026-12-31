@@ -1,6 +1,7 @@
 import { forge, type BladeSound } from './forge.ts';
 import { Player } from './music/player.ts';
 import { RATE } from './music/synth.ts';
+import { Voices } from './voices.ts';
 import { TOLD, type Told, type Wrath } from './wrath.ts';
 
 /** What each slider in the Esc panel moves. `all` is over the other three. */
@@ -29,6 +30,10 @@ export class Audio {
   private under = false;
   /** The band. See `client/src/music`. */
   music: Player | undefined;
+  /** Everybody's spoken words: `audio.voices?.say(who, line, at)`. There from the moment the sound card is open. */
+  voices: Voices | undefined;
+  /** Effects go through this, and step back while somebody has something to say. */
+  private room!: GainNode;
   private levels: Record<Group, number> = { all: 0.64, music: 0.25, effects: 1, voices: 1 };
 
   /** Browsers only allow sound after a click or key, so this is called from one. */
@@ -50,7 +55,7 @@ export class Audio {
     // Loud effects are squashed together. Music goes round that, or every cannon would make it gasp, and a last limiter keeps the sum clean.
     const squash = c.createDynamicsCompressor(), limit = c.createDynamicsCompressor();
     limit.threshold.value = -2; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.002; limit.release.value = 0.12;
-    effects.connect(squash); voices.connect(squash);
+    this.room = c.createGain(); effects.connect(this.room).connect(squash); voices.connect(squash);
     squash.connect(all); music.connect(all);
     this.water = c.createBiquadFilter(); this.water.type = 'lowpass'; this.water.Q.value = 0.4; this.water.frequency.value = 16000;
     all.connect(this.water).connect(limit).connect(c.destination);
@@ -58,6 +63,12 @@ export class Audio {
     const loose = (g: 'effects' | 'voices') => { const n = c.createGain(); n.gain.value = this.levels[g] * MIGHT; n.connect(all); return n; };
     this.might = { effects: loose('effects'), voices: loose('voices') };
     this.music = new Player(c, music);
+    // Speech goes round the squash as the guardians do: through it, a broadside would swallow the scream that warns of it.
+    this.voices = new Voices(c, this.might.voices, (seconds, deep) => {
+      const g = this.room.gain, t = c.currentTime;
+      g.cancelScheduledValues(t); g.setTargetAtTime(deep, t, 0.03); g.setTargetAtTime(1, t + seconds, 0.25);
+      this.music!.give(1 - deep);
+    });
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -182,9 +193,10 @@ export class Audio {
   /** An ultimate is ready: a rising call on a bosun's pipe, with a bell under it. */
   brim(): void { this.play(0, 1, (_v, a) => { a.tone(0.16, 1180, 1190, 0.16); a.tone(0.2, 1200, 2050, 0.2, 0.14); a.tone(0.15, 2040, 2020, 0.55, 0.32); a.tone(0.2, 660, 655, 1.2, 0.3); a.tone(0.1, 1320, 1310, 0.9, 0.3); }); }
   /** Somebody roars an ultimate, `who` by their hero, with a drum under it. Heard all over the fight. */
-  roar(far: number, who: number): void {
+  roar(far: number, who: number, spoken = false): void {
     const f = [0, 122, 150, 205, 92, 236, 178, 164, 218, 138, 196][who] ?? 130;
-    this.play(far, 90, (v, a) => {
+    // Until their own scream is here, two rough syllables stand in for it.
+    if (!spoken) this.play(far, 90, (v, a) => {
       for (const [at, up, down, long] of [[0, 1.2, 1.7, 0.16], [0.17, 1.75, 1.6, 0.2], [0.38, 2, 0.95, 0.62]]) {
         a.tone(0.24 * v, f * up, f * down, long, at, 'sawtooth'); a.tone(0.1 * v, f * up * 2.02, f * down * 2, long, at, 'square'); a.hiss(0.2 * v, 1100, 1700 * down / 1.6, long, at, 'bandpass');
       }

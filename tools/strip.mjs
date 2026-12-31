@@ -2,7 +2,7 @@
 //   node tools/strip.mjs [smash reap rush rampage whirl fling leap pull ring turn reeling snap rake pounce balk ...] [part2] [part3]      the guardians, seen by somebody four paces off
 //   node tools/strip.mjs [fall back cleave lunge draw guard rest chain ...] [third] [model]      writes .shots/strip-<name>.png
 // Twelve frames to a strip, left to right and down. `third` shows the same moments from outside, from the front quarter.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -13,7 +13,8 @@ globalThis.document ??= { createElement: () => ({ width: 1, height: 1, getContex
 globalThis.self ??= globalThis;
 const root = new URL('../client/', import.meta.url), at = createRequire(new URL('package.json', root));
 const THREE = await import(pathToFileURL(at.resolve('three').replace('three.cjs', 'three.module.js')).href);
-const { ArmsView } = await import(new URL('src/scene/arms.ts', root).href);
+const { ArmsView } = await import(new URL('src/scene/arms.ts', root).href), { lendHand } = await import(new URL('src/scene/hands.ts', root).href);
+{ const f = readFileSync(new URL('public/hands.bin', root)); lendHand(f.buffer.slice(f.byteOffset, f.byteOffset + f.length)); }
 const { CrewMesh } = await import(new URL('src/scene/crew.ts', root).href);
 const models = await import(new URL('src/scene/models/index.ts', root).href);
 const { CUT, ITEM, STROKES } = await import(new URL('../shared/src/index.ts', import.meta.url).href);
