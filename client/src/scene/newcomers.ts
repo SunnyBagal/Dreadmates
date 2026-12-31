@@ -16,13 +16,13 @@ export const wearerOf = (look: number): number => (look < 4 ? look + 1 : look < 
 export const LOOKS: readonly Look[] = [
   { skin: 0xa36c49, coat: 0x20385a, trim: 0xe0a63c, legs: 0x1a2136, hair: 0xe9eef2, belly: 0.88 }, // Gale: hair and cloak blown to one side, the star of a compass behind her, lightning
   { skin: 0xe3c7ab, coat: 0x47245f, trim: 0xd9b64a, legs: 0x18121e, hair: 0x18121b, belly: 0.84 }, // Silk: a collar like bat's wings, a stovepipe hat, half a cracked mask
-  { skin: 0x6f4630, coat: 0xe9b32c, trim: 0xf6efe0, legs: 0x7a3f2a, hair: 0x1d1412, belly: 1.3 }, // Saffron: apron, head wrap, a cauldron on the back
+  { skin: 0x8a5436, coat: 0xeaa92c, trim: 0xf6ecdb, legs: 0x8f2f2c, hair: 0x2a1512, belly: 1 }, // Saffron: a mane of dark waves under a scarf, a laced bodice, swinging skirts, a copper pot
   { skin: 0xd8996c, coat: 0xc93f7c, trim: 0x5ec0a5, legs: 0x4a3b63, hair: 0x5a2c17, belly: 0.9 }, // Juno: two great buns, short waistcoat, a pack to steal into
   { skin: 0xc48b68, coat: 0x2f4d52, trim: 0xe6dcc3, legs: 0x23282b, hair: 0x8e9092, belly: 1.16 }, // Marlow: the jaw of a whale over her shoulders, his ribs on her chest, irons on her back
   { skin: 0xc08a62, coat: 0x443f4c, trim: 0xff7a2a, legs: 0x131116, hair: 0x1a171c, belly: 0.86 }, // Smoke: a hood like a spearhead, a storm lantern for a face, a burnt coat with smoke climbing off it
 ];
 /** How wide and how tall each stands. */
-export const BUILDS: readonly (readonly [number, number])[] = [[0.98, 1.12], [0.93, 1.06], [1.18, 0.95], [0.9, 0.82], [1.12, 1.16], [0.96, 1.08]];
+export const BUILDS: readonly (readonly [number, number])[] = [[0.98, 1.12], [0.93, 1.06], [1, 1.02], [0.9, 0.82], [1.12, 1.16], [0.96, 1.08]];
 
 const GALE = 0, SILK = 1, SAFFRON = 2, MARLOW = 4;
 const ring = (n: number, i: number, r: number): [number, number] => [Math.cos((i / n) * Math.PI * 2) * r, Math.sin((i / n) * Math.PI * 2) * r];
