@@ -34,7 +34,7 @@ const PLANS: Record<number, Plan> = {
   4: { top: 13.8, upper: [{ yard: 12.9, half: 1.9, clew: 8.1, wide: 2.5, arch: 2.9 }], out: 3.9, up: 1.15,
     heads: [[0.97, 12.2, 3.1, 5], [0.12, 7.6, 2.5, 4.1]], gaff: { tack: [4.6, -0.25], clew: [4.75, -4.7], throat: 7.5, peak: [9.6, -3.7] } },
   1: { top: 17, upper: [{ yard: 15.8, half: 2.4, clew: 9.85, wide: 3.15, arch: 3.1 }], out: 4.9, up: 1.4,
-    heads: [[0.97, 15.2, 4.6, 5.5], [0.5, 10.3, 4, 4.8], [0.02, 8.4, 3, 4.7]] },
+    heads: [[0.97, 15.2, 4.6, 5.5], [0.5, 10.3, 4, 4.8], [0.1, 8.4, 3, 4.8]] },
   // The Brig: a foremast right up in her bows, where nobody can walk.
   2: { top: 29.2, upper: [{ yard: 23.4, half: 4, clew: 16.6, wide: 5.1, arch: 3.4 }, { yard: 27.8, half: 2.8, clew: 23.7, wide: 3.7, arch: 0.8 }], out: 7, up: 2.2,
     fore: { z: 12.05, r: 0.25, top: 25.2, stand: 15.9, yards: [{ yard: 15.2, half: 3.4, clew: 10.3, wide: 3.7, arch: 0.8 }, { yard: 20.4, half: 2.6, clew: 15.5, wide: 3.2, arch: 1 }, { yard: 24.1, half: 1.8, clew: 20.7, wide: 2.4, arch: 0.6 }] },
