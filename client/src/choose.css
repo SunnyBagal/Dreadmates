@@ -130,6 +130,7 @@
 .choose .friends .invite:hover { background: #dce5ff36; }
 .choose-bar .main { align-self: center; padding: 0 1.45em; height: 3.15em; font-size: 1.42em; border-radius: .22em; white-space: nowrap; background: var(--accent); color: #1b130e; }
 .choose-bar .main:hover { background: #ffdda3; }
+.choose-bar .main:disabled { cursor: wait; filter: saturate(.35) brightness(.75); }
 /* An open seat was pressed: here is where mates are added. */
 :where(.choose) .roster.point .along:enabled { animation: here .55s 3 alternate; }
 @keyframes here { to { background: #b64c1c; border-color: white; scale: 1.18; } }

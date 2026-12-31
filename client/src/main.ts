@@ -371,10 +371,14 @@ function frame(now: number): void {
   drawNames(dt);
 
   renderer.info.reset();
-  if (mode === 'title' && warm.done) return;
+  if (mode === 'title' && warm.done && chooser.prepared) return;
   const drawing = performance.now(), weigh = easing && warm.done && pace.asks;
   if (warm.shown) wake.render(renderer, camera.position.x, camera.position.z, dt);
-  if (mode === 'choosing') chooser.frame(renderer, dt); else warm.render();
+  // The choosing screen is made first, as it can be opened first. The rest is drawn behind it, or behind the title.
+  if (warm.shown && !chooser.prepared) {
+    do { chooser.prepare(renderer); drawn(renderer.getContext()); } while (!chooser.prepared && performance.now() - drawing < 12);
+  } else if (mode !== 'choosing') warm.render();
+  else { if (!warm.done) warm.render(true); chooser.frame(renderer, dt); }
   if (mode === 'playing') dazed.update(net.self, sway, performance.now() * 0.001, audio);
   if (!warm.done) return;
   stats.calls = renderer.info.render.calls;
@@ -758,7 +762,8 @@ async function grabMouse(say: HTMLElement): Promise<void> {
   say.textContent = 'Your browser is still holding the mouse. Click again.';
 }
 // A test goes straight on deck, and so does whoever comes back to a place they already had.
-board.onclick = () => { if ((testing && params.get('choose') !== '1') || net?.returned) void grabMouse(status); else setMode('choosing'); };
+const straight = (): boolean => (testing && params.get('choose') !== '1') || !!net?.returned;
+board.onclick = () => { if (straight()) void grabMouse(status); else setMode('choosing'); };
 chooser.onPick = (hero) => { if (warm.shown) audio.voices?.greet(hero); };
 chooser.onReady = () => void grabMouse(status);
 $('crewing').onclick = () => setMode('choosing');
@@ -976,14 +981,18 @@ async function start(): Promise<void> {
   joined.timeline.resync();
   last = performance.now();
   requestAnimationFrame(frame);
-  await warm.all;
-  chooser.prepare(renderer);
-  mark('drawn');
-  joined.timeline.resync();
+  // Whoever has a pirate to choose can do so while the rest is made ready, and goes on deck when it is.
+  chooser.wait(true);
+  await Promise.all([chooser.made, straight() ? warm.all : warm.big]);
   const waiting = [0, 1, 2, 3].filter((i) => i !== joined.slot && !joined.isBot(i)).map((i) => joined.nameOf(i)).filter(Boolean);
   status.textContent = note + (waiting.length ? `${new Intl.ListFormat('en').format(waiting)} ${waiting.length > 1 ? 'are' : 'is'} aboard already. Meet them on deck.` : 'Sail solo or invite up to three friends.');
   board.disabled = false;
   $('extras').hidden = false;
+  mark('open');
+  await warm.all;
+  mark('drawn');
+  joined.timeline.resync();
+  chooser.wait(false);
   loadMs = performance.now() - began;
 }
 let loadMs = 0;
@@ -995,7 +1004,7 @@ start().catch((e) => {
 if (testing) {
   Object.assign(window, {
     __dm: {
-      ready: () => !!net && !board.disabled,
+      ready: () => loadMs > 0 && !board.disabled,
       net: () => net, draw: () => renderer.render(scene, camera), constellations, parts: () => ({ sky, stars: constellations.mesh, ocean: ocean.mesh, ship: ship.group, enemy: fight.foes[0].ship.group, enemy2: fight.foes[1].ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group, below: depths.group, guards: guards.group }), env, pace: () => ({ sharp: pace.sharp, shadows: pace.shadows }), def: () => def, stats, controls, renderer, fight: () => fight, weapons: () => weapons, hud, sea, pose, memory, handy: () => reachable,
       invite: inviteLink, weather, volcano, crew, abilities, guards, sharks, depths, names, flagMaker, lookout, ship: () => ship,
       audio,
