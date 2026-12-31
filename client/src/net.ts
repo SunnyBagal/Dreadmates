@@ -16,7 +16,7 @@ interface Voyage { mark?: number }
 interface Voyage { /** Missing until we are near the black island. */ guards?: ArrayLike<Drawing> }
 interface Voyage { tune: number; tuneAt: number; take: number; danger: number }
 /** What the abilities have set up in the world and laid on the crew, and the ultimates. See `moves.ts` in the shared rules. */
-interface Voyage { works: ArrayLike<Work>; boons: ArrayLike<number>; ults: ArrayLike<number>; calling: Calling }
+interface Voyage { works: ArrayLike<Work>; boons: ArrayLike<number>; ults: ArrayLike<number>; /** By slot, for the mates: ORDER and HELM. */ told?: ArrayLike<number>; doing?: ArrayLike<number>; calling: Calling }
 type Input = { data: PlayerInput; send(): number };
 
 export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number; mates?: number; hero?: number; name?: string; team?: number[]; fleet?: number; /** Our own flag, for a ship that is only just setting out. */ flag?: string }

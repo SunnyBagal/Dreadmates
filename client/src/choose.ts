@@ -197,6 +197,8 @@ export class Chooser {
     this.go.focus({ preventScroll: true });
   }
   close(): void { this.root.hidden = true; }
+  /** The portrait of a hero, once they have been drawn. */
+  face(hero: number): HTMLCanvasElement | undefined { return this.cards[HEROES.findIndex((h) => h.id === hero)]?.face; }
   get opened(): boolean { return !this.root.hidden; }
 
   private who(hero: number) { for (const p of this.net?.voyage.players.values() ?? []) if (p.hero === hero && p.slot !== BO) return p; return undefined; }

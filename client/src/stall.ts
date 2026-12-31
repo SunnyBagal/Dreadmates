@@ -63,7 +63,7 @@ export class Stall {
   /** A key went down in play. True if the list had a use for it. `act` is what F would do. */
   key(code: string, act: string): boolean {
     if (!this.near) return false;
-    if (code === 'KeyE' || (code === 'KeyF' && act === 'trade')) { this.show(!this.open); return true; }
+    if (code === 'Tab' || (code === 'KeyF' && act === 'trade')) { this.show(!this.open); return true; }
     const n = this.open ? WARES.findIndex((_, i) => code === `Digit${i + 1}` || code === `Numpad${i + 1}`) : -1;
     if (n < 0 || this.rows[n].box.hidden) return false;
     this.rows[n].ask(); this.send(n);

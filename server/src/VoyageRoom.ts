@@ -120,7 +120,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.mark = 0;
     this.state.swell = this.sea.swell = this.bo.swell = Object.assign(new SwellSchema(), { from: 0, x: 0, z: 0, dir: 0 });
     this.state.mate = MATE.WAITING;
-    for (let i = 0; i < BODIES; i++) this.state.hp.push(HP.full);
+    for (let i = 0; i < BODIES; i++) { this.state.hp.push(HP.full); this.state.told.push(0); this.state.doing.push(0); }
     const colours = new Colours(this.state, this.crew, options.flag);
     this.onMessage('flag', (c, v: unknown) => colours.hoist(c.sessionId, v));
     this.state.tune = this.state.tuneAt = this.state.take = this.state.danger = 0;
@@ -173,7 +173,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.onMessage('weather', (_c, v: unknown) => { this.stormTarget = finite(v, 0, 1, this.stormTarget); });
     this.onMessage('crew', (c, m: unknown) => {
       const p = this.state.players.get(c.sessionId), o = (m ?? {}) as Record<string, unknown>;
-      if (p) this.brains.order(p, Math.floor(finite(o.order, 0, ORDER.ULTIMATE, 0)), Math.floor(finite(o.who, -1, BO, -1)), finite(o.yaw, -10, 10, p.yaw), finite(o.pitch, -1.6, 1.6, 0));
+      if (p) this.brains.order(p, Math.floor(finite(o.order, 0, ORDER.SAVE, 0)), Math.floor(finite(o.who, -1, BO, -1)), finite(o.yaw, -10, 10, p.yaw), finite(o.pitch, -1.6, 1.6, 0));
     });
     this.onMessage('mark', (c, id: unknown) => {
       const p = this.state.players.get(c.sessionId);
