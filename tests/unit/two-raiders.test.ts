@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { FOES, FOE_MEN, FRAME, MEN, RAIDER, RAIDERS, foeFrame, foeMan, foeOf, manSlot, onDeck, onFoe, rng, shipsApart, Sea, DT } from '@dreadmates/shared';
-import { Battle } from '../../server/src/battle.ts';
+import { Battle, RAID } from '../../server/src/battle.ts';
 import { CAPTAIN } from '../../server/src/captain.ts';
 import { LINES } from '../../server/src/brain/talk.ts';
 import { FOE, freshShip } from '../../server/src/foe.ts';
@@ -82,6 +82,17 @@ describe('two raiders at once', () => {
     expect(said.length).toBe(1);
     expect(nearest).toBeGreaterThan(70);
     until(() => one.fought > CAPTAIN.waits + 45, 60); expect(far(two)).toBeLessThan(70);
+  });
+  it('leave a crew alone for 150 s of open sea after a raid, unless there is a chest aboard', () => {
+    const t = new TestRoom({ seed: 4 }); t.join('a'); const { battle, haul, sim } = t.room as any;
+    const drift = (s: number) => { for (let i = 0; i < s; i++) { Object.assign(sim, { x: 520, z: -380, anchor: 0, sail: 0, speed: 0 }); t.run(1); } };
+    const away = () => { battle.foes[0].flood = 2; drift(1); };
+    t.cheat('a', { at: [520, -380, 0], anchor: 0, sail: 0, speed: 0, next: RAID.wait });
+    drift(RAID.wait - 3); expect(battle.any).toBe(false); drift(5); expect(battle.any).toBe(true);
+    away(); expect(battle.any).toBe(false);
+    drift(145); expect(battle.any).toBe(false); drift(7); expect(battle.any).toBe(true);
+    away(); drift(20); expect(battle.any).toBe(false);
+    haul.aboard = true; drift(12); expect(battle.any).toBe(true);
   });
   it('never lie inside one another', () => {
     const w = between();

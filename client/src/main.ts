@@ -937,7 +937,7 @@ async function start(): Promise<void> {
   if (num('ship') !== undefined) delete choice.level;
   // A crew's first ship is the smallest.
   else choice.level ??= SLOOP.level;
-  const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour'), mates: num('mates'), drawn: num('drawn'), start: num('start'), t: num('clock'), hero: num('hero'), flag: savedFlag(), ...(testing && params.get('choose') !== '1' ? {} : choice) };
+  const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour'), mates: num('mates'), drawn: num('drawn'), ...(testing ? { tempest: num('tempest') } : {}), start: num('start'), t: num('clock'), hero: num('hero'), flag: savedFlag(), ...(testing && params.get('choose') !== '1' ? {} : choice) };
   const before = status.textContent;
   const { net: joined, fresh } = await joinFor(roomId, (id) => Net.join({ roomId: id, ...options }), (what) => { status.textContent = what; });
   status.textContent = before;

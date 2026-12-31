@@ -28,7 +28,7 @@ export function crew(kind, seed, voyages = 10) {
   st.players.set('a', p);
   const ship = freshShip(), sea = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 }, pier = { ...sea, ...berthOf(TRADER, CUTTER.beam) }, lines = [];
   const luck = rng(seed + 7777), lot = rng(seed + 555), isles = Number(process.env.ISLES ?? 0);
-  const draw = rng(seed + 9191); let met = 0; const ends = {}; let hull = 1, hurt = 0, spent = 0, great = 0, day;
+  const draw = rng(seed + 9191); let met = 0, sore = false; const ends = {}; let hull = 1, hurt = 0, spent = 0, great = 0, day;
   const between = ([a, b]) => a + r() * (b - a);
   /** Bring what floats aboard, or as much of it as this crew manages. */
   const gather = () => {
@@ -58,8 +58,8 @@ export function crew(kind, seed, voyages = 10) {
   };
   /** One raid as it was really fought. It was fought from a whole ship, so what it took from her comes off what is left of ours, and a ship that has less than that goes down. */
   const drawn = (chest) => {
-    // As the server has it: never two for the first of a voyage, nor for one person who has sold nothing.
-    const pair = met > 0 && (st.voyage >= RAID.pair || PEOPLE > 1) && draw() < RAID.two[PEOPLE], sort = !st.voyage && !met ? 'first' : pair ? 'pair' : 'next', of = LOT.filter((o) => o.kind === sort), o = of[Math.floor(draw() * of.length)]; met++;
+    // As the server has it: never two for the first of a voyage, nor for one person who has sold nothing, nor for one alone whose last raid was two or cost the ship.
+    const pair = met > 0 && (st.voyage >= RAID.pair || PEOPLE > 1) && !(PEOPLE === 1 && sore) && draw() < RAID.two[PEOPLE], sort = !st.voyage && !met ? 'first' : pair ? 'pair' : 'next', of = LOT.filter((o) => o.kind === sort), o = of[Math.floor(draw() * of.length)]; met++; sore = pair || o.end === 'our ship lost';
     pass(o.seconds, 0); ends[o.end] = (ends[o.end] ?? 0) + 1; hurt += between(k.wounds); if (hurt > HP.full * 1.5) hurt = 40;
     if (o.end !== 'our ship lost') hull -= 1 - o.hull;
     if (o.end === 'our ship lost' || hull <= 0.02) return founder(chest);
