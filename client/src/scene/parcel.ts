@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Isle, Land } from './land.ts';
+import { holds, lend, shapeOf, type Hold } from './models/hand.ts';
 
 /** A mesh's numbers, as they travel from a worker to the page. */
 interface Parcel { index?: Uint16Array | Uint32Array; parts: Record<string, { array: THREE.TypedArray; size: number }>; ball: [number, number, number, number]; count: number }
@@ -36,6 +37,10 @@ export const unpackLand = (l: LandParcel): Land => ({
   }),
   gardens: l.gardens.map(({ shape, ...at }) => ({ ...at, geometry: unpack(shape) })),
 });
+/** The shapes of the hands, which are wanted before the land. */
+export interface HandParcel { hands: { hold: Hold; skin: number; shape: Parcel }[] }
+export const packHands = (): HandParcel => ({ hands: holds().map((hold) => { const { g, skin } = shapeOf(hold); return { hold, skin, shape: pack(g) }; }) });
+export const lendHands = (p: HandParcel): void => { for (const { hold, skin, shape } of p.hands) lend(hold, unpack(shape), skin); };
 /** What is handed over, not copied. */
 export function cargo(l: LandParcel): ArrayBuffer[] {
   const out = new Set<ArrayBuffer>(), of = (p?: Parcel): void => { if (!p) return; if (p.index) out.add(p.index.buffer as ArrayBuffer); for (const a of Object.values(p.parts)) out.add(a.array.buffer as ArrayBuffer); };
@@ -48,7 +53,7 @@ export function cargo(l: LandParcel): ArrayBuffer[] {
 export function loadLand(kit: () => Promise<import('./kit.ts').Kit>): Promise<Land> {
   return new Promise<LandParcel>((ok, no) => {
     const w = new Worker(new URL('./land-worker.ts', import.meta.url), { type: 'module' });
-    w.onmessage = (e: MessageEvent<LandParcel>) => { w.terminate(); ok(e.data); };
+    w.onmessage = (e: MessageEvent<LandParcel | HandParcel>) => { if ('hands' in e.data) return lendHands(e.data); w.terminate(); ok(e.data); };
     w.onerror = (e) => { w.terminate(); no(new Error(e.message)); };
   }).then(unpackLand, async (e) => { console.warn('The islands are made without a worker.', e); return (await import('./land.ts')).raise(await kit()); });
 }
