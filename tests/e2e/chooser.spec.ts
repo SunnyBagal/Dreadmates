@@ -162,8 +162,8 @@ test('a friend joins by typing the code, and is told plainly when a code will no
   const field = b.getByLabel('Join with a code'), say = b.locator('#join-say'), tell = async (text: string) => { await field.fill(text); await field.press('Enter'); };
   await tell('hello'); await expect(say).toContainText('five letters');
   await tell(own); await expect(say).toContainText('your own ship');
-  // Every place taken by a friend.
-  await a.evaluate(async () => { const { net } = window.__dm, port = Number(new URLSearchParams(location.search).get('port')); window.more = await Promise.all([2, 3, 4].map((hero) => net().constructor.join({ roomId: net().room.roomId, port, hero }))); });
+  // Every place taken by a friend. Each is a new one, not somebody coming back to the seat this page remembers.
+  await a.evaluate(async () => { const { net } = window.__dm, port = Number(new URLSearchParams(location.search).get('port')); window.more = []; for (const hero of [2, 3, 4]) { sessionStorage.removeItem('dm-seat'); window.more.push(await net().constructor.join({ roomId: net().room.roomId, port, hero })); } });
   await tell(code); await expect(say).toContainText('Four is a full crew');
   await a.evaluate(() => Promise.all(window.more.map((n: any) => n.leave())));
   await expect.poll(() => a.evaluate(() => window.__dm.net().crewSize)).toBe(1);
