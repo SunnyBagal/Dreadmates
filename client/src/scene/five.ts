@@ -1,0 +1,293 @@
+import { B, type Look } from './bones.ts';
+import { Builder, type V } from './build.ts';
+import { Clay, mix, ring, step, type Hang } from './clay.ts';
+import { mitt } from './models/hand.ts';
+
+/** Rook, Ember, Nix, Tully and Smoke: five bodies sculpted whole, not dressed on the plain one. */
+
+const L = B.legL, R = B.legR;
+/** Cloth below the belt goes with whichever leg is nearer, more the lower it hangs. `stiff` is how much of it stays with the hips. */
+const skirt = (stiff = 0.35, from = 0.72, to = 0.25) => (p: V): Hang => { const k = (1 - stiff) * step(from, to, p[1]), l = step(-0.16, 0.16, p[0]); return [[B.hips, 1 - k], [L, k * l], [R, k * (1 - l)]]; };
+/** Cloth over the shoulders goes a little with the arms. */
+const cape = (k = 0.4) => (p: V): Hang => { const a = k * step(0.2, 0.42, Math.abs(p[0])); return [[B.torso, 1 - a], [p[0] > 0 ? B.armL : B.armR, a]]; };
+/** Hands as the others have them, on the ends of the arms. */
+function hands(c: Clay, skin: number, size = 1.4): void {
+  for (const s of [1, -1] as const) { const b = new Builder(); b.color(0xffffff); mitt(b, s, [s * 0.385, 0.6, 0.012], size, size * 0.0116); c.on = s > 0 ? B.handL : B.handR; c.color(skin); c.lay(b.build()); }
+}
+/** An arm from the shoulder to the wrist, bending softly at the elbow. `r` is its thickness at the shoulder, above the elbow, below it and at the wrist. */
+function arm(c: Clay, s: 1 | -1, r: [number, number, number, number], seg = 9): void {
+  const up = s > 0 ? B.armL : B.armR, low = s > 0 ? B.handL : B.handR; c.on = (p) => { const k = step(0.92, 0.82, p[1]); return [[up, 1 - k], [low, k]]; };
+  c.tube([[s * 0.27, 1.17, 0], [s * 0.315, 1.12, 0], [s * 0.34, 1.0, 0], [s * 0.36, 0.89, 0], [s * 0.37, 0.8, 0], [s * 0.38, 0.69, 0]], [r[0] * 0.75, r[0], (r[0] + r[1]) / 2, r[1], r[2], r[3]], seg, { up: [0, 0, 1] });
+}
+/** A leg in trousers, bending at the knee. */
+function leg(c: Clay, s: 1 | -1, r: [number, number, number], foot = 0.1, seg = 9): void {
+  const up = s > 0 ? L : R, low = s > 0 ? B.footL : B.footR; c.on = (p) => { const k = step(0.44, 0.33, p[1]); return [[up, 1 - k], [low, k]]; };
+  c.tube([[s * 0.12, 0.76, 0], [s * 0.13, 0.6, 0], [s * 0.13, 0.42, 0.005], [s * 0.13, 0.34, 0], [s * 0.13, foot, -0.005]], [r[0], r[0], r[1], r[1], r[2]], seg, { caps: [false, true] });
+}
+/** A boot with a heel and a turned-over top. */
+function boot(c: Clay, s: 1 | -1, hex: number, top: number, o: { r?: number; cuff?: number; toe?: number } = {}): void {
+  const r = o.r ?? 0.098; c.on = s > 0 ? B.footL : B.footR; const x = s * 0.13;
+  c.color(hex); c.tube([[x, top, -0.005], [x, 0.2, -0.008], [x, 0.1, 0]], [r * 1.18, r, r * 0.98], 10, { caps: [false, false] });
+  c.loft([ring([x, 0.13, 0.01], r * 0.95, r * 1.02, 12), ring([x + s * 0.004, 0.085, 0.05], r * 1.08, r * 1.65, 12, { square: 2.4 }), ring([x + s * 0.004, 0.035, 0.062], r * 1.14, r * 1.84 + (o.toe ?? 0), 12, { square: 2.4 })]);
+  c.color(0x17110d); c.loft([ring([x + s * 0.004, 0.036, 0.062], r * 1.2, r * 1.92 + (o.toe ?? 0), 12, { square: 2.4 }), ring([x + s * 0.004, 0.004, 0.062], r * 1.18, r * 1.88 + (o.toe ?? 0), 12, { square: 2.4 })], { caps: [true, true] });
+  if (o.cuff !== undefined) { c.color(o.cuff); c.loft([ring([x, top + 0.015, -0.005], r * 1.02, r * 1.02, 10), ring([x, top + 0.02, -0.005], r * 1.35, r * 1.35, 10), ring([x, top - 0.07, -0.005], r * 1.42, r * 1.42, 10), ring([x, top - 0.072, -0.005], r * 1.2, r * 1.2, 10)]); }
+}
+
+/**
+ * Smoke, the Shadow. A man the fire left behind and never quite let go of: he stands still, and it is the stillness that frightens.
+ * A tall hood like a spearhead, a coat burnt to rags that hides his feet, and smoke that climbs off his back. Soot, bone, and an ember.
+ */
+function smoke(c: Clay, K: Look): void {
+  const soot = K.coat, dark = 0x131116;
+  // Boots, seldom seen, and bound legs.
+  for (const s of [1, -1] as const) { c.color(dark); leg(c, s, [0.1, 0.085, 0.075]); boot(c, s, 0x1d191c, 0.34, { r: 0.088, toe: 0.02 }); }
+  // The coat: narrow in the waist, then down to the ankles, its hem burnt into long points.
+  const N = 24, torn = (i: number): number => (i % 2 ? 0.13 : 0) + [0.0, 0.05, 0.02, 0.09, 0.03, 0.12, 0.01][i * 3 % 7], fold = (k: number) => (g: number, i: number): number => (i % 2 ? k : -k) + Math.sin(g * 3 + 1) * k * 0.6;
+  c.on = B.torso; c.color(soot); c.loft([ring([0, 1.2, -0.01], 0.12, 0.11, N), ring([0, 1.14, 0], 0.27, 0.19, N), ring([0, 0.98, 0], 0.265, 0.215, N), ring([0, 0.8, 0], 0.215, 0.185, N), ring([0, 0.72, 0], 0.235, 0.2, N)]);
+  c.on = skirt(0.3); const hem = (i: number): number => 0.07 + torn(i);
+  const skin = [ring([0, 0.76, 0], 0.228, 0.196, N), ring([0, 0.6, -0.01], 0.275, 0.25, N, { push: fold(0.014) }), ring([0, 0.38, -0.02], 0.325, 0.31, N, { push: fold(0.026) }), ring([0, 0, -0.035], 0.38, 0.38, N, { push: fold(0.032), lift: (_, i) => hem(i) + 0.03 }), ring([0, 0, -0.04], 0.39, 0.395, N, { push: fold(0.034), lift: (_, i) => hem(i) })];
+  c.loft(skin.slice(0, 4), { shade: (r, i) => (i % 2 ? 0.72 : 1.25) * (1 - r * 0.03), lining: 0x2a1512 });
+  c.glow = 0.55; c.loft(skin.slice(3), { hex: (r, i) => (r === 0 ? (i % 3 ? 0x3a1612 : soot) : i % 4 === 1 ? 0xff7a2a : 0x7a2410), lining: 0x5a1c0e }); c.glow = 0;
+  // Belt and a black sash with its ends hanging.
+  c.on = B.torso; c.color(0x0f0d11); c.loft([ring([0, 0.83, 0], 0.222, 0.192, N), ring([0, 0.82, 0], 0.238, 0.208, N), ring([0, 0.75, 0], 0.244, 0.214, N), ring([0, 0.74, 0], 0.226, 0.196, N)]);
+  c.on = B.hips; c.sway = (p) => step(0.74, 0.2, p[1]) * 0.03; c.loft([[[-0.1, 0.78, 0.2], [-0.02, 0.78, 0.215]], [[-0.12, 0.54, 0.27], [-0.03, 0.54, 0.288]], [[-0.15, 0.3, 0.32], [-0.06, 0.24, 0.345]]], { open: true, lining: 0x0f0d11 }); c.sway = 0;
+  // Sleeves, wide and torn at the wrist over bound arms.
+  for (const s of [1, -1] as const) {
+    c.color(soot, 0.92); arm(c, s, [0.115, 0.09, 0.082, 0.07]); c.on = s > 0 ? B.handL : B.handR;
+    c.loft([ring([s * 0.362, 0.9, 0], 0.085, 0.085, 12), ring([s * 0.372, 0.78, -0.01], 0.115, 0.125, 12), ring([s * 0.38, 0.7, -0.02], 0.132, 0.15, 12, { lift: (_, i) => -[0.02, 0.07, 0, 0.05, 0.015, 0.08][i % 6] })], { shade: (_, i) => (i % 2 ? 1.12 : 0.86), lining: 0x1c0f0d });
+    c.color(0x37323a); for (let k = 0; k < 4; k++) c.tube([[s * 0.372 - 0.0, 0.735 - k * 0.026, 0], [s * 0.374, 0.715 - k * 0.026, 0]], [0.062, 0.06], 8, { shade: () => (k % 2 ? 0.8 : 1.1) });
+  }
+  hands(c, 0x2b262c);
+  // The mantle over the shoulders: a second hem of points, longer behind.
+  const M = 24, back = (g: number): number => Math.max(0, -Math.sin(g)), points = (i: number): number => [0, 0.09, 0.015, 0.06, 0.02, 0.12][i * 5 % 6];
+  c.on = cape(0.45); c.color(soot, 1.18);
+  c.loft([ring([0, 1.3, -0.02], 0.15, 0.15, M), ring([0, 1.235, -0.015], 0.24, 0.2, M), ring([0, 1.17, -0.015], 0.4, 0.25, M, { push: fold(0.006) }), ring([0, 1.04, -0.02], 0.455, 0.285, M, { push: fold(0.014), lift: (g) => -back(g) * 0.1 }), ring([0, 0.93, -0.03], 0.48, 0.31, M, { push: fold(0.02), lift: (g, i) => -back(g) * 0.2 - points(i) })], { shade: (r, i) => (i % 2 ? 1.22 : 0.78) * (r > 3 ? 0.85 : 1), lining: 0x1d1112 });
+  // The hood. Its rings run from the back of the skull to the mouth of it, which hangs forward to a peak before the brow.
+  c.on = B.head; const H = 18, mouth = (y: number, w: number, h: number, peak: number, z: number): V[] => Array.from({ length: H }, (_, i): V => { const g = i / H * Math.PI * 2, u = Math.sin(g), q = Math.cos(g), top = Math.max(0, u), low = Math.max(0, -u); return [q * w * (1 - top ** 2 * 0.34) * (1 - low * low * 0.3), y + u * h + top ** 6 * peak, z + top ** 4 * peak * 1.3 - low * 0.05]; });
+  const hood = [mouth(1.5, 0.03, 0.03, 0, -0.3), mouth(1.49, 0.16, 0.18, 0.01, -0.24), mouth(1.46, 0.245, 0.265, 0.03, -0.1), mouth(1.45, 0.268, 0.29, 0.05, 0.06), mouth(1.445, 0.262, 0.285, 0.065, 0.18), mouth(1.44, 0.242, 0.265, 0.075, 0.25), mouth(1.44, 0.215, 0.235, 0.07, 0.24)];
+  c.color(soot, 1.12); c.loft(hood, { shade: (r, i) => (r > 4 ? 1.5 : 1) * (i % 2 ? 1.05 : 0.95), lining: 0x08070a });
+  c.color(0x08070a); c.ball([0, 1.44, 0.06], 0.22, 0.24, 0.05, 12, 4);
+  // A seam over the crown, and the tail of the hood falling behind.
+  c.color(soot, 0.95); c.sway = (p) => step(1.5, 1.05, p[1]) * 0.03; c.tube([[0, 1.6, -0.2], [0, 1.5, -0.33], [0, 1.34, -0.39], [0.02, 1.12, -0.41]], [0.13, 0.1, 0.06, 0.012], 7); c.sway = 0;
+  // The mask: bone, long and calm, without a mouth. Two coals set aslant, soot run down from each like tears, one crack.
+  const F = 16, bow = (x: number, y: number): number => 0.232 - x * x * 1.9 - Math.max(0, 1.42 - y) * 0.12, plate = (k: number, z: number): V[] => Array.from({ length: F }, (_, i): V => { const g = i / F * Math.PI * 2, u = Math.sin(g), q = Math.cos(g), x = q * k * (u > 0 ? 0.182 : 0.182 * (1 - u * u * 0.48)), y = 1.45 + u * k * (u > 0 ? 0.185 : 0.225); return [x, y, bow(x, y) + z]; });
+  c.color(0xe6d9bd); c.loft([plate(0.97, -0.05), plate(1, -0.012), plate(0.95, 0), plate(0.7, 0.004), plate(0.35, 0.004), plate(0.01, 0.004)], { shade: (r, i) => (r < 2 ? 0.7 : i > F / 2 ? mix(0.8, 1, r / 5) : 1) });
+  const on = (x: number, y: number, z: number): V => [x, y, bow(x, y) + z];
+  c.color(0xf0e5cb); c.loft([[on(-0.01, 1.52, 0), on(0, 1.52, 0.008), on(0.01, 1.52, 0)], [on(-0.02, 1.4, 0), on(0, 1.395, 0.04), on(0.02, 1.4, 0)], [on(-0.016, 1.378, 0), on(0, 1.375, 0.004), on(0.016, 1.378, 0)]], { open: true });
+  for (const s of [1, -1]) {
+    // The brow, a hard ridge over each eye: it is the brow that makes him patient and not surprised.
+    c.color(0xefe3c8); c.tube([on(s * 0.022, 1.487, 0.006), on(s * 0.07, 1.505, 0.014), on(s * 0.125, 1.535, 0.008), on(s * 0.15, 1.55, 0)], [0.008, 0.015, 0.013, 0.004], 5);
+    const slit = (k: number, z: number): V[] => ([[0.028, -0.014], [0.07, -0.022], [0.118, 0.004], [0.142, 0.036], [0.1, 0.02], [0.056, 0.0]] as const).map(([x, y]): V => { const X = 0.085 + (x - 0.085) * k, Y = 0.004 + (y - 0.004) * (k > 1 ? k * 1.35 : k); return on(s * X, 1.478 + Y, z); });
+    c.color(0x120907); c.loft([slit(1.22, 0), slit(1.2, 0.007)], { caps: [false, true] }); c.color(0xff4408); c.glow = (p) => 0.7 + 0.6 * step(0.12, 0.05, Math.abs(p[0])); c.loft([slit(0.86, 0.004), slit(0.8, 0.011)], { caps: [false, true] }); c.glow = 0;
+    c.color(0x2a2022); c.loft([[on(s * 0.062, 1.452, 0.007), on(s * 0.1, 1.462, 0.007)], [on(s * 0.066, 1.4, 0.007), on(s * 0.088, 1.4, 0.007)], [on(s * 0.069, 1.335, 0.006), on(s * 0.073, 1.33, 0.006)]], { open: true, lining: 0x2a2022 });
+  }
+  c.color(0x2a1a14); c.tube([on(0.04, 1.628, 0), on(0.055, 1.595, 0.002), on(0.038, 1.575, 0.002), on(0.052, 1.545, 0.002)], [0.003, 0.006, 0.005, 0.002], 4);
+  // He smoulders. Billows climb off his shoulders and trail from his hem: soot where they leave him, ash as they thin, eaten by holes and gone.
+  const billow = (o: V, out: V, high: number, w: number, bend: number, hang: Hang | number): void => {
+    const path: V[] = [], r: [number, number][] = [], n = 8, up = (p: V): number => step(0.12, 1, (p[1] - o[1]) / high);
+    for (let i = 0; i <= n; i++) { const t = i / n, z = Math.sin(t * Math.PI * 1.8) * bend * high; path.push([o[0] + out[0] * t + z, o[1] + high * t, o[2] + out[2] * t]); const k = w * (0.7 + 0.55 * Math.sin(t * Math.PI * 0.9) + (i % 2 ? 0.16 : -0.1)); r.push([k, k * 0.62]); }
+    c.on = hang; c.sway = (p) => up(p) * 0.09; c.glow = (p) => -0.02 - up(p) * 1.0; c.tube(path, r, 7, { caps: [false, false], hex: (k) => (k < 1 ? soot : undefined), shade: (k) => mix(0.6, 1.7, k / n) }); c.sway = 0; c.glow = 0;
+  };
+  c.color(0x6a6470);
+  for (const [x, z, ox, oz, h, w, b] of [[0.28, -0.1, 0.2, -0.14, 0.55, 0.095, 0.1], [0.1, -0.2, 0.1, -0.2, 0.85, 0.12, -0.1], [-0.14, -0.19, -0.12, -0.16, 0.95, 0.12, 0.09], [-0.3, -0.09, -0.22, -0.1, 0.6, 0.095, -0.1]]) billow([x, 1.12, z], [ox, 0, oz], h, w, b, B.torso);
+  for (const [x, z, ox, oz, h, w, b] of [[0.26, -0.2, 0.24, -0.2, 0.42, 0.09, 0.12], [-0.2, -0.26, -0.24, -0.26, 0.5, 0.1, -0.12]]) billow([x, 0.13, z], [ox, 0, oz], h, w, b, [[B.hips, 1]]);
+}
+
+/** A head and the mood on it. */
+interface Face { skin: number; /** How wide the jaw is against the cheeks, and how long the face. */ jaw: number; long?: number; iris: number; /** How far the lids are down, 0 to 1, and how they slant: above 0 inward, which is fierce. */ lid: number; slant: number; /** Height of the brow at its inner and outer end. */ brow: [number, number]; browHex: number; browThick?: number; nose: [wide: number, long: number]; eye?: number; /** Dirt, blush or shadow on the skin. */ paint?: (p: V) => number }
+/** How deep the front of the face lies at each height, and how wide it is there. */
+const FACE: [y: number, rx: number, rz: number, z: number][] = [[1.18, 0.05, 0.05, 0.07], [1.2, 0.12, 0.115, 0.055], [1.25, 0.18, 0.165, 0.035], [1.31, 0.212, 0.2, 0.015], [1.38, 0.23, 0.219, 0.005], [1.46, 0.236, 0.222, 0], [1.55, 0.218, 0.208, -0.008], [1.62, 0.165, 0.16, -0.015], [1.665, 0.02, 0.02, -0.02]];
+type Skin = (x: number, y: number, lift?: number) => V;
+/** The head, with eyes, brows, nose and ears. Gives back the way to lay things on its skin. */
+function face(c: Clay, f: Face): Skin {
+  c.on = B.head; const far = f.long ?? 1, rows = FACE.map(([y, rx, rz, z]): [number, number, number, number] => [y < 1.4 ? 1.4 + (y - 1.4) * far : y, rx * (y < 1.38 ? mix(1, f.jaw, step(1.4, 1.24, y)) : 1), rz, z]);
+  const on: Skin = (x, y, lift = 0) => { let k = 0; while (k < rows.length - 2 && rows[k + 1][0] < y) k++; const [a, b] = [rows[k], rows[k + 1]], t = Math.min(1, Math.max(0, (y - a[0]) / (b[0] - a[0]))), rx = mix(a[1], b[1], t), u = Math.min(0.98, Math.abs(x) / rx); return [x, y, mix(a[3], b[3], t) + mix(a[2], b[2], t) * Math.sqrt(1 - u * u) + lift]; };
+  c.color(f.skin); const rings = rows.map(([y, rx, rz, z]) => ring([0, y, z], rx, rz, 14)); c.loft(rings, { shade: f.paint ? (r, i) => f.paint!(rings[r][i]) : undefined });
+  const R = f.eye ?? 0.054, [w, l] = f.nose;
+  c.color(f.skin, 1.05); c.tube([on(0, 1.475, -0.006), on(0, 1.43, 0.014), on(0, 1.405 - l, 0.03 + l * 0.3), on(0, 1.39 - l, 0.026 + l * 0.3), on(0, 1.374 - l, 0.0)], [0.016, 0.02, w * 0.95, w, w * 0.7], 7);
+  c.both((s) => {
+    c.color(f.skin, 0.94); c.ball([s * 0.236, 1.415, -0.01], 0.03, 0.055, 0.04, 6, 4);
+    const o: V = [s * 0.086, 1.452, on(0.086, 1.452)[2] - 0.02], lid = (hex: number, k: number, down: number, up: boolean): void => {
+      c.color(hex, k); const tilt = (up ? 1 : 0.4) * f.slant * s, rows = [0, 0.3, 0.62, 0.86, 1].map((j) => Array.from({ length: 9 }, (_, i): V => { const g = i / 9 * Math.PI * 2, a = j * down * Math.PI, q = Math.sin(a) * 1.13, x = Math.cos(g) * q * R, y = Math.cos(a) * 1.13 * R * (up ? 1 : -1), z = Math.sin(g) * q * 0.036; return [o[0] + x * Math.cos(tilt) - y * Math.sin(tilt), o[1] + x * Math.sin(tilt) + y * Math.cos(tilt), o[2] + z]; })); c.loft(rows);
+    };
+    c.color(0xfff6e6); c.ball(o, R, R * 1.06, 0.033, 9, 6); const look: V = [s * 0.1, 0, 1]; for (const [hex, wide, z] of [[f.iris, 0.031, 0.0275], [0x120d0d, 0.0185, 0.031]] as const) { c.color(hex); c.spin([o[0] - s * 0.003, o[1] - 0.004, o[2] + z], [[-0.006, wide * R / 0.054], [0.0035, wide * 0.86 * R / 0.054], [0.0055, 0.0005]], 10, { axis: look }); }
+    c.color(0xffffff); c.glow = 0.4; c.ball([o[0] + 0.007, o[1] + 0.011, o[2] + 0.0355], 0.0075, 0.0085, 0.004, 5, 3); c.glow = 0;
+    lid(f.skin, 0.88, 0.22 + f.lid * 0.42, true); lid(f.skin, 0.95, 0.24, false);
+    const t = f.browThick ?? 0.013; c.color(f.browHex); c.tube([on(s * 0.03, f.brow[0], 0.006), on(s * 0.075, (f.brow[0] * 0.45 + f.brow[1] * 0.55) + 0.008, 0.012), on(s * 0.145, f.brow[1], 0.004)], [[t * 0.85, t], [t * 0.9, t * 1.1], [t * 0.5, t * 0.45]], 6);
+  });
+  return on;
+}
+/** A mouth: from corner to corner, how high its two lips run there, dark within, and teeth if they show. */
+function mouth(c: Clay, on: Skin, x0: number, x1: number, top: (t: number) => number, low: (t: number) => number, teeth = 0, lip = 0x7a3526): void {
+  const strip = (a: (t: number) => number, b: (t: number) => number, lift: number, from = 0, to = 1): void => c.loft([a, b].map((f) => Array.from({ length: 7 }, (_, i): V => { const t = mix(from, to, i / 6); return on(mix(x0, x1, t), f(t), lift); })), { open: true });
+  c.color(0x3a1210); strip(top, low, 0.004); if (teeth) { c.color(0xfff4dc); strip((t) => top(t) - 0.002, (t) => mix(top(t), low(t), teeth), 0.0075, 0.06, 0.94); }
+  c.color(lip); c.tube(Array.from({ length: 7 }, (_, i): V => on(mix(x0, x1, i / 6), low(i / 6) - 0.002, 0.003)), [0.002, 0.005, 0.0075, 0.0085, 0.0075, 0.005, 0.002], 5);
+}
+/** Rope: a tube with its lay painted on. */
+const rope = (c: Clay, path: V[], r: number, hex = 0xc9a466, seg = 6): void => { c.color(hex); c.tube(path, path.map(() => r), seg, { shade: (k, i) => ((k + i) % 2 ? 1.18 : 0.72) }); };
+const arc = (n: number, f: (t: number) => V): V[] => Array.from({ length: n + 1 }, (_, i) => f(i / n));
+
+/**
+ * Rook, the Boarder. He has never once used the gangplank. All of him is coiled: a lean man in a harness of his own rope,
+ * an iron talon as long as his arm over the shoulder, hair laid back like feathers and coat tails like a crow's.
+ */
+function rook(c: Clay, K: Look): void {
+  const coat = K.coat, dark = 0x1f1c24, brass = K.trim, N = 16;
+  c.both((s) => { c.color(K.legs); leg(c, s, [0.112, 0.088, 0.075]); boot(c, s, 0x2c1d17, 0.36, { r: 0.09, cuff: 0x4a2c1d, toe: 0.012 }); c.color(brass); c.shine = 1; c.box([s * 0.13, 0.13, 0.145], 0.06, 0.045, 0.02, [-0.7, 0, 0], 0.006); c.shine = 0; });
+  // Shirt, and over it a short coat, narrow at the waist and open to the belt.
+  c.on = B.torso; c.color(0xeadfc8); c.loft([ring([0, 1.23, 0.0], 0.085, 0.085, N), ring([0, 1.16, 0.005], 0.16, 0.13, N), ring([0, 1.0, 0.01], 0.205, 0.162, N), ring([0, 0.82, 0.01], 0.17, 0.145, N), ring([0, 0.72, 0], 0.175, 0.15, N)]);
+  const gap = (g: number): number => Math.max(0, Math.sin(g)) ** 3, front = (p: V[], wide: number): V[] => { const from = Math.PI / 2 + wide, n = 14; const o: V = [0, p[0][1], p[0][2]], rx = p[1][0], rz = p[1][2]; return Array.from({ length: n + 1 }, (_, i): V => { const g = from + (Math.PI * 2 - wide * 2) * i / n; return [Math.cos(g) * rx, o[1], o[2] + Math.sin(g) * rz]; }); };
+  c.color(coat); c.loft([front([[0, 1.215, -0.005], [0.12, 0, 0.115]], 0.55), front([[0, 1.165, 0], [0.24, 0, 0.165]], 0.4), front([[0, 1.02, 0], [0.245, 0, 0.196]], 0.42), front([[0, 0.86, 0], [0.198, 0, 0.176]], 0.5), front([[0, 0.76, 0], [0.205, 0, 0.18]], 0.62)], { open: true, lining: brass, shade: (r, i) => (i === 0 || i === 14 ? 1.25 : 1) * (1 - r * 0.02) }); void gap;
+  // A collar that stands up like wings.
+  c.color(coat, 1.15); c.loft([front([[0, 1.18, -0.01], [0.165, 0, 0.14]], 0.62), front([[0, 1.27, -0.035], [0.225, 0, 0.17]], 0.85), front([[0, 1.36, -0.06], [0.275, 0, 0.2]], 1.15)], { open: true, lining: brass });
+  // Belt.
+  c.color(dark); c.loft([ring([0, 0.795, 0], 0.2, 0.172, N), ring([0, 0.79, 0], 0.214, 0.188, N), ring([0, 0.73, 0], 0.216, 0.19, N), ring([0, 0.725, 0], 0.2, 0.172, N)]); c.color(brass); c.shine = 1; c.box([0, 0.76, 0.192], 0.085, 0.07, 0.025); c.shine = 0;
+  // The two tails, long and pointed, thrown out behind him.
+  c.both((s) => { c.on = (p) => { const k = step(0.75, 0.3, p[1]) * 0.45; return [[B.hips, 1 - k], [s > 0 ? L : R, k]]; }; c.sway = (p) => step(0.7, 0.15, p[1]) * 0.035; c.color(coat);
+    const row = (y: number, x0: number, x1: number, z: number, out: number): V[] => arc(4, (t) => [s * mix(x0, x1, t), y + (t > 0.5 ? (t - 0.5) * 0.05 : 0), z + t * t * out]); c.loft([row(0.78, 0.0, 0.21, -0.185, 0.17), row(0.62, 0.01, 0.27, -0.25, 0.17), row(0.44, 0.035, 0.33, -0.34, 0.15), row(0.26, 0.1, 0.36, -0.44, 0.09), row(0.1, 0.27, 0.32, -0.52, 0.02)], { open: true, lining: brass, shade: (_, i) => [0.8, 1.12, 0.86, 1.1, 1.25][i] }); c.sway = 0;
+  });
+  // Sleeves pushed up over wrapped forearms.
+  c.both((s) => { c.color(coat); arm(c, s, [0.1, 0.082, 0.062, 0.055]); c.on = s > 0 ? B.handL : B.handR; c.color(coat, 0.85); c.tube([[s * 0.362, 0.885, 0], [s * 0.366, 0.84, 0]], [0.094, 0.09], 9); c.color(0xeadfc8); c.tube([[s * 0.367, 0.84, 0], [s * 0.381, 0.68, 0]], [0.07, 0.062], 8, { shade: (k, i) => ((k + i) % 2 ? 0.86 : 1) }); c.color(0xc9a466); c.tube(arc(8, (t) => [s * mix(0.373, 0.381, t), 0.765 - t * 0.09, 0]), Array.from({ length: 9 }, (_, k) => (k % 2 ? 0.08 : 0.069)), 8, { shade: (k) => (k % 2 ? 1.05 : 0.6) }); });
+  hands(c, 0x4a2c1c);
+  // The harness: rope crossed on the breast, through a ring, and round each shoulder.
+  c.on = B.torso; c.both((s) => rope(c, [[s * 0.17, 1.17, -0.15], [s * 0.2, 1.215, 0.0], [s * 0.165, 1.13, 0.165], [s * 0.08, 1.04, 0.2], [0, 0.985, 0.205]], 0.028)); c.both((s) => rope(c, [[0, 0.985, 0.205], [s * 0.1, 0.9, 0.195], [s * 0.2, 0.83, 0.1]], 0.025));
+  c.color(0x8d929c); c.shine = 1; c.tube(arc(10, (t) => [Math.cos(t * 6.283) * 0.042, 0.985 + Math.sin(t * 6.283) * 0.042, 0.232]), Array(11).fill(0.011), 5, { caps: [false, false] }); c.shine = 0;
+  // A coil at the hip.
+  c.on = B.hips; for (let k = 0; k < 3; k++) rope(c, arc(11, (t) => [-0.225 - k * 0.026, 0.62 + Math.cos(t * 6.283) * (0.125 - k * 0.008), 0.03 + Math.sin(t * 6.283) * (0.11 - k * 0.008)]), 0.019, 0xc9a466, 5);
+  // The talon: four hooked claws of black iron over the right shoulder, its shank down his back.
+  c.on = B.torso; c.color(0x4d515b); c.shine = 1; const top: V = [-0.35, 1.56, -0.28], foot: V = [0.16, 0.86, -0.24]; c.tube([foot, [-0.07, 1.18, -0.26], top], [0.022, 0.026, 0.036], 7); c.ball(top, 0.055, 0.055, 0.055, 7, 5);
+  for (let i = 0; i < 4; i++) { const g = i * Math.PI / 2 + 0.5, u: V = [-0.58, 0.81, -0.04], a: V = [Math.cos(g) * 0.81, Math.cos(g) * 0.58, Math.sin(g)]; const at = (h: number, r: number): V => [top[0] + u[0] * h + a[0] * r, top[1] + u[1] * h + a[1] * r, top[2] + u[2] * h + a[2] * r]; c.tube([at(0.01, 0.02), at(0.12, 0.15), at(0.08, 0.27), at(-0.05, 0.32), at(-0.17, 0.27)], [0.035, 0.036, 0.032, 0.025, 0.003], 6); }
+  c.shine = 0; rope(c, [foot, [0.24, 0.78, -0.24], [0.2, 0.66, -0.25], [0.05, 0.66, -0.26], [-0.12, 0.7, -0.22], [-0.22, 0.72, -0.08]], 0.018, 0xc9a466, 5);
+  // A lean, long face with one brow up and half a smile.
+  const on = face(c, { skin: K.skin, jaw: 0.94, long: 1.04, iris: 0x8a5a1e, lid: 0.62, slant: 0.2, brow: [1.513, 1.552], browHex: K.hair, browThick: 0.015, nose: [0.026, 0.02], paint: (p) => 1 - 0.3 * step(1.27, 1.2, p[1]) });
+  mouth(c, on, -0.05, 0.1, (t) => 1.272 + t * t * 0.042, (t) => 1.268 + t * t * 0.042 - Math.sin(t * Math.PI) * 0.026 * (0.4 + t), 0.55); c.color(0xffc84a); c.shine = 1; c.box(on(0.066, 1.281, 0.008), 0.014, 0.017, 0.006, [0, 0.3, 0], 0.002); c.shine = 0;
+  c.color(0xf2c3a0); c.tube([on(-0.12, 1.585, 0.003), on(-0.105, 1.53, 0.006), on(-0.1, 1.38, 0.004), on(-0.085, 1.34, 0.002)], [0.003, 0.006, 0.006, 0.002], 4);
+  // Beard on the chin, cut to a point.
+  c.color(K.hair); c.tube([on(0, 1.232, -0.012), on(0, 1.2, 0.008), [0, 1.12, 0.17]], [[0.045, 0.02], [0.036, 0.03], 0.004], 6);
+  // A red cloth round the brow, its ends in the wind, and hair like feathers laid back over it.
+  const dome = (y: number, k: number, slope: number): V[] => ring([0, y, -0.012], 0.24 * k, 0.228 * k, 16, { lift: (g) => Math.sin(g) * slope });
+  c.color(K.hair); c.loft([dome(1.395, 0.97, 0.19), dome(1.46, 1.02, 0.13), dome(1.555, 0.99, 0.045), dome(1.63, 0.74, 0.02), dome(1.68, 0.2, 0)]); c.color(coat, 1.1); c.loft([dome(1.558, 0.97, 0.045), dome(1.563, 1.055, 0.045), dome(1.625, 0.92, 0.04), dome(1.628, 0.78, 0.04)], { shade: (_, i) => (i % 2 ? 1.06 : 0.9) });
+  c.sway = (p) => Math.max(0, -0.2 - p[2]) * 0.16; c.ball([0.02, 1.54, -0.245], 0.036, 0.036, 0.03, 6, 4); for (const [x, y, z, w] of [[0.16, 1.38, -0.44, 0.034], [0.05, 1.28, -0.47, 0.03]]) c.tube([[0.02, 1.54, -0.25], [mix(0.02, x, 0.5), mix(1.55, y, 0.35), mix(-0.25, z, 0.6)], [x, y, z]], [[0.012, 0.006], [w, 0.007], [w * 1.2, 0.005]], 5, { up: [1, 0, 0] });
+  c.color(K.hair); for (const [x, y, z, ox, oy, oz, w] of [[0, 1.65, 0.12, 0, 0.17, -0.42, 0.055], [0.075, 1.645, 0.1, 0.07, 0.13, -0.42, 0.052], [-0.075, 1.645, 0.1, -0.07, 0.13, -0.42, 0.052], [0.14, 1.61, 0.05, 0.1, 0.07, -0.42, 0.05], [-0.14, 1.61, 0.05, -0.1, 0.07, -0.42, 0.05], [0.04, 1.66, 0.0, 0.03, 0.1, -0.44, 0.055], [-0.04, 1.65, 0.0, -0.03, 0.1, -0.44, 0.055], [0.09, 1.6, -0.08, 0.08, -0.04, -0.38, 0.055], [-0.09, 1.6, -0.08, -0.08, -0.04, -0.38, 0.055]] as const) c.tube([[x, y - 0.02, z], [x + ox * 0.2, y + oy * 0.62, z + oz * 0.22], [x + ox * 0.6, y + oy * 0.95, z + oz * 0.62], [x + ox, y + oy * 0.8, z + oz]], [[w * 0.8, w * 0.5], [w, w * 0.62], [w * 0.72, w * 0.42], 0.002], 5, { up: [0, 1, 0], shade: (k) => 0.9 + k * 0.3 }); c.sway = 0;
+  c.color(brass); c.shine = 1; c.tube(arc(8, (t) => [0.262, 1.36 + Math.cos(t * 6.283) * 0.03, -0.01 + Math.sin(t * 6.283) * 0.03]), Array(9).fill(0.007), 4, { caps: [false, false] }); c.shine = 0;
+}
+
+/**
+ * Ember, the Gunner. Always one spark away from going off, and delighted about it. Broad as a gun, in a leather apron the powder has
+ * bitten, two great horns of it at the hips, and a braid that stands up off a shaved head and burns at the end like a fuse.
+ */
+function ember(c: Clay, K: Look): void {
+  const hide = 0x4a3226, char = 0x1c1513, brass = 0xe0a43a, N = 18;
+  c.both((s) => { c.color(K.legs); leg(c, s, [0.13, 0.108, 0.09]); boot(c, s, 0x33231b, 0.34, { r: 0.112, toe: 0.012 }); c.color(0x6b6f78); c.shine = 1; c.on = s > 0 ? B.footL : B.footR; c.ball([s * 0.134, 0.05, 0.19], 0.112, 0.07, 0.085, 9, 4, { to: 0.55 }); c.shine = 0; });
+  c.on = B.torso; c.color(K.coat); c.loft([ring([0, 1.24, 0], 0.12, 0.11, N), ring([0, 1.19, 0], 0.24, 0.17, N), ring([0, 1.1, 0], 0.315, 0.215, N), ring([0, 0.96, 0.005], 0.29, 0.225, N), ring([0, 0.82, 0.005], 0.25, 0.21, N), ring([0, 0.7, 0], 0.26, 0.21, N)]);
+  // The apron: from the breast to the shins, thick, burnt black along the bottom and bitten into.
+  const bite = [0.03, 0, 0.055, 0.02, 0.1, 0.03, 0.0, 0.07, 0.015], sheet = (y: number, w: number, z: number, deep: number, up = 0): V[] => arc(8, (t) => { const u = t * 2 - 1; return [u * w, y + up * bite[Math.round(t * 8)], z - u * u * deep]; });
+  c.on = (p) => (p[1] > 0.74 ? [[B.torso, 1]] : skirt(0.45)(p)); c.color(hide); c.loft([sheet(1.13, 0.15, 0.225, 0.03), sheet(1.0, 0.2, 0.25, 0.05), sheet(0.88, 0.285, 0.25, 0.15), sheet(0.76, 0.3, 0.243, 0.17), sheet(0.56, 0.31, 0.262, 0.14), sheet(0.36, 0.325, 0.28, 0.12, 0.4), sheet(0.25, 0.33, 0.29, 0.11, 1)], { open: true, lining: 0x2a1c15, hex: (r, i) => (r > 5 ? char : r === 5 ? (i % 3 ? 0x2c1d17 : char) : undefined), shade: (r, i) => (i === 0 || i === 8 ? 0.8 : 1.05) * (r === 0 ? 1.2 : 1) });
+  c.glow = 0.5; c.color(0xff6a1e); for (const [x, y, z] of [[-0.2, 0.31, 0.245], [0.07, 0.345, 0.285], [0.24, 0.27, 0.235]]) c.ball([x, y, z], 0.014, 0.01, 0.006, 5, 3); c.glow = 0;
+  c.on = B.torso; c.color(0x2a1c15); c.both((s) => c.tube([[s * 0.13, 1.115, 0.226], [s * 0.15, 1.225, 0.1], [s * 0.14, 1.235, -0.07], [s * 0.09, 1.1, -0.235], [s * -0.04, 0.95, -0.25], [s * -0.12, 0.82, -0.235]], Array(6).fill([0.03, 0.014]), 5, { up: [0, 1, 0] })); c.loft([ring([0, 0.835, 0.005], 0.272, 0.235, N), ring([0, 0.83, 0.008], 0.294, 0.258, N), ring([0, 0.76, 0.008], 0.298, 0.258, N), ring([0, 0.755, 0.005], 0.275, 0.235, N)]);
+  c.color(brass); c.shine = 1; c.both((s) => c.ball([s * 0.13, 1.105, 0.238], 0.024, 0.024, 0.014, 7, 4)); c.box([0, 0.795, 0.272], 0.1, 0.085, 0.024); c.shine = 0;
+  // Three slow matches and a linstock through the pocket.
+  c.on = B.torso; for (const x of [-0.13, -0.085, -0.04]) { c.color(0xd8c9a0); c.tube([[x, 0.88, 0.262], [x * 1.05, 1.005, 0.272]], [0.014, 0.014], 5); c.color(0xc23a22); c.ball([x * 1.05, 1.012, 0.272], 0.019, 0.022, 0.019, 6, 4); } c.color(hide, 1.25); c.loft([sheet(0.945, 0.165, 0.281, 0.03), sheet(0.855, 0.17, 0.284, 0.035)], { open: true });
+  // Thick arms, bare below the elbow, and gauntlets.
+  c.both((s) => { c.color(K.coat); const up = s > 0 ? B.armL : B.armR; c.on = up; c.tube([[s * 0.25, 1.17, 0], [s * 0.315, 1.13, 0], [s * 0.345, 1.0, 0], [s * 0.355, 0.94, 0]], [0.1, 0.142, 0.122, 0.118], 10); c.color(K.coat, 0.75); c.tube([[s * 0.354, 0.955, 0], [s * 0.357, 0.91, 0]], [0.128, 0.126], 10);
+    c.on = (p) => { const k = step(0.92, 0.82, p[1]); return [[up, 1 - k], [s > 0 ? B.handL : B.handR, k]]; }; c.color(K.coat); c.tube([[s * 0.355, 0.93, 0], [s * 0.36, 0.885, 0], [s * 0.366, 0.83, 0], [s * 0.37, 0.8, 0]], [0.108, 0.11, 0.102, 0.09], 9); c.on = s > 0 ? B.handL : B.handR; c.color(0x5b3a26); c.loft([ring([s * 0.369, 0.81, 0], 0.08, 0.08, 9), ring([s * 0.369, 0.825, 0], 0.112, 0.112, 9), ring([s * 0.38, 0.69, 0], 0.084, 0.084, 9), ring([s * 0.38, 0.688, 0], 0.07, 0.07, 9)]); c.color(brass); c.shine = 1; for (let k = 0; k < 4; k++) c.ball([s * (0.372 + Math.cos(k * 1.05 - 1.57) * 0.106), 0.79, Math.sin(k * 1.05 - 1.57) * 0.106], 0.013, 0.013, 0.013, 5, 3); c.shine = 0; });
+  hands(c, K.skin, 1.55);
+  // The horns: tusks of powder that sweep out from the small of the back, brass at mouth and tip.
+  c.both((s) => { c.on = B.hips; const way: V[] = [[s * 0.1, 0.72, -0.27], [s * 0.27, 0.66, -0.29], [s * 0.45, 0.7, -0.25], [s * 0.57, 0.83, -0.19], [s * 0.62, 0.99, -0.13]]; c.color(0xe9d8b2); c.tube(way, [0.105, 0.104, 0.082, 0.055, 0.03], 9, { shade: (k, i) => (i % 3 ? 1 : 0.88) * [0.8, 1, 1, 0.8, 0.55][k] }); c.color(brass); c.shine = 1; c.tube([[s * 0.085, 0.725, -0.27], [s * 0.14, 0.7, -0.275]], [0.114, 0.114], 9); c.tube([[s * 0.615, 0.965, -0.14], [s * 0.632, 1.04, -0.11], [s * 0.634, 1.06, -0.1]], [0.036, 0.03, 0.012], 7); c.shine = 0; });
+  // A round, strong face, warm in the cheeks, one brow up, and a sideways smile that has just had an idea. One smear of powder.
+  const on = face(c, { skin: K.skin, jaw: 1.04, long: 0.98, iris: 0xc77a1a, lid: 0.42, slant: 0.02, brow: [1.518, 1.54], browHex: 0x9a3216, browThick: 0.015, nose: [0.034, 0.002], paint: (p) => 1.08 + 0.1 * step(0.12, 0.04, Math.hypot(Math.abs(p[0]) - 0.15, p[1] - 1.385)) });
+  mouth(c, on, -0.055, 0.085, (t) => 1.305 + (t - 0.35) ** 2 * 0.06, (t) => 1.3 + (t - 0.35) ** 2 * 0.06 - Math.sin(t * Math.PI) * 0.024, 0.6, 0x6e3d28);
+  c.color(0x54301f); c.tube([on(0.1, 1.392, 0.001), on(0.135, 1.383, 0.003), on(0.17, 1.362, 0.001)], [[0.004, 0.003], [0.012, 0.003], [0.004, 0.003]], 5, { up: [0, 0, 1] });
+  // Goggles, up on the brow.
+  const tip_ = (g: number): number => Math.sin(g) * 0.03 - 0.02; c.color(0x241815); c.loft([ring([0, 1.6, -0.005], 0.18, 0.175, 14, { lift: tip_ }), ring([0, 1.605, -0.005], 0.2, 0.195, 14, { lift: tip_ }), ring([0, 1.565, -0.005], 0.226, 0.218, 14, { lift: tip_ }), ring([0, 1.56, -0.005], 0.205, 0.2, 14, { lift: tip_ })]); c.both((s) => { const o: V = [s * 0.08, 1.618, 0.172], d: V = [s * 0.2, 0.55, 1]; c.color(brass); c.shine = 1; c.spin(o, [[0, 0.064], [0.04, 0.066], [0.046, 0.058], [0.036, 0.05]], 10, { axis: d }); c.color(0x2f6f72); c.spin(o, [[0.026, 0.052], [0.036, 0.03], [0.04, 0.001]], 10, { axis: d }); c.shine = 0; });
+  // The fuse: hair drawn up tight into one long plait that stands off the crown, bound with brass, and lit at the end.
+  const wick: V[] = [[0, 1.66, -0.06], [-0.01, 1.76, -0.1], [0.0, 1.87, -0.16], [0.06, 1.97, -0.2], [0.17, 2.02, -0.21], [0.29, 1.98, -0.2], [0.36, 1.88, -0.19]];
+  c.color(K.hair); c.loft([ring([0, 1.545, -0.02], 0.226, 0.216, 20, { lift: (g, i) => Math.sin(g) * 0.075 - (i % 2) * 0.03 }), ring([0, 1.59, -0.028], 0.216, 0.206, 20, { lift: (g) => Math.sin(g) * 0.05 }), ring([0, 1.65, -0.045], 0.15, 0.145, 20), ring([0, 1.7, -0.06], 0.06, 0.06, 20)], { shade: (_, i) => (i % 2 ? 1.1 : 0.72) });
+  // Three strands, over and under.
+  c.sway = (p) => step(1.72, 2.0, p[1]) * 0.02; const n = 20, along = (t: number): V => { const q = t * 6, k = Math.min(5, Math.floor(q)), f = q - k; return [0, 1, 2].map((d) => { const a = wick[Math.max(0, k - 1)][d], e = wick[k][d], g = wick[k + 1][d], h = wick[Math.min(6, k + 2)][d]; return 0.5 * (2 * e + (g - a) * f + (2 * a - 5 * e + 4 * g - h) * f * f + (3 * e - a - 3 * g + h) * f ** 3); }) as unknown as V; };
+  for (let j = 0; j < 3; j++) { const w = (t: number): number => mix(0.05, 0.022, t); c.color([K.hair, 0xe85a24, 0xb83a18][j]); c.tube(arc(n, (t) => { const o = along(t), e = along(Math.min(1, t + 0.02)), b = along(Math.max(0, t - 0.02)), dx = e[0] - b[0], dy = e[1] - b[1], l = Math.hypot(dx, dy) || 1, g = t * 15 + j * 2.094, q = w(t) * 0.85; return [o[0] - dy / l * Math.sin(g) * q, o[1] + dx / l * Math.sin(g) * q, o[2] + Math.sin(g * 2) * q * 0.6]; }), Array.from({ length: n + 1 }, (_, i) => w(i / n)), 5, { hex: (k) => (k > n - 2 ? 0x2a1510 : undefined) }); }
+  c.color(brass); c.shine = 1; c.tube([[0, 1.685, -0.066], [0, 1.735, -0.088]], [0.088, 0.08], 10); c.shine = 0;
+c.color(0xffb23a); c.glow = 2; const tip = wick[6]; c.ball([tip[0], tip[1] - 0.015, tip[2]], 0.034, 0.034, 0.034, 6, 4); c.color(0xff7a1a); c.glow = 1.5; for (let i = 0; i < 6; i++) { const g = i * 1.047 + 0.3; c.tube([[tip[0], tip[1] - 0.015, tip[2]], [tip[0] + Math.cos(g) * 0.1, tip[1] - 0.015 + Math.sin(g) * 0.1, tip[2] + (i % 2 ? 0.04 : -0.02)]], [0.016, 0.001], 4); } c.glow = 0; c.sway = 0;
+}
+
+/**
+ * Nix, the Diver. Went down once and part of them stayed there. A brass helmet with its window open, a sealskin always wet,
+ * feet like a frog's, and over the brow a small cold light on a stalk, such as things have that live where there is no other.
+ */
+function nix(c: Clay, K: Look): void {
+  const seal = K.coat, deep = 0x123f46, brass = 0xd99a3c, N = 16;
+  c.both((s) => { c.color(seal); c.shine = 0.6; leg(c, s, [0.118, 0.095, 0.08]); c.shine = 0; c.on = s > 0 ? B.footL : B.footR; c.color(deep); c.tube([[s * 0.13, 0.36, 0], [s * 0.13, 0.31, 0]], [0.102, 0.1], 9); c.tube([[s * 0.13, 0.31, 0], [s * 0.13, 0.17, 0], [s * 0.13, 0.03, -0.01]], [0.085, 0.09, 0.094], 9);
+    // Flippers: three toes and the web between.
+    const toe = (u: number): V => [s * 0.13 + u * 0.21 + s * 0.03, 0.02, (Math.abs(u) < 0.1 || Math.abs(Math.abs(u) - 1) < 0.1 ? 0.41 : 0.335) - u * u * 0.07]; const web = [-1, -0.5, 0, 0.5, 1]; const sole = (y: number, k: number): V[] => [...web.map((u): V => { const t = toe(u); return [mix(s * 0.13, t[0], k), y, mix(0.02, t[2], k)]; }), [s * 0.13 + 0.085, y, -0.08], [s * 0.13 - 0.085, y, -0.08]]; c.color(0xe2743a); c.loft([sole(0.012, 1), sole(0.032, 1), sole(0.085, 0.42), sole(0.12, 0.2)], { caps: [true, true], shade: (_, i) => (i % 2 ? 0.8 : 1.12) }); });
+  // The sealskin, dark down the back, and pale rings round it like a sea snake's.
+  c.on = B.torso; c.shine = 0.6; c.color(seal); const body = [ring([0, 1.22, 0], 0.13, 0.12, N), ring([0, 1.14, 0], 0.25, 0.175, N), ring([0, 1.04, 0], 0.24, 0.185, N), ring([0, 0.94, 0], 0.215, 0.175, N), ring([0, 0.84, 0], 0.2, 0.165, N), ring([0, 0.7, 0], 0.215, 0.175, N)]; c.loft(body, { hex: (_, i) => (i > N / 2 ? deep : undefined) }); c.shine = 0;
+  c.color(K.trim); for (const [y, x, z] of [[0.965, 0.226, 0.184], [0.9, 0.211, 0.175]]) c.loft([ring([0, y + 0.014, 0], x, z, N), ring([0, y, 0], x + 0.007, z + 0.007, N), ring([0, y - 0.014, 0], x, z, N)]);
+  // A belt of lead, and a knife on the thigh.
+  c.color(0x2b2421); c.loft([ring([0, 0.8, 0], 0.205, 0.17, N), ring([0, 0.795, 0], 0.222, 0.188, N), ring([0, 0.745, 0], 0.226, 0.19, N), ring([0, 0.74, 0], 0.21, 0.172, N)]); c.color(0x757b86); c.shine = 0.8; for (const g of [0.35, 0.95, 2.19, 2.79, 3.6, 4.71, 5.8]) c.box([Math.cos(g) * 0.236, 0.77, Math.sin(g) * 0.2], 0.085, 0.085, 0.045, [0, Math.PI / 2 - g, 0], 0.012); c.shine = 0;
+  c.on = B.legL; c.color(0x3a2a20); c.box([0.245, 0.55, 0.02], 0.035, 0.17, 0.06); c.color(0xe2743a); c.tube([[0.245, 0.63, 0.02], [0.245, 0.71, 0.02]], [0.021, 0.024], 6);
+  c.both((s) => { c.shine = 0.6; c.color(seal); arm(c, s, [0.105, 0.085, 0.076, 0.066]); c.shine = 0; c.on = s > 0 ? B.handL : B.handR; c.color(K.trim); c.tube([[s * 0.379, 0.72, 0], [s * 0.383, 0.675, 0]], [0.079, 0.079], 9);
+    // Fins that stand off the forearms.
+    c.color(0xe2743a); c.loft([arc(6, (t) => [s * 0.43, 0.9 - t * 0.17, -0.02]), arc(6, (t) => [s * (0.43 + [0.02, 0.13, 0.085, 0.135, 0.075, 0.1, 0.01][Math.round(t * 6)]), 0.92 - t * 0.19 + (Math.round(t * 6) % 2 ? 0.03 : 0), -0.09])], { open: true, lining: 0xb8572a, shade: (r, i) => (i % 2 ? 1.15 : 0.75) * (r ? 1.1 : 0.9) }); });
+  hands(c, K.skin);
+  // The collar: a wide brass plate, bolted.
+  c.on = B.torso; c.color(brass); c.shine = 1; c.loft([ring([0, 1.245, -0.01], 0.235, 0.215, N), ring([0, 1.215, -0.005], 0.25, 0.23, N), ring([0, 1.18, 0.005], 0.325, 0.255, N), ring([0, 1.11, 0.01], 0.35, 0.268, N, { lift: (g) => -0.05 * Math.abs(Math.sin(g)) }), ring([0, 1.095, 0.01], 0.338, 0.255, N, { lift: (g) => -0.05 * Math.abs(Math.sin(g)) })], { shade: (r) => [0.9, 0.8, 1.1, 1, 0.7][r] });
+  c.color(0xf3c56c); for (let i = 0; i < 8; i++) { const g = i * Math.PI / 4 + 0.39; c.ball([Math.cos(g) * 0.325, 1.155 - 0.035 * Math.abs(Math.sin(g)), 0.01 + Math.sin(g) * 0.252], 0.02, 0.016, 0.018, 5, 3); }
+  // The tank, and two hoses that loop out behind and round to the helmet.
+  c.color(brass, 0.85); c.spin([0, 0.76, -0.29], [[0, 0.03], [0.02, 0.1], [0.05, 0.115], [0.37, 0.115], [0.42, 0.09], [0.44, 0.03]], 11, { caps: [true, true] }); c.shine = 0; c.both((s) => { c.on = (p) => { const k = step(1.15, 1.4, p[1]); return [[B.torso, 1 - k], [B.head, k]]; }; c.color(0x2a2d33); c.tube([[s * 0.06, 1.18, -0.31], [s * 0.18, 1.12, -0.44], [s * 0.36, 1.14, -0.42], [s * 0.45, 1.28, -0.31], [s * 0.42, 1.42, -0.17], [s * 0.31, 1.47, -0.08]], [0.034, 0.036, 0.036, 0.036, 0.036, 0.034], 7, { shade: (k) => (k % 2 ? 1.5 : 0.8) }); });
+  // Pale, wide-eyed and quite calm: a face that has seen what is down there and got on with it.
+  const on = face(c, { skin: K.skin, jaw: 0.86, long: 0.86, iris: 0x2ec4b0, lid: 0.34, slant: -0.06, brow: [1.55, 1.545], browHex: K.hair, browThick: 0.009, nose: [0.022, -0.004], eye: 0.064 });
+  mouth(c, on, -0.036, 0.036, (t) => 1.326 + (2 * t - 1) ** 2 * 0.006, (t) => 1.316 + (2 * t - 1) ** 2 * 0.008, 0, 0xb57257); c.color(0x3fd6c0); c.glow = 0.5; c.both((s) => { for (const [x, y, r] of [[0.13, 1.372, 0.009], [0.155, 1.392, 0.0075], [0.16, 1.362, 0.0065], [0.178, 1.38, 0.0055]]) c.ball(on(s * x, y, 0.001), r, r, 0.004, 5, 3); }); c.glow = 0;
+  c.color(K.hair); for (const [x, w, d] of [[-0.1, 0.05, 1.52], [-0.02, 0.055, 1.548], [0.07, 0.05, 1.555], [0.13, 0.036, 1.53]]) c.tube([on(x * 0.8, 1.64, 0.01), on(x, 1.6, 0.014), on(x * 1.15, d, 0.008)], [[w, 0.02], [w * 0.8, 0.018], 0.004], 5);
+  // The helmet, from the back of it to the rim of its window.
+  c.on = B.head; const O: V = [0, 1.45, -0.025], H = 18, hoop = (z: number, r: number, k = 1): V[] => Array.from({ length: H }, (_, i): V => { const g = i / H * Math.PI * 2; return [O[0] + Math.cos(g) * r, O[1] + Math.sin(g) * r * k, O[2] + z]; });
+  c.color(brass); c.shine = 1; c.loft([hoop(-0.31, 0.02), hoop(-0.285, 0.13), hoop(-0.2, 0.245), hoop(-0.07, 0.308), hoop(0.07, 0.31), hoop(0.17, 0.268), hoop(0.215, 0.243)], { lining: 0x201a1a }); c.color(0xf3c56c); c.loft([hoop(0.2, 0.232), hoop(0.215, 0.272), hoop(0.25, 0.268), hoop(0.262, 0.245), hoop(0.24, 0.226), hoop(0.2, 0.226)]);
+  for (let i = 0; i < 6; i++) { const g = i * Math.PI / 3; c.ball([Math.cos(g) * 0.252, 1.45 + Math.sin(g) * 0.252, 0.235], 0.017, 0.017, 0.012, 5, 3); }
+  c.both((s) => { c.color(0xf3c56c); c.spin([s * 0.285, 1.47, -0.02], [[0, 0.1], [0.03, 0.1], [0.045, 0.084], [0.03, 0.07]], 10, { axis: [s, 0.05, 0] }); c.color(0x123f46); c.spin([s * 0.3, 1.47, -0.02], [[0, 0.075], [0.022, 0.04], [0.028, 0.001]], 10, { axis: [s, 0.05, 0] }); });
+  c.shine = 0; c.color(0xe2743a); c.loft([-0.27, -0.16, -0.02, 0.1].map((z, k): V[] => { const r = [0.17, 0.27, 0.312, 0.29][k], h = [0.07, 0.15, 0.13, 0.02][k]; return [[-0.014, 1.45 + r * 0.97, z - 0.025], [0, 1.45 + r + h, z - 0.06 * (1 - k * 0.2)], [0.014, 1.45 + r * 0.97, z - 0.025]]; }), { open: true, lining: 0xb8572a, shade: (_, i) => (i === 1 ? 1.2 : 0.8) });
+  // The light, on its stalk.
+  c.sway = (p) => step(1.8, 2.0, p[1]) * 0.02 + step(0.1, 0.35, p[2]) * 0.03; c.color(deep); c.tube([[0, 1.74, 0.06], [0, 1.88, 0.07], [0, 1.985, 0.14], [0, 2.01, 0.25], [0, 1.95, 0.35], [0, 1.87, 0.385]], [0.028, 0.02, 0.016, 0.013, 0.011, 0.01], 6); c.color(0x2fe0c4); c.glow = 0.9; c.ball([0, 1.825, 0.39], 0.043, 0.052, 0.043, 8, 6); c.glow = 0; c.sway = 0;
+}
+
+/**
+ * Tully, the Shipwright. When something of his broke, he made it again out of oak. A barrel for a breastplate, a turned table leg where
+ * a leg was, planks and a saw on his back, and a beard no wind will ever get the shavings out of.
+ */
+function tully(c: Clay, K: Look): void {
+  const oak = 0xb07a42, pale = 0xe8c78e, iron = 0x5b5f69, green = K.coat, N = 18;
+  // One boot, and one leg out of a captain's table.
+  c.color(K.legs); leg(c, 1, [0.14, 0.12, 0.1]); boot(c, 1, 0x4a2f1f, 0.33, { r: 0.12, cuff: 0x6a4630, toe: 0.012 });
+  c.color(K.legs); c.on = R; c.tube([[-0.12, 0.76, 0], [-0.13, 0.6, 0], [-0.13, 0.47, 0]], [0.14, 0.135, 0.125], 10); c.color(0x3a261a); c.tube([[-0.13, 0.5, 0], [-0.13, 0.41, 0]], [0.137, 0.118], 10); c.on = B.footR; c.color(oak); c.spin([-0.13, 0.42, 0], [[0, 0.08], [-0.04, 0.085], [-0.055, 0.05], [-0.075, 0.05], [-0.095, 0.085], [-0.13, 0.095], [-0.18, 0.075], [-0.25, 0.042], [-0.27, 0.042], [-0.285, 0.066], [-0.31, 0.066], [-0.325, 0.045], [-0.38, 0.04]], 10, { shade: (r) => (r === 2 || r === 7 || r === 11 ? 0.65 : 1.05) }); c.color(iron); c.shine = 1; c.spin([-0.13, 0.05, 0], [[0, 0.052], [-0.045, 0.058], [-0.05, 0.001]], 9); c.shine = 0;
+  // Shirt, and over it the barrel: fourteen staves and three hoops.
+  c.on = B.torso; c.color(green); c.loft([ring([0, 1.24, 0], 0.13, 0.12, N), ring([0, 1.18, 0], 0.27, 0.2, N), ring([0, 1.1, 0], 0.32, 0.25, N), ring([0, 0.72, 0], 0.3, 0.25, N), ring([0, 0.66, 0], 0.25, 0.21, N)]);
+  const M = 28, stave = (y: number, x: number, z: number): V[] => ring([0, y, 0.015], x, z, M, { push: (_, i) => (i % 2 ? 0 : -0.012) }); c.color(oak);
+  c.loft([stave(1.135, 0.285, 0.235), stave(1.14, 0.318, 0.27), stave(1.05, 0.352, 0.315), stave(0.93, 0.368, 0.342), stave(0.81, 0.352, 0.325), stave(0.71, 0.318, 0.284), stave(0.71, 0.29, 0.255)], { hex: (_, i) => [oak, oak, 0xa06c38, 0xa06c38, 0xc08a50, 0xc08a50, 0xb07a42, 0xb07a42, 0x966232, 0x966232][i % 10], shade: (r, i) => (i % 2 ? 1.08 : 0.7) * (r === 0 || r === 6 ? 0.6 : 1) });
+  c.color(iron); c.shine = 1; for (const [y, x, z] of [[1.085, 0.345, 0.304], [0.93, 0.374, 0.348], [0.765, 0.344, 0.314]]) c.loft([ring([0, y + 0.022, 0.015], x - 0.006, z - 0.006, N), ring([0, y + 0.02, 0.015], x + 0.008, z + 0.008, N), ring([0, y - 0.02, 0.015], x + 0.008, z + 0.008, N), ring([0, y - 0.022, 0.015], x - 0.006, z - 0.006, N)]); c.shine = 0;
+  // Straps over the shoulders, and a tool belt with what hangs from it.
+  c.color(0x4a2f1c); c.both((s) => c.tube([[s * 0.19, 1.12, 0.265], [s * 0.2, 1.225, 0.1], [s * 0.19, 1.225, -0.09], [s * 0.18, 1.11, -0.25]], Array(4).fill([0.034, 0.013]), 5, { up: [0, 1, 0] })); c.on = B.hips; c.loft([ring([0, 0.72, 0.01], 0.3, 0.26, N), ring([0, 0.715, 0.01], 0.318, 0.282, N), ring([0, 0.645, 0.01], 0.312, 0.276, N), ring([0, 0.64, 0.01], 0.29, 0.25, N)]); c.color(K.trim); c.shine = 1; c.box([0, 0.68, 0.293], 0.095, 0.085, 0.024); c.shine = 0;
+  c.sway = (p) => step(0.66, 0.4, p[1]) * 0.012; c.color(0x8a5c30); c.tube([[0.27, 0.72, 0.16], [0.295, 0.44, 0.19]], [0.02, 0.023], 6); c.color(iron); c.shine = 1; c.box([0.27, 0.735, 0.16], 0.07, 0.065, 0.15, [0, 0.5, 0], 0.012); c.shine = 0; for (const [x, z, h] of [[-0.2, 0.22, 0xc23a22], [-0.255, 0.165, K.trim], [-0.295, 0.1, 0x2f6f72]]) { c.color(h); c.tube([[x, 0.75, z], [x, 0.66, z]], [0.021, 0.017], 6); c.color(0x9aa0aa); c.shine = 1; c.tube([[x, 0.66, z], [x, 0.52, z * 1.02]], [[0.013, 0.007], [0.017, 0.004]], 4); c.shine = 0; } c.sway = 0;
+  // Arms like capstan bars, sleeves rolled.
+  c.both((s) => { const up = s > 0 ? B.armL : B.armR; c.on = up; c.color(green); c.tube([[s * 0.24, 1.17, 0], [s * 0.33, 1.13, 0], [s * 0.37, 1.0, 0], [s * 0.38, 0.93, 0]], [0.1, 0.138, 0.128, 0.122], 10); c.color(green, 1.3); c.tube([[s * 0.378, 0.955, 0], [s * 0.38, 0.9, 0]], [0.135, 0.132], 10); c.on = (p) => { const k = step(0.92, 0.82, p[1]); return [[up, 1 - k], [s > 0 ? B.handL : B.handR, k]]; }; c.color(K.skin); c.tube([[s * 0.378, 0.92, 0], [s * 0.383, 0.83, 0.005], [s * 0.384, 0.73, 0.005], [s * 0.384, 0.67, 0.005]], [0.093, 0.105, 0.08, 0.066], 9); });
+  hands(c, K.skin, 1.65);
+  // On his back: three planks spread like a fan, and a saw.
+  c.on = B.torso; for (const [x, tilt, h, k] of [[0.17, -0.24, 1.0, 1], [0.0, -0.02, 1.18, 0.9], [-0.17, 0.2, 0.94, 1.08]]) { c.color(pale, k); c.box([x * 1.35, 1.14 + h * 0.1, -0.36 - Math.abs(x) * 0.12], 0.15, h, 0.04, [0.06, 0, tilt], 0.008); c.color(0x9a6a3c); const e = 1.14 + h * 0.6; c.box([x * 1.35 - Math.sin(tilt) * h * 0.44, e - 0.1 * Math.abs(tilt) - 0.035, -0.335 - Math.abs(x) * 0.12], 0.152, 0.03, 0.046, [0.06, 0, tilt], 0.004); }
+  rope(c, [[-0.33, 1.0, -0.26], [-0.2, 1.01, -0.42], [0, 1.015, -0.43], [0.2, 1.01, -0.42], [0.33, 1.0, -0.26]], 0.02, 0xc9a466, 5);
+  { const from: V = [0.42, 0.72, -0.43], to: V = [-0.44, 1.5, -0.45], teeth = 11, dx = (to[0] - from[0]) / teeth, dy = (to[1] - from[1]) / teeth, n: V = [-0.67, -0.74, 0]; c.color(0xc3cad4); c.shine = 1; const blade = (z: number): V[] => { const o: V[] = []; for (let i = 0; i <= teeth; i++) { const w = mix(0.13, 0.07, i / teeth); o.push([from[0] + dx * i - n[0] * w, from[1] + dy * i - n[1] * w, z]); } for (let i = teeth; i > 0; i--) { o.push([from[0] + dx * i, from[1] + dy * i, z], [from[0] + dx * (i - 0.5) + n[0] * 0.032, from[1] + dy * (i - 0.5) + n[1] * 0.032, z]); } o.push([from[0], from[1], z]); return o; };
+    const a = blade(-0.442), b = blade(-0.455); c.loft([a, b]); const T = teeth + 1; for (const f of [a, b]) c.loft([f.slice(0, T), Array.from({ length: T }, (_, i): V => { const k = teeth - i; return i === 0 ? f[f.length - 1] : f[T + k * 2]; })], { open: true, lining: 0xc3cad4 }); c.shine = 0; c.color(0x7a4a26); c.tube(arc(8, (t) => [from[0] + 0.075 + Math.cos(t * 6.283) * 0.07, from[1] - 0.02 + Math.sin(t * 6.283) * 0.085, -0.448]), Array(9).fill(0.022), 5, { caps: [false, false] }); }
+  // Broad and ruddy, brows like brooms, laughing under it all.
+  const on = face(c, { skin: K.skin, jaw: 1.12, iris: 0x3f7f9a, lid: 0.3, slant: 0.02, brow: [1.515, 1.522], browHex: K.hair, browThick: 0.027, nose: [0.04, -0.004], eye: 0.05, paint: (p) => 1 + 0.12 * step(0.13, 0.05, Math.hypot(Math.abs(p[0]) - 0.15, p[1] - 1.39)) });
+  c.color(0xd8694a); c.ball(on(0, 1.392, 0.036), 0.056, 0.05, 0.048, 9, 6);
+  // The beard: four falls of it, broad as his chest, over the hoops. The moustache lies on top.
+  c.color(K.hair); const fall = (g: number, i: number): number => (i % 2 ? 0.012 : -0.012) + Math.max(0, Math.sin(g)) * 0.004; c.on = (p) => { const k = step(1.24, 1.05, p[1]) * 0.6; return [[B.head, 1 - k], [B.torso, k]]; };
+  c.loft([ring([0, 1.405, 0.03], 0.232, 0.17, 20), ring([0, 1.34, 0.06], 0.262, 0.2, 20, { push: fall }), ring([0, 1.24, 0.1], 0.285, 0.225, 20, { push: fall }), ring([0, 1.12, 0.15], 0.262, 0.225, 20, { push: fall }), ring([0, 1.0, 0.2], 0.19, 0.185, 20, { push: fall }), ring([0, 0.9, 0.24], 0.1, 0.12, 20, { push: (g, i) => fall(g, i) * 0.6 }), ring([0, 0.83, 0.26], 0.012, 0.02, 20)], { shade: (r, i) => (i % 2 ? 1.06 : 0.76) * (r === 0 ? 0.85 : 1) });
+  c.on = B.head; c.both((s) => { c.color(K.hair, 1.1); c.tube([on(s * 0.004, 1.352, 0.03), on(s * 0.06, 1.352, 0.05), [s * 0.15, 1.31, 0.235], [s * 0.225, 1.325, 0.175], [s * 0.245, 1.375, 0.15]], [0.02, 0.036, 0.034, 0.022, 0.004], 7); c.color(K.hair); c.tube([[s * 0.225, 1.5, -0.03], [s * 0.245, 1.44, -0.01], [s * 0.24, 1.36, 0.02]], [0.03, 0.045, 0.04], 6); }); c.color(0x6a2418); c.ball(on(0, 1.318, 0.03), 0.045, 0.018, 0.02, 7, 4);
+  // Shavings in it, curled as they left the plane.
+  c.color(0xf3cf92); c.on = (p) => [[B.head, 0.45], [B.torso, 0.55 + p[1] * 0]]; for (const [x, y, z, r, d] of [[-0.13, 1.12, 0.36, 0.055, 1], [0.15, 1.2, 0.315, 0.05, -1], [0.04, 0.99, 0.385, 0.046, 1]]) c.loft(arc(9, (t) => [t, 0, 0]).map(([t]) => { const g = t * 9 * d, q = r * (1 - t * 0.5); return [[x + Math.cos(g) * q, y + Math.sin(g) * q, z + t * 0.03], [x + Math.cos(g) * q * 0.94, y + Math.sin(g) * q * 0.94, z + t * 0.03 + 0.042]] as V[]; }), { open: true, lining: 0xd9ac68 });
+  // A knitted cap, pushed back, and a pencil behind the ear.
+  c.on = B.head; c.color(0xb5512c); c.loft([ring([0, 1.545, -0.03], 0.238, 0.23, 16, { lift: (g) => Math.sin(g) * 0.035 }), ring([0, 1.6, -0.04], 0.232, 0.225, 16, { lift: (g) => Math.sin(g) * 0.03 }), ring([0, 1.68, -0.07], 0.18, 0.175, 16), ring([0, 1.735, -0.11], 0.09, 0.09, 16), ring([0, 1.755, -0.14], 0.01, 0.01, 16)], { shade: (_, i) => (i % 2 ? 1.1 : 0.82) }); c.color(0xb5512c, 1.35); c.loft([ring([0, 1.525, -0.028], 0.24, 0.232, 16, { lift: (g) => Math.sin(g) * 0.035 }), ring([0, 1.535, -0.028], 0.262, 0.254, 16, { lift: (g) => Math.sin(g) * 0.035 }), ring([0, 1.585, -0.032], 0.262, 0.254, 16, { lift: (g) => Math.sin(g) * 0.033 }), ring([0, 1.595, -0.032], 0.235, 0.228, 16, { lift: (g) => Math.sin(g) * 0.033 })], { shade: (_, i) => (i % 2 ? 1.1 : 0.85) });
+  c.color(0xf0c23a); c.tube([[0.262, 1.49, -0.09], [0.258, 1.52, 0.12]], [0.012, 0.012], 6); c.color(0x2a1a14); c.tube([[0.258, 1.52, 0.12], [0.257, 1.524, 0.148]], [0.011, 0.001], 5);
+}
+
+/** What each hero of the five looks like, by look. */
+const MAKERS: Record<number, (c: Clay, K: Look) => void> = { 0: rook, 1: ember, 2: nix, 3: tully, 13: smoke };
+export const sculpted = (who: number): boolean => who in MAKERS;
+export function sculpt(who: number, K: Look): ReturnType<Clay['build']> { const c = new Clay(); MAKERS[who](c, K); return c.build(); }

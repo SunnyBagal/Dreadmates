@@ -4,6 +4,7 @@ import { B, type Look } from './bones.ts';
 import { Builder } from './build.ts';
 import type { Env } from './env.ts';
 import { mitt } from './models/hand.ts';
+import { sculpt, sculpted } from './five.ts';
 import { Fencer, layBlade, reachTo } from './fencer.ts';
 import { BUILDS, LOOKS as NEW, NEWCOMERS, chest, crown, manner, pack } from './newcomers.ts';
 import { submerge, surface } from './water.ts';
@@ -16,10 +17,10 @@ const JOINTS: [number, number, number, number][] = [
 ];
 
 export const LOOKS: Look[] = [
-  { skin: 0xd99a6c, coat: 0xa52e2b, trim: 0xe8b04a, legs: 0x2d3040, hair: 0x2a1a14, belly: 1 }, // Rook: long coat, wide hat
-  { skin: 0x8d5534, coat: 0xe07b2a, trim: 0x3b2a22, legs: 0x5b4030, hair: 0xd8481f, belly: 0.95 }, // Ember: apron, goggles, wild hair
-  { skin: 0xe3b189, coat: 0x1d8f8c, trim: 0xf0dfb8, legs: 0x20474f, hair: 0x18222c, belly: 0.88 }, // Nix: striped shirt, scarf
-  { skin: 0xc98560, coat: 0x55713a, trim: 0xc79a5c, legs: 0x6d4a30, hair: 0xe6e0d2, belly: 1.28 }, // Tully: big belly, beard, cap
+  { skin: 0xd99a6c, coat: 0xa52e2b, trim: 0xe8b04a, legs: 0x2d3040, hair: 0x2a1a14, belly: 1 }, // Rook: a harness of rope, a great iron talon, tails to the coat
+  { skin: 0x8d5534, coat: 0xe07b2a, trim: 0x3b2a22, legs: 0x5b4030, hair: 0xd8481f, belly: 0.95 }, // Ember: a scorched apron, powder horns, a plait lit like a fuse
+  { skin: 0xe3b189, coat: 0x1d8f8c, trim: 0xf0dfb8, legs: 0x20474f, hair: 0x18222c, belly: 0.88 }, // Nix: an open brass helmet with a light on a stalk, a sealskin, flippers
+  { skin: 0xc98560, coat: 0x55713a, trim: 0xc79a5c, legs: 0x6d4a30, hair: 0xe6e0d2, belly: 1.28 }, // Tully: a barrel for a breastplate, a table leg, planks and a saw
   { skin: 0xc9956e, coat: 0x2b2430, trim: 0x8f1f1c, legs: 0x241c1c, hair: 0x15100f, belly: 1.05 }, // The raiders' captain
   { skin: 0x9a6a4a, coat: 0x6e2a26, trim: 0x2a2220, legs: 0x2e2826, hair: 0x201612, belly: 1.1 }, // A raider gunner
   { skin: 0xb9794f, coat: 0x2f5f8a, trim: 0xe9d3a4, legs: 0x3b3026, hair: 0xd8d2c4, belly: 1.12 }, // Bo, the helmsman
@@ -82,44 +83,11 @@ function model(who: number): THREE.BufferGeometry {
     b.ball([0, 1.3, 0.1], 0.215, 0.2, 0.17, 10, 6); b.ball([0.08, 1.355, 0.225], 0.09, 0.035, 0.05, 6, 4); b.ball([-0.08, 1.355, 0.225], 0.09, 0.035, 0.05, 6, 4);
     b.color(0xb5512c); b.ball([0, 1.5, -0.02], 0.255, 0.24, 0.245, 10, 6, 0, 0.5); b.color(0xd98a4a); b.bar([0, 1.49, -0.02], [0, 1.55, -0.02], 0.265, 0.26, 12, false);
   }
-  if (who < 4) gear(b, who);
   return b.build(true);
 }
 
 /** How tall and how wide each hero stands, against the others. */
 const BUILD: readonly [number, number][] = [[1, 1.05], [1, 0.98], [0.9, 0.97], [1.14, 0.9]];
-/** What each hero wears on their back and hip. It shows their trade, and tells them apart by outline alone from the far end of the ship. */
-function gear(b: Builder, who: number): void {
-  b.currentBone = B.torso;
-  if (who === 0) {
-    // Rook: a coil of rope over the shoulder with the grapple hanging from it, and tails to the coat.
-    b.color(0xc9a466);
-    for (let k = 0; k < 2; k++) for (let i = 0; i < 12; i++) { const p = (n: number): [number, number, number] => { const a = n * 0.5236, r = 0.23 + k * 0.045; return [Math.cos(a) * r * 0.9 - 0.02, 0.98 + Math.sin(a) * r * 1.15, -0.3 - k * 0.03]; }; b.bar(p(i), p(i + 1), 0.03, 0.03, 5, false); }
-    b.color(0x4a4b52); b.bar([-0.02, 0.8, -0.38], [-0.02, 0.52, -0.38], 0.022, 0.022, 5);
-    for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5, x = Math.sin(a), z = Math.cos(a); b.bar([-0.02, 0.52, -0.38], [-0.02 + x * 0.13, 0.55, -0.38 + z * 0.13], 0.022, 0.018, 5); b.bar([-0.02 + x * 0.13, 0.55, -0.38 + z * 0.13], [-0.02 + x * 0.15, 0.65, -0.38 + z * 0.15], 0.018, 0.004, 5); }
-    b.color(LOOKS[0].coat, 0.72);
-    for (const s of [1, -1]) { b.currentBone = s > 0 ? B.legL : B.legR; b.boxAt(0.2, 0.42, 0.035, s * 0.13, 0.42, -0.25, 0, 0.012); }
-  } else if (who === 1) {
-    // Ember: a gunner's rammer slung across the back, a powder horn at the hip.
-    b.color(0x9a6a3c); b.bar([-0.46, 0.5, -0.3], [0.42, 1.72, -0.3], 0.028, 0.028, 6);
-    b.color(0xe6d7b4); b.bar([0.4, 1.69, -0.3], [0.53, 1.87, -0.3], 0.1, 0.1, 9); b.color(0x3b2a22); b.bar([-0.44, 0.53, -0.3], [-0.5, 0.45, -0.3], 0.055, 0.055, 7);
-    b.color(0xe8d9b8); b.bar([0.3, 0.72, 0.02], [0.37, 0.6, 0.1], 0.075, 0.05, 7); b.bar([0.37, 0.6, 0.1], [0.36, 0.52, 0.22], 0.05, 0.016, 7);
-  } else if (who === 2) {
-    // Nix: two wooden swimming fins strapped across the back, and the tail of the scarf flying.
-    for (const s of [1, -1]) {
-      b.color(0xe8c98e); b.bar([s * -0.08, 0.72, -0.27], [s * 0.2, 1.24, -0.29], 0.05, 0.075, 6);
-      b.color(0xf08a3c); b.bar([s * 0.2, 1.24, -0.29], [s * 0.4, 1.62, -0.3], 0.08, 0.15, 6);
-    }
-    b.color(0xd5472f); b.bar([0.08, 1.12, -0.2], [0.02, 0.78, -0.42], 0.07, 0.09, 5); b.bar([0.02, 0.78, -0.42], [-0.05, 0.5, -0.56], 0.09, 0.03, 5);
-  } else {
-    // Tully: a great mallet over the shoulder and planks under the strap.
-    b.color(0x8a5c30); b.bar([0.34, 0.62, -0.36], [-0.3, 1.56, -0.34], 0.034, 0.034, 6);
-    b.color(0xb07a42); b.bar([-0.52, 1.46, -0.34], [-0.1, 1.75, -0.34], 0.135, 0.135, 9); b.color(0x54483e); b.bar([-0.46, 1.5, -0.34], [-0.41, 1.535, -0.34], 0.143, 0.143, 9, false); b.bar([-0.21, 1.675, -0.34], [-0.16, 1.71, -0.34], 0.143, 0.143, 9, false);
-    b.color(0xd8b27a); b.boxAt(0.13, 0.66, 0.045, 0.16, 0.98, -0.39, 0, 0.01); b.color(0xc49a5e); b.boxAt(0.13, 0.58, 0.045, 0.02, 0.94, -0.4, 0, 0.01);
-    b.color(0x4a2f1c); b.bar([0.3, 1.16, 0.12], [-0.2, 0.8, 0.33], 0.035, 0.035, 5);
-  }
-}
-
 export interface CrewView { frame: number; speed: number; forward: number; station: number; grounded: boolean; ctl: number; pitch: number; time: number; y: number; /** What the hands are busy with, and carrying. */ busy: number; load: number;
   /** The weapon in hand, seconds since its last blow, how far along loading is, and whether a gun is levelled or at rest. */
   item?: number; blow?: number; charge?: number; aim?: boolean;
@@ -146,7 +114,7 @@ export function crownOf(g: THREE.BufferGeometry): number {
 const clamp1 = (v: number): number => Math.max(-1, Math.min(1, v));
 /** Each look is built once, however many wear it. */
 const models = new Map<number, THREE.BufferGeometry>();
-const modelOf = (who: number): THREE.BufferGeometry => { let g = models.get(who); if (!g) models.set(who, (g = model(who))); return g; };
+const modelOf = (who: number): THREE.BufferGeometry => { let g = models.get(who); if (!g) models.set(who, (g = sculpted(who) ? sculpt(who, LOOKS[who]) : model(who))); return g; };
 
 export class CrewMesh {
   readonly group = new THREE.Group();
