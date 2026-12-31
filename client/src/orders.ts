@@ -63,7 +63,7 @@ export class Orders {
       const e = document.createElement('span'), g = i / RING.length * Math.PI * 2;
       e.style.transform = `translate(${(Math.sin(g) * OUT).toFixed(1)}px, ${(-Math.cos(g) * OUT).toFixed(1)}px)`;
       e.append(icon(PICTURES[i]), Object.assign(document.createElement('b'), { textContent: o.name }));
-      if (i === ABILITY || i === ULTIMATE) e.append(Object.assign(document.createElement('kbd'), { textContent: i === ABILITY ? 'Q' : 'X' }));
+      if (i === ABILITY || i === ULTIMATE) e.classList.add('power'), e.append(Object.assign(document.createElement('kbd'), { textContent: i === ABILITY ? 'Q' : 'X' }));
       this.spots.push(e); this.box.append(e);
     });
     const p = document.createElement('p');
@@ -168,12 +168,12 @@ export class Orders {
     });
   }
   /** How a mate's powers stand: by name, and ready or how much there is to go. */
-  private power(slot: number, ult: boolean): { name: string; text: string; ready: boolean } | undefined {
+  private power(slot: number, ult: boolean): { name: string; text: string; ready: boolean; /** How much of it there is, from 0 to 1. */ part: number } | undefined {
     const n = this.net!, o = MOVES[n.heroOf(slot)], a = n.mateAt(slot);
     if (!o || !a) return undefined;
     const full = n.voyage.ults[slot] ?? 0, ready = ult ? full >= CHARGE.full : charges(a) > 0;
     const { name } = ult ? o.ult : o.q;
-    return { name, ready, text: `${name}: ${ready ? 'ready' : ult ? `${full}%` : `${Math.ceil(waiting(a) * o.q.wait / 60)} s`}` };
+    return { name, ready, part: ready ? 1 : ult ? full / CHARGE.full : 1 - waiting(a), text: `${name}: ${ready ? 'ready' : ult ? `${full}%` : `${Math.ceil(waiting(a) * o.q.wait / 60)} s`}` };
   }
   private lean(dx: number, dy: number): void {
     this.x += dx; this.y += dy;
@@ -192,10 +192,13 @@ export class Orders {
   }
   private mark(): void {
     this.spots.forEach((e, i) => e.classList.toggle('on', i === this.at));
+    this.box.classList.toggle('leaning', this.at >= 0);
+    if (this.at >= 0) this.box.style.setProperty('--turn', `${this.at / RING.length * 360}deg`);
     const o = this.at < 0 ? undefined : RING[this.at];
     this.says.textContent = !o ? 'Lean the mouse, then let go of E' : o.id === ORDER.FOLLOW && this.stay ? STAY.hint : o.hint;
     let text = '';
-    if (this.who >= 0) { const q = this.power(this.who, false), x = this.power(this.who, true); text = q && x ? `Q  ${q.text}\nX  ${x.text}` : ''; }
+    // Of one mate the cards say it already, so here only the power that is leaned to.
+    if (this.who >= 0) { if (this.at === ABILITY || this.at === ULTIMATE) text = this.power(this.who, this.at === ULTIMATE)?.text ?? ''; }
     // Of all of them, who has it ready.
     else for (const ult of [false, true]) {
       const who = this.slots().filter((i) => this.power(i, ult)?.ready).map((i) => this.net!.nameOf(i));
@@ -206,6 +209,7 @@ export class Orders {
     for (const [at, ult] of [[ABILITY, false], [ULTIMATE, true]] as const) {
       const e = this.spots[at], one = this.who < 0 ? undefined : this.power(this.who, ult), pic = one ? ABLE[this.net!.heroOf(this.who)]?.[ult ? 1 : 0] : undefined;
       e.querySelector('b')!.textContent = one?.name ?? RING[at].name; e.querySelector('.ico')!.className = `ico ico-${pic ?? PICTURES[at]}`;
+      e.style.setProperty('--part', `${Math.round((this.who < 0 ? Math.max(0, ...this.slots().map((i) => this.power(i, ult)?.part ?? 0)) : one?.part ?? 0) * 100)}%`);
       e.classList.toggle('spent', !(this.who < 0 ? this.slots().some((i) => this.power(i, ult)?.ready) : one?.ready));
     }
   }
