@@ -431,6 +431,8 @@ Object.assign(SHOTS, {
   tornadofar: { storm: 1, wait: 2500, test: { tornado: 390 }, cam: ship([-12, 6, 14], [0, 13, 70]) }, tornadomid: { storm: 1, wait: 2500, test: { tornado: 190 }, cam: ship([-12, 6, 14], [0, 18, 70]) },
   tornadonear: { storm: 1, wait: 2000, test: { tornado: 95, anchor: 1 }, station: 1, yaw: 0, pitch: 0.2 }, tornadofoot: { storm: 1, wait: 2500, test: { tornado: 78, anchor: 1 }, cam: ship([-14, 5, 12], [0, 9, 70]) },
   tornadoheld: { storm: 1, wait: 500, test: { tornado: 60, anchor: 0 }, until: '__dm.net().voyage.tornado.held === 1', still: 4200, cam: ship([-46, -2, -40], [4, 6, 0]) },
+  tornadolift: { storm: 1, wait: 500, test: { tornado: 60, anchor: 0, stow: [1, 3, 3, 3, 4, 1] }, until: '__dm.net().voyage.tornado.held === 1', still: 6200, watch: [62, 9, 17] },
+  tornadobreak: { storm: 1, wait: 500, test: { tornado: 60, anchor: 0, stow: [1, 3, 3, 3, 4, 1] }, until: '__dm.net().self.frame === 1000', still: 350, watch: [70, 9, 17] }, tornadofall: { storm: 1, wait: 500, test: { tornado: 60, anchor: 0, stow: [1, 3, 3, 3, 4, 1] }, until: '__dm.net().self.frame === 1000', still: 1500, watch: [70, 9, 12] },
   tornadodeck: { storm: 1, wait: 500, test: { tornado: 60, anchor: 0 }, until: '__dm.net().voyage.tornado.held === 1', still: 5600, place: [1.2, 1.5, -1], eye: true },
   tornadorain: { storm: 1, wait: 500, test: { tornado: 60, anchor: 0, stow: [1, 3, 3, 3, 4, 1] }, until: '__dm.net().self.frame === 1000', still: 1700, place: [1.2, 1.5, -1], yaw: 1.4, pitch: 0.3 },
   boltsea: { storm: 1, wait: 800, bolt: 'sea', station: 1, yaw: 0, pitch: 0.16 }, boltside: { storm: 1, wait: 800, bolt: 'sea', cam: ship([-12, 6, 14], [0, 13, 70]) },
@@ -505,6 +507,8 @@ async function one(name) {
     setInterval(() => { if (d.net().timeline.now[12] !== 1) return; const to = lead(); d.controls.yaw += w(to.yaw - d.pose.heading - d.controls.yaw) * 0.5; d.controls.pitch += (to.pitch - d.controls.pitch) * 0.3; }, 16);
   }); await p.waitForTimeout(1500); }
   if (s.struck) { await p.evaluate(() => { const d = window.__dm; dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }); await p.waitForFunction(() => window.__dm.fight().sight.home, null, { polling: 'raf', timeout: 9000 }); }
+  // Watch the tornado from a fixed distance: metres off, height of the eye, height looked at. It stays where it was once she has come apart.
+  if (s.watch) await p.evaluate(([far, up, at]) => { let last; setInterval(() => { const d = window.__dm, w = d.net().voyage.tornado, t = d.net().timeline.now[0]; if (w.held || !last) last = { x: w.x + w.vx * (t - w.at), z: w.z + w.vz * (t - w.at) }; d.cam({ ship: false, from: { x: last.x + far * 0.8, y: up, z: last.z + far * 0.6 }, to: { x: last.x, y: at, z: last.z } }); }, 8); }, s.watch);
   // Look at the tornado from the deck, whichever way she is turned.
   if (s.eye) await p.evaluate(() => { setInterval(() => { const d = window.__dm, w = d.net().voyage.tornado, m = d.memory[d.net().slot].feet; d.controls.yaw = Math.atan2(w.x - m.x, w.z - m.z) - d.pose.heading; d.controls.pitch = 0.25; }, 8); });
   // Hold a bolt at its brightest, one down the mast or one out at sea: it is gone in a twentieth of a second.
