@@ -87,6 +87,33 @@ What is left: about 1.7 s to load, join and build; about 1.7 s for the title's s
 
 One room: a step takes 0.07 to 0.19 ms (middle) of the 16.7 it has. With 100 players in 25 rooms: middle 0.22, slowest in a hundred 0.36 ms, no late steps, 47% of one core, and 5.7 KB/s to each player. Light enough that we left it alone.
 
+## Where round 7 starts
+
+The round 6 game (`4bed7c0`), measured on 31 December, 17:59 to 18:34, on mains power. The Mac was never quiet: the load stood between 8 and 77 and another program had a core to itself. So trust draw calls, triangles and bytes, then graphics-chip time, and script and start times least.
+
+| Allowed: 150 calls, 500k triangles, p95 17.5 ms | Most calls | Most triangles | p95, worst scene | Load |
+|---|---|---|---|---|
+| Galleon, 20 scenes | 124 (`moves`) | 398k (`pair`) | 9.4 ms | 13 to 77 |
+| Brig, 4 scenes | 115 (`chart`) | 364k (`chart`) | 9.3 ms | 19 to 21 |
+| Cutter, 2 scenes | 112 (`chart`) | 343k (`chart`) | 9.3 ms | 27 to 31 |
+| **`feared`, Galleon** | 114 | 395k | 9.3 ms | 23 |
+| **`shrouded`, Galleon** | 120 | 381k | 9.3 ms | 19 |
+
+`feared` and `shrouded` are for this round: a storm between two islands, two raiders with heroes, and Nix's or Smoke's ultimate. Today they hold no tornado, whirlpool, fog or new islands, and the tool says so. All scenes made 57 shaders at the start and none in play, and fetched 2.3 to 2.5 MB before play.
+
+| | |
+|---|---|
+| Graphics chip, whole frame | fight 3.3 ms, chase 3.3, harbour 2.2 (load 22) |
+| Our script, middle and slowest in twenty | fight 1.7 / 2.9 ms, chase 1.6 / 4.3, harbour 1.2 / 4.0 |
+| First visit, ready, two runs | 4,320 and 4,279 ms (load 8 to 11) |
+| Later visit, ready, two runs | 1,450 and 1,391 ms (load 16 to 18) |
+| First visit, processor 4 times slower, one run | 6,825 ms (load 23) |
+| A step of the server, middle and slowest in a hundred | 0.21 / 0.32 ms with four and Bo boarding with abilities, the dearest of nine scenes (load 20) |
+| Sent to each player | 8.1 KB/s in that scene, 5.7 with 100 players in 25 rooms |
+| 100 players | step 0.22 / 0.80 ms, 0.05% of steps late, half of one core (load 18 to 19) |
+
+**One long frame is not explained:** 58 ms once, in an earlier make of `feared` with Marlow's whale in it, at the end of a full run. No shader was made there. It did not come back in the scene as it is now, but the whale is no longer in that one.
+
 ## Measure it again
 
 ```
