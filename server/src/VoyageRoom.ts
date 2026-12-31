@@ -429,7 +429,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     else if (!this.tempted && !haven) { this.tempted = true; if (this.raids) this.battle.next = Math.min(this.battle.next, GREED); }
     this.battle.step(this.sim, this.pose, this.sea, dt);
     for (const f of foes) {
-      if (f.is === FOE.SINKING && was[f.id] !== FOE.SINKING) this.haul.lose(f.id, f.pose); else if (f.is === FOE.NONE) this.haul.forget(f.id, f.pose);
+      if (f.is === FOE.SINKING && was[f.id] !== FOE.SINKING) this.haul.lose(f.id, f.pose); else if (f.is === FOE.NONE || f.is === FOE.SINKING) this.haul.forget(f.id, f.pose);
       f.crew!.step(f.is !== FOE.NONE, !f.sailing || this.battle.spared || this.battle.holdFire || this.sim.flood >= 1, this.pose, this.sea, dt);
       this.board(f);
     }

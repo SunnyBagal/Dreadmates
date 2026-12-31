@@ -110,4 +110,20 @@ describe('her goods', () => {
     w.foe.is = 0; w.room.run(0.2);
     expect(w.hers()).toHaveLength(0); expect(chest.kind).toBe(LOOT.CHEST); expect(chest.frame).toBe(FRAME.WATER);
   });
+  it('do not take our own things with them, let go of on a ship that is going down, or in the arms of somebody who goes down with her', () => {
+    for (const kind of [LOOT.CHEST, LOOT.COFFER, LOOT.BARREL]) for (const held of [false, true]) {
+      const w = aboard(), chest = kind === LOOT.CHEST;
+      if (chest) { Object.assign(w.r.haul.chest, { deep: false, by: w.a.slot + 1 }); w.a.load = LOOT.CHEST; } else w.r.haul.give(w.a, kind);
+      const l = w.r.haul.carried(w.a);
+      w.foe.flood = 1; w.room.step(); expect(w.a.frame).toBe(FRAME.FOE);
+      // Knocked out, they let go of it.
+      if (held) w.r.hurt(w.a, 999); else w.use();
+      w.room.run(0.2); expect(w.a.load).toBe(LOAD.NONE); expect([l.kind, l.frame]).toEqual([kind, FRAME.WATER]);
+      w.room.run(14); expect(w.foe.is).toBe(0); expect([l.kind, l.frame]).toEqual([kind, FRAME.WATER]); expect(w.hers()).toHaveLength(0);
+    }
+  });
+  it('stay in the arms of somebody who was below when she went down, and swims out', () => {
+    const w = aboard(); w.r.haul.give(w.a, LOOT.CHEST); Object.assign(w.a, { y: hold.floor, z: -0.6 });
+    w.foe.flood = 1; w.room.run(1); expect(w.a.frame).toBe(FRAME.WATER); expect(w.a.load).toBe(LOOT.CHEST); expect(w.r.haul.carried(w.a).kind).toBe(LOOT.CHEST);
+  });
 });
