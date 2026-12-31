@@ -37,20 +37,20 @@ export function silver(b: Builder): void {
   ([[0, 0, -0.165, 0], [0, 0, 0, 0.03], [0, 0, 0.165, -0.02], [0.01, 0.088, -0.085, 0.02], [-0.01, 0.088, 0.085, -0.03], [0, 0.176, 0, 0.08]] as const).forEach(([x, y, z, g], i) => { b.color(tones[i % 5]); bar(x, y, z, g); });
   b.color(0x8a6a3c); for (const x of [-0.11, 0.11]) b.path([[x, 0.005, -0.25], [x, 0.1, -0.2], [x, 0.2, -0.09], [x, 0.272, 0], [x, 0.2, 0.09], [x, 0.1, 0.2], [x, 0.005, 0.25]], 0.012, 5);
 }
-/** A great shell lying open, and the pearls in it. */
+/** A great shell lying open, and the pearls in it. It opens towards whoever carries it. */
 export function pearls(b: Builder): void {
   const R = 0.3, n = 9;
   // Each half is a fan of ribs from the hinge. The lower lies flat, the upper stands open.
   for (const [tip, tone, inner] of [[0.12, 0x8f7a92, 0xf3dfe2], [1.15, 0xa58fa4, 0xf9ebe6]] as const) for (let i = 0; i < n; i++) {
-    const at = (k: number, out: number, lift: number): V => { const g = (k / n - 0.5) * 2.5, d = R * 1.75 * out * (1 - 0.18 * Math.abs(g)), deep = Math.sin(out * Math.PI) * 0.1; const x = Math.sin(g) * d, f = Math.cos(g) * d; return [x, 0.05 + f * Math.sin(tip) - deep * Math.cos(tip) * (tip < 1 ? 1 : -1) * 0.5 + lift, -R + f * Math.cos(tip) + (tip < 1 ? 0 : -deep)]; };
+    const at = (k: number, out: number, lift: number): V => { const g = (k / n - 0.5) * 2.5, d = R * 1.75 * out * (1 - 0.18 * Math.abs(g)), deep = Math.sin(out * Math.PI) * 0.1; const x = Math.sin(g) * d, f = Math.cos(g) * d; return [x, 0.05 + f * Math.sin(tip) - deep * Math.cos(tip) * (tip < 1 ? 1 : -1) * 0.5 + lift, R - f * Math.cos(tip) + (tip < 1 ? 0 : deep)]; };
     for (const [from, to] of [[0, 0.4], [0.4, 0.75], [0.75, 1]] as const) {
-      const face: V = tip < 1 ? [0, 1, 0] : [0, 0.3, 1], back: V = [-face[0], -face[1], -face[2]], s = i % 2 ? 0.9 : 1.05;
+      const face: V = tip < 1 ? [0, 1, 0] : [0, 0.3, -1], back: V = [-face[0], -face[1], -face[2]], s = i % 2 ? 0.9 : 1.05;
       b.color(inner, s); b.quad(at(i, from, 0.012), at(i + 1, from, 0.012), at(i + 1, to, 0.012), at(i, to, 0.012), face);
       b.color(tone, s * (0.8 + to * 0.3)); b.quad(at(i, from, -0.012), at(i + 1, from, -0.012), at(i + 1, to, -0.012), at(i, to, -0.012), back);
     }
   }
   b.color(0xfffaf0, 1.15); b.ball([0, 0.125, 0], 0.085, 0.085, 0.085, 12, 8);
-  for (const [x, z, r] of [[0.13, -0.02, 0.045], [-0.12, 0.03, 0.05], [0.07, 0.12, 0.038], [-0.05, 0.13, 0.034], [0.02, -0.13, 0.04], [-0.13, -0.08, 0.033]]) b.ball([x, 0.07 + r + z * 0.1, z], r, r, r, 8, 6);
+  for (const [x, z, r] of [[0.13, -0.02, 0.045], [-0.12, 0.03, 0.05], [0.07, 0.12, 0.038], [-0.05, 0.13, 0.034], [0.02, -0.13, 0.04], [-0.13, -0.08, 0.033]]) b.ball([x, 0.07 + r + z * 0.1, -z], r, r, r, 8, 6);
 }
 /** An idol of green stone and gold, sitting with its hands on its knees, older than anybody who has carried it. */
 export function relic(b: Builder): void {
