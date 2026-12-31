@@ -6,8 +6,8 @@ const Q = BTN.ABILITY, SAILING = 1, SINKING = 2, TAKEN = 3;
 const vec = () => ({ x: 0, y: 0, z: 0 });
 
 /** Rook out at sea, the raider lying `gap` metres off his ship's right side. `turn` swings both ships round, `yaw` is how much further round she points. */
-function beside(gap = 5, speed = 0, wheel = 0, yaw = 0) {
-  const room = new TestRoom(), a = room.join('a', { hero: HERO.ROOK }), r = room.room, f = r.battle.foes[0];
+function beside(gap = 5, speed = 0, wheel = 0, yaw = 0, options: object = {}) {
+  const room = new TestRoom(options), a = room.join('a', { hero: HERO.ROOK }), r = room.room, f = r.battle.foes[0];
   room.cheat('a', { at: [0, 0, 0], anchor: speed ? 0 : 1, sail: speed ? 1 : 0, speed, pace: speed ? 1 : 0, wheel, holdFire: true, mates: false, foe: { far: 60, bearing: 1.57, heading: 0 } });
   const off = r.ship.beam + RAIDER.beam + gap;
   /** Laid beside us, then left to sail as she will. */
@@ -60,6 +60,17 @@ describe('the hook and the raider', () => {
     until(w, landed(w));
     expect(Math.abs(w.a.x)).toBeLessThan(hullHalfWidth(RAIDER, w.a.z));
     expect(w.a.y).toBeGreaterThan(deckHeight(RAIDER, w.a.z) - 0.05);
+  });
+  // Many seas, and not one: at the longest throw her men have only just too little time to reach the line and cut it.
+  test.each([10, 12, 14])('brings him over from %i metres of water, whatever the sea', (gap) => {
+    const short: number[] = [];
+    for (let seed = 1; seed <= 20; seed++) {
+      const w = beside(gap, 0, 0, 0, { seed }), done = landed(w);
+      w.step(w.rail());
+      let n = 0; for (; n < 400 && !done(); n++) w.step();
+      if (n >= 400) short.push(seed);
+    }
+    expect(short).toEqual([]);
   });
   test('holds while she turns away on her own, from the throw to the landing', () => {
     const w = beside(5, 7);
