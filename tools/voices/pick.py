@@ -8,7 +8,7 @@ mean = np.mean(list(ears.values()), 0); ear = {k: (lambda v: v / np.linalg.norm(
 no = set(json.load(open(f"{HERE}/vetoed.json"))) if os.path.exists(f"{HERE}/vetoed.json") else set()
 like = lambda a, b: float(ear[a] @ ear[b]); tone = lambda n: np.log2(max(60, heard[n]["pitch"][1])) if n in heard else 7
 def of(who, line, words=0.97, least=1):
-    l = sorted((n for n in ear if re.match(rf"{who}-{line}-0-\d+$", n) and n not in no), key=lambda n: -heard.get(n, {"right": 1})["right"]); good = [n for n in l if heard.get(n, {"right": 1})["right"] >= words]
+    l = sorted((n for n in ear if re.match(rf"{who}-{line}-0-\d+$", n) and n in heard and n not in no), key=lambda n: -heard[n]["right"]); good = [n for n in l if heard[n]["right"] >= words]
     return good if len(good) >= least else l[:least]
 sets = {}
 for who, c in cast.items():
@@ -17,7 +17,7 @@ for who, c in cast.items():
     sets[who] = [dict(ref=r, shout=s, ult=scream("ult", s), foe=scream("foe", s)) for r in of(who, "ref", 0.9) for s in of(who, "shout", 0.95)]
 def own(v): return 1.2 * like(v["ref"], v["shout"]) + 0.5 * sum(like(v["shout"], u) for u in v["ult"] + v["foe"]) / max(1, len(v["ult"] + v["foe"]))
 def same(a, b):
-    k = like(a["ref"], b["ref"]) + like(a["shout"], b["shout"]) - 0.5 * min(1, abs(tone(a["ref"]) - tone(b["ref"])))
+    k = like(a["ref"], b["ref"]) + like(a["shout"], b["shout"]) - 1.6 * min(0.8, abs(tone(a["ref"]) - tone(b["ref"])))
     if a["ult"] and b["ult"]: k += like(a["ult"][0], b["ult"][0]) - 0.5 * min(1, abs(tone(a["ult"][0]) - tone(b["ult"][0])))
     return k
 now = {w: s[0] for w, s in sets.items()}

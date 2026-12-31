@@ -2,6 +2,16 @@ import type { Line } from './mouths.ts';
 // Written by tools/voices/bake.py. Do not edit: change the choices in tools/voices/chosen.json and bake again.
 /** For each hero, and 0 for Bo: their file, and where in it each take of each line begins and ends, in seconds. The ultimates, `ult` and `foe`, lie in shouts.mp3. */
 export const BOOK: Readonly<Record<number, { file: string; lines: Partial<Record<Line | 'foe', readonly (readonly [number, number])[]>> }>> = {
+  1: { file: 'rook', lines: { ult: [[0.12, 2.759], [2.879, 5.128]], foe: [[5.248, 7.888], [8.008, 10.107]] } },
+  2: { file: 'ember', lines: { ult: [[10.227, 13.177], [13.297, 15.946]], foe: [[16.066, 19.485], [19.605, 21.774]] } },
+  3: { file: 'nix', lines: { ult: [[21.894, 23.573], [23.693, 25.222]], foe: [[25.342, 27.382], [27.502, 29.391]] } },
+  4: { file: 'tully', lines: { ult: [[29.511, 31.29], [31.41, 33.539]], foe: [[33.659, 36.608], [36.728, 39.688]] } },
+  5: { file: 'gale', lines: { ult: [[39.807, 41.727], [41.847, 43.746]], foe: [[43.866, 45.765], [45.885, 47.984]] } },
+  6: { file: 'silk', lines: { ult: [[48.104, 49.773], [49.893, 52.182]], foe: [[52.302, 55.032], [55.152, 57.241]] } },
+  7: { file: 'saffron', lines: { ult: [[57.361, 58.93], [59.05, 60.639]], foe: [[60.759, 62.238], [62.358, 63.787]] } },
+  8: { file: 'juno', lines: { ult: [[63.907, 65.757], [65.877, 67.727]], foe: [[67.847, 70.466], [70.586, 72.255]] } },
+  9: { file: 'marlow', lines: { ult: [[72.375, 74.874], [74.994, 78.263]], foe: [[78.383, 80.403], [80.523, 83.092]] } },
+  10: { file: 'smoke', lines: { ult: [[83.212, 86.072], [86.192, 88.951]], foe: [[89.071, 90.99], [91.11, 92.829]] } },
 };
 /** What the lookout's calls say, for the screen. */
 export const WORDS: Readonly<Record<number, Partial<Record<Line, string>>>> = {
