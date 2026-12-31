@@ -50,16 +50,16 @@ export class Wick implements HeroPart {
     }
     this.burst(s.slot, b);
   }
-  /** It hangs over a deck and goes along with it, or stays where it is over land and sea. */
+  /** Near a ship it settles over her deck and goes along with her. Otherwise it stays where it is, over land or sea. */
   private burst(slot: number, at: Vec3): void {
     const { kit, l } = this; this.flight = undefined; this.dazed.clear();
     let frame: number = FRAME.WATER, { x, z } = at, y = Math.max(at.y, Math.max(0, groundHeight(x, z)) + FLARE.high);
     for (const h of [kit.hull(FRAME.SHIP), ...kit.battle.foes.map((f) => (f.boardable ? kit.hull(f.frame) : undefined))]) {
       if (!h) continue;
       worldToShip(h.pose, at.x, at.y, at.z, l);
-      if (l.z < h.def.stern - 3 || l.z > h.def.bow + 3 || Math.abs(l.x) > hullHalfWidth(h.def, Math.max(h.def.stern, Math.min(h.def.bow, l.z))) + 3) continue;
+      if (l.z < h.def.stern - 6 || l.z > h.def.bow + 6 || Math.abs(l.x) > hullHalfWidth(h.def, Math.max(h.def.stern, Math.min(h.def.bow, l.z))) + 6) continue;
       frame = h === kit.hull(FRAME.SHIP) ? FRAME.SHIP : kit.battle.foes.find((f) => kit.hull(f.frame) === h)!.frame;
-      x = l.x; z = l.z; y = Math.max(l.y, deckHeight(h.def, l.z) + FLARE.high);
+      z = Math.max(h.def.stern + 1.5, Math.min(h.def.bow - 2, l.z)); x = Math.max(-1.2, Math.min(1.2, l.x)); y = deckHeight(h.def, z) + FLARE.high + 0.6;
       break;
     }
     if (this.lit?.kind === WORK.FLARE) kit.clear(this.lit);

@@ -35,6 +35,13 @@ function shafts(): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(at);
   return g;
 }
+/** A round of light that fades to nothing at its rim. */
+function halo(): THREE.BufferGeometry {
+  const pos = [0, 0, 0], col = [1, 0.96, 0.82, 1], at: number[] = [], N = 28, R: [number, number][] = [[0.1, 0.95], [0.2, 0.5], [0.45, 0.2], [1, 0]];
+  R.forEach(([k, a], j) => { for (let i = 0; i < N; i++) { const g = i / N * Math.PI * 2, o = 1 + j * N; pos.push(Math.cos(g) * k, Math.sin(g) * k, 0); col.push(1, 0.92 - j * 0.07, 0.72 - j * 0.14, a); const n = (i + 1) % N; if (!j) at.push(0, o + i, o + n); else at.push(o - N + i, o + i, o + n, o - N + i, o + n, o - N + n); } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(at);
+  return g;
+}
 /** Somebody's outline, head and shoulders and all, flat and facing us. */
 function outline(): THREE.BufferGeometry {
   const s = new THREE.Shape(); s.moveTo(-0.2, 0); s.lineTo(-0.24, 0.75); s.lineTo(-0.42, 0.78); s.lineTo(-0.34, 1.3); s.lineTo(-0.12, 1.38); s.absarc(0, 1.58, 0.21, Math.PI * 1.25, -Math.PI * 0.25, true); s.lineTo(0.34, 1.3); s.lineTo(0.42, 0.78); s.lineTo(0.24, 0.75); s.lineTo(0.2, 0); s.closePath();
@@ -45,7 +52,7 @@ function outline(): THREE.BufferGeometry {
 export class WickView implements HeroView {
   readonly group = new THREE.Group();
   private flights: Flight[] = Array.from({ length: 2 }, () => ({ on: false, slot: 0, sure: false, born: 0, late: 0, from: vec(), v: vec() }));
-  private marks: THREE.InstancedMesh; private disc: THREE.InstancedMesh; private count = 0;
+  private marks: THREE.InstancedMesh; private halo: THREE.Mesh; private lamp: THREE.Mesh;
   private house!: THREE.Mesh; private beam: THREE.Mesh;
   private m = new THREE.Matrix4(); private p = new THREE.Vector3(); private s = new THREE.Vector3(); private a = vec(); private q = new THREE.Quaternion(); private flat = new THREE.Euler(0, 0, 0, 'YXZ');
   private veil: HTMLDivElement; private white = 0; private burning = -1; private spent = 0;
@@ -54,10 +61,9 @@ export class WickView implements HeroView {
   constructor() {
     const mark = (color: number, opacity: number): THREE.MeshBasicMaterial => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, depthTest: false, fog: false, toneMapped: false });
     this.marks = new THREE.InstancedMesh(outline(), mark(0xffa726, 0.5), MARKS); this.marks.renderOrder = 18;
-    const glow = mark(0xffe2a0, 0.34); glow.depthTest = true; this.disc = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 28), glow, 4); this.disc.renderOrder = 7;
-    this.beam = new THREE.Mesh(shafts(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })); this.beam.renderOrder = 7;
-    for (const o of [this.marks, this.disc]) { o.frustumCulled = false; o.visible = false; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(o); }
-    this.beam.visible = false; this.group.add(this.beam);
+    const glow = (g: THREE.BufferGeometry): THREE.Mesh => { const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })); o.renderOrder = 7; o.visible = false; this.group.add(o); return o; };
+    this.beam = glow(shafts()); this.halo = glow(halo()); this.lamp = glow(this.halo.geometry);
+    this.marks.frustumCulled = false; this.marks.visible = false; this.marks.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(this.marks);
     this.veil = Object.assign(document.createElement('div'), { className: 'glare' });
     Object.assign(this.veil.style ?? {}, { position: 'fixed', inset: '0', background: '#fff6dc', opacity: '0', pointerEvents: 'none', zIndex: '3' });
     document.body?.append?.(this.veil);
@@ -89,9 +95,9 @@ export class WickView implements HeroView {
   private strike(v: View, far: number): void { v.audio.play(far, 18, (g, a) => { a.hiss(0.4 * g, 3000, 6400, 0.16, 0, 'highpass'); a.hiss(0.3 * g, 600, 2200, 0.2, 0.06, 'bandpass'); }); }
   private cast(slot: number, t: number): Flight { const f = this.flights.find((o) => !o.on) ?? this.flights[0]; f.on = true; f.slot = slot; f.sure = false; f.born = t; f.late = 0; return f; }
 
-  draw(v: View): void { this.count = 0; this.throwing(v); this.flare(v); this.beacon(v); for (let i = this.count; i < 4; i++) this.disc.setMatrixAt(i, GONE); this.disc.visible = this.count > 0; if (this.count) this.disc.instanceMatrix.needsUpdate = true; }
+  draw(v: View): void { this.halo.visible = this.lamp.visible = false; this.throwing(v); this.flare(v); this.beacon(v); }
   /** A round of light that faces us. */
-  private shine(v: View, x: number, y: number, z: number, size: number): void { if (this.count < 4) this.disc.setMatrixAt(this.count++, this.m.compose(this.p.set(x, y, z), v.camera.quaternion, this.s.setScalar(size))); }
+  private shine(v: View, o: THREE.Mesh, x: number, y: number, z: number, size: number): void { o.visible = true; o.position.set(x, y, z); o.quaternion.copy(v.camera.quaternion); o.scale.setScalar(size); }
 
   private throwing(v: View): void {
     if (v.press && v.net.self.hero === HERO.WICK) { const f = this.cast(v.net.slot, v.t); Object.assign(f.from, v.eye); flareAway(v.look, f.v); this.strike(v, 0); }
@@ -100,7 +106,7 @@ export class WickView implements HeroView {
       const since = v.t - f.born, age = Math.max(0, since - f.late * Math.min(1, since / 0.4));
       if (since > FLARE.fuse + 0.5 || (!f.sure && since > WAITS)) { f.on = false; continue; }
       const a = flareAt(f.from, f.v, age, this.a);
-      this.shine(v, a.x, a.y, a.z, 0.16);
+      this.shine(v, this.halo, a.x, a.y, a.z, 0.8);
       for (let n = r() < v.dt * 50 ? 1 : 0; n > 0; n--) v.fight.fx.sparkAt(a.x, a.y, a.z, off(1.5), off(1.5), off(1.5), 0.08, 0.35);
     }
   }
@@ -108,7 +114,7 @@ export class WickView implements HeroView {
     const w = workOf(v, WORK.FLARE), on = w !== undefined && v.t >= w.from; let shown = 0, stare = 0;
     if (on) {
       const at = inWorld(v, w.frame, w.x, w.y, w.z, this.p), { x, y, z } = at, left = w.until - v.t, age = v.t - w.from, k = Math.min(1, left / 1.2) * (1 + 1.6 * Math.exp(-age * 5)), beat = 0.92 + 0.08 * Math.sin(v.clock * 31) + 0.05 * Math.sin(v.clock * 17);
-      this.shine(v, x, y, z, 0.5 * k * beat); this.shine(v, x, y, z, 1.3 * k * beat); this.shine(v, x, y, z, 2.7 * k);
+      this.shine(v, this.halo, x, y, z, 4.6 * k * beat);
       if (r() < v.dt * 40) v.fight.fx.sparkAt(x + off(0.4), y - 0.2, z + off(0.4), off(1.2), -1 - r() * 1.5, off(1.2), 0.07, 0.8 + r() * 0.8);
       if (r() < v.dt * 5) v.fight.fx.puffAt(x, y + 0.4, z, off(0.4), 1, off(0.4), 0.3, 1.8, 0.3, 0.3);
       bodies(v, (b) => {
@@ -119,11 +125,11 @@ export class WickView implements HeroView {
       // It is no kinder to our own eyes: look straight at it, and there is nothing else to see for a moment. Once.
       if (this.burning !== w.from) { this.burning = w.from; this.spent = 0; }
       const dx = x - v.eye.x, dy = y - v.eye.y, dz = z - v.eye.z, far = Math.hypot(dx, dy, dz) || 1, facing = (dx * v.look.x + dy * v.look.y + dz * v.look.z) / far;
-      if (v.awake && this.spent < FLARE.glare && facing > 0.9 && far < 26 && sees(v.eye, x, y, z)) { stare = (facing - 0.9) * 10 * (1 - far / 40); this.spent += v.dt; }
+      if (v.awake && this.spent < FLARE.glare && facing > 0.93 && far < 26 && sees(v.eye, x, y, z)) { stare = (facing - 0.93) * 9 * (1 - far / 40); this.spent += v.dt; }
     }
     for (let i = shown; i < MARKS; i++) this.marks.setMatrixAt(i, GONE);
     this.marks.visible = shown > 0; if (shown) this.marks.instanceMatrix.needsUpdate = true;
-    const was = this.white; this.white += (Math.min(0.85, stare) - was) * (1 - Math.exp(-v.dt * (stare > was ? 14 : 1.8)));
+    const was = this.white; this.white += (Math.min(0.6, stare) - was) * (1 - Math.exp(-v.dt * (stare > was ? 14 : 1.8)));
     if (this.white < 0.004) this.white = 0;
     if (this.white !== was) this.veil.style.opacity = this.white.toFixed(3);
   }
@@ -142,7 +148,7 @@ export class WickView implements HeroView {
     house.visible = beam.visible = true;
     house.position.set(w.x, (rise - 1) * 12, w.z); beam.position.copy(house.position);
     beam.rotation.y = v.clock * 1.5; (beam.material as THREE.MeshBasicMaterial).opacity = rise * (0.35 + 0.65 * dim) * (dim < 1 && Math.sin(v.clock * 37) > 0.75 ? 0.3 : 1);
-    this.shine(v, w.x, house.position.y + 9.45, w.z, (1.5 + 0.12 * Math.sin(v.clock * 9)) * rise);
+    this.shine(v, this.lamp, w.x, house.position.y + 9.45, w.z, (4 + 0.3 * Math.sin(v.clock * 9)) * rise);
     if (r() < v.dt * 16) { const a = r() * 6.283; v.spray.splash(w.x + Math.cos(a) * 5, 0.2, w.z + Math.sin(a) * 5, 2.6, 4); }
   }
 }

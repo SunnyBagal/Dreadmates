@@ -4,7 +4,7 @@ import type { Vec3 } from '../sailing.ts';
  * The flare: how it is thrown and falls, seconds before it bursts by itself, and how near an enemy it bursts sooner. It hangs no lower than `high` over whatever is under it.
  * Each enemy within `reach` who faces it is blind for `blind` seconds, once. Whoever is within `marks` of it is seen through anything. `glare` is how long it dazzles one of us who stares.
  */
-export const FLARE = { speed: 30, up: 0.2, gravity: 12, fuse: 1.25, near: 4, high: 3.4, reach: 10, blind: 3.2, gunners: 4.5, marks: 16, glare: 1.6 } as const;
+export const FLARE = { speed: 30, up: 0.2, gravity: 12, fuse: 1.25, near: 4, high: 3.4, reach: 10, blind: 3.2, gunners: 4.5, marks: 16, glare: 0.9 } as const;
 export function flareAway(dir: Vec3, out: Vec3): Vec3 {
   const flat = Math.hypot(dir.x, dir.z) || 1e-6, up = Math.min(1.35, Math.atan2(dir.y, flat) + FLARE.up), c = Math.cos(up) * FLARE.speed;
   out.x = dir.x / flat * c; out.y = Math.sin(up) * FLARE.speed; out.z = dir.z / flat * c;

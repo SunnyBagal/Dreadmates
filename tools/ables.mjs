@@ -19,7 +19,7 @@ const aim = (p, up = 2.4, along = 0) => p.evaluate(([up, along]) => { const d = 
 /** A camera beside the raider, in the world. */
 const her = async (p, side, up, along, to = 2) => { const f = await p.evaluate(() => { const o = window.__dm.fight().foes[0].pose; return [o.x, o.z, o.heading]; }), s = Math.sin(f[2]), c = Math.cos(f[2]); await cam(p, [f[0] + c * side + s * along, up, f[1] - s * side + c * along], [f[0], to, f[1]], false); };
 /** Out at sea with a raider lying off our left side. */
-const sea = async (hero, far = 24, q = '') => { const p = await open(`seed=7&storm=0&hour=11&hero=${hero}&${q}`); await send(p, { at: [0, 0, 0], anchor: 1, holdFire: true, ...(far ? { foe: { far, bearing: 1.57, heading: 0 } } : {}) }); await wait(p, 700); return p; };
+const sea = async (hero, far = 24, q = '') => { const p = await open(`seed=7&storm=0&${/hour=/.test(q) ? '' : 'hour=11&'}hero=${hero}&${q}`); await send(p, { at: [0, 0, 0], anchor: 1, holdFire: true, ...(far ? { foe: { far, bearing: 1.57, heading: 0 } } : {}) }); await wait(p, 700); return p; };
 const works = (p) => p.evaluate(() => [...window.__dm.net().voyage.works].filter((w) => w.kind).map((w) => ({ kind: w.kind, frame: w.frame, x: +w.x.toFixed(2), y: +w.y.toFixed(2), z: +w.z.toFixed(2), yaw: w.yaw, n: w.n })));
 const S = {
   async keg() {
