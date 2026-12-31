@@ -34,6 +34,20 @@ Until you can board, in ms, one run each.
 | First visit, processor 4 times slower | 7,759 | 9,738 |
 | Later visit, 4 times slower | 5,460 | 6,383 |
 
+**After** the islands, the gardens under the sea, the hands and the blades' sounds went to workers, and the mesh builder was mended. Processor 4 times slower, before and after in the same turn, at 05:35 on a battery at about 52% with other work going on (load 11 to 13), so the Mac may have been slowed: trust the difference more than the numbers. The hands came after this run and are not in it.
+
+| | Before | After |
+|---|---|---|
+| First visit, ready, two runs each | 10,201 and 10,173 | 7,254 and 7,388 |
+| Later visit, ready, one run each | 6,473 | 3,725 |
+
+**Then** the page began to ask for the shaders it knows of before it joins the crew, not after. Measured the same way against `ac504bb`, which has all of the above, two runs each in one turn, battery about 32%, load 6 to 9:
+
+| | Before | After |
+|---|---|---|
+| First visit, ready | 7,103 and 7,085 | 6,578 and 6,479 |
+| Later visit, ready | 3,620 and 3,647 | 3,592 and 3,618: no real change |
+
 ## The server
 
 One room: a step takes 0.07 to 0.19 ms (middle) of the 16.7 it has. With 100 players in 25 rooms: middle 0.22, slowest in a hundred 0.36 ms, no late steps, 47% of one core, and 5.7 KB/s to each player. Light enough that we left it alone.
@@ -47,3 +61,8 @@ URL=... PORT=... tools/turn.sh share node tools/startup.mjs        what our scri
 tools/turn.sh alone node tools/server/step.mjs --seconds 6 --warm 3 --again 2
 tools/turn.sh alone node tools/load.mjs --players 100 --seconds 10 --warm 4 --port 2915
 ```
+
+## What did not help
+
+- **Coarser reading of the sea's ripples and noise** (anisotropy 8 down to 4, 2 and 1). The battery was running low and the chip gave about twice the times it gave earlier, so no gain stood clear of the noise. Left as it was.
+- **No smoothing of edges** saved about a sixth of a frame at 1920x1080, in one noisy run. Ropes and rails turn jagged, so it is not worth it.
