@@ -7,8 +7,8 @@ import { crew } from '../crewplay.mjs';
 const lines = process.argv[2] ? [process.argv[2]] : ['far', 'rough']; let bad = 0;
 const say = (ok, t) => { if (!ok) bad++; console.log(`${ok ? 'yes' : 'NO '}  ${t}`); };
 for (const line of lines) {
-  const c = await crew([HERO.ROOK, HERO.GALE], { line, width: 1280, height: 720, dpr: 1, query: '&storm=1' }), [a, b] = c.ps;
-  await c.send(a, { at: [-120, 480, 0], anchor: 0, sail: 0, speed: 0 }); await a.waitForTimeout(1500);
+  const c = await crew([HERO.ROOK, HERO.GALE], { line, width: 1280, height: 720, dpr: 1 }), [a, b] = c.ps;
+  await c.send(a, { at: [-120, 480, 0], anchor: 0, sail: 0, speed: 0, storm: 1 }); await a.waitForTimeout(1500);
   await c.send(a, { place: [1, 1.5, -2], stow: [1, 5, 5, 3, 3] }); await c.send(b, { place: [-1, 1.5, 1] }); await a.waitForTimeout(1200);
   for (const p of c.ps) await p.evaluate(() => {
     const d = window.__dm, log = window.log = [], n = d.net();
