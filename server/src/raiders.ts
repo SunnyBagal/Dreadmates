@@ -100,7 +100,7 @@ export class Raiders implements Targets {
       for (let i = 0; i < POSTS.length; i++) { const burn = this.plights.on(i, VERB.BURN); if (burn && this.hp[i] > 0) this.wound(i, burn * dt); }
       this.relieve(dt);
       this.menders.step(this.spare, side);
-      this.boarders.step(this.up, this.wood[0]);
+      this.boarders.step(this.up, this.wood[0], this.st.tornado?.held === this.foe.id + 2);
       this.fencers.step(this.up, side); this.tell();
       this.fetch(dt);
       POSTS.forEach((post, i) => {

@@ -1,6 +1,6 @@
 import { HAVEN, ISLANDS, LIFT, ROCKS, TORNADO, WORLD_RADIUS, approach, clamp, draught, holdAt, inHaven, inRock, noTornado, tornadoAt, tornadoForce, wrapAngle } from '@dreadmates/shared';
 import type { Battle } from './battle.ts';
-import type { Foe, Sim } from './foe.ts';
+import { FOE, type Foe, type Sim } from './foe.ts';
 import type { VoyageState } from './schema.ts';
 
 export interface Kit {
@@ -87,7 +87,8 @@ export class Whirler {
     if (!w.held || st.t - w.since < LIFT.breaks) return;
     const f = w.held > 1 ? battle.foes[w.held - 2] : undefined, s = f ?? sim;
     w.held = 0;
-    if (f ? !f.boardable : sim.flood >= 1) return;
+    // Full of water or not, she cannot stay up there.
+    if (f && f.is === FOE.NONE) return;
     this.k.wreck(f, s.x, s.z);
   }
   holds(f?: Foe): boolean { return this.k.st.tornado.held === (f ? f.id + 2 : 1); }

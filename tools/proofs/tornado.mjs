@@ -1,15 +1,53 @@
 // Is it smooth to be carried up by the tornado on a line of 150 ms, and what does the crew see after?
-//   PORT=3105 CLIENT=5705 OUT=<folder> tools/turn.sh share tools/with.sh node tools/proofs/tornado.mjs [good|far|rough]
+//   PORT=3105 CLIENT=5705 OUT=<folder> tools/turn.sh share tools/with.sh node tools/proofs/tornado.mjs [good|far|rough] [galleon|raider]
+// `galleon`: the same in the largest ship. `raider`: it takes a raider, with one of us aboard her and the other looking on from our deck.
 // Two friends stand on deck, one of them walking about. Every frame from the hold to ten seconds after the throw is written down on each page: where the eye is in the world, and where the ship is drawn.
 // A jump is a frame in which the eye moves more than 0.35 m beyond what it was doing already, or turns with nobody touching the mouse.
 import { HERO } from '../../shared/src/index.ts';
 import { crew } from '../crewplay.mjs';
+const what = process.argv[3] ?? '', raider = what === 'raider', galleon = what === 'galleon';
 const lines = process.argv[2] ? [process.argv[2]] : ['far', 'rough']; let bad = 0; const marks = [];
 const say = (ok, t) => { if (!ok) bad++; console.log(`${ok ? 'yes' : 'NO '}  ${t}`); };
+/** From our deck: is she lifted and gone smoothly, are her men seen on her till then and not after, and what do the words say? */
+async function onlooker(c, a, b, line) {
+  await c.send(a, { anchor: 1, foe: { far: 60, bearing: 0, heading: 1.57 }, holdFire: true }); await a.waitForTimeout(700);
+  await c.send(b, { aboard: [0, 0] }); await a.waitForTimeout(500);
+  await a.evaluate(() => { const d = window.__dm; d.controls.yaw = 0; d.controls.pitch = 0.1; });
+  for (const p of c.ps) await p.evaluate(() => {
+    const d = window.__dm, n = d.net(), log = window.log = [], f = d.fight().foes[0]; let was = '';
+    window.words = [];
+    const see = (at) => { const e = d.camera.position, s = f.pose, w = document.getElementById('news').textContent; if (w !== was) window.words.push(was = w);
+      log.push({ at, held: n.voyage.tornado.held, is: n.voyage.foes[0].is, seen: f.seen, men: f.crew.filter((m) => m.group.visible).length, over: f.men.over.filter(Boolean).length, x: s.x, y: s.y, z: s.z, e: [e.x, e.y, e.z], frame: d.self().frame, hp: n.hp }); requestAnimationFrame(see); }; requestAnimationFrame(see);
+  });
+  await c.send(a, { tornado: 84 });
+  await a.waitForFunction(() => window.__dm.net().voyage.tornado.held === 2, null, { timeout: 60000 });
+  await a.waitForTimeout(4500); await c.shot(a, `tornado-${line}-raider-1-held`);
+  await a.waitForFunction(() => window.__dm.net().voyage.foes[0].is === 0, null, { timeout: 15000 });
+  await a.waitForTimeout(500); await c.shot(a, `tornado-${line}-raider-2-broken`); await c.shot(b, `tornado-${line}-raider-2-thrown`);
+  await a.waitForTimeout(3300); await c.shot(a, `tornado-${line}-raider-3-falling`);
+  await a.waitForTimeout(6000);
+  for (const [i, p] of c.ps.entries()) {
+    const r = await p.evaluate(() => {
+      const l = window.log, s = l.findIndex((f) => f.held === 2), gone = l.findIndex((f, k) => k > s && !f.seen);
+      let ship = 0, eye = 0, when = 0; const off = (f, g, h) => { const dt = f.at - g.at, du = g.at - h.at; return Math.hypot(...[0, 1, 2].map((k) => f.p[k] - g.p[k] - (g.p[k] - h.p[k]) / du * dt)); };
+      for (let k = s + 2; k < l.length; k++) { const [f, g, h] = [l[k], l[k - 1], l[k - 2]]; if (f.at === g.at || g.at === h.at) continue;
+        if (k < gone) ship = Math.max(ship, off(...[f, g, h].map((v) => ({ at: v.at, p: [v.x, v.y, v.z] })))); const o = off(...[f, g, h].map((v) => ({ at: v.at, p: v.e }))); if (o > eye) { eye = o; when = (f.at - l[s].at) / 1000; } }
+      return { ship: +ship.toFixed(2), eye: +eye.toFixed(2), when: +when.toFixed(2), high: +Math.max(...l.slice(s, gone).map((f) => f.y)).toFixed(1), men: Math.min(...l.slice(s, gone).map((f) => f.men)), after: l.slice(gone).some((f) => f.seen), late: l.slice(gone).filter((f) => f.is === 0).length, words: window.words, end: { frame: l.at(-1).frame, hp: l.at(-1).hp } };
+    });
+    say(r.high > 18 && r.ship < 0.35, `${line} ${i}: she is lifted smoothly, ${JSON.stringify(r)}`);
+    say(!r.after, `${line} ${i}: once she has broken neither she nor her men are seen again`);
+    say(r.eye < (i ? 1 : 0.35), `${line} ${i}: ${i ? 'aboard her and thrown' : 'looking on'}, the eye jumps by ${r.eye} m at ${r.when} s`);
+    say(r.words.some((w) => /There goes the raider/.test(w)) && !r.words.some((w, k) => /There goes/.test(r.words[k - 1] ?? '') && /going down/.test(w)), `${line} ${i}: the words are the tornado's`);
+    say(r.end.hp > 0 && (i ? r.end.frame === 1000 : r.end.frame === 0), `${line} ${i}: alive with ${r.end.hp}, in frame ${r.end.frame}`);
+  }
+  say(!c.faults.length, `${line}: no complaint from either page ${c.faults.join(' | ')}`); await c.done();
+}
 for (const line of lines) {
-  const c = await crew([HERO.ROOK, HERO.GALE], { line, width: 1280, height: 720, dpr: 1 }), [a, b] = c.ps;
+  const c = await crew([HERO.ROOK, HERO.GALE], { line, width: 1280, height: 720, dpr: 1, query: galleon ? '&ship=4' : '' }), [a, b] = c.ps;
   await c.send(a, { at: [-120, 480, 0], anchor: 0, sail: 0, speed: 0, storm: 1 }); await a.waitForTimeout(1500);
-  await c.send(a, { place: [1, 1.5, -2], stow: [1, 5, 5, 3, 3] }); await c.send(b, { place: [-1, 1.5, 1] }); await a.waitForTimeout(1200);
+  if (raider) { await onlooker(c, a, b, line); continue; }
+  if (galleon) await c.send(a, { stow: [1, 5, 5, 3, 3] }); else { await c.send(a, { place: [1, 1.5, -2], stow: [1, 5, 5, 3, 3] }); await c.send(b, { place: [-1, 1.5, 1] }); }
+  await a.waitForTimeout(1200);
   for (const p of c.ps) await p.evaluate(() => {
     const d = window.__dm, log = window.log = [], n = d.net();
     const see = (at) => { const e = d.camera.position, q = d.camera.quaternion; log.push({ at, x: e.x, y: e.y, z: e.z, q: [q.x, q.y, q.z, q.w], held: n.voyage.tornado.held, me: [n.value('x'), n.value('y'), n.value('z')], ship: [d.pose.x, d.pose.y, d.pose.z], fix: n.correction, t: n.voyage.t, frame: d.self().frame, hp: n.hp }); requestAnimationFrame(see); }; requestAnimationFrame(see);
@@ -17,11 +55,11 @@ for (const line of lines) {
   await c.send(a, { tornado: 55 });
   await a.waitForFunction(() => window.__dm.net().voyage.tornado.held === 1, null, { timeout: 60000 });
   await b.keyboard.down('KeyW'); await b.waitForTimeout(700); await b.keyboard.up('KeyW');
-  await a.waitForTimeout(3500); await c.shot(a, `tornado-${line}-1-held`);
+  await a.waitForTimeout(3500); await c.shot(a, `tornado-${line}${what && `-${what}`}-1-held`);
   await a.waitForFunction(() => window.__dm.self().frame === 1000, null, { timeout: 15000 });
-  await a.waitForTimeout(700); await c.shot(a, `tornado-${line}-2-thrown`); const panel = await a.evaluate(() => document.body.textContent.replace(/\s+/g, ' '));
-  await a.waitForTimeout(2300); await c.shot(a, `tornado-${line}-3-falling`);
-  await a.waitForTimeout(5000); await c.shot(a, `tornado-${line}-4-after`);
+  await a.waitForTimeout(700); await c.shot(a, `tornado-${line}${what && `-${what}`}-2-thrown`); const panel = await a.evaluate(() => document.body.textContent.replace(/\s+/g, ' '));
+  await a.waitForTimeout(2300); await c.shot(a, `tornado-${line}${what && `-${what}`}-3-falling`);
+  await a.waitForTimeout(5000); await c.shot(a, `tornado-${line}${what && `-${what}`}-4-after`);
   const words = await a.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
   say(/next ship is here/i.test(panel), `${line}: the panel speaks of the next ship`); say(/(Sunken|Floating) (small )?(chest|silver)/i.test(words), `${line}: the compass leads to a chest: ${words.match(/(Sunken|Floating) [a-z ]+\d+ m/i)?.[0]}`);
   for (const [i, p] of c.ps.entries()) {
