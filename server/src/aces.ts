@@ -34,12 +34,14 @@ export class Aces {
   get hidden(): boolean { return this.play === PLAY.ON && (this.hero === HERO.SILK || this.hero === HERO.SMOKE); }
   /** Gale has our wind. */
   get becalms(): boolean { return this.play === PLAY.ON && !this.grand && this.hero === HERO.GALE; }
+  /** Does this man play one whose power brings him over to us? */
+  crosser(i: number): boolean { const h = this.heroes[(ACE.men as readonly number[]).indexOf(i)]; return h === HERO.ROOK || h === HERO.NIX; }
   /** Is this man at it now? */
   at(i: number): boolean { return this.play === PLAY.WARNING && i === this.man; }
   /** This man has been hurt, or held, or blinded. */
   struck(i: number, send: (type: string, m: unknown) => void): void { if (!this.at(i)) return; if (this.grand) this.cry('lost', send); this.end(); send('news', 'trick-spoilt'); }
   private cry(k: 'call' | 'on' | 'lost', send: (type: string, m: unknown) => void): void { send('ult', { t: this.st.t, k, slot: -1, hero: this.hero, foe: this.foe.id, man: this.man }); }
-  private end(): void { this.grand = false; this.stage.free = Math.max(this.stage.free, this.st.t + GRAND.apart); this.play = PLAY.READY; this.rest[this.which] = ACES[this.hero]?.again ?? 0; this.pause = ACE.apart; this.show(); }
+  private end(): void { this.grand = false; this.stage.free = Math.max(this.stage.free, this.st.t + GRAND.apart); this.play = PLAY.READY; this.rest[this.which] = (ACES[this.hero]?.again ?? 0) / this.foe.wit; this.pause = ACE.apart; this.show(); }
   private show(): void { const f = this.st.foes[this.foe.id], n = packAces(this.heroes, this.play, this.which, this.grand); if (f.aces !== n) f.aces = n; }
 
   /** Once a step, while she is about. */

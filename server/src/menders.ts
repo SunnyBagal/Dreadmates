@@ -1,7 +1,7 @@
-import { DT, RAIDER, clamp, hullHalfWidth } from '@dreadmates/shared';
+import { DT, FOE_MEN, RAIDER, clamp, hullHalfWidth } from '@dreadmates/shared';
 import type { Fencers } from './fencers.ts';
 import type { Foe } from './foe.ts';
-import type { Wound } from './hurts.ts';
+import { HURTS, type Wound } from './hurts.ts';
 
 /** What a man is seen to be at. `ManSchema.work`. */
 export const WORK = { NONE: 0, HAMMER: 1, PUMP: 2 } as const;
@@ -21,7 +21,7 @@ export class Menders {
   reset(): void { this.hand = -1; this.hole = undefined; this.wait = 0; this.at = false; }
   /** Once a step. `up` says who still stands, `side` which side we lie on. */
   step(up: (i: number) => boolean, side: number): void {
-    const { foe, men } = this, { hurts } = foe, when = foe.raw ? WHEN.raw : WHEN;
+    const { foe, men } = this, { hurts } = foe, few = !foe.raw && [0, 1, 2, 3].filter(up).length * 2 <= FOE_MEN ? HURTS.few : 1, when = foe.raw ? WHEN.raw : WHEN;
     this.wait = Math.max(0, this.wait - DT);
     if (this.hand >= 0 && (!up(this.hand) || foe.boarded || !foe.sailing || men.men[this.hand].armed > 0)) { this.wait = when.wits; this.leave(); }
     // Nor can anybody keep his feet below while she goes round in a whirlpool.
@@ -39,7 +39,7 @@ export class Menders {
     if (!this.at) this.at = far < 0.45 || this.walked > WHEN.enough;
     men.send(this.hand, x, z, s * Math.PI / 2, this.at ? (h ? WORK.HAMMER : WORK.PUMP) : WORK.NONE);
     if (!this.at) return;
-    if (h) { if (hurts.patch(h, DT)) { this.hole = undefined; this.at = false; this.walked = 0; } } else foe.flood = Math.max(0, foe.flood - hurts.trade.pump * DT);
+    if (h) { if (hurts.patch(h, DT * few)) { this.hole = undefined; this.at = false; this.walked = 0; } } else foe.flood = Math.max(0, foe.flood - hurts.trade.pump * DT * few);
   }
   /** The gunner with the shortest way to go. */
   private pick(up: (i: number) => boolean): boolean {

@@ -13,6 +13,9 @@ export const freshShip = (): Sim => ({ x: 0, z: 0, heading: 0, speed: 0, flood: 
 /** What a raider is about: `state.foes[i].is`. */
 export const FOE = { NONE: 0, SAILING: 1, SINKING: 2, /** Her crew are down and her colours are struck. She is ours, and will not float for long. */ TAKEN: 3 } as const;
 
+/** Seconds of fighting until a raider's crew have found their rhythm. */
+export const WARMS = 150;
+
 /** One raider: her hull as the server sails her, and all that is hers alone. There are always `FOES` of them, and most of the time they are nowhere. */
 export class Foe implements Sim {
   x = 0; z = 0; heading = 0; speed = 0; flood = 0; wheel = 0; sail = 0; trim = 0; anchor = 1; pace = 0; turn = 0;
@@ -34,6 +37,12 @@ export class Foe implements Sim {
   readonly plights = new Plights(1);
   /** How good her gunners and how stout her side: 1 is a fair match for one good hand and a mate. The battle says when she turns up. */
   hard = 1;
+  /** How much better than that her gunners alone are, and how much oftener her heroes have their powers. */
+  skill = 1;
+  /** As much of it as they have found by now: it comes with the fight, as the rhythm of their guns does. */
+  get wit(): number { return 1 + (this.skill - 1) * Math.min(1, this.fought / WARMS); }
+  /** She came with another against one person alone, and hangs back until that one is beaten or some time has gone. */
+  shy = false;
   /** New hands, whom a new crew meets first: they shoot and mend as anybody would. All others know their trade. */
   raw = false;
   season(raw: boolean): void { this.raw = this.hurts.raw = raw; this.hurts.renew(); }
@@ -61,7 +70,7 @@ export class Foe implements Sim {
   /** A new ship, out of the yard. */
   fit(at: Partial<Sim>): void {
     Object.assign(this, freshShip(), at);
-    this.hurts.renew(); this.captain.reset(); this.volleys = this.held = this.away = this.fought = this.empty = 0; this.fled = this.last = this.judged = false; this.gag = 0; this.boarded = this.adrift = this.alarm = false; this.spun = false; this.plights.clear();
+    this.hurts.renew(); this.captain.reset(); this.volleys = this.held = this.away = this.fought = this.empty = 0; this.fled = this.last = this.judged = this.shy = false; this.gag = 0; this.boarded = this.adrift = this.alarm = false; this.spun = false; this.plights.clear();
     this.guns = [3, 5, 4, 6];
   }
 }

@@ -30,8 +30,9 @@ describe('heroes who sail with the raiders', () => {
   it('all four of two raiders are at it before half a minute is over, and never two of them warn at once', () => {
     for (const [one, two] of [[[HERO.SILK, HERO.EMBER], [HERO.GALE, HERO.ROOK]], [[HERO.EMBER, HERO.JUNO], [HERO.NIX, HERO.SILK]]]) {
       const room = new TestRoom({ seed: 5 }), r = room.room, seen = new Set<string>(); for (const n of ['a', 'b', 'c', 'd']) room.join(n);
-      const at = { at: [0, 0, 0], sail: 1, anchor: 0, speed: 8, pace: 1, holdFire: false, foe: { far: 38, bearing: 1.5, heading: 0 }, foe2: { far: 38, bearing: -1.5, heading: 0 }, aces: one, aces2: two };
-      room.cheat('a', at);
+      // As the game has them after the first evening: hands who know their trade, one of whom stays at the guns whatever comes.
+      r.state.voyage = 2; const at = { at: [0, 0, 0], sail: 1, anchor: 0, speed: 8, pace: 1, holdFire: false, foe: { far: 38, bearing: 1.5, heading: 0 }, foe2: { far: 38, bearing: -1.5, heading: 0 }, aces: one, aces2: two };
+      room.cheat('a', at); for (const f of r.battle.foes) f.season(false);
       // Nobody of ours lifts a hand, so they are kept from being beaten before it is over.
       for (let i = 0; i < 26 * 60; i++) {
         if (i % 12 === 0) room.cheat('a', { whole: true, flood: 0.3, hull: 1 });

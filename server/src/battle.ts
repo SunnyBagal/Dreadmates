@@ -2,7 +2,7 @@ import {
   CHOIR, GUN, HAVEN, HOTSHOT, MEN, ISLANDS, PRIZE, RAIDER, ROCKS, SKIP, VERB, WORLD_RADIUS, ballAt, callsigns, clamp, dealAces, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip, worldToShip,
   FOES, FOE_MEN, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
-import { FOE, Foe, berthFoes, freshShip, type Sim } from './foe.ts';
+import { WARMS, FOE, Foe, berthFoes, freshShip, type Sim } from './foe.ts';
 import { MOOD } from './captain.ts';
 import { solve, type Lay } from './mate.ts';
 import { safeHeading, steer } from './pilot.ts';
@@ -15,8 +15,8 @@ import { Timbers } from './timbers.ts';
 export { FOE, Foe, freshShip, type Sim };
 
 /** How the enemy fights: seconds between shots from one gun, how unsteady her gunners are sideways and up and down, in radians, against a ship that holds her course in a calm (see `AIM` for the rest), and how long a loaded gun waits for its neighbour. */
-export const RAID = { reload: 1.55, /** how many times as long it takes them when the fight begins, and seconds of fighting until they have found their rhythm */ cold: 4.4, warms: 150, /** seconds of fighting after which she no longer holds her fire while she comes in to board */ bold: 130, /** and how much quicker still once she comes in to finish it */ fury: 1.5, hands: [0.3, 0.65, 0.88, 1], alone: 2.2, side: 0.09, up: 0.045, /** and the same for the hands a new crew meets in their very first raid, who are new to it too */ raw: { reload: 4, cold: 1.4, side: 0.1, up: 0.05 }, patience: 4, reach: 85, traverse: 0.5, damage: 0.0086, leak: 0.00095, wait: 75, again: 75, /** what a whole crew on its feet is worth beside a sound side, when it is asked who is worse off */ men: 0.4, /** chests one person must have sold before they come in pairs; two people or more need none. And how often they then do, by how many people are aboard: never the first raid of a voyage */ pair: 1, two: [0, 0.45, 0.6, 0.7, 0.75], lost: 230, /** seconds they fight before it is asked who is worse off. If she is, she runs for good and throws her cargo over. If we are, she comes in for `ends` more to finish it, and then takes what we have and lets us go. And after which it is over whatever happens */ weary: 270, ends: 60, over: 340, /** seconds a ship with nobody left alive drifts before she counts as taken */ empty: 20, /** seconds we must have lain still in an island's water to have put in there */ berth: 4, /** and seconds she may take over it */ linger: 90,
-  /** How hard she is, 1 being a fair match for one good hand and a mate: before the first chest is sold, so much more for each one, at most, so much less for the first of each voyage, so much harder by how many people are aboard, and each of a pair as a share of one alone. */ green: 0.8, chest: 0.1, hardest: 1.3, first: 0.1, crew: [1, 1, 1.12, 1.22, 1.3], /** chests sold before a captain may have a trick of his own, and how many of them then do */ wily: 2, trick: 0.6, each: 0.8, /** and how sound we may still be when she lets a crew go who have never sold a chest, and how deep in water */ mercy: 0.2, awash: 0.6 };
+export const RAID = { reload: 1.55, /** how many times as long it takes them when the fight begins, and seconds of fighting until they have found their rhythm */ cold: 4.4, warms: WARMS, /** seconds of fighting after which she no longer holds her fire while she comes in to board */ bold: 130, /** and how much quicker still once she comes in to finish it */ fury: 1.5, hands: [0.3, 0.65, 0.88, 1], alone: 2.2, side: 0.09, up: 0.045, /** and the same for the hands a new crew meets in their very first raid, who are new to it too */ raw: { reload: 4, cold: 1.4, side: 0.1, up: 0.05 }, patience: 4, reach: 85, traverse: 0.5, damage: 0.0086, leak: 0.00095, wait: 75, again: 75, /** what a whole crew on its feet is worth beside a sound side, when it is asked who is worse off */ men: 0.4, /** chests one person must have sold before they come in pairs; two people or more need none. And how often they then do, by how many people are aboard: never the first raid of a voyage. One person alone meets two of them seldom, and never twice running: about one raid in seven */ pair: 1, two: [0, 0.17, 0.6, 0.7, 0.75], lost: 230, /** seconds they fight before it is asked who is worse off. If she is, she runs for good and throws her cargo over. If we are, she comes in for `ends` more to finish it, and then takes what we have and lets us go. And after which it is over whatever happens */ weary: 270, ends: 60, over: 340, /** seconds a ship with nobody left alive drifts before she counts as taken */ empty: 20, /** seconds we must have lain still in an island's water to have put in there */ berth: 4, /** and seconds she may take over it */ linger: 90,
+  /** How hard she is, 1 being a fair match for one good hand and a mate: before the first chest is sold, so much more for each one, at most, so much less for the first of each voyage, so much harder by how many people are aboard, and each of a pair as a share of one alone. */ green: 0.8, chest: 0.1, hardest: 1.3, first: 0.1, crew: [1, 1, 1.12, 1.22, 1.3], /** how much better still her gunners are, and how much oftener her heroes have their powers, by how many people are aboard. Her timbers are no stouter for it, and it is not for a pair, who are two already */ skill: [1, 1, 1.5, 1.5, 1.3], /** chests sold before a captain may have a trick of his own, and how many of them then do */ wily: 2, trick: 0.6, each: 0.8, /** and how sound we may still be when she lets a crew go who have never sold a chest, and how deep in water */ mercy: 0.2, awash: 0.6 };
 
 /** What spoils her gunners' aim, each as so much more unsteadiness on top of 1: the first broadside, sent to find the range; a ship that turns, or gains or loses way, as hard as `turn` in radians a second or `way` in metres a second squared, felt for about `lag` seconds; the worst of storms, over and above what her own rolling does to it; and a gunner hit in the last `RAIDERS.sore` seconds. */
 export const AIM = { ranging: 5, broadside: 2, swerve: 1, turn: 0.16, way: 1.2, lag: 1.2, sea: 0.15, sore: 1, blind: 5 };
@@ -167,6 +167,7 @@ export class Battle {
     const wet = ours.flood + (ours.flood < 1 ? this.timbers.gush : 0), next = stepFlood(wet, this.timbers.leaking, dt, this.def.roomy);
     ours.flood = this.swamped ? Math.max(wet, next) : next; this.swamped = false;
     this.timbers.gush = 0;
+    if (ours.flood >= 1) this.sore = true;
     this.lain = !this.haven ? 0 : ours.anchor > 0.6 ? RAID.berth : ours.speed < 1.5 ? this.lain + dt : 0;
 
     if (!this.any) {
@@ -260,20 +261,25 @@ export class Battle {
   /** People aboard, without the mates the machine plays: 1 to 4. */
   get people(): number { let n = 0; for (const p of this.st.players?.values() ?? []) if (!p.bot) n++; return clamp(n, 1, 4); }
   /** Whether they may hunt in a pair: never the first of a voyage, nor while one person alone has yet to sell a chest. */
-  get pairs(): boolean { const v = this.st.voyage ?? 0; return this.met > 0 && this.voyage === v && (v >= RAID.pair || this.people > 1); }
+  get pairs(): boolean { const v = this.st.voyage ?? 0; return this.met > 0 && this.voyage === v && (v >= RAID.pair || this.people > 1) && !(this.people === 1 && this.sore); }
+  /** One person alone has just had two of them, or has lost a ship since the last raid: the next is one ship. */
+  private sore = false;
   /** A raid begins: one of them, or two from either side. */
   private raid(ours: Sim): void {
     const two = this.pairs && this.random() < RAID.two[this.people], bearing = ours.heading + (this.random() - 0.5) * 2.4;
+    this.sore = two;
     this.arrive(ours, 210, bearing, 0, two);
     this.man(this.foes[0], []);
     if (!two) return;
     this.arrive(ours, 230, bearing + 0.7, 1);
+    // Two against one person: the second has new hands, and lets the other go first.
+    if (this.people === 1) { this.foes[1].shy = true; this.foes[1].season(true); }
     this.man(this.foes[1], this.foes[0].aces.heroes);
-    for (const f of this.foes) f.hard *= RAID.each;
+    for (const f of this.foes) { f.hard *= RAID.each; f.skill = 1; }
   }
 
   /** Four heroes go aboard her, none that anybody in our crew plays. */
-  private man(f: Foe, taken: readonly number[]): void { f.aces.deal(dealAces([...(this.st.players?.values() ?? [])].map((p) => p.hero), taken, this.random), this.maiden); }
+  private man(f: Foe, taken: readonly number[]): void { f.aces.deal(dealAces([...(this.st.players?.values() ?? [])].map((p) => p.hero), taken, this.random), this.maiden || f.shy); }
 
   /** How hard the next is: by the chests we have sold, whether she is the first since the last of them, and how many people are aboard to meet her. */
   hardness(voyage: number, first: boolean): number { return (Math.min(RAID.hardest, RAID.green + RAID.chest * voyage) - (first ? RAID.first : 0)) * RAID.crew[this.people]; }
@@ -297,7 +303,7 @@ export class Battle {
     this.st.foes[id].called = callsigns(FOE_MEN, [...[...(this.st.players?.values() ?? [])].map((p) => p.name), ...this.foes.flatMap((o) => (o !== f && o.is ? this.st.foes[o.id].called.split(' ') : []))], Math.random).join(' ');
     this.next = Infinity;
     if (id === 0) { this.met = this.voyage === (this.st.voyage ?? 0) ? this.met + 1 : 1; this.voyage = this.st.voyage ?? 0; }
-    f.hard = this.hardness(this.voyage, this.met <= 1); f.season(this.maiden);
+    f.hard = this.hardness(this.voyage, this.met <= 1); f.skill = this.maiden ? 1 : RAID.skill[this.people]; f.season(this.maiden);
     // Never the first of a voyage, and never both of a pair.
     f.tricks.deal(id === 0 && this.voyage >= RAID.wily && this.met > 1 && this.random() < RAID.trick ? 1 + Math.floor(this.random() * 3) : 0);
     if (!quiet) this.send('news', 'foe-sighted');
@@ -324,7 +330,7 @@ export class Battle {
       if (!f.salvo && f.guns[g] > -RAID.patience && cannons.some((c, i) => i !== g && c.side === cannons[g].side && (f.guns[i] > 0 || !this.bears(f, i, ours, pose)))) continue;
       this.lay(f, g, ours, pose);
       const { reload, cold } = f.raw ? RAID.raw : RAID;
-      f.guns[g] = reload * (1 + (cold - 1) * Math.max(0, 1 - f.fought / RAID.warms)) / (f.last ? RAID.fury : 1) / f.hard * (0.9 + this.random() * 0.25); f.salvo = 1; f.gap = 0.16;
+      f.guns[g] = reload * (1 + (cold - 1) * Math.max(0, 1 - f.fought / RAID.warms)) / (f.last ? RAID.fury : 1) / (f.hard * f.wit) * (0.9 + this.random() * 0.25); f.salvo = 1; f.gap = 0.16;
       return;
     }
   }
@@ -346,7 +352,7 @@ export class Battle {
     const { side, up } = f.raw ? RAID.raw : RAID;
     const s = this.shot(f.id + 1, gun);
     if (f.tricks.ball()) s.heat = 1;
-    launch(RAIDER, f.pose, gun, a.traverse + shake() / f.hard * side, clamp(a.lift + shake() / f.hard * up, GUN.low, GUN.high), f.speed, s);
+    launch(RAIDER, f.pose, gun, a.traverse + shake() / (f.hard * f.wit) * side, clamp(a.lift + shake() / (f.hard * f.wit) * up, GUN.low, GUN.high), f.speed, s);
     this.loose(s);
   }
 

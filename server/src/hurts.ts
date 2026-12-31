@@ -11,6 +11,8 @@ export const HURTS = {
   patch: 2.8, planks: 12,
   /** Water one man at the pump throws out in a second. */
   pump: 0.05,
+  /** How fast they still are at both, once half her crew are down. */
+  few: 0.35,
   /** The same where the hands are new to it. */
   raw: { patch: 6, planks: 4, pump: 0.025 },
   /** Holes she can have at once. Past that a ball only lets more sea in. */
