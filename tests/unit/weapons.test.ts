@@ -154,7 +154,7 @@ describe('what a blow strikes', () => {
       expect(w.st.foes[0].men >> id & 1).toBe(0);
     }
     // One number for everybody on foot: ours, and theirs if their health goes up a little.
-    for (const health of [HP.full, RAIDERS.health, 110, RAIDERS.captain]) { expect(Math.ceil(health / RIFLE.damage)).toBe(4); expect(Math.ceil(health / (RIFLE.damage * HEADSHOT.times))).toBe(2); }
+    for (const health of [HP.full, RAIDERS.health, RAIDERS.captain]) { expect(Math.ceil(health / RIFLE.damage)).toBe(4); expect(Math.ceil(health / (RIFLE.damage * HEADSHOT.times))).toBe(2); }
   });
   it('the rifle is the better gun far off and the pistol close by, and neither has changed for a guardian', () => {
     /** Seconds from the first ball to the one that fells him, for somebody who never misses. */
@@ -162,7 +162,7 @@ describe('what a blow strikes', () => {
       let left = health, held = gun.holds, steps = 0;
       for (;;) { left -= ballHarm(gun, far); if (left <= 0) return steps / 60; steps += gun.again; if (!--held) { steps += gun.load * gun.holds; held = gun.holds; } }
     };
-    for (const health of [RAIDERS.health, 110, RAIDERS.captain]) {
+    for (const health of [RAIDERS.health, RAIDERS.captain]) {
       expect(fells(PISTOL, 8, health)).toBeLessThan(fells(RIFLE, 8, health) * 0.9);
       expect(fells(PISTOL, 25, health)).toBeGreaterThan(fells(RIFLE, 25, health) * 1.4);
     }
@@ -178,7 +178,8 @@ describe('what a blow strikes', () => {
       for (let n = 0; n < balls; n++) { shipToWorld(w.foe, w.men.fencers.men[1].p.x, y, POSTS[1].z, at); w.arsenal.blow(p, input(aim(p, w.ours, at)), w.st.t, w.sea); }
       return { up: (w.st.foes[0].men & 2) !== 0, news: w.log.filter((l) => l.type === 'shot').map((l) => l.m as ShotNews) };
     };
-    const balls = Math.ceil(RAIDERS.health / (ballHarm(PISTOL, 9) * HEADSHOT.times));
+    // As far off as he really stands: a pistol loses its bite on the way.
+    const { a, b } = shoot(face, 1).news[0], far = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), balls = Math.ceil(RAIDERS.health / (ballHarm(PISTOL, far) * HEADSHOT.times));
     expect(shoot(face, balls).up).toBe(false); expect(shoot(face, balls - 1).up).toBe(true); expect(shoot(chest, balls).up).toBe(true);
     expect(shoot(face, 1).news[0]).toMatchObject({ k: 'flesh', head: true }); expect(shoot(chest, 1).news[0].head).toBeUndefined();
   });

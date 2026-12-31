@@ -72,6 +72,8 @@ export class Raiders implements Targets {
   cover: (a: Vec3, b: Vec3) => number = () => 2;
   /** How much of this one is left, 0 to 1. */
   health(i: number): number { return Math.max(0, this.hp[i]) / (i ? RAIDERS.health : RAIDERS.captain); }
+  /** What everyone may see of it, in hundredths. A man on his feet has at least one. */
+  private tell(): void { const all = this.st.foes[this.foe.id].fencers; for (let i = 0; i < POSTS.length; i++) { const n = Math.ceil(this.health(i) * 100); if (all[i].hp !== n) all[i].hp = n; } }
   /** So much back for each who still stands. */
   feed(by: number): void { for (let i = 0; i < POSTS.length; i++) if (this.hp[i] > 0) this.hp[i] = Math.min(i ? RAIDERS.health : RAIDERS.captain, this.hp[i] + by); }
   private bit(b: number, on: boolean): void { const { foe } = this, m = on ? foe.men | b : foe.men & ~b; if (m !== foe.men) foe.men = m; }
@@ -89,7 +91,7 @@ export class Raiders implements Targets {
       for (let i = 0; i < POSTS.length; i++) { const burn = this.plights.on(i, VERB.BURN); if (burn && this.hp[i] > 0) this.wound(i, burn * dt); }
       this.menders.step(this.up, side);
       this.boarders.step(this.up, this.wood[0]);
-      this.fencers.step(this.up, side);
+      this.fencers.step(this.up, side); this.tell();
       this.fetch(dt);
       POSTS.forEach((post, i) => {
         if (!(post.crosses || this.armed) || this.hp[i] <= 0) return;

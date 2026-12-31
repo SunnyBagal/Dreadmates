@@ -1,6 +1,6 @@
 import {
-  CHOIR, GUN, HAVEN, HOTSHOT, MEN, ISLANDS, PLAY, PRIZE, RAIDER, ROCKS, SKIP, TRICK, VERB, WORLD_RADIUS, ballAt, clamp, dealAces, heelOver, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip, worldToShip,
-  FOES, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
+  CHOIR, GUN, HAVEN, HOTSHOT, MEN, ISLANDS, PLAY, PRIZE, RAIDER, ROCKS, SKIP, TRICK, VERB, WORLD_RADIUS, ballAt, callsigns, clamp, dealAces, heelOver, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip, worldToShip,
+  FOES, FOE_MEN, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import { FOE, Foe, berthFoes, freshShip, type Sim } from './foe.ts';
 import { MOOD } from './captain.ts';
@@ -246,6 +246,7 @@ export class Battle {
     f.fit({ x, z, heading: Math.atan2(ours.x - x, ours.z - z), anchor: 0, sail: 1, speed: 6, pace: 1 });
     f.is = FOE.SAILING; f.men = MEN.all;
     f.crew?.muster(); f.aces.deal([]);
+    this.st.foes[id].called = callsigns(FOE_MEN, [...[...(this.st.players?.values() ?? [])].map((p) => p.name), ...this.foes.flatMap((o) => (o !== f && o.is ? this.st.foes[o.id].called.split(' ') : []))], Math.random).join(' ');
     this.next = Infinity;
     if (id === 0) { this.met = this.voyage === (this.st.voyage ?? 0) ? this.met + 1 : 1; this.voyage = this.st.voyage ?? 0; }
     f.hard = this.hardness(this.voyage, this.met <= 1);

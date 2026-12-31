@@ -92,6 +92,8 @@ export class RaiderCrew {
       c.recoil(up ? hit : 0);
     });
   }
+  /** Is he on his feet, and still aboard one ship or the other? */
+  stands(i: number): boolean { return (this.bits >> i & 1) === 1 && this.flown[i] < 0; }
   /** Where he stands, in her space. */
   place(i: number): { x: number; y: number; z: number } { return this.at[i]; }
   /** What each has in hand, for the mesh. */

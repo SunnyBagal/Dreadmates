@@ -156,6 +156,9 @@ export function heelOver(p: Pose, list: number, to: number, dt: number): number 
   return now;
 }
 
+/** What is left of a ship's speed after one step against another whose speed along her own way is `other`. It never drives her on. */
+const rub = (speed: number, other: number): number => speed - 0.03 * (speed * other <= 0 ? speed : Math.sign(speed) * Math.max(0, Math.abs(speed) - Math.abs(other)));
+
 /** Two ships never share the same water. Each is three circles along her keel; both are moved half the overlap. */
 export function shipsApart(da: ShipDef, p: { x: number; z: number; heading: number; speed: number }, db: ShipDef, q: { x: number; z: number; heading: number; speed: number }): boolean {
   let touched = false;
@@ -168,6 +171,10 @@ export function shipsApart(da: ShipDef, p: { x: number; z: number; heading: numb
     p.x += dx * push; p.z += dz * push; q.x -= dx * push; q.z -= dz * push;
     touched = true;
   }
-  if (touched) { p.speed *= 0.97; q.speed *= 0.97; }
+  if (touched) {
+    // They rub away only what one goes faster than the other. Two that go the same way at the same speed lose nothing by it, or each would hold the other fast.
+    const same = Math.cos(p.heading - q.heading), a = rub(p.speed, q.speed * same), b = rub(q.speed, p.speed * same);
+    p.speed = a; q.speed = b;
+  }
   return touched;
 }

@@ -34,3 +34,13 @@ it('a voice model leaves room for one unit run and for no browser', () => {
   expect(next([t('a', 'model', true), t('b', 'share'), t('c', 'unit'), t('d', 'unit')])).toEqual(['c']);
   expect(next([t('a', 'share', true), t('b', 'model'), t('c', 'unit')])).toEqual([]);
 });
+it('a quiet Mac takes one unit run more beside a browser or a model, never beside unit runs alone', () => {
+  const full = [t('a', 'model', true), t('b', 'unit', true)];
+  expect(next([...full, t('c', 'share'), t('d', 'unit'), t('e', 'unit')], true)).toEqual(['d']);
+  expect(next([...full, t('d', 'unit')])).toEqual([]);
+  expect(next([...full, t('c', 'unit', true), t('d', 'unit')], true)).toEqual([]);
+  expect(next([t('a', 'unit', true), t('b', 'unit', true), t('c', 'unit', true), t('d', 'unit')], true)).toEqual([]);
+  // Nobody passes one who waits for the whole Mac or for a model, however quiet it is.
+  expect(next([t('a', 'share', true), t('b', 'alone'), t('c', 'unit')], true)).toEqual([]);
+  expect(next([t('a', 'share', true), t('b', 'unit', true), t('01', 'share'), t('d', 'unit')], true)).toEqual([]);
+});
