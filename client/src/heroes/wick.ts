@@ -109,9 +109,10 @@ export class WickView implements HeroView {
       if (since > FLARE.fuse + 0.5 || (!f.sure && since > WAITS)) { f.on = false; continue; }
       const a = flareAt(f.from, f.v, age, this.a);
       this.shine(v, this.halo, a.x, a.y, a.z, 0.3 + Math.min(1.2, age * 3));
-      // The smoke of its fuse draws the arc on the sky, once it is far enough off not to be a fog before our eyes.
-      if (age > 0.22 && r() < v.dt * 45) v.fight.fx.puffAt(a.x, a.y, a.z, 0, 0.3, 0, 0.16, 0.9, 0.3, 0.7);
-      for (let n = r() < v.dt * 50 ? 1 : 0; n > 0; n--) v.fight.fx.sparkAt(a.x, a.y, a.z, off(1.5), off(1.5), off(1.5), 0.08, 0.35);
+      // The smoke of its fuse draws the arc on the sky, and it sheds sparks, once it is far enough off: close to our eyes a puff is a fog, and by night one spark is a ball of fire.
+      const clear = Math.hypot(a.x - v.eye.x, a.y - v.eye.y, a.z - v.eye.z) > 5;
+      if (clear && r() < v.dt * 45) v.fight.fx.puffAt(a.x, a.y, a.z, 0, 0.3, 0, 0.16, 0.9, 0.3, 0.7);
+      if (clear && r() < v.dt * 50) v.fight.fx.sparkAt(a.x, a.y, a.z, off(1.5), off(1.5), off(1.5), 0.08, 0.35);
     }
   }
   private flare(v: View): void {
