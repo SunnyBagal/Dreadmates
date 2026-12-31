@@ -1,4 +1,4 @@
-import { BOON, FRAME, HERO, IRON, POT, RAIDER, VERB, WHALE, WORK, clamp, flyBall, heave, hullHalfWidth, inHull, ironAt, ironAway, worldToShip, type PlayerInput, type Timber, type Vec3 } from '@dreadmates/shared';
+import { BOON, DAZE, FRAME, HERO, IRON, POT, RAIDER, VERB, WHALE, WORK, clamp, flyBall, heave, hullHalfWidth, inHull, ironAt, ironAway, onShip, worldToShip, type PlayerInput, type Timber, type Vec3 } from '@dreadmates/shared';
 import { chore, type Chore } from '../chores.ts';
 import type { Foe } from '../foe.ts';
 import type { PlayerSchema, WorkSchema } from '../schema.ts';
@@ -149,13 +149,15 @@ export class Marlow implements HeroPart {
         if (!much) continue;
         n |= 1 << (much === 1 ? f.id : f.id + 4);
         kit.battle.flooding(f, WHALE.flood * much / f.hard); f.gag = Math.max(f.gag, WHALE.gag * much); f.speed *= 1 - 0.7 * much;
-        f.crew?.each((i) => { f.crew!.strike(i, WHALE.harm * much, 0, 0, w.slot, true); f.crew!.feel(i, VERB.HOLD, 1, WHALE.flat * much, w.slot, w); });
+        f.crew?.each((i) => { f.crew!.strike(i, WHALE.harm * much, 0, 0, w.slot, true); f.crew!.feel(i, VERB.HOLD, 1, WHALE.flat * much, w.slot, w); f.crew!.feel(i, VERB.DAZE, 1, WHALE.dazes * much, w.slot, w); });
+        for (let k = 0; k < Math.ceil(WHALE.holes * much); k++) f.hurts.strike((k ? 1 : -1) * RAIDER.beam * 0.8, k * 4 - 2, WHALE.hole);
+        for (const p of kit.st.players.values()) if (p.frame === f.frame) this.daze(p, much);
       }
       if (n) w.n = n;
       this.a.x = w.x; this.a.y = 1; this.a.z = w.z;
       kit.thump(this.a, WHALE.soaks, WHALE.thump, 6);
       // Too near us, and it is our powder that is wet.
-      if (this.gap(kit.sim, w) < WHALE.soaks - 5) kit.battle.drown(WHALE.wet);
+      if (this.gap(kit.sim, w) < WHALE.soaks - 5) { kit.battle.drown(WHALE.wet); for (const p of kit.st.players.values()) if (onShip(p.frame)) this.daze(p, 0.6); }
       kit.tell('able', { t: kit.st.t, hero: HERO.MARLOW, k: 'breach', slot: w.slot, x: w.x, y: 0, z: w.z, n });
     }
     if (!this.slapped && age >= WHALE.slap) {
@@ -167,6 +169,8 @@ export class Marlow implements HeroPart {
       kit.tell('able', { t: kit.st.t, hero: HERO.MARLOW, k: 'slap', slot: w.slot, x: w.x, y: 0, z: w.z });
     }
   }
+  /** It rings in the heads of ours as well. */
+  private daze(p: PlayerSchema, much: number): void { if (this.kit.st.hp[p.slot] > 0) p.daze = Math.max(p.daze, Math.round(DAZE.steps * much)); }
   /** How far a place is from the line of her keel. */
   private gap(s: { x: number; z: number; heading: number }, at: { x: number; z: number }): number {
     const dx = at.x - s.x, dz = at.z - s.z, sin = Math.sin(s.heading), cos = Math.cos(s.heading), along = clamp(dx * sin + dz * cos, -6, 6);

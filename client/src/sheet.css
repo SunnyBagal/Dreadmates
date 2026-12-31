@@ -20,7 +20,7 @@
 .ico-keg { --x: 1; --y: 3; }
 .ico-choir { --x: 2; --y: 3; }
 .ico-stream { --x: 3; --y: 3; }
-.ico-chain { --x: 4; --y: 3; }
+.ico-maw { --x: 4; --y: 3; }
 .ico-bulwark { --x: 0; --y: 4; }
 .ico-spared { --x: 1; --y: 4; }
 .ico-breath { --x: 2; --y: 4; }
@@ -36,8 +36,8 @@
 .ico-family { --x: 2; --y: 6; }
 .ico-harpoon { --x: 3; --y: 6; }
 .ico-whale { --x: 4; --y: 6; }
-.ico-flare { --x: 0; --y: 7; }
-.ico-beacon { --x: 1; --y: 7; }
+.ico-bomb { --x: 0; --y: 7; }
+.ico-fog { --x: 1; --y: 7; }
 .bar.ship > i::after { background-position: 0px 0px; }
 .bar.me > i::after { background-position: 0px -58px; }
 .bar.mate-hp > i::after { background-position: 0px -102px; }

@@ -41,6 +41,8 @@ export function woes(v: View): void {
       const to = Math.atan2(v.eye.x - b.x, v.eye.z - b.z) + off(4.4), k = b.round + 0.06, up = r();
       v.fight.fx.flameAt(b.x + Math.sin(to) * k, b.y + (0.25 + up * 0.7) * b.tall, b.z + Math.cos(to) * k, Math.sin(to) * 0.5 + off(0.5), 1.4 + r() * 1.1, Math.cos(to) * 0.5 + off(0.5), (0.1 + r() * 0.08) * (0.7 + b.round), 0.32 + r() * 0.16, 0.85);
     }
+    // Stars about the head of whoever has been struck silly.
+    if (plight & PLIGHT.DAZED && far < 60 && r() < v.dt * 26) { const a = v.clock * 5 + Math.floor(r() * 3) * 2.09; v.fight.fx.sparkAt(b.x + Math.cos(a) * 0.36, b.y + b.tall + 0.12, b.z + Math.sin(a) * 0.36, -Math.sin(a) * 1.6, 0.25, Math.cos(a) * 1.6, 0.05, 0.3); }
     if (plight & PLIGHT.BLIND && r() < v.dt * 11) { const a = r() * 6.283; v.fight.fx.puffAt(b.x + Math.sin(a) * b.round * 0.7, b.y + b.tall * 0.92, b.z + Math.cos(a) * b.round * 0.7, off(0.7), 0.3 + r() * 0.3, off(0.7), 0.11, 0.6 + r() * 0.3, -0.35, 0.5); }
   });
   for (const f of v.fight.foes) {

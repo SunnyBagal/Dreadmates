@@ -17,7 +17,7 @@ export const PlayerSchema = schema({
   /** Weapons. See `Arms` in the shared rules. */
   item: t.uint8(), pistol: t.uint8(), rifle: t.uint8(), wait: t.uint8(), charge: t.uint8(), blows: t.uint8(), guard: t.uint8(), cut: t.uint8(),
   /** The hero's ability. See `Able` in the shared rules. */
-  cool: t.uint16(), beat: t.uint8(), knack: t.uint16(), hook: t.uint8(), ax: t.float32(), ay: t.float32(), az: t.float32(), rope: t.float32(), gust: t.uint8(),
+  cool: t.uint16(), beat: t.uint8(), knack: t.uint16(), hook: t.uint8(), ax: t.float32(), ay: t.float32(), az: t.float32(), rope: t.float32(), gust: t.uint8(), daze: t.uint8(),
   /** Who they are: one of HERO, the name over their head, and whether the server plays them. */
   hero: t.uint8(), name: t.string(), bot: t.boolean(),
 }, 'Player');
@@ -110,6 +110,9 @@ export type FrontSchema = SchemaType<typeof FrontSchema>;
 /** The great wave. See `Swell` in the shared rules. `from` is 0 until one has been called. */
 export const SwellSchema = schema({ from: t.float64(), x: t.float32(), z: t.float32(), dir: t.float32() }, 'Swell');
 export type SwellSchema = SchemaType<typeof SwellSchema>;
+/** Nix's whirlpool. See `Maw` in the shared rules. */
+export const MawSchema = schema({ from: t.float64(), x: t.float32(), z: t.float32() }, 'Maw');
+export type MawSchema = SchemaType<typeof MawSchema>;
 /** One raider. Where she is and how she fares is only sent to those who could see her. */
 export const FoeSchema = schema({
   /** 0 not there, 1 sailing, 2 going down, 3 she has struck her colours to us. */
@@ -135,6 +138,7 @@ export const VoyageState = schema({
   /** The storm that is on its way or about. See `Front` in the shared rules. */
   front: FrontSchema,
   swell: SwellSchema,
+  maw: MawSchema,
   /** Which ship this crew sails. The captain can change her at a pier. */
   level: t.uint8(),
   /** The ship that waits for them at the next pier, by her level. 0 for none. */

@@ -73,7 +73,7 @@ export class Ocean {
     this.u = {
       ...env.u, ...underUniforms(env), ...wake.u,
       uAmpW: { value: new Float32Array(WAVE_COUNT) }, uPhase: { value: new Float32Array(WAVE_COUNT) }, uTide: { value: 0 },
-      uLength: { value: WAVES.map((w) => w.length) }, uSwell: { value: new THREE.Vector4() }, uSwellHigh: { value: 0 },
+      uLength: { value: WAVES.map((w) => w.length) }, uSwell: { value: new THREE.Vector4() }, uSwellHigh: { value: 0 }, uPit0: { value: new THREE.Vector4() }, uPit1: { value: new THREE.Vector4() },
       uOrigin: { value: new THREE.Vector2() }, uShipInv: { value: this.inverse }, uFog: { value: 0 }, uSunk: { value: 0 }, uHerInv: { value: this.within }, uHers: { value: 0 },
     };
     const m = new THREE.ShaderMaterial({
@@ -81,7 +81,7 @@ export class Ocean {
       // See-through, but it still hides what is behind the nearest wave.
       transparent: true, depthWrite: true,
       vertexShader: /* glsl */ `
-        uniform float uAmpW[${WAVE_COUNT}]; uniform float uPhase[${WAVE_COUNT}]; uniform float uLength[${WAVE_COUNT}]; uniform vec4 uSwell; uniform float uSwellHigh, uTide;
+        uniform float uAmpW[${WAVE_COUNT}]; uniform float uPhase[${WAVE_COUNT}]; uniform float uLength[${WAVE_COUNT}]; uniform vec4 uSwell, uPit0, uPit1; uniform float uSwellHigh, uTide;
         uniform vec2 uOrigin;
         varying float vEbb; varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold, vSurf; varying vec3 vCurl;
         void main() {
@@ -93,7 +93,7 @@ export class Ocean {
           ${waveBodyGLSL()}
           vec3 dx = vec3(1.0, 0.0, 0.0), dz = vec3(0.0, 0.0, 1.0);
           ${slopes()}
-          dx.y += swx * lee; dz.y += swz * lee;
+          dx.y += (swx - pix) * lee; dz.y += (swz - piz) * lee;
           vN = normalize(cross(dz, dx));
           vFold = dx.x * dz.z - dx.z * dz.x;
           // The great wave: how far ahead of its crest this is, how far along it, and how hard it breaks here.
@@ -108,7 +108,7 @@ export class Ocean {
       fragmentShader: /* glsl */ `
         ${SKY_GLSL}
         uniform vec3 uDeep, uShallow; uniform sampler2D uRipple, uWake; uniform vec2 uWakeOrigin; uniform mat4 uShipInv; uniform mat4 uHerInv; uniform float uFog, uUnder, uSunk, uHers; uniform vec3 uLamplight; uniform vec4 uLamps[${SEA_LAMPS}];
-        varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold, vSurf; varying vec3 vCurl; varying float vEbb; uniform vec4 uSwell; uniform float uSwellHigh;
+        varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold, vSurf; varying vec3 vCurl; varying float vEbb; uniform vec4 uSwell, uPit0, uPit1; uniform float uSwellHigh;
         ${UNDER_GLSL}
         ${hullSectionGLSL(d)}
         ${hullSectionGLSL(RAIDER).replaceAll('hullHalfWidth', 'herHalfWidth').replaceAll('hullSection', 'herSection')}
@@ -130,6 +130,17 @@ export class Ocean {
           vec3 k = exp(-dist * uMurk * vec3(0.06, 0.04, 0.038));
           float s = pow(max(dot(v, uSunIn), 0.0), 2.0);
           return c * k + murk(v) * (1.0 - k) + uGlow * vec3(0.5, 0.95, 0.85) * beams(v, dist) * (0.35 + 0.9 * s);
+        }
+        /** Water running round and down a hole in the sea: arms of foam wound tighter towards the eye, and a boiling ring round it. x is foam, y how far down its throat this is. */
+        vec2 whirl(vec4 pit) {
+          vec2 to = vWorld.xz - pit.xy; float r = length(to), u = r / pit.z;
+          if (pit.w < 0.2 || u > 1.0) return vec2(0.0);
+          float on = smoothstep(0.2, 6.0, pit.w), turn = atan(to.x, to.y), wound = 9.0 * log(0.08 + u) - uTime * 2.6;
+          // Torn along the way it runs. The noise is laid round the eye in polar form, with its seam hidden by reading it twice half a turn apart.
+          float a = texture2D(uNoise, vec2(turn / 6.2832 * 2.0 - uTime * 0.13, u * 1.7 + uTime * 0.05)).r;
+          float arm = pow(0.5 + 0.5 * sin(turn * 3.0 - wound + (a - 0.5) * 3.2), 2.2), fine = pow(0.5 + 0.5 * sin(turn * 8.0 - wound * 1.7 + a * 5.0), 3.0);
+          float ring = smoothstep(0.17, 0.09, u), k = 1.0 - u;
+          return vec2(on * max(ring * 0.95, (arm * 0.72 + fine * 0.26) * smoothstep(0.0, 0.3, k)), on * k * k);
         }
         void main() {
           vec3 view = cameraPosition - vWorld;
@@ -227,7 +238,9 @@ export class Ocean {
             float torn = texture2D(uNoise, vec2(vCurl.y * 0.045, vCurl.x * 0.011 + uTime * 0.05)).r, a = vCurl.x + (torn - 0.5) * 9.0;
             curl = vCurl.z * max(max(0.9 * smoothstep(3.2, 0.6, a) * smoothstep(-6.5, -1.5, a), smoothstep(-26.0, -4.0, a) * step(a, 0.0) * 0.56), smoothstep(13.0, 2.0, vCurl.x) * step(-1.0, vCurl.x) * smoothstep(0.52, 0.72, torn) * 0.62);
           }
-          float amount = max(max(max(max(breaking, curl), wake), surf), hug * (0.62 + 0.2 * sin(uTime * 1.7 + vRest.x)));
+          vec2 maw = uPit0.w + uPit1.w > 0.0 ? max(whirl(uPit0), whirl(uPit1)) : vec2(0.0);
+          c *= 1.0 - 0.6 * maw.y;
+          float amount = max(max(max(max(max(breaking, curl), wake), surf), maw.x), hug * (0.62 + 0.2 * sin(uTime * 1.7 + vRest.x)));
           float foam = smoothstep(1.02 - amount * 1.05, 1.2 - amount * 0.95, pattern + 0.16 * amount);
           vec3 foamColor = mix(vec3(0.66, 0.76, 0.78), vec3(1.0, 0.95, 0.86), clear) * mix(vec3(1.0), uAir * 0.62, uDark) * (0.92 + 0.45 * max(dot(vN, uSunDir), 0.0) * uLit) + pool * 0.6;
           foamColor *= 1.0 - 0.34 * curl * (1.0 - smoothstep(0.3, 0.7, fine));
@@ -239,7 +252,7 @@ export class Ocean {
 
           // How much of what lies below shows through: most when looking straight down, close by, on a calm day.
           float see = mix(0.77, 0.38, uStorm) * pow(1.0 - fresnel, 2.0) * smoothstep(0.02, 0.5, facing) * exp(-dist * 0.011);
-          see *= 1.0 - clamp(max(foam, threads * 0.6) + wake * 0.35, 0.0, 1.0);
+          see *= 1.0 - clamp(max(foam, threads * 0.6) + wake * 0.35 + maw.y * 4.0, 0.0, 1.0);
           // Threads of light wandering over whatever is below, so clear water still has a surface.
           float web = texture2D(uNoise, vRest * 0.085 + rip * 0.16 + drift * 0.006).r * texture2D(uNoise, vRest * 0.061 - rip * 0.12 - drift * 0.005).r;
           c += (uShallow * 1.5 + uSun * 0.25) * see * smoothstep(0.12, 0.85, web) * 0.2 * clear;
@@ -290,6 +303,8 @@ export class Ocean {
     this.u.uTide.value = TIDE.drop * tideAt(sea.t);
     this.u.uSwellHigh.value = sea.crest.high;
     (this.u.uSwell.value as THREE.Vector4).set(sea.crest.x, sea.crest.z, sea.crest.dx, sea.crest.dz);
+    (this.u.uPit0.value as THREE.Vector4).set(sea.pits[0].x, sea.pits[0].z, sea.pits[0].wide, sea.pits[0].deep);
+    (this.u.uPit1.value as THREE.Vector4).set(sea.pits[1].x, sea.pits[1].z, sea.pits[1].wide, sea.pits[1].deep);
     (this.u.uOrigin.value as THREE.Vector2).set(Math.round(camera.x / SNAP) * SNAP, Math.round(camera.z / SNAP) * SNAP);
     this.inverse.copy(ship).invert();
     this.u.uHers.value = hers ? 1 : 0; if (hers) this.within.copy(hers).invert();

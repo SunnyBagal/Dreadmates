@@ -1,5 +1,5 @@
 import { Client, CloseCode, Predict, type Reconciler, type Room } from '@colyseus/sdk';
-import { ebb, FOES, FOE_MEN, FRAME, BODIES, drag, ride, PORT, ROOM, shipOfLevel, stepPlayer, type Afloat, type Arms, type Calling, type Drawing, type Flow, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState, type Front, type Swell, type Work } from '@dreadmates/shared';
+import { ebb, FOES, FOE_MEN, FRAME, BODIES, drag, momentOf, ride, whirl, PORT, ROOM, shipOfLevel, stepPlayer, type Afloat, type Arms, type Calling, type Drawing, type Flow, type Loot, type Maw, type PlayerInput, type PlayerState, type ShipDef, type ShipState, type Front, type Swell, type Work } from '@dreadmates/shared';
 import { Pull } from './pull.ts';
 import { C, M, RAID, S, Timeline } from './timeline.ts';
 
@@ -9,7 +9,7 @@ interface Fencer { loose: boolean; x: number; y: number; z: number; yaw: number;
 export interface Hole { x: number; y: number; z: number; open: boolean; mend: number; size: number }
 /** `ship` and `fencers` are missing while she is too far off, or too well hidden by the dark, for us to be told of her. */
 interface Raider { is: number; ship?: ShipState; hull?: number; men: number; trick?: number; aces?: number; called?: string; fencers?: ArrayLike<Fencer> }
-interface Voyage { t: number; storm: number; front?: Front; swell?: Swell; level: number; /** The ship waiting at the next pier, or 0. */ next?: number; captain: number; ship: ShipState; foes: ArrayLike<Raider>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; /** Or the place on the chart he is bound for; both 0 for none. */ toX: number; toZ: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; /** By island: see `richOf`. */ riches: ArrayLike<number>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; fleet: number; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
+interface Voyage { t: number; storm: number; front?: Front; swell?: Swell; maw?: Maw; level: number; /** The ship waiting at the next pier, or 0. */ next?: number; captain: number; ship: ShipState; foes: ArrayLike<Raider>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; /** Or the place on the chart he is bound for; both 0 for none. */ toX: number; toZ: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; /** By island: see `richOf`. */ riches: ArrayLike<number>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; fleet: number; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
 /** The enemy marked for the guns, plus one. */
 interface Voyage { mark?: number; /** How near Bo is to bring us to her: one of NIGH. */ nigh?: number }
 /** What the band plays. See `server/src/conductor.ts`. */
@@ -88,7 +88,7 @@ export class Net {
     this.predict = Predict.get(room);
     this.me = this.predict.reconciler(self as never, {
       input,
-      step: (ctx, s, i) => { if (state.hp[self.slot] > 0) drag(this.pull.at((i as PlayerInput).seen ?? 0), s as Crew, ctx.dt); const wet = (s as Crew).frame === FRAME.WATER, low = wet || (s as Crew).frame === FRAME.LAND ? ebb((s as Crew).x, (s as Crew).z, (state as Voyage).t) : 0; stepPlayer(ship, s as Crew, i as PlayerInput, ctx.dt, low); if (low && (s as Crew).frame === FRAME.LAND && (s as Crew).y < -1) this.adrift(s as Crew); if ((s as Crew).frame === FRAME.WATER) { this.adrift(s as Crew); ride((state as Voyage).flows, s as Crew, ctx.dt); } },
+      step: (ctx, s, i) => { if (state.hp[self.slot] > 0) drag(this.pull.at((i as PlayerInput).seen ?? 0), s as Crew, ctx.dt); const wet = (s as Crew).frame === FRAME.WATER, low = wet || (s as Crew).frame === FRAME.LAND ? ebb((s as Crew).x, (s as Crew).z, (state as Voyage).t) : 0; stepPlayer(ship, s as Crew, i as PlayerInput, ctx.dt, low); if (low && (s as Crew).frame === FRAME.LAND && (s as Crew).y < -1) this.adrift(s as Crew); if ((s as Crew).frame === FRAME.WATER) { this.adrift(s as Crew); ride((state as Voyage).flows, s as Crew, ctx.dt); whirl((state as Voyage).maw, s as Crew, momentOf((i as PlayerInput).seen, (state as Voyage).t), ctx.dt); } },
       smoothMs: 70,
       // Changing frame moves `frame` by 1000, so it cuts cleanly. The renderer glides it in world space.
       snap: 40,

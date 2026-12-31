@@ -1,4 +1,4 @@
-import { ACE, ACES, GRAND, GRANDS, HERO, PLAY, SWELL, hullHalfWidth, onShip, packAces, shipToWorld, worldToShip, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import { ACE, ACES, GRAND, GRANDS, HERO, PLAY, SWELL, VERB, hullHalfWidth, onShip, packAces, shipToWorld, worldToShip, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
 import { MOOD } from './captain.ts';
 import type { Foe, Sim } from './foe.ts';
 import type { VoyageState } from './schema.ts';
@@ -74,7 +74,7 @@ export class Aces {
     if (!this.grand && h === HERO.GALE && ours.speed > ACE.slow) ours.speed += (ACE.slow - ours.speed) * (1 - Math.exp(-2.5 * dt));
   }
   /** Is this one on his feet at his place, with nothing else to do? */
-  private free(k: number): boolean { const crew = this.foe.crew!, i = ACE.men[k], m = crew.fencers.men[i]; return crew.up(i) && !m.over && !m.leap && !m.errand && !m.reel && !crew.fencers.busy(i); }
+  private free(k: number): boolean { const crew = this.foe.crew!, i = ACE.men[k], m = crew.fencers.men[i]; return crew.up(i) && !crew.plights.on(i, VERB.DAZE) && !m.over && !m.leap && !m.errand && !m.reel && !crew.fencers.busy(i); }
   /** Their one ultimate, once there is something to be had by it. Whoever has it falls, and another takes it up. */
   private calls(far: number, send: (type: string, m: unknown) => void): boolean {
     if (this.has < 0 || this.due > 0 || this.st.calling?.hero) return false;

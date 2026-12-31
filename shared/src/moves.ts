@@ -1,3 +1,5 @@
+import { MAW } from './funnel.ts';
+import { BOMB, FOG } from './heroes/smoke.ts';
 import { HERO, called } from './heroes.ts';
 
 /** What each hero can do, in words and in the numbers everybody reads: the shared step, the server, the display and the choosing screen. How it is done lies in a file for each hero. */
@@ -37,9 +39,9 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
     q: { name: 'Slipstream', wait: s(20), charges: 1, lasts: 14,
       line: 'A burst of swimming that leaves a current. Press again and a spout throws you on to a deck, flattening men. Friends can follow.',
       cost: 'Only starts in the water, or with a dive into it. One spout to a burst.', answer: 'Stand clear of where Nix comes down, and sail out of the current.' },
-    ult: { name: 'Chain the Devil', shout: 'Down, you devil!', warn: 1.6, lasts: 12,
-      line: 'A great chain comes up from the deep, takes a raider by the keel and stops her dead, one side pulled under where nobody can mend it.',
-      cost: 'She must be within 90 metres, and her high side can still shoot.', answer: 'Her men hack at the chain. It takes one of them 9 seconds.' },
+    ult: { name: 'The Maw', shout: 'Down, you devil!', warn: 1.6, lasts: MAW.lasts,
+      line: 'The sea opens beside a raider and drags her round and down. Her guns cannot bear, water pours in, and she is spat out with new holes.',
+      cost: 'It takes whatever floats: keep our own ship and swimmers 35 metres off.', answer: 'Hard over and full sail in the first two seconds, and she skirts the rim.' },
   },
   [HERO.TULLY]: {
     q: { name: 'Bulwark', wait: s(32), charges: 1, lasts: 10,
@@ -54,8 +56,8 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
       line: 'A gale where she looks. Ahead it fills our sail, over the side it throws their shot over us, at men it blows them down.',
       cost: 'One of the three at a time, and the other side of the ship is open.', answer: 'Hold fire until it drops, or come round to the other side.' },
     ult: { name: 'Ride the Monster', shout: 'Hold on to something!', warn: 1.5, lasts: 17,
-      line: 'A great wave comes from behind her. Stern to it we ride at twice our speed. Side on, it rolls ships over.',
-      cost: 'It does the same to us if we are caught side on.', answer: 'Put your bow into it.' },
+      line: 'A great wave comes from behind her. Stern to it we ride at twice our speed. Side on, it rolls ships over and takes whoever is by the rail over the side.',
+      cost: 'It does the same to us if we are caught side on.', answer: 'Put your bow into it, or be below when it comes.' },
   },
   [HERO.SILK]: {
     q: { name: 'Spitting Image', wait: s(22), charges: 2, lasts: 14,
@@ -86,16 +88,16 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
       line: 'Throws an iron that nails a man where he stands. In a raider\'s side it tows a cask, and she can hardly turn or run.',
       cost: 'One iron, and it is heavy: it drops as it flies.', answer: 'A friend beside him pulls it out. Her men chop the line.' },
     ult: { name: 'There She Blows!', shout: 'There she blows!', warn: 2.2, lasts: 5,
-      line: 'A whale comes up under a raider, throws her out of the sea, and brings down its tail on her deck.',
-      cost: 'Too near it, we are soaked and thrown about as well.', answer: 'It rises where she is heading. Whoever turns hard in time feels only the tail.' },
+      line: 'A whale comes up under a raider, throws her out of the sea, holes her, and leaves everyone aboard reeling.',
+      cost: 'It makes no difference between friend and foe: be off her deck, and 17 metres away.', answer: 'It rises where she is heading. Whoever turns hard in time feels only the tail.' },
   },
   [HERO.SMOKE]: {
-    q: { name: 'Flare', wait: s(22), charges: 1, lasts: 7,
-      line: 'Throws a light that bursts and hangs over them. Whoever looks at it is blind, and whoever is under it shows through wood, dark and smoke.',
-      cost: 'It dazzles us as well if we stare at it.', answer: 'Whoever has his back to it sees as well as ever.' },
-    ult: { name: 'False Beacon', shout: 'This way home!', warn: 1.4, lasts: 13,
-      line: 'A lighthouse that is not there burns on the sea where you look. Raiders steer for it and fire at it, and its rocks are real.',
-      cost: 'Each gun of ours breaks the spell for 2 seconds.', answer: 'Three balls put the lamp out.' },
+    q: { name: 'Smoke Bomb', wait: s(22), charges: 1, lasts: BOMB.lasts,
+      line: 'Throws a bomb that bursts into a ball of black smoke. Enemies in it are blind: they cannot aim and strike at nothing. We can hide in it, and see their outlines.',
+      cost: 'It covers five metres, and it hides them from our friends as well.', answer: 'Walk out of it. Sight comes back after 3 seconds.' },
+    ult: { name: 'Dead Reckoning', shout: 'Now you see nothing!', warn: 1.4, lasts: FOG.lasts,
+      line: 'Fog rolls out from our ship and hides her, masts and all. Raiders fire at where they last saw us, and nobody boards us.',
+      cost: 'Each gun of ours glows in it, and shows them where we are.', answer: 'Fire at the glow, or sail right into the fog.' },
   },
 };
 
@@ -103,9 +105,9 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
 export interface Pair { id: string; heroes: readonly [number, number]; word: string; line: string }
 export const PAIRS: readonly Pair[] = [
   { id: 'room', heroes: [HERO.ROOK, HERO.EMBER], word: 'Room service!', line: "Ember's keg sticks to Rook, who drops it where he lands." },
-  { id: 'sinker', heroes: [HERO.ROOK, HERO.NIX], word: 'Hook, line and sinker!', line: 'Nobody on a chained ship can cut the rope, and boots first sends men overboard.' },
+  { id: 'sinker', heroes: [HERO.ROOK, HERO.NIX], word: 'Hook, line and sinker!', line: 'Nobody can cut his rope on a ship in the whirlpool, and boots first sends men overboard.' },
   { id: 'gangway', heroes: [HERO.ROOK, HERO.TULLY], word: 'Mind the gangway!', line: 'The bulwark falls across to a ship tied alongside, and flattens her crew.' },
-  { id: 'hatch', heroes: [HERO.EMBER, HERO.NIX], word: 'Down the hatch!', line: 'A keg on a chained ship is dragged under and blows below the waterline.' },
+  { id: 'hatch', heroes: [HERO.EMBER, HERO.NIX], word: 'Down the hatch!', line: 'A keg on a ship in the whirlpool is sucked under and blows below the waterline.' },
   { id: 'oak', heroes: [HERO.EMBER, HERO.TULLY], word: 'Oak and iron!', line: 'From behind the bulwark the choir sings twice as fast.' },
   { id: 'surf', heroes: [HERO.NIX, HERO.TULLY], word: "Surf's up!", line: "Bulwark up on Nix's current: the ship rides it faster still, and rams whatever is in the way." },
   { id: 'fanned', heroes: [HERO.GALE, HERO.EMBER], word: 'Fanned!', line: "Wind on men set alight by Ember's keg spreads the fire." },
@@ -118,14 +120,14 @@ export const PAIRS: readonly Pair[] = [
   { id: 'delivery', heroes: [HERO.JUNO, HERO.NIX], word: 'Special delivery!', line: "Loot Figs drops in Nix's current swims home by itself." },
   { id: 'nailed', heroes: [HERO.MARLOW, HERO.ROOK], word: 'Nailed it!', line: `Rook lands boots first on a man ${called(HERO.MARLOW)} has nailed down, and he does not get up.` },
   { id: 'hotiron', heroes: [HERO.MARLOW, HERO.SAFFRON], word: 'Strike while it is hot!', line: `Fed at the pot, ${called(HERO.MARLOW)}'s iron sets fire to whatever it bites.` },
-  { id: 'fuse', heroes: [HERO.SMOKE, HERO.EMBER], word: 'Short fuse!', line: "A flare over Ember's keg sets it off at once." },
-  { id: 'flash', heroes: [HERO.SMOKE, HERO.SILK], word: 'Flash powder!', line: 'A double that bursts under the flare goes up in a white flash that hurts.' },
+  { id: 'fuse', heroes: [HERO.SMOKE, HERO.EMBER], word: 'Short fuse!', line: "A smoke bomb that bursts by Ember's keg sets it off at once." },
+  { id: 'flash', heroes: [HERO.SMOKE, HERO.SILK], word: 'Flash powder!', line: 'The soot of a double that bursts in the smoke catches fire: a white flash that hurts.' },
 ];
 
 /** What stands in the world by somebody's ability. See `Work`. */
 export const WORK = {
-  NONE: 0, KEG: 1, /** Rook's lines. `n` has a bit for each that still holds. */ LINES: 2, CHOIR: 3, CHAIN: 4, /** `n` is how many balls it can still take, `yaw` which side: 1 or -1. */ BULWARK: 5, /** The ship held up. */ SPARED: 6,
-  WIND: 7, WAVE: 8, STRAW: 9, FLEET: 10, POT: 11, SUPPER: 12, FIGS: 13, FAMILY: 14, /** Marlow's iron: in a man, or in a raider with a cask on its line. */ IRON: 15, WHALE: 16, FLARE: 17, BEACON: 18,
+  NONE: 0, KEG: 1, /** Rook's lines. `n` has a bit for each that still holds. */ LINES: 2, CHOIR: 3, /** Nix's whirlpool. `n` has a bit for each raider it has caught. */ MAW: 4, /** `n` is how many balls it can still take, `yaw` which side: 1 or -1. */ BULWARK: 5, /** The ship held up. */ SPARED: 6,
+  WIND: 7, WAVE: 8, STRAW: 9, FLEET: 10, POT: 11, SUPPER: 12, FIGS: 13, FAMILY: 14, /** Marlow's iron: in a man, or in a raider with a cask on its line. */ IRON: 15, WHALE: 16, /** Smoke's ball of smoke, and the fog about our ship. */ BOMB: 17, FOG: 18,
 } as const;
 /** How many can stand at once. */
 export const WORKS = 12;
@@ -139,8 +141,8 @@ export function shutSide(works: ArrayLike<Work>): number { for (let i = 0; i < w
 export const BOON = { /** Blade, pistol and the next cannon burn. */ HOT: 1, UNSEEN: 2, FIRE: 4, /** Cannot be felled. */ SPARED: 8, /** Carries Ember's keg on their back. */ KEG: 16 } as const;
 
 /** What can be done to an enemy besides hurting them, and the marks everyone can see on one it is being done to. */
-export const VERB = { HOLD: 0, BLIND: 1, BURN: 2, PULL: 3, PUSH: 4 } as const;
-export const PLIGHT = { HELD: 1, BLIND: 2, BURNING: 4 } as const;
+export const VERB = { HOLD: 0, BLIND: 1, BURN: 2, PULL: 3, PUSH: 4, /** Struck silly: slow on their feet, and shooting wide. */ DAZE: 5 } as const;
+export const PLIGHT = { HELD: 1, BLIND: 2, BURNING: 4, DAZED: 8 } as const;
 
 /** What an ultimate costs, and what fills it. Points; the slow trickle is by the second. */
 export const CHARGE = {

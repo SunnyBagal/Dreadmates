@@ -48,8 +48,15 @@ test('shoot the raider\'s crew from a moving deck with 150 ms of delay: your han
   await expect.poll(async () => (await self(a)).charge).toBeGreaterThan(0);
   expect((await self(a)).rifle).toBe(0);
   await expect.poll(async () => (await self(a)).rifle, { timeout: 5000 }).toBe(1);
-  // The second fells him, on both screens.
-  expect(await click(a)).toBeLessThan(100);
+  // Four to the body fell him, and not one fewer: the second and third leave him up, the last is seen on both screens.
+  for (const ball of [2, 3, 4]) {
+    expect(await click(a)).toBeLessThan(100);
+    if (ball === 4) break;
+    await expect.poll(async () => (await self(a)).rifle).toBe(0);
+    await a.waitForTimeout(400); expect(await men(a)).toBe(MEN.all);
+    await a.keyboard.press('r');
+    await expect.poll(async () => (await self(a)).rifle, { timeout: 5000 }).toBe(1);
+  }
   await expect.poll(() => men(a)).toBe(MEN.all & ~1);
   await expect.poll(() => men(b)).toBe(MEN.all & ~1);
 

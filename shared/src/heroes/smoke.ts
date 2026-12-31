@@ -1,27 +1,28 @@
 import type { Vec3 } from '../sailing.ts';
+import { smoothstep } from '../constants.ts';
 
 /**
- * The flare: how it is thrown and falls, seconds before it bursts by itself, and how near an enemy it bursts sooner. It hangs no lower than `high` over whatever is under it.
- * Each enemy within `reach` who faces it is blind for `blind` seconds, once. Whoever is within `marks` of it is seen through anything. `glare` is how long it dazzles one of us who stares.
+ * The smoke bomb: how it is thrown and falls, seconds before it bursts by itself, and how near an enemy it bursts sooner. Its ball of smoke is `wide` from the middle to the edge,
+ * with the middle `high` over the planks, and stands `lasts` seconds. A man in it is blind for `blind` seconds from the last moment he breathes it; beasts and guardians only once, for `beasts`;
+ * and gunners who serve their pieces in it for `gunners`. Whoever of us stands in it is seen only for `glimpse` seconds in every `every`.
  */
-export const FLARE = { speed: 30, up: 0.2, gravity: 12, fuse: 1.25, near: 4, high: 3.4, reach: 10, blind: 4.5, gunners: 7, marks: 16, glare: 0.9 } as const;
-export function flareAway(dir: Vec3, out: Vec3): Vec3 {
-  const flat = Math.hypot(dir.x, dir.z) || 1e-6, up = Math.min(1.35, Math.atan2(dir.y, flat) + FLARE.up), c = Math.cos(up) * FLARE.speed;
-  out.x = dir.x / flat * c; out.y = Math.sin(up) * FLARE.speed; out.z = dir.z / flat * c;
+export const BOMB = { speed: 30, up: 0.2, gravity: 12, fuse: 1.25, near: 0.7, wide: 2.6, high: 1.3, lasts: 6, blind: 3, beasts: 2, gunners: 5, every: 2.4, glimpse: 0.25, marks: 14 } as const;
+export function bombAway(dir: Vec3, out: Vec3): Vec3 {
+  const flat = Math.hypot(dir.x, dir.z) || 1e-6, up = Math.min(1.35, Math.atan2(dir.y, flat) + BOMB.up), c = Math.cos(up) * BOMB.speed;
+  out.x = dir.x / flat * c; out.y = Math.sin(up) * BOMB.speed; out.z = dir.z / flat * c;
   return out;
 }
-export function flareAt(from: Vec3, v: Vec3, age: number, out: Vec3): Vec3 {
-  out.x = from.x + v.x * age; out.y = from.y + v.y * age - FLARE.gravity * age * age / 2; out.z = from.z + v.z * age;
+export function bombAt(from: Vec3, v: Vec3, age: number, out: Vec3): Vec3 {
+  out.x = from.x + v.x * age; out.y = from.y + v.y * age - BOMB.gravity * age * age / 2; out.z = from.z + v.z * age;
   return out;
 }
+/** Is this moment one of those in which somebody in the smoke is seen after all? Everybody has their own. */
+export const glimpsed = (t: number, who: number): boolean => { const k = (t + who * 0.7) % BOMB.every; return k < BOMB.glimpse; };
 
 /**
- * The false beacon: how near and how far off it can be lit, how wide its rocks lie from its middle and what they do to a raider who finds them, how far off she still
- * believes in it, how many balls put it out, how high and wide a ball finds it, and seconds each gun of ours breaks the spell.
+ * The great fog: metres from our keel to its edge, how high it stands, seconds it takes to roll out, how long there is any of it and for how much of that it thins.
+ * A raider nearer than `sees` finds us in it all the same. `glow` is how long the flash of a gun of ours shows through, and `gropes` how long a captain holds his course before he comes looking.
  */
-export const BEACON = { near: 22, far: 95, clear: 17, rocks: 5.5, flood: 0.3, holes: 2, fast: 3, reach: 150, balls: 3, high: 12, girth: 3, shown: 2 } as const;
-/** Where it is lit, for somebody at `eye` looking along `dir`: where they look at the sea, within bounds. */
-export function beaconAt(eye: Vec3, dir: Vec3, out: { x: number; z: number }): void {
-  const flat = Math.hypot(dir.x, dir.z) || 1e-6, drop = -dir.y / flat, far = Math.max(BEACON.near, Math.min(BEACON.far, drop > 0.01 ? eye.y / drop : BEACON.far));
-  out.x = eye.x + dir.x / flat * far; out.z = eye.z + dir.z / flat * far;
-}
+export const FOG = { wide: 34, high: 32, roll: 1.6, lasts: 16, thin: 3, sees: 27, glow: 0.9, gropes: 6 } as const;
+/** How thick it stands so long after it began, 0 to 1. */
+export const fogAt = (age: number): number => (age <= 0 || age >= FOG.lasts ? 0 : smoothstep(0, FOG.roll, age) * (1 - smoothstep(FOG.lasts - FOG.thin, FOG.lasts, age)));

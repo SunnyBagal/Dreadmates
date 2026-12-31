@@ -1,4 +1,4 @@
-import { ACT, BLOWS_ON, BOON, BTN, EYE, FIGS_DOES, FOE_MEN, FRAME, GRAPPLE, HERO, HOOK, HP, FLARE, IRON, PLIGHT, RAIDER, RAIDERS, STATION, STICKY, WORK, aimHook, bursting, flyBall, groundHeight, hullHalfWidth, leakage, lob, lobbed, mayAble, noCatch, onShip, sees, shipToWorld, worldToShip, wrapAngle, type Catch, type Pose, type Vec3 } from '@dreadmates/shared';
+import { ACT, BLOWS_ON, BOON, BTN, EYE, FIGS_DOES, FOE_MEN, FRAME, GRAPPLE, HERO, HOOK, HP, BOMB, IRON, PLIGHT, RAIDER, RAIDERS, STATION, STICKY, WORK, aimHook, bursting, flyBall, groundHeight, hullHalfWidth, leakage, lob, lobbed, mayAble, noCatch, onShip, sees, shipToWorld, worldToShip, wrapAngle, type Catch, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Foe } from '../foe.ts';
 import type { Brains } from './brains.ts';
 import { flat, vec, type Mind } from './mind.ts';
@@ -173,19 +173,19 @@ export function spears(b: Brains, m: Mind, f: Foe): Vec3 | undefined {
   dir.x = Math.sin(yaw) * Math.cos(pitch); dir.y = Math.sin(pitch); dir.z = Math.cos(yaw) * Math.cos(pitch);
   return dir;
 }
-/** How far off Smoke's light still gets over a raider's deck, and how near a guardian must be to a friend. */
+/** How far off Smoke's bomb still gets on to a raider's deck, and how near a guardian must be to a friend. */
 const FLASH = { far: 27, near: 14, by: 5 } as const;
-/** Smoke lights up a raider whose gunners are on us, or a guardian who is on one of us. It bursts by itself over their heads. */
+/** Smoke blinds a raider's gunners who are on us, or a guardian who is on one of us. */
 function flash(b: Brains, m: Mind): boolean {
   const { p, body } = m, { st, battle, sim } = b.world;
   if (p.frame === FRAME.WATER || p.load) return false;
   Object.assign(eye, b.at(p, eye)); eye.y += EYE;
   let found = false;
-  if (onShip(p.frame)) { const f = battle.about().find((o) => !o.boarded && flat(o, sim) < FLASH.far); if (f) { found = true; at.x = f.x; at.z = f.z; at.y = f.pose.y + RAIDER.deck + 3; } }
-  else if (p.frame === FRAME.LAND) for (const g of st.guards) if (!found && (g.act === ACT.HUNTING || g.act >= ACT.SNAP) && g.act !== ACT.COVER && !(g.plight & PLIGHT.BLIND) && Math.hypot(g.x - p.x, g.z - p.z) < FLASH.near && b.folk.some((o) => o.frame === FRAME.LAND && st.hp[o.slot] > 0 && Math.hypot(o.x - g.x, o.z - g.z) < FLASH.by)) { found = true; at.x = g.x; at.z = g.z; at.y = groundHeight(g.x, g.z) + 3; }
+  if (onShip(p.frame)) { const f = battle.about().find((o) => !o.boarded && flat(o, sim) < FLASH.far); if (f) { found = true; at.x = f.x; at.z = f.z; at.y = f.pose.y + RAIDER.deck + 1; } }
+  else if (p.frame === FRAME.LAND) for (const g of st.guards) if (!found && (g.act === ACT.HUNTING || g.act >= ACT.SNAP) && g.act !== ACT.COVER && !(g.plight & PLIGHT.BLIND) && Math.hypot(g.x - p.x, g.z - p.z) < FLASH.near && b.folk.some((o) => o.frame === FRAME.LAND && st.hp[o.slot] > 0 && Math.hypot(o.x - g.x, o.z - g.z) < FLASH.by)) { found = true; at.x = g.x; at.z = g.z; at.y = groundHeight(g.x, g.z) + 1; }
   if (!found) return false;
   const yaw = Math.atan2(at.x - eye.x, at.z - eye.z), far = Math.max(1, Math.hypot(at.x - eye.x, at.z - eye.z)), heading = b.heading(p);
-  body.aim(yaw, Math.atan2(at.y - eye.y, far) + FLARE.gravity * far / (2 * FLARE.speed ** 2) - FLARE.up, heading);
+  body.aim(yaw, Math.atan2(at.y - eye.y, far) + BOMB.gravity * far / (2 * BOMB.speed ** 2) - BOMB.up, heading);
   if (body.facing(yaw - heading, 0.3)) body.press(BTN.ABILITY);
   return true;
 }
