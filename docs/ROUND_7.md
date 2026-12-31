@@ -1,6 +1,6 @@
 # Round 7: strong raiders, a wilder sea, pirates you know by voice
 
-The owner played round 6 and asked for 26 things. Five threads build, one tests and speeds up, one lead merges. This page says who owns what, in which order it lands, and when a piece is done. The rules for every thread in [round 4](ROUND_4.md) hold (worktrees, tests, ports, our own designs, no filler commits), except where this page differs. If something here is wrong, tell the lead. Do not quietly do it differently.
+The owner played round 6 and asked for 23 things. Five threads build, one tests and speeds up, one lead merges. This page says who owns what, in which order it lands, and when a piece is done. The rules for every thread in [round 4](ROUND_4.md) hold (worktrees, tests, ports, our own designs, no filler commits), except where this page differs. If something here is wrong, tell the lead. Do not quietly do it differently.
 
 Lines marked *Found* are what the code said before the round began. Check them first.
 
@@ -236,7 +236,7 @@ Judge each by one question: would a friend tell another about it? They need thei
 
 You are the friend who breaks things, and you keep it fast.
 
-**T1. Where we start.** On today's `main`: frame budget over the heaviest scenes, first and later visit, server step, bytes a second, all by the tools there are, so round 6 and 7 compare. Then prepare a list with one line for each of the owner's 26 wishes: how you will prove it in the real game with real keys. Send it to the lead.
+**T1. Where we start.** On today's `main`: frame budget over the heaviest scenes, first and later visit, server step, bytes a second, all by the tools there are, so round 6 and 7 compare. Then prepare a list with one line for each of the owner's 23 wishes: how you will prove it in the real game with real keys. Send it to the lead.
 
 **T2. Every landing.** The lead names a commit. Run the browser tests that its changes touch, play the new piece as the owner would, alone and at 150 ms, look at pictures, and say *yes* or exactly what is wrong and how to see it again. Mend clear small faults yourself. Send the rest to the thread that owns them. One browser test for each new thing that could silently break, no more: the suite must not grow by more than 15.
 
