@@ -11,7 +11,6 @@ const say = (ok, t) => { if (!ok) bad++; console.log(`${ok ? 'yes' : 'NO '}  ${t
 /** From our deck: is she lifted and gone smoothly, are her men seen on her till then and not after, and what do the words say? */
 async function onlooker(c, a, b, line) {
   await c.send(a, { anchor: 1, foe: { far: 60, bearing: 0, heading: 1.57 }, holdFire: true }); await a.waitForTimeout(700);
-  await c.send(b, { aboard: [0, 0] }); await a.waitForTimeout(500);
   await a.evaluate(() => { const d = window.__dm; d.controls.yaw = 0; d.controls.pitch = 0.1; });
   for (const p of c.ps) await p.evaluate(() => {
     const d = window.__dm, n = d.net(), log = window.log = [], f = d.fight().foes[0]; let was = '';
@@ -21,19 +20,21 @@ async function onlooker(c, a, b, line) {
   });
   await c.send(a, { tornado: 84 });
   await a.waitForFunction(() => window.__dm.net().voyage.tornado.held === 2, null, { timeout: 60000 });
+  // Her men would kill whoever stands there for long, so our friend comes aboard as she is taken, and is made whole now and then.
+  await c.send(b, { aboard: [0, 0] }); const mend = setInterval(() => c.send(b, { whole: true }).catch(() => {}), 400);
   await a.waitForTimeout(4500); await c.shot(a, `tornado-${line}-raider-1-held`);
-  await a.waitForFunction(() => window.__dm.net().voyage.foes[0].is === 0, null, { timeout: 15000 });
+  await a.waitForFunction(() => window.__dm.net().voyage.foes[0].is === 0, null, { timeout: 15000 }); clearInterval(mend);
   await a.waitForTimeout(500); await c.shot(a, `tornado-${line}-raider-2-broken`); await c.shot(b, `tornado-${line}-raider-2-thrown`);
   await a.waitForTimeout(3300); await c.shot(a, `tornado-${line}-raider-3-falling`);
   await a.waitForTimeout(6000);
   for (const [i, p] of c.ps.entries()) {
-    const r = await p.evaluate(() => {
+    const r = await p.evaluate((i) => {
       const l = window.log, s = l.findIndex((f) => f.held === 2), gone = l.findIndex((f, k) => k > s && !f.seen);
       let ship = 0, eye = 0, when = 0; const off = (f, g, h) => { const dt = f.at - g.at, du = g.at - h.at; return Math.hypot(...[0, 1, 2].map((k) => f.p[k] - g.p[k] - (g.p[k] - h.p[k]) / du * dt)); };
       for (let k = s + 2; k < l.length; k++) { const [f, g, h] = [l[k], l[k - 1], l[k - 2]]; if (f.at === g.at || g.at === h.at) continue;
-        if (k < gone) ship = Math.max(ship, off(...[f, g, h].map((v) => ({ at: v.at, p: [v.x, v.y, v.z] })))); const o = off(...[f, g, h].map((v) => ({ at: v.at, p: v.e }))); if (o > eye) { eye = o; when = (f.at - l[s].at) / 1000; } }
+        if (k < gone) ship = Math.max(ship, off(...[f, g, h].map((v) => ({ at: v.at, p: [v.x, v.y, v.z] })))); const o = off(...[f, g, h].map((v) => ({ at: v.at, p: v.e }))); if (o > eye && (!i || k > s + 90)) { eye = o; when = (f.at - l[s].at) / 1000; } }
       return { ship: +ship.toFixed(2), eye: +eye.toFixed(2), when: +when.toFixed(2), high: +Math.max(...l.slice(s, gone).map((f) => f.y)).toFixed(1), men: Math.min(...l.slice(s, gone).map((f) => f.men)), after: l.slice(gone).some((f) => f.seen), late: l.slice(gone).filter((f) => f.is === 0).length, words: window.words, end: { frame: l.at(-1).frame, hp: l.at(-1).hp } };
-    });
+    }, i);
     say(r.high > 18 && r.ship < 0.35, `${line} ${i}: she is lifted smoothly, ${JSON.stringify(r)}`);
     say(!r.after, `${line} ${i}: once she has broken neither she nor her men are seen again`);
     say(r.eye < (i ? 1 : 0.35), `${line} ${i}: ${i ? 'aboard her and thrown' : 'looking on'}, the eye jumps by ${r.eye} m at ${r.when} s`);
@@ -50,7 +51,7 @@ for (const line of lines) {
   await a.waitForTimeout(1200);
   for (const p of c.ps) await p.evaluate(() => {
     const d = window.__dm, log = window.log = [], n = d.net();
-    const see = (at) => { const e = d.camera.position, q = d.camera.quaternion; log.push({ at, x: e.x, y: e.y, z: e.z, q: [q.x, q.y, q.z, q.w], held: n.voyage.tornado.held, me: [n.value('x'), n.value('y'), n.value('z')], ship: [d.pose.x, d.pose.y, d.pose.z], fix: n.correction, t: n.voyage.t, frame: d.self().frame, hp: n.hp }); requestAnimationFrame(see); }; requestAnimationFrame(see);
+    const see = (at) => { const e = d.camera.position, q = d.camera.quaternion; log.push({ at, x: e.x, y: e.y, z: e.z, q: [q.x, q.y, q.z, q.w], held: n.voyage.tornado.held, me: [n.value('x'), n.value('y'), n.value('z')], ship: [d.pose.x, d.pose.y, d.pose.z], shown: d.ship().group?.visible ?? d.parts().ship?.visible, fix: n.correction, t: n.voyage.t, frame: d.self().frame, hp: n.hp }); requestAnimationFrame(see); }; requestAnimationFrame(see);
   });
   await c.send(a, { tornado: 55 });
   await a.waitForFunction(() => window.__dm.net().voyage.tornado.held === 1, null, { timeout: 60000 });
@@ -71,12 +72,13 @@ for (const line of lines) {
         if (off > jump) { jump = off; worst = k; when = (f.at - l[s].at) / 1000; } fast = Math.max(fast, Math.hypot(f.x - g.x, f.y - g.y, f.z - g.z) / dt);
         twist = Math.max(twist, 2 * Math.acos(Math.min(1, Math.abs(f.q[0] * g.q[0] + f.q[1] * g.q[1] + f.q[2] * g.q[2] + f.q[3] * g.q[3]))) * 57.3); }
         return { n, jump: +jump.toFixed(2), when: +when.toFixed(2), twist: +twist.toFixed(1), fast: +fast.toFixed(1), slow: +slow.toFixed(0), about: jump < 0.35 ? undefined : l.slice(worst - 4, worst + 5).map((f, i, all) => i ? { ms: +(f.at - all[i - 1].at).toFixed(1), eye: ['x', 'y', 'z'].map((c) => +(f[c] - all[i - 1][c]).toFixed(2)).join(' '), me: f.me.map((v, c) => +(v - all[i - 1].me[c]).toFixed(2)).join(' '), ship: f.ship.map((v, c) => +(v - all[i - 1].ship[c]).toFixed(2)).join(' '), fix: +f.fix.toFixed(2), t: +(f.t - all[i - 1].t).toFixed(3), frame: f.frame } : 0).slice(1) }; };
-      return { up: part(s, out), thrown: part(out + 1, l.length), moment: part(out - 1, out + 2), high: Math.max(...l.slice(s, out).map((f) => f.y)), end: l.at(-1) };
+      return { up: part(s, out), thrown: part(out + 1, l.length), moment: part(out - 1, out + 2), high: Math.max(...l.slice(s, out).map((f) => f.y)), fell: l.slice(out - 3, out + 60).filter((f) => f.shown && f.ship[1] < 5 && Math.hypot(f.ship[0] - l[out - 3].ship[0], f.ship[2] - l[out - 3].ship[2]) < 25).length, end: l.at(-1) };
     });
     for (const k of ['up', 'thrown', 'moment']) { if (r[k].about) marks.push(`     ${line} ${i} ${k}, the frames about it (what each moved by):\n` + r[k].about.map((f) => '       ' + JSON.stringify(f)).join('\n')); delete r[k].about; }
     say(r.up.jump < 0.35 && r.up.twist < 6, `${line} ${i}: carried up, worst frame ${JSON.stringify(r.up)}, eye ${r.high.toFixed(0)} m high`);
     say(r.thrown.jump < 0.35, `${line} ${i}: in the air and the water, worst frame ${JSON.stringify(r.thrown)}`);
     say(r.moment.jump < 1, `${line} ${i}: the moment of the break ${JSON.stringify(r.moment)}`);
+    say(r.fell === 0, `${line} ${i}: she is not seen back on the sea, ${r.fell} frames`);
     say(r.end.hp > 0 && r.end.frame === 1000, `${line} ${i}: alive with ${r.end.hp} and swimming`);
   }
   for (const m of marks.splice(0)) console.log(m);
