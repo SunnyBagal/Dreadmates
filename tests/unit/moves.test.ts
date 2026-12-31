@@ -303,7 +303,7 @@ describe('The Maw', () => {
       // Her men have seen Rook and drawn, before she comes up the side on her line.
       const one = w.crew.fencers.men[1]; Object.assign(one, { armed: 600, reel: 0 });
       const z = one.p.z - 1.2;
-      Object.assign(w.p, { frame: FRAME.FOE, station: STATION.ROPE, hook: HOOK.HAUL, knack: 0, x: -RAIDER.beam - 9, y: 0.6, z, ax: one.p.x - 0.8, az: z });
+      Object.assign(w.p, { frame: FRAME.FOE, station: STATION.ROPE, hook: HOOK.HAUL, knack: 0, x: -RAIDER.beam - 18, y: 0.6, z, ax: one.p.x - 0.8, az: z });
       w.r.run(2);
       expect(w.told('cut')).toHaveLength(caught ? 0 : 1);
     }
