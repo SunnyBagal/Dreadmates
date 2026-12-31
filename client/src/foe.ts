@@ -18,7 +18,7 @@ import { RAID, S } from './timeline.ts';
 /** How a plain hand of hers looks. */
 const RAIDER_LOOK = 5;
 /** What a hero's own colours are seen through among the raiders: a little duller and redder, and still a face. */
-const HERS = 0xf2cfc6;
+const HERS = 0xd8a39a;
 const OURS = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 /** One raider as she is drawn: her ship, her men, and what we have seen happen to her. There is one for each place in `foes`, made before play begins. */

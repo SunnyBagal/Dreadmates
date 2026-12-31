@@ -60,7 +60,7 @@ export function lamplit(s: { uniforms: Record<string, THREE.IUniform>; vertexSha
 }
 
 /** What a common surface does besides being lit: everything is off unless asked for. */
-export interface Ways { /** Fades into the sea below the surface. */ wet?: boolean; /** Lantern light baked in each corner's own `lamp`, in this colour. */ lamp?: THREE.IUniform; /** That light falls from straight above instead. */ above?: boolean; /** Glows by itself after dark, as the hold does. */ hold?: boolean; /** Somebody: lit up a little when far off, so that they stand out from whatever is behind them. */ folk?: boolean; /** How far this shows through the haze and the dark, 0 to 1: the flash of a gun gives her away. */ fired?: THREE.IUniform }
+export interface Ways { /** Fades into the sea below the surface. */ wet?: boolean; /** Lantern light baked in each corner's own `lamp`, in this colour. */ lamp?: THREE.IUniform; /** That light falls from straight above instead. */ above?: boolean; /** Glows by itself after dark, as the hold does. */ hold?: boolean; /** Somebody: lit up a little when far off, so that they stand out from whatever is behind them. */ folk?: boolean; /** One of the raiders' men: his edges glow red, so nobody takes him for one of ours who plays the same pirate. */ hostile?: boolean; /** How far this shows through the haze and the dark, 0 to 1: the flash of a gun gives her away. */ fired?: THREE.IUniform }
 const OFF = { value: 0 }, ON = { value: 1 }, NO_LIGHT = { value: new THREE.Color(0) };
 /** Fades what is under water into the sea, or, seen from below, drowns it in the light down there. `vSea` holds the place in the world, and `wet` says in GLSL whether to. */
 const sink = (wet: string): string => /* glsl */ `
@@ -88,14 +88,14 @@ const sink = (wet: string): string => /* glsl */ `
 export function surface<T extends THREE.Material>(mat: T, env: Env, ways: Ways = {}): T {
   mat.onBeforeCompile = (s) => {
     const { uDeep, uShallow, uSeaY, uUnder, uDark, uNoise } = env.u;
-    Object.assign(s.uniforms, { uDeep, uShallow, uSeaY, uUnder, uDark, uNoise, uLamplight: ways.lamp ?? NO_LIGHT, uWet: ways.wet ? ON : OFF, uAbove: ways.above ? ON : OFF, uHold: ways.hold ? ON : OFF, uFolk: ways.folk ? ON : OFF, uFired: ways.fired ?? OFF }, underUniforms(env));
+    Object.assign(s.uniforms, { uDeep, uShallow, uSeaY, uUnder, uDark, uNoise, uLamplight: ways.lamp ?? NO_LIGHT, uWet: ways.wet ? ON : OFF, uAbove: ways.above ? ON : OFF, uHold: ways.hold ? ON : OFF, uFolk: ways.folk ? ON : OFF, uHostile: ways.hostile ? ON : OFF, uFired: ways.fired ?? OFF }, underUniforms(env));
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float lamp, shine; attribute vec2 live; varying float vLamp, vShine, vLive; varying vec3 vSea, vSelf; uniform float uFolk, uClock;')
       // Far off somebody is drawn a little stouter, up to a hand's breadth round the trunk. Never his arms or his height, or he would be seen where no ball can hit him: see `RAIDERS.girth`.
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLamp = lamp; vShine = shine; vLive = live.y; vSelf = position;\ntransformed += live.x * vec3(sin(uClock * 2.3 + position.y * 5.0 + position.z * 4.0), 0.25 * sin(uClock * 1.7 + position.x * 6.0), cos(uClock * 1.9 + position.y * 4.0 + position.x * 5.0));')
       .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n#ifdef USE_SKINNING\ntransformed.xz += objectNormal.xz * (uFolk * 0.12 * smoothstep(20.0, 110.0, distance(cameraPosition, modelMatrix[3].xyz)) * (1.0 - smoothstep(0.28, 0.46, length(transformed.xz))));\n#endif')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvSea = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vLamp, vShine, vLive; varying vec3 vSea, vSelf; uniform vec3 uDeep, uShallow, uLamplight; uniform float uSeaY, uUnder, uDark, uWet, uAbove, uHold, uFolk, uFired; uniform sampler2D uNoise;\n${DEPTHS_GLSL}\n${UNDER_GLSL}`)
+      .replace('#include <common>', `#include <common>\nvarying float vLamp, vShine, vLive; varying vec3 vSea, vSelf; uniform vec3 uDeep, uShallow, uLamplight; uniform float uSeaY, uUnder, uDark, uWet, uAbove, uHold, uFolk, uHostile, uFired; uniform sampler2D uNoise;\n${DEPTHS_GLSL}\n${UNDER_GLSL}`)
       // Smoke is eaten away from its tips, by holes that climb through it.
       .replace('#include <map_fragment>', `#include <map_fragment>
         if (vLive < -0.01 && 0.5 + 0.5 * sin(vSelf.x * 34.0 + 2.2 * sin(vSelf.y * 17.0 - uClock * 2.1)) * sin(vSelf.y * 25.0 - uClock * 3.2 + 2.0 * sin(vSelf.z * 27.0 + vSelf.x * 9.0)) < -vLive) discard;`)
@@ -108,7 +108,8 @@ export function surface<T extends THREE.Material>(mat: T, env: Env, ways: Ways =
         // From fifteen metres on, somebody shows in their own colours whatever the shade, with a pale edge. Far off that is all there is of them.
         float off = uFolk * smoothstep(15.0, 70.0, distance(cameraPosition, vSea));
         float edge = 1.0 - abs(dot(normal, normalize(vViewPosition)));
-        totalEmissiveRadiance += (diffuseColor.rgb * 1.5 + vec3(1.0, 0.86, 0.66) * (0.12 + 0.75 * edge * edge)) * off * mix(1.0, 0.3, uDark);`)
+        totalEmissiveRadiance += (diffuseColor.rgb * 1.5 + vec3(1.0, 0.86, 0.66) * (0.12 + 0.75 * edge * edge)) * off * mix(1.0, 0.3, uDark);
+        totalEmissiveRadiance += vec3(1.0, 0.03, 0.015) * uHostile * (0.05 + 1.5 * smoothstep(0.35, 0.95, edge)) * mix(1.0, 0.45, uDark);`)
       .replace('#include <tonemapping_fragment>', sink('uWet > 0.5'))
       .replace('#include <fog_fragment>', 'if (uWet < 0.5 || uUnder < 0.5) {\nvec3 plain = gl_FragColor.rgb;\n#include <fog_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, plain, uFired);\n}');
   };

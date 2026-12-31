@@ -141,6 +141,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.tune = this.state.tuneAt = this.state.take = this.state.danger = 0;
     this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at), this.dice);
     this.haul = new Haul(this.state, this.ship, (type, m) => this.tell(type, m));
+    this.battle.drops = (f) => { this.haul.lose(f.id, f.pose); };
     this.ours = { frame: FRAME.SHIP, def: this.ship, pose: this.pose, sim: this.sim }; this.hers = this.battle.foes.map((f) => ({ frame: f.frame, def: RAIDER, pose: f.pose, sim: f }));
     this.haul.hers = this.hers;
     this.till = new Till(this.state, this.haul, { send: (type, m) => this.tell(type, m), refit: () => { if (this.sim.anchor > 0.6 && berthNear(this.ship, this.sim)) this.refit(FOR_SALE, true); } });
@@ -469,8 +470,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     else if (!this.tempted && !haven) { this.tempted = true; if (this.raids) this.battle.next = Math.min(this.battle.next, GREED); }
     this.battle.step(this.sim, this.pose, this.sea, dt);
     for (const f of foes) {
-      if (f.is === FOE.SINKING && was[f.id] !== FOE.SINKING) this.haul.lose(f.id, f.pose); else if (f.is === FOE.NONE || f.is === FOE.SINKING) this.haul.forget(f.id, f.pose);
-      f.crew!.step(f.is !== FOE.NONE, !f.sailing || this.battle.spared || this.battle.holdFire || this.sim.flood >= 1, this.pose, this.sea, dt);
+      if (f.is === FOE.SINKING && was[f.id] !== FOE.SINKING) { if (!f.fled) this.haul.lose(f.id, f.pose); else this.haul.forget(f.id, f.pose); } else if (f.is === FOE.NONE || f.is === FOE.SINKING) this.haul.forget(f.id, f.pose);
+      f.crew!.step(f.is !== FOE.NONE, !f.sailing || f.fled || this.battle.spared || this.battle.holdFire || this.sim.flood >= 1, this.pose, this.sea, dt);
       this.board(f);
     }
     this.arsenal.record(this.pose);

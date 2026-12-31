@@ -92,7 +92,13 @@ describe('her crew under a rifle', () => {
     w.r.battle.holdFire = false; const shots = () => w.room.sent.filter((m) => m.type === 'shot' && m.m.slot === -1).length;
     w.until(() => { w.r.state.hp[w.a.slot] = 100; return shots() > 0; }, 40); expect(shots()).toBeGreaterThan(0);
   });
-  it('drifts with nobody at the wheel', () => {
-    const w = becalmed(0); w.f.crew.strike(0, 999); w.room.run(12); expect(w.f.crew.steered).toBe(false); expect(Math.abs(w.f.speed)).toBeLessThan(5); expect(FRAME.FOE).toBe(3000);
+  it('drifts with nobody at the wheel, until one of her gunners has gone to it, and then another', () => {
+    const w = becalmed(0), { crew } = w.f; crew.strike(0, 999); w.room.run(RAIDERS.relief - 1); expect(crew.steered).toBe(false);
+    for (let men = 3; men > 0; men--) {
+      w.until(() => crew.steered, 20); expect(crew.steered).toBe(true); expect(crew.helm).toBeGreaterThan(0); expect(crew.hands).toBe(men - 1);
+      const p = crew.fencers.men[crew.helm].p, wheel = RAIDER.stations[0]; if (men === 3) expect(Math.hypot(p.x - wheel.x, p.z - wheel.z)).toBeLessThan(1.6);
+      crew.strike(crew.helm, 999); expect(crew.steered).toBe(false);
+    }
+    w.room.run(20); expect(crew.steered).toBe(false); expect(Math.abs(w.f.speed)).toBeLessThan(5); expect(FRAME.FOE).toBe(3000);
   });
 });

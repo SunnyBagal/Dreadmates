@@ -18,7 +18,7 @@ export const CAPTAIN = {
   /** Metres behind which a chaser has kept up: no use running from him. */
   chased: 48,
   /** Chests sold before they board anybody, seconds we lie still before they think of it, how often they try, for how long, and how fast they haul the two ships together. */
-  bold: 1, still: 7, /** and how long one with a hook waits, whoever he has before him */ eager: 14, tries: 2, board: 48, haul: 0.9,
+  bold: 1, still: 7, /** and how long one with a hook waits, whoever he has before him */ eager: 14, tries: 2, /** seconds into a fight after which she comes in to board whoever we are, to have it over, once more than she otherwise would */ settle: 190, board: 48, haul: 0.9,
   /** Hull to hull there is no slipping away: how near that is, how long she lies there and fights it out, and how far off she must get before it can happen again. */
   locked: 15, holds: 30, free: 32,
   /** A ship that lies broadside to broadside with him this near, for so many seconds, has found her match: he neither edges out nor tries her stern, but gives it back gun for gun, and never slower than this share of his speed. */
@@ -51,7 +51,7 @@ export class Captain {
     const side = Math.sign(abreast(f, ours)) || 1, pair = other && other.is === FOE.SAILING && !other.boarded && Math.hypot(other.x - ours.x, other.z - ours.z) < 110 ? other : undefined;
     const weak = st.hull < CAPTAIN.weak || ours.flood > CAPTAIN.wet || (st.players.size > 0 && this.hands() <= 1);
     this.still = ours.speed < 1.5 ? this.still + dt : 0;
-    const crew = f.crew, fit = crew !== undefined && crew.hands > 1 && f.flood < 0.5 && this.tries < CAPTAIN.tries && (st.voyage ?? 0) >= CAPTAIN.bold;
+    const crew = f.crew, settle = f.fought > CAPTAIN.settle, fit = crew !== undefined && crew.hands > 1 && f.flood < 0.5 && (settle ? this.tries <= CAPTAIN.tries : this.tries < CAPTAIN.tries && (st.voyage ?? 0) >= CAPTAIN.bold);
     const hurt = f.crew !== undefined && f.crew.hands > 0 && this.runs < CAPTAIN.runs && f.hurts.open > 1 && (f.hurts.hull < CAPTAIN.worn - this.runs * 0.25 || f.flood > CAPTAIN.awash + this.runs * 0.2);
     if (far < CAPTAIN.locked) this.lock += dt; else if (far > CAPTAIN.free) this.lock = 0;
     const held = far < CAPTAIN.locked && this.lock < CAPTAIN.holds && this.mood !== MOOD.BOARD;
@@ -73,7 +73,7 @@ export class Captain {
         if (this.since > CAPTAIN.board || far > 70 || !(f.men & MEN.all & ~1)) this.turn(MOOD.BEAM);
         break;
       default: {
-        if (fit && far < 60 && (weak && ours.speed < 7 || this.still > CAPTAIN.still || f.tricks.kind === TRICK.HOOK && this.since > CAPTAIN.eager) && !(pair && pair.captain.mood === MOOD.BOARD)) { this.tries++; this.turn(MOOD.BOARD); break; }
+        if (fit && far < 60 && (weak && ours.speed < 7 || this.still > CAPTAIN.still || settle || f.tricks.kind === TRICK.HOOK && this.since > CAPTAIN.eager) && !(pair && pair.captain.mood === MOOD.BOARD)) { this.tries++; this.turn(MOOD.BOARD); break; }
         if (held || matched && !(hurt && far < 100)) break;
         if (hurt && far < 100) { this.runs++; this.turn(MOOD.AWAY); break; }
         // Two of them never lie on the same side for long: whoever is further off goes round.
@@ -134,6 +134,9 @@ export class Captain {
     if (this.mood === MOOD.RAKE && Math.abs(wrapAngle(safe - want)) > 0.25) this.turn(MOOD.BEAM);
     steer(f, safe, dt);
   }
+
+  /** Away from us with everything she can carry. */
+  flee(f: Foe, ours: Sim, dt: number): void { f.pace = 1; f.sail = Math.min(1, f.sail + dt * 0.3); steer(f, safeHeading(RAIDER, f, Math.atan2(f.x - ours.x, f.z - ours.z), HAVEN), dt); }
 
   /** Rail to rail: onto a line along our side, bow to bow or bow to stern as she happens to come, slowing as she draws level; then hooks across, and they haul the two ships together. Gives the heading to steer. */
   private lay(f: Foe, ours: Sim, def: ShipDef, side: number, ahead: number, dt: number): number {

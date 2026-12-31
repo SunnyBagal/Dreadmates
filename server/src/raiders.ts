@@ -35,7 +35,9 @@ export class Raiders implements Targets {
   /** Are any of them on our deck? */
   get aboard(): boolean { return this.fencers.men.some((m, i) => m.over && this.hp[i] > 0); }
   /** Is there a hand on her wheel? */
-  get steered(): boolean { return this.hp[0] > 0 && !this.fetching; }
+  get steered(): boolean { return this.hp[0] > 0 ? !this.fetching : this.helm > 0 && this.hp[this.helm] > 0 && this.reached; }
+  /** Which gunner has taken a fallen captain's wheel, or 0, whether he is at it yet, and how long nobody has had it. */
+  private helm = 0; private reached = false; private vacant = 0;
   /** Does this one still stand? */
   readonly up = (i: number): boolean => this.hp[i] > 0;
   private wait = POSTS.map(() => 9);
@@ -62,7 +64,7 @@ export class Raiders implements Targets {
     this.hp.fill(RAIDERS.health); this.hp[0] = RAIDERS.captain;
     this.wait = POSTS.map((_, i) => 3 + i * 1.7 + this.random() * 2);
     this.past.clear(); this.plights.clear(); this.swims.fill(0);
-    this.low.fill(0); this.bold.fill(0); this.felt.fill(0); this.armed = false; this.fetching = 0; this.fencers.gun(0);
+    this.low.fill(0); this.bold.fill(0); this.felt.fill(0); this.armed = false; this.fetching = 0; this.helm = this.vacant = 0; this.reached = false; this.fencers.gun(0);
     this.fencers.muster(); this.menders.reset(); this.boarders.reset();
     this.foe.men = MEN.all;
   }
@@ -94,7 +96,8 @@ export class Raiders implements Targets {
       const side = this.foe.men & MEN.port ? 1 : -1;
       this.plights.step(dt); this.climb(side, dt);
       for (let i = 0; i < POSTS.length; i++) { const burn = this.plights.on(i, VERB.BURN); if (burn && this.hp[i] > 0) this.wound(i, burn * dt); }
-      this.menders.step(this.up, side);
+      this.relieve(dt);
+      this.menders.step(this.spare, side);
       this.boarders.step(this.up, this.wood[0]);
       this.fencers.step(this.up, side); this.tell();
       this.fetch(dt);
@@ -149,6 +152,27 @@ export class Raiders implements Targets {
     this.fencers.send(0, at.x, at.z, m.p.yaw, 0);
     if (near > 0.9 && this.fetching < 9) return;
     this.armed = true; this.fetching = 0; this.wait[0] = RAIDERS.every; this.fencers.recall(0); this.fencers.gun(3);
+  }
+
+  /** On his feet, and not minding the wheel. */
+  private readonly spare = (i: number): boolean => i !== this.helm && this.hp[i] > 0;
+  /** Her captain is down. For a while she drifts, and that is what shooting him is worth. Then one of the gunners takes the wheel, and his gun is the slower for it. */
+  private relieve(dt: number): void {
+    const { men } = this.fencers, { helm } = this, fit = (i: number): boolean => { const m = men[i]; return this.hp[i] > 0 && !m.over && !m.leap && !m.reel && !m.armed; };
+    if (helm && (this.hp[0] > 0 || !fit(helm) || !this.foe.sailing)) { if (this.hp[helm] > 0) this.fencers.recall(helm); this.helm = 0; this.reached = false; this.vacant = 0; return; }
+    if (this.hp[0] > 0 || !this.foe.sailing) { this.vacant = 0; return; }
+    const wheel = POSTS[0];
+    if (!helm) {
+      if ((this.vacant += dt) < RAIDERS.relief) return;
+      let near = Infinity;
+      for (let i = 1; i < men.length; i++) { const far = Math.hypot(men[i].p.x - wheel.x, men[i].p.z - wheel.z); if (fit(i) && !men[i].errand && far < near) { near = far; this.helm = i; } }
+      if (!this.helm) return;
+      this.vacant = 0;
+    }
+    this.vacant += dt;
+    const { p } = men[this.helm];
+    this.reached ||= Math.hypot(p.x - wheel.x, p.z - wheel.z) < 1 || this.vacant > 9;
+    this.fencers.send(this.helm, wheel.x, wheel.z, 0, 0);
   }
 
   private feet(p: Mark, ours: Pose, out: Vec3): Vec3 {

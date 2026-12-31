@@ -5,7 +5,7 @@ import { dirname } from 'node:path';
 /** What a line of the log can be about. `tools/evening.mjs` reads them. */
 export type Entry = 'begin' | 'join' | 'drop' | 'back' | 'leave' | 'hero' | 'ship' | 'q' | 'ult' | 'pair' | 'down' | 'sold' | 'bought' | 'news' | 'feel' | 'on' | 'end';
 /** Only news that tells how a voyage goes. The rest is chatter. */
-const NEWS = new Set(['foe-sighted', 'foe-sunk', 'foe-taken', 'foe-leaves', 'foe-spares', 'boarders', 'sunk', 'new-ship', 'lair-found', 'lair-quiet', 'chest-sunk']);
+const NEWS = new Set(['foe-sighted', 'foe-sunk', 'foe-taken', 'foe-leaves', 'foe-flees', 'foe-spares', 'boarders', 'sunk', 'new-ship', 'lair-found', 'lair-quiet', 'chest-sunk']);
 /** Bytes after which it writes no more, so nobody can fill the disk by opening and closing ships. */
 const MOST = 50e6;
 /** Lines one voyage may write. A long, busy evening needs about a thousand. */

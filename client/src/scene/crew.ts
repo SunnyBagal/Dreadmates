@@ -143,7 +143,7 @@ export class CrewMesh {
       this.bones[i].position.set(x - p[0], y - p[1], z - p[2]);
       if (parent >= 0) this.bones[parent].add(this.bones[i]);
     });
-    this.mesh = new THREE.SkinnedMesh(modelOf(slot), lamp ? surface(CrewMesh.dry.clone(), env, { lamp, above: true, folk: true, fired }) : CrewMesh.dry);
+    this.mesh = new THREE.SkinnedMesh(modelOf(slot), lamp ? surface(CrewMesh.dry.clone(), env, { lamp, above: true, folk: true, hostile: fired !== undefined, fired }) : CrewMesh.dry);
     this.mesh.add(this.bones[0]);
     this.mesh.bind(new THREE.Skeleton(this.bones));
     this.mesh.castShadow = this.mesh.receiveShadow = true;
