@@ -17,7 +17,9 @@ async function page(query, hero, name = 'John Wick') {
   await p.addInitScript((n) => { try { localStorage.setItem('dm-name', n); } catch { /* No matter. */ } }, name);
   await p.goto(`http://localhost:${client}/?test=1&seed=5&port=${server}&choose=1&${query}`);
   await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 90000 });
-  await p.evaluate(() => { window.__dm.board(); window.__dm.stats.toggle(); window.__dm.choose(); });
+  await p.evaluate(() => { window.__dm.board(); window.__dm.stats.toggle(); });
+  if (wants('bars')) { await rest(600); await p.locator('#vitals').screenshot({ path: `${out}/bars.png` }); }
+  await p.evaluate(() => window.__dm.choose());
   await p.getByRole('button', { name: `Play as ${hero}`, exact: true }).click(); await rest(400);
   return p;
 }
