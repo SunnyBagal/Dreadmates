@@ -32,6 +32,6 @@
 - A beaten raider still gets away when Bo must first save our own ship: she is past the 450 m by then, mends herself, and sails about for minutes without fighting or leaving. Seen once with four at the guns.
 - Fights of four people against two raiders are often not over after six minutes in simulation.
 - Whether Bo should patch a little earlier: more raiders were sunk that way (35 of 60 against 25), but 60 raids do not prove it.
-- The second pistol shot at 150 ms missed in 4 of 32 runs on the builds of 31 December before Bo kept the wheel, and in none of 16 after. The cause was never found.
+- The second pistol shot at 150 ms missed in 4 of 17 runs on the builds of 31 December before Bo kept the wheel, and in none of 16 after. The cause was never found.
 - Raiders' strength for a crew of three was not measured, nor the four new pairs of heroes.
 - Bo lying alongside in a storm was not measured.
