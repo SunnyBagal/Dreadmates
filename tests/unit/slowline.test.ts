@@ -33,9 +33,9 @@ describe('a throw on a slow line', () => {
     // Thrown the same way at where she was, by somebody whose line is quick, it goes by him.
     expect(on(18, 0)).not.toBe(1);
   });
-  test('Wick\'s flare goes off by the man he saw', () => {
+  test('Smoke\'s flare goes off by the man he saw', () => {
     const by = (late: number, says: number) => {
-      const { r, st } = thrown(HERO.WICK, flareAway, flareAt, late, says, 1.3), w = st.works.find((o: any) => o.kind === WORK.FLARE) as any;
+      const { r, st } = thrown(HERO.SMOKE, flareAway, flareAt, late, says, 1.3), w = st.works.find((o: any) => o.kind === WORK.FLARE) as any;
       return { frame: w?.frame, z: w?.z, k: r.sent.filter((m) => m.type === 'able' && m.m.k === 'burst').length };
     };
     const quick = by(0, 0), slow = by(18, 18);

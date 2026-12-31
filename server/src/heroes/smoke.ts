@@ -8,8 +8,8 @@ import type { HeroPart, Kit } from './kit.ts';
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const NOWHERE = { x: 1e6, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
 
-/** Wick: the flare, and the light that is not there. */
-export class Wick implements HeroPart {
+/** Smoke: the flare, and the light that is not there. */
+export class Smoke implements HeroPart {
   private kit: Kit;
   private flight: { slot: number; from: Vec3; v: Vec3; age: number; /** How many steps behind the room its thrower saw. */ ago: number } | undefined;
   private lit: WorkSchema | undefined;
@@ -32,7 +32,7 @@ export class Wick implements HeroPart {
     const { kit } = this, from = vec(), v = vec(), { ago } = kit.glimpse(p, i);
     kit.sight(p, i, from, this.d); flareAway(this.d, v);
     this.flight = { slot: p.slot, from, v, age: 0, ago };
-    kit.tell('able', { t: kit.st.t, hero: HERO.WICK, k: 'throw', slot: p.slot, x: from.x, y: from.y, z: from.z, vx: v.x, vy: v.y, vz: v.z });
+    kit.tell('able', { t: kit.st.t, hero: HERO.SMOKE, k: 'throw', slot: p.slot, x: from.x, y: from.y, z: from.z, vx: v.x, vy: v.y, vz: v.z });
     return true;
   }
   private fly(dt: number): void {
@@ -69,7 +69,7 @@ export class Wick implements HeroPart {
     const o = this.where(this.lit);
     kit.near(o, FLARE.reach, (f) => { f.list.feel?.(f.id, VERB.BLIND, 1, FLARE.gunners, slot, o); kit.harm(slot, 25); }, KIND.SHIPS);
     this.touchOff(slot, { x: o.x, y: o.y, z: o.z });
-    kit.tell('able', { t: kit.st.t, hero: HERO.WICK, k: 'burst', slot, x: o.x, y: o.y, z: o.z });
+    kit.tell('able', { t: kit.st.t, hero: HERO.SMOKE, k: 'burst', slot, x: o.x, y: o.y, z: o.z });
   }
   /** Its sparks fall on any keg of Ember's that lies under it. */
   private touchOff(slot: number, at: Vec3): void {
@@ -145,7 +145,7 @@ export class Wick implements HeroPart {
       f.speed *= 0.1; f.plights.lay(0, VERB.HOLD, 1, 2.5, this.a);
       f.crew?.each((i) => { f.crew!.feel(i, VERB.HOLD, 1, 1.6, w.slot, f.pose); });
       kit.harm(w.slot, 60);
-      kit.tell('able', { t: kit.st.t, hero: HERO.WICK, k: 'wreck', slot: w.slot, foe: f.id, x: (f.x + w.x) / 2, y: 0, z: (f.z + w.z) / 2 });
+      kit.tell('able', { t: kit.st.t, hero: HERO.SMOKE, k: 'wreck', slot: w.slot, foe: f.id, x: (f.x + w.x) / 2, y: 0, z: (f.z + w.z) / 2 });
     }
   }
   private gap(s: Pose, at: { x: number; z: number }): number {
@@ -159,7 +159,7 @@ export class Wick implements HeroPart {
     const dx = b.x - a.x, dz = b.z - a.z, k = Math.max(0, Math.min(1, ((w.x - a.x) * dx + (w.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
     if (Math.hypot(a.x + dx * k - w.x, a.z + dz * k - w.z) > BEACON.girth) return undefined;
     w.n--;
-    this.kit.tell('able', { t: this.kit.st.t, hero: HERO.WICK, k: 'hit', slot: w.slot, x: w.x, y: b.y, z: w.z, n: w.n });
+    this.kit.tell('able', { t: this.kit.st.t, hero: HERO.SMOKE, k: 'hit', slot: w.slot, x: w.x, y: b.y, z: w.z, n: w.n });
     if (w.n <= 0) this.kit.end(w.slot);
     return 'spent';
   }

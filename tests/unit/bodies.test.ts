@@ -36,7 +36,7 @@ describe('ten bodies', () => {
   });
   it('lets nobody wave their own habits about while they work, swim or fight', () => {
     const v = { frame: 0, speed: 0, forward: 0, station: 0, grounded: true, time: 1.5, busy: 0, load: 0, item: 0 };
-    for (const hero of [HERO.GALE, HERO.SILK, HERO.SAFFRON, HERO.JUNO, HERO.MARLOW, HERO.WICK]) {
+    for (const hero of [HERO.GALE, HERO.SILK, HERO.SAFFRON, HERO.JUNO, HERO.MARLOW, HERO.SMOKE]) {
       const moved = (o: object) => { const w = new Float32Array(33); more.manner({ ...v, hero, ...o }, w, 1); return w.some((x) => x !== 0); };
       expect(moved({})).toBe(true);
       for (const o of [{ station: 1 }, { frame: 1000 }, { item: 1 }, { busy: 1 }, { load: 1 }, { grounded: false }]) expect(moved(o)).toBe(false);

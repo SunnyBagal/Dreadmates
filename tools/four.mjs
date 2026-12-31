@@ -9,7 +9,7 @@ const at = process.argv[2] ?? 'http://localhost:2906', dir = process.argv[3] ?? 
 mkdirSync(dir, { recursive: true });
 const say = (ok, text) => { if (!ok) bad++; console.log(`${String(Math.round((Date.now() - began) / 1000)).padStart(4)} s  ${ok ? 'yes' : 'NO '}  ${text}`); };
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
-const WHO = [['Marlow', 9], ['Wick', 10], ['Rook', 1], ['Tully', 4]];
+const WHO = [['Marlow', 9], ['Smoke', 10], ['Rook', 1], ['Tully', 4]];
 async function page([who, hero], room) {
   const p = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
   p.on('pageerror', (e) => faults.push(`${who}: ${e.message}`)); p.on('console', (m) => { if (m.type() === 'error') faults.push(`${who}: ${m.text()}`); });
@@ -52,32 +52,32 @@ const wait = async (p, ms, until) => { const from = Date.now(); let s = await lo
 try {
   const crew = [await page(WHO[0])], room = await crew[0].evaluate(() => window.__dm.net().room.roomId);
   crew.push(...await Promise.all(WHO.slice(1).map((w) => page(w, room))));
-  const [marlow, wick] = crew; let s = await look(marlow);
+  const [marlow, smoke] = crew; let s = await look(marlow);
   say(s.crew === 4, `four are aboard (${s.crew})`);
   await test(marlow, { at: [220, -260, 0], anchor: 0, sail: 0.5, speed: 4, hour: 14, storm: 0.2, voyage: 3 });
   await marlow.waitForTimeout(1500); await calm();
   if (what === 'powers') {
-    for (const [i, p] of [marlow, wick].entries()) await test(p, { place: [0.6, await p.evaluate(() => window.__dm.net().ship.deck), 1 - i * 2] });
+    for (const [i, p] of [marlow, smoke].entries()) await test(p, { place: [0.6, await p.evaluate(() => window.__dm.net().ship.deck), 1 - i * 2] });
     await marlow.waitForTimeout(400); await marlow.keyboard.press('KeyX'); await marlow.waitForTimeout(400);
     say(!(await look(marlow)).calling, 'an empty ultimate is not called by X');
     await test(marlow, { ult: 100 }); await marlow.waitForTimeout(400); await marlow.keyboard.press('KeyX'); await marlow.waitForTimeout(600);
     s = await look(marlow); say(!s.calling && s.ult === 100, `with no raider near the whale does not come, and nothing is lost (${s.ult})`); await shot(marlow, 'refused');
     await test(marlow, { foe: { far: 70, bearing: 1.2, heading: 0.2 } }); await marlow.waitForTimeout(700);
-    s = await look(marlow); const flood = s.foes[0].flood, y = s.foes[0].y; await face(marlow, s.foes[0].x, s.foes[0].z); await face(wick, s.foes[0].x, s.foes[0].z); await marlow.waitForTimeout(150); await marlow.keyboard.press('KeyX');
+    s = await look(marlow); const flood = s.foes[0].flood, y = s.foes[0].y; await face(marlow, s.foes[0].x, s.foes[0].z); await face(smoke, s.foes[0].x, s.foes[0].z); await marlow.waitForTimeout(150); await marlow.keyboard.press('KeyX');
     s = await wait(marlow, 6000, (o) => o.works.some((w) => w.kind === WORK.WHALE)); say(s.works.some((w) => w.kind === WORK.WHALE), 'X called the whale'); await shot(marlow, 'whale-called');
-    let high = -9; for (let i = 0; i < 22; i++) { s = await look(marlow); high = Math.max(high, s.foes[0].y); if (i === 9) await Promise.all([shot(marlow, 'whale-Marlow'), shot(wick, 'whale-Wick')]); await marlow.waitForTimeout(120); }
+    let high = -9; for (let i = 0; i < 22; i++) { s = await look(marlow); high = Math.max(high, s.foes[0].y); if (i === 9) await Promise.all([shot(marlow, 'whale-Marlow'), shot(smoke, 'whale-Smoke')]); await marlow.waitForTimeout(120); }
     await marlow.waitForTimeout(2500); s = await look(marlow);
     say(high - y > 1, `it threw her ${(high - y).toFixed(1)} m up (3.4 if struck in full), and her water went from ${flood.toFixed(2)} to ${s.foes[0].flood?.toFixed(2)}`);
     s = await wait(marlow, 5000, (o) => !o.calling); say(!s.calling && !s.works.some((w) => w.kind === WORK.WHALE), 'and it was over, with nothing left lying about');
     // The beacon, thirty to forty metres off, with her on the far side of it.
-    await test(wick, { ult: 100, foe: { far: 120, bearing: 1.4, heading: -1.7 }, hour: 22 }); await wick.waitForTimeout(900);
-    s = await look(wick); const f0 = s.foes[0]; await face(wick, f0.x, f0.z, 0.1); await face(marlow, f0.x, f0.z); await wick.waitForTimeout(150); await wick.keyboard.press('KeyX');
-    s = await wait(wick, 6000, (o) => o.works.some((w) => w.kind === WORK.BEACON)); let w = s.works.find((o) => o.kind === WORK.BEACON);
+    await test(smoke, { ult: 100, foe: { far: 120, bearing: 1.4, heading: -1.7 }, hour: 22 }); await smoke.waitForTimeout(900);
+    s = await look(smoke); const f0 = s.foes[0]; await face(smoke, f0.x, f0.z, 0.1); await face(marlow, f0.x, f0.z); await smoke.waitForTimeout(150); await smoke.keyboard.press('KeyX');
+    s = await wait(smoke, 6000, (o) => o.works.some((w) => w.kind === WORK.BEACON)); let w = s.works.find((o) => o.kind === WORK.BEACON);
     say(!!w, w ? `X lit the beacon ${Math.hypot(w.x - s.ship.x, w.z - s.ship.z).toFixed(0)} m from us` : 'no beacon was lit');
     if (w) {
       const gap = (o) => Math.hypot(o.foes[0].x - w.x, o.foes[0].z - w.z), first = gap(s), wet = s.foes[0].flood; let least = first, shown = false, most = wet;
-      for (let i = 0; i < 110 && s.calling; i++) { await wick.waitForTimeout(120); s = await look(wick); if (s.foes[0].x === undefined) break; least = Math.min(least, gap(s)); most = Math.max(most, s.foes[0].flood); if (!shown && i > 18) { shown = true; await Promise.all([shot(wick, 'beacon-Wick'), shot(marlow, 'beacon-Marlow')]); } }
-      await shot(wick, 'beacon-end'); say(least < first - 10, `she went for it: from ${first.toFixed(0)} to ${least.toFixed(0)} m off it, and her water from ${wet.toFixed(2)} to ${most.toFixed(2)}`);
+      for (let i = 0; i < 110 && s.calling; i++) { await smoke.waitForTimeout(120); s = await look(smoke); if (s.foes[0].x === undefined) break; least = Math.min(least, gap(s)); most = Math.max(most, s.foes[0].flood); if (!shown && i > 18) { shown = true; await Promise.all([shot(smoke, 'beacon-Smoke'), shot(marlow, 'beacon-Marlow')]); } }
+      await shot(smoke, 'beacon-end'); say(least < first - 10, `she went for it: from ${first.toFixed(0)} to ${least.toFixed(0)} m off it, and her water from ${wet.toFixed(2)} to ${most.toFixed(2)}`);
     }
     const told = (await news(crew[2])).filter((n) => n.type === 'ult').map((n) => `${n.hero} ${n.k}`); say(['9 call', '9 on', '9 over', '10 call', '10 on', '10 over'].every((k) => told.includes(k)), `Rook, who did nothing, was told of both: ${told.join(', ')}`);
   }
