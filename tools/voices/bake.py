@@ -34,7 +34,7 @@ def far(y, much):
     out = np.pad(y, (0, int(RATE * 0.34))); d = band(y, "lowpass", 2600)
     for s, g in ((0.085, 1), (0.19, 0.55)): i = int(RATE * s); out[i:i + len(d)] += d[: len(out) - i] * much * g; d = band(d, "lowpass", 1700)
     return out
-def level(y, want, top=0.94):
+def level(y, want, top=0.88):
     for _ in range(4): y = y * 10 ** ((want - loud(y)) / 20); y = np.tanh(y / top * 0.9) * top if np.abs(y).max() > top else y
     return y * min(1, top / np.abs(y).max())
 def dress(y, line):
