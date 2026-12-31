@@ -45,7 +45,7 @@ test('a rifle ball bites a sleeping guardian, and wakes it', async ({ browser })
   expect((await acts(p))[1]).toBeLessThan(ACT.WAKING);
   await p.evaluate(() => { window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); window.dispatchEvent(new MouseEvent('mouseup', { button: 0 })); });
   await expect.poll(async () => (await acts(p))[1]).toBeGreaterThanOrEqual(ACT.WAKING);
-  expect(await p.evaluate(() => window.__dm.net().room.state.guards[1].hp)).toBeCloseTo(1 - RIFLE.damage / GUARDS[g.kind].health, 1);
+  expect(await p.evaluate(() => window.__dm.net().room.state.guards[1].hp)).toBeCloseTo(1 - RIFLE.beast / GUARDS[g.kind].health, 1);
   expect(faults).toEqual([]);
 });
 

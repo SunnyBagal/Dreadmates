@@ -257,3 +257,5 @@
 **Wick is Smoke since round 7,** still number 10, so saved choices hold.
 
 **A chest that is carried is shut,** so whoever bears it sees over it. It is open where it stands.
+
+**The server alone decides where a thing comes to lie:** the nearest clear spot, so that no two overlap. Cargo goes below, from the foot of the stairs outward; chests and the hoard stay on deck, where they can be seen. A change of ships stows loose cargo the same way. There is room for 36 things in the state.

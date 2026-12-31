@@ -67,12 +67,12 @@ describe('mates in trouble', () => {
   });
 
   it('take a good player clearly further on the black island than they get alone, and seldom win it', () => {
-    const with3 = Array.from({ length: 10 }, (_, i) => lair(i + 1, 3, GOOD)), alone = many(1, 10);
+    const with3 = Array.from({ length: 20 }, (_, i) => lair(i + 1, 3, GOOD)), alone = many(1, 10);
     const mean = (a: number[]): number => a.reduce((x, y) => x + y, 0) / a.length, wins = with3.filter((o) => o.won).length;
     expect(alone.some((o) => o.won)).toBe(false);
     expect(mean(with3.map((o) => o.least))).toBeLessThan(mean(alone.map((o) => o.health)) - 0.35);
-    // About one in seven, over many more fights than these.
-    expect(wins).toBeLessThan(5);
+    // About one in five, over many more fights than these. One fight says little, and ten not much more.
+    expect(wins).toBeLessThan(9);
   });
 
   it('knocked down on the black island, get their breath back aboard before they go over again, whatever lies ashore', () => seeded(3, () => {
