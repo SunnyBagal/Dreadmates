@@ -24,7 +24,7 @@ describe('heroes who sail with the raiders', () => {
       for (const d of [one, two]) { expect(new Set(d).size).toBe(4); for (const h of d) expect(ours).not.toContain(h); expect(d.filter((h) => ACES[h]).length).toBeGreaterThanOrEqual(3); }
       // Not enough powers are left for two ships, so some are met twice. Whoever the other ship has not comes first.
       expect(two.filter((h) => !one.includes(h)).length).toBeGreaterThanOrEqual(3);
-      for (const h of dealAces([HERO.ROOK, HERO.EMBER, HERO.TULLY, HERO.GALE], one, rng(s)).slice(0, 3)) expect([HERO.SILK, HERO.SAFFRON, HERO.NIX, HERO.JUNO]).toContain(h);
+      for (const h of dealAces([HERO.ROOK, HERO.EMBER, HERO.TULLY, HERO.GALE], one, rng(s)).slice(0, 3)) expect([HERO.SILK, HERO.SAFFRON, HERO.NIX, HERO.JUNO, HERO.MARLOW, HERO.SMOKE]).toContain(h);
     }
   });
   it('all four of two raiders are at it before half a minute is over, and never two of them warn at once', () => {
@@ -58,7 +58,7 @@ describe('heroes who sail with the raiders', () => {
     const { battle } = w.r, gentle: boolean[] = []; battle.foes[0].aces.deal = (_: number[], g = false) => { gentle.push(g); };
     battle.voyage = -1; for (let i = 0; i < 2; i++) { battle.gone(w.f, 0); gentle.length = 0; battle.random = () => 0.99; battle.raid(w.r.sim); expect(gentle.at(-1)).toBe(i === 0); }
   });
-  it.each([HERO.ROOK, HERO.EMBER, HERO.NIX, HERO.TULLY, HERO.GALE, HERO.SILK, HERO.SAFFRON, HERO.JUNO])('hero %i warns first, and one hit in that time stops it', (h) => {
+  it.each([HERO.ROOK, HERO.EMBER, HERO.NIX, HERO.TULLY, HERO.GALE, HERO.SILK, HERO.SAFFRON, HERO.JUNO, HERO.MARLOW, HERO.SMOKE])('hero %i warns first, and one hit in that time stops it', (h) => {
     const w = meet([h]), hurt = () => { if (h === HERO.TULLY && !w.f.hurts.open) w.f.hurts.strike(2, 0, 1); if (h === HERO.SAFFRON) w.f.crew.strike(1, 40, 0, 0, 0, true, false); };
     hurt(); w.until(() => w.play() === PLAY.WARNING);
     expect(w.play()).toBe(PLAY.WARNING); expect(aceAt(w.r.state.foes[0].aces)).toBe(0); expect(w.news()).toContain(`ace-${h}`);
@@ -82,6 +82,12 @@ describe('heroes who sail with the raiders', () => {
     expect(low).toBeLessThan(-1); w.until(() => false, 1); expect(w.men[ACE.man].over).toBe(true); expect(w.men[ACE.man].p.y).toBeGreaterThan(0.5);
     const j = meet([HERO.JUNO]); j.until(() => j.news().includes('figs'), 16); expect(j.news()).toContain('figs');
     expect(j.r.battle.ready(0)).toBe(false); j.until(() => false, ACE.wet + 0.5); expect(j.r.battle.ready(0)).toBe(true);
+  });
+  it('Harrow slows us on a line and her guns follow, and Smoke hides her deck and blinds nobody of ours', () => {
+    const w = meet([HERO.MARLOW], 38); w.until(() => w.play() === PLAY.WARNING); expect(w.r.sim.speed).toBeGreaterThan(5); w.f.guns.fill(9);
+    w.until(() => w.play() === PLAY.ON, 4); expect(Math.max(...w.f.guns)).toBeLessThanOrEqual(ACE.follow); w.until(() => false, 3); expect(w.r.sim.speed).toBeLessThan(5);
+    w.until(() => w.play() === PLAY.READY, 4); w.until(() => false, 6); expect(w.r.sim.speed).toBeGreaterThan(5.5);
+    const s = meet([HERO.SMOKE]); s.until(() => s.play() === PLAY.ON); expect(veiled(s.f)).toBeGreaterThan(1); expect(s.r.battle.ruses.smoked.size).toBe(0); s.until(() => s.play() === PLAY.READY, 8); expect(veiled(s.f)).toBe(1);
   });
   it('Silk keeps her smoke for when they come in to board, if that is soon', () => {
     const w = meet([HERO.SILK]); let at = 0; w.until(() => { at += 1 / 60; if (at > ACE.first + 1) w.f.captain.mood = 4; return w.play() === PLAY.WARNING; }, 14); expect(at).toBeGreaterThan(ACE.first + 0.9); expect(at).toBeLessThan(ACE.first + 1.3);

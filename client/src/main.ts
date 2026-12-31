@@ -399,7 +399,7 @@ function drawNames(dt: number): void {
       if (up) {
         const { x, y, z } = f.crew[i].group.getWorldPosition(foot); f.crew[i].crest(look).sub(foot);
         if (h.y === 0) h.copy(look); else h.lerp(look, 1 - Math.exp(-dt * 9));
-        names.put(BODIES + STRAW.most + at, called![i], !i, x + h.x, y + h.y + 0.03, z + h.z, under, (her.fencers?.[i]?.hp ?? 100) / 100, unnamed(abilities.hides(camera.position, foot.setY(y + 1.1))));
+        names.put(BODIES + STRAW.most + at, called![i], !i, x + h.x, y + h.y + 0.03, z + h.z, under, (her.fencers?.[i]?.hp ?? 100) / 100, Math.max(unnamed(abilities.hides(camera.position, foot.setY(y + 1.1))), f.men.over[i] ? 0 : fight.tricks.hides(f.id, foot.distanceTo(camera.position))));
       } else { h.set(0, 0, 0); names.put(BODIES + STRAW.most + at, '', false, 0, 0, 0, false, 1); }
     }
   }

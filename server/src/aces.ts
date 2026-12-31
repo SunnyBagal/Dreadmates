@@ -30,8 +30,8 @@ export class Aces {
   get grandest(): number { return this.heroes[this.has] ?? 0; }
   /** The tests' way to have it now. */
   hasten(): void { this.due = this.pause = 0; }
-  /** She is hidden by Silk. */
-  get hidden(): boolean { return this.play === PLAY.ON && this.hero === HERO.SILK; }
+  /** She is hidden, by Silk or by Smoke. */
+  get hidden(): boolean { return this.play === PLAY.ON && (this.hero === HERO.SILK || this.hero === HERO.SMOKE); }
   /** Gale has our wind. */
   get becalms(): boolean { return this.play === PLAY.ON && !this.grand && this.hero === HERO.GALE; }
   /** Is this man at it now? */
@@ -71,7 +71,8 @@ export class Aces {
       if (!lasts) return this.end();
       this.play = PLAY.ON; this.left = lasts; this.show();
     }
-    if (this.left <= 0) return this.end();
+    if (this.left <= 0 || h === HERO.MARLOW && far > ACE.parts) return this.end();
+    if (h === HERO.MARLOW && ours.speed > ACE.tow) ours.speed += (ACE.tow - ours.speed) * (1 - Math.exp(-2 * dt));
     if (!this.grand && h === HERO.GALE && ours.speed > ACE.slow) ours.speed += (ACE.slow - ours.speed) * (1 - Math.exp(-2.5 * dt));
   }
   /** Is this one on his feet at his place, with nothing else to do? */
@@ -111,7 +112,7 @@ export class Aces {
   }
   /** They work together: what hides her or slows us is kept for when she comes in to board, crosses our stern or runs to mend. Not for ever. */
   private ripe(h: number, k: number): boolean {
-    if (h !== HERO.SILK && h !== HERO.GALE || this.rest[k] < -ACE.patient) return true;
+    if (h !== HERO.SILK && h !== HERO.SMOKE && h !== HERO.GALE || this.rest[k] < -ACE.patient) return true;
     const { mood } = this.foe.captain;
     return mood === MOOD.BOARD || mood === MOOD.RAKE || mood === MOOD.AWAY;
   }
@@ -130,6 +131,7 @@ export class Aces {
     if (h === HERO.TULLY) for (let n = 0; n < ACE.shut; n++) { const w = foe.hurts.worst(); if (w) foe.hurts.patch(w, 99); }
     if (h === HERO.SAFFRON) crew.feed(ACE.soup);
     if (h === HERO.ROOK) this.crosses(i, def, pose);
+    if (h === HERO.MARLOW) for (let g = 0; g < foe.guns.length; g++) foe.guns[g] = Math.min(foe.guns[g], ACE.follow);
     // Aft of where anybody looks for him.
     if (h === HERO.NIX) this.crosses(i, def, pose, -4, ACE.dive);
     if (h === HERO.JUNO) { this.wets(ACE.wet); send('news', 'figs'); }

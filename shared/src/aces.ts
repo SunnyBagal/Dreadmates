@@ -22,6 +22,10 @@ export const ACES: Readonly<Record<number, { warn: number; lasts: number; again:
   [HERO.SILK]: { warn: 1.8, lasts: 5, again: 10, near: 80 },
   /** Hot soup for everybody who is hurt. */
   [HERO.SAFFRON]: { warn: 2.6, lasts: 0, again: 10, near: 110 },
+  /** An iron into our side, on a line: we drag her along by it, and her broadside comes right after. */
+  [HERO.MARLOW]: { warn: 2.2, lasts: 5, again: 13, near: 50 },
+  /** A bomb at his own feet, that hides her deck and all who are on it. Never on ours. */
+  [HERO.SMOKE]: { warn: 1.6, lasts: 5, again: 12, near: 80 },
 };
 /**
  * One of her heroes calls an ultimate, once in a fight. It is screamed over the water, and until the warning is over one good hit stops it for good.
@@ -43,7 +47,7 @@ export const GRANDS: Readonly<Record<number, { /** other words than ours have fo
 export const GRAND = { first: 15, apart: 2.5, up: 0.5, balls: 4, ahead: 12 } as const;
 
 /** The first of them stands here among her men, and the second behind him. `hot`: balls. `slow`: the most way we keep in Gale's lull, metres a second. `soup`: what each man gets back. `shut`: holes. `first`: seconds before the first does anything, `then` how much later each of the others may, and `apart`, between one and the other. */
-export const ACE = { man: 2, /** who plays the first, the second, the third and the fourth of them: the captain last, for he has a wheel to mind */ men: [2, 3, 1, 0], /** how many of the four are to have a power */ able: 3, /** and how many of them use it in the first raid a new crew ever meets */ gentle: 1, hot: 3, slow: 2.5, soup: 70, shut: 3, /** seconds our guns want for dry powder after Figs */ wet: 6, /** seconds under water */ dive: 3.2, /** seconds one with something that hides or slows waits for the right moment before he does it anyway */ patient: 5, first: 4, then: 3, apart: 2 } as const;
+export const ACE = { man: 2, /** who plays the first, the second, the third and the fourth of them: the captain last, for he has a wheel to mind */ men: [2, 3, 1, 0], /** how many of the four are to have a power */ able: 3, /** and how many of them use it in the first raid a new crew ever meets */ gentle: 1, hot: 3, slow: 2.5, /** what Harrow's line drags us down towards, metres a second, while the wind pulls the other way, how far it stretches before it parts, and seconds before her guns follow it */ tow: 3.5, parts: 60, follow: 0.6, soup: 70, shut: 3, /** seconds our guns want for dry powder after Figs */ wet: 6, /** seconds under water */ dive: 3.2, /** seconds one with something that hides or slows waits for the right moment before he does it anyway */ patient: 5, first: 4, then: 3, apart: 2 } as const;
 
 /** In twenty-one bits: who the four are, how far it has got, which of them is at it, and whether it is their ultimate. */
 export const packAces = (heroes: readonly number[], play: number, which: number, grand = false): number => heroes.reduce((n, h, k) => n | h << k * 4, 0) | play << 16 | which << 18 | (grand ? 1 << 20 : 0);
