@@ -856,7 +856,7 @@ function rigging(): Ropes {
     }
     if (k) o.slack([0, last.yard + 0.5, z], [0, R.masts[0].top - 1.2, D.mast.z], 0.5, thick * 0.6, TARRED);
   });
-  for (const s of R.stays) { o.line(s.from, s.to, thick * 0.9); if (s.clew) for (const side of [1, -1]) { const z = Math.min(D.bow - 3 * f, s.clew[2] - 1.2); o.line(s.clew, rail(side, z, -0.05), thick * 0.55, HEMP); } }
+  for (const s of R.stays) { o.line(s.from, s.to, thick * 0.9); if (s.clew) for (const side of [1, -1]) { const z = Math.min(D.bow - 3 * f, s.clew[2] - 1.2); o.line(s.clew, rail(side, z, -0.05), thick * 0.55, HEMP, 0, { loose: true }); } }
   // From the bowsprit down to the stem, and its guys to either bow.
   const B = D.bow, mid: V = [0, lerp(sheer(B - 0.1), R.tip[1], 0.92), lerp(B, R.tip[2], 0.92)];
   o.line(mid, [0, 0.6, D.bow - 0.35 * f], thick * 1.1);
@@ -1016,7 +1016,7 @@ export function farShip(def: ShipDef): THREE.BufferGeometry {
   const H = sheer(D.bow - 0.1); b.bar([0, keelLine(D.bow * 0.7), D.bow * 0.7], [0, H + 0.2, D.bow + 0.2], 0.16 * D.fit, 0.16 * D.fit, 5);
   b.color(PINE, 0.62); b.bar([0, H, D.bow - 0.1], R.tip, 0.2 * D.fit, 0.09 * D.fit, 5);
   b.color(PINE); for (const m of R.masts) b.bar([0, m.y, m.z], [0, m.top, m.z], m.r, 0.06, 6);
-  b.color(OAK_DARK); b.spin([0, D.nest.y, D.mast.z], [0, 1, 0], [[-0.3, 0.3], [0, D.nest.r], [D.nest.rail, D.nest.r]], 8);
+  b.color(OAK_DARK); b.spin([0, D.nest.y, D.mast.z], [0, 1, 0], [[-0.3, 0.3], [0, D.nest.r], [0.12, D.nest.r], [0.12, 0]], 8);
   gaffSpars(b);
   D = was; R = had;
   return b.build();
