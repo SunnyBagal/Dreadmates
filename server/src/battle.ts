@@ -80,6 +80,7 @@ export class Battle {
     berthFoes(st);
     this.ruses = new Ruses(st);
     this.foes = Array.from({ length: FOES }, (_, i) => new Foe(st, i, this.ruses));
+    this.foes.forEach((f) => { f.aces.wets = (s) => { this.drown(s); }; f.aces.stage = f.tricks.stage = this.foes[0].aces.stage; });
   }
   /** Is any raider there at all, in whatever state? */
   get any(): boolean { return this.foes.some((f) => f.is !== FOE.NONE); }
@@ -226,7 +227,7 @@ export class Battle {
     for (const f of this.foes) f.hard *= RAID.each;
   }
 
-  /** Two heroes go aboard her, none that anybody in our crew plays. */
+  /** Four heroes go aboard her, none that anybody in our crew plays. */
   private man(f: Foe, taken: readonly number[]): void { f.aces.deal(dealAces([...(this.st.players?.values() ?? [])].map((p) => p.hero), taken, this.random)); }
 
   /** How hard the next is: by the chests we have sold, whether she is the first since the last of them, and how many people are aboard to meet her. */

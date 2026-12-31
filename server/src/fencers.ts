@@ -1,5 +1,5 @@
 import {
-  CUT, DT, EYE, FENCE, FRAME, manSlot, ITEM, MET, RAIDER, RAIDER_POSTS, STATION, STRAW, VERB, WARD, approach, meets, shipToWorld, stepPlayer, strokeOf, worldToShip, wrapAngle, HAND,
+  CUT, DT, EYE, FENCE, FRAME, manSlot, ITEM, MET, RAIDER, RAIDER_POSTS, STATION, STRAW, VERB, WARD, approach, meets, smoothstep, shipToWorld, stepPlayer, strokeOf, worldToShip, wrapAngle, HAND,
   type PlayerState, type Pose, type ShipDef, type Timber, type Vec3,
 } from '@dreadmates/shared';
 import type { Blow } from './blows.ts';
@@ -17,6 +17,7 @@ const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const WARY = 4;
 /** And in the air between two ships. */
 const LEAP = 0.8;
+const hump = (k: number): number => (k < 1 ? Math.sin(Math.PI * k) : 0);
 /** Metres a second at which one crosses a wider gap on a rope. */
 const SWING = 20;
 
@@ -33,7 +34,7 @@ interface Man {
   /** Where he has been sent to work, and what he is seen at there. */
   errand: { x: number; z: number; yaw: number } | undefined; work: number;
   /** He is on our deck, and `p` is in our ship's space. While `leap` runs, from 0 to 1, he is in the air on the way from `from` to `to`. */
-  over: boolean; leap: number; /** seconds he is in the air */ air: number; from: Vec3; to: Vec3;
+  over: boolean; leap: number; /** seconds he is in the air */ air: number; /** or under the water */ dives: boolean; from: Vec3; to: Vec3;
 }
 interface Outside { st: VoyageState; foe: Foe; hit: (p: PlayerSchema, b: Blow) => void; feet: (p: PlayerSchema, out: Vec3) => Vec3; ours: Timber; random: () => number; send: (type: string, m: unknown) => void; plights: Plights }
 
@@ -44,7 +45,7 @@ interface Outside { st: VoyageState; foe: Foe; hit: (p: PlayerSchema, b: Blow) =
 export class Fencers {
   readonly men: Man[] = POSTS.map(() => ({
     p: { frame: FRAME.SHIP, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, grounded: true, station: STATION.NONE, ctl: 0, ctl2: 0, held: 0, load: 0, yaw: 0, pitch: 0 },
-    body: new Body(), loose: false, armed: 0, act: 0, cut: 0, struck: false, reel: 0, rest: 0, guard: 0, firm: 0, mark: undefined, side: 1, saw: -1, errand: undefined, work: 0, over: false, leap: 0, air: LEAP, from: vec(), to: vec(),
+    body: new Body(), loose: false, armed: 0, act: 0, cut: 0, struck: false, reel: 0, rest: 0, guard: 0, firm: 0, mark: undefined, side: 1, saw: -1, errand: undefined, work: 0, over: false, leap: 0, air: LEAP, dives: false, from: vec(), to: vec(),
   }));
   /** Somebody of ours is on her deck. */
   boarded = false;
@@ -144,15 +145,17 @@ export class Fencers {
   private def(m: Man): ShipDef { return m.over ? this.o.ours.def : RAIDER; }
   private pose(m: Man): Pose { return m.over ? this.o.ours.pose : this.o.foe.pose; }
   /** Off one deck and on to the other: `at` is where he is now in the space he is bound for. */
-  launch(i: number, over: boolean, at: Vec3, x: number, y: number, z: number): void {
+  launch(i: number, over: boolean, at: Vec3, x: number, y: number, z: number, /** seconds, for one who swims it */ under = 0): void {
     const m = this.men[i];
     Object.assign(m.from, at); m.to.x = x; m.to.y = y; m.to.z = z;
-    Object.assign(m, { over, leap: DT, air: Math.max(LEAP, Math.hypot(x - at.x, z - at.z) / SWING), loose: true, armed: WARY, act: 0, guard: 0, mark: undefined, rest: 30 });
+    Object.assign(m, { over, leap: DT, dives: under > 0, air: under || Math.max(LEAP, Math.hypot(x - at.x, z - at.z) / SWING), loose: true, armed: WARY, act: 0, guard: 0, mark: undefined, rest: 30 });
     Object.assign(m.p, at, { yaw: Math.atan2(x - at.x, z - at.z), vx: 0, vy: 0, vz: 0, grounded: false });
   }
   private fly(m: Man): void {
     const { p, from, to } = m, k = Math.min(1, m.leap);
     p.x = from.x + (to.x - from.x) * k; p.z = from.z + (to.z - from.z) * k; p.y = from.y + (to.y - from.y) * k + 5.6 * k * (1 - k);
+    // Over the rail, down, along under the waves, and up over ours.
+    if (m.dives) { const deep = smoothstep(0.12, 0.3, k) * (1 - smoothstep(0.78, 0.92, k)); p.y = (from.y + (to.y - from.y) * k) * (1 - deep) - 2.2 * deep + 1.5 * (hump(k / 0.2) + hump((1 - k) / 0.16)); }
     p.grounded = k >= 1; m.leap = k >= 1 ? 0 : m.leap + DT / m.air;
   }
   /** Held, blinded, or dragged about by one of ours: then his own will counts for nothing. */

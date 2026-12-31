@@ -22,7 +22,7 @@ export class Foe implements Sim {
   readonly captain: Captain;
   /** What he can do that others cannot. */
   readonly tricks: Tricks;
-  /** The two heroes among her men. */
+  /** The heroes her men play. */
   readonly aces: Aces;
   /** Her men. The room gives her them; in a fight between bare ships there are none. */
   crew: Raiders | undefined;
