@@ -35,8 +35,8 @@ export class Timbers {
     // Sound timber first, then old patches.
     // A small ship has room for fewer than a great one.
     const hole = this.open >= this.def.holes ? undefined : st.holes.find((h) => !h.open && h.x === 0) ?? st.holes.find((h) => !h.open);
-    // Nowhere left to hit: it just lets more sea in.
-    if (!hole) { this.gush += 0.06 / (this.def.stout * this.def.roomy); return; }
+    // Nowhere left to hit: it just lets more sea in, by its size.
+    if (!hole) { this.gush += 0.06 * size / this.def.roomy; return; }
     holeFor(this.def, x, z, this.random(), this.l);
     hole.x = this.l.x; hole.y = this.l.y; hole.z = this.l.z; hole.mend = 0; hole.size = size; hole.open = true;
   }
