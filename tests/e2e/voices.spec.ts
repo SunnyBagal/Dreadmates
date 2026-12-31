@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { HEROES } from '@dreadmates/shared';
-import { open, send, test } from './helpers.ts';
+import { open, outToSea, send, test } from './helpers.ts';
 
 declare const window: any;
 
@@ -20,7 +20,9 @@ test('the screams are here soon after play begins, and one mouth never says two 
 
 test('a raider on the left is called once, with a face and a name for those who cannot hear', async ({ browser }) => {
   const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults);
-  await send(p, { at: [0, 0, 0], anchor: 1, foe: { far: 60, bearing: 1.57, heading: 0 }, holdFire: true });
+  // First our ship, then the raider: which side she is on is reckoned from where we lie as she comes.
+  await outToSea(p);
+  await send(p, { anchor: 1, foe: { far: 60, bearing: 1.57, heading: 0 }, holdFire: true });
   const box = p.locator('#lookout');
   await expect(box).toBeVisible();
   await expect(box).toHaveAttribute('data-side', 'left');

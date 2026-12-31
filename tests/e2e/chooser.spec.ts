@@ -108,9 +108,9 @@ test('crew seats fill separately from playing a pirate and stay put when a mate 
     await p.getByLabel('Your name').fill(name);
     await expect(p.locator('.lineup .self b')).toHaveText(name);
     const edge = (at: string) => p.locator(at).last().evaluate((e) => e.getBoundingClientRect().right);
-    expect(Math.abs(await edge('.called') - await edge('.row .card')), name).toBeLessThan(1.5);
+    expect(Math.abs(await edge('.me .called') - await edge('.pirates .card')), name).toBeLessThan(1.5);
     // Nor may the plate end in empty room: its longer line, the name or the words over it, fills it.
-    const spare = await p.locator('.called').evaluate((plate) => {
+    const spare = await p.locator('.me .called').evaluate((plate) => {
       const field = plate.querySelector('input')!, over = document.createRange(), pen = document.createElement('canvas').getContext('2d')!;
       over.selectNodeContents(plate.querySelector('span')!); pen.font = getComputedStyle(field).font;
       const pencil = parseFloat(getComputedStyle(plate.querySelector('span')!).fontSize) * 1.5;
