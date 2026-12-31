@@ -24,7 +24,7 @@ test('portraits of the heroes among the raiders', async ({ browser }, info) => {
       // He stands on our deck now, and is looked for there.
       const over = await p.waitForFunction(() => window.__dm.fight().foes[0].men.over[2], null, { timeout: 5000 }).then(() => true, () => false);
       if (!over) console.log('rook never landed');
-      await p.waitForTimeout(700);
+      await p.waitForTimeout(2300);
       await p.evaluate(() => { const d = window.__dm, a = d.fight().foes[0].men.place(2), s = Math.sign(a.x) || 1; d.cam({ ship: true, from: { x: a.x - s * 3.4, y: a.y + 2.4, z: a.z - 2.6 }, to: { x: a.x, y: a.y + 0.9, z: a.z } }); });
     } else await near(true);
     await p.waitForTimeout(h === 1 ? 60 : 900); await shot(`${names[h]}-3-done`);
