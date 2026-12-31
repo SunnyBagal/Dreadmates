@@ -329,3 +329,5 @@
 **The great fog is drawn 1.7 times as wide from outside as its rule,** with a thin edge; who is hidden still goes by the rule. It hides smoke, lightning and the tornado, never fire.
 
 **In the whirlpool our pumps are no use;** a full ride leaves any sound ship of ours about a fifth full. A raider takes twice that.
+
+**Bo lies beside a beaten raider until she sinks,** unless told otherwise, a friend is in the sea, another raider fights us, or our own ship is going down. Fetching her goods still needs the order.

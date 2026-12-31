@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FRAME, HP, MEN, RAIDER, rng } from '@dreadmates/shared';
+import { FRAME, HP, LOOT, MEN, RAIDER, STATION, rng } from '@dreadmates/shared';
 import { FOE } from '../../server/src/foe.ts';
 import { gapOf } from './alongside.ts';
 import { TestRoom, idle } from './room.ts';
@@ -51,4 +51,35 @@ describe('While one of us is aboard a raider, Bo', () => {
       expect(over(s, { struck: true, told: s + Math.PI, seconds: 25 }).end).toBeGreaterThan(70);
     }
   });
+});
+
+interface Prize { level?: number; far?: number; drift?: boolean; told?: number | 'stop'; steers?: boolean; other?: boolean; swims?: boolean; hull?: number }
+/** A raider so far off strikes of herself, nobody of ours being aboard her, and nobody has told anybody anything. How near we are to her from then on, and what is said. */
+function beaten(seed: number, o: Prize = {}) {
+  const real = Math.random; Math.random = rng(seed * 11);
+  try {
+    const r = new TestRoom({ seed, mates: 1, level: o.level ?? 1 }), { room } = r, a = r.join('a', { hero: 3 }), [f, g] = room.battle.foes, s = room.sim, off = (): number => Math.hypot(f.x - s.x, f.z - s.z);
+    r.cheat('a', { at: [-120, 480, seed], anchor: 0, sail: 1, speed: 6, holdFire: true, foe: { far: o.far ?? 90, bearing: (seed % 5 - 2) * 0.6, heading: seed }, ...(o.other ? { foe2: { far: 100, bearing: 2, heading: seed } } : {}) }); room.battle.fire = () => false; r.run(2);
+    if (o.hull !== undefined) room.state.hull = o.hull;
+    if (o.steers) r.cheat('a', { station: STATION.HELM });
+    for (let i = 0; i < 4; i++) f.crew.strike(i, 9999); room.battle.strike(f);
+    // What floats about is no reason to leave her.
+    if (o.drift) room.haul.float(LOOT.BARREL, s.x - (f.x - s.x), s.z - (f.z - s.z));
+    r.run(0.5); if (o.told !== undefined) room.onMessageEvents.emit('order', { sessionId: 'a' }, o.told);
+    if (o.swims) Object.assign(a, { frame: FRAME.WATER, x: s.x - 70, y: -0.8, z: s.z - 40 });
+    const near: number[] = []; let fetched = false, by = Infinity, x = 0, z = 0;
+    for (let i = 0; i < 200 * 60 && f.is === FOE.TAKEN; i++) { room.state.hp[a.slot] = HP.full; r.step({ a: idle() }); near.push(off()); if (i === 20 * 60) ({ x, z } = s); fetched ||= a.frame === FRAME.SHIP; if (o.other && g.is === FOE.SAILING) by = Math.min(by, Math.hypot(g.x - s.x, g.z - s.z)); }
+    const late = near.slice(near.length / 2);
+    return { end: near.at(-1)!, kept: late.filter((d) => d < 25).length / late.length, /* From twenty seconds after she struck. */ moved: Math.hypot(s.x - x, s.z - z), by, fetched, prey: room.brains.prey === g, says: r.sent.filter((m) => m.type === 'say').map((m) => m.m.text as string) };
+  } finally { Math.random = real; }
+}
+describe('Beside a raider that has struck, Bo', () => {
+  it.each([['Cutter', 1], ['Brig', 2], ['Galleon', 3], ['Sloop', 4]])('lies till she sinks with the %s, though nobody was told to loot, and tells of her goods', (_, level) => {
+    for (const s of seeds.slice(0, 5)) { const o = beaten(s, { level, drift: s % 2 === 0 }); expect(o.end, `seed ${s}`).toBeLessThan(40); expect(o.kept, `seed ${s}`).toBeGreaterThan(0.6); expect(o.says.some((t) => /Loot/.test(t))).toBe(true); }
+  });
+  it('does so with a worn hull too, for there is nothing in her to run from', () => { for (const s of [1, 2, 3]) expect(beaten(s, { hull: 0.1 }).end).toBeLessThan(40); });
+  it('goes where he is told all the same, or stops', () => { for (const s of [1, 2, 3]) { expect(beaten(s, { told: s }).end).toBeGreaterThan(100); expect(beaten(s, { told: 'stop' }).moved).toBeLessThan(1); } });
+  it('fetches a friend out of the sea first, and comes back to her', () => { for (const s of [1, 2, 3]) { const o = beaten(s, { swims: true }); expect(o.fetched).toBe(true); expect(o.end).toBeLessThan(40); } });
+  it('fights another that is still at us first', () => { for (const s of [1, 2, 3]) expect(beaten(s, { other: true }).prey).toBe(true); });
+  it('leaves the wheel to whoever has it, and says where her goods are', () => { const o = beaten(1, { steers: true }); expect(o.says.some((t) => /Loot/.test(t))).toBe(true); });
 });
