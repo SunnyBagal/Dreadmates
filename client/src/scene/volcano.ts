@@ -10,18 +10,25 @@ const MOST = 24, LIFT = 0.12;
 /** The fire in the crater, in the world's own space: a crust of black plates with the glow between them. It is part of the island's own mesh. */
 export function lava(isle: Island): Piece {
   const b = new Builder(), r = rng(77), x = isle.x + isle.fire!.x, z = isle.z + isle.fire!.z, y = groundHeight(x, z) + 0.12, R = FIRE.pool + 0.35, n = 18;
-  b.color(0xff5a10, 2.4); b.disc([x, y, z], [0, 1, 0], 0, R, n);
-  for (let k = 0; k < 26; k++) {
-    const g = k * 2.4, d = Math.sqrt((k + 0.5) / 26) * (R - 0.35), px = x + Math.sin(g) * d, pz = z + Math.cos(g) * d, size = 0.2 + r() * 0.26, m = 5 + Math.floor(r() * 2), a = r() * 6;
-    b.color(0x2a1f20, 0.7 + r() * 0.6);
-    const at = (i: number): V => { const q = a + i / m * 6.283, s = size * (0.75 + (i * 7 % 3) * 0.17); return [px + Math.sin(q) * s, y + 0.035, pz + Math.cos(q) * s]; };
-    for (let i = 0; i < m; i++) b.quad(at(i), at(i + 1), [px, y + 0.07, pz], [px, y + 0.07, pz], [0, 1, 0]);
+  // Fire below, whitest in the middle, and a crust of dark plates riding on it, so that what glows is the cracks between them.
+  b.color(0xff3405, 1.5); b.disc([x, y, z], [0, 1, 0], 0, R, n); b.color(0xff7a14, 1.9); b.disc([x, y + 0.012, z], [0, 1, 0], 0, R * 0.52, n);
+  const rings = [0.1, 0.36, 0.64, 0.98], turns = [0, 0.4, 0.15];
+  for (let k = 0; k < 3; k++) {
+    const many = [5, 9, 14][k], cuts = Array.from({ length: many }, (_, i) => turns[k] + (i + (r() - 0.5) * 0.5) / many * 6.283);
+    for (let i = 0; i < many; i++) {
+      // Here and there one has sunk, and the fire stands open.
+      if ((i * 7 + k * 3) % 11 === 4) continue;
+      const d0 = rings[k] * R, d1 = rings[k + 1] * R, g0 = cuts[i], g1 = i + 1 < many ? cuts[i + 1] : cuts[0] + 6.283, gap = 0.055 + r() * 0.05, tilt = (r() - 0.5) * 0.05;
+      const at = (g: number, d: number, h: number): V => [x + Math.sin(g) * d, y + 0.05 + h, z + Math.cos(g) * d], mid = (g0 + g1) / 2, bend = (r() - 0.5) * 0.12;
+      const a = at(g0 + gap / Math.max(d0, 0.3), d0 + gap, tilt), c = at(g1 - gap / Math.max(d0, 0.3), d0 + gap, -tilt), e = at(g1 - gap / d1, d1 - gap + bend, -tilt), f = at(g0 + gap / d1, d1 - gap - bend, tilt), top = at(mid, d1 - gap * 0.3, 0.02);
+      b.color(0x1d1415, 0.8 + r() * 0.9); b.quad(a, c, e, f, [0, 1, 0]); b.quad(f, e, top, top, [0, 1, 0]);
+    }
   }
   // The lip it has spat up round itself.
   for (let i = 0; i < n; i++) {
     const at = (j: number, d: number, h: number): V => { const q = j / n * 6.283; return [x + Math.sin(q) * d, y + h, z + Math.cos(q) * d]; }, h0 = 0.22 + ((i * 5) % 7) * 0.045, h1 = 0.22 + (((i + 1) % n * 5) % 7) * 0.045, q = (i + 0.5) / n * 6.283, out: V = [Math.sin(q), 0.7, Math.cos(q)];
     b.color(0x3a2b2b, 0.8 + r() * 0.4); b.quad(at(i, R + 0.3, h0), at(i + 1, R + 0.3, h1), at(i + 1, R + 0.95, -0.25), at(i, R + 0.95, -0.25), out);
-    b.color(0xa02208, 1.3); b.quad(at(i, R + 0.3, h0), at(i + 1, R + 0.3, h1), at(i + 1, R - 0.1, -0.05), at(i, R - 0.1, -0.05), [-out[0], 0.7, -out[2]]);
+    b.color(0x5e1508, 1.1); b.quad(at(i, R + 0.3, h0), at(i + 1, R + 0.3, h1), at(i + 1, R - 0.1, -0.05), at(i, R - 0.1, -0.05), [-out[0], 0.7, -out[2]]);
   }
   const g = b.build(), a = (k: string) => (g.getAttribute(k) as THREE.BufferAttribute).array as Float32Array;
   return { pos: a('position'), nor: a('normal'), col: a('color') };
