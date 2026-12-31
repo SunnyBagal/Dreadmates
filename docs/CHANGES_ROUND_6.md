@@ -45,6 +45,7 @@ Written as it happens, newest at the bottom of each table. "Checked" says how we
 | 8 | Bo leaves the gun for boarders | Done | While you steered and Bo worked a cannon, he ignored raiders who came aboard. Now he and hired mates go for them at once, and back to the gun when they are dead | `server/src/brain/brains.ts` |
 | 8 | Bo does not leave the wheel for small things | Done | Under way he no longer goes to hook a barrel, and told "Stay here" at the wheel he goes on steering | `server/src/brain/brains.ts` |
 | 8 | Orders belong to the one who gave them | Done | When a friend leaves the game, their orders to the mates go too, so Bo does not follow whoever joins next. T twice must come from the same person | `server/src/brain/brains.ts` |
+| 8 | Bo waits alongside while you are aboard a raider | Done | He used to sail off, 81 m in twelve seconds, and you had to swim home. Now he brings our ship alongside and waits there until everyone is back or she goes down. **Checked:** 128 simulated runs with all four ships: beside a beaten raider within leaping distance in 64 of 64, beside one still fighting in 57 of 64 all the time and in the rest at least 96% of it. Not checked: a storm, and two of us on different raiders | `server/src/brain/duel.ts` |
 
 ## Frame budget, loop 1
 
