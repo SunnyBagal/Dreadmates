@@ -1,5 +1,5 @@
 import {
-  CHOIR, GUN, HAVEN, HOTSHOT, MEN, ISLANDS, PLAY, RAIDER, ROCKS, SKIP, TRICK, VERB, WORLD_RADIUS, ballAt, clamp, heelOver, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip, worldToShip,
+  CHOIR, GUN, HAVEN, HOTSHOT, MEN, ISLANDS, PLAY, RAIDER, ROCKS, SKIP, TRICK, VERB, WORLD_RADIUS, ballAt, clamp, dealAces, heelOver, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip, worldToShip,
   FOES, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import { FOE, Foe, berthFoes, freshShip, type Sim } from './foe.ts';
@@ -173,6 +173,7 @@ export class Battle {
     const { st } = this;
     this.command(f, ours, pose, dt);
     f.tricks.step(ours, this.def, pose, this.spared || ours.flood >= 1, this.send, dt);
+    f.aces.step(ours, this.def, pose, this.spared || ours.flood >= 1 || this.holdFire, this.send, dt);
     this.withdraw(f, ours, dt);
     this.suffer(f, dt);
     f.flood = f.flood < 1 ? Math.min(1, f.flood + f.hurts.leaking * RAID.leak * dt) : stepFlood(f.flood, 1, dt);
@@ -221,10 +222,15 @@ export class Battle {
   private raid(ours: Sim): void {
     const two = this.pairs && this.random() < RAID.two[this.people], bearing = ours.heading + (this.random() - 0.5) * 2.4;
     this.arrive(ours, 210, bearing, 0, two);
+    this.man(this.foes[0], []);
     if (!two) return;
     this.arrive(ours, 230, bearing + 0.7, 1);
+    this.man(this.foes[1], this.foes[0].aces.heroes);
     for (const f of this.foes) f.hard *= RAID.each;
   }
+
+  /** Two heroes go aboard her, none that anybody in our crew plays. */
+  private man(f: Foe, taken: readonly number[]): void { f.aces.deal(dealAces([...(this.st.players?.values() ?? [])].map((p) => p.hero), taken, this.random)); }
 
   /** How hard the next is: by the chests we have sold, whether she is the first since the last of them, and how many people are aboard to meet her. */
   hardness(voyage: number, first: boolean): number { return (Math.min(RAID.hardest, RAID.green + RAID.chest * voyage) - (first ? RAID.first : 0)) * RAID.crew[this.people]; }
@@ -242,7 +248,7 @@ export class Battle {
     if (!this.any) this.leaving = this.done = this.begged = false;
     f.fit({ x, z, heading: Math.atan2(ours.x - x, ours.z - z), anchor: 0, sail: 1, speed: 6, pace: 1 });
     f.is = FOE.SAILING; f.men = MEN.all;
-    f.crew?.muster();
+    f.crew?.muster(); f.aces.deal([]);
     this.next = Infinity;
     if (id === 0) { this.met = this.voyage === (this.st.voyage ?? 0) ? this.met + 1 : 1; this.voyage = this.st.voyage ?? 0; }
     f.hard = this.hardness(this.voyage, this.met <= 1);

@@ -72,6 +72,8 @@ export class Raiders implements Targets {
   cover: (a: Vec3, b: Vec3) => number = () => 2;
   /** How much of this one is left, 0 to 1. */
   health(i: number): number { return Math.max(0, this.hp[i]) / (i ? RAIDERS.health : RAIDERS.captain); }
+  /** So much back for each who still stands. */
+  feed(by: number): void { for (let i = 0; i < POSTS.length; i++) if (this.hp[i] > 0) this.hp[i] = Math.min(i ? RAIDERS.health : RAIDERS.captain, this.hp[i] + by); }
   private bit(b: number, on: boolean): void { const { foe } = this, m = on ? foe.men | b : foe.men & ~b; if (m !== foe.men) foe.men = m; }
 
   /** Once a step. `there` is false when she is not about, and `quiet` holds their fire. */
@@ -93,7 +95,7 @@ export class Raiders implements Targets {
         if (!(post.crosses || this.armed) || this.hp[i] <= 0) return;
         const to = post.crosses ? post.x * side : post.x, p = this.fencers.men[i].p, here = this.fencers.posted(i), low = this.ducks(i, here, dt);
         if (here) p.x = approach(p.x, to, RAIDERS.walk * dt);
-        const mark = quiet || this.foe.adrift || !here || p.x !== to || this.plights.on(i, VERB.BLIND) || low || this.foe.tricks.at(i) ? undefined : this.mark(ours, i);
+        const mark = quiet || this.foe.adrift || !here || p.x !== to || this.plights.on(i, VERB.BLIND) || low || this.foe.tricks.at(i) || this.foe.aces.at(i) ? undefined : this.mark(ours, i);
         // Nobody to shoot at: he waits with his musket down, ready to take aim.
         this.wait[i] = mark ? this.wait[i] - dt : Math.max(this.wait[i], RAIDERS.aim + 0.5);
         const levels = mark !== undefined && this.wait[i] < RAIDERS.aim;
@@ -206,7 +208,7 @@ export class Raiders implements Targets {
   }
   strike(id: number, damage: number, x = 0, z = 0, _slot = -1, shot = true, head?: boolean): void {
     // Only a ball from a pistol or a rifle, which knows whether it met a head, counts for just what it is.
-    this.foe.tricks.struck(id, this.send);
+    this.foe.tricks.struck(id, this.send); this.foe.aces.struck(id, this.send);
     const was = damage;
     if (head === undefined) damage *= RAIDERS.blow;
     if (this.hp[id] <= 0) return;
@@ -234,7 +236,7 @@ export class Raiders implements Targets {
     const share = FEELS[id] ?? 1, moves = verb === VERB.PULL || verb === VERB.PUSH;
     this.plights.lay(id, verb, moves ? force * share : force, moves ? seconds : seconds * share, from);
     if (verb !== VERB.BURN) { this.wait[id] = Math.max(this.wait[id], RAIDERS.aim + seconds * share); if (id > 0) this.bit(MEN.aim << (id - 1), false); }
-    if (verb !== VERB.BURN) this.foe.tricks.struck(id, this.send);
+    if (verb !== VERB.BURN) { this.foe.tricks.struck(id, this.send); this.foe.aces.struck(id, this.send); }
     if (verb !== VERB.BURN) this.fencers.shaken(id, verb, force * share);
     return share;
   }

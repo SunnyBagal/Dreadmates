@@ -1,9 +1,9 @@
 // Whole raids fought by people who play their heroes, to see what a crew is worth: `node tests/unit/crews.ts [seeds] [charge at the start] [alone|pairs]`.
 // As it stands: Bo aboard to sail, patch and work a gun, the raider of the second chest, four minutes and twenty seconds, and hands that have done this before.
 // BO=0, VOYAGE=0, LIMIT=150 and RAW=1 (hands on their first evening) change that. HEROES=1,4 takes only those, and the pairs they are in. TRICK=1, 2 or 3 gives her captain smoke, red-hot shot or the boarding hook.
-// MET=1 makes it a raid after the first of a voyage, and TWO=1 two raiders at once; both must go down then.
+// ACES=1 puts two heroes aboard each raider. MET=1 makes it a raid after the first of a voyage, and TWO=1 two raiders at once; both must go down then.
 // Nobody here is clever. They press Q when it is plainly the moment, and call an ultimate once it is full.
-import { BTN, DT, EYE, FLARE, FLEET, GUN, HANDS, HERO, IRON, RAIDER, STATION, WIND, WORK, heroOf, onShip, rng } from '@dreadmates/shared';
+import { BTN, DT, dealAces, EYE, FLARE, FLEET, GUN, HANDS, HERO, IRON, RAIDER, STATION, WIND, WORK, heroOf, onShip, rng } from '@dreadmates/shared';
 import { RAID } from '../../server/src/battle.ts';
 import { solve } from '../../server/src/mate.ts';
 import { TestRoom, idle } from './room.ts';
@@ -22,6 +22,7 @@ export function fight(heroes: readonly number[], seed: number, charge = 0, limit
     const { foes } = room.battle, two = !!process.env.TWO;
     if (two) r.cheat('a', { foe2: { far: 190, bearing: (seed % 5 - 2) * 0.7 + 0.7, heading: Math.PI } });
     if (two || process.env.MET) for (const o of foes) o.hard = room.battle.hardness(room.state.voyage, false) * (two ? RAID.each : 1);
+    if (process.env.ACES) { const deal = rng(seed + 7); let taken: number[] = []; for (const o of foes) if (o.is) o.aces.deal(taken = dealAces(heroes, taken, deal)); }
     let f = foes[0]; const lay = { traverse: 0, lift: 0, range: 0 }, wait = ids.map(() => 1), at = ids.map(() => -1), o: Fight = { won: false, lost: false, seconds: 0, hurt: 0, ults: 0, qs: 0, pairs: 0 };
     let n = 0;
     for (let i = 0; i < limit * 60; i++) {
