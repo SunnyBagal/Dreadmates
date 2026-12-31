@@ -15,7 +15,9 @@ const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0), COINS = 44, GULLS = 5;
 /** Size of a small chest beside the great one. */
 const SMALL = 0.68;
 /** How high above our own feet a thing is held: its top and our knuckles just show at the foot of the picture, whatever its size, and the horizon stays clear. */
-const NEAR: Record<number, number> = { [LOOT.CHEST]: 0.56, [LOOT.COFFER]: 0.62, [LOOT.HOARD]: 0.52, [LOOT.PLANKS]: 0.78, [LOOT.BARREL]: 0.46, [LOOT.POWDER]: 0.46, [LOOT.RUM]: 0.6, [LOOT.SPICE]: 0.62, [LOOT.SILVER]: 0.66, [LOOT.PEARLS]: 0.68, [LOOT.RELIC]: 0.62, [LOOT.OPAL]: 0.6 };
+const NEAR: Record<number, number> = { [LOOT.CHEST]: 0.6, [LOOT.COFFER]: 0.62, [LOOT.HOARD]: 0.52, [LOOT.PLANKS]: 0.78, [LOOT.BARREL]: 0.46, [LOOT.POWDER]: 0.46, [LOOT.RUM]: 0.6, [LOOT.SPICE]: 0.62, [LOOT.SILVER]: 0.66, [LOOT.PEARLS]: 0.68, [LOOT.RELIC]: 0.62, [LOOT.OPAL]: 0.6 };
+/** The great chest is held a hand to the right, or the health bar would lie over our left hand. */
+const ASIDE: Record<number, number> = { [LOOT.CHEST]: -0.13 };
 /** And in somebody else's arms: the same for all, but what is low is lifted until it lies in their hands. */
 const FAR: Record<number, number> = { [LOOT.PLANKS]: 0.88, [LOOT.SILVER]: 0.86, [LOOT.PEARLS]: 0.82, [LOOT.RUM]: 0.7, [LOOT.SPICE]: 0.72, [LOOT.RELIC]: 0.72, [LOOT.OPAL]: 0.72, [LOOT.COFFER]: 0.7 };
 /** Seconds a find takes to come up out of the pit. */
@@ -106,7 +108,7 @@ function basket(b: Builder): void {
 
 /** Where something lies in our own arms, in the world: low and well forward, so we see where we are going. */
 export function inArms(kind: number, body: THREE.Object3D, out: THREE.Matrix4): THREE.Matrix4 {
-  return out.compose(at.copy(body.position).add(lift.set(0, NEAR[kind] ?? 0.36, 1.02).applyQuaternion(body.quaternion)), body.quaternion, size.setScalar(1));
+  return out.compose(at.copy(body.position).add(lift.set(ASIDE[kind] ?? 0, NEAR[kind] ?? 0.36, 1.02).applyQuaternion(body.quaternion)), body.quaternion, size.setScalar(1));
 }
 
 /** Everything drawn with the same shapes, and how many there are this frame. */
