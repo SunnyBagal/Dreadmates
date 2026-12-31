@@ -25,7 +25,7 @@ export class Spyglass {
   private n = 0;
   /** What it is held on, and for how long. */
   private what = 0; private id = 0; private held = 0; private sent = false;
-  private marks: Mark[] = [];
+  readonly marks: Mark[] = [];
   private box = $('glass'); private tag = $('glass-tag'); private fill = $('glass-fill'); private power = $('glass-power');
   private chips: Chip[];
   private text = ''; private shown = -1; private size = ''; private full = -1;
@@ -128,7 +128,7 @@ export class Spyglass {
     }
     return false;
   }
-  private name(net: Net, what: number, id: number): string {
+  name(net: Net, what: number, id: number): string {
     if (what === SPY.LOOT) { const n = goods(net.voyage.loot[id]?.kind ?? 0).afloat; return n[0].toUpperCase() + n.slice(1); }
     if (what === SPY.ISLAND) { const n = islandLabel(id, net.voyage.lair); return n[0].toUpperCase() + n.slice(1); }
     if (what === SPY.SWIMMER) return `${net.nameOf(id) || 'Mate'}, in the water`;

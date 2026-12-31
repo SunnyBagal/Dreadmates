@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { ORDER } from '@dreadmates/shared';
+import { CHART, ORDER, TRADER } from '@dreadmates/shared';
 import { open, outToSea, send, test } from './helpers.ts';
 
 declare const window: any;
@@ -44,5 +44,32 @@ test('a tap on E gives the order that stands in small letters, a lean gives anot
   const food = await a.evaluate(() => window.__dm.net().voyage.food);
   await a.keyboard.press('g');
   await expect.poll(() => a.evaluate(() => window.__dm.net().voyage.food)).toBe(food - 1);
+  expect(faults).toEqual([]);
+});
+
+test('M opens the sea chart, the captain clicks an island and the open sea, and Esc or M folds it up', async ({ browser }) => {
+  const faults: string[] = [], a = await open(browser, 'seed=5&port=2569&mates=2', faults), chart = a.locator('#chart');
+  await outToSea(a); await send(a, { anchor: 1, foe: { far: 60, bearing: 1.5, heading: 0 }, holdFire: true });
+  const bound = () => a.evaluate(() => { const v = window.__dm.net().voyage; return [v.bound, v.toX, v.toZ]; });
+  await a.keyboard.press('m'); await expect(chart).toBeVisible();
+  // It unrolls first, and is narrower until it has.
+  await chart.evaluate((e) => Promise.all(e.getAnimations().map((x) => x.finished)));
+  const box = (await chart.boundingBox())!, to = (x: number, z: number) => a.mouse.move(box.x + box.width * (0.5 - (x - CHART.x) / CHART.wide / 2), box.y + box.height * (0.5 - (z - CHART.z) / CHART.tall / 2));
+  // The raider is drawn as soon as the compass has her, and is gone from the chart once out of sight. Nothing else on it is this red before a course is set.
+  const red = () => a.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('#chart canvas')!, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 141) < 6 && Math.abs(d[i + 1] - 31) < 6 && Math.abs(d[i + 2] - 20) < 6) n++; return n; });
+  await expect(a.locator('#foe-line')).not.toBeEmpty(); await expect.poll(red).toBeGreaterThan(20);
+  if (process.env.SHOT) await a.screenshot({ path: process.env.SHOT.replace('.png', '-raider.png') });
+  // In a storm nobody sees 600 metres.
+  await send(a, { storm: 1, foe: { far: 600, bearing: 1.5, heading: 0 }, holdFire: true }); await expect.poll(red).toBe(0); await send(a, { storm: 0 });
+  await to(TRADER.x, TRADER.z); await expect(chart.locator('p')).toContainText('Bo sails to Penny Cay');
+  if (process.env.SHOT) await a.screenshot({ path: process.env.SHOT });
+  const loaded = await a.evaluate(() => window.__dm.controls.firing);
+  await a.mouse.down(); await a.mouse.up();
+  await expect.poll(bound).toEqual([TRADER.id + 1, 0, 0]); expect(loaded).toBe(false);
+  await to(200, -200); await a.mouse.down(); await a.mouse.up();
+  await expect.poll(async () => { const [b, x, z] = await bound(); return b === 0 && Math.abs(x - 200) < 8 && Math.abs(z + 200) < 8; }).toBe(true);
+  await expect(a.locator('#bo')).toContainText(/mark on the map|anchor|raising/i);
+  await a.keyboard.press('Escape'); await expect(chart).toBeHidden(); await expect(a.locator('#pause')).toBeHidden();
+  await a.keyboard.press('m'); await expect(chart).toBeVisible(); await a.keyboard.press('m'); await expect(chart).toBeHidden();
   expect(faults).toEqual([]);
 });

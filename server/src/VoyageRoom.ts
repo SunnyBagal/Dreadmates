@@ -1,7 +1,7 @@
 import { Room, type Client } from '@colyseus/core';
 import {
   DT, HEROES, hopAshore, rng,  AWAY, ORDER, BAIL, BO, BODIES, BTN, HULL, canPlank, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LOAD, LOOT, MEN, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
-  holeInReach, hullHalfWidth, inHaven, isClimbing, islandAt, islandInSight, landFloor, railTop, shipOfLevel, FOR_SALE, maySail, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
+  holeInReach, hullHalfWidth, inHaven, isClimbing, isleOn, openWater, placeOf, islandAt, islandInSight, landFloor, railTop, shipOfLevel, FOR_SALE, maySail, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
   CHARGE, FOE_MEN, HOTSHOT, HANDS, PISTOL, RIFLE, RAIDER, foeFrame, foeOf, SPY, bursting, freshAble, freshArms, hears, leftBehind, mayAble, onDeck, onFoe, onShip, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
   MARK, RAIDER_SIZE, hides, sightNow,
 } from '@dreadmates/shared';
@@ -162,7 +162,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     });
     this.ables = new Ables({ due: this.bo.due,
       st: this.state, def: this.ship, sim: this.sim, pose: this.pose, sea: this.sea, battle: this.battle, haul: this.haul, guards: this.guards, targets: this.targets,
-      hurt: (p, by) => this.hurt(p, by), raise: (p) => this.raise(p), tell: (type, m) => this.tell(type, m), seal: (h) => { this.battle.timbers.seal(h); this.dry(); }, line: (p, s) => { this.lines[p.slot] = s; }, glimpse: (p, i) => this.arsenal.glimpse(p, i, this.state.t - DT, this.sea), hull: (f) => this.hullOf(f), hot: this.arsenal.found, afloat: (h) => this.afloat(h),
+      hurt: (p, by) => this.hurt(p, by), raise: (p) => this.raise(p), tell: (type, m) => this.tell(type, m), seal: (h) => { this.battle.timbers.seal(h); this.dry(); }, line: (p, s) => { this.lines[p.slot] = s; }, glimpse: (p, i) => this.arsenal.glimpse(p, i, this.state.t - DT, this.sea), lain: (f, ago) => this.arsenal.lain(f, ago), hull: (f) => this.hullOf(f), hot: this.arsenal.found, afloat: (h) => this.afloat(h),
     }, (p, why) => { for (const [id, o] of this.state.players) if (o === p) this.clients.find((c) => c.sessionId === id)?.send('not-yet', { why }); });
     // In tests of other things he keeps to the wheel, the anchor and the guns, unless they ask for the whole of him.
     this.brains.free = options.mates === undefined ? process.env.DM_TEST !== '1' : finite(options.mates, 0, 1, 1) > 0;
@@ -187,6 +187,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       if (v === 'stop') { this.bo.stop(); this.brains.sailed('stop'); }
       else if (p && typeof v === 'number' && Number.isFinite(v)) this.order(p, wrapAngle(v));
     });
+    this.onMessage('sail', (c, m: unknown) => { this.plot(c.sessionId, m); });
     const lookout = new Lookout(this.state, this.pose, (type, m) => { this.veil.spied(m as { t: number; what: number; id: number }); this.tell(type, m); });
     this.onMessage('spy', (c, m: unknown) => { const p = this.state.players.get(c.sessionId); if (p && this.veil.knows(c, m)) lookout.spy(p, m); });
     this.onMessage('buy', (c, ware: unknown) => { const p = this.state.players.get(c.sessionId), done = p && this.till.buy(p, ware, this.pose); if (done && 'no' in done) c.send('refused', { ware, no: done.no }); });
@@ -272,6 +273,19 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (this.sim.anchor > 0.6 && berthNear(this.ship, this.sim, 4) === isle) return this.brains.sailed('here');
     this.brains.sailed('sail');
     this.bo.go(isle, raid);
+  }
+
+  /** The captain has put a finger on the chart. On an island: dock there. On the water: sail to that place and stop. */
+  private plot(id: string, m: unknown): void {
+    const at = placeOf(m);
+    if (!at || !this.crew.commands(id)) return;
+    const { x, z } = at;
+    const raid = this.battle.foes.some((f) => f.sailing), isle = isleOn(x, z), s = this.sim;
+    if (s.anchor > 0.6 && isle && berthNear(this.ship, s, 4) === isle) return this.brains.sailed('here');
+    this.brains.sailed('sail');
+    if (isle) return this.bo.go(isle, raid);
+    const to = openWater(x, z, at);
+    this.bo.make(to.x, to.z, raid);
   }
 
   /** The raider in plain sight nearest to the way somebody looks, if she is within `slack` of it. */
@@ -680,6 +694,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       if (this.bo.told === 'go' && this.bo.docking(this.ship, s, dt, false)) this.state.mate = MATE.MOORING;
     }
     this.state.bound = this.bo.bound ? this.bo.bound.id + 1 : 0;
+    const { place } = this.bo; this.state.toX = place ? Math.round(place.x) || 1 : 0; this.state.toZ = place ? Math.round(place.z) : 0;
     // Anchor dropped close to a berth: she is hauled the rest of the way in.
     if (s.anchor > 0.6 && !this.bo.bound && s.speed < 3 && s.flood < 1) { const isle = berthNear(this.ship, s); if (isle) warp(this.ship, s, isle, dt); }
     if (!trimmed && s.anchor < 0.6) {

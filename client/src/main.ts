@@ -27,6 +27,7 @@ import { Orders } from './orders.ts';
 import { Net } from './net.ts';
 import { Diver } from './diver.ts';
 import { Pace } from './pace.ts';
+import { SeaChart } from './seachart.ts';
 import { Stall } from './stall.ts';
 import { SharksView } from './sharks.ts';
 import { Spyglass } from './spyglass.ts';
@@ -174,7 +175,7 @@ addEventListener('resize', resize);
 resize();
 
 controls.free = loose;
-const hud = new Hud(), advice = new Advice(), orders = new Orders(controls, $('hud'), (hero) => chooser.face(hero)), marked = new Mark($('hud')), stall = new Stall($('hud'));
+const hud = new Hud(), advice = new Advice(), orders = new Orders(controls, $('hud'), (hero) => chooser.face(hero)), marked = new Mark($('hud')), stall = new Stall($('hud')), chart = new SeaChart($('hud'), controls);
 const stats = new Stats();
 const sea = new Sea();
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
@@ -280,6 +281,7 @@ function frame(now: number): void {
   orders.update(net, fight, pose, env.sight, mode === 'playing', camera, feetOf, audio, dt);
   weapons.view.dress(lookOf(net.self.hero));
   advice.update(net, fight, guards, memory[net.slot].feet, mode === 'playing' && !stall.open && !abilities.calls.loud, dt);
+  chart.update(net, fight, glass, hud.goal, pose, camera.position, env.sight, feetOf, dt);
   hud.update(net, reachable, memory[net.slot].feet, controls.yaw + (deckPose(net.self.frame)?.heading ?? 0), fight, pose, camera.position, env.sight, dt);
 
   const level = sea.height(camera.position.x, camera.position.z);
@@ -643,7 +645,7 @@ function setMode(to: typeof mode): void {
   const on = to === 'playing';
   controls.active = on;
   if (on) feel.deck();
-  if (!on) { controls.release(); lent = false; }
+  if (!on) { controls.release(); lent = false; chart.show(false); }
   $('menu').hidden = to !== 'title';
   if (to === 'choosing') chooser.open(net!); else chooser.close();
   $('hud').hidden = !on;
@@ -695,6 +697,8 @@ $('resume').onclick = () => grabMouse(hint);
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement === canvas) { lent = false; setMode('playing'); }
   else if (mode === 'playing' && lent) return;
+  // Esc folds the map up. The browser has let go of the mouse for it, so the next click takes it back.
+  else if (mode === 'playing' && chart.open) { chart.show(false); lent = true; }
   else if (mode === 'playing') { setMode('paused'); pausedAt = performance.now(); }
   grab.hidden = !!document.pointerLockElement;
 });
@@ -832,6 +836,8 @@ controls.onKey = (code) => {
     return;
   }
   if (mode !== 'playing') return;
+  if (code === 'KeyM') return orders.shown ? undefined : chart.show(!chart.open);
+  if (chart.open) { if (code === 'Escape') return chart.show(false); if (code === 'KeyE' || code === 'KeyT') chart.show(false); }
   if (stall.key(code, reachable.act)) return;
   // With the mouse captured the browser takes Esc itself, and the lock change above opens the panel.
   if (code === 'Escape') return setMode('paused');
@@ -845,6 +851,8 @@ if (testing) stats.toggle();
 async function start(): Promise<void> {
   const began = performance.now();
   void audio.ready();
+  // Most shaders are known already. The browser builds them by itself while we join and put the ship together.
+  warm.ask();
   const link = params.get('room'), roomId = link && (readCode(link) ?? link);
   let note = '';
   const choice = lastChoice();
@@ -918,7 +926,7 @@ if (testing) {
       audio,
       loadMs: () => loadMs,
       board: () => setMode('playing'), pause: () => setMode('paused'), choose: () => setMode('choosing'),
-      glass: () => glass, camera,
+      glass: () => glass, chart, camera,
       thirdPerson: (on: boolean) => { first = !on; },
       sway: (v: number) => { sway = v; },
       cam: (c: typeof fixedCamera) => { fixedCamera = c; },

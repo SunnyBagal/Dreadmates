@@ -1,4 +1,4 @@
-import { HELM, ISLANDS, RIDE, ROCKS, SWELL, TRIM_MAX, WORLD_RADIUS, approach, berthOf, clamp, windDirection, wrapAngle, type Island, type ShipDef, type Swell } from '@dreadmates/shared';
+import { PLACE, HELM, ISLANDS, RIDE, ROCKS, SWELL, TRIM_MAX, WORLD_RADIUS, approach, berthOf, clamp, windDirection, wrapAngle, type Island, type ShipDef, type Swell } from '@dreadmates/shared';
 import type { Sim } from './foe.ts';
 import { Duel, type War } from './brain/duel.ts';
 
@@ -78,6 +78,8 @@ export class Helmsman {
   bound: Island | undefined;
   private lined = 0;
   private course = 0;
+  /** A place on the open sea somebody has shown him on the chart. He stops there. */
+  place: { x: number; z: number } | undefined;
   private readonly duel = new Duel();
   private readonly plan = { want: 0, pace: 0 };
   /** How we stand, for a fight. The crew's brain keeps it up to date. */
@@ -101,17 +103,19 @@ export class Helmsman {
   /** Told to go somewhere during a raid: go there, and let the raider be. */
   private leave = false;
 
-  go(isle: Island, raid: boolean): void { this.order = 'go'; this.bound = isle; this.lined = 0; this.leave = raid; this.chase = this.lay = false; }
-  sail(course: number, raid: boolean): void { this.order = 'sail'; this.bound = undefined; this.course = course; this.leave = raid; this.chase = this.lay = false; }
+  go(isle: Island, raid: boolean): void { this.order = 'go'; this.place = undefined; this.bound = isle; this.lined = 0; this.leave = raid; this.chase = this.lay = false; }
+  /** To a place on the chart: a course that is set afresh all the way. */
+  make(x: number, z: number, raid: boolean): void { this.sail(this.course, raid); this.place = { x, z }; }
+  sail(course: number, raid: boolean): void { this.order = 'sail'; this.place = undefined; this.bound = undefined; this.course = course; this.leave = raid; this.chase = this.lay = false; }
   /** After a raider somebody has marked. Once that is over he sails on from there, and not back to a course nobody means any more. A harbour he was bound for he still makes. */
-  after(): void { this.hunt = true; this.leave = false; if (this.order !== 'go') this.order = 'keep'; }
+  after(): void { this.hunt = true; this.leave = false; if (this.order !== 'go') { this.order = 'keep'; this.place = undefined; } }
   /** No longer after her. */
   quit(): void { this.hunt = this.reck = false; }
   /** Would she truly sink if he took her in now? */
   unfit(s: Sim): boolean { return this.duel.worn(s, this.war); }
-  stop(): void { this.order = 'stop'; this.way = 0; this.bound = undefined; this.chase = this.lay = false; }
+  stop(): void { this.order = 'stop'; this.way = 0; this.bound = this.place = undefined; this.chase = this.lay = false; }
   /** Someone else has the wheel. When they let go he carries on the way they were heading. */
-  rest(s: Sim): void { this.order = 'keep'; this.bound = undefined; this.course = s.heading; this.leave = this.chase = this.lay = false; this.way = 0; this.duel.reset(); }
+  rest(s: Sim): void { this.order = 'keep'; this.bound = this.place = undefined; this.course = s.heading; this.leave = this.chase = this.lay = false; this.way = 0; this.duel.reset(); }
 
   step(d: ShipDef, s: Sim, foe: Sim | undefined, hands: { sail: boolean; anchor: boolean }, t: number, dt: number): number {
     s.pace = 0;
@@ -149,6 +153,7 @@ export class Helmsman {
       return doing;
     }
     if (this.order === 'go') return this.approach(d, s, dt);
+    if (this.place) this.toPlace(s, this.place);
     // Left with the sail in and no orders: she lies where she is.
     if (this.order === 'keep' && this.way > 1.5 && s.speed < this.way * 0.8) {
       // Back to sailing, after stopping for something.
@@ -214,6 +219,12 @@ export class Helmsman {
   /** Has he somewhere to take her, for which the anchor must come up? */
   get bent(): boolean { return this.order === 'sail' || this.order === 'go'; }
 
+  /** Point her at the place on the chart, and stop once she is there, or has slipped by it closer than she can turn. */
+  private toPlace(s: Sim, to: { x: number; z: number }): void {
+    const dx = to.x - s.x, dz = to.z - s.z, far = Math.hypot(dx, dz);
+    this.course = Math.atan2(dx, dz);
+    if (far < PLACE.near || (far < PLACE.near * 3 && Math.abs(wrapAngle(this.course - s.heading)) > 1.4)) this.stop();
+  }
   /** Run up beside something in the water and stop there, with it a boathook's length off the side. */
   private visit(d: ShipDef, s: Sim, to: { x: number; z: number; doing: number }, dt: number): number {
     const dx = to.x - s.x, dz = to.z - s.z, far = Math.hypot(dx, dz), at = Math.atan2(dx, dz), off = wrapAngle(at - s.heading), side = off < 0 ? -1 : 1, beam = d.beam + 2.2;

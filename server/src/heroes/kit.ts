@@ -16,6 +16,8 @@ export interface AbleWorld {
   tell(type: string, m: unknown): void;
   /** The world as they saw it when they pressed: a hook goes to what was under their crosshair, however long the word was on its way. */
   glimpse(p: PlayerSchema, i: PlayerInput): Glimpse;
+  /** How a raider lay so many steps ago, for a throw that takes its time: it flies through the world its thrower saw. */
+  lain(foe: number, ago: number): Pose;
   /** Close a hole for good. */
   seal(hole: HoleSchema): void;
   /** Haul a swimmer in on a line for so many seconds. */
