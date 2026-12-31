@@ -56,6 +56,9 @@ export class Wounds {
       this.put(SCARS + i, now, now ? this.lie(size, h.x < 0 ? -1 : 1, h.z, h.y, 0.85) : NOWHERE);
     }
     if (!fresh) return;
+    // No more of them are sent to be drawn than the last one there is.
+    const low = this.holes.lastIndexOf(1), nailed = this.holes.lastIndexOf(2);
+    this.broken.count = Math.max(1, this.open, low < 0 ? 0 : SCARS + low + 1); this.boards.count = Math.max(1, this.worst, nailed < 0 ? 0 : SCARS + nailed + 1);
     this.broken.instanceMatrix.needsUpdate = this.boards.instanceMatrix.needsUpdate = true;
     this.broken.visible = this.open > 0 || this.holes.includes(1); this.boards.visible = this.worst > this.open || this.holes.includes(2);
   }

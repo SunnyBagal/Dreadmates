@@ -81,7 +81,7 @@ vec3 canvas() {
 /** Colours of a set of sails: the cloth, what it wears to, and what comes through it with the sun behind. */
 export interface Cloth { tint: number; worn: number; through: number; /** How ragged its foot is, 0 to 1. */ rag: number }
 /** Ours: canvas gone the colour of cold ash and gunpowder. */
-export const OUR_CLOTH: Cloth = { tint: 0x2f3032, worn: 0x8b8a87, through: 0x918a80, rag: 0 };
+export const OUR_CLOTH: Cloth = { tint: 0x3a3b3d, worn: 0x8b8a87, through: 0x918a80, rag: 0 };
 /** Theirs: the red of old blood, and in rags. */
 export const RAIDER_CLOTH: Cloth = { tint: 0x5d1512, worn: 0xa8442f, through: 0xd0472a, rag: 1 };
 
@@ -163,6 +163,8 @@ export class Sails {
           // Sun on the far side comes through, but not where the cloth is double.
           float back = max(0.0, -dot(normal, sunV));
           totalEmissiveRadiance += uGlow2 * (0.35 + diffuseColor.rgb * 1.6) * uSun * back * (1.0 - 0.72 * thick) * 0.42;
+          // What sky and sea throw on the side away from the sun, so that no sail is ever a flat black shape.
+          totalEmissiveRadiance += diffuseColor.rgb * uSun * (0.32 - 0.12 * thick) * smoothstep(0.2, 0.0, dot(normal, sunV));
           // By night a little lantern light climbs up from the deck, or black sails would be a hole in the sky.
           totalEmissiveRadiance += diffuseColor.rgb * vec3(0.5, 0.33, 0.2) * uDark * (1.1 - 0.7 * vCloth.y);`);
     };

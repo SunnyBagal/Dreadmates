@@ -321,7 +321,7 @@ function frame(now: number): void {
     holders[i].within = within;
     if (i !== net.slot && (within || hidden(f.x, f.z, 1))) crew[i].mesh.visible = false;
   }
-  ship.peek(camera.position);
+  { const lens = camera.fov / 70; ship.peek(camera.position, lens); for (const f of fight.foes) f.ship.peek(camera.position, lens); }
   drawNames(dt);
 
   renderer.info.reset();
