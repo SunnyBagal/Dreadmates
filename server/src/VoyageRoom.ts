@@ -1,7 +1,7 @@
 import { Room, type Client } from '@colyseus/core';
 import {
   ACES,
-  DT, HEROES, hopAshore, rng,  AWAY, ORDER, BAIL, BO, BODIES, BTN, HULL, canPlank, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LOAD, LOOT, MEN, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
+  DT, HEROES, ISLANDS, startsFor, hopAshore, rng,  AWAY, ORDER, BAIL, BO, BODIES, BTN, HULL, canPlank, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LOAD, LOOT, MEN, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, isleOn, openWater, placeOf, islandAt, islandInSight, landFloor, railTop, shipOfLevel, FOR_SALE, maySail, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
   CHARGE, FOE_MEN, HOTSHOT, HANDS, PISTOL, RIFLE, RAIDER, foeFrame, foeOf, SPY, bursting, freshAble, freshArms, hears, leftBehind, mayAble, onDeck, onFoe, onShip, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
   MARK, RAIDER_SIZE, hides, sightNow,
@@ -20,6 +20,7 @@ import { Diving } from './diving.ts';
 import { Guards } from './guards.ts';
 import { Hands, sound } from './hands.ts';
 import { Haul } from './haul.ts';
+import { Riches } from './riches.ts';
 import { Lookout } from './lookout.ts';
 import { Journal, type Entry } from './journal.ts';
 import { Veil } from './veil.ts';
@@ -106,10 +107,12 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private stormTarget = 0;
   /** Set by tests to sail on with nobody at the wheel, keeping the wheel where it is. */
   private testPace = 0;
+  /** What lies about the islands, on a voyage that is drawn afresh. */
+  private riches: Riches | undefined;
   private v: Vec3 = { x: 0, y: 0, z: 0 };
   private w: Vec3 = { x: 0, y: 0, z: 0 };
 
-  onCreate(options: { t?: number; storm?: number; seed?: number; level?: number; foe?: number; hour?: number; fleet?: number; mates?: number; flag?: string } = {}): void {
+  onCreate(options: { t?: number; storm?: number; seed?: number; level?: number; foe?: number; hour?: number; fleet?: number; mates?: number; flag?: string; /** 1 draws the start, the map and what the islands hold afresh, as every real voyage does. */ drawn?: number; /** Which of `startsFor` to begin at. */ start?: number } = {}): void {
     this.roomId = codes.give(() => this.locked);
     // A seed settles where in the wind and wave pattern a voyage starts, and every throw of the dice in its fights.
     if (options.seed !== undefined) this.dice = rng(finite(options.seed, 0, 1e6, 0) + 1);
@@ -147,7 +150,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.guards = new Guards(this.state, (p, by) => this.hurt(p as PlayerSchema, by), (type, m) => this.tell(type, m), this.dice, (p, b, ago) => this.blows.add(p, b, this.state.t - ago / 60));
     this.guards.ruses = this.battle.ruses;
     this.targets.push(this.guards);
-    this.state.lair = false;
+    this.state.lair = false; for (const _ of ISLANDS) this.state.riches.push(0);
     this.layHoard();
     this.diving = new Diving(this.state, this.haul, (p, by) => this.hurt(p, by));
     this.sharks = new Sharks(this.state, (p, by) => this.hurt(p, by), (x, z) => this.sea.height(x, z), (p) => { const h = this.hullOf(p.frame); return h ? shipToWorld(h.pose, p.x, p.y, p.z, this.w) : p; });
@@ -168,8 +171,15 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     // In tests of other things he keeps to the wheel, the anchor and the guns, unless they ask for the whole of him.
     this.brains.free = options.mates === undefined ? process.env.DM_TEST !== '1' : finite(options.mates, 0, 1, 1) > 0;
     this.enlist();
-    // The voyage begins alongside the pier at home.
+    // The voyage begins alongside the pier at home, or wherever the draw says. Tests of other things all begin the same way.
     Object.assign(this.sim, berthOf(HOME, this.ship.beam));
+    if (options.drawn === undefined ? options.seed === undefined && process.env.DM_TEST !== '1' : options.drawn === 1) {
+      const luck = options.seed === undefined ? Math.random : rng(finite(options.seed, 0, 1e6, 0) + 77), starts = startsFor(this.ship.beam), draw = Math.floor(luck() * starts.length), { isle, ...at } = starts[Math.floor(finite(options.start, 0, starts.length - 1, draw))];
+      Object.assign(this.sim, at);
+      this.haul.redraw(isle, luck);
+      this.riches = new Riches(this.state, this.haul, (type, m) => this.tell(type, m), luck);
+      this.haul.onMap = () => this.riches!.deal();
+    }
     // Tests call the enemy when they want her.
     if (process.env.DM_TEST === '1' || options.foe === 0) { this.raids = false; this.battle.next = Infinity; }
     this.syncShip();
@@ -437,7 +447,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       this.board(f);
     }
     this.arsenal.record(this.pose);
-    this.haul.step(this.sim, this.pose, dt);
+    this.haul.step(this.sim, this.pose, dt); this.riches?.step(dt);
     this.till.step(dt); this.exchange(true);
     this.diving.step(dt);
     this.sharks.step(dt);

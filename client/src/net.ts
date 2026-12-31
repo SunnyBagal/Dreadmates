@@ -9,7 +9,7 @@ interface Fencer { loose: boolean; x: number; y: number; z: number; yaw: number;
 export interface Hole { x: number; y: number; z: number; open: boolean; mend: number; size: number }
 /** `ship` and `fencers` are missing while she is too far off, or too well hidden by the dark, for us to be told of her. */
 interface Raider { is: number; ship?: ShipState; hull?: number; men: number; trick?: number; aces?: number; fencers?: ArrayLike<Fencer> }
-interface Voyage { t: number; storm: number; swell?: Swell; level: number; /** The ship waiting at the next pier, or 0. */ next?: number; captain: number; ship: ShipState; foes: ArrayLike<Raider>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; /** Or the place on the chart he is bound for; both 0 for none. */ toX: number; toZ: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; fleet: number; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
+interface Voyage { t: number; storm: number; swell?: Swell; level: number; /** The ship waiting at the next pier, or 0. */ next?: number; captain: number; ship: ShipState; foes: ArrayLike<Raider>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; /** Or the place on the chart he is bound for; both 0 for none. */ toX: number; toZ: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; /** By island: see `richOf`. */ riches: ArrayLike<number>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; fleet: number; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
 /** The enemy marked for the guns, plus one. */
 interface Voyage { mark?: number }
 /** What the band plays. See `server/src/conductor.ts`. */
@@ -19,7 +19,7 @@ interface Voyage { tune: number; tuneAt: number; take: number; danger: number }
 interface Voyage { works: ArrayLike<Work>; boons: ArrayLike<number>; ults: ArrayLike<number>; /** By slot, for the mates: ORDER and HELM. */ told?: ArrayLike<number>; doing?: ArrayLike<number>; calling: Calling }
 type Input = { data: PlayerInput; send(): number };
 
-export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number; mates?: number; hero?: number; name?: string; team?: number[]; fleet?: number; /** Our own flag, for a ship that is only just setting out. */ flag?: string }
+export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number; mates?: number; drawn?: number; start?: number; hero?: number; name?: string; team?: number[]; fleet?: number; /** Our own flag, for a ship that is only just setting out. */ flag?: string }
 
 /**
  * The place we hold aboard, so that a reload or a lost connection brings us back to it. This tab remembers its own. A tab that is closed
@@ -121,7 +121,7 @@ export class Net {
 
   static async join(o: JoinOptions): Promise<Net> {
     const client = new Client(Net.at(o.port));
-    const options = { seed: o.seed, storm: o.storm, level: o.level, foe: o.foe, hour: o.hour, mates: o.mates, hero: o.hero, name: o.name, team: o.team, fleet: o.fleet, flag: o.flag };
+    const options = { seed: o.seed, storm: o.storm, level: o.level, foe: o.foe, hour: o.hour, mates: o.mates, drawn: o.drawn, start: o.start, hero: o.hero, name: o.name, team: o.team, fleet: o.fleet, flag: o.flag };
     const held = o.roomId ? seat.read(o.roomId) : undefined;
     const old = held && await client.reconnect(held.token).catch(() => undefined);
     const room = old ?? (o.roomId ? await client.joinById(o.roomId, options) : await client.create(ROOM, options));

@@ -1,4 +1,4 @@
-import { BO, ACT, BTN, COUNTER_AT, FRAME, HERO, LOOT, LOOT_SLOTS, MEN, ORDER, PIT, PRIZE, RAIDER, TRADER, TREASURE, atTrader, digSite, inWreck, PLAYER, SHARK, worth, isBucket, floatsFor, foeOf, landFloor, onFoe, onShip } from '@dreadmates/shared';
+import { BO, ACT, BTN, COUNTER_AT, FRAME, HERO, LOOT, LOOT_SLOTS, MEN, ORDER, PIT, PRIZE, RAIDER, TRADER, atTrader, digSite, inWreck, PLAYER, SHARK, worth, isBucket, floatsFor, foeOf, landFloor, onFoe, onShip } from '@dreadmates/shared';
 import { FOE, type Foe } from '../foe.ts';
 import type { Brains } from './brains.ts';
 import { JOB } from './kinds.ts';
@@ -113,7 +113,7 @@ const DIG: Job = {
     if (m.p.load || !(m.p.frame === FRAME.LAND || onShip(m.p.frame)) || !b.leave(m)) return;
     let left = false;
     for (let i = 0; i < PIT; i++) { const a = st.loot[i]; if (a.kind && a.deep && a.frame === FRAME.LAND) left = true; }
-    if (!left || sim.speed > 1 || Math.hypot(sim.x - TREASURE.x, sim.z - TREASURE.z) > TREASURE.r + 40) return;
+    if (!left || sim.speed > 1 || Math.hypot(sim.x - s.isle.x, sim.z - s.isle.z) > s.isle.r + 40) return;
     // He lends a hand once somebody is at the spot, or goes by himself if told to.
     if (errand(b, m, s.x, s.z, 7)) offer(0, 48);
   },

@@ -48,8 +48,8 @@ export const PLAYER = {
 const WHEEL_RATE = 1.9, SPRING_RATE = 2.6, SAIL_RATE = 0.42, TRIM_RATE = 0.7, HAUL_RATE = 0.24, DROP_RATE = 0.9, CLIMB_RATE = 3.3, PEDAL_RATE = 4;
 
 /** What can be in someone's arms, and how much of their speed it leaves them. */
-export const LOAD = { NONE: 0, CHEST: 1, CRATE: 2, /** Never in the arms: it goes straight to the larder. */ FRUIT: 3, /** Goods to sell. */ BARREL: 4, /** Gunpowder: worth a lot, and it goes up. */ POWDER: 5, /** The bailing bucket, empty and full. Never sold. */ BUCKET: 6, BUCKET_FULL: 7, /** A small chest. */ COFFER: 8, /** The guarded hoard of the black island. */ HOARD: 9, /** A bundle of repair planks. */ PLANKS: 10 } as const;
-const PACE: Record<number, number> = { [LOAD.CHEST]: 0.9, [LOAD.CRATE]: 0.9, [LOAD.BARREL]: 0.9, [LOAD.POWDER]: 0.9, [LOAD.COFFER]: 0.95, [LOAD.HOARD]: 0.75, [LOAD.PLANKS]: 0.9, [LOAD.BUCKET_FULL]: 0.95 };
+export const LOAD = { NONE: 0, CHEST: 1, CRATE: 2, /** Never in the arms: it goes straight to the larder. */ FRUIT: 3, /** Goods to sell. */ BARREL: 4, /** Gunpowder: worth a lot, and it goes up. */ POWDER: 5, /** The bailing bucket, empty and full. Never sold. */ BUCKET: 6, BUCKET_FULL: 7, /** A small chest. */ COFFER: 8, /** The guarded hoard of the black island. */ HOARD: 9, /** A bundle of repair planks. */ PLANKS: 10, /** What the islands hide: see `riches.ts`. A cask that floats, a sack the sea spoils, bars that weigh you down, a shell of pearls, and an idol that breaks if you fall with it. */ RUM: 11, SPICE: 12, SILVER: 13, PEARLS: 14, RELIC: 15 } as const;
+const PACE: Record<number, number> = { [LOAD.CHEST]: 0.9, [LOAD.CRATE]: 0.9, [LOAD.BARREL]: 0.9, [LOAD.POWDER]: 0.9, [LOAD.COFFER]: 0.95, [LOAD.HOARD]: 0.75, [LOAD.PLANKS]: 0.9, [LOAD.BUCKET_FULL]: 0.95, [LOAD.RUM]: 0.9, [LOAD.SPICE]: 0.97, [LOAD.SILVER]: 0.72, [LOAD.RELIC]: 0.85 };
 const ease = (p: PlayerState): number => (PACE[p.load] ?? 1) * (p.guard ? WARD.pace : 1);
 
 export const isClimbing = (station: number): boolean => station >= STATION.CLIMB_PORT;
@@ -357,7 +357,8 @@ interface Heft { up: number; down: number; idle: number }
 const FREE: Heft = { up: PLAYER.swim, down: PLAYER.swim, idle: 0.1 }, WOOD: Heft = { up: PLAYER.swim, down: 1.1, idle: 0.9 };
 const HEFT: Record<number, Heft> = {
   [LOAD.CHEST]: { up: 1.6, down: PLAYER.swim, idle: -0.8 }, [LOAD.HOARD]: { up: 1.3, down: PLAYER.swim, idle: -1 }, [LOAD.COFFER]: { up: 2.4, down: PLAYER.swim, idle: -0.3 },
-  [LOAD.CRATE]: WOOD, [LOAD.BARREL]: WOOD, [LOAD.POWDER]: WOOD, [LOAD.PLANKS]: WOOD,
+  [LOAD.CRATE]: WOOD, [LOAD.BARREL]: WOOD, [LOAD.POWDER]: WOOD, [LOAD.PLANKS]: WOOD, [LOAD.RUM]: WOOD, [LOAD.SPICE]: WOOD,
+  [LOAD.SILVER]: { up: 1.2, down: PLAYER.swim, idle: -1.1 }, [LOAD.RELIC]: { up: 2, down: PLAYER.swim, idle: -0.5 },
 };
 const BUOY = { lift: 0.6, from: 2.4, to: 7 } as const;
 /** Someone knocked out floats up. */

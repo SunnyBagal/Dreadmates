@@ -154,6 +154,8 @@ export const VoyageState = schema({
   /** Breath left by crew slot, in hundredths. Only what is below full matters to anyone. */
   breath: t.array('uint8'),
   loot: t.array(LootSchema),
+  /** What each island turned out to hold, and how much of it is left there. 0 until one of the crew has been ashore. See `richly` in the shared rules. */
+  riches: t.array('uint8'),
   flows: t.array(FlowSchema),
   works: t.array(WorkSchema),
   /** By crew slot: what the server has laid on them for a while (bits of BOON), and how full their ultimate is, 0 to 100. */
