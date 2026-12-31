@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { BODIES, BOON, FRAME, HERO, RAIDER, SPILL, STATION, WORK, aimAt, floorAt, foeOf, groundHeight, hullHalfWidth, mayKick, onDeck, onFoe, onShip, potSpot, spillOut, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import { BODIES, BOON, FRAME, HERO, RAIDER, SPILL, STATION, SUPPER, WORK, aimAt, floorAt, foeOf, groundHeight, hullHalfWidth, mayKick, onDeck, onFoe, onShip, potSpot, spillOut, type ShipDef, type Vec3 } from '@dreadmates/shared';
 import { Builder } from '../scene/build.ts';
 import type { Env } from '../scene/env.ts';
 import { surface } from '../scene/water.ts';
 import type { HeroView, View } from './part.ts';
 import { inWorld, stand, workOf } from './place.ts';
+import { bodies } from './woes.ts';
 
 const r = Math.random, off = (by: number): number => (r() - 0.5) * by;
 /** Seconds our own pot stands on trust. Rows and columns of the stew that runs out of it. */
@@ -133,6 +134,15 @@ export class SaffronView implements HeroView {
       v.fight.fx.flameAt(this.a.x + off(0.12), this.a.y + off(0.1), this.a.z + off(0.12), off(0.4), 1.2, off(0.4), 0.06 + r() * 0.04, 0.35);
     }
   }
+  /** Metres of clear air before the breath from here meets the front of somebody, or more than it carries. */
+  private stopped(v: View, at: THREE.Vector3): number {
+    const { look } = this; let near = 99;
+    bodies(v, (b) => {
+      const dx = b.x - at.x, dz = b.z - at.z, flat = Math.hypot(look.x, look.z) || 1, on = (dx * look.x + dz * look.z) / flat, high = at.y + look.y / flat * on;
+      if (on > 0 && Math.abs(dx * look.z - dz * look.x) / flat < b.round + 0.12 && high > b.y - 0.3 && high < b.y + b.tall + 0.3) near = Math.min(near, Math.max(0.35, on - b.round) / flat);
+    });
+    return near;
+  }
   private breath(v: View): void {
     let nearest = 99;
     for (let i = 0; i < BODIES; i++) {
@@ -142,11 +152,17 @@ export class SaffronView implements HeroView {
       if (mine) { at.set(v.eye.x, v.eye.y, v.eye.z); this.look.x = v.look.x; this.look.y = v.look.y; this.look.z = v.look.z; }
       else { at.copy(v.crew[i].group.position); at.y += 1.5; aimAt(p.yaw + (onShip(p.frame) ? v.pose.heading : onFoe(p.frame) ? v.fight.foes[foeOf(p.frame)]?.pose.heading ?? 0 : 0), p.pitch, this.look); }
       nearest = Math.min(nearest, at.distanceTo(v.camera.position));
-      const { look } = this, from = mine && v.first ? 1.1 : 0.35, low = mine && v.first ? 0.38 : 0.05;
+      const { look } = this, near = this.stopped(v, at), from = Math.min(mine && v.first ? 1.1 : 0.35, Math.max(0.3, near - 0.7)), low = mine && v.first ? 0.38 : 0.05;
       for (let n = Math.floor(v.dt * 75 + r()); n > 0; n--) {
         // Carried as far as it burns, small at the lips and broad at the end. Begun anywhere in the frame's own way, so that it never comes in lumps.
-        const wide = r(), fast = 17 - wide * 4, on = from + r() * v.dt * fast;
-        v.fight.fx.flameAt(at.x + look.x * on, at.y - low + look.y * on, at.z + look.z * on, look.x * fast + off(1.6 + wide * 3), look.y * fast + off(1.2 + wide * 2), look.z * fast + off(1.6 + wide * 3), 0.13 + wide * 0.1, 0.4 + r() * 0.16, mine && v.first ? 0.6 : 0.9);
+        const wide = r(), fast = 17 - wide * 4, on = from + r() * Math.min(v.dt * fast, Math.max(0.05, near - from)), thick = mine && v.first ? 0.6 : 0.9;
+        // Somebody stands in it: more than half of it breaks on him and goes round, where it can be seen. Inside him it could not.
+        if (near < SUPPER.far && r() < 0.62) {
+          const g = off(2.6), side = Math.sin(g), flat = Math.hypot(look.x, look.z) || 1, rx = look.z / flat, rz = -look.x / flat, back = near + 0.38 * (1 - Math.cos(g)), up = off(1.5);
+          v.fight.fx.flameAt(at.x + look.x * back + rx * side * 0.52, at.y - 0.35 + look.y * back + up, at.z + look.z * back + rz * side * 0.52, look.x * 3 + rx * side * 5 + off(1), 1.3 + up * 1.6 + r(), look.z * 3 + rz * side * 5 + off(1), 0.17 + r() * 0.13, 0.3 + r() * 0.16, thick);
+          continue;
+        }
+        v.fight.fx.flameAt(at.x + look.x * on, at.y - low + look.y * on, at.z + look.z * on, look.x * fast + off(1.6 + wide * 3), look.y * fast + off(1.2 + wide * 2), look.z * fast + off(1.6 + wide * 3), 0.13 + wide * 0.1, near < SUPPER.far ? Math.max(0.07, (near - on) / fast) : 0.4 + r() * 0.16, thick);
       }
     }
     if (nearest < 90 && (this.roar -= v.dt) < 0) { this.roar = 0.22; v.audio.play(nearest, 24, (g, a) => { a.hiss(0.42 * g, 700 + r() * 500, 260, 0.42, 0, 'bandpass'); a.hiss(0.2 * g, 180, 90, 0.4); }); }

@@ -120,7 +120,9 @@ export class Saffron implements HeroPart {
       aimAt(p.yaw + (h ? h.pose.heading : 0), p.pitch, dir);
       kit.near(eye, SUPPER.far + 3, (f) => {
         const round = f.list.kind === KIND.SHIPS ? SUPPER.side : f.list.kind === KIND.MEN ? 0.6 : 1.2;
-        if (inBreath(eye, dir, f.at, round)) f.list.feel?.(f.id, VERB.BURN, f.list.kind === KIND.SHIPS ? SUPPER.hull : SUPPER.burn, SUPPER.burns, p.slot, eye);
+        if (!inBreath(eye, dir, f.at, round)) return;
+        f.list.feel?.(f.id, VERB.BURN, f.list.kind === KIND.SHIPS ? SUPPER.hull : SUPPER.burn, SUPPER.burns, p.slot, eye);
+        if (f.list.kind === KIND.MEN) f.list.feel?.(f.id, VERB.BLIND, 1, SUPPER.daze, p.slot, eye);
       });
     }
   }

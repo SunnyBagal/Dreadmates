@@ -784,7 +784,8 @@ let held = -1;
 function order(stop: boolean): void {
   if (held < 0 || !net || mode !== 'playing') return;
   held = -1;
-  if (!stop && marked.press(net, fight, camera, env.sight, glass.zoom, audio)) return;
+  // A press a moment too long must not stop the ship when somebody means "at her".
+  if (marked.press(net, fight, camera, env.sight, glass.zoom, audio)) return;
   net.order(stop ? 'stop' : wrapAngle(controls.yaw + (deckPose(net.self.frame)?.heading ?? 0)));
 }
 addEventListener('keyup', (e) => { if (e.code === 'KeyT') order(false); });

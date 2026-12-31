@@ -14,6 +14,7 @@ const LINES = {
   hole: ['Hole below! On it.', 'She\'s leaking!'], bail: ['I\'ll bail.', 'Water\'s rising!'], man: ['Man overboard!', 'Hang on, coming!'], raider: ['Raider! To the guns!', 'Sail! She means trouble.'],
   mark: ['Marked! All guns on her!', 'I see her. She\'s the one!'], after: ['After her!', 'She won\'t get away!'], lost: ['Lost sight of her.', 'She\'s gone. I can\'t see her.'], yours: ['She\'s yours.', 'All yours.'],
   doom: ['{n} seconds and we go under! Take a gun and I\'ll patch her!', 'She\'s filling! {n} seconds! Take this gun and I\'ll mend!'],
+  unfit: ['She\'d sink under us! T again and I\'ll go in all the same.', 'We\'d go under first! T again if you mean it.'], reck: ['In we go, then!', 'On your head be it! At her!'],
   sheer: ['Too much water in her! Sheering off!', 'She can\'t take more. Sheering off!'],
   keg: ['Powder! Run!', 'It\'s lit!'], hurt: ['Argh!', 'That stung.'], haul: ['Got one.', 'Up she comes.'], dig: ['Here, I\'ll help dig.', 'Pass me a spade.'], ashore: ['Wait for me!', 'Coming with you.'], up: ['Up you get.', 'On your feet.'], heavy: ['Heavy, this.', 'Mind your backs.'],
 } as const;
