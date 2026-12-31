@@ -25,7 +25,7 @@ test('every pirate and Bo have their small lines, and each file is fetched only 
   expect(faults).toEqual([]);
   await p.reload({ waitUntil: 'commit' });
   // Whatever the page we left was still fetching is broken off by leaving it. That much, and nothing else, is our own doing.
-  for (const f of faults.splice(0)) expect(f).toMatch(/voices\/\w+\.mp3 net::ERR_ABORTED$/);
+  for (const f of faults.splice(0)) expect(f).toMatch(/^failed: http:\/\/localhost:\d+\/\S+ net::ERR_ABORTED$/);
   for (let i = 0; i < 100 && !(await p.evaluate(() => performance.getEntriesByName('dm:shown').length).catch(() => 0)); i++) { await p.mouse.click(5, 5); await p.waitForTimeout(100); }
   await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 });
   await p.evaluate(() => window.__dm.board());

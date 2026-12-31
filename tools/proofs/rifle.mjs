@@ -4,7 +4,7 @@ import { HERO, STATION } from '../../shared/src/index.ts';
 import { crew } from '../crewplay.mjs';
 let bad = 0; const say = (ok, t) => { if (!ok) bad++; console.log(`${ok ? 'yes' : 'NO '}  ${t}`); };
 for (const line of process.argv[2] ? [process.argv[2]] : ['good', 'far']) {
-  const c = await crew([HERO.GALE, HERO.NIX], { line }), [a, b] = c.ps;
+  const c = await crew([HERO.GALE, HERO.NIX], { line, mates: 0 }), [a, b] = c.ps;
   await a.evaluate(() => {
     const D = window.__dm, n = D.net(), on = n.onBattle; window.balls = [];
     n.onBattle = (k, m) => { on(k, m); if (k === 'shot' && m.slot === n.slot) window.balls.push({ k: m.k, head: !!m.head }); };
