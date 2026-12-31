@@ -310,7 +310,6 @@ export class Audio {
   }
   /** Timbers under strain. */
   groan(far: number, loud: number): void { const v = this.near(far, 20) * loud; if (v < 0.02) return; this.tone(0.3 * v, 62, 108, 0.75, 0, 'sawtooth'); this.tone(0.2 * v, 91, 57, 0.9, 0.1, 'sawtooth'); this.hiss(0.3 * v, 700, 220, 0.8, 0, 'bandpass'); }
-  chain(far: number): void { const v = this.near(far, 18); if (v < 0.02) return; for (let i = 0; i < 14; i++) this.tone(0.07 * v, 1500 + Math.random() * 1300, 1200, 0.06, i * 0.075, 'triangle'); this.groan(far, 0.5); }
   stomp(far: number, loud: number): void { const v = this.near(far, 18) * loud; if (v < 0.02) return; this.tone(0.8 * v, 92, 32, 0.3); this.hiss(0.45 * v, 900, 120, 0.28); }
   bell(times: number): void {
     if (!this.near(0, 1)) return;

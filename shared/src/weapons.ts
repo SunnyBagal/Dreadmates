@@ -180,6 +180,14 @@ export const RAIDER_POSTS = (d: ShipDef): { x: number; y: number; z: number; cro
   const helm = d.stations[0];
   return [{ x: helm.x, y: helm.y, z: helm.z, crosses: false }, { x: 1.35, y: d.deck, z: -2.35, crosses: true }, { x: 1.05, y: d.deck, z: 4.25, crosses: true }, { x: 0.7, y: d.deck, z: 5.4, crosses: true }];
 };
+/** How far fore and aft of his place each may step, and how long he stays at one spot. */
+const STEPS = [[0, 0], [-0.3, 0.35], [-0.5, 0.2], [-0.3, 0.9]] as const, STAYS = 3.4;
+/** Nobody stands still to be shot at: where one of them has stepped to by now, in metres from his place. The same for whoever asks, so it need not be sent. */
+export function sidestep(foe: number, man: number, t: number): number {
+  const s = STEPS[man]; if (!s || !man) return 0;
+  const k = Math.floor(t / STAYS + man * 0.37 + foe * 0.53), v = Math.sin(k * 12.9898 + man * 78.233 + foe * 37.7) * 437.585;
+  return s[0] + (s[1] - s[0]) * (v - Math.floor(v));
+}
 /**
  * How they fight with cutlasses. `near`: metres at which they put up their muskets for steel. `pace`: how they close, as a share of a run. `at`: from how
  * far they strike, and `reach` how far that carries. `ring`: where those wait whose turn it is not, with no more than `most` at you at once.

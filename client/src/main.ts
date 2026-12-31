@@ -39,6 +39,7 @@ import { Stats } from './stats.ts';
 import { Feel } from './feel.ts';
 import { C, S } from './timeline.ts';
 import { Warm, drawn } from './warm.ts';
+import { Dazed } from './dazed.ts';
 import { Weapons } from './weapons.ts';
 import { BucketView } from './scene/bucket.ts';
 import { lookOf } from './scene/newcomers.ts';
@@ -188,6 +189,7 @@ resize();
 controls.free = loose;
 const hud = new Hud(), advice = new Advice(), orders = new Orders(controls, $('hud'), (hero) => chooser.face(hero)), chatter = new Chatter(), lookout = new Lookout($('hud'), (hero) => chooser.face(hero)), marked = new Mark($('hud')), point = new Point($('hud')), stall = new Stall($('hud')), chart = new SeaChart($('hud'), controls);
 const stats = new Stats();
+const dazed = new Dazed(renderer.domElement);
 const sea = new Sea();
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
 const rig: ShipPose = { wheel: 0, sail: 0, trim: 0, anchor: 1, fill: 0.5, heading: 0, wind: 0 };
@@ -253,7 +255,7 @@ function frame(now: number): void {
 
   if (stale) { stale = false; refit(); }
   const T = net.timeline.now, t = T[S.t], storm = T[S.storm];
-  sea.swell = net.voyage.swell;
+  sea.swell = net.voyage.swell; sea.maw = net.voyage.maw;
   sea.set(t, storm);
   env.update(t, storm);
   const swing = wrapAngle(T[S.heading] - lastHeading) / dt;
@@ -364,6 +366,7 @@ function frame(now: number): void {
   const drawing = performance.now(), weigh = easing && warm.done && pace.asks;
   if (warm.shown) wake.render(renderer, camera.position.x, camera.position.z, dt);
   if (mode === 'choosing') chooser.frame(renderer, dt); else warm.render();
+  if (mode === 'playing') dazed.update(net.self, sway, performance.now() * 0.001, audio);
   if (!warm.done) return;
   stats.calls = renderer.info.render.calls;
   stats.triangles = renderer.info.render.triangles;
@@ -391,7 +394,7 @@ function drawNames(dt: number): void {
     const her = n.voyage.foes[f.id], called = her?.called?.split(' ');
     if (f.seen) planks.push({ def: RAIDER, pose: f.pose });
     for (let i = 0; i < FOE_MEN; i++) {
-      const at = f.id * FOE_MEN + i, up = f.seen && !title && !!called?.[i] && f.men.stands(i), h = hats[at];
+      const at = f.id * FOE_MEN + i, up = f.seen && !title && !!called?.[i] && f.men.stands(i) && !(f.men.over[i] && f.men.place(i).y < -0.4), h = hats[at];
       if (up) {
         const { x, y, z } = f.crew[i].group.getWorldPosition(foot); f.crew[i].crest(look).sub(foot);
         if (h.y === 0) h.copy(look); else h.lerp(look, 1 - Math.exp(-dt * 9));

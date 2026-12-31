@@ -1,5 +1,5 @@
 import {
-  CHOIR, GUN, HAVEN, HOTSHOT, MEN, ISLANDS, PLAY, PRIZE, RAIDER, ROCKS, SKIP, TRICK, VERB, WORLD_RADIUS, ballAt, callsigns, clamp, dealAces, heelOver, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip, worldToShip,
+  CHOIR, GUN, HAVEN, HOTSHOT, MEN, ISLANDS, PLAY, PRIZE, RAIDER, ROCKS, SKIP, TRICK, VERB, WORLD_RADIUS, ballAt, callsigns, clamp, dealAces, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip, worldToShip,
   FOES, FOE_MEN, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import { FOE, Foe, berthFoes, freshShip, type Sim } from './foe.ts';
@@ -80,6 +80,7 @@ export class Battle {
     berthFoes(st);
     this.ruses = new Ruses(st);
     this.foes = Array.from({ length: FOES }, (_, i) => new Foe(st, i, this.ruses));
+    this.foes.forEach((f) => { f.aces.wets = (s) => { this.drown(s); }; f.aces.stage = f.tricks.stage = this.foes[0].aces.stage; });
   }
   /** Is any raider there at all, in whatever state? */
   get any(): boolean { return this.foes.some((f) => f.is !== FOE.NONE); }
@@ -178,7 +179,7 @@ export class Battle {
     if (f.flood < 1 && ours.flood < 1) shipsApart(this.def, ours, RAIDER, f);
     this.tug(f, dt);
     shipPose(RAIDER, f, f.turn, sea, f.pose);
-    f.list = heelOver(f.pose, f.list, f.flood < 1 ? f.heel : 0, dt); this.toss(f);
+    this.toss(f);
     if (f.is === FOE.TAKEN && (f.held += dt) > PRIZE.rest) f.flood = Math.min(1, f.flood + PRIZE.fill * dt);
     if (f.flood >= 1 && f.is !== FOE.SINKING) { if (f.is === FOE.SAILING) this.send('news', 'foe-sunk'); f.is = FOE.SINKING; }
     if (f.flood >= 2) this.gone(f, RAID.again);
@@ -226,7 +227,7 @@ export class Battle {
     for (const f of this.foes) f.hard *= RAID.each;
   }
 
-  /** Two heroes go aboard her, none that anybody in our crew plays. */
+  /** Four heroes go aboard her, none that anybody in our crew plays. */
   private man(f: Foe, taken: readonly number[]): void { f.aces.deal(dealAces([...(this.st.players?.values() ?? [])].map((p) => p.hero), taken, this.random)); }
 
   /** How hard the next is: by the chests we have sold, whether she is the first since the last of them, and how many people are aboard to meet her. */
@@ -283,8 +284,6 @@ export class Battle {
 
   /** Can this gun be brought on to us from where she lies, or on to where her gunners think we are? Leaves how in `aim`. */
   private bears(f: Foe, gun: number, ours: Sim, pose: Pose): boolean {
-    // Held over, the guns on her low side look into the sea.
-    if (f.heel && RAIDER.cannons[gun].side === -Math.sign(f.heel)) return false;
     const at = this.ruses.seeming?.(f, pose) ?? ours;
     const a = solve(RAIDER, f.pose, gun, f.speed, at.x, at.z, pose.y + 1.1, Math.sin(at.heading) * at.speed, Math.cos(at.heading) * at.speed, this.aim);
     return Math.abs(a.traverse) <= RAID.traverse && a.range <= RAID.reach;
