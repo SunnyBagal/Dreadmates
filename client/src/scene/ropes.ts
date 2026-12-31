@@ -4,8 +4,8 @@ import type { V } from './build.ts';
 
 /** Tarred standing rigging, and paler hemp for what is hauled on. */
 export const TARRED = 0x1f1915, HEMP = 0x6f5c42, BLOCK = 0x3a281a;
-/** An end that goes with a yard: how much of the yard's swing it takes, and how far it rises when the sail comes in. */
-export interface End { swing?: number; lift?: number }
+/** An end that goes with a yard: how much of the yard's swing it takes, and how far it rises when the sail comes in. One that is `loose` is taken in with its sail, to its other end. */
+export interface End { swing?: number; lift?: number; loose?: boolean }
 
 /**
  * All the lines of a ship in one piece. Each stretch is one flat strip that always turns its face to you and is lit as if it
@@ -21,7 +21,7 @@ export class Ropes {
     this.c.setHex(hex);
     for (const [p, q, e, f, way] of [[a, b, from, to, 1], [b, a, to, from, -1]] as const) for (const side of [1, -1]) {
       this.here.push(...p); this.there.push(...q); this.turn.push(z, e.swing ?? 0, f.swing ?? 0, r);
-      this.edge.push(side * way, e.lift ?? 0, f.lift ?? 0); this.colour.push(this.c.r, this.c.g, this.c.b);
+      this.edge.push(side * way, e.loose ? -99 : e.lift ?? 0, f.loose ? -99 : f.lift ?? 0); this.colour.push(this.c.r, this.c.g, this.c.b);
     }
     this.index.push(at, at + 1, at + 2, at + 1, at + 3, at + 2);
     return this;
@@ -63,8 +63,8 @@ export class RopesMesh {
         vec3 swung(vec3 p, float by, float lift) { float a = uTrim * by, c = cos(a), s = sin(a), z = p.z - turn.x; return vec3(p.x * c + z * s, p.y + lift * (1.0 - uSet), z * c - p.x * s + turn.x); }`)
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
         .replace('#include <project_vertex>', /* glsl */ `
-        vec4 mvPosition = modelViewMatrix * vec4(swung(position, turn.y, edge.y), 1.0);
-        vec3 far = (modelViewMatrix * vec4(swung(there, turn.z, edge.z), 1.0)).xyz;
+        vec4 mvPosition = modelViewMatrix * vec4(edge.y < -50.0 ? mix(there, position, max(uSet, 0.01)) : swung(position, turn.y, edge.y), 1.0);
+        vec3 far = (modelViewMatrix * vec4(edge.z < -50.0 ? there : swung(there, turn.z, edge.z), 1.0)).xyz;
         vSide = normalize(cross(far - mvPosition.xyz, mvPosition.xyz) + vec3(1e-6)) * edge.x;
         // Half a dot at least, whatever the lens. Finer than that it fades instead.
         float dot1 = max(0.0, -mvPosition.z) / projectionMatrix[1][1] * 0.0011;
