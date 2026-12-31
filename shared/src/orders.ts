@@ -55,12 +55,14 @@ export const HELM = {
   WAVE: 24,
   /** Side by side with a raider, near enough for every power to reach her. */
   BESIDE: 25,
+  /** Away from a hole in the sea, and from a tornado. */
+  WHIRLPOOL: 26, TORNADO: 27,
 } as const;
 /** How the display says it. */
 export const HELM_SAYS: Record<number, string> = {
   [HELM.WAITING]: 'waiting for orders', [HELM.FIGHTING]: 'bringing the guns to bear', [HELM.STOPPING]: 'stopping the ship', [HELM.MOORING]: 'coming alongside',
   [HELM.CLOSING]: 'closing on her', [HELM.BROADSIDE]: 'holding her broadside on', [HELM.STERN]: 'crossing her stern', [HELM.EASING]: 'easing off to bail and patch',
   [HELM.RUNNING]: 'running from her', [HELM.FINISHING]: 'turning in to finish her', [HELM.FETCHING]: 'going back for a swimmer', [HELM.SALVAGE]: 'making for the loot', [HELM.CASTING]: 'casting off', [HELM.GUNNING]: 'at the guns',
-  [HELM.BOARDING]: 'laying her alongside', [HELM.WAVE]: 'meeting the great wave', [HELM.BESIDE]: 'keeping her side by side',
+  [HELM.BOARDING]: 'laying her alongside', [HELM.WAVE]: 'meeting the great wave', [HELM.WHIRLPOOL]: 'keeping clear of the whirlpool', [HELM.TORNADO]: 'keeping clear of the tornado', [HELM.BESIDE]: 'keeping her side by side',
   [HELM.PATCHING]: 'patching below', [HELM.BAILING]: 'bailing', [HELM.HANDLING]: 'seeing to the loot', [HELM.DIGGING]: 'digging', [HELM.ON_FOOT]: 'fighting', [HELM.FOLLOWING]: 'going with you', [HELM.POSTED]: 'staying where he was told', [HELM.RESCUING]: 'fetching a swimmer',
 };

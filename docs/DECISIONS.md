@@ -319,3 +319,5 @@
 **Smoke's bomb is 8.4 m across and lands where it is aimed; in the great fog nothing is seen past about 70 m,** for raiders lie at 25 to 60 m and one must still be able to aim from inside.
 
 **A helm put hard over at once always gets clear of the whirlpool.** Its eye opens off the ship's own beam, on the side away from whoever called it.
+
+**The great fog is drawn 1.7 times as wide from outside as its rule,** with a thin edge; who is hidden still goes by the rule. It hides smoke, lightning and the tornado, never fire.

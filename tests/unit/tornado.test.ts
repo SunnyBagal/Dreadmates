@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FRAME, ISLANDS, LIFT, LOOT, ROCKS, SHIPS, WORLD_RADIUS, inRock, shipToWorld, Sea, TORNADO, drawn, holdAt, noTornado, shipPose, shove, stillThere, tornadoAt, tornadoForce } from '@dreadmates/shared';
+import { BTN, FRAME, ISLANDS, LIFT, LOOT, ROCKS, SHIPS, WORLD_RADIUS, inRock, shipToWorld, Sea, TORNADO, drawn, holdAt, noTornado, shipPose, shove, stillThere, tornadoAt, tornadoForce } from '@dreadmates/shared';
 import { astray, nearestAfloat, type Goal } from '../../client/src/goal.ts';
 import { Whirler } from '../../server/src/tornado.ts';
 import { TestRoom, idle } from './room.ts';
@@ -167,6 +167,16 @@ describe('the tornado', () => {
     const at = (x: number, kind: number, deep = false): any => ({ kind, by: 0, deep, frame: FRAME.WATER, x, y: 0, z: 0 }), loot = [at(120, LOOT.CHEST, true), at(20, LOOT.BARREL), at(60, LOOT.COFFER, true), at(10, LOOT.PLANKS)];
     expect([...nearestAfloat(loot, { x: 0, z: 0 }, new Int8Array(3), [0, 2])]).toEqual([2, 0, 3]);
     expect([...nearestAfloat(loot, { x: 0, z: 0 }, new Int8Array(3))]).toEqual([3, 1, -1]);
+  });
+  it('has Bo fetch the friend who is still in the sea when somebody else has woken aboard with F', () => {
+    const { r, a, st } = out({}, { mates: 1 }), b = r.join('b', { hero: 5 }); r.cheat('a', { tornado: 40 });
+    for (let i = 0; i < 60 * 60 && (a.frame === FRAME.SHIP || b.frame === FRAME.SHIP); i++) r.step({ a: idle(), b: idle() });
+    expect(b.frame).toBe(FRAME.WATER);
+    r.run(2, { a: idle(), b: idle() });
+    for (let i = 0; i < 60 * 5 && a.frame !== FRAME.SHIP; i++) r.step({ a: idle({ buttons: i ? BTN.USE : 0 }), b: idle() });
+    expect(a.frame).toBe(FRAME.SHIP); expect(b.frame).toBe(FRAME.WATER); expect(Math.hypot(st.ship.x - b.x, st.ship.z - b.z)).toBeGreaterThan(100);
+    for (let i = 0; i < 60 * 60 && b.frame !== FRAME.SHIP; i++) r.step({ a: idle(), b: idle() });
+    expect(b.frame).toBe(FRAME.SHIP); expect(st.hp[b.slot]).toBeGreaterThan(0);
   });
   it('never wanders near an island, and lets a ship at anchor lie', () => {
     let steps = 0, way = 0;
