@@ -99,6 +99,8 @@ export class Stage {
     if (this.still.matches) dt = 0;
     this.time += dt;
     this.studio.visible = heroes; this.fleet.visible = !heroes;
+    // Tarred hulls and charcoal sails want a stronger sun than faces do, and they stand far enough off for the haze to swallow them.
+    this.sun.intensity = heroes ? 3.4 : 7.5; (this.scene.fog as THREE.FogExp2).density = heroes ? 0.0035 : 0.0012;
     const units = heroes ? Math.max(2.36 / box.height, 1.46 / box.width) : Math.max(43 / box.height, 150 / box.width);
     const far = units * h / (2 * Math.tan(cam.fov * Math.PI / 360));
     if (this.lastBox !== box) {
@@ -165,7 +167,7 @@ export class Stage {
       for (let j = 0; j < 7; j++) g.fillRect(-1, .08 + j * .1, 2, .082 - .009 * j);
       g.restore();
       glow(x, foot, .67 / units, .09 / units, '#03080ef5');
-    } else glow(x, y, innerWidth * .8, innerHeight * .65, '#385468');
+    } else glow(x, y, innerWidth * .8, innerHeight * .65, '#6d8796');
     this.backdrop.needsUpdate = true;
   }
 }
