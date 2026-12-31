@@ -345,8 +345,7 @@ export class Haul {
         }
       }
     }
-    // At the counter E opens the trader's board instead.
-    if (fresh & BTN.EAT && st.hp[s] > 0 && !(p.frame === FRAME.LAND && atTrader(p.x, p.z))) {
+    if (fresh & BTN.EAT && st.hp[s] > 0) {
       if (st.food > 0 && st.hp[s] < HP.full && this.bite[s] <= 0 && p.station === STATION.NONE) this.bite[s] = FOOD.bite;
     }
     if (this.bite[s] > 0) {

@@ -49,9 +49,9 @@ describe('mending her', () => {
     w.room.run(12); expect(w.at()).toBe(-1); expect(w.men.every((m: any) => !m.loose)).toBe(true);
   });
   it('costs her a musket and slows her guns', () => {
-    const w = off(); expect(w.f.crew.hands).toBe(2);
+    const w = off(); expect(w.f.crew.hands).toBe(3);
     w.hole(4); w.room.run(5);
-    expect(w.f.crew.hands).toBe(1);
+    expect(w.f.crew.hands).toBe(2);
     w.r.battle.holdFire = false;
     const who = w.at(); expect(who).toBeGreaterThan(0);
     for (let n = 0; n < 60 * 15; n++) { w.room.step(); if (w.men[who].work) expect(w.r.state.foes[0].men & (MEN.aim << (who - 1))).toBe(0); }
@@ -61,8 +61,8 @@ describe('mending her', () => {
     const who = w.at(), open = w.f.hurts.open; w.f.crew.strike(who, RAIDERS.health * 3);
     w.room.step(); expect(w.at()).toBe(-1);
     w.room.run(2); expect(w.f.hurts.open).toBe(open);
-    for (let n = 0; n < 600 && w.at() < 0; n++) w.room.step(); expect(w.at()).toBe(3 - who);
-    w.f.crew.strike(3 - who, RAIDERS.health * 3); w.room.run(12);
+    for (let n = 0; n < 600 && w.at() < 0; n++) w.room.step(); const next = w.at(); expect(next).toBeGreaterThan(0); expect(next).not.toBe(who);
+    for (const i of [1, 2, 3]) w.f.crew.strike(i, RAIDERS.health * 3); w.room.run(12);
     expect(w.at()).toBe(-1); expect(w.f.hurts.open).toBeGreaterThan(0); expect(w.f.is).toBe(FOE.SAILING);
   });
   it('is dropped for steel when we come aboard', () => {

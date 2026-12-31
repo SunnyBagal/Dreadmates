@@ -1,4 +1,4 @@
-import { GRAPNEL, HOTSHOT, PLAY, RAIDER, SMOKE, TRICK, TRICKS, WORK, nearSpot, onFoe, packTrick, passes, railSpot, shipToWorld, worldToShip, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import { FOE_MEN, GRAPNEL, HOTSHOT, PLAY, RAIDER, SMOKE, TRICK, TRICKS, WORK, nearSpot, onFoe, packTrick, passes, railSpot, shipToWorld, worldToShip, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
 import { MOOD } from './captain.ts';
 import type { Foe, Sim } from './foe.ts';
 import type { VoyageState } from './schema.ts';
@@ -81,7 +81,7 @@ export class Tricks {
   private hand(): number {
     const crew = this.foe.crew!;
     if (this.kind === TRICK.SMOKE) return crew.up(0) ? 0 : -1;
-    for (const i of [1, 2]) { const m = crew.fencers.men[i]; if (crew.up(i) && !m.over && !m.leap && !m.errand && !crew.fencers.busy(i)) return i; }
+    for (let i = 1; i < FOE_MEN; i++) { const m = crew.fencers.men[i]; if (crew.up(i) && !m.over && !m.leap && !m.errand && !crew.fencers.busy(i)) return i; }
     return -1;
   }
   /** Over our rail, at the place nearest to him who throws. */

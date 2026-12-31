@@ -181,14 +181,14 @@ const SHOTS = {
   shopside: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: TRADER.x + 17, y: 5, z: TRADER.z - 7 }, to: { x: TRADER.x + 11, y: 3.5, z: TRADER.z } } },
   shopin: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: TRADER.x + 12.9, y: 3.6, z: TRADER.z + 0.7 }, to: { x: TRADER.x + 9.5, y: 3.3, z: TRADER.z - 0.3 } } },
   // The trader's price list: with gold to spend, with little, with a barrel in the arms, and on small and large windows.
-  stall: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 0.4, pitch: -0.05, test: { gold: 840 }, key: 'KeyE', hold: 300 },
-  stallpoor: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 0.4, pitch: -0.05, test: { gold: 45, stock: [0, 1, 2], planks: 5 }, key: 'KeyE', hold: 300 },
-  stallsmall: { at: 'trader', storm: 0, wait: 2500, size: [960, 540], ashore: 'shop', back: 0.4, pitch: -0.05, test: { gold: 840, hands: 4 }, key: 'KeyE', hold: 300 },
-  stallbig: { hour: 22.5, at: 'trader', storm: 0, wait: 2500, size: [2560, 1440], ashore: 'shop', back: 0.4, pitch: -0.05, test: { gold: 4200 }, key: 'KeyE', hold: 300 },
+  stall: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 0.4, pitch: -0.05, test: { gold: 840 }, key: 'KeyF', hold: 300 },
+  stallpoor: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 0.4, pitch: -0.05, test: { gold: 45, stock: [0, 1, 2], planks: 5 }, key: 'KeyF', hold: 300 },
+  stallsmall: { at: 'trader', storm: 0, wait: 2500, size: [960, 540], ashore: 'shop', back: 0.4, pitch: -0.05, test: { gold: 840, hands: 4 }, key: 'KeyF', hold: 300 },
+  stallbig: { hour: 22.5, at: 'trader', storm: 0, wait: 2500, size: [2560, 1440], ashore: 'shop', back: 0.4, pitch: -0.05, test: { gold: 4200 }, key: 'KeyF', hold: 300 },
   carrybarrel: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 9, pitch: -0.05, test: { hands: 4 } },
   carrykeg: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 9, pitch: -0.1, test: { hands: 5 }, third: true },
   shopthird: { at: 'trader', storm: 0, wait: 2500, ashore: 'shop', back: 0.2, pitch: -0.1, test: { hands: 1 }, third: true },
-  eat: { at: 'home', storm: 0, wait: 2500, test: { hurt: 50 }, key: 'KeyE', hold: 700 },
+  eat: { at: 'home', storm: 0, wait: 2500, test: { hurt: 50 }, key: 'KeyG', hold: 700 },
   // Three finds from one pit: digging the second, and all three out.
   dug: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 1.4, pitch: -0.45, key: 'KeyF', hold: 5550 },
   deeper: { at: 'treasure', storm: 0, wait: 2500, ashore: 'site', back: 1.4, pitch: -0.45, key: 'KeyF', hold: 8600 },
@@ -339,12 +339,14 @@ for (const [n, level, k] of [['sloop', 4, 0.8], ['cutter', 1, 1], ['brig', 2, 1.
     [`helm_${n}`]: { level, storm: 0, hour: 11, sail: 1, wait: 4000, station: 1, yaw: 0, pitch: 0.05 }, [`chase_${n}`]: { level, storm: 0, hour: 11, sail: 1, wait: 4000, station: 1, third: true, yaw: 0, pitch: -0.1 },
     [`up_${n}`]: { level, storm: 0, hour: 11, sail: 1, wait: 3000, place: [d.beam * 0.42, d.deck, d.mast.z - 2.6 * k], yaw: -0.25, pitch: 0.8 },
     [`nest_${n}`]: { level, storm: 0, hour: 11, sail: 1, wait: 3000, place: [0.2, d.nest.y, d.mast.z - 0.7], yaw: 0, pitch: -0.05 },
-    [`full_${n}`]: side, [`dusk_${n}`]: { ...side, hour: 19.6 }, [`night_${n}`]: { ...side, hour: 23 }, [`storm_${n}`]: { ...side, storm: 1, sail: 0.7 }, [`furled_${n}`]: { ...side, sail: 0 },
+    [`full_${n}`]: side, [`dusk_${n}`]: { ...side, hour: 19.6 }, [`night_${n}`]: { ...side, hour: 23 }, [`storm_${n}`]: { ...side, storm: 1, sail: 0.7 }, [`furled_${n}`]: { ...side, sail: 0, test: { anchor: 1, sail: 0, speed: 0 } },
     [`bowon_${n}`]: { ...side, cam: ship([8 * k, 3 * k, 19 * k], [0, 5.2 * k, 0]) }, [`aft_${n}`]: { ...side, cam: ship([8 * k, 3.4 * k, -19 * k], [0, 4.6 * k, 0]) }, [`sun_${n}`]: { ...side, hour: 18.4, cam: ship([13 * k, 3 * k, -13 * k], [0, 6 * k, 2]) },
     [`sternclose_${n}`]: { ...side, cam: ship([3 * k, 2.6 * k, d.stern - 5 * k], [0, d.deck * 0.9, d.stern]) }, [`bowclose_${n}`]: { ...side, cam: ship([4.4 * k, 2.4 * k, d.bow + 3.4 * k], [0, d.deck * 0.9, d.bow - 1]) },
     [`far_${n}`]: { ...side, cam: ship([-195, 6, 44], [0, 8, 0]) },
   });
 }
+// Either side of where a raider changes to her plain far shape. See `peek` in shipmesh.ts.
+for (const far of [70, 90]) SHOTS[`foeswap${far}`] = { storm: 0, hour: 11, wait: 3000, foe: { far, bearing: 1.5, heading: 0.4 }, test: { holdFire: true }, cam: ship([3, 6, 0], [60, 5, 4]) };
 // The raider beside ours, near, and at 200 metres by day, at dusk and at night.
 for (const [n, hour, storm] of [['', 11, 0], ['dusk', 19.6, 0], ['night', 23, 0], ['storm', 11, 1]]) Object.assign(SHOTS, {
   [`foenear${n}`]: { storm, hour, sail: 1, wait: 3500, foe: { far: 30, bearing: 1.5, heading: 0 }, test: { holdFire: true }, cam: ship([-14, 5, -12], [16, 6, 2]) },

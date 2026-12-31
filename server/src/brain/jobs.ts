@@ -13,6 +13,7 @@ export const JOBS: readonly Job[] = [...AT_SEA, ...FINDS, ...HELP, ...COMPANY];
 /** Which jobs an order speaks for. */
 export const ORDERED: Record<number, number[] | undefined> = {
   [ORDER.BAIL]: [JOB.BAIL, JOB.HOME], [ORDER.MEND]: [JOB.MEND, JOB.PLANK, JOB.HOME], [ORDER.GUNS]: [JOB.GUN, JOB.HOME], [ORDER.LOOT]: [JOB.HOOK, JOB.RAISE, JOB.DIG, JOB.LIFT, JOB.STOW, JOB.SELL, JOB.SWIM],
+  [ORDER.SAVE]: [JOB.MEND, JOB.PLANK, JOB.BAIL, JOB.HOME],
   [ORDER.FOLLOW]: [JOB.FOLLOW], [ORDER.FIGHT]: [JOB.FIGHT], [ORDER.FETCH]: [JOB.STEER, JOB.WEIGH, JOB.RESCUE], [ORDER.HOLD]: [JOB.HOLD],
 };
 /** How the display puts it, when it is Bo. */

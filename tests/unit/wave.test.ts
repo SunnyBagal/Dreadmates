@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HELM, HERO, STATION, wrapAngle } from '@dreadmates/shared';
+import { FRAME, HELM, HERO, STATION, wrapAngle } from '@dreadmates/shared';
 import { TestRoom, idle } from './room.ts';
 import { reefs, wave } from './wave.ts';
 
@@ -19,6 +19,8 @@ describe('whoever steers for us, and the great wave', () => {
   /** A calm sea, Bo sailing, and Gale's shout for a wave that will take her on the side. */
   const shout = () => {
     const r = new TestRoom({ seed: 3, mates: 1 }), { room } = r, p = r.join('g', { hero: HERO.GALE }), a = r.join('a', { hero: HERO.NIX }), s = room.sim;
+    // Nothing afloat: he rightly goes out of his way for a barrel, and that is not what is asked here.
+    for (const l of room.state.loot) if (l.frame === FRAME.WATER) l.kind = 0;
     r.cheat('g', { at: [0, 0, 0], anchor: 0, sail: 1, speed: 6, ult: 100 });
     return { r, room, s, a, call: () => room.ables.ults.press(p, idle({ aimYaw: s.heading + SIDE })), rolled: () => r.sent.some((m) => m.type === 'able' && m.m.k === 'rolled' && m.m.ship === 0) };
   };
