@@ -28,6 +28,7 @@ Open http://localhost:5173 and use **Copy invite link**. A friend on the same ne
 | Mouse and click at a cannon | Point the gun and fire. The marks show the distance, and the line ends where the ball meets the sea. Hold to keep firing as it loads |
 | T | Tell Bo, your helmsman, to sail the way you are looking. Look at an island and he docks there. Ashore, T calls the ship to you. Hold T to stop the ship. On a raider, T marks her for every gun and Bo goes after her |
 | E | Tap: give the mates the order that makes most sense now, which stands in small letters under the compass. Hold: guns, board her, save the ship, loot, with me or stay here, as you see fit. Lean the mouse and let go. With E held, 1 to 4 choose the mate, Q calls for an ability and X for an ultimate |
+| M | The sea chart: islands, your ship, friends, the wind, what the crew have marked, and raiders and cargo while you can see them. The captain clicks a place and Bo sails there. M or Esc folds it up |
 | Hold R below deck | Patch holes, then nail planks over the damage. Planks bring the hull back, patches only stop the leak |
 | F with the bucket | Take it from the front of the mast, fill it below, throw it over the side (or click). The prompt counts how many are left |
 | Space or C in a sinking ship | Swim out. Or stay, and wake on the next one |

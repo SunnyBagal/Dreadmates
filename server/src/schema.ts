@@ -114,7 +114,7 @@ export const FoeSchema = schema({
   /** How sound her timbers are, as ours. */
   hull: t.float32().view(SEEN.FOE),
   /** Her crew on deck. See `MEN` in the shared rules. */
-  men: t.uint8(),
+  men: t.uint16(),
   /** What her captain is up to. See `packTrick` in the shared rules. */
   trick: t.uint8(),
   fencers: t.array(ManSchema).view(SEEN.FOE),
@@ -167,6 +167,8 @@ export const VoyageState = schema({
   mate: t.uint8(),
   /** The island he is bound for, plus one. 0 for none. */
   bound: t.uint8(),
+  /** The place on the open sea he is bound for instead, as shown on the chart. Both 0 for none. */
+  toX: t.int16(), toZ: t.int16(),
   /** Only sent to those near enough to the black island. */
   guards: t.array(GuardSchema).view(SEEN.GUARDS),
   sharks: t.array(SharkSchema),

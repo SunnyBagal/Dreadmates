@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { FOES, FRAME, MEN, RAIDER, RAIDERS, foeFrame, foeMan, foeOf, manSlot, onDeck, onFoe, rng, shipsApart, Sea, DT } from '@dreadmates/shared';
+import { FOES, FOE_MEN, FRAME, MEN, RAIDER, RAIDERS, foeFrame, foeMan, foeOf, manSlot, onDeck, onFoe, rng, shipsApart, Sea, DT } from '@dreadmates/shared';
 import { Battle } from '../../server/src/battle.ts';
 import { FOE, freshShip } from '../../server/src/foe.ts';
-import { ShipSchema, VoyageState } from '../../server/src/schema.ts';
+import { PlayerSchema, ShipSchema, VoyageState } from '../../server/src/schema.ts';
 import { TestRoom, idle } from './room.ts';
 import { Wire } from './wire.ts';
 
@@ -15,13 +15,16 @@ function between() {
   room.step();
   return { room, r, a, one: r.battle.foes[0], two: r.battle.foes[1] };
 }
-const raidsOf = (voyage: number, level = 1) => {
+/** How often the raid after the first of a voyage is two ships, with so many people aboard. */
+const raidsOf = (voyage: number, people = 1, first = false) => {
   const pairs: boolean[] = [];
   for (let seed = 1; seed <= 60; seed++) {
-    const st = new VoyageState(), room = new TestRoom({ level }), ours = { ...freshShip(), anchor: 0 };
+    const st = new VoyageState(), room = new TestRoom(), ours = { ...freshShip(), anchor: 0 };
     st.ship = new ShipSchema(); st.t = 0; st.storm = 0; st.voyage = voyage;
-    const b = new Battle(st, room.room.ship, () => {}, () => {}, rng(seed)); b.next = 0;
-    b.step(ours, { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 }, new Sea().set(0, 0), DT);
+    const b = new Battle(st, room.room.ship, () => {}, () => {}, rng(seed));
+    const come = () => { b.next = 0; b.step(ours, { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 }, new Sea().set(0, 0), DT); };
+    for (let i = 0; i < people; i++) { const p = new PlayerSchema(); p.slot = i; p.bot = false; st.players.set(String(i), p); }
+    come(); if (!first) { expect(b.foes[1].is).toBe(FOE.NONE); b.gone(b.foes[0], 9); come(); }
     expect(b.foes[0].is).toBe(FOE.SAILING);
     pairs.push(b.foes[1].is === FOE.SAILING);
   }
@@ -33,14 +36,18 @@ describe('two raiders at once', () => {
     expect(new Set(Array.from({ length: FOES }, (_, i) => foeFrame(i))).size).toBe(FOES);
     for (let id = 0; id < FOES; id++) {
       expect(foeOf(foeFrame(id))).toBe(id); expect(onFoe(foeFrame(id))).toBe(true); expect(onDeck(foeFrame(id))).toBe(true);
-      for (let man = 0; man < 3; man++) { expect(manSlot(id, man)).toBeLessThan(0); expect(foeMan(manSlot(id, man))).toEqual({ id, man }); }
+      for (let man = 0; man < FOE_MEN; man++) { expect(manSlot(id, man)).toBeLessThan(0); expect(foeMan(manSlot(id, man))).toEqual({ id, man }); }
     }
     for (const f of [FRAME.SHIP, FRAME.WATER, FRAME.LAND]) { expect(foeOf(f)).toBe(-1); expect(onFoe(f)).toBe(false); }
   });
-  it('come only for a crew that has sold a few chests, and then not every time, whatever ship they sail', () => {
-    expect(raidsOf(0)).toBe(0); expect(raidsOf(2)).toBe(0);
-    expect(raidsOf(0, 2)).toBe(0); expect(raidsOf(2, 2)).toBe(0);
-    for (const often of [raidsOf(3), raidsOf(3, 2)]) { expect(often).toBeGreaterThan(0.2); expect(often).toBeLessThan(0.7); }
+  it('never come as the first raid of a voyage, nor for one person who has yet to sell a chest', () => {
+    for (const people of [1, 2, 4]) expect(raidsOf(5, people, true)).toBe(0);
+    expect(raidsOf(0)).toBe(0);
+  });
+  it('are common after that, more so with more people aboard, and still not every time', () => {
+    const [one, two, four] = [1, 2, 4].map((n) => raidsOf(1, n));
+    expect(one).toBeGreaterThan(0.3); expect(two).toBeGreaterThan(one); expect(four).toBeGreaterThan(two); expect(four).toBeLessThan(0.95);
+    expect(raidsOf(0, 2)).toBeGreaterThan(0.4);
   });
   it('never lie inside one another', () => {
     const w = between();
@@ -54,7 +61,7 @@ describe('two raiders at once', () => {
     const w = between();
     Object.assign(w.a, { frame: FRAME.FOE2, x: 0.3, y: RAIDER.deck, z: 0.2, station: 0, grounded: true });
     w.room.step();
-    for (let i = 0; i < 3; i++) w.two.crew.strike(i, RAIDERS.health);
+    for (let i = 0; i < FOE_MEN; i++) w.two.crew.strike(i, RAIDERS.health);
     w.room.step();
     expect([w.one.is, w.two.is]).toEqual([FOE.SAILING, FOE.TAKEN]);
     expect(w.one.men & MEN.all).toBe(MEN.all); expect(w.two.men & MEN.all).toBe(0);

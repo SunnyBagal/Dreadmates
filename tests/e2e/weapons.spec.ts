@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { face, open, outToSea, self, send, test } from './helpers.ts';
 
 declare const window: any;
-const men = (p: Page) => p.evaluate(() => window.__dm.net().voyage.foes[0].men & 7);
+const men = (p: Page) => p.evaluate(() => window.__dm.net().voyage.foes[0].men & 15);
 /** Click once, and say how long our own hand took to answer, in milliseconds. */
 const click = (p: Page) => p.evaluate(async () => {
   const d = window.__dm, w = d.weapons(), slot = d.net().slot, t0 = performance.now();
