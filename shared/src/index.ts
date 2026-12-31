@@ -10,6 +10,7 @@ export * from './trade.ts';
 export * from './swell.ts';
 export * from './weather.ts';
 export * from './funnel.ts';
+export * from './tornado.ts';
 export * from './waves.ts';
 export * from './ship.ts';
 export * from './sight.ts';
