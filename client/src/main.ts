@@ -291,7 +291,14 @@ function frame(now: number): void {
   // Below the waterline but inside the hull is the hold, which is dry.
   worldToShip(pose, camera.position.x, camera.position.y, camera.position.z, local);
   const lost = T[S.flood] >= 1, inside = !lost && local.y > keelLine(def, local.z) && Math.abs(local.x) < hullHalfWidth(def, local.z);
-  const nowUnder = camera.position.y < level - 0.02 && !inside;
+  // The same goes for a raider's.
+  let into: THREE.Matrix4 | undefined;
+  let dry = inside;
+  for (const f of fight.foes) if (f.ship.open && f.boardable(T)) {
+    into = f.ship.group.matrix; worldToShip(f.pose, camera.position.x, camera.position.y, camera.position.z, local);
+    if (local.y > keelLine(RAIDER, local.z) && Math.abs(local.x) < hullHalfWidth(RAIDER, local.z)) { dry = true; break; }
+  }
+  const nowUnder = camera.position.y < level - 0.02 && !dry;
   if (nowUnder !== under) { under = nowUnder; $('under').style.opacity = under ? '1' : '0'; }
   env.u.uUnder.value = under ? 1 : 0;
   // The band keeps the server's own time. What we see is held back a little, by more on a worse connection, and mates would hear one another late.
@@ -300,7 +307,7 @@ function frame(now: number): void {
   audio.sink(under);
   const mine = memory[net.slot].feet, away = Math.hypot(mine.x - pose.x, mine.z - pose.z);
   env.u.uSeaY.value = under ? level : away > 30 ? sea.height(mine.x, mine.z) : sea.height(pose.x, pose.z);
-  ocean.update(sea, camera.position, ship.group.matrix, env, lost);
+  ocean.update(sea, camera.position, ship.group.matrix, env, lost, into);
   if (under) env.dive(level - camera.position.y);
   constellations.update(camera, canvas.height, under, dt);
   // Distant lightning, timed by the shared clock so everyone sees the same flash.
@@ -434,6 +441,8 @@ function drawCrew(t: number, dt: number): void {
   }
 }
 
+/** Where to draw something that lies this high up in a raider, or nothing if it is below and nobody can see down there. */
+const inHer = (id: number, y: number): THREE.Matrix4 | undefined => { const f = fight.foes[id]; return f.seen && (y > RAIDER.deck - 0.5 || f.ship.open) ? f.ship.group.matrix : undefined; };
 /** Loot, tools, the trader, and what our own hands are doing. */
 function drawVoyage(t: number, dt: number): void {
   const n = net!, v = n.voyage, me = n.self, at = memory[n.slot].feet, playing = mode === 'playing';
@@ -457,7 +466,7 @@ function drawVoyage(t: number, dt: number): void {
   ISLANDS.forEach((i, k) => { const far = Math.hypot(at.x - i.x, at.z - i.z); if (far < best) { best = far; near = k; } });
   loot.sight = env.sight; loot.dark = env.dark; loot.far = glass.eye > 0 ? GLASS.far : DRAWN.afloat;
   loot.roost(ISLANDS[near].x, ISLANDS[near].z);
-  loot.update(v.loot, v.site, holders, ship.group.matrix, sea, camera.position, (first || close) && !fixedCamera && !notYet(), (x, y, z) => { if (under) return depths.bubble(x, y, z, 0.015 + Math.random() * 0.05); spray.splash(x, sea.height(x, z), z, 1.3, 3); wake.puck(x, z, 0, 0, 0.7, 0.8, 1.4); }, dt);
+  loot.update(v.loot, v.site, holders, ship.group.matrix, inHer, sea, camera.position, (first || close) && !fixedCamera && !notYet(), (x, y, z) => { if (under) return depths.bubble(x, y, z, 0.015 + Math.random() * 0.05); spray.splash(x, sea.height(x, z), z, 1.3, 3); wake.puck(x, z, 0, 0, 0.7, 0.8, 1.4); }, dt);
   const shop = Math.hypot(camera.position.x - TRADER.x, camera.position.z - TRADER.z) < Math.min(260, env.sight + TRADER.r);
   trader.group.visible = shop;
   if (!shop) return;

@@ -345,6 +345,13 @@ for (const [n, level, k] of [['sloop', 4, 0.8], ['cutter', 1, 1], ['brig', 2, 1.
     [`far_${n}`]: { ...side, cam: ship([-195, 6, 44], [0, 8, 0]) },
   });
 }
+// Down in a raider: from her deck, from ours, at the foot of her stairs, aft from there, and her captain's cabin, by day and by night.
+const below = (at, yaw, pitch, more = {}) => ({ ...boarded, yaw, pitch, item: 0, after2: { aboard: at, fell: true }, then: 1800, ...more });
+for (const [k, hour] of [['', 11], ['night', 23]]) Object.assign(SHOTS, {
+  [`rhatch${k}`]: { ...below([0, 4.6], 3.14, -0.62), hour }, [`rhold${k}`]: { ...below([0, 0.9, 0, -0.45], 3.14, -0.12), hour }, [`rholdfore${k}`]: { ...below([0.2, -1.6, 0, -0.45], 0.05, -0.1), hour },
+  [`rholdthird${k}`]: { ...below([0, -1.2, 0, -0.45], 0.5, -0.1, { third: true }), hour }, [`rcabin${k}`]: { ...below([0.1, -2.3, 0, -0.45], 3.2, -0.2), hour },
+  [`rholdfrom${k}`]: { ...below([0.3, -1.2], 0, 0), hour, cam: ship([4, 12, 2], [26, 1, 2]) },
+});
 // Either side of where a raider changes to her plain far shape. See `peek` in shipmesh.ts.
 for (const far of [70, 90]) SHOTS[`foeswap${far}`] = { storm: 0, hour: 11, wait: 3000, foe: { far, bearing: 1.5, heading: 0.4 }, test: { holdFire: true }, cam: ship([3, 6, 0], [60, 5, 4]) };
 // The raider beside ours, near, and at 200 metres by day, at dusk and at night.
