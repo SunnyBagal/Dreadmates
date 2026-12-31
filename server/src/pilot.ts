@@ -100,6 +100,8 @@ export class Helmsman {
   hunt = false;
   /** Told a second time, after he had warned that she would sink of it: in he goes, whatever comes. */
   reck = false;
+  /** T a second time on the one he is after: up against her side, and there he stays. */
+  close = false;
   /** Told to go somewhere during a raid: go there, and let the raider be. */
   private leave = false;
 
@@ -110,7 +112,7 @@ export class Helmsman {
   /** After a raider somebody has marked. Once that is over he sails on from there, and not back to a course nobody means any more. A harbour he was bound for he still makes. */
   after(): void { this.hunt = true; this.leave = false; if (this.order !== 'go') { this.order = 'keep'; this.place = undefined; } }
   /** No longer after her. */
-  quit(): void { this.hunt = this.reck = false; }
+  quit(): void { this.hunt = this.reck = this.close = false; }
   /** Would she truly sink if he took her in now? */
   unfit(s: Sim): boolean { return this.duel.worn(s, this.war); }
   /** Lie still. Told so with a raider about, he lets her be. One that turns up later he fights, and lies still again after. */

@@ -165,8 +165,9 @@ export class Brains {
     const { helm, sim, battle } = this.world, e = battle.foes.find((f) => f.id === id && f.sailing), again = st.mark === id + 1, bo = this.mindOf(BO);
     if (!e) return;
     if (again && helm.hunt) {
-      // He has said what would come of it, and is told once more.
-      if (this.warned && !helm.reck && !this.steered) { helm.reck = true; if (bo) { bo.think = 0; if (!bo.down) this.answers.push({ m: bo, at: this.now + 0.25, what: 'reck' }); } }
+      // Marked already: now he closes with her until she can be boarded. If he has said that we would sink of it, he is told once more.
+      const reck = this.warned && !helm.reck, close = !helm.close;
+      if (!this.steered && (reck || close)) { helm.close = true; helm.reck ||= reck; if (bo) { bo.think = 0; if (!bo.down) this.answers.push({ m: bo, at: this.now + 0.25, what: reck ? 'reck' : 'close' }); } }
       return;
     }
     battle.provoke();
@@ -389,7 +390,7 @@ export class Brains {
     this.prey = theirs?.is === FOE.TAKEN ? theirs : this.foe;
     // Told to one mate, it is still Bo who must bring us there, unless he has orders of his own.
     const his = this.mindOf(BO)?.order;
-    war.board = his === ORDER.FIGHT || (his === ORDER.NONE && this.minds.some((m) => m.order === ORDER.FIGHT)); war.aboard = this.crossing;
+    war.board = w.helm.close || his === ORDER.FIGHT || (his === ORDER.NONE && this.minds.some((m) => m.order === ORDER.FIGHT)); war.aboard = this.crossing;
     let guns = 0; this.manned = false;
     for (const p of this.folk) { const c = w.def.cannons[p.station - STATION.CANNON]; if (c) { guns++; if (!p.bot) { this.manned = true; war.side = war.side && war.side !== c.side ? 0 : c.side; } } }
     war.guns = guns > 0;
