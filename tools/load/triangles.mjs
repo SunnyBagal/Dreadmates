@@ -3,6 +3,7 @@
 // Counts what is handed to the graphics card for the picture itself, and again for the shadow of whatever casts one.
 const blank = () => new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'data' ? new Uint8ClampedArray(4 * 1024 * 1024) : blank()), apply: () => blank(), set: () => true });
 globalThis.document = { createElement: () => ({ width: 0, height: 0, style: {}, getContext: blank }) };
+globalThis.Path2D = class {}; globalThis.document.fonts = { check: () => true };
 const { ShipMesh } = await import('../../client/src/scene/shipmesh.ts'), { CrewMesh } = await import('../../client/src/scene/crew.ts');
 const { SHIPS } = await import('../../shared/src/index.ts');
 const env = { u: new Proxy({}, { get: () => ({ value: blank() }) }) };
