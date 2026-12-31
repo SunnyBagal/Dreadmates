@@ -35,7 +35,8 @@ export class TornadoView {
           // It comes down out of the cloud, thin end first, and goes back the same way.
           float low = 0.86 * (1.0 - smoothstep(0.0, 0.85, uForce)), h = mix(low, 1.0, position.y), g = position.x * 6.28318;
           float tip = mix(1.0, smoothstep(0.0, 0.4, position.y), smoothstep(0.0, 0.08, low));
-          float r = (3.6 + 4.5 * exp(-h * 30.0) + 9.0 * h + 46.0 * pow(h, 4.0)) * tip * (0.55 + 0.45 * uForce);
+          // Narrow at the sea and opening all the way up: seen from far off it is the funnel that tells it from a squall of rain.
+          float r = (3.4 + 5.0 * exp(-h * 26.0) + 27.0 * pow(h, 1.25) + 44.0 * pow(h, 4.0)) * tip * (0.55 + 0.45 * uForce);
           r *= 1.0 + 0.07 * sin(g * 3.0 + h * 22.0 - uTime * 5.0);
           vOut = vec3(sin(g), 0.0, cos(g)); vP = vec3(axis(h), 0.0).xzy + vOut * r; vP.y = uFoot.y - 1.5 + h * ${TORNADO.tall.toFixed(1)};
           vAt = vec2(position.x, h); vEnd = h - low;
@@ -47,13 +48,14 @@ export class TornadoView {
           // Wound round it, faster below than above. Whole turns in the texture, so there is no seam.
           float a = texture2D(uNoise, vec2(vAt.x * 2.0 + h * 2.6 + uTime * 0.42, h * 2.2 - uTime * 0.11)).g, b = texture2D(uNoise, vec2(vAt.x * 5.0 + h * 7.0 + uTime * 0.8, h * 6.0 - uTime * 0.2)).r;
           float n = a * 0.65 + b * 0.35;
-          float edge = smoothstep(0.02, 0.62, face + (n - 0.5) * 0.7), top = 1.0 - smoothstep(0.62, 0.97, h + (a - 0.5) * 0.25);
-          float alpha = edge * top * (0.42 + 0.75 * smoothstep(0.25, 0.7, n)) * smoothstep(0.0, 0.05, vEnd + 0.03) * min(1.0, uForce * 3.0);
+          float edge = smoothstep(0.02, 0.7, face + (n - 0.5) * 0.95), top = 1.0 - smoothstep(0.62, 0.97, h + (a - 0.5) * 0.25);
+          float alpha = edge * top * (0.62 + 0.6 * smoothstep(0.25, 0.7, n)) * smoothstep(0.0, 0.05, vEnd + 0.03) * min(1.0, uForce * 3.0);
           float side = 0.8 + 0.34 * dot(vOut, normalize(vec3(uSunDir.x, 0.0, uSunDir.z) + 1e-4));
-          vec3 c = mix(uCloudShade * 0.36, uHorizon * 0.78, 0.55 * exp(-h * 11.0) + 0.38 * smoothstep(0.45, 0.8, n)) * side;
+          vec3 c = mix(uCloudShade * 0.26, uHorizon * 0.7, 0.5 * exp(-h * 11.0) + 0.3 * smoothstep(0.45, 0.8, n)) * side;
           c += vec3(0.5, 0.56, 0.68) * uFlash * (0.25 + 0.5 * n);
-          c = mix(uFog, c, exp(-far * far * 0.0000022));
-          gl_FragColor = vec4(c, min(0.93, alpha));
+          // Haze takes less of it than of anything else out there. It has to be feared from 400 m.
+          c = mix(uFog, c, exp(-far * far * 0.0000009));
+          gl_FragColor = vec4(c, min(0.95, alpha));
           ${END}
         }`,
     }));

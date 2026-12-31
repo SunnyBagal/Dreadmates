@@ -60,7 +60,7 @@ export class Fight {
   /** Seconds until each of our guns is loaded. */
   readonly loading: number[];
   news = '';
-  private newsFor = 0;
+  private newsFor = 0; private newsId = '';
   /** Something was sold. The trader's counter is not ours to draw. */
   onSold: (m: { kind: number; gold: number }) => void = () => {};
   /** Somebody in the crew has bought something. */
@@ -290,9 +290,12 @@ export class Fight {
         // Whichever of them has nobody left standing.
         let wet = 0; for (let i = 0; i < FOES; i++) { const f = net.voyage.foes[i]; if (f?.is && !(f.men & MEN.all)) wet = Math.max(wet, f.ship?.flood ?? 0); }
         this.tell(`She strikes her colours! Her cargo is below, and she floats for ${Math.floor(floatsFor(wet) / 5) * 5} seconds.`);
+      // After a tornado the next ship is there at once, and what has just happened matters more.
+      } else if (m.id === 'new-ship' && this.newsId === 'tornado-broke') { this.newsFor = 8;
       } else { this.tell(NEWS[m.id] ?? ''); if (m.id === 'sunk') this.audio.bell(5); }
       if (m.id === 'raised') this.audio.coins(false);
       if (m.id === 'new-ship') this.loading.fill(0);
+      this.newsId = m.id;
       return;
     }
     if (type === 'blast') { this.shake = Math.max(this.shake, explode(m, this.fx, this.spray, this.wake, this.audio, sea, camera)); return; }
