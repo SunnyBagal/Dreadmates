@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { TORNADO, clamp, rng, tornadoAt, tornadoForce, type Sea, type Tornado } from '@dreadmates/shared';
 import type { Audio } from '../audio.ts';
 import type { BattleFx } from './battle.ts';
-import type { Env } from './env.ts';
+import { LEFT, type Env } from './env.ts';
 
 /** Sides and rings of the column, puffs of spray round its foot, and boards in the air. */
 const SIDES = 28, RINGS = 34, PUFFS = 64, BOARDS = 90;
@@ -14,8 +14,6 @@ const AXIS = /* glsl */ `
   uniform float uTime, uForce; uniform vec2 uWind; uniform vec3 uFoot;
   vec2 axis(float h) { return uFoot.xz + uWind * ${TORNADO.lean.toFixed(1)} * h * h + vec2(sin(h * 6.0 - uTime * 0.9), cos(h * 5.0 - uTime * 0.7)) * 9.0 * h * (1.15 - h); }
 `;
-/** What the great fog leaves to be seen `far` metres off. As thick as `Env.haze` when it is full. */
-const LEFT = 'uniform vec4 uShroud; float left(float far) { return 1.0 - uShroud.a * (1.0 - exp(-far * far * 0.00084)); }';
 const END = '#include <tonemapping_fragment>\n#include <colorspace_fragment>';
 
 /** The tornado as it is seen and heard: a column from the cloud to the sea, the spray it stands in, and whatever it is carrying. Three draw calls while there is one and none when there is not; everything moves in the shaders. */

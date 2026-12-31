@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GUN, ballAt, clamp, smoothstep, type Shot, type Vec3 } from '@dreadmates/shared';
-import type { Env } from './env.ts';
+import { LEFT, type Env } from './env.ts';
 
 const BALLS = 24, TAIL = 0.1, PUFFS = 240, CHIPS = 60, DOTS = 34;
 const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), at = new THREE.Vector3(), size = new THREE.Vector3(), turn = new THREE.Euler();
@@ -67,7 +67,7 @@ export class BattleFx {
     this.attrs.forEach((a, i) => { a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(i ? 'b' : 'a', a); });
     this.smoke = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: env.u, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      vertexShader: /* glsl */ `attribute vec4 a, b; varying vec2 vP; varying vec4 vB; varying float vHalo; uniform float uDark;
+      vertexShader: /* glsl */ `attribute vec4 a, b; varying vec2 vP; varying vec4 vB; varying float vHalo; uniform float uDark; ${LEFT}
         void main() {
           vB = b;
           // In the dark, fire throws a glow far wider than itself.
@@ -75,6 +75,8 @@ export class BattleFx {
           vP = position.xy * (1.0 + 3.0 * vHalo);
           float c = cos(b.z), s = sin(b.z);
           vec4 m = viewMatrix * vec4(a.xyz, 1.0);
+          // The great fog hides smoke, and never fire.
+          if (b.y <= 0.0) vB.w *= left(-m.z);
           m.xy += mat2(c, s, -s, c) * vP * a.w;
           gl_Position = b.x <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * m;
         }`,

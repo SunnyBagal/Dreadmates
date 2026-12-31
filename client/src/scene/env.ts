@@ -150,6 +150,8 @@ export class Env {
   }
 }
 
+/** What the great fog leaves to be seen `far` metres off. As thick as `Env.haze` when it is full. */
+export const LEFT = 'uniform vec4 uShroud; float left(float far) { return 1.0 - uShroud.a * (1.0 - exp(-far * far * 0.00084)); }';
 /** Sky colour in a direction, without clouds. Used by the dome, the sea's reflection and the haze. */
 export const SKY_GLSL = /* glsl */ `
 uniform vec3 uZenith, uHorizon, uBand, uAir, uSun, uSunDir, uCloud, uCloudShade;
