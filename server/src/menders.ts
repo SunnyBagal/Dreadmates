@@ -6,7 +6,7 @@ import { HURTS, type Wound } from './hurts.ts';
 /** What a man is seen to be at. `ManSchema.work`. */
 export const WORK = { NONE: 0, HAMMER: 1, PUMP: 2 } as const;
 /** She sees to her side with this many holes open or this much water in her, and the pump is left once she is this dry. Seconds before another takes up a fallen man's hammer, and before one works where he stands because he cannot get nearer. */
-const WHEN = { holes: 2, water: 0.2, dry: 0.04, wits: 3, enough: 6 } as const;
+const WHEN = { holes: 3, water: 0.2, dry: 0.04, wits: 3, enough: 6 } as const;
 /** By the mast, on our side of it, where we can see him and the water going over. */
 const PUMP = { x: 0.95, z: RAIDER.mast.z + 0.9 };
 
