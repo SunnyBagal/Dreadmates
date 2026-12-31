@@ -2,6 +2,16 @@ import * as THREE from 'three';
 import type { Env } from './scene/env.ts';
 import { settle } from './scene/settle.ts';
 
+/** How many to draw next, after so many took this much longer than a frame without them, in milliseconds. */
+export const nextBatch = (batch: number, extra: number): number => extra < 20 ? Math.min(24, batch * 2) : extra > 40 ? Math.max(1, batch >> 1) : batch;
+
+/**
+ * Waits until the graphics chip has drawn all it was given. Asking for one dot of the picture is the only sure way: `gl.finish`
+ * does not wait in Chrome, and drawing that is only handed over seems to take no time.
+ */
+export const drawn = (gl: WebGLRenderingContext | WebGL2RenderingContext): void => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+const dot = new Uint8Array(4);
+
 type Drawn = THREE.Mesh | THREE.Points | THREE.LineSegments | THREE.Sprite;
 const isDrawn = (o: THREE.Object3D): o is Drawn => o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line || o instanceof THREE.Sprite;
 
@@ -15,7 +25,7 @@ export class Warm {
   /** `shown` once the title can be drawn, `done` once everything has been. */
   shown = false; done = false;
   private left: Drawn[] = []; private first: Drawn[] | undefined;
-  private attic = new THREE.Group(); private batch = 3; private last = 0;
+  private attic = new THREE.Group(); private batch = 3; private plain = Infinity;
   /** The title has its first picture. */
   onShown: () => void = () => {};
   private finish!: () => void;
@@ -45,13 +55,16 @@ export class Warm {
       this.onShown();
       return;
     }
-    const now = performance.now(), took = now - this.last;
-    this.last = now;
-    // As many at once as this machine takes in its stride.
-    this.batch = took < 30 ? Math.min(24, this.batch * 2) : Math.max(1, this.batch >> 1);
-    const some: Drawn[] = [];
-    for (let i = 0; i < this.left.length && some.length < this.batch; i++) if (this.ready(this.left[i])) some.push(...this.left.splice(i--, 1));
+    // As many at once as this machine takes in its stride. The drawing itself is timed, not the time from frame to frame: a page the
+    // browser holds to 30 pictures a second has long frames however little there is to draw. The first time goes to a frame with nothing extra.
+    const some: Drawn[] = [], first = this.plain === Infinity;
+    if (!first) for (let i = 0; i < this.left.length && some.length < this.batch; i++) if (this.ready(this.left[i])) some.push(...this.left.splice(i--, 1));
+    const from = performance.now();
     this.peep(some);
+    drawn(this.renderer.getContext());
+    const took = performance.now() - from;
+    this.plain = Math.min(this.plain, took);
+    if (some.length) this.batch = nextBatch(this.batch, took - this.plain);
     if (this.left.length) return;
     this.scene.remove(this.attic);
     this.done = true;

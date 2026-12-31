@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { MEN } from '@dreadmates/shared';
 import { face, open, outToSea, self, send, test } from './helpers.ts';
 
 declare const window: any;
@@ -27,7 +28,7 @@ test('shoot the raider\'s crew from a moving deck with 150 ms of delay: your han
   await outToSea(a);
   const b = await open(browser, `room=${new URL(a.url()).searchParams.get('room')}&port=2569`, faults);
   await send(a, { anchor: 0, sail: 1, speed: 7, holdFire: true, place: [1.2, 1.5, -0.4], foe: { far: 26, bearing: 1.5, heading: 0 } });
-  await expect.poll(() => men(a)).toBe(7);
+  await expect.poll(() => men(a)).toBe(MEN.all);
   // The mate has the wheel and holds her course. Left to Bo she would sheer off to where the cannons like it, which is as far as a pistol carries.
   await send(b, { station: 1 });
   await expect.poll(async () => (await self(b)).station).toBe(1);
@@ -40,7 +41,7 @@ test('shoot the raider\'s crew from a moving deck with 150 ms of delay: your han
   // One ball to the body goes home and leaves the captain on his feet.
   await expect.poll(async () => (await self(a)).rifle).toBe(0);
   await a.waitForTimeout(400);
-  expect(await men(a)).toBe(7);
+  expect(await men(a)).toBe(MEN.all);
   await expect(a.locator('#shots .in')).toHaveCount(0);
   // One ball only. R loads another, slowly.
   await a.keyboard.press('r');
@@ -49,8 +50,8 @@ test('shoot the raider\'s crew from a moving deck with 150 ms of delay: your han
   await expect.poll(async () => (await self(a)).rifle, { timeout: 5000 }).toBe(1);
   // The second fells him, on both screens.
   expect(await click(a)).toBeLessThan(100);
-  await expect.poll(() => men(a)).toBe(6);
-  await expect.poll(() => men(b)).toBe(6);
+  await expect.poll(() => men(a)).toBe(MEN.all & ~1);
+  await expect.poll(() => men(b)).toBe(MEN.all & ~1);
 
   // Two pistol balls hurt one of the others and no more. The wheel changes weapon too.
   await a.evaluate(() => { const n = window.__dm.net(), on = n.onBattle; window.flesh = 0; n.onBattle = (k: string, m: any) => { on(k, m); if (k === 'shot' && m.slot === n.slot && m.k === 'flesh') window.flesh++; }; });
@@ -62,7 +63,7 @@ test('shoot the raider\'s crew from a moving deck with 150 ms of delay: your han
   await a.waitForTimeout(400);
   expect(await click(a)).toBeLessThan(100);
   await expect.poll(() => a.evaluate(() => window.flesh)).toBe(2);
-  expect(await men(a)).toBe(6);
+  expect(await men(a)).toBe(MEN.all & ~1);
   expect((await self(a)).pistol).toBe(0);
   expect(await a.evaluate(() => window.__dm.net().correction)).toBeLessThan(0.01);
   expect(faults).toEqual([]);

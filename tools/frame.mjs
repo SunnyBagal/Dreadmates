@@ -12,7 +12,7 @@ const { URL: A, B, PORT } = process.env, [W, H] = (process.env.SIZE ?? '1920x108
 if (!A || !PORT) { console.error('Say which game: URL=http://localhost:<client port> PORT=<server port>'); process.exit(1); }
 const berth = (i) => { const b = berthOf(ISLANDS[i], SHIPS[0].beam); return [b.x, b.z, b.heading]; }, land = (i) => [ISLANDS[i].x + ISLANDS[i].side * 25, ISLANDS[i].z], fight = { at: [0, 0, 0], sail: 1, anchor: 0, speed: 8, pace: 1, foe: { far: 38, bearing: 0.7, heading: 0 }, flood: 0.2, holdFire: true };
 const SCENES = {
-  fight: { hour: 18, storm: 1, ...fight }, chase: { hour: 12, storm: 0, ...fight, third: true, station: 1 }, harbour: { hour: 17, storm: 0, at: berth(0), anchor: 1, yaw: 0.9 },
+  fight: { hour: 18, storm: 1, ...fight }, pair: { hour: 18, storm: 1, ...fight, foe2: { far: 45, bearing: 1.3, heading: 0 } }, chase: { hour: 12, storm: 0, ...fight, third: true, station: 1 }, harbour: { hour: 17, storm: 0, at: berth(0), anchor: 1, yaw: 0.9 },
   ashore: { hour: 12, storm: 0, at: berth(0), anchor: 1, land: land(0), yaw: 1.5 }, trader: { hour: 22, storm: 0, at: berth(2), anchor: 1, land: land(2), yaw: -1.5 }, night: { hour: 1, storm: 0, ...fight }, dive: { hour: 12, storm: 0, ...fight, foe: undefined, sail: 0, speed: 0, anchor: 1, flood: 0, water: [14, -5, 4] },
 };
 const names = process.argv.length > 2 ? process.argv.slice(2) : ['fight', 'chase', 'harbour', 'night'], sides = B ? { A, B } : { A };
