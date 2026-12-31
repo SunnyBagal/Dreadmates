@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { ACT, BOMB, BTN, CHARGE, FOG, FRAME, HANDS, HERO, LAIR, MOVES, PLIGHT, WORK, fogAt, shipToWorld } from '@dreadmates/shared';
+import { ACT, BOMB, BTN, CHARGE, FOG, FRAME, HANDS, HERO, LAIR, MOVES, PLIGHT, WORK, fogAt, shipToWorld, landFloor } from '@dreadmates/shared';
 import { board, look } from './play.ts';
 import { TestRoom, idle } from './room.ts';
 
@@ -43,8 +43,8 @@ describe('the smoke bomb', () => {
   test('takes a guardian once for each bomb, and for less time', () => {
     const w = sea(0), { guards, ables } = w.r.room; w.r.cheat('a', { land: [LAIR.x - 14, LAIR.z] }); w.r.step(); guards.rouse(); w.r.run(3);
     const i = w.st.guards.findIndex((g: any) => g.act !== ACT.DEAD), g = w.st.guards[i]; let blind = 0, spells = 0, was = false;
-    ables.parts[HERO.SMOKE].burst(w.p.slot, { x: g.x, y: g.y + 1, z: g.z });
-    for (let n = 0; n < 60 * BOMB.lasts; n++) { const b = w.works(WORK.BOMB)[0]; if (b) { b.x = g.x; b.z = g.z; } w.r.step(); const now = (g.plight & PLIGHT.BLIND) !== 0; if (now) blind++; if (now && !was) spells++; was = now; }
+    ables.parts[HERO.SMOKE].burst(w.p.slot, { x: g.x, y: landFloor(g.x, g.z, 9, 9) + 1, z: g.z });
+    for (let n = 0; n < 60 * BOMB.lasts; n++) { const b = w.works(WORK.BOMB)[0]; if (b) { b.x = g.x; b.z = g.z; b.y = landFloor(g.x, g.z, 9, 9) + 1; } w.r.step(); const now = (g.plight & PLIGHT.BLIND) !== 0; if (now) blind++; if (now && !was) spells++; was = now; }
     expect(spells).toBe(1); expect(blind / 60).toBeLessThanOrEqual(BOMB.beasts + 0.05); expect(blind).toBeGreaterThan(5);
   });
   test('thrown at nobody it falls into the sea and stands there', () => { const w = sea(150); w.r.step({ a: idle({ yaw: 0, aimYaw: 0, aimPitch: 0.3, ...Q }) }); w.r.run(BOMB.fuse + 0.2); expect(w.works(WORK.BOMB)[0]).toMatchObject({ frame: FRAME.WATER }); expect(w.works(WORK.BOMB)[0].y).toBeCloseTo(BOMB.high, 1); });

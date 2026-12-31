@@ -136,11 +136,13 @@ const S = {
     for (let i = 0; i < 9; i++) { await wait(p, 230); await shot(p, `whale-${i}`); } log('whale', await works(p), await p.evaluate(() => window.__dm.fight().foes[0].pose));
     await p.context().close(); const q = await sea(9, 42); await send(q, { place: [1.2, 1.5, 0.6], ult: 100 }); await aim(q); await wait(q, 500); await q.keyboard.press('x'); await her(q, 26, 7, -14, 3); await wait(q, 3150); for (let i = 0; i < 9; i++) { await shot(q, `whale-near-${i}`); await wait(q, 250); }
   },
-  /** The great wave taken side on: us off our own rail, and her men off hers. Then the same again with our bow to it. */
+  /** The great wave taken side on: us off our own rail; and a raider met by it before her captain can come round. */
   async surge() {
-    for (const [n, rail] of [['ours', 0.4], ['her', 2.5]]) {
-      const p = await sea(5, n === 'her' ? 24 : 45), beam = await p.evaluate(() => window.__dm.net().ship.beam); await send(p, { place: [beam - rail, 1.5, 0.6], ult: 100 }); await aim(p); await wait(p, 500); await p.keyboard.press('x');
-      for (let i = 0; i < 24; i++) { await wait(p, 330); const o = await p.evaluate(() => { const n = window.__dm.net(), s = n.voyage; return [s.t, s.swell.from ? +(s.t - s.swell.from).toFixed(1) : -1, s.foes[0].men]; }); log(n, i, o, await me(p)); if (n === 'her' && i > 3) await her(p, -11, 7, 9); if (i > 4 && i < 20) await shot(p, `surge-${n}-${i}`); }
+    for (const n of ['ours', 'her']) {
+      const p = await sea(5, 45), beam = await p.evaluate(() => window.__dm.net().ship.beam), age = () => p.evaluate(() => { const s = window.__dm.net().voyage; return s.swell.from ? s.t - s.swell.from : -1; });
+      await send(p, { place: [beam - 0.4, 1.5, 0.6], ult: 100 }); await aim(p); await wait(p, 500); await p.keyboard.press('x');
+      if (n === 'her') { while (await age() < 5.2) await wait(p, 50); const dir = await p.evaluate(() => { const d = window.__dm; return d.net().voyage.swell.dir - d.pose.heading; }); await send(p, { foe: { far: 45, bearing: dir, heading: 0 } }); }
+      for (let i = 0; i < 16; i++) { await wait(p, n === 'her' ? 60 : 330); if (n === 'her') await her(p, -11, 7, 9); const o = await p.evaluate(() => { const n = window.__dm.net(), s = n.voyage; return [s.foes[0].men & 15, s.foes[0].ship?.flood]; }); log(n, i, (await age()).toFixed(1), o, await me(p)); if (n === 'her' || i > 4) await shot(p, `surge-${n}-${i}`); }
       await p.context().close();
     }
   },
@@ -155,9 +157,9 @@ const S = {
   /** The smoke bomb among her men by day and by night, from our deck, from beside her, and from inside it on her deck; and one at our own feet. */
   async bomb() {
     for (const hour of [11, 23]) {
-      const p = await sea(10, 15, `hour=${hour}`); await send(p, { place: [1.2, 1.5, 0.6] }); await wait(p, 300); await aim(p, 1.4, 3); await wait(p, 40); await p.keyboard.press('q'); for (let i = 0; i < 4; i++) { await wait(p, 60); await shot(p, `bomb-fly-${hour}-${i}`); }
-      await wait(p, 500); await shot(p, `bomb-burst-${hour}`); log('bomb', await works(p)); await her(p, -9, 6, 8); await wait(p, 200); await shot(p, `bomb-her-${hour}`); const w = (await works(p)).find((o) => o.kind === 17); await cam(p);
-      if (w) { await send(p, { aboard: [w.x, w.z] }); await wait(p, 500); await shot(p, `bomb-in-${hour}`); await send(p, { aboard: [w.x, w.z - 4.5] }); await look(p, 0, -0.05); await wait(p, 400); await shot(p, `bomb-aboard-${hour}`); } await p.context().close();
+      const p = await sea(10, 15, `hour=${hour}`); await send(p, { place: [1.2, 1.5, 0.6] }); await wait(p, 300); await aim(p, 2.2, 0.5); await wait(p, 40); await p.keyboard.press('q'); await wait(p, 250); await shot(p, `bomb-fly-${hour}`);
+      await wait(p, 500); await shot(p, `bomb-burst-${hour}`); log('bomb', await works(p)); const w = (await works(p)).find((o) => o.kind === 17);
+      if (w && w.frame !== 1000) { await send(p, { aboard: [w.x, w.z] }); await wait(p, 150); await shot(p, `bomb-in-${hour}`); await send(p, { aboard: [w.x, w.z - 4.5] }); await look(p, 0, -0.05); await wait(p, 100); await shot(p, `bomb-aboard-${hour}`); await her(p, -9, 6, 8); await wait(p, 60); await shot(p, `bomb-her-${hour}`); } await p.context().close();
     }
     const p = await sea(10, 30); await send(p, { place: [0, 1.5, 1] }); await look(p, 0.3, -1.2); await wait(p, 400); await p.keyboard.press('q'); await wait(p, 1300); await look(p, 1.57, 0); await wait(p, 100); await shot(p, 'bomb-own'); await p.evaluate(() => window.__dm.thirdPerson(true)); await cam(p, [-8, 5, 8], [0, 2, 0]); await wait(p, 200); await shot(p, 'bomb-hide');
   },

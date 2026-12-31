@@ -59,10 +59,10 @@ describe("a raider's captain", () => {
   });
   it('turns her bow into the great wave, when he sees it in time, and is not rolled then', () => {
     let saved = 0, rolled = 0;
-    for (let k = 0; k < 8; k++) {
+    for (let k = 0; k < 12; k++) {
       const w = chase(); w.r.battle.holdFire = true; w.sail(k * 0.11 + 0.02);
       // More or less side-on to it as it comes near. One caught so is rolled, and may lose her captain over the side.
-      w.room.cheat('a', { swell: 0 }); w.sail(1.5); w.f.heading = Math.PI - 1.2;
+      w.room.cheat('a', { swell: 0 }); w.sail(1.5); w.f.heading = Math.PI - 0.9;
       let best = 9; w.sail(6, () => { const d = w.r.state.swell.dir + Math.PI; best = Math.min(best, Math.abs(wrapAngle(w.f.heading - d))); });
       const hit = w.room.sent.some((m) => m.type === 'able' && m.m.k === 'rolled' && m.m.ship === 1);
       if (hit) rolled++; else { saved++; expect(best).toBeLessThan(RIDE.bow); }
