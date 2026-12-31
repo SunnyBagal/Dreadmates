@@ -10,8 +10,11 @@ const c = await crew(who, { line, seed: Number(seed), query: `&ship=${level}&dra
 if (n === 1 && Number(hired)) await a.evaluate((t) => window.__dm.net().hire(t), [HERO.JUNO, HERO.TULLY, HERO.EMBER].slice(0, Number(hired)));
 await c.send(a, { next: RAID.wait });
 for (const p of c.ps) await p.evaluate(() => {
-  const D = window.__dm, n = D.net(); window.frames = []; window.slow = []; window.t0 = performance.now(); window.aim = undefined; window.jerk = 0; let last = 0; const f = (t) => { if (last) { window.frames.push(t - last); if (t - last > 60) window.slow.push([t, t - last]); } last = t; window.jerk = Math.max(window.jerk, n.correction ?? 0); requestAnimationFrame(f); }; requestAnimationFrame(f);
-  window.said = []; const box = document.getElementById('news'); new MutationObserver(() => { const t = box.textContent; if (t && t !== window.said.at(-1)) window.said.push(t); }).observe(box, { childList: true, characterData: true, subtree: true });
+  const D = window.__dm, n = D.net(); window.frames = []; window.slow = []; window.t0 = performance.now(); window.aim = undefined; window.jerk = 0; let last = 0, was0 = 0, had = 0, mem = 0; const box = document.getElementById('news'), info = D.renderer.info, made = () => info.programs.length * 1e6 + info.memory.textures * 1e3 + info.memory.geometries, heap = () => (performance.memory?.usedJSHeapSize ?? 0) / 1e6;
+  // How long our own scripts were busy: whatever ran between one frame's end and the next one's.
+  window.busy = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.busy.push([e.startTime, e.duration, (e.scripts ?? []).map((x) => `${x.sourceFunctionName || x.invoker} ${x.duration.toFixed(0)}`).join(' + '), e.blockingDuration]); }).observe({ type: 'long-animation-frame', buffered: false });
+  const f = (t) => { const now = performance.now(); if (last) { window.frames.push(t - last); if (t - last > 60) window.slow.push([t, t - last, now - was0, made() - had, heap() - mem, box?.textContent ?? '']); } last = t; was0 = now; had = made(); mem = heap(); window.jerk = Math.max(window.jerk, n.correction ?? 0); requestAnimationFrame(f); }; requestAnimationFrame(f);
+  window.said = []; new MutationObserver(() => { const t = box.textContent; if (t && t !== window.said.at(-1)) window.said.push(t); }).observe(box, { childList: true, characterData: true, subtree: true });
   // The head turns to a place in the world, or to a man of hers, before every step of ours.
   setInterval(() => { const me = D.self(), e = D.memory[n.slot].feet, foe = n.voyage.foes[0]; let to = window.aim, low = 0;
     if (window.shoots && me.frame === 0 && foe?.fencers) for (let i = 0; i < 4; i++) if (foe.men >> i & 1) { const g = D.fight().foes[0].crew[i].group.matrixWorld.elements; to = { x: g[12], z: g[14] }; low = Math.atan2(g[13] + 1.05 - e.y - 1.54, Math.hypot(g[12] - e.x, g[14] - e.z)); break; }
@@ -26,6 +29,11 @@ const go = async (x, z, swim = false) => {
   await aim({ x, z }); const now = Date.now(); if (now > dodge) { await hold('KeyA', false); await hold('KeyD', false); if (!swim) await hold('Space', false); }
   await hold('KeyW', true); if (swim) await hold('Space', true);
   if (Math.hypot(s.x - mark.x, s.z - mark.z) > 0.8) mark = { x: s.x, z: s.z, t: now }; else if (now - mark.t > 1800 && now > dodge) { stuck++; dodge = now + 900 + stuck % 3 * 400; await hold(stuck % 2 ? 'KeyA' : 'KeyD', true); await hold('Space', true); mark.t = now; if (stuck % 15 === 0) { log(`held up ${stuck} times by now, at ${f0(s.x)} ${f0(s.z)}, frame ${s.frame}, "${s.act}"`); await c.shot(a, `${tag}-stuck-${stuck}`); } }
+};
+/** To a place on our own deck, in her space. Whoever is down in the hold goes up the stairs first: to their foot, which is at `z0`, and then over the top step. */
+const def = LINEUP.find((o) => o.level === Number(level)), deckward = async (x, z) => {
+  const { open } = def.hold; if (s.y < def.deck - 0.4) { const foot = s.lz < open.z0 + 0.3 && Math.abs(s.lx) < 0.5 || Math.abs(s.lx) < open.x && s.y > def.hold.floor + 0.3; z = foot ? open.z1 + 1.2 : open.z0 - 0.7; x = !foot && s.lz > open.z0 && Math.abs(s.lx) > 0.5 ? s.lx : 0; }
+  const w = await a.evaluate(([x, z]) => { const q = window.__dm.pose, k = Math.sin(q.heading), o = Math.cos(q.heading); return { x: q.x + x * o + z * k, z: q.z - x * k + z * o }; }, [x, z]); await go(w.x, w.z);
 };
 const near = (i) => Math.hypot(s.sx - i.x, s.sz - i.z) < i.r + 45 && Math.abs(s.speed) < 0.7;
 /** From our deck: look at the island, T, and wait for Bo. From every berth to every island the look at its middle is enough. */
@@ -59,7 +67,7 @@ while (Date.now() < stop) {
   if (aboard) {
     if (!near(TRADER)) { if (s.frame !== FRAME.SHIP) { to('back to the ship'); await go(s.sx, s.sz, s.frame === FRAME.WATER); continue; } await sail(TRADER); continue; }
     to('lifting the chest on deck'); if (s.act === 'lift' && s.item === 0) { await still(); await press('KeyF'); continue; }
-    const w = await a.evaluate(([x, z]) => { const q = window.__dm.pose, k = Math.sin(q.heading), o = Math.cos(q.heading); return { x: q.x + x * o + z * k, z: q.z - x * k + z * o }; }, [s.chest.x, s.chest.z]); await go(w.x, w.z); continue;
+    await deckward(s.chest.x, s.chest.z); continue;
   }
   if (mine && near(TRADER)) {
     if (s.act === 'sell') { await still(); await press('KeyF'); await wait(700); continue; } if (s.act === 'ashore') { await press('KeyF'); await wait(500); continue; }
@@ -76,5 +84,5 @@ while (Date.now() < stop) {
 }
 await still(); s = await look(a); await c.shot(a, `${tag}-end`); const took = (Date.now() - began) / 60_000;
 say(end === 'sold', `the voyage ends: ${end} after ${took.toFixed(1)} min, ${s.gold - gold} gold, ${sold} chests, ${raids} raids, ${lost} ships lost, ${f0(open)} s of open sea, last at "${phase}"`);
-for (const [k, p] of c.ps.entries()) { const w = await p.evaluate(() => ({ f: window.frames.sort((x, y) => x - y), jerk: window.jerk, slow: window.slow.map(([t, d]) => `${d.toFixed(0)} ms at ${((t - window.t0) / 1000).toFixed(0)} s`).slice(0, 8), slot: window.__dm.net().slot })), q = (x) => w.f[Math.floor(w.f.length * x)].toFixed(1); console.log(`     page ${k + 1} (${HEROES.find((h) => h.id === who[k]).name}): ${w.f.length} frames, 95% under ${q(0.95)} ms, 99% under ${q(0.99)}, longest ${w.f.at(-1).toFixed(0)}; largest correction ${w.jerk.toFixed(2)} m${w.slow.length ? `; over 60 ms: ${w.slow.join(', ')}` : ''}`); }
+for (const [k, p] of c.ps.entries()) { const w = await p.evaluate(() => ({ f: window.frames.sort((x, y) => x - y), jerk: window.jerk, slow: window.slow.map(([t, d, , m, h, said]) => { const b = window.busy.find((x) => x[0] < t + 20 && x[0] + x[1] > t - d - 20); return `${d.toFixed(0)} ms at ${((t - window.t0) / 1000).toFixed(0)} s (${b ? `our scripts: ${b[2] || 'none'} of ${b[1].toFixed(0)}` : 'not ours'}; made ready ${Math.round(m)}; heap ${h.toFixed(1)} MB; "${said.slice(0, 40)}")`; }).slice(0, 12), slot: window.__dm.net().slot })), q = (x) => w.f[Math.floor(w.f.length * x)].toFixed(1); console.log(`     page ${k + 1} (${HEROES.find((h) => h.id === who[k]).name}): ${w.f.length} frames, 95% under ${q(0.95)} ms, 99% under ${q(0.99)}, longest ${w.f.at(-1).toFixed(0)}; largest correction ${w.jerk.toFixed(2)} m${w.slow.length ? `; over 60 ms: ${w.slow.join(', ')}` : ''}`); }
 say(!c.faults.length, `no complaint from the pages ${c.faults.join(' | ')}`); await c.done(); console.log(bad ? `${bad} faults` : 'Nothing wrong but what the pictures show.'); process.exit(bad ? 1 : 0);
