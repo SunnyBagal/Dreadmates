@@ -49,8 +49,8 @@ describe('the whale', () => {
     const w = sea(45); call(w); w.r.run(MOVES[HERO.MARLOW].ult.warn + 0.2);
     expect(w.works(WORK.WHALE)).toHaveLength(1); expect(w.foe.flood).toBeLessThan(0.05);
     const low = w.foe.pose.y; w.r.run(WHALE.rises + 0.4);
-    expect(w.foe.pose.y - low).toBeGreaterThan(2); expect(w.foe.flood).toBeGreaterThan(0.2); expect(w.foe.gag).toBeGreaterThan(5); expect(w.held(1)).toBeTruthy();
-    const f = w.foe.flood; w.r.run(3); expect(w.foe.flood).toBeGreaterThan(f + 0.05); w.r.run(1); expect(w.works(WORK.WHALE)).toHaveLength(0); expect(Math.abs(w.foe.pose.y - low)).toBeLessThan(0.8);
+    expect(w.foe.pose.y - low).toBeGreaterThan(2); expect(w.foe.flood).toBeGreaterThan(WHALE.flood * 0.8); expect(w.foe.gag).toBeGreaterThan(WHALE.gag - 2); expect(w.held(1)).toBeTruthy();
+    const f = w.foe.flood; w.r.run(3); expect(w.foe.flood).toBeGreaterThan(f + WHALE.tail * 0.7); w.r.run(1); expect(w.works(WORK.WHALE)).toHaveLength(0); expect(Math.abs(w.foe.pose.y - low)).toBeLessThan(0.8);
   });
   test('misses whoever is no longer there, and wets us if we are', () => {
     const w = sea(45); call(w); w.r.run(MOVES[HERO.MARLOW].ult.warn + 0.2);

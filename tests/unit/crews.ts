@@ -30,7 +30,7 @@ export function fight(heroes: readonly number[], seed: number, charge = 0, limit
         if (room.state.hp[p.slot] > 0 && onShip(p.frame) && (best !== at[k] || p.station !== STATION.CANNON + best)) { if (best !== at[k]) wait[k] = 2.5; at[k] = best; r.cheat(id, { station: STATION.CANNON + best }); }
         const side = d.cannons[best].side, yaw = Math.atan2(f.x - s.x, f.z - s.z); wait[k] -= DT;
         input.yaw = side * Math.PI / 2 + lay.traverse; input.pitch = lay.lift; input.aimYaw = yaw; input.aimPitch = far < 30 ? 0.05 : -0.01;
-        if (wait[k] <= 0 && lay.range < 90 && Math.abs(lay.traverse) < GUN.traverse) { input.yaw += shake() * wide; input.pitch += shake() * high; input.buttons = BTN.FIRE; wait[k] = room.state.works.some((w: any) => w.kind === WORK.FLEET) ? FLEET.shown + 0.2 : again; }
+        if (wait[k] <= 0 && !room.state.works.some((w: any) => w.kind === WORK.BEACON) && lay.range < 90 && Math.abs(lay.traverse) < GUN.traverse) { input.yaw += shake() * wide; input.pitch += shake() * high; input.buttons = BTN.FIRE; wait[k] = room.state.works.some((w: any) => w.kind === WORK.FLEET) ? FLEET.shown + 0.2 : again; }
         const near = f.boardable && far < 85;
         // With Ember or Rook aboard and half ready or more, Tully keeps the oak for their ultimate.
         const friend = heroes.some((h, j) => (h === HERO.EMBER || h === HERO.ROOK) && room.state.ults[ps[j].slot] > 40);
