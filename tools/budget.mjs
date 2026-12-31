@@ -37,9 +37,16 @@ const SCENES = {
   fleet: { hour: 12, storm: 0, ...fight, holdFire: true, acts: [[1, 'x', 6]] },
   // Two doubles on deck, and Silk a few steps off: from inside one it is not drawn.
   doubles: { hour: 18, storm: 1, ...fight, holdFire: true, acts: [[1, 'q', 6]], again: [1, 'q'] },
+  // Marlow's harpoon and Wick's flare together, then her whale, then his false beacon.
+  newcomers: { hour: 18, storm: 1, ...fight, holdFire: true, acts: [[1, 'q', 9], [2, 'q', 10]] },
+  whale: { hour: 18, storm: 1, ...fight, holdFire: true, acts: [[1, 'x', 9]] },
+  beacon: { hour: 23, storm: 0, ...fight, holdFire: true, acts: [[2, 'x', 10]] },
   dive: { hour: 12, storm: 0, ...fight, foe: undefined, sail: 0, speed: 0, anchor: 1, flood: 0, water: [14, -5, 4] },
-  // The guardians would knock you out in the middle of it, so you are kept `whole`. Last the sinking, for there is no ship after it.
+  // The guardians would knock you out in the middle of it, so you are kept `whole`. The two raiders come late, because once here they stay. Last the sinking, for there is no ship after it.
   lair: { hour: 18, storm: 0, at: berth(3), anchor: 1, land: land(3), guards: 'wake', whole: true },
+  // Two raiders with four men each, one on either side, and then the same with the sea chart open over it.
+  pair: { hour: 18, storm: 1, ...fight, foe2: { far: 45, bearing: -1.5, heading: 0 }, holdFire: true },
+  chart: { hour: 18, storm: 1, ...fight, foe2: { far: 45, bearing: -1.5, heading: 0 }, holdFire: true, key: 'm' },
   sinking: { hour: 18, storm: 1, ...fight, foe: undefined, place: DECK, flood: 0.985 },
 };
 const HIDDEN = !!process.env.HEADLESS, names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(SCENES);
@@ -71,7 +78,7 @@ const links = await page.evaluate(() => window.links), rows = {}, bad = [];
 for (const name of names) {
   const s = SCENES[name], load = loadavg()[0];
   await page.waitForFunction(() => window.__dm.net().hp > 0, null, { timeout: 30000 });
-  await page.evaluate((s) => { const d = window.__dm, { third, hands, then, mauled, acts, again, ...m } = s; d.net().room.send('test', { foe: undefined, ...m }); d.thirdPerson(!!third);
+  await page.evaluate((s) => { const d = window.__dm, { third, hands, then, mauled, acts, again, key, ...m } = s; d.net().room.send('test', { foe: undefined, ...m }); d.thirdPerson(!!third);
     d.controls.zoomed = 0; d.controls.item = hands?.item ?? 0;
     setTimeout(() => { if (then) d.net().room.send('test', then); if (hands?.zoom) { const up = setInterval(() => { if (d.controls.zooming) { d.controls.zoomed = hands.zoom; clearInterval(up); } }, 50); } }, 900); }, s);
   // Out from behind the guns, eyes on the raider, and each calls their own.
@@ -83,6 +90,7 @@ for (const name of names) {
     if (s.again) { await page.waitForTimeout(700); await crew[s.again[0] - 1].keyboard.press(s.again[1]); await page.waitForTimeout(300); await page.evaluate((m) => window.__dm.net().room.send('test', m), { place: [0.6, DECK[1], -3] }); }
   }
   if (s.whole) await page.evaluate(() => { window.keep = setInterval(() => window.__dm.net().room.send('test', { whole: true }), 200); });
+  if (s.key) await page.keyboard.press(s.key);
   await page.waitForTimeout(2200);
   const r = await page.evaluate(async () => {
     const d = window.__dm, out = { calls: 0, triangles_k: 0 }; window.watch(); window.lookups = 0; d.stats.reset();
@@ -101,6 +109,7 @@ for (const name of names) {
   await page.evaluate(() => clearInterval(window.keep));
   if (!s.mauled && await page.evaluate(() => window.__dm.net().hp <= 0)) bad.push(`${name}: knocked out before the end, so this was not a fair look`);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+  if (s.key) await page.keyboard.press(s.key);
   const quiet = !HIDDEN && Math.max(load, loadavg()[0]) < QUIET;
   for (const [k, most] of Object.entries({ ...MOST, ...(quiet ? TIMES : {}) })) if (r[k] > most) bad.push(`${name}: ${k} is ${r[k]}, and may be ${most}`);
   rows[name] = { ...r, load: Math.round(load), times: quiet ? 'judged' : HIDDEN ? 'hidden, not judged' : 'too busy to judge' };
