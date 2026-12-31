@@ -16,10 +16,10 @@ import { KIND, type Hit, type Targets } from './targets.ts';
 const POSTS = RAIDER_POSTS(RAIDER);
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 /** How much of what the heroes do to them each feels: her captain stands firmer than his men. */
-const FEELS = [0.6, 1, 1];
+const FEELS = [0.6, 1, 1, 1];
 interface Moment { on: boolean; pose: Pose; at: Vec3[]; /** Which of them were on our deck, and how it lay. */ over: boolean[]; ours: Pose; low: boolean[] }
 
-/** One raider's crew: a captain at the wheel and two with muskets, who cross to our side of her, take aim, and fire now and then. */
+/** One raider's crew: a captain at the wheel and three with muskets, who cross to our side of her, take aim, and fire now and then. */
 export class Raiders implements Targets {
   readonly kind = KIND.MEN;
   /** What the heroes are doing to each of them. */
@@ -66,7 +66,7 @@ export class Raiders implements Targets {
     this.fencers.muster(); this.menders.reset(); this.boarders.reset();
     this.foe.men = MEN.all;
   }
-  /** Gunners at their places, 0 to 2: her guns are only as quick as the hands that serve them. */
+  /** Gunners at their places, 0 to 3: her guns are only as quick as the hands that serve them. */
   get hands(): number { let n = 0; for (let i = 1; i < POSTS.length; i++) if (this.hp[i] > 0 && this.fencers.posted(i)) n++; return n; }
   /** Something stands between their muskets and us: how far along the way a ball meets it, or 2. */
   cover: (a: Vec3, b: Vec3) => number = () => 2;

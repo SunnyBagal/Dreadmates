@@ -71,7 +71,7 @@ describe('the whole family', () => {
   test('is driven out sooner by three men than by none, and sooner still by our own balls', () => {
     const stay = (fell: boolean, balls = 0) => {
       const { r, foe, works } = call();
-      if (fell) for (let i = 0; i < 3; i++) foe.crew.strike(i, 1e3);
+      if (fell) for (let i = 0; i < 4; i++) foe.crew.strike(i, 1e3);
       for (let i = 0; i < balls; i++) r.room.battle.home(0, foe);
       let n = 0; while (works(WORK.FAMILY).length && n < 900) { r.step(); n++; }
       expect(foe.adrift).toBe(false);

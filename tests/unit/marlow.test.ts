@@ -28,7 +28,7 @@ describe('the harpoon', () => {
     expect(n / 60).toBeLessThan(IRON.holds); expect(w.works(WORK.IRON)).toHaveLength(0); expect(w.foe.crew.fencers.chores).toHaveLength(0);
   });
   test('with nobody to help him it holds for as long as it says', () => {
-    const w = sea(20); w.foe.crew.strike(0, 1e4); w.foe.crew.strike(2, 1e4);
+    const w = sea(20); for (const i of [0, 2, 3]) w.foe.crew.strike(i, 1e4);
     w.r.step(w.at(w.man(1), Q)); let n = 0, t = 0; while (t++ < 600) { w.r.step(); if (w.held(1)) n++; }
     expect(n / 60).toBeGreaterThan(IRON.holds - 0.3); expect(n / 60).toBeLessThan(IRON.holds + 0.3);
   });

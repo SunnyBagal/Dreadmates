@@ -16,7 +16,7 @@ export const WORLD_RADIUS = 1100;
  */
 export const FRAME = { SHIP: 0, WATER: 1000, LAND: 2000, /** The decks of the two raiders there can be, each in her own space. */ FOE: 3000, FOE2: 4000 } as const;
 /** How many raiders there can be at once, and how many men each has on deck. */
-export const FOES = 2, FOE_MEN = 3;
+export const FOES = 2, FOE_MEN = 4;
 /** The deck of raider `id`, and which raider's deck a frame is: -1 for none. */
 export const foeFrame = (id: number): number => (id ? FRAME.FOE2 : FRAME.FOE);
 export const foeOf = (frame: number): number => (frame === FRAME.FOE ? 0 : frame === FRAME.FOE2 ? 1 : -1);
