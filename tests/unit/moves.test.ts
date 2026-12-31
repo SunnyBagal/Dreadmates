@@ -267,6 +267,15 @@ describe('The Maw', () => {
     }
     expect(had).toBeGreaterThan(14); expect(had).toBeLessThan(23);
   });
+  test('called on a raider under her own captain it takes most of them, from far off too, and some get away', () => {
+    let near = 0, far = 0; const n = 12;
+    for (const off of [35, 75]) for (let k = 0; k < n; k++) {
+      const w = sea([HERO.NIX], off); Object.assign(w.f, { anchor: 0, sail: 0.8, speed: 6, heading: k * 0.7 }); w.r.run(2 + k * 0.37);
+      const yaw = Math.atan2(w.f.x - w.sim.x, w.f.z - w.sim.z); w.ult('a', { yaw, aimYaw: yaw }); w.r.run(13);
+      if (w.told('spat').some((m: any) => m.ship === 1)) { if (off < 50) near++; else far++; }
+    }
+    expect(near).toBeGreaterThan(n / 2); expect(far).toBeGreaterThan(n / 2); expect(near + far).toBeLessThan(n * 2);
+  });
   test('takes our own ship too if we lie too near, but never founders her', () => {
     const w = sea([HERO.NIX], 12); Object.assign(w.sim, { anchor: 0, flood: 0.9 }); w.ult('a'); Object.assign(w.sim, { x: w.st.maw.x + 14, z: w.st.maw.z }); let near = 99;
     for (let i = 0; i < 11 * 60; i++) { w.r.step(); w.sim.flood = Math.max(w.sim.flood, 0.9); near = Math.min(near, Math.hypot(w.sim.x - w.st.maw.x, w.sim.z - w.st.maw.z)); }

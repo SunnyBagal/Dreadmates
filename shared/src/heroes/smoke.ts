@@ -6,7 +6,7 @@ import { smoothstep } from '../constants.ts';
  * with the middle `high` over the planks, and stands `lasts` seconds. A man in it is blind for `blind` seconds from the last moment he breathes it; beasts and guardians only once, for `beasts`;
  * and gunners who serve their pieces in it for `gunners`. Whoever of us stands in it is seen only for `glimpse` seconds in every `every`.
  */
-export const BOMB = { speed: 30, up: 0.2, gravity: 12, fuse: 1.25, near: 0.7, wide: 2.6, high: 1.3, lasts: 6, blind: 3, beasts: 2, gunners: 5, every: 2.4, glimpse: 0.25, marks: 14 } as const;
+export const BOMB = { speed: 30, up: 0.15, gravity: 12, fuse: 1.25, near: 0.7, wide: 2.6, high: 1.3, lasts: 6, blind: 3, beasts: 2, gunners: 5, every: 2.4, glimpse: 0.25, marks: 14 } as const;
 export function bombAway(dir: Vec3, out: Vec3): Vec3 {
   const flat = Math.hypot(dir.x, dir.z) || 1e-6, up = Math.min(1.35, Math.atan2(dir.y, flat) + BOMB.up), c = Math.cos(up) * BOMB.speed;
   out.x = dir.x / flat * c; out.y = Math.sin(up) * BOMB.speed; out.z = dir.z / flat * c;
