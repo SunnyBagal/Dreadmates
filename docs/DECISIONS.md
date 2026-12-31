@@ -267,3 +267,7 @@
 **The bowsprit is a place for people,** never for mates or boarders. Rigging nearer than about a metre to the eye is not drawn.
 
 **Each island hides one kind of treasure,** dealt by the server from the voyage's seed and told to nobody before they land. Voyages start from safe places only, never in sight of the black island. Seeded and test voyages stay as they were unless they ask for the draw.
+
+**Tollwater's tide takes 300 s:** high 115, falling 40, low 100, rising 45, and the bell rings 20 s before it rises. It is worked out from the clock in the shared rules, so server and page always agree.
+
+**Every rock from Cinderhorn is announced by a mark where it will land.** A hit costs 34, a near miss 12. The fire opal is worth 450, wakes the mountain for 65 s and burns its bearer after 11 s. Mates leave it to people.
