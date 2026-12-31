@@ -42,7 +42,6 @@ const NEWS: Record<string, string> = {
   'lair-found': 'Widowmaw. The charts say nothing of it, and sailors will not speak of it.', 'lair-quiet': 'The island is quiet. For now.', 'hoard-sunk': 'The hoard has gone to the bottom!',
   'coffer-sunk': 'A small chest has gone to the bottom.', fruit: 'Fruit for the larder.', 'larder-full': 'The larder is full.', stowed: 'Planks for the store.',
 };
-const POINTS = ['ahead', 'off the left bow', 'to the left', 'off the left quarter', 'astern', 'off the right quarter', 'to the right', 'off the right bow'];
 
 /** Everything you see and hear of a sea fight. The server decides it; this plays it back on the shared clock. */
 export class Fight {
@@ -62,6 +61,8 @@ export class Fight {
   /** Something was sold. The trader's counter is not ours to draw. */
   onSold: (m: { kind: number; gold: number }) => void = () => {};
   /** Somebody in the crew has bought something. */
+  /** The server's news, as it is told: for whoever has a word to say about it. */
+  onNews: (m: { id: string; to?: number; n?: number }) => void = () => {};
   onBought: (m: { ware: number }) => void = () => {};
   /** Somebody's ability has done something. */
   onAble: (type: string, m: any) => void = () => {};
@@ -273,8 +274,10 @@ export class Fight {
     }
     if (type === 'bought') { this.tell(boughtNews(m.ware, m.to, m.slot === net.slot)); this.audio.coins(m.ware === WARE.SHIP); this.onBought(m); return; }
     if (type === 'news') {
+      this.onNews(m);
       if (m.id === 'foe-sighted') {
-        this.tell(`${m.n > 1 ? 'Two raiders' : 'Raiders'} ${POINTS[m.to]}! Man the cannons.`);
+        // Which way to look is the lookout's to say.
+        this.tell('Man the cannons!');
         this.audio.bell(3);
       } else if (m.id.startsWith('dug:')) {
         const [, kind, left] = m.id.split(':').map(Number);
