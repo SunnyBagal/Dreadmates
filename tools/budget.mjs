@@ -37,7 +37,7 @@ const SCENES = {
   fleet: { hour: 12, storm: 0, ...fight, holdFire: true, acts: [[1, 'x', 6]] },
   // Two doubles on deck, and Silk a few steps off: from inside one it is not drawn.
   doubles: { hour: 18, storm: 1, ...fight, holdFire: true, acts: [[1, 'q', 6]], again: [1, 'q'] },
-  // Marlow's harpoon and Wick's flare together, then her whale, then his false beacon.
+  // Marlow's harpoon and Smoke's flare together, then her whale, then his false beacon.
   newcomers: { hour: 18, storm: 1, ...fight, holdFire: true, acts: [[1, 'q', 9], [2, 'q', 10]] },
   whale: { hour: 18, storm: 1, ...fight, holdFire: true, acts: [[1, 'x', 9]] },
   beacon: { hour: 23, storm: 0, ...fight, holdFire: true, acts: [[2, 'x', 10]] },
