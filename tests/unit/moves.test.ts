@@ -242,7 +242,7 @@ describe('Slipstream', () => {
 
 describe('The Maw', () => {
   /** A raider under way beside us, and the whirlpool called on her. `steer` is for one who puts his helm over at once; the other does nothing about it. */
-  const meet = (speed: number, steer = true) => { const w = sea([HERO.NIX], 45); Object.assign(w.f, { anchor: 0, sail: speed / 9, speed, pace: speed / 9 }); w.f.captain.step = steer ? () => { w.f.pace = w.f.sail = 1; if (w.st.maw.from) helm(w.f, Math.atan2(w.f.x - w.st.maw.x, w.f.z - w.st.maw.z), 1 / 60); } : () => { w.f.pace = speed / 9; }; w.ult('a'); return w; };
+  const meet = (speed: number, steer = true, heading = 0) => { const w = sea([HERO.NIX], 45); Object.assign(w.f, { heading, anchor: 0, sail: speed / 9, speed, pace: speed / 9 }); w.f.captain.step = steer ? () => { w.f.pace = w.f.sail = 1; if (w.st.maw.from) helm(w.f, Math.atan2(w.f.x - w.st.maw.x, w.f.z - w.st.maw.z), 1 / 60); } : () => { w.f.pace = speed / 9; }; w.ult('a'); return w; };
   const off = (w: ReturnType<typeof sea>) => Math.hypot(w.f.x - w.st.maw.x, w.f.z - w.st.maw.z);
   test('takes a slow raider round and in, lets water into her, hushes her guns, and spits her out with new holes', () => {
     const w = meet(2, false), was = w.f.flood, turned = { by: 0, last: Math.atan2(w.f.x - w.st.maw.x, w.f.z - w.st.maw.z) }; let near = 99;
@@ -255,8 +255,9 @@ describe('The Maw', () => {
     expect(off(w)).toBeGreaterThan(18); expect(w.f.spun).toBe(false); expect(w.st.maw.from).toBe(0); expect(w.st.calling.hero).toBe(0);
   });
   test('one with way on her who puts her helm over at once skirts the rim, and one who does not is taken', () => {
-    const run = (steer: boolean) => { const w = meet(8.5, steer); let had = false; for (let i = 0; i < 9 * 60; i++) { w.r.step(); had ||= w.f.spun; } return had; };
-    expect(run(true)).toBe(false); expect(run(false)).toBe(true);
+    const run = (steer: boolean, heading: number) => { const w = meet(8.5, steer, heading); let had = false; for (let i = 0; i < 9 * 60; i++) { w.r.step(); had ||= w.f.spun; } return had; };
+    // Whichever way she heads: across, towards us, or away.
+    for (const heading of [0, 1.05, 2.1, 3.14, -1.05, -2.1]) expect([heading, run(true, heading), run(false, heading)]).toEqual([heading, false, true]);
   });
   test('a raider captain is quick enough for it some of the time, and not most of the time', () => {
     const w = sea([HERO.NIX], 45), part = w.r.room.ables.parts[HERO.NIX]; let had = 0;
