@@ -41,7 +41,7 @@ const t0 = s.t, log = (t) => console.log(`     ${(s.t - t0).toFixed(0).padStart(
 for (const p of c.ps) await p.keyboard.press('Digit4');
 for (let i = 0; i < presses; i++) { await c.track(a, [0, 4, 0], 300); await a.keyboard.press('KeyT', { delay: 60 }); await wait(600); }
 const fire = async (p) => { const me = await p.evaluate(() => ({ r: window.__dm.self().rifle, f: window.__dm.self().frame, i: window.target })); if (me.f !== FRAME.SHIP) return; if (me.r > 0) { if (me.i > 0) { await p.mouse.down(); await p.mouse.up(); } } else await p.keyboard.press('KeyR'); };
-let moves = 0, calm = 0, next = 0, hold = s.hold, end = '', shots = 0, tick = 0, pics = 0;
+let holed = false, moves = 0, calm = 0, next = 0, hold = s.hold, end = '', shots = 0, tick = 0, pics = 0;
 while (Date.now() - start < 560_000) {
   await wait(120); hold = s.hold; s = await look();
   for (const n of s.news) { all.push(n.id); if (n.id === 'foe-sighted' && keep === undefined) { await b.keyboard.press('KeyE', { delay: 60 }); await wait(500); log(`told by E: ${(await c.heard(b)).at(-1) ?? 'nothing'}`); } log(`"${n.said}"  (${n.id}; ${state()})`);
@@ -49,6 +49,8 @@ while (Date.now() - start < 560_000) {
   if (s.news.some((n) => n.id === 'foe-flees')) { const far = s.far, was = s.hull; await wait(1500); const o = await look(); await wait(12_000); const e = await look(); s.news = []; s.trips = e.trips; say(o.afloat.length > 0, `she runs and her cargo floats: ${o.afloat.join(' ')}`); say(!e.is || e.far > far, `she is further off 13 s later: ${f1(far)} to ${f1(e.far)} m`); all.push(...o.news.map((n) => n.id), ...e.news.map((n) => n.id)); await c.shot(a, `${tag}-cargo`); }
   const gone = hold.filter((k) => { const i = s.hold.indexOf(k); if (i >= 0) s.hold.splice(i, 1); return i < 0; }); if (gone.length) log(`out of our hold: ${gone.join(' ')}`);
   if (hold.length !== gone.length) s.hold = (await look()).hold;
+  // HOLED=1: shortly before it is asked who is worse off, she is, so that she runs.
+  if (process.env.HOLED && !holed && s.t - t0 > 262) { holed = true; await c.send(a, { holed: 6 }); log('six holes are put in her side'); }
   if (keep !== undefined && s.t - t0 < 345 && (s.flood > 0.3 || Math.abs(s.hull - keep) > 0.05)) await c.send(a, { hull: keep, flood: 0 });
   if (apart && s.over.length && s.far < 15 && moves < 6 && Date.now() > calm) {
     moves++; calm = Date.now() + 12_000; next = Date.now() + 2000; const k = (apart + (moves % 3 - 1) * 8) / s.far; await a.evaluate(() => { window.moved = performance.now(); });

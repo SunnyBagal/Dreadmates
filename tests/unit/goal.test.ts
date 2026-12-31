@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { FRAME, LOOT, PIT, TREASURE, type Loot } from '@dreadmates/shared';
-import { nextGoal, type Goal } from '../../client/src/goal.ts';
+import { FRAME, HELM, LOOT, PIT, TREASURE, type Loot } from '@dreadmates/shared';
+import { idles, nextGoal, type Goal } from '../../client/src/goal.ts';
 
 const goal = (captain: boolean, moored: boolean, at: { x: number; z: number }, frame: number = FRAME.SHIP): Goal => {
   const loot = [{ kind: LOOT.CHEST, deep: true, by: 0, frame: FRAME.LAND, x: TREASURE.x, y: 0, z: TREASURE.z }, ...Array.from({ length: PIT }, () => ({ kind: LOOT.NONE }))] as unknown as Loot[], me = { x: at.x, y: 2, z: at.z };
@@ -17,4 +17,10 @@ it('says to jump over the side only once she lies at anchor, and says so anew th
   expect(goal(true, true, there).text).toContain('Jump over the side');
   expect(goal(true, false, there, FRAME.LAND).text).toContain('hold F to dig');
   expect(goal(true, false, there, FRAME.WATER).text).toContain('wade ashore');
+});
+
+it('tells nobody to take the wheel while Bo is busy at it', () => {
+  expect(idles(0, 0, 0.1, HELM.WAITING)).toBe(true);
+  for (const bo of [HELM.SAILING, HELM.SALVAGE, HELM.FETCHING, HELM.MOORING]) expect(idles(0, 0, 0.1, bo)).toBe(false);
+  expect(idles(1, 0, 0, HELM.WAITING)).toBe(false); expect(idles(0, 0.4, 0, HELM.WAITING)).toBe(false);
 });

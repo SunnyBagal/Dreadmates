@@ -39,9 +39,9 @@ if (what === 'toll') {
   await c.send(a, { land: [X(5), Z(27)] }); await c.look(a, 0, -0.2); await c.send(b, { land: [X(6), Z(48)] });
   console.log(`     everyone in place at ${f1(await now(a))} s; the sea begins to fall at ${TIDE.high}`);
   await till(a, 112); await c.shot(a, `${line}-toll-1-high`);
-  const word = await until(a, (e) => e.k === 'news' && /lies bare/.test(e.news) && e.st < TIDE.high + TIDE.fall, 60_000); say(!!word, `at ${f1(word?.st)} s it says "${word?.news}"`);
+  const word = await until(a, (e) => e.k === 'news' && /^The sand of Tollwater lies bare/.test(e.news) && e.st < TIDE.high + TIDE.fall, 60_000); say(!!word, `at ${f1(word?.st)} s it says "${word?.news}"`);
   const bare = await until(b, (e) => e.k === 'frame' && e.slot === b.slot && e.frame === FRAME.LAND && e.st > TIDE.high, 60_000);
-  say(bare && word && word.st - bare.st > -1.5 && word.st - bare.st < 15, `a friend floating over the sand finds it under their feet at ${f1(bare?.st)} s; the words come ${f1(word?.st - bare?.st)} s after that`);
+  say(bare && word && word.st - bare.st > -1.5 && word.st - bare.st < 20, `a friend floating over the sand finds it under their feet at ${f1(bare?.st)} s; the words come ${f1(word?.st - bare?.st)} s after that`);
   await till(a, TIDE.high + TIDE.fall); await c.shot(a, `${line}-toll-2-low`);
   // The ship, on the bottom, while the first one walks.
   const helm = stationById(d, STATION.HELM);

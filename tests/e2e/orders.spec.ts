@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { CHART, ORDER, TRADER } from '@dreadmates/shared';
+import { CHART, ORDER, RING, TRADER } from '@dreadmates/shared';
 import { open, outToSea, send, test } from './helpers.ts';
 
 declare const window: any;
@@ -14,7 +14,7 @@ test('E held shows each mate and what they have ready, a number chooses one, and
   await expect.poll(() => a.evaluate(() => { const n = window.__dm.net(); return [0, 1, 2, 3, 4].filter((i) => n.isBot(i)).length; })).toBe(3);
   await a.keyboard.down('e');
   await expect(a.locator('#orders')).toBeVisible();
-  await expect(a.locator('#orders > span')).toHaveCount(8); await expect(mates).toHaveCount(3);
+  await expect(a.locator('#orders > span')).toHaveCount(RING.length); await expect(mates).toHaveCount(3);
   const ember = (await mates.allTextContents()).findIndex((t) => t.includes('Ember')) + 1;
   if ((await head.textContent()) !== 'Ember') await a.keyboard.press(String(ember));
   await expect(head).toHaveText('Ember');

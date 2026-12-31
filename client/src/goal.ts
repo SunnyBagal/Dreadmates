@@ -1,4 +1,4 @@
-import { RAIDER_SIZE, LOST, clamp, leftBehind, FRAME, ISLANDS, LAIR, LOOT, PIT, TRADER, COUNTER_AT, digSite, haulage, islandAt, type Loot, type Pose, type Vec3 } from '@dreadmates/shared';
+import { HELM, RAIDER_SIZE, LOST, clamp, leftBehind, FRAME, ISLANDS, LAIR, LOOT, PIT, TRADER, COUNTER_AT, digSite, haulage, islandAt, type Loot, type Pose, type Vec3 } from '@dreadmates/shared';
 
 /** What the crew should do next, in words, and where the gold mark on the compass points. */
 export interface Goal { title: string; text: string; x: number; z: number; place: string }
@@ -73,3 +73,6 @@ export function glimpse(far: number, sight: number, flashed: number): number {
   return Math.max(clamp((sight + RAIDER_SIZE - far) / 10, 0, 1), clamp((6 - flashed) * 2, 0, 1));
 }
 export { RAIDER_SIZE };
+
+/** Does she lie there with her anchor up and nobody to sail her? Not while Bo is about something at the wheel, such as easing up to what floats. */
+export const idles = (anchor: number, sail: number, speed: number, bo: number): boolean => anchor < 0.6 && sail < 0.05 && speed < 0.5 && bo === HELM.WAITING;

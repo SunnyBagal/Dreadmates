@@ -19,7 +19,7 @@ interface Voyage { tune: number; tuneAt: number; take: number; danger: number }
 interface Voyage { works: ArrayLike<Work>; boons: ArrayLike<number>; ults: ArrayLike<number>; /** By slot, for the mates: ORDER and HELM. */ told?: ArrayLike<number>; doing?: ArrayLike<number>; calling: Calling }
 type Input = { data: PlayerInput; send(): number };
 
-export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number; mates?: number; drawn?: number; start?: number; /** For tests: the voyage's clock already stands here, so the tide does too. */ t?: number; hero?: number; name?: string; team?: number[]; fleet?: number; /** Our own flag, for a ship that is only just setting out. */ flag?: string }
+export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; /** Test pages only: 1 lets storms and tornadoes come by themselves though a seed is given. */ tempest?: number; level?: number; foe?: number; hour?: number; mates?: number; drawn?: number; start?: number; /** For tests: the voyage's clock already stands here, so the tide does too. */ t?: number; hero?: number; name?: string; team?: number[]; fleet?: number; /** Our own flag, for a ship that is only just setting out. */ flag?: string }
 
 /**
  * The place we hold aboard, so that a reload or a lost connection brings us back to it. This tab remembers its own. A tab that is closed
@@ -121,7 +121,7 @@ export class Net {
 
   static async join(o: JoinOptions): Promise<Net> {
     const client = new Client(Net.at(o.port));
-    const options = { seed: o.seed, storm: o.storm, level: o.level, foe: o.foe, hour: o.hour, mates: o.mates, drawn: o.drawn, start: o.start, t: o.t, hero: o.hero, name: o.name, team: o.team, fleet: o.fleet, flag: o.flag };
+    const options = { seed: o.seed, storm: o.storm, tempest: o.tempest, level: o.level, foe: o.foe, hour: o.hour, mates: o.mates, drawn: o.drawn, start: o.start, t: o.t, hero: o.hero, name: o.name, team: o.team, fleet: o.fleet, flag: o.flag };
     const held = o.roomId ? seat.read(o.roomId) : undefined;
     const old = held && await client.reconnect(held.token).catch(() => undefined);
     const room = old ?? (o.roomId ? await client.joinById(o.roomId, options) : await client.create(ROOM, options));
