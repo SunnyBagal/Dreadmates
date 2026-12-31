@@ -165,6 +165,24 @@ const SHOTS = {
   homewide: { at: 'home', storm: 0, wait: 2500, cam: { from: { x: -130, y: 22, z: -330 }, to: { x: -60, y: 5, z: -400 } } },
   title: { at: 'home', storm: 0, wait: 2500, menu: true },
   pier: { at: 'home', storm: 0, wait: 2500, cam: ship([-13, 5, -13], [2, 2, 2]) },
+  // The tide island at high water and at low.
+  tide_high: { at: 'tide', storm: 0, wait: 2500, query: '&clock=5', cam: { from: { x: 235, y: 24, z: -445 }, to: { x: 335, y: 2, z: -510 } } },
+  tidebank_high: { at: 'tide', storm: 0, wait: 2500, query: '&clock=5', cam: { from: { x: 316, y: 4, z: -478 }, to: { x: 338, y: -1, z: -454 } } },
+  tidecave_high: { at: 'tide', storm: 0, wait: 2500, query: '&clock=5', cam: { from: { x: 368, y: 1.6, z: -523 }, to: { x: 382, y: 0, z: -516 } } },
+  tideberth_high: { at: 'tide', storm: 0, wait: 2500, query: '&clock=5', cam: { from: { x: 255, y: 3, z: -546 }, to: { x: 290, y: 1, z: -520 } } },
+  tideair_high: { at: 'tide', storm: 0, wait: 2500, query: '&clock=5', cam: { from: { x: 450, y: 70, z: -400 }, to: { x: 345, y: 0, z: -500 } } },
+  tidefoot_high: { at: 'tide', storm: 0, wait: 2500, query: '&clock=5', land: [333, -478], yaw: 0.05, pitch: -0.1 },
+  tidein_high: { at: 'tide', storm: 0, wait: 2500, query: '&clock=5', land: [383.5, -516], yaw: -1.57, pitch: 0 },
+  tide_low: { at: 'tide', storm: 0, wait: 2500, query: '&clock=170', cam: { from: { x: 235, y: 24, z: -445 }, to: { x: 335, y: 2, z: -510 } } },
+  tidebank_low: { at: 'tide', storm: 0, wait: 2500, query: '&clock=170', cam: { from: { x: 316, y: 4, z: -478 }, to: { x: 338, y: -1, z: -454 } } },
+  tidecave_low: { at: 'tide', storm: 0, wait: 2500, query: '&clock=170', cam: { from: { x: 368, y: 0.4, z: -523 }, to: { x: 382, y: 0, z: -516 } } },
+  tideberth_low: { at: 'tide', storm: 0, wait: 2500, query: '&clock=170', cam: { from: { x: 255, y: 3, z: -546 }, to: { x: 290, y: 1, z: -520 } } },
+  tideair_low: { at: 'tide', storm: 0, wait: 2500, query: '&clock=170', cam: { from: { x: 450, y: 70, z: -400 }, to: { x: 345, y: 0, z: -500 } } },
+  tidefoot_low: { at: 'tide', storm: 0, wait: 2500, query: '&clock=170', land: [333, -478], yaw: 0.05, pitch: -0.1 },
+  tidein_low: { at: 'tide', storm: 0, wait: 2500, query: '&clock=170', land: [383.5, -516], yaw: -1.57, pitch: 0 },
+  tidefar: { at: 'tide', storm: 0, wait: 2500, query: '&clock=170', cam: { from: { x: 70, y: 5, z: -460 }, to: { x: 330, y: 6, z: -520 } } },
+  tidebell: { at: 'tide', storm: 0, wait: 2500, query: '&clock=250', cam: { from: { x: 322, y: 14, z: -512 }, to: { x: 337, y: 16, z: -528 } } },
+  tideturn: { at: 'tide', storm: 0, wait: 2500, query: '&clock=282', cam: { from: { x: 316, y: 4, z: -478 }, to: { x: 338, y: -1, z: -454 } } },
   treasure: { at: 'treasure', storm: 0, wait: 2500, cam: { from: { x: -365, y: 16, z: -95 }, to: { x: -440, y: 4, z: -160 } } },
   treasurefar: { at: 'treasure', storm: 0, wait: 2500, cam: { from: { x: -250, y: 7, z: 40 }, to: { x: -440, y: 6, z: -160 } } },
   trader: { at: 'trader', storm: 0, wait: 2500, cam: { from: { x: -490, y: 14, z: -615 }, to: { x: -560, y: 4, z: -680 } } },
@@ -391,7 +409,7 @@ async function one(name) {
     pages.push(p);
     return p;
   };
-  const isle = ISLANDS[['home', 'treasure', 'trader', 'lair'].indexOf(s.at)], berth = isle && berthOf(isle, SHIPS[(s.level ?? 1) - 1].beam);
+  const isle = ISLANDS[['home', 'treasure', 'trader', 'lair', 'tide'].indexOf(s.at)], berth = isle && berthOf(isle, SHIPS[(s.level ?? 1) - 1].beam);
   const p = await open(`seed=7&storm=${process.env.STORM ?? s.storm}&ship=${s.level ?? 1}&hour=${s.hour ?? process.env.HOUR ?? 18}${s.query ?? ''}`);
   const room = new URL(p.url()).searchParams.get('room');
   for (let i = 0; i < (s.crew ?? 0); i++) await open(`room=${room}`);

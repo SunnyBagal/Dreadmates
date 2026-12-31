@@ -1,6 +1,7 @@
 import { WORLD_RADIUS, approach, clamp, lerp, wrapAngle } from './constants.ts';
 import { groundHeight, keepAfloat } from './islands.ts';
 import type { ShipDef } from './ship.ts';
+import { ebb } from './tides.ts';
 import type { Sea } from './waves.ts';
 
 export interface ShipState {
@@ -45,6 +46,14 @@ export const ROCKS: Rock[] = [
 /** What the water in her leaves of her speed: a little is no matter, a lot makes her half as fast. */
 export const wallow = (flood: number): number => 1 - 0.52 * clamp((flood - 0.08) / 0.72, 0, 1);
 
+/** What a ship can still do with her keel on the bottom, in metres a second, and how hard it takes the way off her. */
+const DRAG = { creep: 1.1, brake: 5 } as const;
+/** Is her keel on the bottom? Only where the tide falls: everywhere else she is kept in water deep enough. */
+export function aground(d: ShipDef, s: { x: number; z: number }, t: number): boolean {
+  const low = ebb(s.x, s.z, t);
+  return low > 0 && groundHeight(s.x, s.z) - d.keel > 0.05 - low;
+}
+
 /** Advance the ship one step. `turn` (rad/s) is the server's private memory of how fast it swings. */
 export function stepShip(def: ShipDef, s: ShipState & { turn: number }, t: number, storm: number, dt: number): void {
   const down = s.anchor > 0.6, hd = def.handling;
@@ -54,6 +63,9 @@ export function stepShip(def: ShipDef, s: ShipState & { turn: number }, t: numbe
   const target = down ? 0 : hd.top * share * wallow(s.flood);
   if (!down && s.pace < 0 && s.speed > 0) s.speed = Math.max(0, s.speed + s.pace * hd.brake * dt);
   else s.speed += (target - s.speed) * (1 - Math.exp(-(down ? 1.1 : Math.abs(target) > Math.abs(s.speed) ? hd.gather : hd.coast) * dt));
+
+  // Over a flat the sea has left she drags her keel, and only creeps.
+  if (aground(def, s, t)) s.speed = approach(s.speed, clamp(s.speed, -DRAG.creep, DRAG.creep), DRAG.brake * dt);
 
   // Tightest at half speed, wider flat out. Going astern the rudder works the other way, as in a car.
   const v = Math.abs(s.speed) / hd.top;
@@ -103,6 +115,9 @@ export function shipPose(d: ShipDef, s: { x: number; z: number; heading: number;
   out.y = sum / 15 - Math.min(1, s.flood) * (d.deck - 0.3) - sink * sink * 18;
   // In the shallows she comes to rest on the bottom.
   if (sink > 0) out.y = Math.max(out.y, Math.min(sum / 15 - d.deck + 0.3, groundHeight(s.x, s.z) - d.keel));
+  // So she does where the tide has left her: upright on her keel, and higher and higher out of the water.
+  const low = ebb(s.x, s.z, sea.t);
+  if (low > 0) out.y = Math.max(out.y, groundHeight(s.x, s.z) - d.keel);
   // Bow lifts a touch with speed; the ship leans out of a turn.
   out.pitch = -Math.atan(mz / zz) * 0.85 - clamp(s.speed / d.handling.top, 0, 1) * 0.012 + sink * 0.6;
   out.roll = Math.atan(mx / xx) * 0.55 + turn * s.speed * 0.02 + sink * 0.3;

@@ -1,7 +1,7 @@
 import { Room, type Client } from '@colyseus/core';
 import {
   ACES,
-  DT, HEROES, ISLANDS, startsFor, hopAshore, rng,  AWAY, ORDER, BAIL, BO, BODIES, BTN, HULL, canPlank, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LOAD, LOOT, MEN, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
+  DT, ebb, standAt, HEROES, ISLANDS, startsFor, hopAshore, rng,  AWAY, ORDER, BAIL, BO, BODIES, BTN, HULL, canPlank, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LOAD, LOOT, MEN, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, isleOn, openWater, placeOf, islandAt, islandInSight, landFloor, railTop, shipOfLevel, FOR_SALE, maySail, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
   CHARGE, FOE_MEN, HOTSHOT, HANDS, PISTOL, RIFLE, RAIDER, foeFrame, foeOf, SPY, bursting, freshAble, freshArms, hears, leftBehind, mayAble, onDeck, onFoe, onShip, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
   MARK, RAIDER_SIZE, hides, sightNow,
@@ -353,7 +353,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (m.spark) this.clock.setTimeout(() => this.powder.jolt(this.pose, 1e4), finite(m.spark, 0, 20, 0) * 1000);
     if (m.bucket !== undefined) p.load = m.bucket === 2 ? LOAD.BUCKET_FULL : m.bucket === 1 ? LOAD.BUCKET : LOAD.NONE;
     if (Array.isArray(m.afloat)) this.haul.float(Number(m.afloat[0]), Number(m.afloat[1]), Number(m.afloat[2]));
-    if (Array.isArray(m.land)) { p.station = STATION.NONE; p.frame = FRAME.LAND; p.x = Number(m.land[0]); p.z = Number(m.land[1]); p.y = landFloor(p.x, p.z, 9, 9); p.vx = p.vy = p.vz = 0; p.grounded = true; }
+    if (Array.isArray(m.land)) { p.station = STATION.NONE; p.frame = FRAME.LAND; p.x = Number(m.land[0]); p.z = Number(m.land[1]); p.y = standAt(p.x, p.z); p.vx = p.vy = p.vz = 0; p.grounded = true; }
     if (m.guards === 'wake') this.guards.rouse();
     if (m.shark !== undefined) { this.sharks.calm = m.shark === false; if (m.shark) this.sharks.come(p, Number(m.shark)); }
     if (m.guards && typeof m.guards === 'object') this.guards.demand(p, m.guards);
@@ -428,7 +428,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
         const line = this.inputs.get(id), most = this.hands.most(p.slot, line.size);
         if (most) for (const input of line) { this.act(p, sound(input), dt); if (++n >= most) break; }
         const still = this.hands.used(p, n);
-        if (still) { this.guards.drag(p, dt); stepPlayer(this.ship, p, still, dt); }
+        if (still) { this.guards.drag(p, dt); stepPlayer(this.ship, p, still, dt, ebb(p.x, p.z, st.t)); }
       }
       if (!p.bot || !this.bo.frozen) this.applyStation(p);
     }
@@ -480,7 +480,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.castaways.hear(p.slot, input, dt);
     if (pressed & (BTN.JUMP | BTN.DIVE) && this.sim.flood >= 1 && st.hp[p.slot] > 0) this.swimOut(p);
     this.guards.saw(p.slot, input.seen); this.guards.drag(p, dt);
-    stepPlayer(this.ship, p, input, dt);
+    stepPlayer(this.ship, p, input, dt, p.frame === FRAME.LAND || p.frame === FRAME.WATER ? ebb(p.x, p.z, st.t) : 0);
     if (ready) { this.ables.press(p, input); /* A hook that catches nothing costs nothing, and is no use of it. */ if (p.cool > cool) this.jot('q', p.slot); } else if (heard) this.ables.again(p, input);
     this.ables.hear(p, input, ((input.hands ?? 0) & HANDS.ULT) !== 0);
     if (st.hp[p.slot] > 0) { if (p.blows !== blows) this.arsenal.blow(p, input, st.t - dt, this.sea); this.arsenal.swing(p, input, st.t - dt, this.sea); }
@@ -794,15 +794,18 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       if (!out) return;
       if (this.state.hp[p.slot] > 0) for (const other of this.decks) if (other !== from && this.afloat(other) && leap(p, from, other, w)) return;
       // Over a pier or the shallows they come down on land. Otherwise they are swimming once they are wet.
-      const land = landFloor(w.x, w.z, w.y) > WADE.float;
+      const land = landFloor(w.x, w.z, w.y) > WADE.float - ebb(w.x, w.z, this.sea.t);
       if (!land && (p.y > railTop(from.def, p.z) || y > 0.1)) return;
       this.goSwimming(p, from, w, land ? w.y : y, land);
       return;
     }
     this.loose[p.slot] -= dt;
     if (this.breach(p) || (!(p.vy > 1 && (this.ables.flung(p.slot) || (bursting(p) && p.y > -0.6))) && this.grab(p))) return;
+    const low = ebb(p.x, p.z, this.sea.t);
     if (p.frame === FRAME.LAND) {
-      if (p.y < -0.9 && landFloor(p.x, p.z, p.y) < WADE.float) { p.frame = FRAME.WATER; p.y = waterY(p.y, this.sea.height(p.x, p.z)); p.grounded = false; return; }
+      if (p.y < -0.9 - low && landFloor(p.x, p.z, p.y) < WADE.float - low) { p.frame = FRAME.WATER; p.y = waterY(p.y, this.sea.height(p.x, p.z)); p.grounded = false; return; }
+      // On a flat the sea has left you can walk right up to a ship that lies there, but not through her.
+      if (low && p.y < -1) for (const h of this.decks) if (this.afloat(h)) shove(h.def, h.pose, h.sim.speed, p, 0);
       if (this.sim.flood >= 1 || p.vy > 0 || p.grounded) return;
       const l = this.toShip(p);
       if (l.z < d.stern + 0.4 || l.z > d.bow - 0.8 || Math.abs(l.x) > hullHalfWidth(d, l.z) - 0.25 || l.y < deckHeight(d, l.z) - 0.6) return;
@@ -811,7 +814,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       carry(p, undefined, this.ours);
       return;
     }
-    if (groundHeight(p.x, p.z) > WADE.stand) { p.frame = FRAME.LAND; p.y = worldY(p.y, this.sea.height(p.x, p.z)); return; }
+    if (groundHeight(p.x, p.z) > WADE.stand - low) { p.frame = FRAME.LAND; p.y = worldY(p.y, this.sea.height(p.x, p.z)); return; }
     // Nobody is swum through by a hull, ours or hers. A foundering one lets them be.
     const level = this.sea.height(p.x, p.z);
     for (const h of this.decks) if (this.afloat(h) && !((bursting(p) || this.ables.flung(p.slot)) && p.y > h.def.deck - 0.5)) shove(h.def, h.pose, h.sim.speed, p, level);

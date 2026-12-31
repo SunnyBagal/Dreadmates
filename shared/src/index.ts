@@ -3,6 +3,7 @@ export * from './heroes.ts';
 export * from './moves.ts';
 export * from './heroes/words.ts';
 export * from './orders.ts';
+export * from './tides.ts';
 export * from './islands.ts';
 export * from './shop.ts';
 export * from './trade.ts';

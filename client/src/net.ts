@@ -1,5 +1,5 @@
 import { Client, CloseCode, Predict, type Reconciler, type Room } from '@colyseus/sdk';
-import { FOES, FOE_MEN, FRAME, BODIES, drag, ride, PORT, ROOM, shipOfLevel, stepPlayer, type Afloat, type Arms, type Calling, type Drawing, type Flow, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState, type Swell, type Work } from '@dreadmates/shared';
+import { ebb, FOES, FOE_MEN, FRAME, BODIES, drag, ride, PORT, ROOM, shipOfLevel, stepPlayer, type Afloat, type Arms, type Calling, type Drawing, type Flow, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState, type Swell, type Work } from '@dreadmates/shared';
 import { Pull } from './pull.ts';
 import { C, M, RAID, S, Timeline } from './timeline.ts';
 
@@ -19,7 +19,7 @@ interface Voyage { tune: number; tuneAt: number; take: number; danger: number }
 interface Voyage { works: ArrayLike<Work>; boons: ArrayLike<number>; ults: ArrayLike<number>; /** By slot, for the mates: ORDER and HELM. */ told?: ArrayLike<number>; doing?: ArrayLike<number>; calling: Calling }
 type Input = { data: PlayerInput; send(): number };
 
-export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number; mates?: number; drawn?: number; start?: number; hero?: number; name?: string; team?: number[]; fleet?: number; /** Our own flag, for a ship that is only just setting out. */ flag?: string }
+export interface JoinOptions { roomId: string | null; port?: number; seed?: number; storm?: number; level?: number; foe?: number; hour?: number; mates?: number; drawn?: number; start?: number; /** For tests: the voyage's clock already stands here, so the tide does too. */ t?: number; hero?: number; name?: string; team?: number[]; fleet?: number; /** Our own flag, for a ship that is only just setting out. */ flag?: string }
 
 /**
  * The place we hold aboard, so that a reload or a lost connection brings us back to it. This tab remembers its own. A tab that is closed
@@ -88,7 +88,7 @@ export class Net {
     this.predict = Predict.get(room);
     this.me = this.predict.reconciler(self as never, {
       input,
-      step: (ctx, s, i) => { if (state.hp[self.slot] > 0) drag(this.pull.at((i as PlayerInput).seen ?? 0), s as Crew, ctx.dt); stepPlayer(ship, s as Crew, i as PlayerInput, ctx.dt); if ((s as Crew).frame === FRAME.WATER) { this.adrift(s as Crew); ride((state as Voyage).flows, s as Crew, ctx.dt); } },
+      step: (ctx, s, i) => { if (state.hp[self.slot] > 0) drag(this.pull.at((i as PlayerInput).seen ?? 0), s as Crew, ctx.dt); const wet = (s as Crew).frame === FRAME.WATER, low = wet || (s as Crew).frame === FRAME.LAND ? ebb((s as Crew).x, (s as Crew).z, (state as Voyage).t) : 0; stepPlayer(ship, s as Crew, i as PlayerInput, ctx.dt, low); if (low && (s as Crew).frame === FRAME.LAND && (s as Crew).y < -1) this.adrift(s as Crew); if ((s as Crew).frame === FRAME.WATER) { this.adrift(s as Crew); ride((state as Voyage).flows, s as Crew, ctx.dt); } },
       smoothMs: 70,
       // Changing frame moves `frame` by 1000, so it cuts cleanly. The renderer glides it in world space.
       snap: 40,
@@ -121,7 +121,7 @@ export class Net {
 
   static async join(o: JoinOptions): Promise<Net> {
     const client = new Client(Net.at(o.port));
-    const options = { seed: o.seed, storm: o.storm, level: o.level, foe: o.foe, hour: o.hour, mates: o.mates, drawn: o.drawn, start: o.start, hero: o.hero, name: o.name, team: o.team, fleet: o.fleet, flag: o.flag };
+    const options = { seed: o.seed, storm: o.storm, level: o.level, foe: o.foe, hour: o.hour, mates: o.mates, drawn: o.drawn, start: o.start, t: o.t, hero: o.hero, name: o.name, team: o.team, fleet: o.fleet, flag: o.flag };
     const held = o.roomId ? seat.read(o.roomId) : undefined;
     const old = held && await client.reconnect(held.token).catch(() => undefined);
     const room = old ?? (o.roomId ? await client.joinById(o.roomId, options) : await client.create(ROOM, options));

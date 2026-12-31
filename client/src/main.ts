@@ -25,6 +25,7 @@ import { joinFor } from './join.ts';
 import { Mark } from './mark.ts';
 import { Orders } from './orders.ts';
 import { Net } from './net.ts';
+import { Tide } from './tide.ts';
 import { Diver } from './diver.ts';
 import { Pace } from './pace.ts';
 import { SeaChart } from './seachart.ts';
@@ -108,7 +109,7 @@ scene.add(depths.group);
 const sharks = new SharksView(env), diver = new Diver(), feetOf = (i: number): THREE.Vector3 => memory[i].feet;
 scene.add(sharks.group);
 sharks.onFin = (x, z) => { wake.puck(x, z, 0, 0, 0.35, 0.55, 1.1); };
-const audio = new Audio(), controls = new Controls();
+const tide = new Tide(), audio = new Audio(), controls = new Controls();
 const abilities = new Abilities(audio, spray, depths, env);
 scene.add(abilities.group);
 const gunView = new GunView(), foundering = new Foundering();
@@ -213,8 +214,8 @@ const qFrame = new THREE.Quaternion(), qLook = new THREE.Quaternion(), qShip = n
 const one = new THREE.Vector3(1, 1, 1), shipAt = new THREE.Vector3();
 
 /** Ships push our own swimmer aside here as they do on the server, or we would swim into her side and be fetched back. They are reckoned forward to the moment the server will be at. */
-function adrift(p: { x: number; y: number; z: number; vx: number; vy: number; vz: number }): void {
-  const n = net!, T = n.timeline.now, ahead = n.timeline.delay + Math.min(0.4, n.ping / 1000), lift = (): number => sea.height(p.x, p.z);
+function adrift(p: { frame: number; x: number; y: number; z: number; vx: number; vy: number; vz: number }): void {
+  const n = net!, T = n.timeline.now, ahead = n.timeline.delay + Math.min(0.4, n.ping / 1000), lift = (): number => (p.frame === FRAME.LAND ? 0 : sea.height(p.x, p.z));
   const by = (d: ShipDef, at: Pose, speed: number): void => {
     if (Math.abs(at.x - p.x) > 45 || Math.abs(at.z - p.z) > 45) return;
     Object.assign(soon, at); soon.x += Math.sin(at.heading) * speed * ahead; soon.z += Math.cos(at.heading) * speed * ahead;
@@ -324,7 +325,8 @@ function frame(now: number): void {
   diver.update(net, feetOf, under, depths, audio, dt);
   foundering.update(net, def, pose, sea, feetOf, under, depths, audio, dt);
   depths.update(camera.position, under, level, sight, t, dt);
-  islands.update(camera.position, sight, under);
+  islands.update(camera.position, sight, under, sea.t);
+  if (!notYet()) tide.update(sea.t, mine.x, mine.z, net.self.frame === FRAME.LAND || net.self.frame === FRAME.WATER, audio, (text) => fight.advise(text));
   rocks.update(camera.position, sight);
   const seaEnds = ocean.look(camera, sight);
   env.u.uDip.value = Math.max(0.004, seaEnds < 1500 ? (camera.position.y + 2) / (seaEnds - 25) : 0);
@@ -875,7 +877,7 @@ async function start(): Promise<void> {
   if (num('ship') !== undefined) delete choice.level;
   // A crew's first ship is the smallest.
   else choice.level ??= SLOOP.level;
-  const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour'), mates: num('mates'), drawn: num('drawn'), start: num('start'), hero: num('hero'), flag: savedFlag(), ...(testing && params.get('choose') !== '1' ? {} : choice) };
+  const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour'), mates: num('mates'), drawn: num('drawn'), start: num('start'), t: num('clock'), hero: num('hero'), flag: savedFlag(), ...(testing && params.get('choose') !== '1' ? {} : choice) };
   const before = status.textContent;
   const { net: joined, fresh } = await joinFor(roomId, (id) => Net.join({ roomId: id, ...options }), (what) => { status.textContent = what; });
   status.textContent = before;

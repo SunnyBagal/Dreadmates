@@ -1,5 +1,5 @@
 import {
-  PIT, fetchable, haulage, toilOf,
+  PIT, TIDE, ebb, standAt, fetchable, haulage, toilOf,
   CARGO, GOODS, LEFT_BELOW, PRIZES, RAIDER, foeFrame, deckHeight, holdHalfWidth, DRIFT, PLANKS, TIMBER, roomForPlanks,
   BASKETS, BTN, FOOD, FRAME, HP, LOOT, seaBed, LOOT_SLOTS, BODIES, STATION, TOIL, WADE, atTrader, bucketFree, canHold, digSite, gullbone, SPOILS, floorAt, groundHeight, handy, hullHalfWidth, inHaven, foeOf, inRock, landFloor, onSprit, setDown, solidTop, worth, shipToWorld, siteCount,
   type Handy, type Pose, type Sea, type ShipDef, type ShipState, type Vec3,
@@ -135,7 +135,7 @@ export class Haul {
   }
   /** Set something down ashore, in any free slot. Gives the slot, or -1 if there is none. It stays until someone takes it. */
   lodge(kind: number, x: number, z: number, yaw: number): number {
-    for (let i = FLOTSAM; i < LOOT_SLOTS; i++) if (!this.st.loot[i].kind) { this.lay(this.st.loot[i], kind, FRAME.LAND, x, landFloor(x, z, 9, 9), z, yaw); return i; }
+    for (let i = FLOTSAM; i < LOOT_SLOTS; i++) if (!this.st.loot[i].kind) { this.lay(this.st.loot[i], kind, FRAME.LAND, x, standAt(x, z), z, yaw); return i; }
     return -1;
   }
   /** A beaten raider's cargo, from the `CARGO` table. It bobs up in a ring round her, to be hooked as you sail through. */
@@ -308,7 +308,7 @@ export class Haul {
       if (p.frame === FRAME.SHIP && (a.kind === LOOT.CHEST || a.kind === LOOT.COFFER || a.kind === LOOT.HOARD) && !this.counted[n]) { this.counted[n] = 1; this.onTreasure(p.slot); }
       return;
     }
-    const at = setDown(p, yaw, (x, z) => { const f = landFloor(x, z, p.y); return p.frame === FRAME.LAND && f > WADE.float && Math.abs(f - p.y) < 0.6; });
+    const at = setDown(p, yaw, (x, z) => { const f = landFloor(x, z, p.y); return p.frame === FRAME.LAND && f > WADE.float - ebb(x, z, this.st.t) && Math.abs(f - p.y) < 0.6; });
     this.into(a, at.x, at.z, p.frame === FRAME.LAND ? p.y : 0, yaw);
   }
   private ruin(a: LootSchema, news: string): void { a.kind = LOOT.NONE; a.by = 0; this.send('news', news); }
@@ -328,7 +328,7 @@ export class Haul {
   /** Leave something at a point in the world: on the ground if there is any, or in the sea. */
   private into(a: LootSchema, x: number, z: number, y: number, yaw: number): void {
     const f = landFloor(x, z, y);
-    if (f > WADE.float) return this.rest(a, FRAME.LAND, x, f, z, yaw);
+    if (f > WADE.float - ebb(x, z, this.st.t)) return this.rest(a, FRAME.LAND, x, f, z, yaw);
     this.rest(a, FRAME.WATER, x, sinks(a.kind) ? seaBed(x, z) : 0, z, yaw);
     if (sinks(a.kind)) { a.deep = true; this.send('news', a.kind === LOOT.CHEST ? 'chest-sunk' : a.kind === LOOT.HOARD ? 'hoard-sunk' : a.kind === LOOT.COFFER ? 'coffer-sunk' : `sunk:${a.kind}`); }
     this.timer[this.st.loot.indexOf(a)] = a.deep ? SUNK : a.kind === LOOT.SPICE ? SPOILS : AFLOAT;
@@ -411,6 +411,21 @@ export class Haul {
     if (st.busy[s] !== busy) st.busy[s] = busy;
   }
 
+  private ashoreIn = 0;
+  /** Where the sea falls, what floated comes to lie on the sand. When it comes back it lifts whatever is made of wood. */
+  private tide(dt: number): void {
+    if ((this.ashoreIn -= dt) > 0) return;
+    this.ashoreIn = 0.25;
+    for (const a of this.st.loot) {
+      if (!a.kind || a.by || a.deep || (a.frame !== FRAME.LAND && a.frame !== FRAME.WATER) || Math.hypot(a.x - TIDE.x, a.z - TIDE.z) > TIDE.gone) continue;
+      const low = ebb(a.x, a.z, this.st.t), f = standAt(a.x, a.z);
+      if (a.frame === FRAME.WATER) { if (f > WADE.stand - low) this.rest(a, FRAME.LAND, a.x, f, a.z, a.yaw); }
+      else if (!sinks(a.kind) && a.kind !== LOOT.FRUIT && f < WADE.float - low && !this.riches?.(a)) { this.rest(a, FRAME.WATER, a.x, 0, a.z, a.yaw); this.timer[this.st.loot.indexOf(a)] = a.kind === LOOT.SPICE ? SPOILS : AFLOAT; }
+    }
+  }
+  /** Is this still lying where the voyage hid it? The sea leaves that alone. */
+  riches?: (a: LootSchema) => boolean;
+
   /** Once a step, after everyone has moved. */
   step(ship: ShipState, pose: Pose, dt: number): void {
     const st = this.st;
@@ -425,7 +440,7 @@ export class Haul {
         if (i >= PIT && i < FLOTSAM) this.grow(i - PIT); else a.kind = LOOT.NONE;
       }
     }
-    this.worked.fill(0);
+    this.worked.fill(0); this.tide(dt);
     for (const p of st.players.values()) if (p.load === LOOT.CHEST && p.frame === FRAME.SHIP) this.aboard = true;
 
     // Now and then something worth a detour drifts by, ahead of a ship under way.
