@@ -28,6 +28,9 @@ export const WAVES = TABLE.map((w) => {
   return { ...w, k, dx: Math.sin(w.dir), dz: Math.cos(w.dir), omega: Math.sqrt(G * k) };
 });
 
+/** The same table as plain rows of numbers, for `Sea`. */
+const DX = Float64Array.from(WAVES, (w) => w.dx), DZ = Float64Array.from(WAVES, (w) => w.dz), KX = Float64Array.from(WAVES, (w) => w.k * w.dx), KZ = Float64Array.from(WAVES, (w) => w.k * w.dz);
+
 export const waveAmplitude = (i: number, storm: number): number =>
   WAVES[i].calm + (WAVES[i].storm - WAVES[i].calm) * clamp(storm, 0, 1);
 /** Phase is wrapped here in double precision, so the shader stays accurate in long sessions. */
@@ -78,31 +81,42 @@ export class Sea {
 
   /** Where the water particle that rests at (px, pz) is now, relative to rest. */
   displace(px: number, pz: number, out: { x: number; y: number; z: number }): void {
-    let x = 0, y = 0, z = 0;
-    for (let i = 0; i < WAVE_COUNT; i++) {
-      const w = WAVES[i];
-      const a = w.k * w.dx * px + w.k * w.dz * pz - this.phase[i];
-      const s = Math.sin(a) * this.amp[i];
-      x -= w.dx * s;
-      z -= w.dz * s;
-      y += Math.cos(a) * this.amp[i];
-    }
-    if (this.crest.high > 0) y += this.crest.high * swellShape(this.crest, px, pz);
-    if (this.pits[0].deep > 0 || this.pits[1].deep > 0) y -= sunkBy(this.pits, px, pz);
-    const lee = shelter(px, pz);
-    out.x = x * lee; out.y = y * lee - ebb(px, pz, this.t); out.z = z * lee;
+    this.shift(px, pz, out);
+    out.y = this.lift(px, pz);
   }
 
-  /** Surface height directly above a world position (particles move sideways, so solve for it). */
+  /** The sideways part of `displace`. Only the waves have one. */
+  private shift(px: number, pz: number, out: { x: number; z: number }): void {
+    const { amp, phase } = this;
+    let x = 0, z = 0;
+    for (let i = 0; i < WAVE_COUNT; i++) {
+      const s = Math.sin(KX[i] * px + KZ[i] * pz - phase[i]) * amp[i];
+      x -= DX[i] * s;
+      z -= DZ[i] * s;
+    }
+    const lee = shelter(px, pz);
+    out.x = x * lee; out.z = z * lee;
+  }
+
+  /** The upward part: the waves, the great wave, the holes and the tide. */
+  private lift(px: number, pz: number): number {
+    const { amp, phase, crest, pits } = this;
+    let y = 0;
+    for (let i = 0; i < WAVE_COUNT; i++) y += Math.cos(KX[i] * px + KZ[i] * pz - phase[i]) * amp[i];
+    if (crest.high > 0) y += crest.high * swellShape(crest, px, pz);
+    if (pits[0].deep > 0 || pits[1].deep > 0) y -= sunkBy(pits, px, pz);
+    return y * shelter(px, pz) - ebb(px, pz, this.t);
+  }
+
+  /** Surface height directly above a world position (particles move sideways, so solve for it). It is asked for all the time, so no round works out a part it does not use. */
   height(x: number, z: number): number {
     let px = x, pz = z;
     for (let n = 0; n < 4; n++) {
-      this.displace(px, pz, tmp);
+      this.shift(px, pz, tmp);
       px = x - tmp.x;
       pz = z - tmp.z;
     }
-    this.displace(px, pz, tmp);
-    return tmp.y;
+    return this.lift(px, pz);
   }
 }
-const tmp = { x: 0, y: 0, z: 0 };
+const tmp = { x: 0, z: 0 };
