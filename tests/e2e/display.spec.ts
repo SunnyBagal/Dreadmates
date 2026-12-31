@@ -108,20 +108,22 @@ test('left behind in the water, F has to be held, and a gauge shows how long', a
 
 test('a change of sharpness never shows an empty picture', async ({ browser }) => {
   const faults: string[] = [], a = await open(browser, 'seed=5&port=2568', faults);
+  // `dpr` fixes the size of the picture, and then nothing is ever wiped.
+  await a.goto(a.url().replace('dpr=0.5&', '')); await a.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 }); await a.evaluate(() => window.__dm.board());
   await a.waitForTimeout(1000);
   // Every frame is looked at after the game has drawn it and before it is shown, while the page is held up as on a slow machine.
-  const seen = await a.evaluate(() => new Promise<{ frames: number; empty: number; steps: number }>((done) => {
-    const game = [...document.querySelectorAll('canvas')].find((c) => c.clientWidth === innerWidth && c.clientHeight === innerHeight)!, eye = document.createElement('canvas'), g = eye.getContext('2d', { willReadFrequently: true })!, steps = new Set<string>(), until = performance.now() + 9000;
+  const seen = await a.evaluate(() => new Promise<{ frames: number; empty: number; sizes: string[] }>((done) => {
+    const game = [...document.querySelectorAll('canvas')].find((c) => c.clientWidth === innerWidth && c.clientHeight === innerHeight)!, eye = document.createElement('canvas'), g = eye.getContext('2d', { willReadFrequently: true })!, sizes = new Set<string>(), until = performance.now() + 9000;
     eye.width = eye.height = 4; let frames = 0, empty = 0;
     const look = () => {
       requestAnimationFrame(look);
-      g.clearRect(0, 0, 4, 4); g.drawImage(game, 0, 0, 4, 4); frames++; steps.add(JSON.stringify(window.__dm.pace()));
+      g.clearRect(0, 0, 4, 4); g.drawImage(game, 0, 0, 4, 4); frames++; sizes.add(`${game.width}x${game.height}`);
       if (g.getImageData(1, 1, 1, 1).data[3] === 0) empty++;
       const t = performance.now(); while (performance.now() - t < 60) { /* held up */ }
-      if (t > until) done({ frames, empty, steps: steps.size });
+      if (t > until) done({ frames, empty, sizes: [...sizes] });
     };
     requestAnimationFrame(look);
   }));
   console.log('sharpness', seen);
-  expect(seen.steps).toBeGreaterThan(1); expect(seen.empty).toBe(0); expect(faults).toEqual([]);
+  expect(seen.sizes.length).toBeGreaterThan(1); expect(seen.empty).toBe(0); expect(faults).toEqual([]);
 });
