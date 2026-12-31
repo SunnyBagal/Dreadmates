@@ -81,7 +81,7 @@ export class Helmsman {
   private readonly duel = new Duel();
   private readonly plan = { want: 0, pace: 0 };
   /** How we stand, for a fight. The crew's brain keeps it up to date. */
-  readonly war: War = { holes: 0, hull: 1, guns: true, side: 0, board: false, aboard: false };
+  readonly war: War = { holes: 0, hull: 1, guns: true, side: 0, board: false, aboard: false, sent: 0 };
   /** Somewhere to go before anything else: a swimmer to pick up, or loot to lie beside. He stops there. */
   errand: { x: number; z: number; doing: number } | undefined;
   /** How fast she was going before the errand, and whether this one has been begun. */
@@ -96,11 +96,19 @@ export class Helmsman {
   private chase = false; private lay = false;
   /** T on a raider: after her, however far off she is and wherever he was bound. The crew's brain says when that is over. */
   hunt = false;
+  /** Told a second time, after he had warned that she would sink of it: in he goes, whatever comes. */
+  reck = false;
   /** Told to go somewhere during a raid: go there, and let the raider be. */
   private leave = false;
 
   go(isle: Island, raid: boolean): void { this.order = 'go'; this.bound = isle; this.lined = 0; this.leave = raid; this.chase = this.lay = false; }
   sail(course: number, raid: boolean): void { this.order = 'sail'; this.bound = undefined; this.course = course; this.leave = raid; this.chase = this.lay = false; }
+  /** After a raider somebody has marked. Once that is over he sails on from there, and not back to a course nobody means any more. A harbour he was bound for he still makes. */
+  after(): void { this.hunt = true; this.leave = false; if (this.order !== 'go') this.order = 'keep'; }
+  /** No longer after her. */
+  quit(): void { this.hunt = this.reck = false; }
+  /** Would she truly sink if he took her in now? */
+  unfit(s: Sim): boolean { return this.duel.worn(s, this.war); }
   stop(): void { this.order = 'stop'; this.way = 0; this.bound = undefined; this.chase = this.lay = false; }
   /** Someone else has the wheel. When they let go he carries on the way they were heading. */
   rest(s: Sim): void { this.order = 'keep'; this.bound = undefined; this.course = s.heading; this.leave = this.chase = this.lay = false; this.way = 0; this.duel.reset(); }
@@ -132,7 +140,9 @@ export class Helmsman {
     if (this.order === 'go' && !this.hunt && this.docking(d, s, dt, hands.anchor)) return this.bound ? MATE.MOORING : MATE.WAITING;
     if (hands.anchor) s.anchor = Math.max(0, s.anchor - dt * 0.22);
     if (hands.sail) s.trim += clamp(clamp(wrapAngle(windDirection(t) - s.heading) / TRIM_MAX, -1, 1) - s.trim, -0.5 * dt, 0.5 * dt);
+    this.war.sent = this.reck ? 2 : this.hunt ? 1 : 0;
     if (this.fights(s, foe)) {
+      if (this.hunt && this.order === 'keep') this.course = s.heading;
       const doing = this.duel.step(d, s, foe!, this.war, dt, this.plan);
       steer(s, safeHeading(d, s, this.plan.want), dt);
       s.pace = this.plan.pace;
@@ -192,7 +202,7 @@ export class Helmsman {
     if (!foe) return false;
     const far = Math.hypot(foe.x - s.x, foe.z - s.z);
     // After her at any distance, but once clear of her a ship in no state to fight is put to rights first.
-    return this.hunt ? far < 150 || !this.duel.worn(s, this.war) : !this.leave && far < (this.chase ? 450 : 150);
+    return this.hunt ? this.reck || far < 150 || !this.duel.worn(s, this.war) : !this.leave && far < (this.chase ? 450 : 150);
   }
   get told(): 'keep' | 'sail' | 'stop' | 'go' { return this.order; }
   /** The island she lies at, anchored or nearly there. */

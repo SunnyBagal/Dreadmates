@@ -26,7 +26,7 @@ const LED = 20;
 /** Seconds a mate who was knocked down on the black island stays aboard after he wakes. The Bellwarden is not to be worn down by mates who never stop coming. */
 const BREATH = 6;
 /** Metres from which a raider we are after is one to sail after, and not one to fight. */
-const OFF = 150;
+const OFF = 150, CLOSE = 80;
 /** Seconds from the berth he was sent to within which he passes loose cargo by. */
 const NEARLY = 60;
 
@@ -158,10 +158,18 @@ export class Brains {
   /** T on an enemy: every mate's gun that can bear goes for her, until she is gone or another is marked. */
   mark(id: number): void {
     const { st } = this.world;
-    const e = this.foes.find((f) => f.id === id), { helm, sim } = this.world, again = st.mark === id + 1;
-    if (!e || (again && helm.hunt)) return;
+    const { helm, sim, battle } = this.world, e = battle.foes.find((f) => f.id === id && f.sailing), again = st.mark === id + 1, bo = this.mindOf(BO);
+    if (!e) return;
+    if (again && helm.hunt) {
+      // He has said what would come of it, and is told once more.
+      if (this.warned && !helm.reck && !this.steered) { helm.reck = true; if (bo) { bo.think = 0; if (!bo.down) this.answers.push({ m: bo, at: this.now + 0.25, what: 'reck' }); } }
+      return;
+    }
+    battle.provoke();
     st.mark = id + 1; this.markedAt = this.now;
-    helm.hunt = true; this.unseen = 0; this.cried = false;
+    helm.quit(); helm.after(); this.unseen = 0; this.cried = this.warned = false;
+    // It is his work, whatever he was told before, unless it was to lay us alongside her: for that he must close with her all the same.
+    if (bo && bo.order !== ORDER.FIGHT && !this.steered) { bo.order = ORDER.NONE; bo.named = false; bo.think = 0; }
     // Far off already, with the wheel his: that is said of the wheel, and not of the guns.
     if (again || (flat(e, sim) > OFF && !this.steered)) return;
     for (const m of this.minds) m.think = 0;
@@ -170,24 +178,28 @@ export class Brains {
   }
   /** Seconds since the raider we are after was last to be seen, and whether he has said that he is after her. */
   private unseen = 0; private cried = false;
+  /** He has warned that she would sink if he took her in, and waits to be told again. */
+  private warned = false;
   /** After her for as long as she can be seen, and nobody has said anything newer. */
   private pursue(dt: number): void {
     const { st, sim, helm } = this.world;
     if (!helm.hunt) return;
     const e = this.foes.find((f) => f.id === st.mark - 1);
-    if (!e) { helm.hunt = false; return; }
+    if (!e) { helm.quit(); return; }
     const far = flat(e, sim), m = this.mindOf(BO);
     this.unseen = far > sightNow(st.t, st.storm) + RAIDER_SIZE ? this.unseen + dt : 0;
-    if (this.unseen > 5) { helm.hunt = false; if (m && !m.down) this.say(m, 'lost', 0); return; }
-    if (far <= OFF || !m || m.down) return;
-    // It is his work, as when he is told where to sail, unless he was told something else since or is at the holes.
-    if ((m.order === ORDER.FOLLOW || m.order === ORDER.HOLD || m.order === ORDER.GUNS) && m.told < this.markedAt) { m.order = ORDER.NONE; m.named = false; m.think = 0; }
-    if (!this.cried && !this.steered) { this.cried = true; this.answers.push({ m, at: this.now + 0.25, what: 'after' }); }
+    // On toward where she was last seen.
+    if (this.unseen > 5) { helm.quit(); if (!this.steered && helm.told !== 'go') helm.sail(Math.atan2(e.x - sim.x, e.z - sim.z), false); if (m && !m.down) this.say(m, 'lost', 0); return; }
+    if (!m || m.down) return;
+    const unfit = helm.unfit(sim);
+    if (!unfit) this.warned = helm.reck = false;
+    else if (!this.warned && !this.steered) { this.warned = this.cried = true; this.answers.push({ m, at: this.now + 0.25, what: 'unfit' }); }
+    if (far > OFF && !this.cried && !this.steered) { this.cried = true; this.answers.push({ m, at: this.now + 0.25, what: 'after' }); }
   }
   /** Has a person the wheel? */
   private get steered(): boolean { return this.folk.some((p) => !p.bot && p.station === STATION.HELM); }
-  /** Is she we are after out of reach of the guns, so that all there is to do is sail? */
-  get chasing(): boolean { const { helm, sim } = this.world; return helm.hunt && !!this.foe && flat(this.foe, sim) > OFF && helm.fights(sim, this.foe); }
+  /** Is she we are after too far off for the guns to tell, so that all there is to do is sail? */
+  get chasing(): boolean { const { helm, sim } = this.world; return helm.hunt && !!this.foe && flat(this.foe, sim) > CLOSE && helm.fights(sim, this.foe); }
   /** May the guns fire on her? Not with friends aboard her, and not close by when we mean to take her, unless she was marked since. */
   fair(e: Foe, told: boolean): boolean {
     if (e.boarded) return false;
@@ -236,7 +248,7 @@ export class Brains {
       if (!m.down) this.answers.push({ m, at: this.now + 0.25 + n++ * 0.55, what: bring && onShip(m.p.frame) ? 'bring' : this.fits(order) ? (`yes${order}` as Line) : (`no${order}` as Line) });
     }
     // The newest word counts: to come for somebody, to go for loot, or to leave it to him.
-    if (order === ORDER.FETCH || order === ORDER.LOOT || order === ORDER.FREE) this.world.helm.hunt = false;
+    if (order === ORDER.FETCH || order === ORDER.LOOT || order === ORDER.FREE) this.world.helm.quit();
     if (order === ORDER.FETCH && from.frame === FRAME.LAND) { const isle = islandAt(from.x, from.z); if (isle) this.world.helm.go(isle, true); }
   }
   /** Told to all of them: who does it? Two patch or bail, and only one while there is a fight on. All go to the guns but one at the wheel and one for the holes. Anything else is for everybody. */
@@ -254,7 +266,7 @@ export class Brains {
   }
   /** T: somebody has said where the ship should go, or that she should stop. That is Bo's work, whatever he was told before. */
   sailed(what: 'sail' | 'stop' | 'here'): void {
-    this.sailedAt = this.now; this.world.helm.hunt = false;
+    this.sailedAt = this.now; this.world.helm.quit();
     const m = this.mindOf(BO);
     if (!m) return;
     m.order = ORDER.NONE; m.named = false; m.told = this.now; m.think = 0;
@@ -282,7 +294,7 @@ export class Brains {
       if ((m.order !== ORDER.FOLLOW && m.order !== ORDER.FIGHT) || !onShip(m.p.frame)) continue;
       const p = this.person(m.by), isle = p && p.frame === FRAME.LAND && this.world.st.hp[p.slot] > 0 && !within(this, p) ? islandAt(p.x, p.z) : undefined;
       if (!isle || (helm.hunt && m.told < this.markedAt) || helm.bound === isle || helm.docked(def, sim) === isle || (m.told < this.sailedAt && (helm.bent || helm.told === 'stop'))) continue;
-      helm.hunt = false;
+      helm.quit();
       return helm.go(isle, true);
     }
   }
@@ -346,6 +358,8 @@ export class Brains {
     }
     if (this.minds.length > n) for (let i = this.minds.length - 1; i >= 0; i--) if (!this.folk.includes(this.minds[i].p) || !this.minds[i].p.bot || st.players.size === 0) this.minds.splice(i, 1);
     this.foes = w.battle.about(); this.lead();
+    // One that has given us up, and that somebody has marked all the same.
+    if (w.helm.hunt && !this.foes.length) { const e = w.battle.foes[st.mark - 1]; if (e?.sailing) this.foes = [e]; }
     if (st.mark && !this.foes.some((f) => f.id === st.mark - 1)) st.mark = 0;
     this.holes = w.battle.openHoles;
     const war = w.helm.war;
