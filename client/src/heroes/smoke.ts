@@ -59,6 +59,8 @@ export class SmokeView implements HeroView {
   private strike(v: View, far: number): void { v.audio.play(far, 18, (g, a) => { a.hiss(0.4 * g, 3000, 6400, 0.16, 0, 'highpass'); a.hiss(0.3 * g, 600, 2200, 0.2, 0.06, 'bandpass'); }); }
   private cast(slot: number, t: number): Flight { const f = this.flights.find((o) => !o.on) ?? this.flights[0]; f.on = true; f.slot = slot; f.sure = false; f.born = t; f.late = 0; return f; }
 
+  /** How much of whoever is there the bomb's smoke and the great fog hide from this eye, 0 to 1. */
+  hides(eye: Vec3, at: Vec3): number { return 1 - (1 - this.ball.hides(eye, at)) * (1 - this.fog.hides(eye, at)); }
   draw(v: View): void { this.throwing(v); this.smoke(v); this.great(v); }
 
   private throwing(v: View): void {

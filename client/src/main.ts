@@ -7,6 +7,7 @@ import { FOR_SALE,
 import { GunView } from './aim.ts';
 import { RAIDER_SIZE } from './goal.ts';
 import { Abilities } from './able.ts';
+import { unnamed } from './heroes/veiled.ts';
 import { Advice } from './advice.ts';
 import { heroKeys, pairKeys } from './manual.ts';
 import { Audio, type Group } from './audio.ts';
@@ -398,7 +399,7 @@ function drawNames(dt: number): void {
       if (up) {
         const { x, y, z } = f.crew[i].group.getWorldPosition(foot); f.crew[i].crest(look).sub(foot);
         if (h.y === 0) h.copy(look); else h.lerp(look, 1 - Math.exp(-dt * 9));
-        names.put(BODIES + STRAW.most + at, called![i], !i, x + h.x, y + h.y + 0.03, z + h.z, under, (her.fencers?.[i]?.hp ?? 100) / 100);
+        names.put(BODIES + STRAW.most + at, called![i], !i, x + h.x, y + h.y + 0.03, z + h.z, under, (her.fencers?.[i]?.hp ?? 100) / 100, unnamed(abilities.hides(camera.position, foot.setY(y + 1.1))));
       } else { h.set(0, 0, 0); names.put(BODIES + STRAW.most + at, '', false, 0, 0, 0, false, 1); }
     }
   }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { EYE, HERO, STATION, aimAt, mayAble, type Pose, type Sea, type ShipDef } from '@dreadmates/shared';
+import { EYE, HERO, STATION, aimAt, mayAble, type Pose, type Sea, type ShipDef, type Vec3 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
 import { Calls } from './calls.ts';
 import type { Controls } from './controls.ts';
@@ -8,6 +8,7 @@ import type { GuardsView } from './guards.ts';
 import { HERO_VIEWS } from './heroes/views.ts';
 import type { View } from './heroes/part.ts';
 import type { SilkView } from './heroes/silk.ts';
+import type { SmokeView } from './heroes/smoke.ts';
 import { woes } from './heroes/woes.ts';
 import type { Net } from './net.ts';
 import type { ArmsView } from './scene/arms.ts';
@@ -28,6 +29,8 @@ export class Abilities {
   set arms(a: ArmsView) { this.silk.arms = a; }
   /** The names over Silk's doubles. */
   tags(slot: number): ReturnType<SilkView['tags']> { return this.silk.tags(slot); }
+  /** How much of whoever is there smoke and fog hide from this eye, 0 to 1. */
+  hides(eye: Vec3, at: Vec3): number { return (this.views[HERO.SMOKE] as SmokeView).hides(eye, at); }
   private get silk(): SilkView { return this.views[HERO.SILK] as SilkView; }
   private views: ReturnType<typeof HERO_VIEWS>;
   private v: View;

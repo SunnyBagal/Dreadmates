@@ -26,7 +26,7 @@ export class Names {
   private written: string[];
   private plain: Float32Array;
   /** Whose name is a raider's. No wood lets it through, and it is not read from afar. */
-  private foe: Uint8Array; private hid: Uint8Array; private cut: Uint8Array; private used: Uint8Array;
+  private foe: Uint8Array; private hid: Uint8Array; private cut: Uint8Array; private lost: Float32Array; private used: Uint8Array;
   private n: number;
   private turn = 0;
   /** Where each lies on the page, and how wide what is written in it is, as a share of its height. */
@@ -38,7 +38,7 @@ export class Names {
     this.n = n;
     this.written = Array(n).fill('');
     this.plain = new Float32Array(n).fill(1);
-    this.foe = new Uint8Array(n); this.hid = new Uint8Array(n); this.cut = new Uint8Array(n); this.used = new Uint8Array(n);
+    this.foe = new Uint8Array(n); this.hid = new Uint8Array(n); this.cut = new Uint8Array(n); this.lost = new Float32Array(n); this.used = new Uint8Array(n);
     const c = document.createElement('canvas');
     c.width = WIDE; c.height = TALL * n;
     this.sheet = c.getContext('2d')!;
@@ -87,8 +87,9 @@ export class Names {
   }
   page(w: number, h: number): void { this.u.uPage.value.set(w, h); }
 
-  /** Name `i` hangs `y` metres up at x, z. Empty text hides it. `parted`: the surface of the sea lies between them and us, and no name shows through that. `life`: for a raider, how much of him is left. */
-  put(i: number, text: string, captain: boolean, x: number, y: number, z: number, parted = false, life = -1): void {
+  /** Name `i` hangs `y` metres up at x, z. Empty text hides it. `parted`: the surface of the sea lies between them and us, and no name shows through that. `life`: for a raider, how much of him is left. `lost`: how much of the name smoke or fog takes away. */
+  put(i: number, text: string, captain: boolean, x: number, y: number, z: number, parted = false, life = -1, lost = 0): void {
+    this.lost[i] = lost;
     this.used[i] = text ? 1 : 0; this.foe[i] = life < 0 ? 0 : 1; this.life.setX(i, life < 0 || life >= 1 ? -1 : life);
     this.cut[i] = parted ? 1 : 0;
     this.at.setXYZ(i, x, y, z);
@@ -124,7 +125,7 @@ export class Names {
     for (let n = 0; n < this.n; n++) if (this.used[this.turn = (this.turn + 1) % this.n]) break;
     const i = this.turn, o = this.at.array, k = i * 3;
     if (this.used[i]) this.hid[i] = this.blocked(eye, o[k], o[k + 1] - 0.3, o[k + 2], wood, this.foe[i] === 1) ? 1 : 0;
-    for (let j = 0; j < this.n; j++) this.plain[j] += ((this.cut[j] || this.lines[j].to > this.lines[j].tall * ADRIFT ? 0 : this.foe[j] ? (this.hid[j] ? 0 : near(eye, o, j * 3)) : this.hid[j] ? BEHIND : 1) - this.plain[j]) * (1 - Math.exp(-dt * (this.cut[j] ? 16 : 8)));
+    for (let j = 0; j < this.n; j++) this.plain[j] += ((this.cut[j] || this.lines[j].to > this.lines[j].tall * ADRIFT ? 0 : this.foe[j] ? (this.hid[j] ? 0 : near(eye, o, j * 3) * (1 - this.lost[j])) : this.hid[j] ? BEHIND : 1) - this.plain[j]) * (1 - Math.exp(-dt * (this.cut[j] ? 16 : 8)));
     this.at.needsUpdate = this.show.needsUpdate = this.life.needsUpdate = true;
   }
   /** Lay them out on the page as the shader will, and lift those that would lie over one nearer. */
