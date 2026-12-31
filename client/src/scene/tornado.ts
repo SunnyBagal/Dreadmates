@@ -53,7 +53,7 @@ export class TornadoView {
           float alpha = edge * top * (0.62 + 0.6 * smoothstep(0.25, 0.7, n)) * smoothstep(0.0, 0.05, vEnd + 0.03) * min(1.0, uForce * 3.0);
           float side = 0.8 + 0.34 * dot(vOut, normalize(vec3(uSunDir.x, 0.0, uSunDir.z) + 1e-4));
           vec3 c = mix(uCloudShade * 0.26, uHorizon * 0.7, 0.5 * exp(-h * 11.0) + 0.3 * smoothstep(0.45, 0.8, n)) * side;
-          c += vec3(0.5, 0.56, 0.68) * uFlash * (0.25 + 0.5 * n);
+          c += vec3(0.5, 0.56, 0.68) * uFlash * (0.04 + 0.26 * n);
           // Haze takes less of it than of anything else out there. It has to be feared from 400 m.
           c = mix(uFog, c, exp(-far * far * 0.0000009));
           gl_FragColor = vec4(c, min(0.95, alpha));
