@@ -29,8 +29,8 @@ const read = () => readdirSync(DIR).filter((f) => f.endsWith('.json')).sort().fl
 });
 /** A landing: its place is named to come before all others. */
 const lands = (t) => t.id.startsWith('0');
-/** Whose job it is. A thread with several worktrees (r7-world, r7-world-stage) still counts as one. */
-const whose = (t) => (t.at ? /^r\d+-[a-z]+/.exec(t.at.split('/').pop())?.[0] ?? t.at : t.id);
+/** Whose job it is. A thread with several worktrees (r7-world, r7-world-stage, one in its scratch folder) still counts as one. */
+const whose = (t) => (t.at ? /\br\d+-(?!merge)[a-z]+/.exec(t.at)?.[0] ?? t.at : t.id);
 /** Who is next: landings, then the first job of each thread, then the second of each, and so on. So one with five jobs waiting does not hold up one with a single job. */
 function fair(list) {
   const seen = new Map(), rank = new Map();
