@@ -98,32 +98,44 @@ export class SeaChart {
       if (l.kind === LOOT.NONE || l.by || l.deep || l.frame !== FRAME.WATER || Math.hypot(l.x - eye.x, l.z - eye.z) > reach) continue;
       g.fillStyle = GOLD; g.fillRect(X(l.x) - 3.5 * u, Y(l.z) - 3.5 * u, 7 * u, 7 * u);
     }
-    for (const f of fight.foes) if (f.is(T) === 1 && glimpse(Math.hypot(f.pose.x - eye.x, f.pose.z - eye.z), sight, f.flashed) > 0.3) this.raider(g, X(f.pose.x), Y(f.pose.z), f.pose.heading, u);
-    for (const m of glass.marks) {
-      if (m.what === SPY.RAIDER) { const f = fight.foes[m.id]; if (f?.is(T) === 1) this.raider(g, X(f.pose.x), Y(f.pose.z), f.pose.heading, u); }
-      ink(g, SEA, 2 * u); g.beginPath(); const x = X(m.at.x), y = Y(m.at.z), r = 11 * u; g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.stroke();
-      if (m.what !== SPY.ISLAND) label(g, glass.name(net, m.what, m.id), x, y - 19 * u, 13 * u, SEA);
-    }
-
     // Our ship, kept on the paper when she is beyond its edge.
     const ex = Math.max(16 * u, Math.min(w - 16 * u, sx)), ey = Math.max(16 * u, Math.min(h - 16 * u, sy));
     hull(g, ex, ey, ship.heading, 11 * u, SEA);
-    let on = 0;
+    // Names go down in the order they matter, and one that would lie across another is left out: us, our ship, friends, what is marked, raiders.
+    this.names = 0; let on = 0; const own = S.crew + net.slot * C.size, ashore = T[own + C.on] === 1 && T[own + C.frame] !== FRAME.SHIP;
+    if (ashore) this.name(g, 'You', X(feet(net.slot).x), Y(feet(net.slot).z) + 14 * u, 13 * u, RED);
     for (let i = 0; i < BODIES; i++) {
       const at = S.crew + i * C.size;
       if (T[at + C.on] !== 1) continue;
       const f = feet(i), me = i === net.slot;
       if (T[at + C.frame] === FRAME.SHIP) { on++; continue; }
-      // Nobody can say where a mate under water is.
-      if (!me && T[at + C.frame] === FRAME.WATER && isUnder({ frame: FRAME.WATER, y: T[at + C.y] })) continue;
+      if (!me && !this.afoot(T, at)) continue;
       g.fillStyle = me ? RED : INK; g.beginPath(); g.arc(X(f.x), Y(f.z), (me ? 5 : 4) * u, 0, 7); g.fill();
-      // The mates walk in a crowd: only friends have their names written.
-      if (me || !net.isBot(i)) label(g, me ? 'You' : net.nameOf(i), X(f.x), Y(f.z) + 14 * u, 13 * u, me ? RED : INK);
     }
-    if (on) label(g, T[S.crew + net.slot * C.size + C.frame] === FRAME.SHIP ? 'You' : 'The ship', ex, ey + 23 * u, 14 * u, SEA);
+    if (on || !ashore) this.name(g, ashore ? 'The ship' : 'You', ex, ey + 23 * u, 14 * u, SEA);
+    // The mates walk in a crowd: only friends have their names written.
+    for (let i = 0; i < BODIES; i++) { const at = S.crew + i * C.size; if (i !== net.slot && !net.isBot(i) && this.afoot(T, at)) this.name(g, net.nameOf(i), X(feet(i).x), Y(feet(i).z) + 14 * u, 13 * u, INK); }
+    for (const f of fight.foes) if (f.is(T) === 1 && glimpse(Math.hypot(f.pose.x - eye.x, f.pose.z - eye.z), sight, f.flashed) > 0.3) this.raider(g, X(f.pose.x), Y(f.pose.z), f.pose.heading, u);
+    for (const m of glass.marks) {
+      if (m.what === SPY.RAIDER) { const f = fight.foes[m.id]; if (f?.is(T) === 1) this.raider(g, X(f.pose.x), Y(f.pose.z), f.pose.heading, u); }
+      ink(g, SEA, 2 * u); g.beginPath(); const x = X(m.at.x), y = Y(m.at.z), r = 11 * u; g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.stroke();
+      if (m.what !== SPY.ISLAND) this.name(g, glass.name(net, m.what, m.id), x, y - 19 * u, 13 * u, SEA);
+    }
     this.tell(net, ship);
   }
-  private raider(g: CanvasRenderingContext2D, x: number, y: number, heading: number, u: number): void { hull(g, x, y, heading, 11 * u, RED); label(g, 'Raider', x, y + 21 * u, 13 * u, RED); }
+  private raider(g: CanvasRenderingContext2D, x: number, y: number, heading: number, u: number): void { hull(g, x, y, heading, 11 * u, RED); this.name(g, 'Raider', x, y + 21 * u, 13 * u, RED); }
+  /** Off the ship and to be seen: nobody can say where a mate under water is. */
+  private afoot(T: Float64Array, at: number): boolean { return T[at + C.on] === 1 && T[at + C.frame] !== FRAME.SHIP && !(T[at + C.frame] === FRAME.WATER && isUnder({ frame: FRAME.WATER, y: T[at + C.y] })); }
+  /** What is written this time: the middle of each name, and half its width and height. */
+  private taken = new Float64Array(4 * 24); private names = 0;
+  /** Write a name, if there is room for it. */
+  private name(g: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, colour: string): void {
+    const t = this.taken; g.font = `600 ${size.toFixed(1)}px "Barlow Semi Condensed", serif`;
+    const w = g.measureText(text).width / 2 + size * 0.15, h = size * 0.55;
+    for (let i = 0; i < this.names; i++) if (Math.abs(t[i * 4] - x) < t[i * 4 + 2] + w && Math.abs(t[i * 4 + 1] - y) < t[i * 4 + 3] + h) return;
+    if (this.names < 24) { const i = this.names++ * 4; t[i] = x; t[i + 1] = y; t[i + 2] = w; t[i + 3] = h; }
+    label(g, text, x, y, size, colour);
+  }
 
   /** The line at the foot: what is under the cross, and what a click would do. */
   private tell(net: Net, ship: Pose): void {
