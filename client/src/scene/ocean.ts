@@ -244,6 +244,8 @@ export class Ocean {
           float web = texture2D(uNoise, vRest * 0.085 + rip * 0.16 + drift * 0.006).r * texture2D(uNoise, vRest * 0.061 - rip * 0.12 - drift * 0.005).r;
           c += (uShallow * 1.5 + uSun * 0.25) * see * smoothstep(0.12, 0.85, web) * 0.2 * clear;
           c += body * see * dot(rip, uSunDir.xz) * 2.4;
+          // Lightning strikes a cold light from the face of every wave.
+          c += vec3(0.32, 0.44, 0.6) * uFlash * (0.1 + 0.5 * fresnel + 0.3 * smoothstep(0.0, 1.0, (vWorld.y + vEbb) / scale)) * mix(0.6, 0.45, uDark);
           // Haze takes the colour of the sky behind it, so the far edge melts into the horizon.
           vec3 haze = skyBase(normalize(vec3(-view.x, 0.012, -view.z)));
           c = mix(c, haze, 1.0 - exp(-pow(dist * uFog, 1.6)));

@@ -10,16 +10,19 @@ export const NEWCOMERS = 8;
 /** Which look a hero wears. */
 export const lookOf = (hero: number): number => (hero < HERO.GALE ? Math.max(0, hero - 1) : hero - HERO.GALE + NEWCOMERS);
 
+/** And which hero wears a look, or 0 for a raider, Bo and the trader. */
+export const wearerOf = (look: number): number => (look < 4 ? look + 1 : look < NEWCOMERS ? 0 : look - NEWCOMERS + HERO.GALE);
+
 export const LOOKS: readonly Look[] = [
-  { skin: 0xb87a55, coat: 0x3d5f9e, trim: 0xf2ead6, legs: 0x2a3350, hair: 0xeef1f2, belly: 0.88 }, // Gale: storm cloak, sou'wester, a great brass ring
-  { skin: 0xf0cfae, coat: 0x5a2f6e, trim: 0xd9c25a, legs: 0x211a28, hair: 0x1a141c, belly: 0.84 }, // Silk: stovepipe hat, half a white mask, swallow tails
+  { skin: 0xa36c49, coat: 0x20385a, trim: 0xe0a63c, legs: 0x1a2136, hair: 0xe9eef2, belly: 0.88 }, // Gale: hair and cloak blown to one side, the star of a compass behind her, lightning
+  { skin: 0xe3c7ab, coat: 0x47245f, trim: 0xd9b64a, legs: 0x18121e, hair: 0x18121b, belly: 0.84 }, // Silk: a collar like bat's wings, a stovepipe hat, half a cracked mask
   { skin: 0x6f4630, coat: 0xe9b32c, trim: 0xf6efe0, legs: 0x7a3f2a, hair: 0x1d1412, belly: 1.3 }, // Saffron: apron, head wrap, a cauldron on the back
   { skin: 0xd8996c, coat: 0xc93f7c, trim: 0x5ec0a5, legs: 0x4a3b63, hair: 0x5a2c17, belly: 0.9 }, // Juno: two great buns, short waistcoat, a pack to steal into
-  { skin: 0xe0ab84, coat: 0x4b6b70, trim: 0xece2c8, legs: 0x2c3338, hair: 0x9a9c98, belly: 1.16 }, // Marlow: the jaws of a whale over her shoulders, and irons on her back
-  { skin: 0xc08a62, coat: 0x2b3568, trim: 0xffb84a, legs: 0x1d2236, hair: 0xd06a2a, belly: 0.86 }, // Smoke: a ladder, a candle on his hat, a lantern on a pole
+  { skin: 0xc48b68, coat: 0x2f4d52, trim: 0xe6dcc3, legs: 0x23282b, hair: 0x8e9092, belly: 1.16 }, // Marlow: the jaw of a whale over her shoulders, his ribs on her chest, irons on her back
+  { skin: 0xc08a62, coat: 0x443f4c, trim: 0xff7a2a, legs: 0x131116, hair: 0x1a171c, belly: 0.86 }, // Smoke: a hood like a spearhead, a storm lantern for a face, a burnt coat with smoke climbing off it
 ];
 /** How wide and how tall each stands. */
-export const BUILDS: readonly (readonly [number, number])[] = [[0.98, 1.12], [0.93, 1.06], [1.18, 0.95], [0.9, 0.82], [1.12, 1.16], [0.92, 0.88]];
+export const BUILDS: readonly (readonly [number, number])[] = [[0.98, 1.12], [0.93, 1.06], [1.18, 0.95], [0.9, 0.82], [1.12, 1.16], [0.96, 1.08]];
 
 const GALE = 0, SILK = 1, SAFFRON = 2, MARLOW = 4;
 const ring = (n: number, i: number, r: number): [number, number] => [Math.cos((i / n) * Math.PI * 2) * r, Math.sin((i / n) * Math.PI * 2) * r];
@@ -61,11 +64,6 @@ export function chest(b: Builder, n: number, L: Look): void {
     b.color(0x39535a); b.spin([0, 0.8, 0], [0, -1, 0], [[0, 0.33], [0.16, 0.37]], 10);
     b.color(L.trim); for (let i = 0; i < 4; i++) for (const s of [1, -1]) b.bar([s * 0.05, 0.9 + i * 0.075, 0.318 - i * 0.017], [-s * 0.05, 0.945 + i * 0.075, 0.314 - i * 0.017], 0.01, 0.01, 4);
     b.color(0xc09a5c); for (let k = 0; k < 3; k++) for (let i = 0; i < 9; i++) { const [y, z] = ring(9, i, 0.13 - k * 0.012), [y1, z1] = ring(9, i + 1, 0.13 - k * 0.012), x = -0.36 - k * 0.035; b.bar([x, 0.66 + y, z], [x, 0.66 + y1, z1], 0.022, 0.022, 4, false); }
-  } else if (n > MARLOW) {
-    // A long buttoned coat with a short cape, and wax down the front of it.
-    b.color(L.trim); for (const s of [1, -1]) for (const y of [0.88, 0.97, 1.06]) b.ball([s * 0.075, y, 0.228], 0.022, 0.022, 0.016, 6, 4);
-    b.color(0xb5432e); b.spin([0, 1.1, 0], [0, 1, 0], [[0, 0.19], [0.06, 0.21], [0.12, 0.15]], 9); b.bar([0.1, 1.12, 0.17], [0.16, 0.86, 0.25], 0.045, 0.03, 5);
-    b.color(0xf7efdc); b.ball([-0.13, 1.04, 0.2], 0.022, 0.05, 0.012, 5, 4); b.ball([-0.17, 0.95, 0.205], 0.016, 0.035, 0.012, 5, 4);
   } else {
     // A short waistcoat over a striped shirt.
     b.color(0xf6ead0); b.boxAt(0.2, 0.32, 0.04, 0, 0.98, 0.215, 0, 0.012);
@@ -110,12 +108,6 @@ export function crown(b: Builder, n: number, L: Look): void {
     b.color(0xc0392b); b.bar([0.2, 0.79, 0.325], [0.2, 0.73, 0.335], 0.046, 0.046, 6);
     b.color(0xb8382a); b.ball([0, 1.54, -0.03], 0.262, 0.26, 0.255, 12, 6, 0, 0.52); b.color(0x8f281e); b.bar([0, 1.53, -0.02], [0, 1.61, -0.03], 0.272, 0.268, 12, false);
     b.color(0xf0c8a8); b.bar([0.09, 1.5, 0.225], [0.17, 1.35, 0.2], 0.012, 0.009, 4);
-  } else if (n > MARLOW) {
-    // Ginger side whiskers under a flat-crowned hat, with a stub of candle burning on its brim.
-    b.ball([0, 1.43, -0.05], 0.246, 0.225, 0.21, 10, 6); for (const s of [1, -1]) { b.ball([s * 0.215, 1.33, 0.06], 0.075, 0.13, 0.1, 7, 5); b.ball([s * 0.23, 1.23, 0.1], 0.05, 0.07, 0.06, 6, 4); }
-    b.color(0x23202b); b.bar([0, 1.555, -0.01], [0, 1.585, -0.01], 0.36, 0.35, 14); b.bar([0, 1.58, -0.01], [0, 1.77, -0.015], 0.232, 0.215, 12); b.color(0xb5432e); b.bar([0, 1.59, -0.01], [0, 1.64, -0.012], 0.238, 0.235, 12, false);
-    b.color(0xf7efdc); b.bar([0.03, 1.58, 0.28], [0.03, 1.73, 0.28], 0.042, 0.036, 7); b.ball([0.03, 1.585, 0.28], 0.075, 0.02, 0.06, 7, 3);
-    b.color(0xffb038, 1.9); b.ball([0.03, 1.785, 0.28], 0.024, 0.055, 0.024, 6, 5); b.color(0xfff0b0, 2); b.ball([0.03, 1.77, 0.284], 0.013, 0.028, 0.014, 5, 4);
   } else {
     // Two great buns with a band between them, and freckles.
     b.ball([0, 1.45, -0.045], 0.25, 0.25, 0.225, 10, 6);
@@ -164,14 +156,6 @@ export function pack(b: Builder, n: number, L: Look): void {
       b.color(0x9a6c3e); b.bar([x - lean, 0.42, -0.37], [x + lean * 1.4, 1.84, -0.39], 0.02, 0.02, 5); b.color(0xc9d2d6); b.bar([x + lean * 1.4, 1.84, -0.39], [x + lean * 1.65, 2.02, -0.39], 0.014, 0.012, 5);
       b.spin([x + lean * 1.65, 2.0, -0.39], [lean * 0.9, 1, 0], [[0, 0.004], [0.02, 0.058], [0.17, 0.002]], 4);
     }
-  } else if (n > MARLOW) {
-    // The ladder, taller than he is, and the pole with a lit lantern swinging from the crook of it.
-    b.color(0xb07c44); for (const s of [1, -1]) b.bar([s * 0.17 - 0.06, 0.3, -0.33], [s * 0.14 + 0.1, 2.0, -0.36], 0.026, 0.024, 5);
-    b.color(0xc99358); for (let i = 0; i < 6; i++) { const k = (i + 0.5) / 6, x = -0.06 + 0.16 * k, y = 0.3 + 1.7 * k; b.bar([x - 0.175, y, -0.345], [x + 0.175, y, -0.345], 0.017, 0.017, 5); }
-    b.color(0x5a3d28); b.bar([0.2, 1.2, 0.14], [0.24, 0.82, 0.2], 0.026, 0.026, 4); b.bar([-0.2, 1.2, 0.14], [-0.24, 0.82, 0.2], 0.026, 0.026, 4);
-    b.color(0x3a3036); const crook: V[] = [[-0.28, 0.5, -0.25], [-0.44, 1.9, -0.2], [-0.52, 2.12, -0.17], [-0.68, 2.17, -0.13], [-0.78, 2.06, -0.11]]; for (let i = 0; i < 4; i++) b.bar(crook[i], crook[i + 1], 0.02, 0.018, 5);
-    const x = -0.78, z = -0.11; b.color(0x2a262c); b.bar([x, 1.97, z], [x, 2.05, z], 0.1, 0.03, 6); b.bar([x, 1.66, z], [x, 1.7, z], 0.1, 0.1, 6); for (let i = 0; i < 6; i++) { const [a, c] = ring(6, i, 0.088); b.bar([x + a, 1.69, z + c], [x + a, 1.97, z + c], 0.01, 0.01, 4, false); }
-    b.color(0xffb84a, 1.7); b.bar([x, 1.7, z], [x, 1.97, z], 0.07, 0.07, 6);
   } else {
     // A pack nearly as big as she is, stuffed with other people's things, and a perch for Figs on the shoulder.
     b.color(0x8a6038); b.ball([0, 0.98, -0.34], 0.3, 0.31, 0.21, 10, 7); b.color(0x6d4727); b.boxAt(0.4, 0.09, 0.32, 0, 1.23, -0.34, 0, 0.03);
@@ -189,10 +173,42 @@ export function pack(b: Builder, n: number, L: Look): void {
  * in hand, so it never fights with work or a weapon. `w` holds three angles a joint.
  */
 export function manner(v: CrewView, w: Float32Array, stride: number): number {
-  if (!v.hero || v.hero < HERO.GALE || v.frame === FRAME.WATER || v.station !== STATION.NONE || !v.grounded || v.busy || v.load || v.item) return 0;
+  if (!v.hero || v.frame === FRAME.WATER || v.station !== STATION.NONE || !v.grounded || v.busy || v.load || v.item) return 0;
   const t = v.time, walk = Math.min(1, v.speed / 4.6), still = 1 - walk, s = Math.sin(stride), add = (bone: number, x: number, y = 0, z = 0): void => { w[bone * 3] += x; w[bone * 3 + 1] += y; w[bone * 3 + 2] += z; };
   // Now and then, for a couple of seconds, each does the thing they do. In from 0 and out again.
   const now = (every: number, long: number): number => { const u = (t % every) / long; return u < 1 ? Math.sin(u * Math.PI) ** 0.6 : 0; };
+  if (v.hero === HERO.ROOK) {
+    // On the balls of his feet, low and leaning, as if the rail were already under him. At rest he rolls a shoulder and looks up for something to hang from.
+    const up = now(9, 2.4) * still;
+    add(B.torso, 0.1 * still + 0.2 * walk - up * 0.12, 0.1 * still, 0.03 * Math.sin(t * 1.6) * still); add(B.head, -0.1 * still - 0.16 * walk - up * 0.28, -0.1 * still + up * 0.45);
+    add(B.armL, 0.22 * still, 0, 0.2); add(B.handL, -0.6); add(B.armR, 0.22 * still - up * 0.2, 0, -0.2 - up * 0.25); add(B.handR, -0.6 - up * 0.5);
+    add(B.legL, -0.2 * still + s * 0.12 * walk, 0, 0.07); add(B.legR, 0.06 * still - s * 0.12 * walk, 0, -0.07); add(B.footL, 0.3 * still); add(B.footR, 0.2 * still);
+    return -0.02 * still - 0.02 * walk;
+  }
+  if (v.hero === HERO.EMBER) {
+    // Planted wide, fists on the hips, rocking on the heels; now and then a glance over the shoulder at the gun on his back.
+    const glance = now(8, 2) * still, rock = Math.sin(t * 1.8) * 0.03 * still;
+    add(B.torso, -0.06 + rock, 0, s * 0.06 * walk); add(B.head, 0.03 - rock - glance * 0.3, glance * 0.35, -glance * 0.16 - s * 0.05 * walk);
+    add(B.armL, 0.3 * still, 0, 0.6 * still + 0.16 * walk); add(B.handL, -1.05 * still - 0.3 * walk, 0, -0.75 * still); add(B.armR, 0.3 * still, 0, -0.6 * still - 0.16 * walk); add(B.handR, -1.05 * still - 0.3 * walk, 0, 0.75 * still);
+    add(B.legL, 0, 0, 0.12); add(B.legR, 0, 0, -0.12);
+    return -0.01;
+  }
+  if (v.hero === HERO.NIX) {
+    // Swims even on dry land: the hips go one way, the shoulders the other, and that great head swings from side to side to see round itself.
+    const swim = s * walk + Math.sin(t * 1.1) * 0.35 * still, sniff = now(8, 2.4) * still;
+    add(B.hips, 0, swim * 0.13, 0); add(B.torso, 0.1 + 0.07 * walk - sniff * 0.05, -swim * 0.24, 0); add(B.head, -0.08 - 0.05 * walk - sniff * 0.16, swim * 0.12 + sniff * 0.45 * Math.sin(t * 2.1), 0.06 * Math.sin(t * 0.8) * still + s * 0.04 * walk);
+    add(B.armL, 0.02, 0, 0.27); add(B.armR, 0.02, 0, -0.27); add(B.handL, -0.45); add(B.handR, -0.45);
+    add(B.legL, 0, 0, 0.09); add(B.legR, 0, 0, -0.09);
+    return -0.012 * walk * Math.abs(s);
+  }
+  if (v.hero === HERO.TULLY) {
+    // Leans back from the barrel, and goes over on the wooden leg at every other step. At rest he strokes his beard and thinks what to build.
+    const stroke = now(9, 3) * still, limp = Math.max(0, -s) * walk;
+    add(B.torso, -0.09, 0, -limp * 0.13 + 0.015 * Math.sin(t * 1.1) * still); add(B.head, 0.04 + stroke * 0.12, stroke * 0.2, limp * 0.1);
+    add(B.armL, 0.08, 0, 0.24); add(B.handL, -0.35); add(B.armR, 0.08 - stroke * 0.75, stroke * 0.75, -0.24); add(B.handR, -0.35 - stroke * (1.45 + 0.14 * Math.sin(t * 5)));
+    add(B.legL, 0, 0, 0.06); add(B.legR, 0, 0, -0.06);
+    return -limp * 0.035;
+  }
   if (v.hero === HERO.GALE) {
     // Upright, long slow strides, arms wide of the cloak. A wet finger goes up to try the wind.
     const try_ = now(9, 3.2) * still;
@@ -226,12 +242,11 @@ export function manner(v: CrewView, w: Float32Array, stride: number): number {
     return -0.015 * walk * Math.abs(s);
   }
   if (v.hero === HERO.SMOKE) {
-    // Neat quick steps, chin up. At rest he goes up on his toes and blows out something nobody else can see.
-    const puff = now(7, 2) * still;
-    add(B.torso, -0.05 + puff * 0.22, 0, 0.03 * Math.sin(t * 1.9) * still); add(B.head, -0.1 - puff * 0.12, 0.25 * still * Math.sin(t * 0.8) * (1 - puff));
-    add(B.armL, -0.1 * walk, 0, 0.1 + puff * 0.2); add(B.armR, -0.35 * still - puff * 1.2, puff * 0.3, -0.08); add(B.handR, -1.1 * still - puff * 0.4); add(B.handL, -0.25);
-    add(B.legL, s * 0.12 * walk); add(B.legR, -s * 0.12 * walk); add(B.footL, puff * 0.5); add(B.footR, puff * 0.5);
-    return puff * 0.045 + Math.abs(s) * 0.03 * walk;
+    // He does not fidget, and that is the trouble with him. He stands bowed with his arms hanging, and only the head turns, slowly, to somebody. Walking he glides: nothing of the step gets as far as his shoulders.
+    const u = t * 0.16, turn = Math.sin(Math.floor(u) * 2.4) * 0.7, before = Math.sin((Math.floor(u) - 1) * 2.4) * 0.7, k = Math.min(1, (u % 1) / 0.22), e = k * k * (3 - 2 * k), at = before + (turn - before) * e;
+    add(B.torso, 0.09 + 0.1 * walk); add(B.head, 0.1 * still - 0.08 * walk, at * still, at * still * 0.18);
+    add(B.armL, -0.1 - s * 0.3 * walk, 0, 0.1); add(B.armR, -0.1 + s * 0.3 * walk, 0, -0.1); add(B.handL, -0.22); add(B.handR, -0.22);
+    return 0.02 * walk * (1 - Math.abs(s));
   }
   // Juno: never still. Bounces at rest, skips when walking, and looks round at whoever sits on the shoulder.
   const look = now(6, 2.2) * still, hop = Math.abs(Math.sin(t * 3.1)) * 0.035 * still;
@@ -241,6 +256,3 @@ export function manner(v: CrewView, w: Float32Array, stride: number): number {
   return hop + Math.abs(s) * 0.07 * walk;
 }
 
-/** Just the colours, for hands and sleeves seen from one's own eyes. */
-export const coatOf = (who: number): number => LOOKS[who - NEWCOMERS].coat;
-export const skinOf = (who: number): number => LOOKS[who - NEWCOMERS].skin;
