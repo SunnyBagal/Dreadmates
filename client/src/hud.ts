@@ -5,7 +5,7 @@ import { glimpse, islandLabel, astray, nearestAfloat, nextGoal, type Goal } from
 import { Bar, bar } from './look.ts';
 import type { Net } from './net.ts';
 import { C, S } from './timeline.ts';
-import { BODIES, HELM, HOOK, HELM_SAYS, foeOf } from '@dreadmates/shared';
+import { BODIES, HELM, HOOK, HELM_SAYS, RAIDER, foeOf } from '@dreadmates/shared';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -86,6 +86,15 @@ const TOLD = 4;
 const CLOSE = 250;
 
 /** Short prompts, gauges and the compass. The DOM is only touched when something changes. */
+/** What to do aboard a raider who has struck: fetch what is below while there is time, and then get off her. */
+function plunder(net: Net): string {
+  const { frame, y } = net.self, wet = (net.voyage.foes[foeOf(frame)]?.ship?.flood ?? 0) > 0.6;
+  let left = 0;
+  for (let i = 0; i < net.voyage.loot.length; i++) { const l = net.voyage.loot[i]; if (l.kind && !l.by && l.frame === frame) left++; }
+  if (wet || !left) return wet ? 'She is going down. Jump for your own deck' : 'She has nothing left. Jump for your own deck before she goes down';
+  return `She is ours. ${left === 1 ? 'One thing is' : `${left} things are`} left aboard${y > RAIDER.deck - 0.5 ? '. Take the stairs down to her hold' : ', to carry to our ship'}`;
+}
+
 export class Hud {
   private prompt = $('prompt');
   private one = new Meter('gauge');
@@ -343,7 +352,7 @@ export class Hud {
     if (her) {
       this.quiet();
       if (this.offer(net, handy, ours, me)) return;
-      return this.say('', her.is === 3 ? 'She is ours, and going down by the head. Jump for your own deck' : her.men & MEN.all ? 'Cut down her crew and she strikes her colours' : '');
+      return this.say('', her.is === 3 ? plunder(net) : her.men & MEN.all ? 'Cut down her crew and she strikes her colours' : '');
     }
     if (p.frame === FRAME.LAND) {
       this.quiet();

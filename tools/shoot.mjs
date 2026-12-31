@@ -352,6 +352,9 @@ for (const [k, hour] of [['', 11], ['night', 23]]) Object.assign(SHOTS, {
   [`rholdthird${k}`]: { ...below([0, -1.2, 0, -0.45], 0.5, -0.1, { third: true }), hour }, [`rcabin${k}`]: { ...below([0.1, -2.3, 0, -0.45], 3.2, -0.2), hour },
   [`rholdfrom${k}`]: { ...below([0.3, -1.2], 0, 0), hour, cam: ship([4, 12, 2], [26, 1, 2]) },
 });
+// The dearest thing these cost: a Galleon, two raiders, and one of us at the open hatch with all three in sight.
+SHOTS.rbudget = { ...below([0.4, 6.2], 3.0, -0.12), level: 3, foe: { far: 24, bearing: 0.5, heading: 0 }, test: { holdFire: true, anchor: 1, foe2: { far: 40, bearing: -0.4, heading: 0.3 } } };
+SHOTS.rbudgetours = { storm: 0, hour: 11, level: 3, wait: 2500, foe: { far: 26, bearing: 0.5, heading: 0 }, test: { holdFire: true, anchor: 1, foe2: { far: 36, bearing: -0.3, heading: 0.3 } }, cam: ship([-3, 13, -16], [4, 2, 14]) };
 // Either side of where a raider changes to her plain far shape. See `peek` in shipmesh.ts.
 for (const far of [70, 90]) SHOTS[`foeswap${far}`] = { storm: 0, hour: 11, wait: 3000, foe: { far, bearing: 1.5, heading: 0.4 }, test: { holdFire: true }, cam: ship([3, 6, 0], [60, 5, 4]) };
 // The raider beside ours, near, and at 200 metres by day, at dusk and at night.
