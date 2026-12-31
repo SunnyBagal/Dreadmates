@@ -418,9 +418,9 @@ Object.assign(SHOTS, {
   firefoot: { at: 'fire', storm: 0, wait: 2500, land: [386, -112], yaw: 1.5, pitch: 0.12 },
   firebrink: { at: 'fire', storm: 0, wait: 2500, land: [425, -111], yaw: 1.5, pitch: -0.25 },
   fireopal: { at: 'fire', storm: 0, wait: 2500, land: [438.3, -108.2], yaw: -2.6, pitch: -0.55 },
-  firethrow: { at: 'fire', storm: 0, wait: 2000, land: [405, -112], yaw: 1.4, pitch: 0.1, then: { volcano: 1 }, away: 6600 },
-  firefall: { at: 'fire', storm: 0, wait: 2000, then: { volcano: 1 }, away: 7000, land: [412, -100], yaw: 1.4, pitch: -0.2 },
-  fireseen: { at: 'fire', storm: 0, wait: 2000, then: { volcano: 1 }, away: 6900, cam: { from: { x: 342, y: 10, z: -70 }, to: { x: 432, y: 18, z: -110 } } },
+  firethrow: { at: 'fire', storm: 0, wait: 2000, land: [405, -112], yaw: 1.4, pitch: 0.38, then: { volcano: 1 }, until: '(() => { const d = __dm, t = d.net().timeline.now[0]; return d.volcano.air.filter((r) => t - r.t > 0.9 && t - r.t < 2.7).length > 2; })()' },
+  firefall: { at: 'fire', storm: 0, wait: 2000, then: { volcano: 1 }, until: '(() => { const d = __dm, t = d.net().timeline.now[0]; return d.volcano.air.filter((r) => t - r.t > 0.9 && t - r.t < 2.7).length > 2; })()', cam: { from: { x: 396, y: 22, z: -86 }, to: { x: 428, y: 8, z: -112 } } },
+  fireseen: { at: 'fire', storm: 0, wait: 2000, then: { volcano: 1 }, until: '(() => { const d = __dm, t = d.net().timeline.now[0]; return d.volcano.air.filter((r) => t - r.t > 0.9 && t - r.t < 2.7).length > 2; })()', cam: { from: { x: 342, y: 10, z: -70 }, to: { x: 432, y: 18, z: -110 } } },
 });
 // A storm: the bank it is seen by at its first, half way and as it arrives; the rain on deck; lightning, far and down the mast; and its back as it leaves.
 Object.assign(SHOTS, {

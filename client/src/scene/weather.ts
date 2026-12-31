@@ -32,6 +32,10 @@ export class WeatherView {
       }
     };
     limb(0, 1, 0, 1 / 14, 14, 0.0055);
+    // Its foot is just where it strikes, whatever way it took.
+    let end = 1; for (let i = 1; i < pos.length; i += 3) end = Math.min(end, pos[i]);
+    let foot = 0; for (let i = 0; i < pos.length; i += 3) if (pos[i + 1] === end) foot = pos[i];
+    for (let i = 0; i < pos.length; i += 3) { const y = (pos[i + 1] - end) / (1 - end); pos[i] -= foot * (1 - y); pos[i + 1] = y; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     this.streak = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: { uBright: this.bright }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
@@ -112,7 +116,7 @@ export class WeatherView {
     const s = this.streak, show = seen && !dry && !calm && t - seen.t < 0.34;
     s.visible = !!show;
     if (show) {
-      const y = seen!.mast ? head.y : Math.max(-1, groundHeight(seen!.x, seen!.z)), tall = TALL * seen!.size;
+      const y = seen!.mast ? head.y : Math.max(-1, groundHeight(seen!.x, seen!.z)), tall = seen!.mast ? 110 : TALL * seen!.size;
       if (seen!.mast) s.position.set(head.x, y, head.z); else s.position.set(seen!.x, y, seen!.z);
       // Thicker with distance than it is, or it would be lost a kilometre off.
       const wide = tall * clamp(Math.hypot(s.position.x - eye.x, s.position.z - eye.z) / 260, 0.35, 2.2);
