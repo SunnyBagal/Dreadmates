@@ -78,7 +78,7 @@ describe('a mate has a Q of their own', () => {
     const { r, a, m } = crew(HERO.SAFFRON), { state, ship } = r.room, put = () => { Object.assign(a, { x: 0.4, z: 3, y: ship.deck, station: 0, frame: FRAME.SHIP }); }, pot = () => state.works.find((w: any) => w.kind === WORK.POT);
     Object.assign(m, { x: -0.6, z: 1, y: ship.deck, station: 0, frame: FRAME.SHIP }); put(); state.hp[a.slot] = 80; r.run(0.5); expect(pot()).toBeUndefined();
     Object.assign(m, { x: -0.6, z: 1, y: ship.deck, station: 0, frame: FRAME.SHIP }); state.hp[a.slot] = 40; r.run(1); expect(pot()?.slot).toBe(m.slot);
-    put(); r.run(6); expect(state.hp[a.slot]).toBeGreaterThan(65);
+    put(); r.run(6); expect(state.hp[a.slot]).toBeGreaterThan(50);
   }));
   it('Juno sends Figs for the musket of the nearest raider in reach', () => seeded(() => {
     const { r, m } = crew(HERO.JUNO), { state, battle, ship } = r.room, f = battle.foes[0], figs = () => state.works.find((w: any) => w.kind === WORK.FIGS);

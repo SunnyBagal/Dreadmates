@@ -168,4 +168,29 @@ describe('changing ships at a pier', () => {
     order(1); expect(st.level).toBe(1);
     st.fleet = 8; order(3); expect(st.level).toBe(3);
   });
+  const SLOOP = 4, news = () => t.sent.filter((m) => m.type === 'news').map((m) => m.m.id);
+  it('gives them the Sloop from any other, and any other from her', () => {
+    for (const level of [1, 4, 2, 4]) { order(level); expect(st.level).toBe(level); expect(st.next).toBe(0); }
+  });
+  it('has her wait at the next pier when she is asked for at sea, at anchor or under way', () => {
+    for (const anchor of [1, 0]) {
+      open(1); t.cheat('a', { at: [0, 0, 0], anchor }); order(SLOOP);
+      expect(st.level).toBe(1); expect(st.next).toBe(SLOOP);
+      t.run(1); expect(st.level).toBe(1);
+      const home = berthOf(TRADER, CUTTER.beam);
+      t.cheat('a', { at: [home.x, home.z, 0], anchor: 1, speed: 0 }); t.run(0.1);
+      expect(st.level).toBe(SLOOP); expect(st.next).toBe(0); expect(news()).toContain('exchanged');
+    }
+  });
+  it('calls that off when they ask for the ship they have, and listens to nobody but the captain', () => {
+    open(1); t.join('b'); t.cheat('a', { at: [0, 0, 0], anchor: 1 });
+    t.room.pickShip('b', SLOOP); expect(st.next).toBe(0);
+    order(3); expect(st.next).toBe(0);
+    order(SLOOP); expect(st.next).toBe(SLOOP); order(1); expect(st.next).toBe(0);
+  });
+  it('sends her in place of one that is lost', () => {
+    open(1); t.cheat('a', { at: [0, 0, 0], anchor: 0 }); order(SLOOP);
+    t.cheat('a', { flood: 1.99 }); t.run(3);
+    expect(st.level).toBe(SLOOP); expect(st.next).toBe(0); expect(st.hull).toBe(1); expect(st.ship.flood).toBeLessThan(0.1); expect(news()).toContain('new-ship');
+  });
 });

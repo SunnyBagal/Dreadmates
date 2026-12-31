@@ -4,7 +4,7 @@ import { hullHalfWidth, type ShipDef } from '../ship.ts';
 
 /** The pot, what comes out of it, and the supper. Seconds, metres and health. */
 export const POT = {
-  lasts: 12, reach: 3.5, heals: 6, /** How long a blade, a pistol or a gun stays hot. */ hot: 8, /** What a hot hit burns, health a second, and for how long. */ burn: 7, burns: 3,
+  lasts: 12, reach: 3.5, /** 27 in all for somebody who never leaves it: it steadies a crew, and does not undo a fight. */ heals: 2.25, /** How long a blade, a pistol or a gun stays hot. */ hot: 8, /** What a hot hit burns, health a second, and for how long. */ burn: 10, burns: 3,
   /** The nearest gun within this takes the heat as well. */ gun: 3.2, girth: 0.55, tall: 0.95, /** She sets it down this far in front of her, and can kick it from this near. */ out: 1.1, kick: 3.2,
 } as const;
 /** Where she would set it down: on the deck in front of her, or at her feet where there is no room for it. `d` is the ship she stands on, if any. */
@@ -29,8 +29,8 @@ export function inSpill(pot: { x: number; y: number; z: number; yaw: number }, a
 export const SUPPER = {
   lasts: 9, /** Whoever is this near her gets a bite. */ near: 12, /** What the bite costs, and the health it never takes. */ bite: 15, least: 10,
   /** The flame: how far, how wide a cone, what it burns a second, and seconds things burn on after it. */
-  far: 7, cone: 0.5, burn: 16, burns: 2.5,
-  /** A raider's side this near a flame takes light. */ side: 6, hull: 14,
+  far: 7, cone: 0.5, burn: 22, burns: 2.5, /** Seconds a man who gets it in the face can neither aim nor strike. */ daze: 0.7,
+  /** A raider's side this near a flame takes light. */ side: 6, hull: 20,
 } as const;
 /** What a bite leaves someone with. It never fells anybody. */
 export const bitten = (hp: number): number => (hp <= SUPPER.least ? hp : Math.max(SUPPER.least, hp - SUPPER.bite));

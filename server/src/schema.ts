@@ -127,6 +127,8 @@ export const VoyageState = schema({
   swell: SwellSchema,
   /** Which ship this crew sails. The captain can change her at a pier. */
   level: t.uint8(),
+  /** The ship that waits for them at the next pier, by her level. 0 for none. */
+  next: t.uint8(),
   ship: ShipSchema,
   /** The raiders: always `FOES` places, most of them empty. */
   foes: t.array(FoeSchema),
