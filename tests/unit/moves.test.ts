@@ -15,8 +15,10 @@ describe('Sticky Keg', () => {
     // Whoever it caught tears it off himself.
     for (let i = 0; i < 100 && !w.crew.fencers.chores.length; i++) w.r.step();
     expect(w.crew.fencers.chores.length).toBe(1);
+    // How long they shrink from it is chance, and tests/unit/keg.test.ts sees to that. This one finds the heart for it at once.
+    w.crew.fencers.chores[0].nerve = 0;
     const was = w.f.flood; w.r.run(5);
-    // Nobody hindered them, so it is over the side.
+    // Nobody hindered him, so it is over the side.
     expect(w.told('heave').length).toBe(1);
     expect(w.f.flood - was).toBeLessThan(0.05);
   });
