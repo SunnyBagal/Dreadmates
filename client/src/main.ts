@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FOR_SALE,
   DRAWN, GLASS, walledAt,
-  STRAW, foeOf, onDeck, onFoe, onShip, seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, SLOOP, STATION, Sea, readCode, type Afloat, clamp, lerp, deckHeight, handy, holdCeiling, inHouse, captainsRoom, roomHalfWidth, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
+  FOES, FOE_MEN, type Timber, STRAW, foeOf, onDeck, onFoe, onShip, seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, SLOOP, STATION, Sea, readCode, type Afloat, clamp, lerp, deckHeight, handy, holdCeiling, inHouse, captainsRoom, roomHalfWidth, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
   TRADER, TRADER_AT, WARE, BUCKETS, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { GunView } from './aim.ts';
@@ -101,8 +101,10 @@ scene.add(trader.group);
 const guards = new GuardsView(env), masterBar = new MasterBar();
 scene.add(guards.group);
 guards.onStruck = (heavy) => { fight.shake = Math.max(fight.shake, heavy ? 1 : 0.65); audio.wrath('hurt', 0, heavy ? 1 : 0.7); masterBar.sting(); };
-/** Everybody's name, Bo's too, and those of Silk's doubles. */
-const names = new Names(BODIES + STRAW.most);
+/** Everybody's name, Bo's too, those of Silk's doubles, and those of the raiders' men. */
+const names = new Names(BODIES + STRAW.most + FOES * FOE_MEN);
+/** What a name may be hidden by, and how far over his feet each raider's hangs. */
+const planks: Timber[] = [], hats = Array.from({ length: FOES * FOE_MEN }, () => new THREE.Vector3());
 scene.add(names.mesh);
 const depths = new Underworld(env);
 scene.add(depths.group);
@@ -209,7 +211,7 @@ let fixedCamera: { from: Vec3; to: Vec3; ship: boolean; /** Fixed to the first r
 let last = performance.now();
 
 const a: Vec3 = { x: 0, y: 0, z: 0 }, local: Vec3 = { x: 0, y: 0, z: 0 };
-const eye = new THREE.Vector3(), dir = new THREE.Vector3(), feet = new THREE.Vector3(), look = new THREE.Vector3();
+const eye = new THREE.Vector3(), dir = new THREE.Vector3(), feet = new THREE.Vector3(), look = new THREE.Vector3(), foot = new THREE.Vector3();
 const qFrame = new THREE.Quaternion(), qLook = new THREE.Quaternion(), qShip = new THREE.Quaternion(), euler = new THREE.Euler(0, 0, 0, 'YXZ');
 const one = new THREE.Vector3(1, 1, 1), shipAt = new THREE.Vector3();
 
@@ -283,9 +285,9 @@ function frame(now: number): void {
   weapons.show(hud, net.self);
   glass.update(net, fight, sea, camera, env.sight, controls.yaw + (deckPose(net.self.frame)?.heading ?? 0), hud, dt);
   marked.update(net, fight, camera, env.sight, dt);
+  point.update(net, loot, sea, camera, (id) => fight.foes[id].pose, mode === 'playing' && !glass.eye && !orders.shown, dt);
   orders.update(net, fight, pose, env.sight, mode === 'playing', camera, feetOf, audio, dt);
   weapons.view.dress(lookOf(net.self.hero));
-  point.update(net, loot, sea, camera, (id) => fight.foes[id].pose, mode === 'playing' && !glass.eye && !orders.shown, dt);
   advice.update(net, fight, guards, memory[net.slot].feet, mode === 'playing' && !stall.open && !abilities.calls.loud, dt);
   chart.update(net, fight, glass, hud.goal, pose, camera.position, env.sight, feetOf, dt);
   hud.update(net, reachable, memory[net.slot].feet, controls.yaw + (deckPose(net.self.frame)?.heading ?? 0), fight, pose, camera.position, env.sight, dt);
@@ -370,7 +372,20 @@ function drawNames(dt: number): void {
     names.put(i, p && !(i === n.slot && (first || close) && !fixedCamera) ? p.name : '', n.voyage.captain === i + 1, f.x + h.x, f.y + h.y + 0.03, f.z + h.z, under !== (memory[i].frame === FRAME.WATER && f.y + 1.56 < sea.height(f.x, f.z)));
   }
   for (const o of abilities.tags(n.slot)) names.put(BODIES + o.i, title ? '' : o.text, o.captain, o.x, o.y, o.z, under);
-  names.update(camera, def, pose, dt);
+  planks.length = 0; planks.push({ def, pose });
+  for (const f of fight.foes) {
+    const her = n.voyage.foes[f.id], called = her?.called?.split(' ');
+    if (f.seen) planks.push({ def: RAIDER, pose: f.pose });
+    for (let i = 0; i < FOE_MEN; i++) {
+      const at = f.id * FOE_MEN + i, up = f.seen && !title && !!called?.[i] && f.men.stands(i), h = hats[at];
+      if (up) {
+        const { x, y, z } = f.crew[i].group.getWorldPosition(foot); f.crew[i].crest(look).sub(foot);
+        if (h.y === 0) h.copy(look); else h.lerp(look, 1 - Math.exp(-dt * 9));
+        names.put(BODIES + STRAW.most + at, called![i], !i, x + h.x, y + h.y + 0.03, z + h.z, under, (her.fencers?.[i]?.hp ?? 100) / 100);
+      } else { h.set(0, 0, 0); names.put(BODIES + STRAW.most + at, '', false, 0, 0, 0, false, 1); }
+    }
+  }
+  names.update(camera, planks, dt);
   names.mesh.visible = !orders.shown && mode !== 'paused';
 }
 
@@ -838,6 +853,8 @@ let held = -1;
 function order(stop: boolean): void {
   if (held < 0 || !net || mode !== 'playing') return;
   held = -1;
+  // Something lying about, close by, comes before a ship behind it.
+  if (!stop && point.press(net)) return;
   // A press a moment too long must not stop the ship when somebody means "at her".
   if (marked.press(net, fight, camera, env.sight, glass.zoom, audio)) return;
   net.order(stop ? 'stop' : wrapAngle(controls.yaw + (deckPose(net.self.frame)?.heading ?? 0)));
@@ -853,8 +870,6 @@ controls.onKey = (code) => {
     if (performance.now() - pausedAt > 200) { setMode('playing'); grab.hidden = loose; }
     return;
   }
-  // Something lying about, close by, comes before a ship behind it.
-  if (!stop && point.press(net)) return;
   if (mode !== 'playing') return;
   if (code === 'KeyM') return orders.shown ? undefined : chart.show(!chart.open);
   if (chart.open) { if (code === 'Escape') return chart.show(false); if (code === 'KeyE' || code === 'KeyT') chart.show(false); }

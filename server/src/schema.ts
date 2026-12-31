@@ -90,6 +90,8 @@ export const ManSchema = schema({
   armed: t.boolean(), blows: t.uint8(), cut: t.uint8(), guard: t.boolean(), /** 1 hammering at her side, 2 at the pump, 3 the captain with a musket, 4 levelling it. */ work: t.uint8(),
   /** On our deck, and placed in our ship's space. */
   over: t.boolean(),
+  /** How much of him is left, in hundredths. */
+  hp: t.uint8(),
   /** What is being done to him: bits of PLIGHT. */
   plight: t.uint8(),
 }, 'Man');
@@ -119,6 +121,8 @@ export const FoeSchema = schema({
   trick: t.uint8(),
   /** The two heroes aboard her, and what they are at. See `packAces`. */
   aces: t.uint16(),
+  /** What her men call themselves, the captain first, with a space between. They are nobody's crew: no list of people ever reads this. */
+  called: t.string().view(SEEN.FOE),
   fencers: t.array(ManSchema).view(SEEN.FOE),
 }, 'Foe');
 export type FoeSchema = SchemaType<typeof FoeSchema>;
@@ -136,12 +140,12 @@ export const VoyageState = schema({
   foes: t.array(FoeSchema),
   /** The raider the crew's guns are to go for, plus one. 0 for none marked. */
   mark: t.uint8(),
+  /** How near Bo is to bring us to her: one of NIGH. */
+  nigh: t.uint8(),
   holes: t.array(HoleSchema),
   /** How sound her timbers are, 0 to 1. Holes wear it down, a patch alone does not bring it back, planks do. */
   hull: t.float32(),
   /** Repair planks in the ship's store. */
-  /** How near Bo is to bring us to her: one of NIGH. */
-  nigh: t.uint8(),
   planks: t.uint8(),
   /** How far along the next new plank is, 0 to 1. */
   repair: t.float32(),
