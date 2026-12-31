@@ -103,16 +103,32 @@ export class Parts {
 }
 
 let shared: THREE.MeshStandardMaterial | undefined;
+const metalAndWood = (s: THREE.WebGLProgramParametersWithUniforms): void => {
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float shine;\nvarying float vShine;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvShine = shine;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShine;')
+    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.36, vShine);')
+    .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vShine * 0.45;');
+};
 /** The material these models are painted for: dull wood with grain, and metal that catches the light, in one draw. Made once and shared. */
 export function itemMaterial(): THREE.MeshStandardMaterial {
   if (shared) return shared;
   shared = new THREE.MeshStandardMaterial({ ...woodTextures(), vertexColors: true, roughness: 0.8, normalScale: new THREE.Vector2(0.5, 0.5) });
-  shared.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float shine;\nvarying float vShine;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvShine = shine;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShine;')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.36, vShine);')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vShine * 0.45;');
-  };
+  shared.onBeforeCompile = metalAndWood;
   shared.customProgramCacheKey = () => 'item';
   return shared;
 }
+/** What our own eyes look at in our own hands through: how much longer the lens is than the world's, and how much of the depth it may use, so nothing held is ever cut by a wall. */
+export const LENS = { wide: { value: 1 }, deep: { value: 1 } };
+/** Draws a material through that lens. */
+export function through<M extends THREE.Material>(o: M, key: string, also?: (s: THREE.WebGLProgramParametersWithUniforms) => void): M {
+  o.onBeforeCompile = (s) => {
+    also?.(s); s.uniforms.uWide = LENS.wide; s.uniforms.uDeep = LENS.deep;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWide, uDeep;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position = projectionMatrix * vec4(mvPosition.xy * uWide, mvPosition.zw);\ngl_Position.z = (gl_Position.z + gl_Position.w) * uDeep - gl_Position.w;');
+  };
+  o.customProgramCacheKey = () => `held-${key}`;
+  return o;
+}
+let held: THREE.MeshStandardMaterial | undefined;
+/** The same as `itemMaterial`, for whatever is in our own hands, and for the hands. */
+export const heldMaterial = (): THREE.MeshStandardMaterial => (held ??= through(itemMaterial().clone(), 'item', metalAndWood));
