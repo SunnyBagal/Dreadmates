@@ -275,7 +275,8 @@ function frame(now: number): void {
   ship.group.matrix.compose(shipAt, qShip, one);
   ship.group.matrixWorldNeedsUpdate = true;
   // Gone under: out of sight until the next one is ready.
-  ship.group.visible = T[S.flood] < 1.97;
+  // Broken in the air, she is gone at once, though our picture of her runs a little late: it would show her back on the sea.
+  ship.group.visible = T[S.flood] < 1.97 && Math.hypot(net.voyage.ship.x - pose.x, net.voyage.ship.z - pose.z) < 25;
 
   fight.lie(T, sea, dt);
   drawCrew(t, dt);

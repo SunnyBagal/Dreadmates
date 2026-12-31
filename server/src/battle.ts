@@ -203,7 +203,8 @@ export class Battle {
   }
   /** One that has given us up sails off, and is forgotten once she is well away. */
   private withdraw(f: Foe, ours: Sim, dt: number): void {
-    if (!f.sailing) return;
+    // While the tornado has her she goes nowhere.
+    if (!f.sailing || this.st.tornado?.held === f.id + 2) return;
     const far = Math.hypot(f.x - ours.x, f.z - ours.z);
     // Nobody fights for ever, and nobody hunts what is out of sight.
     if (far < RAID.lost) f.fought += dt;

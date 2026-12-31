@@ -28,6 +28,12 @@ describe('the smoke bomb', () => {
     expect(inside).toBeGreaterThan(0); expect(w.st.foes[0].ship.plight & PLIGHT.BLIND).toBeTruthy();
     w.r.run(BOMB.lasts + BOMB.blind + 0.5); expect(w.works(WORK.BOMB)).toHaveLength(0); expect([0, 1, 2, 3].some(w.blind)).toBe(false);
   });
+  test('aimed straight at her deck it lands there, from close by and from as far as we would throw it', () => {
+    for (const far of [10, 15, 20, 25, 30]) {
+      const w = sea(far); w.r.step({ a: idle({ ...look(w, w.p, w.foe.x, 2.2, w.foe.z), ...Q }) }); w.r.run(1.4);
+      expect([far, w.works(WORK.BOMB)[0]?.frame]).toEqual([far, w.foe.frame]);
+    }
+  });
   test('a blind man gropes about, strikes at nothing, and does us no harm', () => {
     const w = sea(); w.at(1); w.r.run(0.1); expect(w.blind(1)).toBe(true);
     const m = w.foe.crew.fencers.men[1].p, blows = w.st.foes[0].fencers[1].blows, hp = w.st.hp[w.p.slot]; board(w, w.p, m.x, m.z + 0.9);
