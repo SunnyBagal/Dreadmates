@@ -126,6 +126,8 @@ const CANNON: Job = {
     // A person has a gun and she leaks: somebody sees to that before a second gun is manned.
     if (!told && b.manned && b.holes && b.count(JOB.MEND, m) === 0) return;
     const alone = !helmsman(b, m), who = b.person(m.bumped);
+    // Bo serves a gun while somebody else steers. With nobody else at the wheel, that is his place.
+    if (alone && !told && p.slot === BO) return;
     // He has just given his gun to a person who is still at theirs: the next one that bears comes before the wheel, while there is sea room.
     const bumped = !!who && (!!def.cannons[who.station - STATION.CANNON] || b.now - m.bumpedAt < 2) && b.clearAhead(7);
     // With nobody else to steer he only leaves the wheel once she lies steady on the beam and the sea ahead is clear.
