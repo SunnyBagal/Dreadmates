@@ -84,7 +84,8 @@ export type SharkSchema = SchemaType<typeof SharkSchema>;
 /** One of the raider's crew once he has left his post to fight, in her own space. At his post `loose` is false, and nothing is sent. */
 export const ManSchema = schema({
   loose: t.boolean(),
-  x: t.quantized({ min: -6, max: 6, bits: 16 }), y: t.quantized({ min: -4, max: 20, bits: 16 }), z: t.quantized({ min: -16, max: 16, bits: 16 }),
+  /** Far beyond her rail, for whoever leaps or swims between two ships that lie apart is reckoned in the space of the one he is bound for, and at that distance her heel lifts or sinks him by metres. Steps of 3 mm at the most. */
+  x: t.quantized({ min: -100, max: 100, bits: 16 }), y: t.quantized({ min: -50, max: 50, bits: 16 }), z: t.quantized({ min: -100, max: 100, bits: 16 }),
   yaw: t.quantized({ min: 0, max: Math.PI * 2, mode: 'wrap' }),
   /** Whether his cutlass is out, how many strokes he has begun and which the last one was, and whether his guard is up. */
   armed: t.boolean(), blows: t.uint8(), cut: t.uint8(), guard: t.boolean(), /** 1 hammering at her side, 2 at the pump, 3 the captain with a musket, 4 levelling it. */ work: t.uint8(),
