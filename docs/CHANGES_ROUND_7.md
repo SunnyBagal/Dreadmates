@@ -54,4 +54,16 @@ Written as it lands, newest at the bottom. "Checked" says how we know. "Undo" is
 | A whole voyage by script | A script sails, digs, loads and sells as a person would, with real keys | Six fair voyages in a browser on all four ships, chest sold after 3.4 to 4.7 min; no raider or storm in them | `cee1f06` |
 | Fewer raids | After a raid the next comes 150 s of open sea later, not 75. The first, and the raider who comes for the chest, are as before | Twelve voyages alone in a browser: 12 raids, one in each. Reckoned from 570 simulated raids: a lone player loses the ship in 44% of voyages instead of 70% | `4b4219c`, or `again` in `server/src/battle.ts` |
 | Lag with both powers at once | Not mended: no cause found in our code yet. The voyage log now notes each picture that stands still for over 0.1 s, with the powers on in both ships | Over 40 plays in Chrome: no frame over 25 ms. In Brave 3 of 15 first uses froze, 50 to 300 ms, cause open. Our own test pages beside the game cost it about 134 missed pictures a scene | `7bf4fd8` |
-| Who steers | Nobody is told to take the wheel while Bo is busy at it | A unit test | `58d414f` |
+| Who steers | Nobody is told to take the wheel while Bo is busy at it | A unit test; in a browser it never showed in 75 looks | `58d414f` |
+
+## The last rounds of testing
+
+Five rounds in a real browser with real keys, mostly at 150 ms, after everything above was in. Where a row above still says "not yet in a browser", this is what came after it.
+
+- **Round 1:** all unit and browser tests, all scenes of the frame budget, three voyages in a row alone. No fault in the game; four browser tests were out of date.
+- **Round 2:** a voyage with four on the Brig and one with two on the Cutter, a raider sinking close by, a raid of six minutes. One fault: the word about the wheel, mended.
+- **Round 3:** the tornado with ship and friend, Tollwater, Cinderhorn, T on loot, "Carry and follow", portraits, three ships alone for 19 minutes each. No fault.
+- **Round 4:** the great fog and its names, Smoke's bomb, two raiders against four people, a raider who runs, storms that come by themselves. No fault.
+- **Round 5:** a tornado that comes by itself, twice; Tollwater; the budget on the Galleon alone on the Mac: at most 122 draw calls, 415k triangles, 95 in 100 frames within 10.3 ms. Then the whole browser suite: 81 passed, 1 skipped on purpose.
+
+**Not seen:** two friends who win a fight aboard a raider; a ship of ours lifted by a tornado that came by itself (a called one was); what made one frame of 217 to 233 ms on four pages at once. Nobody has listened to the voices yet.
