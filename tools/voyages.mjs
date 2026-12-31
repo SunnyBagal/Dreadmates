@@ -1,7 +1,8 @@
 // Ten voyages, many times over, with a good crew and with a poor one: node tools/voyages.mjs [runs]
 // HOARD=0.18 lets them try for the black island's hoard once a voyage, from the second on (FROM=1 for the first), with that chance of winning it: about 0.02 alone, 0.18 for two, 0.5 for three and 0.72 for four.
+// ISLES=2 lets them pick over so many islands a voyage for the riches dealt there (0 unless told, as before round 7). Each search takes them SEARCH=150 seconds, and they find the same share of it as of the pit.
 // Loot, food, planks, prices and stocks are the server's own code and clock. How well a crew sails, fights and saves is what is supposed here, in SKILL.
-import { COUNTER_AT, CUTTER, FOOD, FRAME, HOARD_WORTH, HP, HULL, LOOT, PIT, PLANKS, TRADER, WARE, WARES, berthOf, chestValue, landFloor, rng, worth } from '../shared/src/index.ts';
+import { COUNTER_AT, CUTTER, FOOD, FRAME, HOARD_WORTH, HP, HULL, LOOT, PIT, PLANKS, RICHES, TRADER, WARE, WARES, berthOf, chestValue, landFloor, rng, worth } from '../shared/src/index.ts';
 import { RAID, freshShip } from '../server/src/battle.ts';
 import { Haul } from '../server/src/haul.ts';
 import { PlayerSchema, ShipSchema, VoyageState } from '../server/src/schema.ts';
@@ -23,7 +24,7 @@ export function crew(kind, seed, voyages = 10) {
   const p = new PlayerSchema(); Object.assign(p, { slot: 0, frame: FRAME.LAND, x: COUNTER_AT.x, z: COUNTER_AT.z, y: landFloor(COUNTER_AT.x, COUNTER_AT.z, 9, 9), vx: 0, vy: 0, vz: 0, station: 0, load: 0, yaw: 0, grounded: true, held: 0 });
   st.players.set('a', p);
   const ship = freshShip(), sea = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 }, pier = { ...sea, ...berthOf(TRADER, CUTTER.beam) }, lines = [];
-  const luck = rng(seed + 7777);
+  const luck = rng(seed + 7777), lot = rng(seed + 555), isles = Number(process.env.ISLES ?? 0);
   let hull = 1, hurt = 0, spent = 0, great = 0, day;
   const between = ([a, b]) => a + r() * (b - a);
   /** Bring what floats aboard, or as much of it as this crew manages. */
@@ -62,7 +63,7 @@ export function crew(kind, seed, voyages = 10) {
     return true;
   };
   for (let v = 1; v <= voyages; v++) {
-    day = { v, raids: 0, sunk: 0, found: 0, used: 0, fruit: 0, eaten: 0, hungry: false, worn: false, bought: [0, 0, 0] };
+    day = { v, raids: 0, sunk: 0, rich: 0, from: st.t, found: 0, used: 0, fruit: 0, eaten: 0, hungry: false, worn: false, bought: [0, 0, 0] };
     const before = st.gold; spent = 0;
     // Out, with a raid now and then. Dig, and pick the island over for fruit and planks.
     pass(70, 9); if (r() < k.raids - 1) fight(false); tend();
@@ -71,6 +72,13 @@ export function crew(kind, seed, voyages = 10) {
     for (let i = 0; i < PIT; i++) { const a = st.loot[i]; if (i && r() > k.finds) { a.kind = LOOT.NONE; continue; } a.deep = false; a.frame = FRAME.SHIP; a.work = 0; }
     for (let i = PIT; i < PIT + 5; i++) if (st.loot[i].kind === LOOT.FRUIT && r() < k.finds && st.food < FOOD.most) { haul.use(p, { act: 'lift', item: i }, sea); day.fruit++; }
     if (r() < 0.4 * k.finds && st.planks + PLANKS.bundle <= PLANKS.most) { const i = st.loot.findIndex((a, n) => n >= PIT && a.kind === LOOT.PLANKS && a.frame === FRAME.LAND); if (i >= 0) { haul.use(p, { act: 'lift', item: i }, sea); const a = haul.carried(p); a.kind = LOOT.NONE; a.by = 0; p.load = 0; st.planks += PLANKS.bundle; day.found += PLANKS.bundle; } }
+    // Every island they search has something else, as the server deals it. It lies aboard from then on, and can be lost with her.
+    const pack = RICHES.slice();
+    for (let i = 0; i < isles; i++) {
+      const { kind, least, most } = pack.splice(Math.floor(lot() * pack.length), 1)[0];
+      pass(Number(process.env.SEARCH ?? 150), 0);
+      for (let n = least + Math.floor(lot() * (most - least + 1)); n > 0; n--) if (lot() < k.finds) { const a = st.loot.findLast((o) => !o.kind); if (a) { a.kind = kind; a.frame = FRAME.SHIP; a.by = 0; a.deep = false; a.work = 0; day.rich++; } }
+    }
     // Word of the chest is out.
     pass(20, 9); if (r() < 0.95) home = fight(true); tend(); pass(60, 9); tend();
     // At the counter: the chest, then everything else.
@@ -80,7 +88,8 @@ export function crew(kind, seed, voyages = 10) {
     if (st.voyage !== count + (home ? 1 : 0)) throw new Error(`${kind} ${seed}, voyage ${v}: the chest was ${home ? 'brought home and not sold' : 'lost and sold'}`);
     const h = haul.handyFor(p, pier, { height: () => 0 }); if (h.act === 'sellall') haul.use(p, h, pier);
     if (v >= Number(process.env.FROM ?? 2) && luck() < Number(process.env.HOARD ?? 0)) st.gold += worth(LOOT.HOARD, count);
-    day.income = st.gold - before;
+    day.income = st.gold - before; day.minutes = (st.t - day.from) / 60;
+    day.unsold = st.loot.filter((a) => RICHES.some((o) => o.kind === a.kind)).length;
     // Mend first, then eat, then save. A crew puts off the Brig while either store is empty.
     const buy = (ware) => { const got = till.buy(p, ware, pier); if (got && 'to' in got) { spent += WARES[ware].gold; if (day.bought[ware] !== undefined) day.bought[ware]++; tend(); return true; } return false; };
     tend();
@@ -110,5 +119,6 @@ if (process.argv[1]?.endsWith('voyages.mjs')) {
     console.log(`\n${kind} crew, ${n} runs. Middle values; planks and fruit bought are averages.\nvoyage  earned  spent  purse  planks  used  bought  fruit  eaten  bought  hull  worn  hurt, no food  ships lost`);
     for (const d of voyages) console.log([String(d[0].v).padStart(6), mid(d.map((x) => x.income)), mid(d.map((x) => x.spent)), mid(d.map((x) => x.gold)), mid(d.map((x) => x.planks)), mean(d.map((x) => x.used)).toFixed(1), (mean(d.map((x) => x.bought[1])) * PLANKS.bundle).toFixed(1), mid(d.map((x) => x.food)), mean(d.map((x) => x.eaten)).toFixed(1), mean(d.map((x) => x.bought[0])).toFixed(1), `${Math.round(mid(d.map((x) => x.hull)) * 100)}%`, `${Math.round(mean(d.map((x) => +x.worn)) * 100)}%`, `${Math.round(mean(d.map((x) => +x.hungry)) * 100)}%`, mean(d.map((x) => x.sunk)).toFixed(2)].map((s, i) => String(s).padStart([6, 7, 6, 6, 7, 5, 7, 6, 6, 7, 5, 5, 14, 11][i])).join(' '));
     const had = great.filter(Boolean); console.log(`The Galleon: ${Math.round(had.length / n * 100)}% of crews within ten voyages${had.length ? `, the middle one on voyage ${mid(had)}` : ''}`);
+    const all = voyages.flat(); console.log(`Riches: ${mean(all.map((x) => x.rich)).toFixed(1)} brought aboard a voyage, ${mean(all.map((x) => x.unsold)).toFixed(1)} left unsold. ${mean(all.map((x) => x.income)).toFixed(0)} gold a voyage, ${(all.reduce((n, x) => n + x.income, 0) / all.reduce((n, x) => n + x.minutes, 0)).toFixed(0)} a minute as this crew's clock goes.`);
   }
 }

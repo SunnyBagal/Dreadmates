@@ -38,7 +38,8 @@ describe('T a little to one side of a raider', () => {
   });
   it('from ashore it still calls the ship', () => { const v = sea({}, [TRADER.x, TRADER.z]); expect(v.a.frame).toBe(FRAME.LAND); v.room.order(v.a, v.to()); expect(v.room.bo.hunt).toBe(false); expect(v.room.bo.bound?.id).toBe(TRADER.id); });
   it('once she is gone he sails on from there, and does not turn back to an old course', () => {
-    const v = sea(); v.room.order(v.a, 2.5); v.r.run(1); v.room.brains.mark(0); v.r.run(25);
+    // Open sea: with an island there he would rightly go back to it, as he did once Tollwater rose on the old heading.
+    const v = sea(); v.room.order(v.a, 2); expect(v.room.bo.told).toBe('sail'); v.r.run(1); v.room.brains.mark(0); v.r.run(25);
     const was = v.room.sim.heading; v.room.battle.gone(v.room.battle.foes[0], Infinity); v.r.run(6);
     expect(v.room.bo.hunt).toBe(false); expect(Math.abs(wrapAngle(v.room.sim.heading - was))).toBeLessThan(0.5);
   });
