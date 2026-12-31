@@ -323,3 +323,5 @@
 **A helm put hard over at once always gets clear of the whirlpool.** Its eye opens off the ship's own beam, on the side away from whoever called it.
 
 **The great fog is drawn 1.7 times as wide from outside as its rule,** with a thin edge; who is hidden still goes by the rule. It hides smoke, lightning and the tornado, never fire.
+
+**In the whirlpool our pumps are no use;** a full ride leaves any sound ship of ours about a fifth full. A raider takes twice that.
