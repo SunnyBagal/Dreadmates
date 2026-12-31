@@ -34,9 +34,12 @@ export class Foe implements Sim {
   readonly plights = new Plights(1);
   /** How good her gunners and how stout her side: 1 is a fair match for one good hand and a mate. The battle says when she turns up. */
   hard = 1;
+  /** New hands, whom a new crew meets first: they shoot and mend as anybody would. All others know their trade. */
+  raw = false;
+  season(raw: boolean): void { this.raw = this.hurts.raw = raw; this.hurts.renew(); }
   guns = [0, 0, 0, 0];
   /** Which side of us she lies, how many shots she has fired, seconds since she struck, and seconds since she gave us up. */
-  side = 1; /** Seconds left in which the rest of a broadside may follow its first gun, and until the next of them. */ salvo = 0; gap = 0; volleys = 0; held = 0; away = 0;
+  side = 1; /** Seconds left in which the rest of a broadside may follow its first gun, and until the next of them. */ salvo = 0; gap = 0; volleys = 0; held = 0; away = 0; /** Seconds she has fought us, and whether she has had enough and runs for good. */ fought = 0; fled = false; /** Seconds with nobody left alive aboard. */ empty = 0;
   /** What her crew are being fooled by. */
   readonly ruses: Ruses;
   private st: VoyageState;
@@ -58,7 +61,7 @@ export class Foe implements Sim {
   /** A new ship, out of the yard. */
   fit(at: Partial<Sim>): void {
     Object.assign(this, freshShip(), at);
-    this.hurts.renew(); this.captain.reset(); this.volleys = this.held = this.away = 0; this.gag = 0; this.boarded = this.adrift = this.alarm = false; this.spun = false; this.plights.clear();
+    this.hurts.renew(); this.captain.reset(); this.volleys = this.held = this.away = this.fought = this.empty = 0; this.fled = false; this.gag = 0; this.boarded = this.adrift = this.alarm = false; this.spun = false; this.plights.clear();
     this.guns = [3, 5, 4, 6];
   }
 }

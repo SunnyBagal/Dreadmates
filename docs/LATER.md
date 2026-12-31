@@ -37,3 +37,4 @@
 - Bo lying alongside in a storm was not measured.
 
 - **T twice among rocks** holds the place in only 13 of 24 simulated cases (round 7): she swerves round a rock and Bo loses his place beside her.
+- **Quicker state fields** (round 7, commit 462d46d on `r7-compute-getters-2`, not merged). Colyseus reads every state field through one shared getter, which Node cannot make fast. Giving each field its own took 9% less CPU over four test scenes, but only 2.5 to 4.8% with two players connected, with the same state and the same bytes sent. Left out because it reaches into the library on the live server for so little.

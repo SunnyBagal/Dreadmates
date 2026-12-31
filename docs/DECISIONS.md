@@ -242,7 +242,7 @@
 
 **A raider's goods lie in her hold.** They can be lifted only there and only when her crew are beaten; she floats up to 100 s. Mates fetch them when told to loot. Sunk without being boarded, she leaves the usual cargo. What is let go of on a sinking raider lies in the sea.
 
-**A practised player alone with Bo should lose two or three fights in ten to a pair of raiders, a beginner at most one first raid in twenty.** Measured at the end of round 6: 27% alone, 23% with four, 2% for a beginner. The people in these trials stay at their guns.
+(Round 6; round 7 made raiders harder, see the end.) **A practised player alone with Bo should lose two or three fights in ten to a pair of raiders, a beginner at most one first raid in twenty.** Measured at the end of round 6: 27% alone, 23% with four, 2% for a beginner. The people in these trials stay at their guns.
 
 **E gives orders, G eats, F or Tab trades.** The ring has eight places, and the powers of the mates are two of them.
 
@@ -295,3 +295,13 @@
 **A dazed man cannot start a power,** a raider's hero included. A dazed person keeps the mouse, and reduced motion turns the swaying off.
 
 **At most 70 shader programs** (was 60, set before the islands, storms, hands and pirates of round 7). What it protects is the first visit.
+
+**An ordinary raid is an even fight, as the owner asked in round 7:** 45 to 55% won by a player alone with Bo, a raider that runs and leaves her cargo counted as won. Raiders are made harder by skill and powers, never by more health.
+
+**A new crew's very first raider is gentler:** one power, no ultimate, the old gunnery and mending.
+
+**A haven counts only once we have put in:** at anchor, at a berth, or lying still for 4 s. Sailing past an island saves nobody.
+
+**No raid goes on for ever.** After about three minutes she comes in to board, after four and a half she runs and throws her cargo over, and a ship with nobody left alive strikes after 20 s.
+
+**Raiders' men have a red outline,** drawn in the shader of their bodies. It must never shine through smoke or fog.

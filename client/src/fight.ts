@@ -39,6 +39,7 @@ const NEWS: Record<string, string> = {
   'trick-cut': 'The line is cut!', 'trick-spoilt': 'That put a stop to it!',
   boarders: 'Boarders! Swords out!', surprise: 'They never saw it coming! Twice the harm.',
   'foe-spares': 'They have had their sport, and let you go. Mend her, and try the next one.',
+  'foe-flees': 'She has had enough, and runs! Her cargo is overboard: go and get it.',
   'foe-leaves': 'The raiders turn away. They keep clear of the islands.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
   'lair-found': 'Widowmaw. The charts say nothing of it, and sailors will not speak of it.', 'lair-quiet': 'The island is quiet. For now.', 'hoard-sunk': 'The hoard has gone to the bottom!',
   'coffer-sunk': 'A small chest has gone to the bottom.', fruit: 'Fruit for the larder.', 'storm-seen': 'Dark cloud on the horizon. A storm is on its way.', 'storm-here': 'The storm is on us!', 'tornado-seen': 'A tornado! Look for the column under the cloud, and keep well away.', 'tornado-near': 'Bo: Tornado! Hold on, I am taking her round it! Give me all the sail there is!',
@@ -296,10 +297,10 @@ export class Fight {
         const [, kind, left] = m.id.split(':').map(Number);
         this.tell(dugUp(kind, left));
         this.audio.find(kind === LOOT.CHEST, kind === LOOT.CHEST || kind === LOOT.COFFER);
-      } else if (m.id === 'foe-taken') {
+      } else if (m.id === 'foe-taken' || m.id === 'foe-empty') {
         // Whichever of them has nobody left standing.
         let wet = 0; for (let i = 0; i < FOES; i++) { const f = net.voyage.foes[i]; if (f?.is && !(f.men & MEN.all)) wet = Math.max(wet, f.ship?.flood ?? 0); }
-        this.tell(`She strikes her colours! Her cargo is below, and she floats for ${Math.floor(floatsFor(wet) / 5) * 5} seconds.`);
+        this.tell(`${m.id === 'foe-empty' ? 'Nobody is left aboard her: she is ours!' : 'She strikes her colours!'} Her cargo is below, and she floats for ${Math.floor(floatsFor(wet) / 5) * 5} seconds.`);
       // After a tornado the next ship is there at once, and what has just happened matters more.
       } else if (m.id === 'new-ship' && this.newsId === 'tornado-broke') { this.newsFor = 8;
       } else { this.tell(NEWS[m.id] ?? ''); if (m.id === 'sunk') this.audio.bell(5); }
