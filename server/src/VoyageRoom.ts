@@ -1,6 +1,6 @@
 import { Room, type Client } from '@colyseus/core';
 import {
-  ACE, heroOf,
+  ACE, heroOf, aceAt, aceGrand, aceOf, acePlay,
   DT, ebb, standAt, HEROES, ISLANDS, startsFor, hopAshore, rng,  AWAY, BAIL, BO, BODIES, BTN, HULL, canPlank, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LOAD, LOOT, MEN, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, isleOn, openWater, placeOf, goalIsle, islandAt, islandInSight, landFloor, railTop, shipOfLevel, FOR_SALE, maySail, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
   CHARGE, FOE_MEN, HOTSHOT, HANDS, PISTOL, RIFLE, RAIDER, momentOf, whirl, eddy, noTornado, tornadoAt, TORNADO, foeFrame, foeOf, SPY, bursting, freshAble, freshArms, hears, leftBehind, mayAble, onDeck, onFoe, onShip, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
@@ -229,6 +229,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.onMessage('buy', (c, ware: unknown) => { const p = this.state.players.get(c.sessionId), done = p && this.till.buy(p, ware, this.pose); if (done && 'no' in done) c.send('refused', { ware, no: done.no }); });
     this.onMessage('hero', (c, v: unknown) => { if (this.crew.pick(c.sessionId, v)) this.journal.friend('hero', c.sessionId, { hero: this.state.players.get(c.sessionId)!.hero }); });
     this.onMessage('feel', (c, m: unknown) => this.journal.feel(c.sessionId, m));
+    this.onMessage('halt', (c, m: unknown) => this.journal.halt(c.sessionId, m, () => this.powers()));
     this.onMessage('name', (c, v: unknown) => this.crew.rename(c.sessionId, v));
     this.onMessage('team', (c, v: unknown) => this.crew.hire(c.sessionId, v));
     this.onMessage('captain', (c, v: unknown) => this.crew.handOver(c.sessionId, v));
@@ -265,6 +266,12 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   /** A friend's own doings, for the log. What the mates do is not in it. */
   private jot(e: Entry, slot: number, more: object = {}): void { for (const [id, p] of this.state.players) if (p.slot === slot && !p.bot) this.journal.friend(e, id, { hero: p.hero, ...more }); }
 
+
+  /** For the log: the hero whose ultimate is called or on, the works that stand (see `WORK`), and each raider's hero who is at a power, with 1 after him if it is the great one. */
+  private powers(): object {
+    const { calling, works, foes } = this.state;
+    return { ult: calling.hero, works: [...works].filter((w) => w.kind).map((w) => w.kind), foes: [...foes].filter((f) => acePlay(f.aces)).map((f) => [aceOf(f.aces, aceAt(f.aces)), Number(aceGrand(f.aces))]) };
+  }
 
   private faults = 0;
   /** Something went wrong in here. Say so, and sail on: otherwise one bad step would take every other crew's room down with it. */

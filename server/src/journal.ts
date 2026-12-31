@@ -3,7 +3,7 @@ import { appendFileSync, mkdirSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 /** What a line of the log can be about. `tools/evening.mjs` reads them. */
-export type Entry = 'begin' | 'join' | 'drop' | 'back' | 'leave' | 'hero' | 'ship' | 'q' | 'ult' | 'pair' | 'down' | 'sold' | 'bought' | 'news' | 'feel' | 'on' | 'end';
+export type Entry = 'begin' | 'join' | 'drop' | 'back' | 'leave' | 'hero' | 'ship' | 'q' | 'ult' | 'pair' | 'down' | 'sold' | 'bought' | 'news' | 'feel' | 'halt' | 'on' | 'end';
 /** Only news that tells how a voyage goes. The rest is chatter. */
 const NEWS = new Set(['foe-sighted', 'foe-sunk', 'foe-taken', 'foe-empty', 'foe-leaves', 'foe-flees', 'foe-spares', 'boarders', 'sunk', 'new-ship', 'lair-found', 'lair-quiet', 'chest-sunk']);
 /** Bytes after which it writes no more, so nobody can fill the disk by opening and closing ships. */
@@ -12,6 +12,8 @@ const MOST = 50e6;
 const LINES = 5000;
 /** Seconds a page must leave between two words on how it runs. */
 const EASY = 20;
+/** Halts one page may tell of in a voyage, and how many of them in one minute. */
+const HALTS = 200, BUNCH = 10;
 /** Seconds between two signs of life. If the machine itself goes down, this is how much of the evening is lost. */
 const PULSE = 60;
 
@@ -28,6 +30,7 @@ export class Journal {
   private beat = 0;
   private lines = 0;
   private felt = new Map<string, number>();
+  private halts = new Map<string, number[]>();
   private write: ((line: string) => void) | undefined;
   constructor(write = toFile(process.env.DM_LOG)) { this.write = write; }
 
@@ -50,13 +53,28 @@ export class Journal {
   feel(session: string, m: unknown): void {
     if (!this.write || !m || typeof m !== 'object' || Date.now() - (this.felt.get(session) ?? 0) < EASY * 1000) return;
     this.felt.set(session, Date.now());
-    const o = m as Record<string, unknown>, out: Record<string, number> = {};
-    for (const [k, most] of FEEL) { const v = o[k]; if (typeof v === 'number' && v >= 0 && v <= most) out[k] = Math.round(v * 10) / 10; }
+    const out = sound(m, FEEL);
     if (Object.keys(out).length) this.friend('feel', session, out);
+  }
+  /** A friend's picture stood still for a moment. `powers` is what was going on in both ships, by our own word and not the page's. */
+  halt(session: string, m: unknown, powers: () => object): void {
+    if (!this.write || !m || typeof m !== 'object') return;
+    const told = this.halts.get(session) ?? [], out = sound(m, HALT), now = Date.now();
+    if (!out.ms || told.length >= HALTS || now - (told.at(-BUNCH) ?? 0) < 60000) return;
+    this.halts.set(session, [...told, now]);
+    this.friend('halt', session, { ...out, ...powers() });
   }
 }
 /** Frame intervals (95 and 99 in a hundred are shorter), ping, share of full sharpness left, storm, and once: seconds from opening the page to the deck. */
 const FEEL = [['p95', 1000], ['p99', 1000], ['ping', 10000], ['sharp', 1], ['storm', 1], ['start', 3600]] as const;
+/** How long it stood still, how much of that was our own code, in milliseconds, seconds since the page was opened, and 1 if it had been hidden. */
+const HALT = [['ms', 1e6], ['own', 1e6], ['open', 1e6], ['hid', 1]] as const;
+/** Of what a page says, only the numbers we know, and only where they can be true. */
+function sound(m: object, known: readonly (readonly [string, number])[]): Record<string, number> {
+  const o = m as Record<string, unknown>, out: Record<string, number> = {};
+  for (const [k, most] of known) { const v = o[k]; if (typeof v === 'number' && v >= 0 && v <= most) out[k] = Math.round(v * 10) / 10; }
+  return out;
+}
 
 const files = new Map<string, ((line: string) => void) | undefined>();
 /** One file for all rooms. If the disk will not have it, say so once and sail on without. */

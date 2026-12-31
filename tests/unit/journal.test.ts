@@ -3,6 +3,8 @@ import { Journal } from '../../server/src/journal.ts';
 // @ts-expect-error A plain script.
 import { gate, read } from '../../tools/evening.mjs';
 import { BTN } from '@dreadmates/shared';
+import { HERO, WORK, packAces } from '@dreadmates/shared';
+import { Feel } from '../../client/src/feel.ts';
 import { TestRoom, idle } from './room.ts';
 
 /** A room whose journal writes here. */
@@ -78,4 +80,28 @@ test('a log cut off in the middle of a line is still read, and the gate is judge
   expect(said[1]).toContain('yes');
   expect(said[2]).toContain('yes');
   expect(said[3]).toContain('NO');
+});
+
+test('a picture that stands still is told at once, with the powers of both ships by our own word', () => {
+  const { r, lines } = logged();
+  r.join('a', { hero: HERO.SMOKE }); r.run(0.1);
+  const st = r.room.state;
+  st.calling.hero = HERO.SMOKE; st.works[0].kind = WORK.FOG; st.foes[0].aces = packAces([HERO.GALE, HERO.EMBER], 2, 1, true);
+  r.room.journal.halt('a', { ms: 216.66, own: 1.52, open: 26.1, hid: 0, foes: 'Margaret' }, () => r.room.powers());
+  expect(JSON.parse(lines.at(-1)!)).toMatchObject({ e: 'halt', p: 'A', ms: 216.7, own: 1.5, open: 26.1, hid: 0, ult: HERO.SMOKE, works: [WORK.FOG], foes: [[HERO.EMBER, 1]] });
+  // A page that halts all the time, or says so, does not fill the log.
+  for (let i = 0; i < 500; i++) r.room.journal.halt('a', { ms: 300 }, () => ({}));
+  r.room.journal.halt('b', { ms: 'long' }, () => ({}));
+  expect(lines.filter((l) => l.includes('"halt"'))).toHaveLength(10);
+});
+
+test('the page tells only of long frames, how much was our own code, and whether it had been put away', () => {
+  const sent: [string, any][] = [], net = { ping: 40, room: { send: (k: string, m: object) => sent.push([k, m]) } } as any, f = new Feel();
+  for (let i = 0; i < 100; i++) f.frame(8.3, 2, net, 1, 0);
+  expect(sent).toEqual([]);
+  f.frame(8.3, 90, net, 1, 0); f.frame(120, 2, net, 1, 0);
+  f.hidden(); f.frame(5000, 2, net, 1, 0); f.frame(130, 2, net, 1, 0);
+  expect(sent.map(([k, m]) => [k, m.ms, m.own, m.hid])).toEqual([['halt', 120, 90, 0], ['halt', 5000, 2, 1], ['halt', 130, 2, 0]]);
+  for (let i = 0; i < 100; i++) f.frame(300, 2, net, 1, 0);
+  expect(sent.filter(([k]) => k === 'halt')).toHaveLength(10);
 });
