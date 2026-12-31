@@ -17,7 +17,7 @@ export const PlayerSchema = schema({
   /** Weapons. See `Arms` in the shared rules. */
   item: t.uint8(), pistol: t.uint8(), rifle: t.uint8(), wait: t.uint8(), charge: t.uint8(), blows: t.uint8(), guard: t.uint8(), cut: t.uint8(),
   /** The hero's ability. See `Able` in the shared rules. */
-  cool: t.uint16(), beat: t.uint8(), knack: t.uint16(), hook: t.uint8(), ax: t.float32(), ay: t.float32(), az: t.float32(), rope: t.float32(), gust: t.uint8(),
+  cool: t.uint16(), beat: t.uint8(), knack: t.uint16(), hook: t.uint8(), ax: t.float32(), ay: t.float32(), az: t.float32(), rope: t.float32(), gust: t.uint8(), daze: t.uint8(),
   /** Who they are: one of HERO, the name over their head, and whether the server plays them. */
   hero: t.uint8(), name: t.string(), bot: t.boolean(),
 }, 'Player');

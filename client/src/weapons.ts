@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  CUT, EYE, FOE_MEN, FRAME, ITEM, foeMan, BODIES, RAIDER, aimAt, canPlank, flyBall, gunOf, holeInReach, isUnder, loaded, wields,
+  CUT, EYE, FOE_MEN, FRAME, ITEM, foeMan, BODIES, RAIDER, aimAt, canPlank, flyBall, gunOf, holeInReach, isUnder, loaded, strays, wields,
   type PlayerState, type Pose, type Sea, type ShipDef, type Timber, type Vec3,
 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
@@ -92,14 +92,17 @@ export class Weapons {
     if (off < 0.3) far = 1000;
     const x = camera.position.x + look.x * far - feet.x, y = camera.position.y + look.y * far - eyeY, z = camera.position.z + look.z * far - feet.z;
     const yaw = Math.atan2(x, z);
-    controls.aimYaw = yaw < 0 ? yaw + Math.PI * 2 : yaw;
-    controls.aimPitch = Math.atan2(y, Math.hypot(x, z));
+    // Struck silly, what they fire does not go where they look.
+    strays(net.self, this.stray);
+    const aim = yaw + this.stray.yaw;
+    controls.aimYaw = aim < 0 ? aim + Math.PI * 2 : aim % (Math.PI * 2);
+    controls.aimPitch = Math.atan2(y, Math.hypot(x, z)) + this.stray.pitch;
     controls.saw = Math.round(T[S.t] * 60) & 0xffff;
     const p = net.self;
     controls.mending = p.frame === FRAME.SHIP && p.station === 0 && (holeInReach(net.holes, p) !== undefined || canPlank(net.ship, p, net.voyage.hull, net.voyage.planks));
   }
 
-  private firstPerson = true;
+  private firstPerson = true; private stray = { yaw: 0, pitch: 0 };
   private marked = false; private reddened = false;
   /** What is in hand, for the corner of the screen, and a mark on the crosshair when a blow lands. */
   show(hud: Hud, me: PlayerState): void {

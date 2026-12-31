@@ -6,7 +6,7 @@ import { BODY, offWrecks, seaBed, stackWidth } from './deep.ts';
 import { layOf, traverseOf } from './combat.ts';
 import { DASH, WARD, lunging } from './blade.ts';
 import { stepArms, type Arms } from './weapons.ts';
-import { STREAM, bursting, rising, flying, stepAble, stepRope, type Able } from './able.ts';
+import { DAZE, STREAM, bursting, dazed, reeling, rising, flying, stepAble, stepRope, type Able } from './able.ts';
 
 export interface PlayerState extends Partial<Arms>, Partial<Able> {
   /** Their place in the crew. */
@@ -54,6 +54,13 @@ const ease = (p: PlayerState): number => (PACE[p.load] ?? 1) * (p.guard ? WARD.p
 
 export const isClimbing = (station: number): boolean => station >= STATION.CLIMB_PORT;
 
+/** The input of somebody whose head is ringing: half as fast, and not where they meant to go. Field by field, as below. */
+const GIDDY: PlayerInput = { mx: 0, mz: 0, yaw: 0, pitch: 0, buttons: 0 };
+function giddy(p: PlayerState, i: PlayerInput): PlayerInput {
+  const pace = 1 - (1 - DAZE.pace) * dazed(p);
+  Object.assign(GIDDY, { mx: i.mx * pace + reeling(p) * DAZE.reel, mz: i.mz * pace, yaw: i.yaw, pitch: i.pitch, buttons: i.buttons });
+  return GIDDY;
+}
 /** The input of somebody knocked out. Field by field: the server's inputs are schema objects, and spreading one loses its fields. */
 const LIMP: PlayerInput = { mx: 0, mz: 0, yaw: 0, pitch: 0, buttons: 0 };
 const limp = (i: PlayerInput): PlayerInput => { LIMP.yaw = i.yaw; LIMP.pitch = i.pitch; return LIMP; };
@@ -68,6 +75,7 @@ export function stepPlayer(d: ShipDef, p: PlayerState, i: PlayerInput, dt: numbe
   p.pitch = i.pitch;
   stepArms(p, i, pressed);
   stepAble(p, i, pressed);
+  if (p.daze) { if (p.station === STATION.NONE) i = giddy(p, i); p.daze--; }
   if (p.station === STATION.ROPE) return stepRope(onFoe(p.frame) ? RAIDER : d, p, i, pressed, dt);
   if (p.frame === FRAME.WATER) return stepSwimmer(p, i, pressed, dt);
   if (onFoe(p.frame)) d = RAIDER;

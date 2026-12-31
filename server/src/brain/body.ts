@@ -1,4 +1,4 @@
-import { FRAME, ITEM, RAIDER, onFoe, clamp, wrapAngle, type PlayerInput, type ShipDef } from '@dreadmates/shared';
+import { FRAME, ITEM, RAIDER, onFoe, clamp, strays, wrapAngle, type PlayerInput, type ShipDef } from '@dreadmates/shared';
 import type { PlayerSchema } from '../schema.ts';
 import { deckOf, shoreAt, type Net, type Ways } from './way.ts';
 
@@ -28,7 +28,7 @@ export class Body {
   private frame = -1;
   /** Which way the deck he last stood on pointed, or 0. */
   private stood = 0;
-  private aimed = false;
+  private aimed = false; private wide = { yaw: 0, pitch: 0 };
   private stuck = 0;
   private ax = 0; private az = 0; private since = 0;
   private lx = 0; private lz = 0; private recheck = 0; private goal = -1; private net: Net | undefined;
@@ -125,6 +125,8 @@ export class Body {
       i.mx = clamp((s * this.sz - c * this.sx) * slow, -1, 1);
     }
     if (!this.aimed) { i.aimYaw = i.yaw + heading; i.aimPitch = i.pitch; }
+    // Struck silly, he shoots as wide as anybody.
+    if (this.p.daze) { strays(this.p, this.wide); i.aimYaw = i.aimYaw! + this.wide.yaw; i.aimPitch = i.aimPitch! + this.wide.pitch; }
     i.seen = Math.round(clock * 60) & 0xffff;
     return this.inputs;
   }

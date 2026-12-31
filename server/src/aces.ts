@@ -1,4 +1,4 @@
-import { ACE, ACES, HERO, PLAY, hullHalfWidth, onShip, packAces, shipToWorld, worldToShip, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import { ACE, ACES, HERO, PLAY, VERB, hullHalfWidth, onShip, packAces, shipToWorld, worldToShip, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
 import type { Foe, Sim } from './foe.ts';
 import type { VoyageState } from './schema.ts';
 
@@ -35,7 +35,7 @@ export class Aces {
       const far = Math.hypot(foe.x - ours.x, foe.z - ours.z);
       for (let k = 0; k < this.heroes.length; k++) {
         const i = ACE.man + k, h = this.heroes[k], m = crew.fencers.men[i];
-        if (this.rest[k] > 0 || far > ACES[h].near || !crew.up(i) || m.over || m.leap || m.errand || m.reel || crew.fencers.busy(i) || !this.wants(h)) continue;
+        if (this.rest[k] > 0 || far > ACES[h].near || !crew.up(i) || crew.plights.on(i, VERB.DAZE) || m.over || m.leap || m.errand || m.reel || crew.fencers.busy(i) || !this.wants(h)) continue;
         this.which = k; this.play = PLAY.WARNING; this.left = ACES[h].warn; this.show();
         send('news', `ace-${h}`);
         return;
