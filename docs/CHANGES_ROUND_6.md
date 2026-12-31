@@ -47,6 +47,7 @@ Written as it happens, newest at the bottom of each table. "Checked" says how we
 | 8 | Bo does not leave the wheel for small things | Done | Under way he no longer goes to hook a barrel, and told "Stay here" at the wheel he goes on steering | `server/src/brain/brains.ts` |
 | 8 | Orders belong to the one who gave them | Done | When a friend leaves the game, their orders to the mates go too, so Bo does not follow whoever joins next. T twice must come from the same person | `server/src/brain/brains.ts` |
 | 8 | Bo waits alongside while you are aboard a raider | Done | He used to sail off, 81 m in twelve seconds, and you had to swim home. Now he brings our ship alongside and waits there until everyone is back or she goes down. **Checked:** 128 simulated runs with all four ships: beside a beaten raider within leaping distance in 64 of 64, beside one still fighting in 57 of 64 all the time and in the rest at least 96% of it. Not checked: a storm, and two of us on different raiders | `server/src/brain/duel.ts` |
+| 8 | Told to loot, the mates fetch a raider's goods | Done | They board a beaten raider, go down her hatch, carry her goods home and leave before she sinks. Without the order nobody goes, and Bo only when told by name. Two older faults in how a mate jumps over the side are mended too. **Checked:** 32 simulated raids with all four ships, in calm weather and after the fight: her hold was emptied every time | `server/src/brain/jobs-loot.ts`, `travel.ts` |
 
 ## Frame budget, loop 1
 
