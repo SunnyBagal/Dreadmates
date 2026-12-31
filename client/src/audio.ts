@@ -308,6 +308,23 @@ export class Audio {
     const { blow } = this, t = c.currentTime;
     blow.rain.gain.setTargetAtTime(rain * 0.075, t, 0.4); blow.wind.gain.setTargetAtTime(Math.max(0, wind - 0.12) * 0.3, t, 0.35); blow.pitch.frequency.setTargetAtTime(240 + wind * 330, t, 0.5);
   }
+  private gyre: { low: GainNode; wail: GainNode; pitch: BiquadFilterNode } | undefined;
+  /** The tornado: a roar that carries a long way, and a wail on top of it near by. The same noise, looped twice more, from the first time there is one. */
+  howl(low: number, wail: number): void {
+    const c = this.ctx;
+    if (c?.state !== 'running' || (!this.gyre && low + wail < 0.01)) return;
+    if (!this.gyre) {
+      const loop = (f: number, q: number, rate: number): [GainNode, BiquadFilterNode] => {
+        const n = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain();
+        n.buffer = this.noise; n.loop = true; n.playbackRate.value = rate; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; g.gain.value = 0;
+        n.connect(b).connect(g).connect(this.groups.effects!); n.start();
+        return [g, b];
+      }, [l] = loop(95, 0.6, 0.31), [w, pitch] = loop(520, 3.2, 0.8);
+      this.gyre = { low: l, wail: w, pitch };
+    }
+    const { gyre } = this, t = c.currentTime;
+    gyre.low.gain.setTargetAtTime(low * 1.1, t, 0.5); gyre.wail.gain.setTargetAtTime(wail * 0.34, t, 0.4); gyre.pitch.frequency.setTargetAtTime(430 + wail * 260 + Math.sin(t * 1.3) * 60, t, 0.3);
+  }
   /** Timbers under strain. */
   groan(far: number, loud: number): void { const v = this.near(far, 20) * loud; if (v < 0.02) return; this.tone(0.3 * v, 62, 108, 0.75, 0, 'sawtooth'); this.tone(0.2 * v, 91, 57, 0.9, 0.1, 'sawtooth'); this.hiss(0.3 * v, 700, 220, 0.8, 0, 'bandpass'); }
   stomp(far: number, loud: number): void { const v = this.near(far, 18) * loud; if (v < 0.02) return; this.tone(0.8 * v, 92, 32, 0.3); this.hiss(0.45 * v, 900, 120, 0.28); }

@@ -2,6 +2,7 @@ import { WORLD_RADIUS, approach, clamp, lerp, wrapAngle } from './constants.ts';
 import { groundHeight, keepAfloat, shelter } from './islands.ts';
 import type { ShipDef } from './ship.ts';
 import { ebb } from './tides.ts';
+import { LIFT, heldUp } from './tornado.ts';
 import type { Sea } from './waves.ts';
 import { SQUALL, gustAt } from './weather.ts';
 
@@ -130,6 +131,9 @@ export function shipPose(d: ShipDef, s: { x: number; z: number; heading: number;
   // Bow lifts a touch with speed; the ship leans out of a turn.
   out.pitch = -Math.atan(mz / zz) * 0.85 - clamp(s.speed / d.handling.top, 0, 1) * 0.012 + sink * 0.6;
   out.roll = Math.atan(mx / xx) * 0.55 + turn * s.speed * 0.02 + sink * 0.3;
+  // In a tornado's hold she is out of the water altogether, and heels as she goes round.
+  const up = heldUp(sea.tornado, sea.t, s.x, s.z);
+  if (up > 0) { const age = sea.t - sea.tornado!.since, k = Math.min(1, up * 4); out.y += LIFT.high * up; out.pitch += (LIFT.pitch * Math.sin(age * 1.7) - out.pitch * 0.7) * k; out.roll += (LIFT.roll * Math.sin(age * 1.1) - out.roll * 0.7) * k; }
   return out;
 }
 

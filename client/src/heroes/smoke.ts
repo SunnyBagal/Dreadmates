@@ -5,6 +5,7 @@ import { surface } from '../scene/water.ts';
 import { Cloud } from './cloud.ts';
 import type { HeroView, View } from './part.ts';
 import { inWorld, workOf } from './place.ts';
+import { GREAT, both, hazed } from './veiled.ts';
 import { bodies } from './woes.ts';
 
 const r = Math.random, off = (by: number): number => (r() - 0.5) * by, vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
@@ -34,8 +35,9 @@ export class SmokeView implements HeroView {
     for (const o of [this.marks, this.shells]) { o.frustumCulled = false; o.visible = false; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < o.count; i++) o.setMatrixAt(i, GONE); this.group.add(o); }
   }
   make(env: Env): void {
+    this.env = env;
     surface(this.shells.material as THREE.MeshStandardMaterial, env);
-    this.ball = new Cloud(env, 1, 0.74, 1.5); this.fog = new Cloud(env, 0, 0.8, 3.2); this.group.add(this.fog.group, this.ball.group);
+    this.ball = new Cloud(env, 1, 0.74, 1.5); this.fog = new Cloud(env, 0, GREAT.veil, 3.2); this.group.add(this.fog.group, this.ball.group);
   }
 
   told(k: string, m: any, v: View): void {
@@ -60,7 +62,8 @@ export class SmokeView implements HeroView {
   private cast(slot: number, t: number): Flight { const f = this.flights.find((o) => !o.on) ?? this.flights[0]; f.on = true; f.slot = slot; f.sure = false; f.born = t; f.late = 0; return f; }
 
   /** How much of whoever is there the bomb's smoke and the great fog hide from this eye, 0 to 1. */
-  hides(eye: Vec3, at: Vec3): number { return 1 - (1 - this.ball.hides(eye, at)) * (1 - this.fog.hides(eye, at)); }
+  hides(eye: Vec3, at: Vec3): number { return both(both(this.ball.hides(eye, at), this.fog.hides(eye, at)), hazed(this.env?.mist ?? 0, Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z))); }
+  private env: Env | undefined;
   draw(v: View): void { this.throwing(v); this.smoke(v); this.great(v); }
 
   private throwing(v: View): void {
@@ -86,7 +89,7 @@ export class SmokeView implements HeroView {
     if (!w || v.t < w.from) this.ball.hide();
     else {
       const { x, y, z } = inWorld(v, w.frame, w.x, w.y, w.z, this.p), age = v.t - w.from, left = w.until - v.t, open = 1 - Math.pow(1 - clamp(age / 0.4, 0, 1), 3), thin = smoothstep(0, 1.1, left), wide = BOMB.wide * (0.3 + 0.7 * open) * (1.18 - 0.1 * thin);
-      const inside = this.ball.show(v.camera.position, x, y, z, wide, wide * 0.95, thin);
+      const inside = this.ball.show(v.camera.position, x, y, z, wide, wide * 0.78, thin);
       if (r() < v.dt * 7) { const a = r() * 6.283; v.fight.fx.puffAt(x + Math.cos(a) * wide * 0.8, y + r() * 1.4, z + Math.sin(a) * wide * 0.8, Math.cos(a) * 0.5, 0.7, Math.sin(a) * 0.5, 0.6, 1.4 + r(), -0.8, 0.5 * thin); }
       const reach = inside > 0.3 ? BOMB.marks : BOMB.wide + 0.7;
       bodies(v, (b) => {
@@ -100,9 +103,10 @@ export class SmokeView implements HeroView {
   /** It comes over our rail on every side, stands about the ship as she goes, and thins away. */
   private great(v: View): void {
     const w = workOf(v, WORK.FOG), age = w ? v.t - w.from : -1, { fog } = this;
-    if (!w || age < 0) return fog.hide();
+    if (!w || age < 0) { v.env.shroud = 0; return fog.hide(); }
     const k = 1 - Math.pow(1 - clamp(age / FOG.roll, 0, 1), 2), size = 0.18 + 0.82 * k, { x, z } = v.pose;
-    fog.show(v.camera.position, x, 0, z, FOG.wide * size, FOG.high * (0.12 + 0.88 * k), Math.max(fogAt(age), Math.min(1, age * 3) * (age < FOG.roll ? 1 : 0)));
+    const thick = Math.max(fogAt(age), Math.min(1, age * 3) * (age < FOG.roll ? 1 : 0));
+    v.env.shroud = fog.show(v.camera.position, x, 0, z, FOG.wide * size, FOG.high * (0.12 + 0.88 * k), thick) * thick;
     const since = v.t - this.flash; fog.glow(this.flashAt.x, this.flashAt.y, this.flashAt.z, since >= 0 && since < FOG.glow ? (1 - since / FOG.glow) ** 2 : 0);
     if (age < FOG.roll) for (let i = v.dt * 60 + r(); i >= 1; i--) { const a = r() * 6.283, d = FOG.wide * size * 0.9; v.fight.fx.puffAt(x + Math.cos(a) * d, 0.8 + r() * 3, z + Math.sin(a) * d, Math.cos(a) * 9, 0.5, Math.sin(a) * 9, 2 + r() * 1.5, 1.4, 0, 0.6); }
   }

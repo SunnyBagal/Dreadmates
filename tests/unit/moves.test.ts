@@ -242,7 +242,7 @@ describe('Slipstream', () => {
 
 describe('The Maw', () => {
   /** A raider under way beside us, and the whirlpool called on her. `steer` is for one who puts his helm over at once; the other does nothing about it. */
-  const meet = (speed: number, steer = true) => { const w = sea([HERO.NIX], 45); Object.assign(w.f, { anchor: 0, sail: speed / 9, speed, pace: speed / 9 }); w.f.captain.step = steer ? () => { w.f.pace = w.f.sail = 1; if (w.st.maw.from) helm(w.f, Math.atan2(w.f.x - w.st.maw.x, w.f.z - w.st.maw.z), 1 / 60); } : () => { w.f.pace = speed / 9; }; w.ult('a'); return w; };
+  const meet = (speed: number, steer = true, heading = 0) => { const w = sea([HERO.NIX], 45); Object.assign(w.f, { heading, anchor: 0, sail: speed / 9, speed, pace: speed / 9 }); w.f.captain.step = steer ? () => { w.f.pace = w.f.sail = 1; if (w.st.maw.from) helm(w.f, Math.atan2(w.f.x - w.st.maw.x, w.f.z - w.st.maw.z), 1 / 60); } : () => { w.f.pace = speed / 9; }; w.ult('a'); return w; };
   const off = (w: ReturnType<typeof sea>) => Math.hypot(w.f.x - w.st.maw.x, w.f.z - w.st.maw.z);
   test('takes a slow raider round and in, lets water into her, hushes her guns, and spits her out with new holes', () => {
     const w = meet(2, false), was = w.f.flood, turned = { by: 0, last: Math.atan2(w.f.x - w.st.maw.x, w.f.z - w.st.maw.z) }; let near = 99;
@@ -255,8 +255,9 @@ describe('The Maw', () => {
     expect(off(w)).toBeGreaterThan(18); expect(w.f.spun).toBe(false); expect(w.st.maw.from).toBe(0); expect(w.st.calling.hero).toBe(0);
   });
   test('one with way on her who puts her helm over at once skirts the rim, and one who does not is taken', () => {
-    const run = (steer: boolean) => { const w = meet(8.5, steer); let had = false; for (let i = 0; i < 9 * 60; i++) { w.r.step(); had ||= w.f.spun; } return had; };
-    expect(run(true)).toBe(false); expect(run(false)).toBe(true);
+    const run = (steer: boolean, heading: number) => { const w = meet(8.5, steer, heading); let had = false; for (let i = 0; i < 9 * 60; i++) { w.r.step(); had ||= w.f.spun; } return had; };
+    // Whichever way she heads: across, towards us, or away.
+    for (const heading of [0, 1.05, 2.1, 3.14, -1.05, -2.1]) expect([heading, run(true, heading), run(false, heading)]).toEqual([heading, false, true]);
   });
   test('a raider captain is quick enough for it some of the time, and not most of the time', () => {
     const w = sea([HERO.NIX], 45), part = w.r.room.ables.parts[HERO.NIX]; let had = 0;
@@ -266,6 +267,15 @@ describe('The Maw', () => {
       for (let i = 0; i < 300; i++) { w.r.step(); if (w.f.spun) { had++; break; } }
     }
     expect(had).toBeGreaterThan(14); expect(had).toBeLessThan(23);
+  });
+  test('called on a raider under her own captain it takes most of them, from far off too, and some get away', () => {
+    let near = 0, far = 0; const n = 12;
+    for (const off of [35, 75]) for (let k = 0; k < n; k++) {
+      const w = sea([HERO.NIX], off); Object.assign(w.f, { anchor: 0, sail: 0.8, speed: 6, heading: k * 0.7 }); w.r.run(2 + k * 0.37);
+      const yaw = Math.atan2(w.f.x - w.sim.x, w.f.z - w.sim.z); w.ult('a', { yaw, aimYaw: yaw }); w.r.run(13);
+      if (w.told('spat').some((m: any) => m.ship === 1)) { if (off < 50) near++; else far++; }
+    }
+    expect(near).toBeGreaterThan(n / 2); expect(far).toBeGreaterThan(n / 2); expect(near + far).toBeLessThan(n * 2);
   });
   test('takes our own ship too if we lie too near, but never founders her', () => {
     const w = sea([HERO.NIX], 12); Object.assign(w.sim, { anchor: 0, flood: 0.9 }); w.ult('a'); Object.assign(w.sim, { x: w.st.maw.x + 14, z: w.st.maw.z }); let near = 99;

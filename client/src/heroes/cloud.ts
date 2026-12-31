@@ -21,7 +21,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
 }`;
 const FRAGMENT = /* glsl */ `
-uniform vec3 uAt, uSize, uTint, uSunDir, uCloud, uCloudShade, uHorizon, uAir, uGlowAt; uniform float uInside, uTime, uThick, uSoot, uVeil, uGlow, uDark; uniform sampler2D uNoise; varying vec3 vDir, vPos; varying float vHeap;
+uniform vec3 uAt, uSize, uTint, uSunDir, uCloud, uCloudShade, uHorizon, uAir, uGlowAt; uniform vec4 uShroud; uniform float uInside, uTime, uThick, uSoot, uVeil, uGlow, uDark; uniform sampler2D uNoise; varying vec3 vDir, vPos; varying float vHeap;
 void main() {
   vec3 v = normalize(vPos - cameraPosition), n = normalize(vDir / uSize); float alpha, lit;
   float size = min(uSize.x, uSize.y);
@@ -44,10 +44,11 @@ void main() {
     // The tops of the heaps catch the light, and it is dim down in the creases and near the sea.
     lit = 0.16 + 0.32 * dot(n, uSunDir) + 0.22 * n.y + 0.5 * smoothstep(-0.1, 0.6, vHeap) + (m - 0.5) * 1.3 + (f - 0.5) * 0.8;
     // Frayed at the rim, and gone where it would touch the eye.
-    alpha = smoothstep(0.02, 0.7, face + (m - 0.5) * 1.1 + (f - 0.5) * 0.8) * smoothstep(0.0, size * 0.35, length(vPos - cameraPosition)) * uThick;
+    alpha = smoothstep(0.02, mix(0.5, 0.34, uSoot), face + (m - 0.5) * 1.1 + (f - 0.5) * 0.8) * smoothstep(0.0, size * 0.35, length(vPos - cameraPosition)) * uThick;
   }
   lit = clamp(lit, 0.0, 1.0);
-  vec3 fog = mix(mix(uCloudShade, uHorizon, 0.2) * 0.72, mix(uCloud, vec3(dot(uCloud, vec3(0.333))), 0.45), lit) * uTint, soot = mix(vec3(0.018, 0.017, 0.022), vec3(0.17, 0.165, 0.185), lit) * mix(vec3(1.0), uAir, uDark);
+  // The colour it has about the eye as well, darker in the creases and paler where the light falls on it.
+  vec3 fog = uShroud.rgb * mix(0.45, 1.45, lit) * uTint, soot = mix(vec3(0.018, 0.017, 0.022), vec3(0.17, 0.165, 0.185), lit) * mix(vec3(1.0), uAir, uDark);
   vec3 c = mix(fog, soot, uSoot) + vec3(2.6, 1.15, 0.32) * glow;
   gl_FragColor = vec4(c, clamp(alpha + glow * 0.3 * uThick, 0.0, 1.0));
   #include <tonemapping_fragment>

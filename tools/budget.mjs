@@ -18,7 +18,7 @@ const MOST = {
 };
 const TIMES = { script_ms: 7, p95_ms: 17.5, p99_ms: 33.4 };
 /** For the whole visit. `costly` counts shaders whose expensive half is their own: each is 0.05 to 0.1 s of a first visit. */
-const VISIT = { costly: 24, programs: 60, download_MB: 15, late_shaders: 0 };
+const VISIT = { costly: 24, programs: 70, download_MB: 15, late_shaders: 0 };
 
 const berth = (i) => { const b = berthOf(ISLANDS[i], SHIPS[SHIP - 1].beam); return [b.x, b.z, b.heading]; }, land = (i) => [ISLANDS[i].x + ISLANDS[i].side * 25, ISLANDS[i].z], fight = { at: [0, 0, 0], sail: 1, anchor: 0, speed: 8, pace: 1, foe: { far: 38, bearing: 1.5, heading: 0 }, flood: 0.3 }, DECK = [1, SHIPS[SHIP - 1].deck, 2];
 /** Open sea between the newest island and the one nearest to it, with both ashore in sight if the weather lets us, and far enough off that raiders do not turn away. */
@@ -53,6 +53,13 @@ const SCENES = {
   dive: { hour: 12, storm: 0, ...fight, foe: undefined, sail: 0, speed: 0, anchor: 1, flood: 0, water: [14, -5, 4] },
   // The guardians would knock you out in the middle of it, so you are kept `whole`. The two raiders come late, because once here they stay. Last the sinking, for there is no ship after it.
   lair: { hour: 18, storm: 0, at: berth(3), anchor: 1, land: land(3), guards: 'wake', whole: true },
+  // The two new islands with our ship alongside: Tollwater, and Cinderhorn throwing rock, each from the deck and from the shore. `rocks` in the table is how many were in the air at once.
+  tollwater: { hour: 18, storm: 0, foe: undefined, at: berth(4), anchor: 1, place: DECK },
+  tollshore: { hour: 18, storm: 0, foe: undefined, at: berth(4), anchor: 1, land: land(4) },
+  cinderhorn: { hour: 22, storm: 0, foe: undefined, at: berth(5), anchor: 1, place: DECK, volcano: 1, settle: 6200 },
+  cindershore: { hour: 22, storm: 0, foe: undefined, at: berth(5), anchor: 1, land: land(5), volcano: 1, whole: true, settle: 6200 },
+  // Four of the remade pirates on our deck in a fight, all four in the picture.
+  remade: { hour: 18, storm: 1, ...fight, holdFire: true, third: true, acts: [[1, '', 1], [2, '', 5], [3, '', 6], [4, '', 9]] },
   // Two raiders with four men each, one on either side, and then the same with the sea chart open over it. In `pair` two of each four are heroes, and we look until all four have been at it. Ember goes last, for her turn is the longest.
   pair: { hour: 18, storm: 1, ...fight, place: DECK, foe2: { far: 38, bearing: -1.5, heading: 0 }, holdFire: false, whole: true, afloat: true, aces: [6, 2], aces2: [5, 1], settle: 6000, look: 20000, plays: 4 },
   chart: { hour: 18, storm: 1, ...fight, place: DECK, foe2: { far: 45, bearing: -1.5, heading: 0 }, holdFire: true, key: 'm' },
@@ -107,21 +114,23 @@ for (const name of names) {
   const r = await page.evaluate(async (ms) => {
     const d = window.__dm, out = { calls: 0, triangles_k: 0 }; window.watch(); window.lookups = 0; d.stats.reset();
     const seen = new Set(), aces = new Set();
-    let frames = 0, made = 0, last = 0, long = 0, at = 0, was = performance.memory.usedJSHeapSize; const began = performance.now(), from = d.controls.yaw;
+    let frames = 0, made = 0, rocks = 0, last = 0, long = 0, at = 0, was = performance.memory.usedJSHeapSize; const began = performance.now(), from = d.controls.yaw;
     await new Promise((done) => { const tick = () => {
       const k = (performance.now() - began) / ms, now = performance.memory.usedJSHeapSize;
       for (const [i, f] of [...d.net().voyage.foes].entries()) aces.add(`${i}:${f.aces}`);
+      if (d.volcano.marks.visible) rocks = Math.max(rocks, d.volcano.marks.count);
       for (const w of d.net().voyage.works) if (w.kind) seen.add(w.kind);
       const t = performance.now(); if (last && t - last > long) { long = t - last; at = t - began; } last = t; frames++; if (now > was) made += now - was; was = now;
       out.calls = Math.max(out.calls, d.stats.calls); out.triangles_k = Math.max(out.triangles_k, Math.round(d.stats.triangles / 1000));
       d.controls.yaw = from + k * Math.PI * 2; d.controls.pitch = -0.08;
       if (k < 1) requestAnimationFrame(tick); else done(); }; requestAnimationFrame(tick); });
     const t = d.stats.summary(), a = (n) => +n.toFixed(1);
-    return { ...out, works: [...seen].sort().join(' '), aces: [...aces], garbage_KB: a(made / frames / 1024), lookups: a(window.lookups / frames), script_ms: a(d.stats.cpu), p95_ms: a(t.p95), p99_ms: a(t.p99), worst_ms: a(t.max), worst_at_s: a(at / 1000) };
+    return { ...out, works: [...seen].sort().join(' '), aces: [...aces], rocks, garbage_KB: a(made / frames / 1024), lookups: a(window.lookups / frames), script_ms: a(d.stats.cpu), p95_ms: a(t.p95), p99_ms: a(t.p99), worst_ms: a(t.max), worst_at_s: a(at / 1000) };
   }, s.look ?? 4000);
   // Read by the rules' own readers: the page only hands over the numbers, so this cannot go stale when they are packed another way.
   r.heroes = [...new Set(r.aces.map((k) => k.split(':').map(Number)).filter(([, n]) => rules.acePlay(n)).map(([i, n]) => `${i}:${rules.aceOf(n, rules.aceAt(n))}`))].join(' '); delete r.aces;
   if (s.plays && r.heroes.split(' ').filter(Boolean).length < s.plays) bad.push(`${name}: only ${r.heroes || 'none'} of the raiders' heroes were at it, so this was not the full scene`);
+  if (s.volcano && !r.rocks) bad.push(`${name}: no rock was in the air, so this was not the full scene`);
   await page.evaluate(() => clearInterval(window.keep));
   if (!s.mauled && await page.evaluate(() => window.__dm.net().hp <= 0)) bad.push(`${name}: knocked out before the end, so this was not a fair look`);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });

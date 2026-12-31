@@ -12,7 +12,8 @@ function chase(seed: number, tell: (brains: any, a: any, b: any, r: TestRoom) =>
     room.battle.fire = () => false;
     r.run(1); tell(room.brains, a, b, r);
     let near = 0, wheel = 0;
-    for (let i = 0; i < 90 * 60 && f.sailing; i++) { room.state.hp[a.slot] = room.state.hp[b.slot] = HP.full; r.step(); gapOf(room.ship, room.pose, f.pose, g); if (g.gap < 2.5) near++; if (bo.station === STATION.HELM) wheel++; }
+    // Ten seconds of it are what is asked for.
+    for (let i = 0; i < 90 * 60 && f.sailing && near < 600; i++) { room.state.hp[a.slot] = room.state.hp[b.slot] = HP.full; r.step(); gapOf(room.ship, room.pose, f.pose, g); if (g.gap < 2.5) near++; if (bo.station === STATION.HELM) wheel++; }
     return { near: near / 60, wheel: wheel / 60, close: room.bo.close };
   } finally { Math.random = real; }
 }
