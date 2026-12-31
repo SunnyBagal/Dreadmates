@@ -126,7 +126,7 @@ export class Fencers {
     const { p, body } = m, post = POSTS[i];
     body.begin(p as PlayerSchema, 0);
     if (this.helpless(m, i)) { /* somebody else has the moving of him */ }
-    else if (this.o.foe.tricks.at(i)) { m.act = m.guard = 0; }
+    else if (this.o.foe.tricks.at(i) || this.o.foe.aces.at(i)) { m.act = m.guard = 0; }
     else if (this.chores.length && this.duty(m, i)) { m.act = m.guard = 0; }
     else if (m.mark && m.armed) this.fight(m, m.mark);
     else if (m.armed) { m.act = 0; const q = this.nearest(); if (q) body.face(body.toward(q.x, q.z)); }
@@ -202,7 +202,7 @@ export class Fencers {
     return false;
   }
   /** Has he a line to cut, or the like? */
-  busy(i: number): boolean { return this.o.foe.tricks.at(i) || this.chores.some((c) => c.man === i); }
+  busy(i: number): boolean { return this.o.foe.tricks.at(i) || this.o.foe.aces.at(i) || this.chores.some((c) => c.man === i); }
   /** The nearest man within `reach` of a spot who has his hands and his wits about him, or -1. */
   beside(x: number, z: number, reach: number, up: (i: number) => boolean): number {
     let best = -1;

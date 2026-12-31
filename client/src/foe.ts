@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import {
-  GUN, RAIDER, heave, heelOver, RAIDER_FLAGS, RAIDER_POSTS, clamp, sailEfficiency, shipPose, windDirection, wrapAngle,
+  ACE, GUN, RAIDER, aceOf, heave, heelOver, RAIDER_FLAGS, RAIDER_POSTS, clamp, sailEfficiency, shipPose, windDirection, wrapAngle,
   type Pose, type Sea,
   type Work,
 } from '@dreadmates/shared';
 import { CrewMesh, type CrewView } from './scene/crew.ts';
 import type { Env } from './scene/env.ts';
+import { lookOf } from './scene/newcomers.ts';
 import { RaiderCrew } from './scene/raiders.ts';
 import { ShipMesh, type ShipPose } from './scene/shipmesh.ts';
 import type { Wake } from './scene/wake.ts';
@@ -13,6 +14,8 @@ import type { Fight } from './fight.ts';
 import { kick } from './kick.ts';
 import { RAID, S } from './timeline.ts';
 
+/** How a plain hand of hers looks. */
+const RAIDER_LOOK = 5;
 const OURS = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 /** One raider as she is drawn: her ship, her men, and what we have seen happen to her. There is one for each place in `foes`, made before play begins. */
@@ -46,7 +49,7 @@ export class FoeView {
     this.ship = new ShipMesh(env, RAIDER, true, light, this.fired);
     this.ship.group.matrixAutoUpdate = false;
     this.crew = RAIDER_POSTS(RAIDER).map(({ x, y, z }, i) => {
-      const c = new CrewMesh(i ? 5 : 4, env, light, this.fired);
+      const c = new CrewMesh(i ? RAIDER_LOOK : 4, env, light, this.fired);
       c.group.position.set(x, y, z);
       this.ship.group.add(c.group);
       return c;
@@ -77,6 +80,14 @@ export class FoeView {
   boardable(T: ArrayLike<number>): boolean { return (this.is(T) === 1 || this.is(T) === 3) && T[S.fflood + this.o] < 1; }
   get seen(): boolean { return this.ship.group.visible; }
 
+  private worn = -1;
+  /** Two of her men are heroes: they look like themselves, in a raider's dark red. */
+  dress(aces: number): void {
+    const who = aces & 255;
+    if (who === this.worn) return;
+    this.worn = who;
+    for (let k = 0; k < 2; k++) { const c = this.crew[ACE.man + k], h = aceOf(who, k); c.wear(h ? lookOf(h) : RAIDER_LOOK); (c.mesh.material as THREE.MeshStandardMaterial).color.setHex(h ? 0xc87468 : 0xffffff); }
+  }
   /** Marlow's whale, while it is about: it may throw her up. */
   whale: Work | undefined;
   /** Where she lies this frame. Before anyone is drawn: some may be standing on her. */

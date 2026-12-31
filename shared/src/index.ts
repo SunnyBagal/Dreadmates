@@ -33,6 +33,7 @@ export * from './guards.ts';
 export * from './weapons.ts';
 export * from './heads.ts';
 export * from './tricks.ts';
+export * from './aces.ts';
 export * from './spying.ts';
 export * from './mark.ts';
 export * from './flag.ts';

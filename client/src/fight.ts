@@ -32,6 +32,9 @@ const NEWS: Record<string, string> = {
   planked: 'A new plank. She is sounder for it.', sound: 'Sound as the day she was launched.',
   'trick-smoke': 'Her captain is lighting a smoke pot! Shoot him before she is hidden.', 'trick-hot': 'They are heating shot! Hit the man at the brazier, or keep clear of that rail.',
   'trick-hook': 'He is swinging a boarding hook! Shoot him before he throws.', 'trick-hooked': 'A hook on our rail! Cut the line with your sword.',
+  'ace-1': 'Rook is with them, and swings a hook! Shoot before that lands on our deck.', 'ace-2': 'Ember is with them, heating shot! Shoot at the brazier.',
+  'ace-4': 'Tully is with them, mending her side! One hit stops the hammer.', 'ace-5': 'Gale is with them, and after our wind! Shoot now, or lose our way.',
+  'ace-6': 'Silk is with them, about to hide the ship! Shoot now.', 'ace-7': 'Saffron is with them, dishing out soup! Spill it, or they all heal.',
   'trick-cut': 'The line is cut!', 'trick-spoilt': 'That put a stop to it!',
   boarders: 'Boarders! Swords out!', surprise: 'They never saw it coming! Twice the harm.',
   'foe-taken': 'She strikes her colours! Her cargo is ours.',
@@ -133,7 +136,7 @@ export class Fight {
     for (let i = 0; i < this.loading.length; i++) this.loading[i] = Math.max(0, this.loading[i] - dt);
     for (let i = 0; i < this.since.length; i++) this.since[i] += dt;
 
-    for (const f of this.foes) { f.hull = net.voyage.foes[f.id].hull ?? 1; f.update(T, t, net.voyage.voyage ?? 0, ours, this.wake, this, dt); if (f.seen && T[S.fflood + f.o] >= 1) this.founder(f.pose, RAIDER, sea, dt); this.tricks.draw(f, net.voyage.foes[f.id].trick ?? 0, this.def, ours, this.fx, this.audio, this.ear, T[S.fspeed + f.o], t, dt); }
+    for (const f of this.foes) { f.hull = net.voyage.foes[f.id].hull ?? 1; f.update(T, t, net.voyage.voyage ?? 0, ours, this.wake, this, dt); if (f.seen && T[S.fflood + f.o] >= 1) this.founder(f.pose, RAIDER, sea, dt); const her = net.voyage.foes[f.id]; f.dress(her.aces ?? 0); this.tricks.draw(f, her.trick ?? 0, her.aces ?? 0, this.def, ours, this.fx, this.audio, this.ear, T[S.fspeed + f.o], t, dt); }
     this.tricks.flush();
 
     // Guns point where their gunners look; an untended one settles level.

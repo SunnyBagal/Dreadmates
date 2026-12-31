@@ -30,6 +30,8 @@ export class Tricks {
   get hidden(): boolean { return this.kind === TRICK.SMOKE && this.play === PLAY.ON; }
   /** A line of hers holds our rail. */
   get hooked(): boolean { return this.kind === TRICK.HOOK && this.play === PLAY.ON; }
+  /** Somebody is about to do it. */
+  get warns(): boolean { return this.play === PLAY.WARNING; }
   /** Her guns wait for the brazier. */
   get heating(): boolean { return this.kind === TRICK.HOT && this.play === PLAY.WARNING; }
   /** Is this man at it now? Then he does nothing else. */
@@ -100,7 +102,7 @@ export class Tricks {
   }
 }
 /** How far off aim goes at this one. */
-export const veiled = (f: Foe | undefined): number => (f?.tricks.hidden ? SMOKE.wild : 1);
+export const veiled = (f: Foe | undefined): number => (f?.tricks.hidden || f?.aces.hidden ? SMOKE.wild : 1);
 
 /** The lines that hold our rail: anybody's blade parts one, and so does a ball from a gun in the hand. Numbered as the raiders are. */
 export class Grapnels implements Targets {
