@@ -276,7 +276,7 @@ export class Haul {
     if (!a) return;
     const yaw = p.yaw, d = p.frame === FRAME.SHIP ? this.def : this.hers[foeOf(p.frame)]?.def;
     if (d) {
-      const lying = this.st.loot, below = p.y < d.deck - 0.6, wide = (z: number): number => (below ? holdHalfWidth(d, z, p.y + 0.1) - 0.4 : hullHalfWidth(d, z) - 0.6);
+      const lying = this.st.loot, below = p.frame !== FRAME.SHIP && p.y < d.deck - 0.6, wide = (z: number): number => (below ? holdHalfWidth(d, z, p.y + 0.1) - 0.4 : hullHalfWidth(d, z) - 0.6);
       const at = setDown(p, yaw, (x, z, clear) => Math.abs(x) < wide(z) - 0.1 && Math.abs(floorAt(d, x, z, p.y) - p.y) < 0.3
         && !lying.some((o) => o !== a && o.kind && !o.by && o.frame === p.frame && Math.abs(o.y - p.y) < 0.8 && Math.hypot(o.x - x, o.z - z) < clear));
       const x = Math.max(-wide(at.z), Math.min(wide(at.z), at.x));
