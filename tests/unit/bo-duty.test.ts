@@ -50,3 +50,12 @@ describe('a hired mate at a gun while a person steers', () => {
     });
   });
 });
+
+describe('whom Bo follows', () => {
+  it('is not a newcomer who has the place of the friend who told him to', () => {
+    const r = new TestRoom({ seed: 3, mates: 1 }), { brains } = r.room; r.join('a', { hero: 3 });
+    const b = r.join('b', { hero: 1 }); r.step(); brains.order(b, ORDER.FOLLOW, BO); r.run(1); r.leave('b'); r.run(1);
+    const c = r.join('c', { hero: 2 }); expect(c.slot).toBe(b.slot); r.run(1);
+    const m = brains.mindOf(BO); expect(m.order === ORDER.FOLLOW && brains.person(m.by) === c).toBe(false);
+  });
+});

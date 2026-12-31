@@ -300,6 +300,8 @@ export class Brains {
     m.order = ORDER.NONE; m.named = false; m.told = this.now; m.think = 0;
     if (!m.down) this.answers.push({ m, at: this.now + 0.25, what });
   }
+  /** The player in this place has left for good: what they told anybody goes with them, and is not owed to whoever takes the place next. */
+  forget(slot: number): void { for (const m of this.minds) if (m.order !== ORDER.NONE && m.by === slot) { m.order = ORDER.NONE; m.named = m.saving = false; m.think = 0; } }
   /** May he go ashore? Only somebody who was told something that takes him there. Whoever is ashore already may do what there is to do. */
   leave(m: Mind): boolean { return !onShip(m.p.frame) || m.order === ORDER.FOLLOW || m.order === ORDER.FIGHT || m.order === ORDER.LOOT; }
   /** Has he been told to be ashore? Then nobody waits for him. */

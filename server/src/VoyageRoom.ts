@@ -224,7 +224,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
    * That also comes back as a failed promise, as does someone cut off before they were quite aboard. Left unheard, either would stop the whole server. */
   onDrop(client: Client): void { this.journal.friend('drop', client.sessionId); this.crew.drop(client.sessionId); this.allowReconnection(client, AWAY).catch(() => {}); }
   onReconnect(client: Client): void { this.journal.friend('back', client.sessionId); this.crew.back(client.sessionId); const p = this.state.players.get(client.sessionId); if (p) this.hands.fresh(p.slot); }
-  onLeave(client: Client): void { this.journal.friend('leave', client.sessionId); const p = this.state.players.get(client.sessionId); if (p) this.blows.forget(p); this.crew.leave(client.sessionId); }
+  onLeave(client: Client): void { this.journal.friend('leave', client.sessionId); const p = this.state.players.get(client.sessionId); if (p) this.blows.forget(p); this.crew.leave(client.sessionId); if (p) this.brains.forget(p.slot); }
 
   onDispose(): void { codes.free(this.roomId); this.journal.note('end', { gold: this.state.gold, chests: this.state.voyage }); }
   /** A friend's own doings, for the log. What the mates do is not in it. */
