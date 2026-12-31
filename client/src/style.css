@@ -114,3 +114,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 #marked .ico { --s: 30px; position: absolute; left: -15px; bottom: 9px; filter: drop-shadow(0 0 2px #000); }
 #marked::after { content: ""; position: absolute; left: -7px; top: -7px; width: 14px; height: 9px; background: currentColor; clip-path: polygon(0 0, 100% 0, 50% 100%); }
 #spied { fill: #a9dcf2; } #spied-line { color: #a9dcf2; } #spied-line::before { content: ""; display: inline-block; width: 8px; height: 13px; margin-right: 8px; vertical-align: -1px; background: currentColor; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+
+/* The words in the middle and the bars at the left keep clear of each other, even with four mates hurt: their bars go two and two, and the words stand a little higher in a low window. */
+@media (max-width: 1560px), (max-height: 950px) { #vitals { grid-template-columns: auto 1fr; column-gap: 8px; } #vitals > .bar:not(.mate-hp) { grid-column: 1 / -1; } .mate-hp + .mate-hp { margin-top: 0; } }
+@media (max-height: 660px) { #prompt { top: 57%; } }
+@media (min-width: 1181px) and (max-width: 1560px) { #prompt.low { bottom: 250px; } }
