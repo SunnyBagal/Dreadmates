@@ -110,6 +110,8 @@ export class Helmsman {
   get close(): boolean { return this.nigh === NIGH.RAIL; }
   /** One we have beaten draws off: he keeps after her, though nobody pointed at her. The crew's brain says when. */
   press = false;
+  /** Seconds she has been trying to go ahead and has not moved, and seconds he still backs her off for that. */
+  private stuck = 0; private off = 0;
   /** He stopped of himself, at the place on the chart he was sent to. */
   private there = false;
   /** Has the captain left it to him where she goes? Not under a course, nor when told to stop. */
@@ -165,6 +167,8 @@ export class Helmsman {
       const doing = this.duel.step(d, s, foe!, this.war, dt, this.plan);
       steer(s, safeHeading(d, s, this.plan.want), dt);
       s.pace = this.plan.pace;
+      // Run up against a rock, she has no way on and does not answer the wheel: he backs her off it.
+      if (this.off > 0) { this.off -= dt; s.pace = -1; } else if (s.pace > 0.4 && Math.abs(s.speed) < 0.3) { if ((this.stuck += dt) > 1.2) { this.stuck = 0; this.off = 5; } } else this.stuck = 0;
       return doing;
     }
     if (this.order === 'go') return this.approach(d, s, dt);
