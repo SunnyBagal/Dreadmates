@@ -1,5 +1,5 @@
 import {
-  CUT, DT, EYE, FENCE, FRAME, manSlot, ITEM, MET, RAIDER, RAIDER_POSTS, STATION, STRAW, VERB, WARD, approach, meets, shipToWorld, stepPlayer, strokeOf, worldToShip, wrapAngle, HAND,
+  CUT, DAZE, DT, EYE, FENCE, FRAME, manSlot, ITEM, MET, RAIDER, RAIDER_POSTS, STATION, STRAW, VERB, WARD, approach, deckHeight, hullHalfWidth, meets, shipToWorld, stepPlayer, strokeOf, worldToShip, wrapAngle, HAND,
   type PlayerState, type Pose, type ShipDef, type Timber, type Vec3,
 } from '@dreadmates/shared';
 import type { Blow } from './blows.ts';
@@ -17,6 +17,8 @@ const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const WARY = 4;
 /** And in the air between two ships. */
 const LEAP = 0.8;
+/** Seconds between one blow at nothing and the next, while he is blind. */
+const FLAILS = 1.3;
 /** Metres a second at which one crosses a wider gap on a rope. */
 const SWING = 20;
 
@@ -138,7 +140,16 @@ export class Fencers {
       if (body.walk(RAIDER, this.ways, x, post.y, post.z, 0.12, 0.5, DT)) { p.x = approach(p.x, x, 0.02); p.z = approach(p.z, post.z, 0.02); p.vx = p.vz = 0; body.face(0); if (p.x === x && p.z === post.z) m.loose = false; }
     }
     const [input] = body.finish(0, 0, DT);
+    // His head rings: half his pace, and never quite where he meant to go.
+    if (this.o.plights.on(i, VERB.DAZE)) { input.mx = input.mx * DAZE.pace + DAZE.reel * Math.sin(this.o.st.t * 4.5 + i * 2); input.mz *= DAZE.pace; }
     stepPlayer(this.def(m), p, input, DT);
+  }
+  /** Out of the sea again, over the rail beside his place, and not yet fit to fight. */
+  back(i: number, side: number): void {
+    const m = this.men[i], z = POSTS[i].z;
+    Object.assign(m.p, { x: side * (hullHalfWidth(RAIDER, z) - 0.7), y: deckHeight(RAIDER, z), z, vx: 0, vy: 0, vz: 0, grounded: true, yaw: -side * Math.PI / 2 });
+    Object.assign(m, { loose: true, armed: 0, act: 0, reel: 50, rest: 60, guard: 0, mark: undefined, errand: undefined, work: 0, over: false, leap: 0 });
+    this.show(m, i);
   }
   /** Whose planks are under him. */
   private def(m: Man): ShipDef { return m.over ? this.o.ours.def : RAIDER; }
@@ -164,7 +175,10 @@ export class Fencers {
     } else if (!held && !blind) return false;
     m.act = m.guard = 0; m.reel = Math.max(m.reel, 6);
     // He gropes about, this way and that.
-    if (blind && !held) m.body.drift(Math.sin(i * 2 + this.o.st.t * 1.7), Math.cos(i + this.o.st.t * 1.3), 0.3);
+    if (!blind || held) return true;
+    m.body.drift(Math.sin(i * 2 + this.o.st.t * 1.7), Math.cos(i + this.o.st.t * 1.3), 0.3);
+    // With one of us about he strikes at where he thinks he heard somebody, and hits nothing.
+    if (m.armed && Math.floor((this.o.st.t + i * 0.6) / FLAILS) !== Math.floor((this.o.st.t - DT + i * 0.6) / FLAILS)) { p.yaw = wrapAngle(p.yaw + (this.o.random() - 0.5) * 4); this.hew(i); }
     return true;
   }
   /** Who sees to what: the nearest man who has his hands free, and the captain only when there is nobody else. */

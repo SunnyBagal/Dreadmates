@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { BLOWS_ON, BTN, CHARGE, FRAME, GUST, HANDS, HERO, HOOK, MOVES, PLIGHT, RAIDER, RIDE, STATION, SWELL, VERB, WORK, foeFrame } from '@dreadmates/shared';
+import { BLOWS_ON, BTN, CHARGE, FRAME, GUST, HANDS, HERO, HOOK, MOVES, PLIGHT, RAIDER, RIDE, STATION, SHIPS, SWELL, VERB, WASH, WORK, foeFrame, hullHalfWidth, railGap } from '@dreadmates/shared';
 import { TestRoom, idle } from './room.ts';
 
 /** Gale on our deck with a raider lying off our left side. `more` is what else the room is told. */
@@ -91,6 +91,36 @@ describe('the great wave', () => {
       const { x, z } = o.foe; call(o); o.r.run(SWELL.lasts);
       expect(o.told('rolled').filter((m) => m.m.ship === 1)).toHaveLength(times); expect(Math.hypot(o.foe.x - x, o.foe.z - z)).toBeLessThan(12);
     }
+  });
+  /** The wave goes over us once, with everybody put where `where` says. Who went over the side? */
+  const over = (where: [number, number, number][], more: (o: ReturnType<typeof sea>) => void = () => {}) => {
+    const o = sea(200, {}, where.slice(1).map((_, i) => [HERO.ROOK, HERO.EMBER, HERO.NIX][i])), all = [o.p, ...o.mates];
+    all.forEach((p, i) => o.r.cheat(i ? `m${i - 1}` : 'a', { place: where[i] })); more(o);
+    (o.r.room.ables.parts[HERO.GALE] as any).rollUs(); let step = 0; const was = all.map((p) => ({ x: p.x, y: p.y, z: p.z }));
+    const wet = all.map(() => false);
+    for (let n = 0; n < 150; n++) { o.r.step(); all.forEach((p, i) => { if (p.frame === FRAME.SHIP && !wet[i]) { step = Math.max(step, Math.hypot(p.x - was[i].x, p.z - was[i].z)); was[i] = { x: p.x, y: p.y, z: p.z }; } if (p.frame === FRAME.WATER) wet[i] = true; }); }
+    return { wet, step, o };
+  };
+  test('everybody by our rail goes over the side with it, off the wheel and the guns too, and those amidships stay', () => {
+    const d = SHIPS[0], z = 2, by = hullHalfWidth(d, z) - 0.7;
+    expect(over([[by, d.deck, z], [-by, d.deck, z], [0, d.deck, -1.6]]).wet).toEqual([true, true, false]);
+    const gun = over([[0, d.deck, 3], [0, d.deck, 1]], (o) => o.r.cheat('a', { station: STATION.CANNON })); expect(gun.wet[0]).toBe(true);
+  });
+  test('with nobody by it the nearest goes, the captain at his wheel among them, and nobody at all if all are below', () => {
+    const d = SHIPS[0], a = over([[0.2, d.deck, 3], [0, d.deck, 1]]); expect(a.wet.filter(Boolean)).toHaveLength(1); expect(a.step).toBeLessThan(0.3);
+    const helm = over([[0, d.deck, 0]], (w) => w.r.cheat('a', { station: STATION.HELM })); expect(helm.wet).toEqual([true]);
+    expect(over([[0, d.hold.floor, (d.hold.z0 + d.hold.z1) / 2]]).wet).toEqual([false]);
+  });
+  test('takes a raider\'s men from her rail: they are out of it for a while, and climb back no worse than they were', () => {
+    const o = sea(60), men = o.foe.crew.fencers.men, by = (i: number) => railGap(RAIDER, men[i].p.x, men[i].p.y, men[i].p.z, { x: 0, z: 0 }) < WASH.rail, near = [0, 1, 2, 3].filter(by);
+    o.foe.crew.strike(1, 20, 0, 0, 0, true, false); const left = o.foe.crew.health(1);
+    (o.r.room.ables.parts[HERO.GALE] as any).rollHer(o.foe); const gone = [0, 1, 2, 3].filter((i) => !o.foe.crew.up(i));
+    expect(gone.length).toBeGreaterThan(0); if (near.length) expect(gone).toEqual(near); expect(o.told('overboard')).toHaveLength(gone.length);
+    o.r.run(WASH.swims - 1); expect(gone.some((i) => o.foe.crew.up(i))).toBe(false);
+    o.r.run(1.2); expect(gone.every((i) => o.foe.crew.up(i))).toBe(true); expect(o.foe.crew.health(1)).toBeCloseTo(left, 5);
+  });
+  test('reaches nobody below deck, in the cabin or up the mast', () => {
+    const out = { x: 0, z: 0 }; for (const d of SHIPS) { const w = hullHalfWidth(d, 0); expect(railGap(d, w - 0.5, d.deck, 0, out)).toBeCloseTo(0.5, 5); expect(out.x).toBe(1); expect(railGap(d, w - 0.5, d.hold.floor, 0, out)).toBe(Infinity); expect(railGap(d, 0, d.nest.y, d.mast.z, out)).toBe(Infinity); if (d.house) expect(railGap(d, 0, d.deck, d.quarterZ - 1.5, out)).toBe(Infinity); }
   });
   test('wets our own guns when it takes us side-on, and never sinks us', () => {
     const o = sea(200); call(o, Math.PI / 2); let ready = true;
