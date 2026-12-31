@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { CUTTER, HOME, HEROES, LINEUP, SLOOP, berthOf } from '@dreadmates/shared';
 import { open, send, test } from './helpers.ts';
+import { CLIENT, SERVER } from './ports.ts';
 
 declare const window: any;
 
@@ -11,6 +12,31 @@ test('a new crew starts on the Sloop and the invite names the friend already abo
   const room = new URL(captain.url()).searchParams.get('room');
   const mate = await open(browser, `room=${room}&port=2568&choose=1`, faults);
   await expect(mate.locator('#status')).toContainText('Rook is aboard already.');
+  expect(faults).toEqual([]);
+});
+
+test('somebody new and in a hurry chooses a pirate while the rest is made ready, and only then goes on deck', async ({ browser }) => {
+  const faults: string[] = [], p = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
+  p.on('console', (m) => { if (m.type() === 'error') faults.push(m.text()); }); p.on('pageerror', (e) => faults.push(e.message));
+  // Presses everything in the very frame the first button opens, which nobody outside the page is quick enough for.
+  await p.addInitScript(() => {
+    const look = (): void => {
+      const board = document.getElementById('board') as HTMLButtonElement | null, go = document.querySelector<HTMLButtonElement>('.choose-bar .main');
+      if (!board || !go || board.disabled) { requestAnimationFrame(look); return; }
+      const ready = window.__dm.ready(); board.click();
+      const seen = !document.querySelector<HTMLElement>('.choose')!.hidden, faces = [...document.querySelectorAll<HTMLCanvasElement>('.pirates .card canvas')].filter((c) => c.width === 256 || c.height > 150).length;
+      go.click(); document.querySelector<HTMLButtonElement>('[aria-label="Play as Ember"]')!.click();
+      window.hasty = { ready, seen, faces, waits: go.disabled, aboard: !document.getElementById('hud')!.hidden };
+    };
+    requestAnimationFrame(look);
+  });
+  await p.goto(`http://localhost:${CLIENT}/?test=1&dpr=1&seed=5&port=${SERVER}&choose=1`);
+  await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 });
+  expect(await p.evaluate(() => window.hasty)).toEqual({ ready: false, seen: true, faces: HEROES.length, waits: true, aboard: false });
+  expect(await p.evaluate(() => performance.getEntriesByName('dm:open')[0].startTime < performance.getEntriesByName('dm:drawn')[0].startTime)).toBe(true);
+  await expect.poll(() => p.evaluate(() => window.__dm.self().hero)).toBe(HEROES.find((h) => h.name === 'Ember')!.id);
+  await p.getByRole('button', { name: 'Go aboard' }).click();
+  await expect(p.locator('#hud')).toBeVisible();
   expect(faults).toEqual([]);
 });
 

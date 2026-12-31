@@ -3,7 +3,8 @@
 // each page's shaders new to it, which is what a player's first visit is like, or the first run after a shader has changed.
 // BUSY=4 keeps that many more pages playing meanwhile, and SLOW=6 makes each page's processor six times slower.
 // HZ=30 holds the page to 30 pictures a second, as a browser does to save the battery. `middle` is the middle time between two of its pictures.
-// `shown` is when the title first has a picture, and `ready` when you can board.
+// `shown` is when the title first has a picture, `open` when its button can be pressed, and `ready` when you can go on deck. A test goes
+// straight on deck, so its button waits for everything. QUERY='&choose=1&check=0' is what a new player gets: a pirate to choose meanwhile.
 // URL=http://localhost:5209 PORT=2609 node tools/cold.mjs [pages at once] [rounds] [one browser for all: 1]
 import { chromium } from '@playwright/test';
 import { loadavg } from 'node:os';
@@ -12,7 +13,7 @@ const pages = Number(process.argv[2] ?? 1), rounds = Number(process.argv[3] ?? 3
 const HZ = Number(process.env.HZ ?? 0), URL_ = process.env.URL, PORT = process.env.PORT;
 if (!PORT || !URL_) { console.error('Say which page and which server: URL=http://localhost:<port> PORT=<port> node tools/cold.mjs'); process.exit(1); }
 const launch = () => chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.env.ARGS ?? '').split(' ').filter(Boolean)] });
-const STEPS = ['code', 'files', 'joined', 'ship', 'islands', 'built', 'shown', 'drawn'];
+const STEPS = ['code', 'files', 'joined', 'ship', 'islands', 'built', 'shown', 'open', 'drawn'];
 const busy = Number(process.env.BUSY ?? 0), others = await Promise.all(Array.from({ length: busy }, async () => {
   const b = await launch(), p = await b.newPage();
   await p.goto(`${URL_}/?test=1&dpr=0.5&port=${PORT}`);

@@ -27,6 +27,8 @@ export class BucketView {
     this.pails.castShadow = true;
     this.brim = new THREE.Mesh(top, through(wet.clone(), 'wet'));
     this.mine.add(new THREE.Mesh(pail, heldMaterial()), this.brim); for (const o of this.mine.children) o.frustumCulled = false;
+    // With the rest until it hangs before our eyes, or its shaders are not asked for in time.
+    this.mine.visible = false; this.group.add(this.mine);
     const h = bucketHook(d);
     // The second hangs a little behind and to the side of the first, and swung round, so it can be seen that there are two.
     hung[0].makeTranslation(h.x, h.y, h.z); hung[1].makeRotationY(0.7).setPosition(h.x + 0.2, h.y - 0.07, h.z - 0.13);
