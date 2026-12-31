@@ -16,7 +16,7 @@ export function pitShape(p: Pit, x: number, z: number): number {
   return p.deep > 0 && k > 0 ? k * k : 0;
 }
 /** Metres the sea lies lower at a spot, before any shelter, for all of them. */
-export function sunkBy(pits: readonly Pit[], x: number, z: number): number { let n = 0; for (const p of pits) if (p.deep > 0) n += p.deep * pitShape(p, x, z); return n; }
+export function sunkBy(pits: readonly Pit[], x: number, z: number): number { let n = 0; for (let i = 0; i < pits.length; i++) if (pits[i].deep > 0) n += pits[i].deep * pitShape(pits[i], x, z); return n; }
 
 /**
  * The same for the sea's shader, in scalar maths that also runs as JavaScript. Inputs: px, pz, and uPit0 and uPit1 (x, z, wide, deep).
