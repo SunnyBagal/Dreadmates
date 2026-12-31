@@ -22,7 +22,7 @@ export function ironAt(from: Vec3, v: Vec3, age: number, out: Vec3): Vec3 {
  * The whale. It settles on a place `rises` seconds before it comes up there, so whoever turns hard in that time is missed. Hull within `full` metres of it is thrown
  * `high` metres out of the sea, and within `near` half as much. Its tail comes down at `slap`. `soaks` is how near it our own ship is wetted and we are thrown.
  */
-export const WHALE = { reach: 90, rises: 1, slap: 3.7, lasts: 5, full: 6, near: 13, high: 3.4, flood: 0.16, harm: 45, flat: 2.6, gag: 6, tail: 0.04, soaks: 17, thump: 24, wet: 4 } as const;
+export const WHALE = { reach: 90, rises: 1, slap: 3.7, lasts: 5, full: 6, near: 13, high: 3.4, flood: 0.12, harm: 34, flat: 2.6, gag: 6, tail: 0.04, soaks: 17, thump: 24, wet: 4 } as const;
 /** How far up a ship it has struck is thrown, 0 to 1, so many seconds after it settled on the place. */
 export function tossed(age: number): number {
   const t = age - WHALE.rises;

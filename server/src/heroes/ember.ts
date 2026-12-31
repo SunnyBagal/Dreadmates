@@ -10,7 +10,7 @@ import type { HeroPart, Kit } from './kit.ts';
 
 const vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 /** One keg, in the air or stuck to something. `on` is an enemy it clings to, and `mate` one of ours. */
-interface Keg { slot: number; id: number; from: Vec3; v: Vec3; age: number; fuse: number; work?: WorkSchema; on?: { list: Targets; id: number }; mate: number; chore?: Chore; chores?: Chore[] }
+interface Keg { slot: number; id: number; from: Vec3; v: Vec3; age: number; /** How many steps behind the room its thrower saw. */ ago: number; fuse: number; work?: WorkSchema; on?: { list: Targets; id: number }; mate: number; chore?: Chore; chores?: Chore[] }
 
 /** Ember: kegs that stick, and guns that sing. */
 export class Ember implements HeroPart, Targets {
@@ -31,11 +31,11 @@ export class Ember implements HeroPart, Targets {
   }
 
   press(p: PlayerSchema, i: PlayerInput): boolean {
-    const from = vec(), v = vec();
+    const from = vec(), v = vec(), { ago } = this.kit.glimpse(p, i);
     this.kit.sight(p, i, from, this.d);
     lob(this.d, v);
     from.y -= 0.15;
-    this.kegs.push({ slot: p.slot, id: ++this.ids, from, v, age: 0, fuse: 0, mate: -1 });
+    this.kegs.push({ slot: p.slot, id: ++this.ids, from, v, age: 0, ago, fuse: 0, mate: -1 });
     this.kit.tell('able', { t: this.kit.st.t, hero: HERO.EMBER, k: 'lob', slot: p.slot, id: this.ids, x: from.x, y: from.y, z: from.z, vx: v.x, vy: v.y, vz: v.z });
     return true;
   }
@@ -100,10 +100,10 @@ export class Ember implements HeroPart, Targets {
       const at = this.kit.where(p, this.l);
       if (k.age > 0.08 && Math.hypot(at.x - b.x, at.y + 1 - b.y, at.z - b.z) < 1.2) { k.mate = p.slot; this.stick(k, p.frame, p.x, p.y + 1.1, p.z); return true; }
     }
-    for (const list of this.kit.targets) if ((list.kind ?? 0) & (KIND.MEN | KIND.GUARDS | KIND.SHARKS | KIND.BEASTS)) { const h = list.sweep(a, b, STICKY.near); if (h) { k.on = { list, id: h.id }; this.stick(k, FRAME.LAND, b.x, b.y, b.z); this.follow(k); return true; } }
+    for (const list of this.kit.targets) if ((list.kind ?? 0) & (KIND.MEN | KIND.GUARDS | KIND.SHARKS | KIND.BEASTS)) { const h = list.sweep(a, b, STICKY.near, k.ago); if (h) { k.on = { list, id: h.id }; this.stick(k, FRAME.LAND, b.x, b.y, b.z); this.follow(k); return true; } }
     d.x = b.x - a.x; d.y = b.y - a.y; d.z = b.z - a.z;
     const n = Math.hypot(d.x, d.y, d.z) || 1e-6; d.x /= n; d.y /= n; d.z /= n;
-    for (const f of this.kit.battle.foes) this.wood[f.id + 1].pose = f.boardable ? f.pose : NOWHERE;
+    for (const f of this.kit.battle.foes) this.wood[f.id + 1].pose = f.boardable ? this.kit.lain(f.id, k.ago) : NOWHERE;
     const hit = flyBall(a, d, n, (x, z) => sea.height(x, z), this.wood, b);
     if (hit === 'none') return true;
     if (hit === 'sea') this.stick(k, FRAME.WATER, b.x, 0, b.z);
@@ -116,7 +116,7 @@ export class Ember implements HeroPart, Targets {
     for (const frame of this.decks) {
       const h = this.kit.hull(frame);
       if (!h || !this.kit.afloat(h)) continue;
-      worldToShip(h.pose, at.x, at.y, at.z, l);
+      worldToShip(onFoe(frame) ? this.kit.lain(foeOf(frame), k.ago) : h.pose, at.x, at.y, at.z, l);
       if (l.z < h.def.stern - 0.5 || l.z > h.def.bow + 0.5 || Math.abs(l.x) > hullHalfWidth(h.def, clamp(l.z, h.def.stern, h.def.bow)) + 0.7 || l.y < h.def.keel) continue;
       const deck = deckHeight(h.def, l.z), aboard = l.y > deck - 0.4 && l.y < deck + 0.4;
       if (aboard) l.y = deck + 0.25;
