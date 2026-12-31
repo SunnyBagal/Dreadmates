@@ -18,6 +18,11 @@ describe('how hard the raiders are', () => {
     // Around the second chest she is a fair match.
     const fair = at(2); fair.meet(); expect(fair.meet()).toBeCloseTo(1, 5);
   });
+  it('they are harder the more people are aboard, and the mates the machine plays do not count', () => {
+    const hard = (n: number, mates = 0) => { const w = at(2, { mates }); for (const id of ['b', 'c', 'd'].slice(0, n - 1)) w.room.join(id); w.meet(); return w.meet(); };
+    const [one, two, three, four] = [1, 2, 3, 4].map((n) => hard(n));
+    expect(two).toBeGreaterThan(one); expect(three).toBeGreaterThan(two); expect(four).toBeGreaterThan(three); expect(hard(1, 1)).toBe(one);
+  });
   it('two together are each less than one alone', () => {
     const w = at(5); w.meet(); const alone = w.meet(); w.r.battle.gone(w.r.battle.foes[0], 99);
     w.r.battle.random = () => 0; w.r.battle.raid(w.r.sim);

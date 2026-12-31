@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  GUN, RAIDER, heave, heelOver, RAIDER_FLAGS, STATION, clamp, sailEfficiency, shipPose, windDirection, wrapAngle,
+  GUN, RAIDER, heave, heelOver, RAIDER_FLAGS, RAIDER_POSTS, clamp, sailEfficiency, shipPose, windDirection, wrapAngle,
   type Pose, type Sea,
   type Work,
 } from '@dreadmates/shared';
@@ -31,7 +31,7 @@ export class FoeView {
   flashed = 99;
   /** How sound her timbers are, and which blow of the mallet each of her men is at. */
   hull = 1;
-  readonly beat = [0, 0, 0];
+  readonly beat = RAIDER_POSTS(RAIDER).map(() => 0);
   /** How plainly that shows her through the haze and the dark, 0 to 1. */
   private fired = { value: 0 };
   private rig: ShipPose = { wheel: 0, sail: 1, trim: 0, anchor: 0, fill: 0.8, heading: 0, wind: 0 };
@@ -45,11 +45,9 @@ export class FoeView {
     this.men = new RaiderCrew(id);
     this.ship = new ShipMesh(env, RAIDER, true, light, this.fired);
     this.ship.group.matrixAutoUpdate = false;
-    // Her captain at the wheel and a gunner on each side.
-    const helm = RAIDER.stations[0], posts: [number, number, number, number][] = [[helm.x, RAIDER.quarterdeck, helm.z, 0], ...[2, 3].map((i): [number, number, number, number] => { const s = RAIDER.stations.find((o) => o.id === STATION.CANNON + i)!; return [s.x, RAIDER.deck, s.z, RAIDER.cannons[i].side * Math.PI / 2]; })];
-    this.crew = posts.map(([x, y, z, yaw], i) => {
+    this.crew = RAIDER_POSTS(RAIDER).map(({ x, y, z }, i) => {
       const c = new CrewMesh(i ? 5 : 4, env, light, this.fired);
-      c.group.position.set(x, y, z); c.group.rotation.y = yaw;
+      c.group.position.set(x, y, z);
       this.ship.group.add(c.group);
       return c;
     });
