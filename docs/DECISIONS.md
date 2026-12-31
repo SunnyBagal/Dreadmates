@@ -252,7 +252,11 @@
 
 **A ship asked for at sea waits at the next pier.**
 
-**One queue for everything heavy on the Mac** (`tools/turn.sh`). A landing goes first, and a unit run may use the room a waiting browser cannot.
+**One queue for everything heavy on the Mac** (`tools/turn.sh`). A landing goes first, and a unit run may use the room a waiting browser cannot. `share` is for browsers and pictures, `unit` for fights and unit tests, `model` for whatever needs several GB, `alone` only for frame times, since everybody waits while the Mac empties. Have one job waiting at a time, see that it ends by itself (a room's timer keeps Node alive: `process.exit`), and while you work run only the test files you touch. The landing runs them all.
+
+**The unit tests are imported by Node itself, not by Vite** (`vitest.config.ts`). `tests/unit/vite.mjs` stands in for the little the client's code wants from Vite. So test helpers may import only what Node can: whole file names, no folders.
+
+**The fights stay on the processor.** They are long chains of small decisions, each resting on the last, which a graphics chip is no good at. To see whether something is faster, compare processor seconds, old and new side by side: the clock moves more with the Mac's load than with most changes.
 
 **Wick is Smoke since round 7,** still number 10, so saved choices hold.
 
