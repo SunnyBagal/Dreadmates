@@ -890,7 +890,7 @@ async function start(): Promise<void> {
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
   mark('ship');
   // Start warming the ship and sea first.
-  warm.ask(ocean.mesh); warm.ask(ship.group); warm.ask(sky);
+  wake.ask(renderer); warm.ask(ocean.mesh); warm.ask(ship.group); warm.ask(sky);
   await kitReady;
   mark('islands');
   net = joined;

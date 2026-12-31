@@ -12,6 +12,7 @@ export const nextBatch = (batch: number, extra: number): number => extra < 20 ? 
 export const drawn = (gl: WebGLRenderingContext | WebGL2RenderingContext): void => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
 const dot = new Uint8Array(4);
 
+type Built = { currentProgram?: { isReady(): boolean } };
 type Drawn = THREE.Mesh | THREE.Points | THREE.LineSegments | THREE.Sprite;
 const isDrawn = (o: THREE.Object3D): o is Drawn => o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line || o instanceof THREE.Sprite;
 
@@ -31,6 +32,7 @@ export class Warm {
   private finish!: () => void;
   /** Resolves when nothing is left that could halt a frame. */
   readonly all = new Promise<void>((r) => { this.finish = r; });
+  private shadows = new Set<{ isReady(): boolean }>(); private blank = new THREE.WebGLRenderTarget(1, 1);
   private renderer: THREE.WebGLRenderer; private scene: THREE.Scene; private camera: THREE.Camera; private env: Env;
 
   constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, env: Env) {
@@ -42,6 +44,32 @@ export class Warm {
   ask(what: THREE.Object3D = this.scene): void {
     settle(what, this.env);
     this.renderer.compile(what, this.camera, this.scene);
+    this.askShadows(what);
+  }
+  /**
+   * `compile` leaves out the shaders that draw shadows, so the first picture had to halt for each of them. This asks as Three.js
+   * will when it draws the shadows: the same settings, no fog, into a target. It keeps shaders by their settings, so it finds these.
+   */
+  private askShadows(what: THREE.Object3D): void {
+    const { renderer, scene } = this, fog = scene.fog, target = renderer.getRenderTarget(), asked = new Set<string>();
+    scene.fog = null; renderer.setRenderTarget(this.blank);
+    what.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || !o.castShadow) return;
+      const own = o.customDepthMaterial as THREE.MeshDepthMaterial | undefined;
+      for (const m of [o.material].flat() as THREE.MeshStandardMaterial[]) {
+        const side = m.shadowSide ?? (m.side === THREE.FrontSide ? THREE.BackSide : m.side === THREE.BackSide ? THREE.FrontSide : m.side);
+        const kind = [own?.id, o instanceof THREE.InstancedMesh && !!o.instanceColor, side, m.map?.channel, m.alphaTest, m.alphaMap?.channel, Object.keys(o.geometry.attributes)].join();
+        if (asked.has(kind)) continue;
+        asked.add(kind);
+        const depth = own ?? new THREE.MeshDepthMaterial();
+        depth.side = side; depth.map = m.map; depth.alphaMap = m.alphaMap; depth.alphaTest = m.alphaTest;
+        // The same thing in another coat, and without what hangs on it.
+        const stand = Object.create(o, { material: { value: depth }, children: { value: [] } }) as THREE.Mesh;
+        renderer.compile(stand, this.camera, scene);
+        this.shadows.add((renderer.properties.get(depth) as Built).currentProgram!);
+      }
+    });
+    scene.fog = fog; renderer.setRenderTarget(target);
   }
 
   /** Draws the scene once it can be. Call in place of the renderer until `done`, with everything placed for this frame. */
@@ -49,7 +77,7 @@ export class Warm {
     if (this.done) return this.renderer.render(this.scene, this.camera);
     if (!this.shown) {
       if (!this.first) this.sort();
-      if (!this.first!.every((o) => this.ready(o))) return;
+      if (!this.first!.every((o) => this.ready(o)) || ![...this.shadows].every((p) => p.isReady())) return;
       this.shown = true;
       this.renderer.render(this.scene, this.camera);
       this.onShown();
@@ -86,7 +114,7 @@ export class Warm {
   }
   private ready(o: Drawn): boolean {
     for (const m of [o.material].flat()) {
-      const p = this.renderer.properties.get(m) as { currentProgram?: { isReady(): boolean } };
+      const p = this.renderer.properties.get(m) as Built;
       if (p.currentProgram && !p.currentProgram.isReady()) return false;
     }
     return true;
