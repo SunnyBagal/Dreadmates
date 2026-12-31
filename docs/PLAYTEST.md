@@ -23,7 +23,7 @@ Then choose how friends reach it. **Take the tunnel for the first evening.** It 
 
 Prices are from a web search on 31 December 2026, mostly from other people's pages. Look again before you pay.
 
-What the game needs: a first visit fetches about 6.4 MB, and a player costs about 4.6 KB a second, so four friends for two hours come to about 160 MB. The delay depends on how far your friends are from the machine, so choose the place for them.
+What the game needs: a first visit fetched 6.4 MB when first measured and 1.1 MB on the game merged later that night, and a player costs about 4.6 KB a second, so four friends for two hours come to at most about 160 MB. The delay depends on how far your friends are from the machine, so choose the place for them.
 
 ### The tunnel, step by step
 
@@ -104,7 +104,7 @@ From "First prototype" in the [game plan](GAME_PLAN.md). All of it must hold.
 | 60 fps on an ordinary laptop in the storm, 95 in 100 frames within 17.5 ms | `evening.mjs` answers it from the friends' own machines, once somebody has sailed at least a minute in a storm. Ask what laptop it was. The game gives up sharpness to keep its pace, so look at the sharpness too |
 | Nobody slides or jitters on deck at 150 ms | Question 8 and your notes, from a friend whose ping is that high. If nobody's is, it has not been tested that evening |
 | From link to deck in 20 seconds | `evening.mjs`. It counts reading the title and choosing a pirate too, so a slow answer may only be a careful friend: ask |
-| First load of 15 MB or less | `ready.mjs`. It is 6.4 MB today |
+| First load of 15 MB or less | `ready.mjs`. It was 1.1 and 6.4 MB when tried |
 | Everybody uses their ability without being told, and each pirate is somebody's favourite | `evening.mjs` for the first half, question 9 for the second. One evening is too few people for all the pirates |
 | They ask for another round | Minute 55. Only if they ask, or say yes at once |
 
