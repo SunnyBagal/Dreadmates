@@ -22,7 +22,7 @@ export interface Gun {
 /** For close quarters: within 8 m it fells a man sooner than the rifle does, and beyond 25 it hardly stings. */
 export const PISTOL: Gun = { holds: 2, again: 16, load: 75, range: 45, damage: 15, beast: 15, bite: { near: 8, most: 1.6, far: 25, least: 0.8 }, push: 2.5, ball: 0.16 };
 /** Four balls to the body or two to the head fell anybody of 91 to 120 health, at any distance. */
-export const RIFLE: Gun = { holds: 1, again: 24, load: 120, range: 120, damage: 30, beast: 79, push: 4, ball: 0.12 };
+export const RIFLE: Gun = { holds: 1, again: 24, load: 120, range: 120, damage: 30, beast: 82, push: 4, ball: 0.12 };
 /** What a ball does to a body so many metres off. */
 export function ballHarm(gun: Gun, far: number, beast = false): number {
   if (beast) return gun.beast;
