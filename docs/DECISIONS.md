@@ -283,3 +283,5 @@
 **Raiders' men have 110 health and their captain 120,** and still fall to four rifle balls in the body or two in the head.
 
 **A pirate's shown name is written once, in `shared/src/heroes.ts`;** other texts ask for it with `called(HERO.X)`. The ids stay: `HERO.GALE` is Tempest, `HERO.SILK` Nightshade and `HERO.MARLOW` Harrow.
+
+**Voices may take 5.5 MB in all,** at 56 kbit/s. The screams are fetched first, each pirate's talk only when that pirate is about, and nothing before the first picture stands.

@@ -18,6 +18,28 @@ test('the screams are here soon after play begins, and one mouth never says two 
   expect(faults).toEqual([]);
 });
 
+test('every pirate and Bo have their small lines, and each file is fetched only once somebody needs it', async ({ browser }) => {
+  const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults), got = new Set<string>();
+  p.on('response', (r) => { const m = /voices\/(\w+)\.mp3/.exec(r.url()); if (m) got.add(m[1]); });
+  // Somebody clicks all the while the page loads, which opens the sound early. Not a word is fetched before the first picture stands all the same.
+  await p.reload({ waitUntil: 'commit' });
+  for (let i = 0; i < 100 && !(await p.evaluate(() => performance.getEntriesByName('dm:shown').length).catch(() => 0)); i++) { await p.mouse.click(5, 5); await p.waitForTimeout(100); }
+  await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 });
+  await p.evaluate(() => window.__dm.board());
+  await p.waitForTimeout(1500);
+  const { shown, first } = await p.evaluate(() => ({ shown: performance.getEntriesByName('dm:shown')[0].startTime, first: Math.min(...performance.getEntriesByType('resource').filter((e) => e.name.includes('voices/')).map((e) => e.startTime)) }));
+  expect(first, 'the first voice').toBeGreaterThan(shown);
+  expect(Number.isFinite(first), 'some voice was fetched').toBe(true);
+  await p.mouse.click(400, 300);
+  expect(got.has('smoke')).toBe(false);
+  for (const who of [0, ...HEROES.map((h) => h.id)]) {
+    // A call goes before small talk, so none of these has to wait for the crew to be quiet.
+    await expect.poll(() => p.evaluate((id) => window.__dm.audio.voices.say(id, 'right'), who), { timeout: 15000, message: `voice ${who}` }).toBe(true);
+  }
+  expect(got.has('smoke')).toBe(true);
+  expect(faults).toEqual([]);
+});
+
 test('a raider on the left is called once, with a face and a name for those who cannot hear', async ({ browser }) => {
   const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults);
   // First our ship, then the raider: which side she is on is reckoned from where we lie as she comes.
