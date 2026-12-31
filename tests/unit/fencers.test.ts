@@ -70,9 +70,8 @@ describe("the raider's crew with steel in hand", () => {
 });
 
 describe('taking her', () => {
-  const take = (near = true) => {
+  const take = () => {
     const w = aboard();
-    if (!near) Object.assign(w.r.battle.foes[0], { x: 300, z: 300 });
     w.room.step();
     for (let i = 0; i < FOE_MEN; i++) w.r.battle.foes[0].crew.strike(i, RAIDERS.health);
     expect(w.r.state.foes[0].men & MEN.all).toBe(0);
@@ -80,26 +79,24 @@ describe('taking her', () => {
     return w;
   };
   const goods = (w: ReturnType<typeof aboard>, frame: number) => w.r.state.loot.filter((l: any) => l.kind && !l.deep && l.frame === frame && l.kind !== LOOT.CHEST);
-  it('strikes her colours when the last of them is down with one of us aboard, and all her cargo is on our deck', () => {
+  it('strikes her colours when the last of them is down with one of us aboard, and her cargo is ours to fetch from below', () => {
     const w = take();
     expect(w.r.state.foes[0].is).toBe(3);
     expect(w.room.sent.filter((m) => m.m?.id === 'foe-taken')).toHaveLength(1);
-    const got = goods(w, FRAME.SHIP);
+    // Nothing is handed across, and none of it lies on her deck.
+    expect(goods(w, FRAME.SHIP)).toHaveLength(0);
+    const got = goods(w, FRAME.FOE);
     expect(got.length).toBeGreaterThanOrEqual(1);
-    for (const l of got) { expect(l.y).toBeCloseTo(w.r.ship.deck, 2); expect(Math.abs(l.x)).toBeLessThan(hullHalfWidth(w.r.ship, l.z)); }
-    got.forEach((l: any, i: number) => got.slice(i + 1).forEach((o: any) => expect(Math.hypot(l.x - o.x, l.z - o.z)).toBeGreaterThan(0.5)));
-    // She does not shoot, does not sail on, and goes down in her own time without a second helping.
+    for (const l of got) expect(l.y).toBeCloseTo(RAIDER.hold.floor, 2);
+    // She does not shoot, does not sail on, and goes down in her own time. Some of what was left in her floats up, never more than there was.
     const before = goods(w, FRAME.WATER).length;
     w.room.cheat('a', { place: [0, w.r.ship.deck, 0.6], holdFire: false });
-    w.room.run(130);
-    expect(w.r.state.foes[0].is).toBe(0); expect(goods(w, FRAME.WATER).length).toBe(before);
+    w.room.run(60); expect(w.r.state.foes[0].ship.flood).toBeLessThan(0.2);
+    w.room.run(110);
+    expect(w.r.state.foes[0].is).toBe(0); expect(goods(w, FRAME.FOE)).toHaveLength(0);
+    expect(goods(w, FRAME.WATER).length).toBeLessThanOrEqual(before + got.length);
     expect(w.room.sent.filter((m) => m.type === 'fire')).toHaveLength(0);
     expect(w.room.sent.filter((m) => m.m?.id === 'foe-sunk')).toHaveLength(0);
-  });
-  it('floats her cargo beside her if our own ship is too far off', () => {
-    const w = take(false);
-    expect(w.r.state.foes[0].is).toBe(3); expect(goods(w, FRAME.SHIP)).toHaveLength(0);
-    expect(goods(w, FRAME.WATER).length).toBeGreaterThanOrEqual(1);
   });
   it('is not done with muskets alone: with nobody of ours aboard she fights on', () => {
     const w = aboard();

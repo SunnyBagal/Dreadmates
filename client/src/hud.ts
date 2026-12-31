@@ -5,7 +5,7 @@ import { glimpse, islandLabel, astray, nearestAfloat, nextGoal, type Goal } from
 import { Bar, bar } from './look.ts';
 import type { Net } from './net.ts';
 import { C, S } from './timeline.ts';
-import { BODIES, HELM, HOOK, HELM_SAYS, foeOf } from '@dreadmates/shared';
+import { BODIES, HELM, HOOK, HELM_SAYS, RAIDER, foeOf } from '@dreadmates/shared';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -84,6 +84,15 @@ const ARMS = ['', 'Cutlass', 'Pistol', 'Rifle', 'Spyglass'];
 const TOLD = 4;
 /** With a raider this near, in metres, nobody wants to hear where to sail next. */
 const CLOSE = 250;
+
+/** What to do aboard a raider who has struck. Below, nothing stands in the middle of the view until it is time to go. */
+function plunder(net: Net, filling: boolean): string {
+  const { frame, y } = net.self;
+  if (filling) return 'She is filling! Jump for your own deck';
+  if (y < RAIDER.deck - 0.5) return '';
+  for (let i = 0; i < net.voyage.loot.length; i++) { const l = net.voyage.loot[i]; if (l.kind && !l.by && l.frame === frame && l.y < RAIDER.deck - 0.5) return 'Take the stairs down to her hold'; }
+  return '';
+}
 
 /** Short prompts, gauges and the compass. The DOM is only touched when something changes. */
 export class Hud {
@@ -260,6 +269,7 @@ export class Hud {
         this.say('F', `Sell ${b.n === 1 ? 'one more thing' : `the other ${b.n} things`} from the ship for ${b.gold} gold`, 'Tab', list);
         return true;
       }
+      case 'guarded': this.say('', `Beat her crew, and ${goods(a.kind).the} ${a.kind === LOOT.PLANKS ? 'are' : 'is'} yours`); return true;
       case 'lift': this.say('F', goods(a.kind).lift); return true;
       case 'hook': this.say('F', `Hook the floating ${goods(a.kind).afloat}`); return true;
       case 'dig': case 'haul':
@@ -342,7 +352,7 @@ export class Hud {
     if (her) {
       this.quiet();
       if (this.offer(net, handy, ours, me)) return;
-      return this.say('', her.is === 3 ? 'She is ours, and going down by the head. Jump for your own deck' : her.men & MEN.all ? 'Cut down her crew and she strikes her colours' : '');
+      return this.say('', her.is === 3 ? plunder(net, fight.foes[foeOf(p.frame)].filling) : her.men & MEN.all ? 'Cut down her crew and she strikes her colours' : '');
     }
     if (p.frame === FRAME.LAND) {
       this.quiet();

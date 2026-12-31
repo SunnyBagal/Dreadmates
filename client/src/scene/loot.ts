@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DRAWN, FRAME, LOOT, LOOT_SLOTS, PIT, clamp, digSite, groundHeight, rng, type Loot, type Sea } from '@dreadmates/shared';
+import { DRAWN, FRAME, foeOf, onDeck, onFoe, LOOT, LOOT_SLOTS, PIT, clamp, digSite, groundHeight, rng, type Loot, type Sea } from '@dreadmates/shared';
 import { coinGeometry } from './coin.ts';
 import { Builder } from './build.ts';
 import type { Env } from './env.ts';
@@ -174,8 +174,8 @@ export class LootView {
     this.flying = 2.2;
   }
 
-  /** `holders` are the crew by slot. `ship` places what lies on our own deck. */
-  update(loot: ArrayLike<Loot>, site: number, holders: Holder[], ship: THREE.Matrix4, sea: Sea, eye: THREE.Vector3, close: boolean, bubble: (x: number, y: number, z: number) => void, dt: number): void {
+  /** `holders` are the crew by slot. `ship` places what lies on our own deck, and `hers` what lies in a raider, unless nobody could see it. */
+  update(loot: ArrayLike<Loot>, site: number, holders: Holder[], ship: THREE.Matrix4, hers: (id: number, y: number) => THREE.Matrix4 | undefined, sea: Sea, eye: THREE.Vector3, close: boolean, bubble: (x: number, y: number, z: number) => void, dt: number): void {
     for (const k of this.stacks) k.n = 0;
     if (this.marked !== site) this.pit = digSite(site);
     const s = this.pit;
@@ -194,7 +194,7 @@ export class LootView {
       const a = loot[i], k = this.stackOf[a.kind];
       if (!k || a.by || !a.deep || a.frame !== FRAME.WATER) this.fall[i] = -1;
       if (!k) continue;
-      if (!a.by && a.frame !== FRAME.SHIP && !(a.deep && a.frame === FRAME.WATER) && Math.hypot(a.x - eye.x, a.z - eye.z) > Math.min(this.sight, this.far)) continue;
+      if (!a.by && !onDeck(a.frame) && !(a.deep && a.frame === FRAME.WATER) && Math.hypot(a.x - eye.x, a.z - eye.z) > Math.min(this.sight, this.far)) continue;
       const big = a.kind === LOOT.COFFER ? SMALL : 1;
       if (a.by) {
         const h = holders[a.by - 1];
@@ -204,6 +204,7 @@ export class LootView {
         lift.set(0, near ? 0.36 : 0.62, near ? 1.02 : a.kind === LOOT.CHEST || a.kind === LOOT.HOARD ? 0.56 : 0.5).applyQuaternion(h.group.quaternion);
         m.compose(at.copy(h.group.position).add(lift), h.group.quaternion, size.setScalar(big));
       } else if (a.frame === FRAME.SHIP) { m.compose(at.set(a.x, a.y, a.z), q.setFromEuler(e.set(0, a.yaw, 0)), size.setScalar(big)); m.premultiply(ship); }
+      else if (onFoe(a.frame)) { const on = hers(foeOf(a.frame), a.y); if (!on) continue; m.compose(at.set(a.x, a.y, a.z), q.setFromEuler(e.set(0, a.yaw, 0)), size.setScalar(big)); m.premultiply(on); }
       else if (a.frame === FRAME.LAND) {
         if (a.deep && a.work <= 0.02) continue;
         if (i < PIT && this.rise[i] < RISE) this.heave(a, i, s, big);

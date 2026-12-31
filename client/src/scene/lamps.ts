@@ -46,6 +46,7 @@ export class Lamps {
   private glow: THREE.Mesh; private geometry = new THREE.InstancedBufferGeometry();
   private n = 0;
   private near = new Float32Array(MOST);
+  private down = 0; private under = new THREE.Matrix4();
   private lent = -1; private lentBright = 0;
   private env: Env;
 
@@ -92,7 +93,7 @@ export class Lamps {
   }
 
   /** `ours` and `theirs` are the ships' lanterns, `ship` and `foes` where each ship is: a raider we do not see is left out. `feet` is where you stand; `away` how far that is from your ship. */
-  update(ours: readonly V3[], ship: THREE.Matrix4, afloat: boolean, theirs: readonly V3[], foes: readonly (THREE.Matrix4 | undefined)[], feet: THREE.Vector3, away: number, eye: THREE.Vector3, dt: number): void {
+  update(ours: readonly V3[], ship: THREE.Matrix4, afloat: boolean, theirs: readonly V3[], foes: readonly (THREE.Matrix4 | undefined)[], feet: THREE.Vector3, away: number, eye: THREE.Vector3, dt: number, /** You are down in a raider: where she is, and her lanterns there. */ below?: THREE.Matrix4, hung: readonly V3[] = []): void {
     const u = this.env.u, dark = this.env.dark, on = smoothstep(0.2, 0.75, dark);
     this.n = 0;
     this.glow.visible = on > 0;
@@ -101,7 +102,7 @@ export class Lamps {
       this.foeLit[i] += (lit - this.foeLit[i]) * (1 - Math.exp(-dt * 2));
       this.foeLights[i].value.copy(u.uLamplight.value).multiplyScalar(this.foeLit[i]);
     }
-    if (!on) { this.real[0].intensity = this.real[1].intensity = 0; this.lentBright = 0; return; }
+    if (!on) { this.real[0].intensity = this.real[1].intensity = 0; this.lentBright = 0; this.down = 0; return; }
 
     if (afloat) for (const l of ours) { v.set(l[0], l[1], l[2]).applyMatrix4(ship); this.add(v.x, v.y, v.z, 1); }
     for (let i = 0; i < FOES; i++) { const foe = foes[i]; if (foe && this.foeLit[i] > 0.02) for (const l of theirs) { v.set(l[0], l[1], l[2]).applyMatrix4(foe); this.add(v.x, v.y, v.z, this.foeLit[i]); } }
@@ -121,6 +122,15 @@ export class Lamps {
     if (this.lent === -2) { v.set((ours[0][0] + ours[1][0]) / 2, ours[0][1] + 0.35, ours[0][2] + 0.5).applyMatrix4(ship); stern.position.copy(v); stern.intensity = 10 * bright * this.lentBright; }
     else if (this.lent >= 0) { const l = this.shore[this.lent]; stern.position.set(l.x, l.y, l.z); stern.intensity = 7 * on * l.size * flick * this.lentBright; }
     else stern.intensity = 0;
+
+    // Down in a raider both hang there, or whatever is not painted wood would be black. They go out before they move, and come up again.
+    if (below) this.under.copy(below);
+    this.down = below ? Math.min(1, this.down + dt * 4) : Math.max(0, this.down - dt * 4);
+    if (this.down > 0) {
+      const k = Math.abs(this.down * 2 - 1);
+      if (this.down < 0.5) for (const l of this.real) l.intensity *= k;
+      else this.real.forEach((l, i) => { v.set(...hung[i]).applyMatrix4(this.under); l.position.copy(v); l.intensity = 3.2 * on * flick * k; });
+    }
 
     // The sea mirrors the few that are nearest. Each fades as it is about to give up its place, so none winks out.
     for (let i = 0; i < this.n; i++) this.near[i] = Math.hypot(this.at[i * 4] - eye.x, this.at[i * 4 + 2] - eye.z);

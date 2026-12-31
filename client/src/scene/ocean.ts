@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SWELL, Sea, WAVES, WAVE_COUNT, hullSectionGLSL, surfGLSL, waveBodyGLSL, type ShipDef } from '@dreadmates/shared';
+import { RAIDER, SWELL, Sea, WAVES, WAVE_COUNT, hullSectionGLSL, surfGLSL, waveBodyGLSL, type ShipDef } from '@dreadmates/shared';
 import { SEA_LAMPS, SKY_GLSL, type Env } from './env.ts';
 import { SLICES, arcOf, fanOf, sliceOf } from './fan.ts';
 import { UNDER_GLSL, underUniforms } from './water.ts';
@@ -67,14 +67,14 @@ export class Ocean {
   private rings: { mesh: THREE.Mesh; starts: number[]; from: number; to: number }[];
   private arc = { mid: 0, left: 0, right: 0 }; private fan = { from: 0, n: 0 };
   private u: Record<string, THREE.IUniform>;
-  private inverse = new THREE.Matrix4();
+  private inverse = new THREE.Matrix4(); private within = new THREE.Matrix4();
 
   constructor(env: Env, wake: Wake, d: ShipDef) {
     this.u = {
       ...env.u, ...underUniforms(env), ...wake.u,
       uAmpW: { value: new Float32Array(WAVE_COUNT) }, uPhase: { value: new Float32Array(WAVE_COUNT) },
       uLength: { value: WAVES.map((w) => w.length) }, uSwell: { value: new THREE.Vector4() }, uSwellHigh: { value: 0 },
-      uOrigin: { value: new THREE.Vector2() }, uShipInv: { value: this.inverse }, uFog: { value: 0 }, uSunk: { value: 0 },
+      uOrigin: { value: new THREE.Vector2() }, uShipInv: { value: this.inverse }, uFog: { value: 0 }, uSunk: { value: 0 }, uHerInv: { value: this.within }, uHers: { value: 0 },
     };
     const m = new THREE.ShaderMaterial({
       uniforms: this.u, side: THREE.DoubleSide,
@@ -107,10 +107,11 @@ export class Ocean {
         }`,
       fragmentShader: /* glsl */ `
         ${SKY_GLSL}
-        uniform vec3 uDeep, uShallow; uniform sampler2D uRipple, uWake; uniform vec2 uWakeOrigin; uniform mat4 uShipInv; uniform float uFog, uUnder, uSunk; uniform vec3 uLamplight; uniform vec4 uLamps[${SEA_LAMPS}];
+        uniform vec3 uDeep, uShallow; uniform sampler2D uRipple, uWake; uniform vec2 uWakeOrigin; uniform mat4 uShipInv; uniform mat4 uHerInv; uniform float uFog, uUnder, uSunk, uHers; uniform vec3 uLamplight; uniform vec4 uLamps[${SEA_LAMPS}];
         varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold, vSurf; varying vec3 vCurl; uniform vec4 uSwell; uniform float uSwellHigh;
         ${UNDER_GLSL}
         ${hullSectionGLSL(d)}
+        ${hullSectionGLSL(RAIDER).replaceAll('hullHalfWidth', 'herHalfWidth').replaceAll('hullSection', 'herSection')}
         /** The surface from beneath: overhead a bright round window on the sky, broken by the ripples. All round it the water below, mirrored. */
         vec3 fromBelow(vec3 v, vec3 n, float dist, float wake) {
           float cosIn = max(dot(v, n), 0.0), bent = 1.776 * (1.0 - cosIn * cosIn), open = 1.0 - smoothstep(0.7, 1.04, bent);
@@ -144,6 +145,11 @@ export class Ocean {
               float over = max(max(${d.stern.toFixed(1)} - s.z, s.z - ${(d.bow - 1.2).toFixed(1)}), 0.0);
               hug = 1.0 - smoothstep(0.0, 1.0, length(vec2(max(abs(s.x) - w, 0.0), over)));
             }
+          }
+          // Nor inside a raider while somebody can look down into her.
+          if (uHers > 0.5 && dist < 60.0) {
+            vec3 s = (uHerInv * vec4(vWorld, 1.0)).xyz;
+            if (s.y > ${(RAIDER.keel - 0.2).toFixed(1)} && s.y < 7.0 && abs(s.x) < herSection(s.z, s.y) - 0.05) discard;
           }
           if (uUnder > 0.5) {
             vec2 flow = uWind * uTime;
@@ -274,7 +280,7 @@ export class Ocean {
     return far;
   }
 
-  update(sea: Sea, camera: THREE.Vector3, ship: THREE.Matrix4, env: Env, sunk: boolean): void {
+  update(sea: Sea, camera: THREE.Vector3, ship: THREE.Matrix4, env: Env, sunk: boolean, /** A raider whose hold can be seen into. */ hers?: THREE.Matrix4): void {
     // Once she founders, the sea is let in.
     this.u.uSunk.value = sunk ? 1 : 0;
     (this.u.uAmpW.value as Float32Array).set(sea.amp);
@@ -283,6 +289,7 @@ export class Ocean {
     (this.u.uSwell.value as THREE.Vector4).set(sea.crest.x, sea.crest.z, sea.crest.dx, sea.crest.dz);
     (this.u.uOrigin.value as THREE.Vector2).set(Math.round(camera.x / SNAP) * SNAP, Math.round(camera.z / SNAP) * SNAP);
     this.inverse.copy(ship).invert();
+    this.u.uHers.value = hers ? 1 : 0; if (hers) this.within.copy(hers).invert();
     // The same haze as on everything else, in the form this shader has it.
     this.u.uFog.value = env.hours.haze * (0.79 + 0.33 * env.dark);
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BTN, FOE_MEN, FRAME, LOOT, PLAYER, RAIDER, STATION, VERB, deckHeight, hullHalfWidth, isClimbing, shipToWorld, stepPlayer, worldToShip, worldY } from '@dreadmates/shared';
+import { BTN, FOE_MEN, FRAME, LOOT, PLAYER, RAIDER, STATION, VERB, deckHeight, hullHalfWidth, isClimbing, shipToWorld, floatsFor, stepPlayer, worldY } from '@dreadmates/shared';
 import { DT, TestRoom, idle } from './room.ts';
 
 /** Out at sea with the raider lying alongside, `gap` metres of water between the two hulls, and nobody shooting. */
@@ -94,7 +94,9 @@ describe('boarding the raider', () => {
       w.hold(); w.room.step();
       if (end === 'taken') r.battle.strike(r.battle.foes[0]); else if (end === 'gone') r.battle.gone(r.battle.foes[0], 99); else { w.f.flood = 0.99; w.room.step(); w.f.flood = 1; }
       let n = 0, deep = 0;
-      for (; n < 6000 && (p.frame === FRAME.FOE || r.state.foes[0].is); n++) {
+      // As long as a dry prize floats, and time to go down.
+      const most = (floatsFor(0) + 30) / DT;
+      for (; n < most && (p.frame === FRAME.FOE || r.state.foes[0].is); n++) {
         w.room.step();
         if (p.frame === FRAME.FOE) deep = Math.min(deep, w.at(p).y - r.sea.height(w.at(p).x, w.at(p).z));
       }
@@ -105,14 +107,17 @@ describe('boarding the raider', () => {
       if (p.frame === FRAME.WATER && !mate) expect(p.y, end).toBeGreaterThan(-3);
     }
   });
-  it('drops what you carry into the sea beside her, not into the middle of nowhere', () => {
+  it('sets what you carry down on her deck, and leaves it on the sea beside her when she goes, not in the middle of nowhere', () => {
     const w = alongside(4);
     Object.assign(w.a, { frame: FRAME.FOE, x: 0.5, y: RAIDER.deck, z: 0.6, station: STATION.NONE, grounded: true });
     w.r.haul.give(w.a, LOOT.BARREL);
+    const slot = w.r.state.loot.findIndex((l: any) => l.by === w.a.slot + 1), a = w.r.state.loot[slot];
     w.room.step({ a: idle({ buttons: BTN.USE }) });
-    const a = w.r.state.loot.find((l: any) => l.kind === LOOT.BARREL && !l.deep && l.frame === FRAME.WATER);
-    expect(w.a.load).toBe(0); expect(a).toBeTruthy();
-    const l = worldToShip(w.r.battle.foes[0].pose, a.x, 0, a.z, { x: 0, y: 0, z: 0 });
-    expect(Math.hypot(l.x, l.z - 0.6)).toBeLessThan(RAIDER.beam + 2);
+    expect(w.a.load).toBe(0); expect(a.by).toBe(0); expect(a.frame).toBe(FRAME.FOE);
+    expect(Math.hypot(a.x - 0.5, a.z - 0.6)).toBeLessThan(2); expect(Math.abs(a.y - deckHeight(RAIDER, a.z))).toBeLessThan(0.1);
+    w.f.flood = 0.99; w.room.step(); w.f.flood = 1;
+    for (let n = 0; n < 6000 && a.frame === FRAME.FOE; n++) w.room.step();
+    expect(a.kind).toBe(LOOT.BARREL); expect(a.frame).toBe(FRAME.WATER);
+    expect(Math.hypot(a.x - w.f.pose.x, a.z - w.f.pose.z)).toBeLessThan(RAIDER.beam + 2);
   });
 });
