@@ -53,6 +53,8 @@ export class Mind {
   /** What he told us he was doing last, so he does not say it twice. */
   said = 0;
   order: number = ORDER.NONE; by = -1; told = 0; /** He was told by name, and not as one of all. */ named = false; /** Told to save the ship: he turns from mending to bailing and back until she is dry and tight. */ saving = false; /** Where he was told to stay. */ readonly post = { frame: 0, x: 0, y: 0, z: 0 };
+  /** Something somebody pointed at with T: which slot it lies in, what it is and who asked. `held` once he has it in his arms; it is his errand until it is stowed. */
+  readonly bring = { item: -1, kind: 0, by: -1, held: false };
   think = 0;
   /** Seconds since something hit him. */
   hurt = 9; hp = 100;

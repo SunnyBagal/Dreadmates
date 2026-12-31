@@ -1,4 +1,4 @@
-import { ACT, BO, BTN, EYE, FOE_MEN, FRAME, GUARDS, foeOf, HERO, ITEM, LAIR, ORDER, PISTOL, RAIDERS, REACH, RIFLE, HAND, HANDS, RAIDER, STATION, bearing, blowOf, footing, groundHeight, headAt, hidden, onFoe, onShip, strokeOf, FOES, type Vec3 } from '@dreadmates/shared';
+import { ACT, BO, BTN, EYE, FOE_MEN, FRAME, GUARDS, foeOf, HERO, ITEM, LAIR, ORDER, PISTOL, RAIDERS, REACH, RIFLE, HAND, HANDS, RAIDER, STATION, bearing, blowOf, footing, groundHeight, headAt, hidden, onFoe, onShip, strokeOf, FOES, type Vec3, goesWith } from '@dreadmates/shared';
 import type { Foe } from '../foe.ts';
 import type { Brains } from './brains.ts';
 import { DONE, FAIL, GOING, flat, vec, type Mind } from './mind.ts';
@@ -37,7 +37,7 @@ const shake = (b: Brains): number => (b.random() + b.random() + b.random() - 1.5
 export const combat = {
   /** Whom to fight: whatever is awake and nearest ashore, or a raider with a musket. */
   pick(b: Brains, m: Mind): typeof best | undefined {
-    const { p } = m, { st } = b.world, told = m.order === ORDER.FIGHT, along = m.order === ORDER.FOLLOW;
+    const { p } = m, { st } = b.world, told = m.order === ORDER.FIGHT, along = goesWith(m.order);
     best.id = -1; best.score = 0;
     const there = p.frame === FRAME.LAND && Math.hypot(p.x - LAIR.x, p.z - LAIR.z) < LAIR.r + 10;
     // From the ship he goes only if he was told to come along or to fight.

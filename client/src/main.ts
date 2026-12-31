@@ -24,6 +24,7 @@ import { Hud } from './hud.ts';
 import { joinFor } from './join.ts';
 import { Mark } from './mark.ts';
 import { Orders } from './orders.ts';
+import { Point } from './point.ts';
 import { Net } from './net.ts';
 import { Diver } from './diver.ts';
 import { Pace } from './pace.ts';
@@ -175,7 +176,7 @@ addEventListener('resize', resize);
 resize();
 
 controls.free = loose;
-const hud = new Hud(), advice = new Advice(), orders = new Orders(controls, $('hud'), (hero) => chooser.face(hero)), marked = new Mark($('hud')), stall = new Stall($('hud')), chart = new SeaChart($('hud'), controls);
+const hud = new Hud(), advice = new Advice(), orders = new Orders(controls, $('hud'), (hero) => chooser.face(hero)), marked = new Mark($('hud')), point = new Point($('hud')), stall = new Stall($('hud')), chart = new SeaChart($('hud'), controls);
 const stats = new Stats();
 const sea = new Sea();
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
@@ -284,6 +285,7 @@ function frame(now: number): void {
   marked.update(net, fight, camera, env.sight, dt);
   orders.update(net, fight, pose, env.sight, mode === 'playing', camera, feetOf, audio, dt);
   weapons.view.dress(lookOf(net.self.hero));
+  point.update(net, loot, sea, camera, (id) => fight.foes[id].pose, mode === 'playing' && !glass.eye && !orders.shown, dt);
   advice.update(net, fight, guards, memory[net.slot].feet, mode === 'playing' && !stall.open && !abilities.calls.loud, dt);
   chart.update(net, fight, glass, hud.goal, pose, camera.position, env.sight, feetOf, dt);
   hud.update(net, reachable, memory[net.slot].feet, controls.yaw + (deckPose(net.self.frame)?.heading ?? 0), fight, pose, camera.position, env.sight, dt);
@@ -830,7 +832,7 @@ form.oninput = (e) => {
 form.onreset = (e) => { e.preventDefault(); for (const k of Object.keys(DEFAULTS)) { show(k, DEFAULTS[k]); save(k, DEFAULTS[k]); } };
 form.onsubmit = (e) => e.preventDefault();
 
-/** Tap T at an enemy to mark her for the guns, or anywhere else to have Bo sail the way you are looking. Hold it and he stops the ship. */
+/** Tap T at something lying about to have it brought aboard, at an enemy to mark her for the guns, or anywhere else to have Bo sail the way you are looking. Hold it and he stops the ship. */
 /** Seconds T has been held, by the frames drawn meanwhile, or -1. A page that stalls during a tap is not a long press. */
 let held = -1;
 function order(stop: boolean): void {
@@ -851,6 +853,8 @@ controls.onKey = (code) => {
     if (performance.now() - pausedAt > 200) { setMode('playing'); grab.hidden = loose; }
     return;
   }
+  // Something lying about, close by, comes before a ship behind it.
+  if (!stop && point.press(net)) return;
   if (mode !== 'playing') return;
   if (code === 'KeyM') return orders.shown ? undefined : chart.show(!chart.open);
   if (chart.open) { if (code === 'Escape') return chart.show(false); if (code === 'KeyE' || code === 'KeyT') chart.show(false); }

@@ -199,6 +199,8 @@ export class Net {
   order(o: number | 'stop'): void { this.room.send('order', o); }
   /** Mark an enemy for every gun the mates have. */
   markFoe(id: number): void { this.room.send('mark', id); }
+  /** T on something lying about: a mate is to bring it aboard. */
+  bring(item: number): void { this.room.send('bring', item); }
   /** Ask the trader for one of WARES. He answers with 'bought' or 'refused'. */
   buy(ware: number): void { this.room.send('buy', ware); }
   get mate(): number { return (this.room.state as Voyage).mate ?? 0; }

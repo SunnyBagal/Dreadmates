@@ -15,6 +15,7 @@ const LINES = {
   mark: ['Marked! All guns on her!', 'I see her. She\'s the one!'], after: ['After her!', 'She won\'t get away!'], lost: ['Lost sight of her.', 'She\'s gone. I can\'t see her.'], yours: ['She\'s yours.', 'All yours.'],
   doom: ['{n} seconds and we go under! Take a gun and I\'ll patch her!', 'She\'s filling! {n} seconds! Take this gun and I\'ll mend!'],
   beside: ['Side by side with her! Give her all you have!', 'Laying us beside her. Within reach of everything!'], range: ['Back to gun range.', 'Easing out. Let the guns talk!'],
+  yes13: ['I\'ll carry. Lead on!', 'Arms free, right behind you.'], no13: ['Lead on.'], did13: ['Aye.'], bring1: ['I\'ll get that aboard.', 'That one? Got it!', 'Mine. Taking it aboard.'], busy: ['Can\'t get to that now.', 'No hands free for it!'],
   close: ['Closing with her! Stand by to board!', 'Rail to rail it is!'],
   unfit: ['She\'d sink under us! T again and I\'ll go in all the same.', 'We\'d go under first! T again if you mean it.'], reck: ['In we go, then!', 'On your head be it! At her!'],
   sheer: ['Too much water in her! Sheering off!', 'She can\'t take more. Sheering off!'],
