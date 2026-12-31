@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { FOES, FRAME, MEN, RAIDER, RAIDERS, foeFrame, foeMan, foeOf, manSlot, onDeck, onFoe, rng, shipsApart, Sea, DT } from '@dreadmates/shared';
+import { FOES, FOE_MEN, FRAME, MEN, RAIDER, RAIDERS, foeFrame, foeMan, foeOf, manSlot, onDeck, onFoe, rng, shipsApart, Sea, DT } from '@dreadmates/shared';
 import { Battle } from '../../server/src/battle.ts';
 import { FOE, freshShip } from '../../server/src/foe.ts';
 import { ShipSchema, VoyageState } from '../../server/src/schema.ts';
@@ -33,7 +33,7 @@ describe('two raiders at once', () => {
     expect(new Set(Array.from({ length: FOES }, (_, i) => foeFrame(i))).size).toBe(FOES);
     for (let id = 0; id < FOES; id++) {
       expect(foeOf(foeFrame(id))).toBe(id); expect(onFoe(foeFrame(id))).toBe(true); expect(onDeck(foeFrame(id))).toBe(true);
-      for (let man = 0; man < 3; man++) { expect(manSlot(id, man)).toBeLessThan(0); expect(foeMan(manSlot(id, man))).toEqual({ id, man }); }
+      for (let man = 0; man < FOE_MEN; man++) { expect(manSlot(id, man)).toBeLessThan(0); expect(foeMan(manSlot(id, man))).toEqual({ id, man }); }
     }
     for (const f of [FRAME.SHIP, FRAME.WATER, FRAME.LAND]) { expect(foeOf(f)).toBe(-1); expect(onFoe(f)).toBe(false); }
   });
@@ -54,7 +54,7 @@ describe('two raiders at once', () => {
     const w = between();
     Object.assign(w.a, { frame: FRAME.FOE2, x: 0.3, y: RAIDER.deck, z: 0.2, station: 0, grounded: true });
     w.room.step();
-    for (let i = 0; i < 3; i++) w.two.crew.strike(i, RAIDERS.health);
+    for (let i = 0; i < FOE_MEN; i++) w.two.crew.strike(i, RAIDERS.health);
     w.room.step();
     expect([w.one.is, w.two.is]).toEqual([FOE.SAILING, FOE.TAKEN]);
     expect(w.one.men & MEN.all).toBe(MEN.all); expect(w.two.men & MEN.all).toBe(0);

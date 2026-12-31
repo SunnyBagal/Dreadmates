@@ -15,7 +15,7 @@ import { Timbers } from './timbers.ts';
 export { FOE, Foe, freshShip, type Sim };
 
 /** How the enemy fights: seconds between shots from one gun, how unsteady her gunners are sideways and up and down, in radians, once they have the range (the first shots go wide), and how long a loaded gun waits for its neighbour. */
-export const RAID = { reload: 4.8, hands: [0.2, 0.6, 1], alone: 2.2, side: 0.08, up: 0.033, patience: 4, reach: 85, traverse: 0.5, damage: 0.0086, leak: 0.00095, wait: 75, again: 75, /** chests sold before they come in pairs, and how often they then do */ pair: 3, two: 0.45, lost: 230, /** and seconds she may take over it */ linger: 90,
+export const RAID = { reload: 4.8, hands: [0.2, 0.45, 0.75, 1], alone: 2.2, side: 0.08, up: 0.033, patience: 4, reach: 85, traverse: 0.5, damage: 0.0086, leak: 0.00095, wait: 75, again: 75, /** chests sold before they come in pairs, and how often they then do */ pair: 3, two: 0.45, lost: 230, /** and seconds she may take over it */ linger: 90,
   /** How hard she is, 1 being a fair match for one good hand and a mate: before the first chest is sold, so much more for each one, at most, so much less for the first of each voyage, and each of a pair as a share of one alone. */ green: 0.8, chest: 0.1, hardest: 1.3, first: 0.1, /** chests sold before a captain may have a trick of his own, and how many of them then do */ wily: 2, trick: 0.6, each: 0.8, /** and how sound we may still be when she lets a crew go who have never sold a chest */ mercy: 0.2 };
 
 /** A click this many seconds before a gun is loaded still counts, and the wait is added to the next. The crew's own clocks run a little apart from ours. */

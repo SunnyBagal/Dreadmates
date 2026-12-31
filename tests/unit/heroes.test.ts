@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { BOON, BTN, CHARGE, HANDS, HERO, HEROES, HOOK, MOVES, PAIRS, TAP, WORK, WORKS, charges, shipToWorld, waiting } from '@dreadmates/shared';
+import { BOON, BTN, CHARGE, FOE_MEN, HANDS, HERO, HEROES, HOOK, MOVES, PAIRS, TAP, WORK, WORKS, charges, shipToWorld, waiting } from '@dreadmates/shared';
 import { KIND } from '../../server/src/targets.ts';
 import { TestRoom, idle } from './room.ts';
 
@@ -123,7 +123,7 @@ describe('the kit', () => {
     expect(k.aim(p, idle({ aimYaw: yaw }), 0.2, 90, KIND.SHIPS)?.list.kind).toBe(KIND.SHIPS);
     expect(k.aim(p, idle({ aimYaw: yaw + 2 }), 0.2, 90, KIND.SHIPS)).toBeUndefined();
     expect(k.aim(p, idle({ aimYaw: yaw }), 0.2, 20, KIND.SHIPS)).toBeUndefined();
-    let men = 0; k.near({ x: f.x, y: 2, z: f.z }, 9, () => men++, KIND.MEN); expect(men).toBe(3);
+    let men = 0; k.near({ x: f.x, y: 2, z: f.z }, 9, () => men++, KIND.MEN); expect(men).toBe(FOE_MEN);
   });
   test('works come and go by themselves, boons as well, and there is only so much room', () => {
     const { r, p, a, st } = sea(), k = a.kit, w = { kind: WORK.KEG, slot: 0, frame: 0, x: 1, y: 2, z: 3, seconds: 1 };

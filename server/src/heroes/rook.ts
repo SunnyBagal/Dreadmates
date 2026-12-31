@@ -1,5 +1,5 @@
 import {
-  BOOTS, CHARGE, FRAME, GAFF, HERO, HOOK, LINES, LOAD, OAK, RAIDER, STATION, VERB, WORK, aimAt, aimHook, foeOf, hookFlight, hullHalfWidth, noCatch, onShip, worldToShip, wrapAngle,
+  BOOTS, CHARGE, FOE_MEN, FRAME, GAFF, HERO, HOOK, LINES, LOAD, OAK, RAIDER, STATION, VERB, WORK, aimAt, aimHook, foeOf, hookFlight, hullHalfWidth, noCatch, onShip, worldToShip, wrapAngle,
   type Catch, type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
 import { chore, type Chore } from '../chores.ts';
@@ -29,7 +29,7 @@ export class Rook implements HeroPart {
     const { st, def, pose, sea } = kit;
     this.seen = {
       def, pose, foes: [], trim: 0, afloat: true, loot: st.loot, swimmers: { [Symbol.iterator]: () => st.players.values() as IterableIterator<PlayerSchema> }, level: (x, z) => sea.height(x, z),
-      men: (fn) => { for (const f of kit.battle.foes) f.crew?.each((i, at) => fn(f.id * 3 + i, at.x, at.y, at.z), this.ago); kit.guards.each((i, at) => fn(100 + i, at.x, at.y, at.z), this.ago); },
+      men: (fn) => { for (const f of kit.battle.foes) f.crew?.each((i, at) => fn(f.id * FOE_MEN + i, at.x, at.y, at.z), this.ago); kit.guards.each((i, at) => fn(100 + i, at.x, at.y, at.z), this.ago); },
     };
     kit.battle.tug = (f, dt) => { if (this.lines?.f === f) this.haul(this.lines, dt); };
   }
@@ -135,7 +135,7 @@ export class Rook implements HeroPart {
   }
   /** The hook has a man by the belt. Off his feet he comes, and one who was already badly hurt comes right over the rail. */
   private gaff(p: PlayerSchema, man: number): void {
-    const from = this.kit.where(p, { x: 0, y: 0, z: 0 }), guard = man >= 100, f = this.kit.battle.foes[Math.floor(man / 3)], id = guard ? man - 100 : man % 3, list = guard ? this.kit.guards : f?.crew;
+    const from = this.kit.where(p, { x: 0, y: 0, z: 0 }), guard = man >= 100, f = this.kit.battle.foes[Math.floor(man / FOE_MEN)], id = guard ? man - 100 : man % FOE_MEN, list = guard ? this.kit.guards : f?.crew;
     let at: Vec3 | undefined;
     list?.each((i, o) => { if (i === id) at = { ...o }; });
     if (!list || !at) return;
