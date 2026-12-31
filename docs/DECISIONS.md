@@ -313,3 +313,9 @@
 **A tornado comes only in a storm,** one at a time, in 0.55 of storms. It pulls within 80 m and takes a ship within 25 m; outside 50 m full sail beats it. It costs the crew 35 and never kills. The cargo lies in a ring 40 to 90 m out. It keeps 52 m from the side of every rock, and clear of islands, havens and the edge.
 
 **Whoever is thrown falls no faster than 9 m/s,** so they come up in about 7 s. A page pushes swimmers only from ships the server says are still there.
+
+**Once it has broken our ship, a tornado thins away in about 10 s,** so Bo can come. What it holds always breaks, even if she runs or is full of water. Her men on our deck go over the side when it takes her.
+
+**Smoke's bomb is 8.4 m across and lands where it is aimed; in the great fog nothing is seen past about 70 m,** for raiders lie at 25 to 60 m and one must still be able to aim from inside.
+
+**A helm put hard over at once always gets clear of the whirlpool.** Its eye opens off the ship's own beam, on the side away from whoever called it.
