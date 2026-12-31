@@ -100,7 +100,7 @@ export class Calls {
     this.from = t; this.at = t + u.warn; this.shows.shout = u.warn + STAYS;
     this.flare.slot = slot; this.flare.left = u.warn;
     const g = v.crew[slot]?.group.position;
-    v.audio.roar(slot === v.net.slot || !g ? 0 : g.distanceTo(v.camera.position), hero);
+    v.audio.roar(slot === v.net.slot || !g ? 0 : g.distanceTo(v.camera.position), hero, v.audio.voices?.say(hero, 'ult', slot === v.net.slot ? undefined : g));
   }
   ult(m: { k: string; slot: number; hero: number; t: number }, v: View): void {
     if (m.k === 'call') {

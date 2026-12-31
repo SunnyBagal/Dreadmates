@@ -1,0 +1,89 @@
+{
+ "refs": {
+  "bo": {
+   "ref": "bo-ref-0-2",
+   "shout": "bo-shout-0-3"
+  },
+  "rook": {
+   "ref": "rook-ref-0-3",
+   "shout": "rook-shout-0-2"
+  },
+  "ember": {
+   "ref": "ember-ref-0-1",
+   "shout": "ember-shout-0-1"
+  },
+  "nix": {
+   "ref": "nix-ref-0-3",
+   "shout": "nix-shout-0-3"
+  },
+  "tully": {
+   "ref": "tully-ref-0-2",
+   "shout": "tully-shout-0-4"
+  },
+  "gale": {
+   "ref": "gale-ref-0-3",
+   "shout": "gale-shout-0-2"
+  },
+  "silk": {
+   "ref": "silk-ref-0-1",
+   "shout": "silk-shout-0-2"
+  },
+  "saffron": {
+   "ref": "saffron-ref-0-1",
+   "shout": "saffron-shout-0-4"
+  },
+  "juno": {
+   "ref": "juno-ref-0-2",
+   "shout": "juno-shout-0-2"
+  },
+  "marlow": {
+   "ref": "marlow-ref-0-3",
+   "shout": "marlow-shout-0-1"
+  },
+  "smoke": {
+   "ref": "smoke-ref-0-3",
+   "shout": "smoke-shout-0-1"
+  }
+ },
+ "bo": {},
+ "rook": {
+  "ult": ["rook-ult-0-4", "rook-ult-0-1"],
+  "foe": ["rook-foe-0-4", "rook-foe-0-3"]
+ },
+ "ember": {
+  "ult": ["ember-ult-0-1", "ember-ult-0-4"],
+  "foe": ["ember-foe-0-4", "ember-foe-0-3"]
+ },
+ "nix": {
+  "ult": ["nix-ult-0-3", "nix-ult-0-4"],
+  "foe": ["nix-foe-0-1", "nix-foe-0-2"]
+ },
+ "tully": {
+  "ult": ["tully-ult-0-4", "tully-ult-0-3"],
+  "foe": ["tully-foe-0-2", "tully-foe-0-3"]
+ },
+ "gale": {
+  "ult": ["gale-ult-0-2", "gale-ult-0-1"],
+  "foe": ["gale-foe-0-1", "gale-foe-0-4"]
+ },
+ "silk": {
+  "ult": ["silk-ult-0-1", "silk-ult-0-4"],
+  "foe": ["silk-foe-0-2", "silk-foe-0-4"]
+ },
+ "saffron": {
+  "ult": ["saffron-ult-0-3", "saffron-ult-0-1"],
+  "foe": ["saffron-foe-0-2", "saffron-foe-0-4"]
+ },
+ "juno": {
+  "ult": ["juno-ult-0-1", "juno-ult-0-2"],
+  "foe": ["juno-foe-0-1", "juno-foe-0-4"]
+ },
+ "marlow": {
+  "ult": ["marlow-ult-0-3", "marlow-ult-0-1"],
+  "foe": ["marlow-foe-0-1", "marlow-foe-0-3"]
+ },
+ "smoke": {
+  "ult": ["smoke-ult-0-2", "smoke-ult-0-1"],
+  "foe": ["smoke-foe-0-1", "smoke-foe-0-3"]
+ }
+}

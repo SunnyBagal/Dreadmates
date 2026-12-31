@@ -31,6 +31,8 @@ Music is played by instruments made in code (`client/src/music`): no recordings 
 
 The dates are as Wikipedia gives them. The arrangements are ours. All three are sung by a model on our own computer: see `docs/SHANTIES.md` for it, its licence and the settings. The band plays the tunes alone when a file is missing.
 
+The pirates' spoken lines (`client/public/voices`) are made by Qwen3-TTS, Apache 2.0 for code and weights, on our own computer from descriptions we wrote. No voice copies a real person or another game's character: see `docs/VOICES.md`.
+
 Checked, not included:
 
 | Asset | Licence | Note |
