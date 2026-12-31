@@ -5,7 +5,7 @@ import { Builder } from './build.ts';
 import type { Env } from './env.ts';
 import type { Kit } from './kit.ts';
 import { barrel, itemMaterial, planks, powderKeg } from './models/index.ts';
-import { pearls, relic, rum, silver, spice } from './riches.ts';
+import { pearls, relic, rum, silver, spice, opal } from './riches.ts';
 import { woodTextures } from './textures.ts';
 import { submerge } from './water.ts';
 
@@ -148,8 +148,10 @@ export class LootView {
     const made = (draw: (b: Builder) => void, mat: THREE.Material): Stack => { const b = new Builder(); draw(b); const s = one(b, mat); this.stacks.push(s); return s; };
     // Bright enough to catch the eye from across a beach.
     const shine = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.35, emissive: 0x20262a, emissiveIntensity: 0.6 }), env);
+    // Lit from within, by day and by night.
+    const ember = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0.1, emissive: 0xc8420a, emissiveIntensity: 0.9 }), env);
     this.stackOf = { [LOOT.CHEST]: chests, [LOOT.COFFER]: chests, [LOOT.FRUIT]: this.stacks[1], [LOOT.BARREL]: this.stacks[2], [LOOT.POWDER]: this.stacks[3], [LOOT.HOARD]: this.stacks[4], [LOOT.PLANKS]: this.stacks[5],
-      [LOOT.RUM]: made(rum, soft), [LOOT.SPICE]: made(spice, soft), [LOOT.SILVER]: made(silver, shine), [LOOT.PEARLS]: made(pearls, shine), [LOOT.RELIC]: made(relic, metal) };
+      [LOOT.RUM]: made(rum, soft), [LOOT.SPICE]: made(spice, soft), [LOOT.SILVER]: made(silver, shine), [LOOT.PEARLS]: made(pearls, shine), [LOOT.RELIC]: made(relic, metal), [LOOT.OPAL]: made(opal, ember) };
 
     // X marks the spot: two strokes of red paint that follow the ground.
     const g = new THREE.PlaneGeometry(1, 1, 12, 5);

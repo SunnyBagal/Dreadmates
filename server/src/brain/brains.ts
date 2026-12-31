@@ -1,5 +1,5 @@
 import { BODIES,
-  ACT, BO, BTN, FOOD, FRAME, HELM, HERO, ISLANDS, ITEM, LAIR, LEAK, LOOT, PLAYER, ORDER, RAIDER_SIZE, ROCKS, STATION, TRADER, berthOf, clamp, digSite, foeOf, groundHeight, inWreck, inland, islandAt, isBucket, isClimbing, leakage, onDeck, onFoe, onShip, shutSide, shipToWorld, sightNow, stationById, worldToShip, worldY, wrapAngle,
+  ACT, BO, BTN, FOOD, FRAME, HELM, HERO, ISLANDS, ITEM, LAIR, LEAK, LOOT, PLAYER, ORDER, RAIDER_SIZE, ROCKS, SHOALS, STATION, TRADER, berthOf, clamp, digSite, foeOf, groundHeight, inWreck, inland, islandAt, isBucket, isClimbing, leakage, onDeck, onFoe, onShip, shutSide, shipToWorld, sightNow, stationById, worldToShip, worldY, wrapAngle,
   NIGH, goesWith, type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
 import { MOOD } from '../captain.ts';
@@ -693,7 +693,7 @@ export class Brains {
   clearAhead(seconds: number): boolean {
     const s = this.world.sim, far = Math.max(3, s.speed) * seconds + 12, sin = Math.sin(s.heading), cos = Math.cos(s.heading), wide = this.world.def.beam + 7;
     const hits = (x: number, z: number, r: number): boolean => { const dx = x - s.x, dz = z - s.z, along = clamp(dx * sin + dz * cos, 0, far); return Math.hypot(dx - sin * along, dz - cos * along) < r + wide; };
-    return !ROCKS.some((r) => hits(r.x, r.z, r.r)) && !ISLANDS.some((i) => hits(i.x, i.z, i.r * 1.1 + 4)) && Math.hypot(s.x + sin * far, s.z + cos * far) < 1040;
+    return !ROCKS.some((r) => hits(r.x, r.z, r.r)) && !SHOALS.some((r) => hits(r.x, r.z, r.r)) && !ISLANDS.some((i) => hits(i.x, i.z, i.r * 1.1 + 4)) && Math.hypot(s.x + sin * far, s.z + cos * far) < 1040;
   }
 }
 const NOTHING: readonly PlayerInput[] = [];

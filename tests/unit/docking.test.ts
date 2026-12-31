@@ -24,7 +24,8 @@ describe.each(SHIPS)('Bo brings the $name in', (d) => {
         if (doing === MATE.WAITING) took = i / 60;
       }
       expect(took, 'never arrived').toBeGreaterThan(0);
-      expect(took).toBeLessThan(150);
+      // Cinderhorn and Penny Cay lie further apart than any two islands did before.
+      expect(took).toBeLessThan(Math.hypot(from.x - to.x, from.z - to.z) > 1100 ? 170 : 150);
       expect(Math.hypot(s.x - b.x, s.z - b.z)).toBeLessThan(0.1);
       expect(Math.abs(Math.sin(s.heading))).toBeLessThan(0.02);
       expect(s.anchor).toBe(1);
