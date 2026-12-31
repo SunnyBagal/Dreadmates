@@ -9,6 +9,8 @@ function meet(aces: number[], far = 20) {
   room.cheat('a', { at: [0, 0, 0], anchor: 0, sail: 1, speed: 8, holdFire: true, foe: { far, bearing: 1.57, heading: 0 }, aces });
   const f = r.battle.foes[0], off = far, hold = () => Object.assign(f, { x: r.sim.x + Math.cos(r.sim.heading) * off, z: r.sim.z - Math.sin(r.sim.heading) * off, heading: r.sim.heading });
   r.battle.holdFire = false;
+  // Nor do ours go off: Bo has shot one of them dead before he ever began.
+  r.battle.fire = () => false;
   // Her guns are kept quiet, and her muskets do nobody harm: what is tried here is the heroes.
   const step = () => { hold(); f.gag = 1; r.state.hp[a.slot] = HP.full; room.step(); }, until = (done: () => boolean, seconds = 14) => { let n = 0; for (; n < seconds * 60 && !done(); n++) step(); return n / 60; };
   const play = () => acePlay(r.state.foes[0].aces), news = () => room.sent.filter((m) => m.type === 'news').map((m) => m.m?.id ?? m.m);

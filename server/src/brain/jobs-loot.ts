@@ -1,4 +1,4 @@
-import { ACT, BTN, COUNTER_AT, FRAME, HERO, LOOT, ORDER, PIT, TRADER, TREASURE, atTrader, digSite, inWreck, PLAYER, SHARK, worth, isBucket, landFloor, onShip } from '@dreadmates/shared';
+import { BO, ACT, BTN, COUNTER_AT, FRAME, HERO, LOOT, ORDER, PIT, TRADER, TREASURE, atTrader, digSite, inWreck, PLAYER, SHARK, worth, isBucket, landFloor, onShip } from '@dreadmates/shared';
 import type { Brains } from './brains.ts';
 import { JOB } from './kinds.ts';
 import { DONE, FAIL, GOING, flat, vec, type Job, type Mind } from './mind.ts';
@@ -58,6 +58,8 @@ const SWIM: Job = {
   id: JOB.SWIM, name: 'swim for loot', fills: true,
   seek(b, m, offer) {
     const { st, sim } = b.world, { p } = m;
+    // Bo minds the ship. He goes in after a barrel only if he was sent for loot.
+    if (p.slot === BO && m.order !== ORDER.LOOT) return;
     if (p.load || b.foe || !still(b) || sim.flood > 0.3 || st.hp[p.slot] < 50 || !(onShip(p.frame) || (p.frame === FRAME.WATER && m.job === SWIM))) return;
     if (st.sharks.some((s) => s.act !== SHARK.GONE && s.act !== SHARK.DEAD)) return;
     for (let i = 0; i < st.loot.length; i++) {

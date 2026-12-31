@@ -27,6 +27,8 @@ const LED = 20;
 const BREATH = 6;
 /** Metres from which a raider we are after is one to sail after, and not one to fight. */
 const OFF = 150, CLOSE = 80;
+/** Seconds from sinking at which Bo lets go of the wheel in a fight to patch her, if nobody else has. */
+const DROWNING = 45;
 /** Seconds from the berth he was sent to within which he passes loose cargo by. */
 const NEARLY = 60;
 
@@ -83,8 +85,9 @@ export class Brains {
   count(id: number, but?: Mind): number { let n = 0; for (const m of this.minds) if (m !== but && m.job?.id === id && !m.down) n++; return n; }
   /** How many others are at a job aboard, or have been told to do it and are on their way. */
   working(id: number, order: number, but: Mind): number { let n = 0; for (const m of this.minds) if (m !== but && !m.down && (m.job?.id === id || (m.order === order && onShip(m.p.frame)))) n++; return n; }
-  /** A person at this station, or walking up to it. They always have first call on it, until they have stood there a while and not taken it. */
+  /** A person at this station, or walking up to it. They always have first call on it, until they have stood there a while and not taken it. The wheel is Bo's until somebody takes it with F, however near they come. */
   spoken(station: number): boolean {
+    if (station === STATION.HELM) return this.steered;
     const s = stationById(this.world.def, station);
     for (const p of this.folk) {
       if (p.bot || !onShip(p.frame) || this.world.st.hp[p.slot] <= 0) continue;
@@ -98,6 +101,7 @@ export class Brains {
   }
   /** A person close by for whom F would be this station, and who has come for it. They have it from whoever holds it. */
   wanted(station: number): PlayerSchema | undefined {
+    if (station === STATION.HELM) return undefined;
     const w = this.world, s = stationById(w.def, station);
     if (s) for (const p of this.folk) {
       if (p.bot || p.frame !== FRAME.SHIP || p.station !== STATION.NONE || w.st.hp[p.slot] <= 0) continue;
@@ -508,6 +512,22 @@ export class Brains {
   }
   get full(): boolean { return this.world.st.food >= FOOD.most; }
 
+  /** Are any of a raider's men on our deck, or is she hauling on a line to it? */
+  get trespass(): boolean { return this.world.battle.foes.some((f) => f.sailing && (f.tricks.hooked || f.crew!.fencers.men.some((o, i) => o.over && (f.men >> i & 1) === 1))); }
+  /** Bo has the wheel of a ship under way. He keeps it: only an order takes him off, boarders, a friend's life, the anchor, or a ship that leaks with no raider near or is about to go down. */
+  private wedded(m: Mind): boolean { return m.p.slot === BO && m.p.station === STATION.HELM && m.job?.id === JOB.STEER && m.order === ORDER.NONE && this.world.sim.anchor <= 0.6; }
+  private worth(job: Job): boolean {
+    const { helm, sim, def } = this.world;
+    switch (job.id) {
+      case JOB.STEER: case JOB.WEIGH: case JOB.MOOR: case JOB.RESCUE: case JOB.REVIVE: return true;
+      case JOB.FIGHT: return this.trespass;
+      case JOB.MEND: case JOB.BAIL: return !this.foe || this.doom < DROWNING;
+      // Lying still beside what she was brought to.
+      case JOB.HOOK: case JOB.RAISE: return !!helm.errand && sim.speed < 1.2 && flat(helm.errand, sim) < def.beam + 9;
+      default: return false;
+    }
+  }
+
   /** Weigh up everything there is to do. */
   private think(m: Mind): void {
     const { st } = this.world, p = m.p;
@@ -515,8 +535,9 @@ export class Brains {
     if (m.saving && (m.order === ORDER.MEND || m.order === ORDER.BAIL) && this.settled(m) && (needs(this) || st.ship.flood > 0.03)) m.order = m.order === ORDER.MEND ? ORDER.BAIL : ORDER.MEND;
     else if (m.order && this.settled(m)) { const was = m.order; m.order = ORDER.NONE; if (was !== ORDER.FIGHT || this.beaten) this.say(m, `did${was}` as Line, 1); }
     let best: Job | undefined, at = -1, top = -Infinity;
-    const wanted = ORDERED[m.order];
+    const wanted = ORDERED[m.order], wedded = this.wedded(m);
     for (const job of JOBS) {
+      if (wedded && !this.worth(job)) continue;
       if (!this.free && !job.old) continue;
       if (m === this.gunner && !ON_GUNS.includes(job.id)) continue;
       if (m.kept && (!SAFE.includes(job.id) || (p.load && !job.laden && job.id !== JOB.IDLE))) continue;
