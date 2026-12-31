@@ -11,5 +11,5 @@ export const SAYS: Readonly<Record<number, { says: string; q: string; ult: strin
   [HERO.SAFFRON]: { says: 'Gather round.', q: 'Stand by the pot to set your weapons alight, and to catch your breath. Press again to kick it over at boarders.', ult: 'Call it with friends close by. Everyone breathes fire. It burns a little going down.' },
   [HERO.JUNO]: { says: 'He does what I look at.', q: 'Look at a gunner, a guardian or loot, and Figs goes for it. Stand by the man he is on.', ult: 'Within 55 metres of a raider. Fire on her and the bang sends the family home sooner.' },
   [HERO.MARLOW]: { says: 'Stand still. It hurts less.', q: 'Aim a little over him: the iron drops. Put one in her side and she can hardly turn.', ult: 'Look at a raider within 90 metres, and keep our own ship well clear of the splash.' },
-  [HERO.SMOKE]: { says: 'Look at the pretty light.', q: 'Throw it over their heads, then look away. Everyone under it shows through the dark.', ult: 'Look where you want them to go. Near rocks is good. Near another raider is better.' },
+  [HERO.SMOKE]: { says: 'Blink, and I was never here.', q: 'Throw it at their feet. You see their outlines, they see nothing.', ult: 'Call it, then change course. Hold your fire until you know where you want them to look.' },
 };

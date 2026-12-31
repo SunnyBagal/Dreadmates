@@ -26,7 +26,7 @@ export class Boarders {
       if (!foe.sailing || far > BOARD.left) { for (let i = 1; i < men.length; i++) if (men[i].over && up(i)) this.lose(i); return; }
       this.idle = this.men.here.length ? 0 : this.idle + DT;
     }
-    const come = foe.sailing && !foe.boarded && foe.captain.mood === MOOD.BOARD, home = this.idle > BOARD.bored || foe.captain.mood === MOOD.AWAY || foe.boarded;
+    const come = foe.sailing && !foe.boarded && /* Nobody leaps into a fog. */ !foe.ruses.lost && foe.captain.mood === MOOD.BOARD, home = this.idle > BOARD.bored || foe.captain.mood === MOOD.AWAY || foe.boarded;
     this.near = close && come ? this.near + DT : 0;
     if (!close || this.wait > 0) return;
     for (let i = 1; i < men.length; i++) {

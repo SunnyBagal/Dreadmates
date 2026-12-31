@@ -1,5 +1,5 @@
 import {
-  BLOWS_ON, BOON, CHARGE, FLARE, FLEET, FOE_MEN, FRAME, HERO, ITEM, STATION, STRAW, VERB, WORK, aimAt, falseShip, fooledBy, foeOf, LIKE, likeMan, lookedAt, onFoe, onShip, packLike, passes,
+  BLOWS_ON, BOON, CHARGE, BOMB, FLEET, FOE_MEN, FRAME, HERO, ITEM, STATION, STRAW, VERB, WORK, aimAt, falseShip, fooledBy, foeOf, LIKE, likeMan, lookedAt, onFoe, onShip, packLike, passes,
   shipToWorld, strawOut, type PlayerInput, type Pose, type Vec3,
 } from '@dreadmates/shared';
 import type { Foe } from '../foe.ts';
@@ -85,20 +85,20 @@ export class Silk implements HeroPart {
     return true;
   }
   private burst(at: Soot, blown: boolean): void {
-    const { kit } = this, flare = this.under(at);
-    if (flare) {
-      kit.pair('flash', flare.slot, at.slot, at);
+    const { kit } = this, smoke = this.under(at);
+    if (smoke) {
+      kit.pair('flash', smoke.slot, at.slot, at);
       kit.near(at, FLASH.reach, (f) => { f.list.strike(f.id, FLASH.harm, 0, 0, at.slot, true); f.list.feel?.(f.id, VERB.BLIND, 1, STRAW.blind, at.slot, at); kit.harm(at.slot, FLASH.harm); }, KIND.MEN | KIND.GUARDS | KIND.BEASTS);
     }
     kit.near(at, STRAW.soot * (blown ? 7 : 1), (f) => { f.list.feel?.(f.id, VERB.BLIND, 1, STRAW.blind, at.slot, at); }, KIND.MEN | KIND.GUARDS | KIND.BEASTS | (blown ? KIND.SHIPS : 0));
     kit.tell('able', { t: kit.st.t, hero: HERO.SILK, k: 'soot', slot: at.slot, x: at.x, y: at.y, z: at.z, wide: blown ? 3 : 1 });
   }
-  /** One of Smoke's flares, burning over this place. */
+  /** One of Smoke's bombs, whose smoke lies over this place. */
   private under(at: Vec3): WorkSchema | undefined {
-    const w = this.kit.work(WORK.FLARE);
+    const w = this.kit.work(WORK.BOMB);
     if (!w) return undefined;
     const x = at.x, y = at.y, z = at.z, o = this.world(w.frame, w.x, w.y, w.z);
-    return Math.hypot(o.x - x, o.y - y, o.z - z) < FLARE.reach ? w : undefined;
+    return Math.hypot(o.x - x, o.y - y, o.z - z) < BOMB.wide + 0.6 ? w : undefined;
   }
   /** Gone. If it was the one Silk could change places with, that is now the one before it, if there is one here. */
   private drop(s: Double): void {

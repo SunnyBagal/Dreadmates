@@ -1,4 +1,4 @@
-import { BOON, type Pose } from '@dreadmates/shared';
+import { BOON, glimpsed, type Pose } from '@dreadmates/shared';
 import type { Foe } from './foe.ts';
 import type { PlayerSchema, VoyageState } from './schema.ts';
 
@@ -30,16 +30,20 @@ export interface Seeming { x: number; z: number; heading: number; speed: number 
 /** What the raiders and the guardians are given to see that is not so. Whoever picks somebody to go for asks here. */
 export class Ruses {
   readonly dolls: Doll[] = [];
-  /** Set while there are false ships about: where this raider's next shot goes, if not at us. */
+  /** Set while there are false ships about, or fog: where this raider's next shot goes, if not at us. */
   seeming: ((f: Foe, ours: Pose) => Seeming | undefined) | undefined;
-  /** Set while a false light burns: what this raider's captain steers for, if not for us. */
+  /** Set while she is led astray: what this raider's captain steers for, if not for us. */
   lure: ((f: Foe) => { x: number; z: number } | undefined) | undefined;
-  /** Set at the same time: would a gun of ours, going off now, take them by surprise? */
+  /** Set while we lie hidden in fog: has this raider lost sight of us and everybody aboard? */
+  lost: ((f: Foe) => boolean) | undefined;
+  /** Who of us stands in the smoke of a bomb. */
+  readonly smoked = new Set<number>();
+  /** Set at the same time as `seeming`: would a gun of ours, going off now, take them by surprise? */
   ambush: (() => boolean) | undefined;
   private st: VoyageState;
   constructor(st: VoyageState) { this.st = st; }
   /** Nobody notices them just now. */
-  unseen(slot: number): boolean { return slot >= 0 && ((this.st.boons[slot] ?? 0) & BOON.UNSEEN) !== 0; }
+  unseen(slot: number): boolean { return slot >= 0 && (((this.st.boons[slot] ?? 0) & BOON.UNSEEN) !== 0 || this.smoked.has(slot) && !glimpsed(this.st.t, slot)); }
   /** Something has gone off within `reach` of a place in this frame's own space. */
   jolt(frame: number, at: { x: number; y: number; z: number }, reach: number): void { for (const d of [...this.dolls]) if (d.frail && d.frame === frame && Math.hypot(d.x - at.x, d.y + 0.9 - at.y, d.z - at.z) < reach) d.hit(); }
   drop(d: Doll): void { const i = this.dolls.indexOf(d); if (i >= 0) this.dolls.splice(i, 1); }
