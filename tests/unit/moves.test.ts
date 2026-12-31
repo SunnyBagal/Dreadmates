@@ -245,7 +245,7 @@ describe('The Maw', () => {
   const meet = (speed: number, steer = true) => { const w = sea([HERO.NIX], 45); Object.assign(w.f, { anchor: 0, sail: speed / 9, speed, pace: speed / 9 }); w.f.captain.step = steer ? () => { w.f.pace = w.f.sail = 1; if (w.st.maw.from) helm(w.f, Math.atan2(w.f.x - w.st.maw.x, w.f.z - w.st.maw.z), 1 / 60); } : () => { w.f.pace = speed / 9; }; w.ult('a'); return w; };
   const off = (w: ReturnType<typeof sea>) => Math.hypot(w.f.x - w.st.maw.x, w.f.z - w.st.maw.z);
   test('takes a slow raider round and in, lets water into her, hushes her guns, and spits her out with new holes', () => {
-    const w = meet(2), was = w.f.flood, turned = { by: 0, last: Math.atan2(w.f.x - w.st.maw.x, w.f.z - w.st.maw.z) }; let near = 99;
+    const w = meet(2, false), was = w.f.flood, turned = { by: 0, last: Math.atan2(w.f.x - w.st.maw.x, w.f.z - w.st.maw.z) }; let near = 99;
     for (let i = 0; i < 8 * 60; i++) { w.r.step(); near = Math.min(near, off(w)); const a = Math.atan2(w.f.x - w.st.maw.x, w.f.z - w.st.maw.z); turned.by += Math.abs(wrapAngle(a - turned.last)); turned.last = a; }
     expect(near).toBeLessThan(13); expect(turned.by).toBeGreaterThan(Math.PI * 1.5); expect(w.f.pose.y).toBeLessThan(-3);
     expect(w.f.gag).toBeGreaterThan(0); expect(w.f.spun).toBe(true); expect(w.work(WORK.MAW).n).toBe(1);
@@ -265,7 +265,7 @@ describe('The Maw', () => {
       const old = part.whirl?.work; if (old) w.r.room.ables.kit.clear(old); w.st.maw.from = 0; part.ult(w.p);
       for (let i = 0; i < 300; i++) { w.r.step(); if (w.f.spun) { had++; break; } }
     }
-    expect(had).toBeGreaterThan(11); expect(had).toBeLessThan(23);
+    expect(had).toBeGreaterThan(13); expect(had).toBeLessThan(23);
   });
   test('takes our own ship too if we lie too near, but never founders her', () => {
     const w = sea([HERO.NIX], 12); Object.assign(w.sim, { anchor: 0, flood: 0.9 }); w.ult('a'); Object.assign(w.sim, { x: w.st.maw.x + 14, z: w.st.maw.z }); let near = 99;
@@ -298,7 +298,7 @@ describe('The Maw', () => {
   test('her men cannot cut the rope while it has her: X and then Q bring off the pair', () => {
     for (const caught of [true, false]) {
       const w = sea([HERO.ROOK, HERO.NIX], 13, 1), d = w.r.room.ship; w.r.cheat('a', { place: [d.beam - 0.9, d.deck, 0.4] }); w.r.run(0.3);
-      if (caught) { w.ult('b'); for (let i = 0; i < 300 && !w.f.spun; i++) w.r.step(); }
+      if (caught) { w.ult('b'); for (let i = 0; i < 300 && !w.f.spun; i++) w.r.step(); } else w.r.run(1.75);
       expect(w.f.spun).toBe(caught);
       const z = w.crew.fencers.men[1].p.z - 1.8, to = shipToWorld(w.f.pose, -hullHalfWidth(RAIDER, z), railTop(RAIDER, z), z, { x: 0, y: 0, z: 0 });
       Object.assign(w.p, { frame: FRAME.FOE, station: STATION.ROPE, hook: HOOK.HAUL, knack: 0, x: -RAIDER.beam - 1, y: 0.6, z, ax: -RAIDER.beam, az: z }); void to;

@@ -80,10 +80,10 @@ describe('the great wave', () => {
   test('rolls a raider caught side-on: water in her, her guns wet, her men down', () => {
     const o = sea(60, { foe: { far: 60, bearing: 0.5, heading: Math.PI / 2 } }); Object.assign(o.foe, { speed: 0, sail: 0, anchor: 1 });
     o.foe.adrift = true;
-    call(o); let gag = 0, held = false; const flood = o.foe.flood;
-    for (let i = 0; i < SWELL.lasts * 60; i++) { o.r.step(); gag = Math.max(gag, o.foe.gag); held ||= !!(o.st.foes[0].fencers[1].plight & PLIGHT.HELD); }
+    call(o); let gag = 0, down = false; const flood = o.foe.flood;
+    for (let i = 0; i < SWELL.lasts * 60; i++) { o.r.step(); gag = Math.max(gag, o.foe.gag); down ||= [0, 1, 2, 3].every((i) => !o.foe.crew.up(i) || o.st.foes[0].fencers[i].plight & PLIGHT.HELD); }
     expect(o.told('rolled').filter((m) => m.m.ship === 1)).toHaveLength(1);
-    expect(o.foe.flood).toBeGreaterThanOrEqual(flood + RIDE.water - 0.01); expect(gag).toBeGreaterThan(RIDE.guns - 0.5); expect(held).toBe(true);
+    expect(o.foe.flood).toBeGreaterThanOrEqual(flood + RIDE.water - 0.01); expect(gag).toBeGreaterThan(RIDE.guns - 0.5); expect(down).toBe(true); expect([0, 1, 2, 3].some((i) => o.foe.crew.up(i))).toBe(true);
   });
   test('no raider rides it: with her stern to it she is rolled and stopped, and only her bow saves her', () => {
     for (const [heading, times] of [[0, 1], [Math.PI, 0]]) {
@@ -104,10 +104,10 @@ describe('the great wave', () => {
   test('everybody by our rail goes over the side with it, off the wheel and the guns too, and those amidships stay', () => {
     const d = SHIPS[0], z = 2, by = hullHalfWidth(d, z) - 0.7;
     expect(over([[by, d.deck, z], [-by, d.deck, z], [0, d.deck, -1.6]]).wet).toEqual([true, true, false]);
-    const gun = over([[0, d.deck, 3], [0, d.deck, 1]], (o) => o.r.cheat('a', { station: STATION.CANNON })); expect(gun.wet[0]).toBe(true);
+    const gun = over([[by, d.deck, z], [0, d.deck, -1.6]], (o) => o.r.cheat('a', { station: STATION.CANNON })); expect(gun.wet).toEqual([true, false]);
   });
   test('with nobody by it the nearest goes, the captain at his wheel among them, and nobody at all if all are below', () => {
-    const d = SHIPS[0], a = over([[0.2, d.deck, 3], [0, d.deck, 1]]); expect(a.wet.filter(Boolean)).toHaveLength(1); expect(a.step).toBeLessThan(0.3);
+    const d = SHIPS[0], a = over([[0.4, d.deck, -1.6], [0, d.deck, -1.6]]); expect(a.wet).toEqual([true, false]); expect(a.step).toBeLessThan(0.3);
     const helm = over([[0, d.deck, 0]], (w) => w.r.cheat('a', { station: STATION.HELM })); expect(helm.wet).toEqual([true]);
     expect(over([[0, d.hold.floor, (d.hold.z0 + d.hold.z1) / 2]]).wet).toEqual([false]);
   });

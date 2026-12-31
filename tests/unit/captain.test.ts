@@ -59,7 +59,8 @@ describe("a raider's captain", () => {
   });
   it('turns her bow into the great wave', () => {
     const w = chase(); w.r.battle.holdFire = true;
-    w.room.cheat('a', { swell: 0 });
+    // Far enough off that she has time to come round. One caught before that is rolled, and may lose her captain over the side.
+    w.f.z += 60; w.room.cheat('a', { swell: 0 });
     let best = 9; w.sail(SWELL.lasts, () => { const d = w.r.state.swell.dir + Math.PI; best = Math.min(best, Math.abs(wrapAngle(w.f.heading - d))); });
     expect(best).toBeLessThan(0.7);
   });
