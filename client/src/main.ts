@@ -34,7 +34,7 @@ import { Spyglass } from './spyglass.ts';
 import { Stats } from './stats.ts';
 import { Feel } from './feel.ts';
 import { C, S } from './timeline.ts';
-import { Warm } from './warm.ts';
+import { Warm, drawn } from './warm.ts';
 import { Weapons } from './weapons.ts';
 import { BucketView } from './scene/bucket.ts';
 import { lookOf } from './scene/newcomers.ts';
@@ -332,15 +332,18 @@ function frame(now: number): void {
 
   renderer.info.reset();
   if (mode === 'title' && warm.done) return;
+  const drawing = performance.now(), weigh = easing && warm.done && pace.asks;
   if (warm.shown) wake.render(renderer, camera.position.x, camera.position.z, dt);
   if (mode === 'choosing') chooser.frame(renderer, dt); else warm.render();
   if (!warm.done) return;
   stats.calls = renderer.info.render.calls;
   stats.triangles = renderer.info.render.triangles;
   const script = performance.now() - start;
+  if (weigh) drawn(renderer.getContext());
+  const chip = weigh ? performance.now() - drawing : undefined;
   stats.frame(raw, script);
   if (mode === 'playing') feel.frame(raw, net, easing ? pace.sharp : 1, storm);
-  if (pace.frame(raw, script) && easing) { resize(); save('pace', pace.kept); }
+  if (pace.frame(raw, script, chip) && easing) { resize(); save('pace', pace.kept); }
   stats.show(now, net, renderer.info, `${canvas.width}x${canvas.height}`);
 }
 
