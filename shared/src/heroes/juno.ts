@@ -13,10 +13,10 @@ export const errand = (far: number): number => Math.max(FIGS_DOES.least, far / F
 export const hop = (far: number, k: number): number => 4 * k * (1 - k) * Math.min(5, 0.6 + far * 0.16);
 
 export const FAMILY = {
-  reach: 40, many: 12, lasts: 10,
+  reach: 55, many: 12, lasts: 10,
   /** Seconds each of our own balls into her takes off their stay, and what a second is worth with nobody, one, two or three of hers still up to chase them. */
-  fright: 3, chased: [1, 1.15, 1.35, 1.6] as readonly number[],
-  /** Things they bring home, at most, and seconds between them. */ steals: 3, every: 2.6,
+  fright: 2, chased: [1, 1.15, 1.35, 1.6] as readonly number[],
+  /** Things they bring home, at most, and seconds between them. */ steals: 3, every: 1.9, /** Each time a plank of her side goes too: how big a hole it leaves, and the water that comes in at once. */ hole: 1.5, gulp: 0.035,
 } as const;
 /** How much of their stay is left after a step, with so many men up to drive them out. */
 export const chasedOut = (left: number, men: number, dt: number): number => left - dt * (FAMILY.chased[Math.min(men, FAMILY.chased.length - 1)]);

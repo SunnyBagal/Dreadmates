@@ -5,7 +5,7 @@ import type { Pose, Vec3 } from '../sailing.ts';
  * for `holds` seconds, unless a friend spends `free` of them pulling it out. In a raider's side it tows a cask for `tows` seconds, unless they chop the line for `chop`:
  * she loses `drags` of her way each second, down to `least` metres a second, and her wheel turns no further than `helm`.
  */
-export const IRON = { speed: 38, up: 0.05, gravity: 12, near: 0.4, harm: 38, holds: 4, free: 1.1, tows: 12, chop: 2.6, drags: 0.5, least: 2.2, helm: 0.22, life: 3 } as const;
+export const IRON = { speed: 38, up: 0.05, gravity: 12, near: 0.4, harm: 38, holds: 4, free: 1.1, tows: 10, chop: 2.2, drags: 0.45, least: 2.2, helm: 0.22, life: 3 } as const;
 /** How it leaves the hand, for somebody looking along `dir`. */
 export function ironAway(dir: Vec3, out: Vec3): Vec3 {
   const flat = Math.hypot(dir.x, dir.z) || 1e-6, up = Math.min(1.3, Math.atan2(dir.y, flat) + IRON.up), c = Math.cos(up) * IRON.speed;
@@ -22,7 +22,7 @@ export function ironAt(from: Vec3, v: Vec3, age: number, out: Vec3): Vec3 {
  * The whale. It settles on a place `rises` seconds before it comes up there, so whoever turns hard in that time is missed. Hull within `full` metres of it is thrown
  * `high` metres out of the sea, and within `near` half as much. Its tail comes down at `slap`. `soaks` is how near it our own ship is wetted and we are thrown.
  */
-export const WHALE = { reach: 90, rises: 1, slap: 3.7, lasts: 5, full: 6, near: 13, high: 3.4, flood: 0.24, harm: 45, flat: 2.6, gag: 8, tail: 0.07, soaks: 17, thump: 24, wet: 4 } as const;
+export const WHALE = { reach: 90, rises: 1, slap: 3.7, lasts: 5, full: 6, near: 13, high: 3.4, flood: 0.16, harm: 45, flat: 2.6, gag: 6, tail: 0.04, soaks: 17, thump: 24, wet: 4 } as const;
 /** How far up a ship it has struck is thrown, 0 to 1, so many seconds after it settled on the place. */
 export function tossed(age: number): number {
   const t = age - WHALE.rises;
