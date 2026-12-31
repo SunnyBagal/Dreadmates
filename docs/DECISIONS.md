@@ -206,7 +206,7 @@
 
 **Sponsor slots are empty boxes,** outlined only with `?ads=1`, and left out where the window is too small.
 
-**There may be two raiders, never more.** Pairs come only to a crew that has sold a few chests, or one if they sail the Galleon. The first raider of a voyage is gentle. They mend, pump, duck and board, and a sunk one leaves one barrel for certain, the rest by luck.
+**There may be two raiders, never more.** Pairs come only to a crew that has sold a few chests, or one if they sail the Galleon. **One player** meets a pair in about 1 raid of 7, never twice running and never right after a lost ship; the second ship is green and hangs back about 95 m until the first is beaten or 90 s have gone, and Bo says so. The first raider of a voyage is gentle. They mend, pump, duck and board, and a sunk one leaves one barrel for certain, the rest by luck.
 
 **Some captains have one trick:** smoke, red-hot shot or a boarding hook. Each is seen coming and stopped by hurting the man at it. Hot shot opens a second hole and singes those near it, but sets nothing on fire.
 
@@ -302,7 +302,7 @@
 
 **At most 70 shader programs** (was 60, set before the islands, storms, hands and pirates of round 7). What it protects is the first visit.
 
-**An ordinary raid is an even fight, as the owner asked in round 7:** 45 to 55% won by a player alone with Bo, a raider that runs and leaves her cargo counted as won. Raiders are made harder by skill and powers, never by more health.
+**An ordinary raid is an even fight, as the owner asked in round 7:** 45 to 55% won by a player alone with Bo, a raider that runs and leaves her cargo counted as won. Raiders are made harder by skill and powers, never by more health. Measured at the end, in simulated fights: alone 49%, two 58%, three 60%, four 40%, a pair against two 48%, a pair against one about 55%, the very first raid 90%.
 
 **A new crew's very first raider is gentler:** one power, no ultimate, the old gunnery and mending.
 
@@ -310,7 +310,7 @@
 
 **No raid goes on for ever.** At 270 s hull, water and men are compared: the raider who is worse off runs and throws her cargo over, the one who is better off comes in for good. By 340 s it is over for everybody, also with people aboard the other ship, and nobody vanishes with a ship. A ship with nobody left alive strikes after 20 s. A raider who beats us takes common goods only, at most half, and names them.
 
-**A raider's guns can be dodged.** Her first broadside mostly misses. After it about 85% hit under 30 m, 58% at 30 to 50 m and a third beyond; a hard helm, big seas, smoke and a hurt gunner spoil her aim. She loads in 6.8 s at first and in 1.55 s after 150 s. No crew that fights back loses its ship before 75 s, and Bo alone keeps her afloat for 120 s.
+**A raider's guns can be dodged.** Her first broadside mostly misses. After it about 85% hit under 30 m, 58% at 30 to 50 m and a third beyond; a hard helm, big seas, smoke and a hurt gunner spoil her aim. She loads in 6.8 s at first and in 1.55 s after 150 s. Every raider but the very first opens below par and grows better over 150 s. Hardly any crew that fights back loses its ship before 75 s, and Bo alone keeps her afloat for 120 s.
 
 **A hurt boarder goes home** and does not board again in that fight, and one man of hers stays at the guns.
 
@@ -333,3 +333,5 @@
 **Bo lies beside a beaten raider until she sinks,** unless told otherwise, a friend is in the sea, another raider fights us, or our own ship is going down. Fetching her goods still needs the order.
 
 **T straight at the gold mark means that island, at any distance.** Anywhere else T takes the nearest island within 900 m, and the one she is moored at hides none behind it.
+
+**With half her men down a raider mends at about a third of the speed,** so that beating her crew helps to sink her.
