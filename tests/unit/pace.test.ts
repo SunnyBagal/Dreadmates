@@ -39,6 +39,39 @@ describe('keeping pace on a weak machine', () => {
     expect(new Pace(p.kept).sharp).toBe(p.sharp);
     for (const odd of ['', '9', '73', 'xx', '000']) expect(new Pace(odd).sharp).toBe(1);
   });
+  /** A machine whose chip takes `ms` at full sharpness, on a page that shows a picture every `hold` ms at best. */
+  const weighed = (p: Pace, seconds: number, ms: number, hold: number): number => {
+    let changes = 0;
+    for (let t = 0; t < seconds * 1000;) {
+      const chip = ms * p.sharp ** 2 + 1, raw = Math.max(hold, beat(chip));
+      t += raw;
+      if (p.frame(raw, 4, p.asks ? chip : undefined)) changes++;
+    }
+    return changes;
+  };
+  it('keeps the picture sharp on a page that is only held to 30 a second', () => {
+    const p = new Pace();
+    expect(weighed(p, 120, 5, 33.33)).toBe(0);
+    expect(p.sharp).toBe(1);
+  });
+  it('gives sharpness back that was lost while the page was held', () => {
+    const p = new Pace('40');
+    weighed(p, 90, 5, 33.33);
+    expect(p.kept).toBe('00');
+  });
+  it('still eases off for a weak chip, held or not', () => {
+    for (const hold of [16.67, 33.33]) for (const ms of [26, 48]) {
+      const p = new Pace();
+      weighed(p, 30, ms, hold);
+      expect(p.sharp, `${ms} ms, held to ${hold}`).toBeLessThan(1);
+    }
+  });
+  it('asks for no timing while frames are short', () => {
+    const p = new Pace();
+    let asked = 0;
+    run(p, 60, (q) => { if (q.asks) asked++; return [16.67, 4]; });
+    expect(asked).toBe(0);
+  });
   it('draws shadows less often when our own code is the brake', () => {
     const p = new Pace();
     run(p, 30, (q) => { const s = 15 + 6 / q.shadows; return [beat(s), s]; });
