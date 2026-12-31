@@ -167,8 +167,8 @@ export class Brains {
     const { helm, sim, battle } = this.world, e = battle.foes.find((f) => f.id === id && f.sailing), again = st.mark === id + 1, bo = this.mindOf(BO);
     if (!e) return;
     if (again && helm.hunt) {
-      // The second T must come from the same hand: two friends who each point at her once mean no more than one.
-      if (!this.markers.has(by)) { this.markers.add(by); return; }
+      // The second T must come from the same hand: two friends who each point at her once mean no more than one. But whoever answers his warning has heard it.
+      if (!this.markers.has(by) && !(this.warned && !helm.reck)) { this.markers.add(by); return; }
       // Marked already: now he closes with her until she can be boarded. If he has said that we would sink of it, he is told once more.
       const reck = this.warned && !helm.reck, close = !helm.close;
       if (!this.steered && (reck || close)) { helm.close = true; helm.reck ||= reck; if (bo) { if (bo.order !== ORDER.FIGHT) { bo.order = ORDER.NONE; bo.named = false; } bo.think = 0; if (!bo.down) this.answers.push({ m: bo, at: this.now + 0.25, what: reck ? 'reck' : 'close' }); } }
