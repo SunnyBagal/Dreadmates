@@ -40,6 +40,16 @@ describe('the harpoon', () => {
     let n = 0; while (w.works(WORK.IRON).length && n < 1200) { w.r.step(); n++; }
     expect(n / 60).toBeLessThan(IRON.tows - 2.5); expect(w.r.sent.some((m) => m.m?.k === 'cut')).toBe(true);
   });
+  test('finds the man the thrower saw, however long the word was on its way', () => {
+    const thrown = (late: number, says: number) => {
+      const w = sea(20, 8), m = w.man(1); w.r.run(late / 60);
+      const far = Math.hypot(m.x - 1, m.z) / IRON.speed; m.z += w.foe.speed * far;
+      w.r.step(w.at(m, { ...Q, seen: (Math.round(w.st.t * 60) - says) & 0xffff })); w.r.run(1); return w.bit()[0];
+    };
+    expect(thrown(0, 0)).toBe('flesh'); expect(thrown(18, 18)).toBe('flesh');
+    // The same throw by somebody who sees her where she is now goes by him.
+    expect(thrown(18, 0)).not.toBe('flesh');
+  });
   test('thrown at nothing it is lost in the sea', () => { const w = sea(150); w.r.step({ a: idle({ ...Q, aimPitch: 0 }) }); w.r.run(3.2); expect(w.bit()).toEqual(['sea']); expect(w.works(WORK.IRON)).toHaveLength(0); });
 });
 

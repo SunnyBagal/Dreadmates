@@ -20,7 +20,8 @@ export function nailed(kit: Kit, list: Targets, man: number): WorkSchema | undef
 /** Marlow: the harpoon, and the whale. */
 export class Marlow implements HeroPart {
   private kit: Kit;
-  private flight: { slot: number; from: Vec3; v: Vec3; age: number } | undefined;
+  /** `ago` is how many steps behind the room its thrower saw: it meets the raider where they saw her, not where she had got to. */
+  private flight: { slot: number; from: Vec3; v: Vec3; age: number; ago: number } | undefined;
   private bites: Bite[] = [];
   private wood: Timber[];
   private prey: Foe | undefined; private struck = false; private slapped = false;
@@ -32,9 +33,9 @@ export class Marlow implements HeroPart {
 
   press(p: PlayerSchema, i: PlayerInput): boolean {
     if (this.flight) return false;
-    const { kit } = this, from = vec(), v = vec();
+    const { kit } = this, from = vec(), v = vec(), { ago } = kit.glimpse(p, i);
     kit.sight(p, i, from, this.d); from.y -= 0.1; ironAway(this.d, v);
-    this.flight = { slot: p.slot, from, v, age: 0 };
+    this.flight = { slot: p.slot, from, v, age: 0, ago };
     kit.tell('able', { t: kit.st.t, hero: HERO.MARLOW, k: 'throw', slot: p.slot, x: from.x, y: from.y, z: from.z, vx: v.x, vy: v.y, vz: v.z });
     return true;
   }
@@ -46,7 +47,7 @@ export class Marlow implements HeroPart {
     if (s.age > IRON.life) return this.land(s.slot, 'gone', b);
     // Flesh is found before the wood behind it.
     for (const list of kit.targets) if ((list.kind ?? 0) & (KIND.MEN | KIND.GUARDS | KIND.SHARKS | KIND.BEASTS)) {
-      const h = list.sweep(a, b, IRON.near);
+      const h = list.sweep(a, b, IRON.near, s.ago);
       if (!h) continue;
       const n = Math.hypot(s.v.x, s.v.z) || 1;
       list.strike(h.id, IRON.harm, s.v.x / n * 2, s.v.z / n * 2, s.slot, true);
@@ -59,11 +60,11 @@ export class Marlow implements HeroPart {
     }
     d.x = b.x - a.x; d.y = b.y - a.y; d.z = b.z - a.z;
     const n = Math.hypot(d.x, d.y, d.z) || 1e-6; d.x /= n; d.y /= n; d.z /= n;
-    for (const f of kit.battle.foes) this.wood[f.id + 1].pose = f.boardable ? f.pose : NOWHERE;
+    for (const f of kit.battle.foes) this.wood[f.id + 1].pose = f.boardable ? kit.lain(f.id, s.ago) : NOWHERE;
     const hit = flyBall(a, d, n, (x, z) => kit.sea.height(x, z), this.wood, b);
     if (hit === 'none') return;
     if (hit === 'wood') for (const f of kit.battle.foes) if (f.sailing && f.flood < 1) {
-      worldToShip(f.pose, b.x + d.x * 0.3, b.y + d.y * 0.3, b.z + d.z * 0.3, this.l);
+      worldToShip(kit.lain(f.id, s.ago), b.x + d.x * 0.3, b.y + d.y * 0.3, b.z + d.z * 0.3, this.l);
       if (inHull(RAIDER, this.l.x, this.l.y, this.l.z)) { this.tow(f, this.l, s.slot); if (this.hot(s.slot, b)) f.plights.lay(0, VERB.BURN, 24, 5, s.from); return this.land(s.slot, 'hull', b); }
     }
     this.land(s.slot, hit === 'sea' ? 'sea' : 'wood', b);
