@@ -43,7 +43,7 @@ interface Plan {
   cabin: { z: number; ceiling: number; door: number };
   /** The room under the quarterdeck can be walked into from the main deck. Without it the step up is boarded shut. */
   house?: boolean;
-  helmZ: number; /** Along the right-hand rail: the lever that drops and raises the anchor. */ anchorZ: number; ladderZ: number;
+  helmZ: number; /** Where along her right-hand bow the anchor hangs. Its lever is by the wheel: see `anchorLever`. */ anchorZ: number; ladderZ: number;
   /** Size of cannons and other fittings against the brig's. */
   fit: number;
   cannonZ: number[];
@@ -76,6 +76,8 @@ export function hullHalfWidth(d: Plan, z: number): number {
 }
 export const deckHeight = (d: Plan, z: number): number =>
   z < d.quarterZ ? d.quarterdeck : z > d.forecastleZ ? d.forecastle : d.deck;
+/** The lever that drops and raises the anchor: at the helmsman's left elbow, a little behind the wheel. */
+export const anchorLever = (d: Plan): { x: number; z: number } => ({ x: 0.95, z: Math.max(d.helmZ - 1.7, d.stern + 0.6) });
 /** Top of the rail. */
 export function railTop(d: Plan, z: number): number {
   const { z0, z1 } = d.railSlope;
@@ -148,12 +150,12 @@ export function cabinFurniture(d: Plan): Furniture[] {
 }
 
 function design(p: Plan): ShipDef {
-  const { deck, quarterdeck, mast, hold, cabin, fit } = p, o = hold.open, foreY = deckHeight(p, p.anchorZ), up = mastLadder(p), ax = hullHalfWidth(p, p.anchorZ);
+  const { deck, quarterdeck, mast, hold, cabin, fit } = p, o = hold.open, up = mastLadder(p), lever = anchorLever(p);
   const stations: Station[] = [
     { id: STATION.HELM, name: 'Take the wheel', x: 0, y: quarterdeck, z: p.helmZ - 1.25, prop: { x: 0, z: p.helmZ }, hint: 'W  speed up     S  brake     A D  steer' },
     { id: STATION.SAIL, name: 'Work the sail', x: 0, y: deck, z: mast.z - mast.r - 1.1, prop: { x: 0, z: mast.z - mast.r - 0.36 }, hint: 'W S  more or less sail     A D  swing it to the wind' },
     // One press lets it go or brings it up. Nobody has to stay at it.
-    { id: STATION.CAPSTAN, name: 'Anchor', x: -(ax - 0.95), y: foreY, z: p.anchorZ, prop: { x: -(ax - 0.36), z: p.anchorZ }, hint: '' },
+    { id: STATION.CAPSTAN, name: 'Anchor', x: lever.x, y: quarterdeck, z: lever.z + 0.6, prop: lever, hint: '' },
     { id: STATION.CLIMB_MAST, name: "Climb to the crow's nest", x: up.x, y: deck, z: up.z, prop: { x: MAST_LADDER.x * mast.r, z: mast.z + MAST_LADDER.z * mast.r }, hint: 'W S  climb up and down' },
     { id: STATION.CLIMB_MAST, name: 'Climb down', x: up.x, y: p.nest.y, z: up.z, prop: { x: MAST_LADDER.x * mast.r, z: mast.z + MAST_LADDER.z * mast.r }, hint: 'W S  climb up and down' },
   ];

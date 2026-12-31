@@ -477,6 +477,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.blows.saw(p, input.seen);
     const s = Math.sin(input.yaw), c = Math.cos(input.yaw), i = p.slot * 3;
     this.wish[i] = s * input.mz - c * input.mx; this.wish[i + 1] = c * input.mz + s * input.mx; this.wish[i + 2] = input.buttons & BTN.DIVE ? -1 : input.buttons & BTN.JUMP;
+    // The anchor's lever is at the helmsman's elbow: one key, and he keeps the wheel.
+    if (!p.bot && pressed & BTN.DIVE && was === STATION.HELM && p.station === STATION.HELM) this.haulAnchor();
     const hole = p.station === STATION.NONE && p.frame === FRAME.SHIP && input.buttons & BTN.MEND ? holeInReach(st.holes, p) : undefined;
     if (hole) this.mend(hole, dt, p.slot);
     else if (input.buttons & BTN.MEND && canPlank(this.ship, p, st.hull, st.planks) && this.battle.timbers.plank(p.x, p.z, dt)) { this.ables.ults.charge(p.slot, CHARGE.plank); this.tell('news', st.hull < 1 ? 'planked' : 'sound'); }
@@ -632,7 +634,11 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (h.act !== 'station') return this.haul.use(p, h, this.pose);
     const s = h.station!;
     // The anchor is one press, up or down, and nobody stays at it.
-    if (s.id === STATION.CAPSTAN) { this.weigh((this.haulTo ?? this.sim.anchor) > 0.5 ? 0 : 1); return; }
+    if (s.id === STATION.CAPSTAN) {
+      // A mate's press does what he came for and nothing else: one that crosses a person's must not undo it.
+      if (p.bot) this.weigh(this.bo.landing(this.ship, this.sim) ? 1 : 0); else this.haulAnchor();
+      return;
+    }
     if (!isClimbing(s.id)) for (const o of this.state.players.values()) if (o.station === s.id && o !== p) {
       // A mate makes room for a person.
       if (!o.bot || p.bot) return;
@@ -668,6 +674,15 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   /** Where the anchor is on its way to, 0 up or 1 down, or undefined when it is there. */
   private haulTo: number | undefined;
   private weigh(to: number): void { if (this.sim.flood < 1) this.haulTo = to; }
+  /** A person's own press. Once they have raised it, it stays up: whoever was bringing her in for the night leaves off. */
+  private haulAnchor(): void {
+    const up = (this.haulTo ?? this.sim.anchor) > 0.5;
+    if (up && this.bo.arriving(this.ship, this.sim)) this.bo.rest(this.sim);
+    this.braced = !up;
+    this.weigh(up ? 0 : 1);
+  }
+  /** Let go with the helmsman still asking for speed: it holds until he asks afresh. */
+  private braced = false;
   /** Up or down in the blink of an eye. */
   private anchor(dt: number): void {
     if (this.haulTo === undefined) return;
@@ -684,7 +699,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       if (p.station === STATION.HELM) {
         steered = true; person ||= !p.bot;
         // Asked to sail with the anchor down, up it comes by itself.
-        if (!p.bot && s.pace > 0.5 && s.anchor > 0.5 && this.haulTo === undefined) this.weigh(0);
+        if (s.pace <= 0.5) this.braced = false;
+        if (!p.bot && s.pace > 0.5 && !this.braced && s.anchor > 0.5 && this.haulTo === undefined) this.weigh(0);
       }
       else if (p.station === STATION.SAIL) trimmed = true;
     }

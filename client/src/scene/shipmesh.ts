@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { STORES, HOUSE_DOOR, captainsRoom, roomHalfWidth, GUN, MAST_LADDER, TRIM_MAX, cabinFurniture, clamp, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth as halfWidth, hullProfile, keelLine as keelAt, lerp, overOpening, railTop as railAt, rng, smoothstep, type CannonSpot, type ShipDef } from '@dreadmates/shared';
+import { STORES, HOUSE_DOOR, captainsRoom, roomHalfWidth, GUN, MAST_LADDER, TRIM_MAX, anchorLever, cabinFurniture, clamp, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth as halfWidth, hullProfile, keelLine as keelAt, lerp, overOpening, railTop as railAt, rng, smoothstep, type CannonSpot, type ShipDef } from '@dreadmates/shared';
 import { Builder, type V } from './build.ts';
 import { CARD, cardTexture, compassCard, helmCompass, itemMaterial } from './models/index.ts';
 import type { Env } from './env.ts';
@@ -125,7 +125,7 @@ export class ShipMesh {
     this.group.add(this.flag.group);
     const arm = new Builder(); arm.color(0x4a4d53).bar([0, 0, 0], [0, 0.5, 0], 0.03, 0.024, 8); arm.color(RED).bar([0, 0.44, 0], [0, 0.62, 0], 0.045, 0.05, 9);
     this.tiller = this.add(arm, metal);
-    this.tiller.position.set(-(hullHalfWidth(D.anchorZ) - 0.42), deckY(D.anchorZ) + 0.72, D.anchorZ);
+    { const at = anchorLever(D); this.tiller.position.set(at.x, D.quarterdeck + 0.72, at.z); }
     this.tiller.visible = !enemy;
 
     const an = new Builder(); anchorParts(an);
@@ -918,9 +918,9 @@ function rigging(): Ropes {
   return o;
 }
 
-/** A post by the rail with a brass quadrant on it, for the anchor's lever. */
+/** A post beside the helmsman with a brass quadrant on it, for the anchor's lever. */
 function anchorPost(b: Builder, m: Builder): void {
-  const x = -(hullHalfWidth(D.anchorZ) - 0.42), y = deckY(D.anchorZ), z = D.anchorZ;
+  const { x, z } = anchorLever(D), y = D.quarterdeck;
   b.color(OAK_DARK); b.boxAt(0.2, 0.66, 0.24, x, y + 0.33, z); b.boxAt(0.28, 0.07, 0.34, x, y + 0.035, z);
   m.color(GOLD); for (const s of [1, -1]) m.path(Array.from({ length: 9 }, (_, i): V => { const a = lerp(-0.8, 0.8, i / 8); return [x + s * 0.07, y + 0.72 + Math.cos(a) * 0.2, z + Math.sin(a) * 0.2]; }), 0.018, 5);
 }

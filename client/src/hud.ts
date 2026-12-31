@@ -386,7 +386,10 @@ export class Hud {
       // At a gun the words would lie right across the target, so they soon go.
       // At the wheel they come to rest under the ship's own compass, and go once they have been read.
       this.gunned += dt; this.manning(true);
-      if (this.gunned > (s.id >= STATION.CANNON ? 2.5 : s.id === STATION.HELM ? 8 : 1e9)) this.say('', ''); else this.say('F', `Let go      ${s.hint}`);
+      const down = now[S.anchor] > 0.5, lever: [string, string] = s.id === STATION.HELM ? ['C', down ? 'Raise the anchor' : 'Drop the anchor'] : ['', ''];
+      // The anchor is a matter for a ship lying still, or about to.
+      if (this.gunned > 8 && s.id === STATION.HELM && (down || Math.abs(now[S.speed]) < 1.5)) this.say(...lever);
+      else if (this.gunned > (s.id >= STATION.CANNON ? 2.5 : s.id === STATION.HELM ? 8 : 1e9)) this.say('', ''); else this.say('F', `Let go      ${s.hint}`, ...lever);
       return;
     }
     this.gunned = 0;
@@ -414,7 +417,7 @@ export class Hud {
     else if (there) this.say('T', there);
     // Not when she lies at the island the mark is on: the task says what to do there. Nor at the lair, in the middle of that fight, nor with a raider close.
     else if (now[S.anchor] > 0.6 && this.started > 2 && !fight.foes.some((f) => f.is(now) === 1 && Math.hypot(now[S.fx + f.o] - me.x, now[S.fz + f.o] - me.z) < CLOSE) && !(this.goal.title && islandAt(this.goal.x, this.goal.z, 0) === islandAt(now[S.x], now[S.z], 20)) && islandAt(now[S.x], now[S.z], 20) !== LAIR) this.say('', 'Find the gold mark on the compass, look that way and press T. Bo will take her there.');
-    else if (now[S.anchor] < 0.6 && now[S.sail] < 0.05 && now[S.speed] < 0.5) this.say('', 'Anchor is up. Take the wheel and hold W.');
+    else if (now[S.anchor] < 0.6 && now[S.sail] < 0.05 && now[S.speed] < 0.5) this.say('', 'The anchor is up. Take the wheel and hold W.');
     else this.say('', '');
   }
 }
