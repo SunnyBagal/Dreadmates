@@ -472,13 +472,16 @@ function stepLand(p: PlayerState, i: PlayerInput, dt: number): void {
   settle(p, y, landFloor(p.x, p.z, p.y));
 }
 
+/** Metres from a gun within which you need not face it: as near as the rail beside it. */
+const AGAINST = 0.95;
 /** The station within reach that you are most nearly facing, or undefined. */
 export function stationInReach(d: ShipDef, p: { x: number; y: number; z: number }, yaw: number): Station | undefined {
   let best: Station | undefined, score = Infinity;
   for (const s of d.stations) {
     const dx = s.prop.x - p.x, dz = s.prop.z - p.z, far = Math.hypot(dx, dz);
     if (far > PLAYER.reach || Math.abs(p.y - s.y) > 0.6) continue;
-    const facing = far < 0.01 ? 1 : (Math.sin(yaw) * dx + Math.cos(yaw) * dz) / far;
+    // A gun you are up against is yours whichever way you look: at the rail beside it, watching a raider, you have your back to it.
+    const facing = Math.max(far < AGAINST && s.id >= STATION.CANNON && s.id < STATION.DOWN ? 0.2 : -1, far < 0.01 ? 1 : (Math.sin(yaw) * dx + Math.cos(yaw) * dz) / far);
     // Up in the nest you are looking out to sea, so the way down works whichever way you face.
     if (facing < 0.1 && s.y !== d.nest.y) continue;
     const sc = far - facing;
