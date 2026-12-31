@@ -13,7 +13,7 @@ const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0), COINS = 44, GULLS = 5;
 /** Size of a small chest beside the great one. */
 const SMALL = 0.68;
 /** How high above our own feet a thing is held: its top just shows at the foot of the picture, whatever its size, and the horizon stays clear. */
-const NEAR: Record<number, number> = { [LOOT.COFFER]: 0.5, [LOOT.PLANKS]: 0.72 };
+const NEAR: Record<number, number> = { [LOOT.COFFER]: 0.5, [LOOT.PLANKS]: 0.72, [LOOT.SILVER]: 0.56, [LOOT.PEARLS]: 0.46 };
 /** Seconds a find takes to come up out of the pit. */
 const RISE = 0.75;
 const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), at = new THREE.Vector3(), size = new THREE.Vector3(1, 1, 1), lift = new THREE.Vector3();
