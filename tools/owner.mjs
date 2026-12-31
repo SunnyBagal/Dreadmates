@@ -107,7 +107,7 @@ try {
     const near = await p.waitForFunction(([half, rail]) => { const d = window.__dm, { enemy } = d.parts(), eye = d.camera.position, f = d.fight().foes[0].pose, c = d.controls, s = Math.sign((d.pose.x - f.x) * Math.cos(f.heading) - (d.pose.z - f.z) * Math.sin(f.heading)) || 1, to = enemy.localToWorld(eye.clone().set(s * half, rail, 0)), dx = to.x - eye.x, dz = to.z - eye.z, far = Math.hypot(dx, dz); c.yaw = Math.atan2(dx, dz) - d.pose.heading; c.pitch = Math.atan2(to.y - eye.y, far); window.steady = far < 24 ? (window.steady ?? 0) + 1 : 0; return window.steady > 12; }, [RAIDER.beam, RAIDER.deck + RAIDER.rail], { timeout: 12_000 }).then(() => true, () => false);
     if (!near) { note('she was out of the hook\'s reach for 12 s'); continue; }
     await p.keyboard.press('KeyQ'); [ok, s] = await until(4000, (o) => o.me.frame === FRAME.FOE && !o.me.station); }
-  const gaps = []; let home = true; const spy = setInterval(() => look().then((o) => { if (home) gaps.push([o.foe.far, o.ship.speed]); }).catch(() => {}), 2000);
+  const gaps = []; let home = true; const spy = setInterval(() => look().then((o) => { if (home) gaps.push([o.foe.far, o.ship.speed]); }).catch(() => {}), 2000); spy.unref();
   await shot('aboard-her'); if (!say(ok, ok ? `aboard her ${how}, health ${s.hp}. ${s.bo.frame === FRAME.SHIP ? 'Bo stayed on our ship' : `BO IS IN FRAME ${s.bo.frame}`}` : `could not get aboard her (frame ${s.me.frame}, ${s.foe.far.toFixed(0)} m)`)) { await test({ aboard: [0.3, -1.2] }); await rest(900); }
 
   // 6. Beat her crew with the cutlass.
