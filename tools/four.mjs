@@ -1,5 +1,6 @@
 // Four friends on four pages, thrown into the thick of it: the whale and the false beacon, four of Ember's kegs, a fight with a pair of raiders, or a lost ship.
-//   node tools/four.mjs http://localhost:2906 <folder for pictures> powers|keg|pair|loss
+//   node tools/four.mjs http://localhost:2906 <folder for pictures> powers|keg|pair|pair-t|loss
+//   pair: everybody at the guns, nobody steers and nobody calls. pair-t: as pair, but Marlow marks a raider with T, and the next when that one is done with
 // The raiders are set down near by and the ultimates are filled, so the server must run with DM_TEST=1. From there on it is real keys, real guns and the server's own rules. The script does the aiming.
 import { mkdirSync } from 'node:fs';
 import { chromium } from '@playwright/test';
@@ -112,15 +113,20 @@ try {
     await marlow.waitForTimeout(6000); s = await look(marlow); await shot(marlow, 'after');
     const told = (await news(marlow)).filter((n) => n.type === 'able' || n.type === 'blast'); console.log(`        told: ${told.map((n) => `${n.k ?? n.type}${n.slot ?? ''}`).join(', ')}; her water ${s.foes[0].flood?.toFixed(2)}, men ${s.foes[0].men.toString(2)}`);
   }
-  if (what === 'pair') {
+  if (what.startsWith('pair')) {
     await Promise.all(crew.map((p, i) => test(p, { station: 10 + i })));
     await test(marlow, { foe: { far: 100, bearing: 1.1, heading: 0 }, foe2: { far: 110, bearing: -1.2, heading: 0 }, aces: [2, 7], aces2: [5, 6] }); await marlow.waitForTimeout(1000);
     s = await look(marlow); say(s.foes.every((f) => f.is === 1), `two raiders, at ${s.foes.map((f) => f.far.toFixed(0)).join(' and ')} m`);
     await calm(); await Promise.all(crew.map(gunner)); await marlow.waitForTimeout(6000); await Promise.all(crew.map((p, i) => shot(p, `fight-${WHO[i][0]}`)));
-    const from = Date.now(), log = []; let low = 100, wet = 0, both; while (Date.now() - from < 105_000) { const all = await Promise.all(crew.map(look)); low = Math.min(low, ...all.map((o) => o.hp)); wet = Math.max(wet, all[0].ship.flood); if (Date.now() - from > log.length * 8000) { const o = all[0]; log.push(`        ${String(Math.round((Date.now() - from) / 1000) + 6).padStart(4)} s  ours ${(o.ship.flood * 100).toFixed(0)}%  ${o.foes.map((f) => (f.is === 1 ? `${f.far.toFixed(0)} m ${((f.flood ?? 0) * 100).toFixed(0)}%` : ['gone', '', 'sinking', 'taken'][f.is])).join('  ')}  ${await marlow.evaluate(() => [...document.querySelectorAll('*')].filter((e) => !e.children.length && /^Bo$/.test(e.textContent)).map((e) => e.parentElement.textContent)[0] ?? '')}`); } if (all[0].foes.every((f) => f.is !== 1) || all[0].ship.flood >= 1) { both = true; break; } await marlow.waitForTimeout(400); }
+    const from = Date.now(), log = [], down = [0, 0, 0, 0], was = [100, 100, 100, 100], took = [0, 0, 0, 0]; let low = 100, wet = 0, both, called = -1, back = 0; while (Date.now() - from < 145_000) { const all = await Promise.all(crew.map(look));
+      all.forEach((o, i) => { if (o.hp < was[i]) took[i] += was[i] - o.hp; if (o.hp <= 0 && was[i] > 0) down[i]++; was[i] = o.hp; });
+      // Whoever was knocked out goes back to the gun, as anybody would.
+      for (const [i, o] of all.entries()) if (o.hp > 0 && o.me.station === 0) { back++; await test(crew[i], { station: 10 + i }); }
+      const prey = all[0].foes.map((f, i) => [f.is === 1 ? f.far : Infinity, i]).sort((a, b) => a[0] - b[0])[0];
+      if (what === 'pair-t' && prey[0] < 400 && (called < 0 || all[0].foes[called].is !== 1)) { const f = all[0].foes[prey[1]]; await face(marlow, f.x, f.z); await marlow.waitForTimeout(50); await marlow.keyboard.press('KeyT', { delay: 60 }); await marlow.waitForTimeout(400); if ((await look(marlow)).mark) called = prey[1]; } low = Math.min(low, ...all.map((o) => o.hp)); wet = Math.max(wet, all[0].ship.flood); if (Date.now() - from > log.length * 8000) { const o = all[0]; log.push(`        ${String(Math.round((Date.now() - from) / 1000) + 6).padStart(4)} s  ours ${(o.ship.flood * 100).toFixed(0)}%  ${o.foes.map((f) => (f.is === 1 ? `${f.far.toFixed(0)} m ${((f.flood ?? 0) * 100).toFixed(0)}%` : ['gone', '', 'sinking', 'taken'][f.is])).join('  ')}  health ${all.map((x) => x.hp).join(' ')}  men ${o.foes.map((f) => [0, 1, 2, 3].filter((k) => f.men >> k & 1).length).join('+')}  ${await marlow.evaluate(() => [...document.querySelectorAll('*')].filter((e) => !e.children.length && /^Bo$/.test(e.textContent)).map((e) => e.parentElement.textContent)[0] ?? '')}`); } if (all[0].foes.every((f) => f.is !== 1) || all[0].ship.flood >= 1) { both = true; break; } await marlow.waitForTimeout(400); }
     await Promise.all(crew.map((p, i) => shot(p, `end-${WHO[i][0]}`))); s = await look(marlow);
     const all = await news(marlow), hits = all.filter((n) => n.type === 'hit' && n.k === 'ship');
-    say(both, `${both ? 'the fight ended' : 'no end'} after ${((Date.now() - from) / 1000 + 6).toFixed(0)} s: raiders ${s.foes.map((f) => ['gone', 'sailing', 'sinking', 'taken'][f.is]).join(' and ')}. We hit ${hits.filter((n) => n.ship).length} times, they hit ${hits.filter((n) => !n.ship).length}, most water ${wet.toFixed(2)}, least health ${low}`);
+    say(both, `${both ? 'the fight ended' : 'no end'} after ${((Date.now() - from) / 1000 + 6).toFixed(0)} s: raiders ${s.foes.map((f) => ['gone', 'sailing', 'sinking', 'taken'][f.is]).join(' and ')}. We hit ${hits.filter((n) => n.ship).length} times, they hit ${hits.filter((n) => !n.ship).length}, most water ${wet.toFixed(2)}, least health ${low}`); console.log(`        knocked out ${WHO.map(([w], i) => `${w} ${down[i]}`).join(', ')}; health lost ${took.join(', ')}; put back to the guns ${back} times`);
     console.log(log.join('\n')); console.log(`        news: ${all.filter((n) => n.type === 'news').map((n) => n.id).join(', ')}`);
   }
   if (what === 'loss') {
