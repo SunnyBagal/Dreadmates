@@ -383,7 +383,7 @@ function drawNames(dt: number): void {
     const her = n.voyage.foes[f.id], called = her?.called?.split(' ');
     if (f.seen) planks.push({ def: RAIDER, pose: f.pose });
     for (let i = 0; i < FOE_MEN; i++) {
-      const at = f.id * FOE_MEN + i, up = f.seen && !title && !!called?.[i] && f.men.stands(i), h = hats[at];
+      const at = f.id * FOE_MEN + i, up = f.seen && !title && !!called?.[i] && f.men.stands(i) && !(f.men.over[i] && f.men.place(i).y < -0.4), h = hats[at];
       if (up) {
         const { x, y, z } = f.crew[i].group.getWorldPosition(foot); f.crew[i].crest(look).sub(foot);
         if (h.y === 0) h.copy(look); else h.lerp(look, 1 - Math.exp(-dt * 9));

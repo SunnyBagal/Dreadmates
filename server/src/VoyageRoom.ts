@@ -361,6 +361,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (m.bloody) this.battle.foes[0].crew?.strike(1, finite(m.bloody, 0, 99, 0), 0, 0, -1, true, false);
     // `aces` puts these heroes aboard the first raider, `aces2` aboard the second.
     for (const [id, o] of [m.aces, m.aces2].entries()) if (Array.isArray(o)) this.battle.foes[id].aces.deal(o.map(Number).filter((h) => heroOf(h)).slice(0, ACE.men.length));
+    // And `grand` lets them call their ultimate as soon as there is cause.
+    if (m.grand) for (const f of this.battle.foes) f.aces.hasten();
     if (m.trick) { const { tricks } = this.battle.foes[0]; tricks.deal(finite(m.trick, 1, 3, 1)); tricks.now = true; }
     if (m.site !== undefined) this.haul.bury(finite(m.site, 0, 20, 0));
     if (m.hands) { const c = this.haul.chest; if (m.hands === 1) { this.haul.drop(p); c.by = p.slot + 1; c.deep = false; p.load = LOOT.CHEST; } else this.haul.give(p, Number(m.hands)); }

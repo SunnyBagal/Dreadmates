@@ -90,7 +90,7 @@ export class Aces {
   private worth(h: number): boolean {
     const { foe } = this, crew = foe.crew!, n = crew.fencers.men.length, hurt = crew.fencers.men.reduce((s, _, i) => s + 1 - crew.health(i), 0);
     if (h === HERO.TULLY) return foe.hurts.open > 2;
-    if (h === HERO.SAFFRON) return hurt > n * 0.3;
+    if (h === HERO.SAFFRON) return hurt > n * 0.2;
     if (h === HERO.ROOK) return this.wants(h) && crew.hands > 1;
     if (h === HERO.GALE) return !this.st.swell.from;
     return true;
