@@ -1,5 +1,5 @@
 """Cuts the chosen takes, gives them their loudness and grit, and packs them for the game.
-   ~/dreadmates-speech/.venv/bin/python -I tools/voices/bake.py <takes folder> [<folder for the owner's page>]
+   ~/dreadmates-speech/.venv/bin/python -I tools/voices/bake.py <takes folder,another> [<folder for the owner's page>]
    Reads tools/voices/cast.json (the words) and chosen.json (which take of each line, in the order they may be heard). Writes client/public/voices/*.mp3 and client/src/voicebook.ts.
    All the ultimates lie in shouts.mp3, which is fetched first. The rest is one file for each pirate, fetched only when that pirate is about."""
 import json, os, re, subprocess, sys, tempfile
@@ -7,8 +7,10 @@ import numpy as np, soundfile as sf
 from scipy.signal import butter, sosfilt, resample_poly
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, "..", "..")
-RATE, GAP, KBIT = 24000, 0.12, 56
-takes, page = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None
+RATE, GAP = 24000, 0.1
+# Kilobits a second, on average. All together at most 5.5 MB; less than this makes speech dull and watery.
+KBIT = 56
+takes, page = sys.argv[1].split(","), sys.argv[2] if len(sys.argv) > 2 else None
 cast = json.load(open(f"{HERE}/cast.json")); chosen = json.load(open(f"{HERE}/chosen.json"))
 CALLS = ["left", "right", "ahead", "behind", "two", "monster", "storm", "tornado", "land", "treasure"]
 
@@ -34,7 +36,7 @@ def far(y, much):
     out = np.pad(y, (0, int(RATE * 0.34))); d = band(y, "lowpass", 2600)
     for s, g in ((0.085, 1), (0.19, 0.55)): i = int(RATE * s); out[i:i + len(d)] += d[: len(out) - i] * much * g; d = band(d, "lowpass", 1700)
     return out
-def level(y, want, top=0.88):
+def level(y, want, top=0.86):
     for _ in range(4): y = y * 10 ** ((want - loud(y)) / 20); y = np.tanh(y / top * 0.9) * top if np.abs(y).max() > top else y
     return y * min(1, top / np.abs(y).max())
 def dress(y, line):
@@ -44,18 +46,18 @@ def dress(y, line):
         y = squeeze(y, -14, 4); y = y + band(y, "bandpass", [1900, 5200]) * (0.7 if line == "ult" else 0.95); y = y / np.abs(y).max()
         # Ours is clear. An enemy's is harder: torn, thinner below, and with more of the sea behind it.
         y = far(grit(y, 2.2, 0.55), 0.13) if line == "ult" else far(band(grit(y, 5.5, 0.25), "highpass", 230), 0.24)
-        return level(y, -10.5)
+        return level(y, -11.5)
     if line in CALLS: y = squeeze(y, -16, 3); y = y + band(y, "bandpass", [1900, 5200]) * 0.35; return level(y / np.abs(y).max(), -14)
     return level(squeeze(y, -18, 2.5), -17)
 
 def load(name):
-    y, sr = sf.read(f"{takes}/{name}.wav", dtype="float32"); y = y if y.ndim == 1 else y.mean(1)
+    y, sr = sf.read(next(p for t in takes if os.path.exists(p := f"{t}/{name}.wav")), dtype="float32"); y = y if y.ndim == 1 else y.mean(1)
     return y if sr == RATE else resample_poly(y, RATE, sr)
 def pack(name, parts):
     """Lays the parts end to end with a little silence between them, and writes one small file."""
     out = f"{ROOT}/client/public/voices/{name}.mp3"
     with tempfile.NamedTemporaryFile(suffix=".wav") as t:
-        sf.write(t.name, np.concatenate(parts), RATE); subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", t.name, "-ac", "1", "-ar", str(RATE), "-b:a", f"{KBIT}k", "-map_metadata", "-1", out], check=True)
+        sf.write(t.name, np.concatenate(parts), RATE); subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", t.name, "-ac", "1", "-ar", str(RATE), "-abr", "1", "-b:a", f"{KBIT}k", "-map_metadata", "-1", out], check=True)
     return os.path.getsize(out)
 
 os.makedirs(f"{ROOT}/client/public/voices", exist_ok=True)

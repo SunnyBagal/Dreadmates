@@ -318,7 +318,7 @@ export class Chooser {
       if (!p) {
         // The captain may fill it: the plus signs on the pirates light up. Everybody else sees that there is room.
         const open = el(lead ? 'button' : 'div', 'open-seat');
-        open.append(el('i'), el('b', '', 'Open seat'), el('span', '', lead ? 'Add a mate' : 'Room for a friend'));
+        open.append(el('i'), el('b', '', 'Open seat'), el('span', '', lead ? 'Add a mate' : 'For a friend'));
         if (lead) open.onclick = () => this.point();
         seat.replaceChildren(open); continue;
       }

@@ -15,7 +15,7 @@ test('two of our heroes among the raiders look like themselves, and are announce
   await look(); await p.waitForTimeout(400); await p.screenshot({ path: info.outputPath('crew.png') });
   await expect(p.locator('#news')).toContainText('Ember is with them', { timeout: 20000 });
   await look(); await p.waitForTimeout(900); await p.screenshot({ path: info.outputPath('ember.png') });
-  await expect(p.locator('#news')).toContainText('Silk is with them', { timeout: 20000 });
+  await expect(p.locator('#news')).toContainText('Nightshade is with them', { timeout: 20000 });
   await p.waitForTimeout(3500); await look(); await p.waitForTimeout(300); await p.screenshot({ path: info.outputPath('silk.png') });
   expect(faults).toEqual([]);
 });

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FOES, RAIDER, meant, type Vec3 } from '@dreadmates/shared';
+import { FOES, NIGH_SAYS, RAIDER, meant, type Vec3 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
 import type { Fight } from './fight.ts';
 import { glimpse } from './goal.ts';
@@ -14,6 +14,8 @@ const OVER = 12.4;
 /** The enemy the crew's guns are to go for: T puts a mark over her that everybody sees. */
 export class Mark {
   private box = document.createElement('div');
+  /** Beside it, how near Bo is to bring us to her. Three strokes, one lit for each press of T, and the words. */
+  private nigh = document.createElement('span'); private step = -1;
   private ships: Vec3[] = Array.from({ length: FOES }, () => ({ x: 0, y: 0, z: 0 })); private ids = this.ships.map(() => 0); private n = 0;
   private asked = -1; private left = 0;
   private on = false; private at = '';
@@ -21,7 +23,8 @@ export class Mark {
 
   constructor(hud: HTMLElement) {
     this.box.id = 'marked'; this.box.setAttribute('aria-hidden', 'true');
-    this.box.append(icon('guns')); hud.append(this.box);
+    this.nigh.className = 'nigh';
+    this.box.append(icon('guns'), this.nigh); hud.append(this.box);
   }
   /** Every raider under sail that can be seen from here. */
   private gather(net: Net, fight: Fight, eye: Vec3, sight: number): void {
@@ -68,6 +71,8 @@ export class Mark {
         }
       }
     }
+    const step = this.left > 0 ? 1 : net.voyage.nigh ?? 0;
+    if (step !== this.step) { this.step = step; this.nigh.textContent = NIGH_SAYS[step] ?? ''; this.nigh.dataset.step = `${step}`; }
     if (on !== this.on) { this.on = on; this.box.classList.toggle('on', on); }
   }
 }

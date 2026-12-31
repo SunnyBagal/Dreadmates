@@ -9,11 +9,15 @@ import { pearls, relic, rum, silver, spice, opal } from './riches.ts';
 import { woodTextures } from './textures.ts';
 import { submerge } from './water.ts';
 
+/** How much larger the rim round a thing is than the thing, about its middle. */
+const RIM = new THREE.Matrix4().makeTranslation(0, -0.03, 0).multiply(new THREE.Matrix4().makeScale(1.09, 1.09, 1.09));
 const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0), COINS = 44, GULLS = 5;
 /** Size of a small chest beside the great one. */
 const SMALL = 0.68;
 /** How high above our own feet a thing is held: its top and our knuckles just show at the foot of the picture, whatever its size, and the horizon stays clear. */
-const NEAR: Record<number, number> = { [LOOT.CHEST]: 0.56, [LOOT.COFFER]: 0.62, [LOOT.HOARD]: 0.52, [LOOT.PLANKS]: 0.78, [LOOT.BARREL]: 0.46, [LOOT.POWDER]: 0.46, [LOOT.RUM]: 0.6, [LOOT.SPICE]: 0.62, [LOOT.SILVER]: 0.66, [LOOT.PEARLS]: 0.68, [LOOT.RELIC]: 0.62, [LOOT.OPAL]: 0.6 };
+const NEAR: Record<number, number> = { [LOOT.CHEST]: 0.6, [LOOT.COFFER]: 0.62, [LOOT.HOARD]: 0.52, [LOOT.PLANKS]: 0.78, [LOOT.BARREL]: 0.46, [LOOT.POWDER]: 0.46, [LOOT.RUM]: 0.6, [LOOT.SPICE]: 0.62, [LOOT.SILVER]: 0.66, [LOOT.PEARLS]: 0.68, [LOOT.RELIC]: 0.62, [LOOT.OPAL]: 0.6 };
+/** The great chest is held a hand to the right, or the health bar would lie over our left hand. */
+const ASIDE: Record<number, number> = { [LOOT.CHEST]: -0.13 };
 /** And in somebody else's arms: the same for all, but what is low is lifted until it lies in their hands. */
 const FAR: Record<number, number> = { [LOOT.PLANKS]: 0.88, [LOOT.SILVER]: 0.86, [LOOT.PEARLS]: 0.82, [LOOT.RUM]: 0.7, [LOOT.SPICE]: 0.72, [LOOT.RELIC]: 0.72, [LOOT.OPAL]: 0.72, [LOOT.COFFER]: 0.7 };
 /** Seconds a find takes to come up out of the pit. */
@@ -104,7 +108,7 @@ function basket(b: Builder): void {
 
 /** Where something lies in our own arms, in the world: low and well forward, so we see where we are going. */
 export function inArms(kind: number, body: THREE.Object3D, out: THREE.Matrix4): THREE.Matrix4 {
-  return out.compose(at.copy(body.position).add(lift.set(0, NEAR[kind] ?? 0.36, 1.02).applyQuaternion(body.quaternion)), body.quaternion, size.setScalar(1));
+  return out.compose(at.copy(body.position).add(lift.set(ASIDE[kind] ?? 0, NEAR[kind] ?? 0.36, 1.02).applyQuaternion(body.quaternion)), body.quaternion, size.setScalar(1));
 }
 
 /** Everything drawn with the same shapes, and how many there are this frame. */
@@ -120,6 +124,9 @@ export class LootView {
   private mark: THREE.Mesh; private hole: THREE.Mesh; private marked = -1; private pit = digSite(0);
   private coins: THREE.InstancedMesh; private coin = Array.from({ length: COINS }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 })); private flying = 0;
   private gulls: THREE.InstancedMesh; private gullAt = new THREE.Vector3(NaN); private wing = { value: 0 };
+  /** The piece a mate would be sent for, by its slot, or -1: it is drawn with a bright rim. */
+  lit = -1;
+  private rim: THREE.Mesh;
   /** How far off things can be seen, and how dark it is. */
   sight = 1e3; dark = 0;
   /** And how far off things afloat are worth drawing: further through the spyglass. */
@@ -180,7 +187,10 @@ export class LootView {
     for (let i = 0; i < COINS; i++) this.coins.setMatrixAt(i, NOWHERE);
     this.coins.frustumCulled = false;
     this.gulls = this.birds();
-    this.group.add(this.coins, this.gulls);
+    // The same shape a little larger, only its far side drawn, so that a rim of it shows round the thing itself.
+    this.rim = new THREE.Mesh(this.stacks[2].meshes[0].geometry, new THREE.MeshBasicMaterial({ color: 0xffd98a, side: THREE.BackSide, fog: false }));
+    this.rim.matrixAutoUpdate = false; this.rim.visible = false; this.rim.frustumCulled = false;
+    this.group.add(this.coins, this.gulls, this.rim);
   }
 
   private birds(): THREE.InstancedMesh {
@@ -240,6 +250,7 @@ export class LootView {
   /** `holders` are the crew by slot. `ship` places what lies on our own deck, and `hers` what lies in a raider, unless nobody could see it. */
   update(loot: ArrayLike<Loot>, site: number, holders: Holder[], ship: THREE.Matrix4, hers: (id: number, y: number) => THREE.Matrix4 | undefined, sea: Sea, eye: THREE.Vector3, close: boolean, bubble: (x: number, y: number, z: number) => void, dt: number): void {
     for (const k of this.stacks) k.n = 0;
+    this.rim.visible = false;
     if (this.marked !== site) this.pit = digSite(site);
     const s = this.pit;
     for (let i = 0; i < PIT; i++) {
@@ -304,6 +315,7 @@ export class LootView {
       if (a.kind === LOOT.POWDER && !a.deep && a.work > 0) { at.set(0, 0.92, 0).applyMatrix4(m); this.onSpark(at.x, at.y, at.z); }
       for (const o of k.meshes) o.setMatrixAt(k.n, m);
       k.n++;
+      if (i === this.lit) { this.rim.visible = true; this.rim.geometry = k.meshes[0].geometry; this.rim.matrix.copy(m).multiply(RIM); this.rim.matrixWorldNeedsUpdate = true; }
     }
     this.begun = true;
     // Only the slots in use are drawn.

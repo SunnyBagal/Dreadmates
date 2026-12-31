@@ -18,7 +18,7 @@ Open http://localhost:5173 and use **Copy invite link**. A friend on the same ne
 | WASD, mouse, Space | Move, look, jump or push up in the water. Swim at the ship and hold W or Space to climb aboard, S to let go |
 | C, in the water | Dive. You swim the way you look, and Space rises. A breath lasts forty seconds. Down there are reefs, wrecks and sharks |
 | F | Use whatever the prompt says: the wheel, a cannon, a ladder, the pier, the chest, the bucket. Hold it on the X to dig up all three finds |
-| Q | Your pirate's ability. Rook's grapple, Ember's sticky keg, Nix's slipstream, Tully's bulwark, Gale's wind, Silk's straw man, Saffron's pot, Juno's monkey, Marlow's harpoon, Smoke's flare. Esc, **Controls** tells what each does |
+| Q | Your pirate's ability. Rook's grapple, Ember's sticky keg, Nix's slipstream, Tully's bulwark, Tempest's wind, Nightshade's straw man, Saffron's pot, Juno's monkey, Harrow's harpoon, Smoke's flare. Esc, **Controls** tells what each does |
 | X | Your pirate's ultimate, once it has filled. It fills by helping the crew. Eighteen pairs of pirates do more together: the choosing screen names them and **Controls** says how |
 | 1 to 5, or the mouse wheel | Empty hands, cutlass, pistol, rifle, spyglass. Click to swing or shoot, R to reload. Three cuts follow one another |
 | Right mouse button | With the cutlass: hold to guard, and click from there to lunge. With empty hands: the spyglass. The wheel zooms, and resting it on something for a second marks it for the crew |

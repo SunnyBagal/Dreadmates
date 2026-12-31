@@ -1,9 +1,10 @@
 // The owner's page: every take that is in the game, to be played and turned down. node tools/voices/page.mjs <folder with sheet.json and takes>
 // It opens from the disk by a double click and needs nothing else.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { called } from '../../shared/src/heroes.ts';
 const dir = process.argv[2], here = new URL('.', import.meta.url).pathname, cast = JSON.parse(readFileSync(`${here}cast.json`, 'utf8')), sheet = JSON.parse(readFileSync(`${dir}/sheet.json`, 'utf8'));
 const NAMES = { ult: 'Ultimate, ours', foe: 'Ultimate, an enemy', q: 'On Q', pick: 'Picked', hurt: 'Hurt', felled: 'Felled', thanks: 'Thanks', chest: 'A chest', sunk: 'Raider sunk', left: 'Left', right: 'Right', ahead: 'Ahead', behind: 'Behind', two: 'Two of them', monster: 'Monster', storm: 'Storm', tornado: 'Tornado', land: 'Land', treasure: 'Something afloat' };
-const data = JSON.stringify({ sheet, names: NAMES, cast: Object.fromEntries(Object.entries(cast).map(([k, c]) => [k, c.voice])) }).replace(/</g, '\\u003c');
+const data = JSON.stringify({ sheet, names: NAMES, shown: Object.fromEntries(Object.entries(cast).map(([k, c]) => [k, c.hero ? called(c.hero) : 'Bo'])), cast: Object.fromEntries(Object.entries(cast).map(([k, c]) => [k, c.voice])) }).replace(/</g, '\\u003c');
 writeFileSync(`${dir}/index.html`, `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Dreadmates: the voices</title>
 <style>
 :root { color-scheme: dark; --accent: #ffcb75; } * { box-sizing: border-box; }
@@ -25,12 +26,12 @@ const el = (t, c, x) => { const e = document.createElement(t); if (c) e.classNam
 function play(t) { lit?.classList.remove('on'); a.src = 'takes/' + t.name + '.wav'; a.play(); lit = boxes[t.name]; lit.classList.add('on'); }
 a.onended = () => { lit?.classList.remove('on'); const t = queue.shift(); if (t) setTimeout(play, 350, t); };
 const mark = () => { $('n').textContent = out.size ? out.size + ' turned down' : 'None turned down'; localStorage.setItem('dm-veto', JSON.stringify([...out])); };
-for (const who of Object.keys(D.cast)) { const mine = D.sheet.filter((s) => s.who === who); if (!mine.length) continue; $('all').append(el('h2', '', who), el('p', '', D.cast[who]));
+for (const who of Object.keys(D.cast)) { const mine = D.sheet.filter((s) => s.who === who); if (!mine.length) continue; $('all').append(el('h2', '', D.shown[who]), el('p', '', D.cast[who]));
   for (const line of Object.keys(D.names)) { const ts = mine.filter((s) => s.line === line); if (!ts.length) continue; const r = el('div', 'row'), box = el('div', 'takes'); r.append(el('span', '', D.names[line]), box); $('all').append(r);
     for (const t of ts) { const b = el('div', 'take' + (out.has(t.name) ? ' out' : '')), go = el('button', '', t.text), no = el('button', 'no', '✕'); no.title = 'Turn it down'; no.setAttribute('aria-label', 'Turn down: ' + t.text); go.onclick = () => { queue = []; play(t); }; no.onclick = () => { out.has(t.name) ? out.delete(t.name) : out.add(t.name); b.classList.toggle('out'); mark(); }; b.append(go, no); box.append(b); boxes[t.name] = b; } } }
 const row = (line) => { const seen = new Set(), l = D.sheet.filter((s) => s.line === line && !seen.has(s.who) && seen.add(s.who)); queue = l.slice(1); play(l[0]); }; $('run').onclick = () => row('ult'); $('foes').onclick = () => row('foe');
 $('ask').onclick = () => { queue = []; const l = D.sheet.filter((s) => s.who !== 'bo' && !['ult', 'foe'].includes(s.line)); want = l[Math.floor(Math.random() * l.length)]; a.src = 'takes/' + want.name + '.wav'; a.play(); };
-for (const who of Object.keys(D.cast)) if (who !== 'bo') { const b = el('button', '', who); b.onclick = () => { if (!want) return; asked++; const ok = who === want.who; if (ok) right++; $('score').textContent = (ok ? 'Yes. ' : 'No, that was ' + want.who + '. ') + right + ' of ' + asked; want = undefined; }; $('who').append(b); }
+for (const who of Object.keys(D.cast)) if (who !== 'bo') { const b = el('button', '', D.shown[who]); b.onclick = () => { if (!want) return; asked++; const ok = who === want.who; if (ok) right++; $('score').textContent = (ok ? 'Yes. ' : 'No, that was ' + D.shown[want.who] + '. ') + right + ' of ' + asked; want = undefined; }; $('who').append(b); }
 $('copy').onclick = async () => { const t = [...out].join(', ') || 'None turned down'; try { await navigator.clipboard.writeText(t); $('copy').textContent = 'Copied'; } catch { prompt('Copy this:', t); } }; mark();
 </script></html>`);
 console.log(`${dir}/index.html, ${sheet.length} takes`);

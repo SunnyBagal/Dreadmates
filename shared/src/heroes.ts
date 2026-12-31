@@ -9,14 +9,16 @@ export const HEROES: readonly Hero[] = [
   { id: HERO.EMBER, name: 'Ember', trade: 'the Gunner' },
   { id: HERO.NIX, name: 'Nix', trade: 'the Diver' },
   { id: HERO.TULLY, name: 'Tully', trade: 'the Shipwright' },
-  { id: HERO.GALE, name: 'Gale', trade: 'the Navigator' },
-  { id: HERO.SILK, name: 'Silk', trade: 'the Trickster' },
+  { id: HERO.GALE, name: 'Tempest', trade: 'the Navigator' },
+  { id: HERO.SILK, name: 'Nightshade', trade: 'the Trickster' },
   { id: HERO.SAFFRON, name: 'Saffron', trade: 'the Cook' },
   { id: HERO.JUNO, name: 'Juno', trade: 'and Figs' },
-  { id: HERO.MARLOW, name: 'Marlow', trade: 'the Harpooner' },
+  { id: HERO.MARLOW, name: 'Harrow', trade: 'the Harpooner' },
   { id: HERO.SMOKE, name: 'Smoke', trade: 'the Shadow' },
 ];
 export const heroOf = (id: number): Hero | undefined => HEROES.find((h) => h.id === id);
+/** The name players see and hear. Lines that name a pirate ask here, so a new name is written once, above. */
+export const called = (id: number): string => heroOf(id)?.name ?? '';
 
 /** Seconds a friend who drops off can come back to the same hero and place. */
 export const AWAY = 120;

@@ -1,5 +1,6 @@
 export * from './constants.ts';
 export * from './heroes.ts';
+export * from './callsigns.ts';
 export * from './moves.ts';
 export * from './heroes/words.ts';
 export * from './orders.ts';
