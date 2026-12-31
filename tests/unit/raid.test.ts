@@ -4,12 +4,11 @@ import { TestRoom, idle } from './room.ts';
 import { raid } from './raid.ts';
 
 // Before, he sailed round and round her: 2.7 whole circles a minute, turning four fifths of the time, and never fired. She sank us ten times in ten.
-// Now he holds a course, and keeps her off. But a raid is a crew's work: by himself he wins some, slowly, and is knocked about.
+// Now he holds a course, and keeps her off. But a raid is a crew's work: by himself he keeps the wheel, fires nothing, and is knocked about. The guns are for whoever is with him.
 it('Bo alone holds a raider off without waltzing round her, and a crew beats her far sooner', () => {
-  // He wins about one in four, so it takes a good few to see it.
   const all = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => raid(s, 'idle', 1, 0, 420, { mates: 1, voyage: 2 })), mean = (f: (r: (typeof all)[number]) => number) => all.reduce((n, r) => n + f(r), 0) / all.length;
-  expect(all.filter((r) => r.lostUs).length).toBeLessThanOrEqual(4);
-  expect(all.filter((r) => r.sunkHer).length).toBeGreaterThanOrEqual(1);
+  expect(all.filter((r) => r.lostUs).length).toBeLessThanOrEqual(2);
+  expect(all.map((r) => r.shots)).toEqual(all.map(() => 0));
   expect(mean((r) => r.hurt)).toBeGreaterThan(3);
   expect(mean((r) => r.circles) / mean((r) => r.seconds) * 60).toBeLessThan(1);
   expect(mean((r) => r.turning)).toBeLessThan(0.35);
