@@ -52,7 +52,7 @@ vec3 canvas() {
   vec2 q = vCloth.xy, m = vCloth.zw; float seed = vSail.x, tall = vSail.y;
   float x = m.x / 0.6 + seed * 7.0, wx = fwidth(x), wy = fwidth(m.y);
   // Seams, thinning away before they could shimmer.
-  float across = abs(fract(x) - 0.5) * 2.0, line = smoothstep(0.92 - wx * 2.0, 0.96, across) * clamp(0.16 / wx, 0.0, 1.0);
+  float across = abs(fract(x) - 0.5) * 2.0, line = smoothstep(0.945 - wx * 2.0, 0.975, across) * clamp(0.13 / wx, 0.0, 1.0);
   float panel = fract(sin(floor(x + 0.5) * 12.9898 + seed * 78.2) * 43758.5453);
   // Doubled cloth at the edges and along the reefs.
   float hem = 1.0 - smoothstep(0.05, 0.05 + wy, min(q.y * tall, (1.0 - q.y) * tall));
@@ -81,7 +81,7 @@ vec3 canvas() {
 /** Colours of a set of sails: the cloth, what it wears to, and what comes through it with the sun behind. */
 export interface Cloth { tint: number; worn: number; through: number; /** How ragged its foot is, 0 to 1. */ rag: number }
 /** Ours: canvas gone the colour of cold ash and gunpowder. */
-export const OUR_CLOTH: Cloth = { tint: 0x2f3032, worn: 0x85817a, through: 0x9a8466, rag: 0 };
+export const OUR_CLOTH: Cloth = { tint: 0x2f3032, worn: 0x8b8a87, through: 0x918a80, rag: 0 };
 /** Theirs: the red of old blood, and in rags. */
 export const RAIDER_CLOTH: Cloth = { tint: 0x5d1512, worn: 0xa8442f, through: 0xd0472a, rag: 1 };
 
