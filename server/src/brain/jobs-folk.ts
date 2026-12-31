@@ -9,6 +9,8 @@ import { go } from './travel.ts';
 
 /** How little health sends a mate running from a guardian. */
 const BEATEN = 34;
+/** And with how little he does not go back over to them, though he was told to come along. */
+const MENDED = 65;
 const w = vec(), o = vec();
 /** Whom a mate should be with: whoever told him to follow, and nobody else. Aboard our own ship he goes about his work, whatever he was told. */
 function leader(b: Brains, m: Mind): PlayerSchema | undefined {
@@ -20,6 +22,7 @@ const FOLLOW: Job = {
   seek(b, m, offer) {
     const p = leader(b, m);
     if (!p || m === b.keeper || (b.spent(m) && !onShip(p.frame)) || (onShip(m.p.frame) && !within(b, p))) return;
+    if (onShip(m.p.frame) && p.frame === FRAME.LAND && b.world.st.hp[m.p.slot] < MENDED && b.prowling() && !b.led) return;
     offer(p.slot, 30);
   },
   act(b, m, dt) {
