@@ -44,3 +44,14 @@ describe('models', () => {
     expect(wrong).toBe(0);
   });
 });
+
+// A name declared twice stops a shader from compiling, and what it paints is simply not there. Only a browser would say so.
+it('declares every name once in the shaders that add to the common one', async () => {
+  const { Shoals } = await import('../../client/src/scene/fish.ts');
+  const env: any = { u: new Proxy({}, { get: () => ({ value: 0 }) }) }, s: any = { uniforms: {}, vertexShader: '#include <common>\nvoid main() {', fragmentShader: '#include <common>\nvoid main() {' };
+  (new Shoals(env).mesh.material as any).onBeforeCompile(s, null);
+  for (const code of [s.vertexShader, s.fragmentShader]) {
+    const names = [...(code as string).split('void main')[0].matchAll(/(?:uniform|attribute|varying)\s+\w+\s+([^;]+);/g)].flatMap((m) => m[1].split(',').map((n) => n.trim().replace(/\[.*/, '')));
+    expect(names.length).toBeGreaterThan(5); expect(names.filter((n: string, i: number) => names.indexOf(n) !== i)).toEqual([]);
+  }
+});
