@@ -106,7 +106,7 @@ export class SmokeView implements HeroView {
     if (!w || age < 0) { v.env.shroud = 0; return fog.hide(); }
     const k = 1 - Math.pow(1 - clamp(age / FOG.roll, 0, 1), 2), size = 0.18 + 0.82 * k, { x, z } = v.pose;
     const thick = Math.max(fogAt(age), Math.min(1, age * 3) * (age < FOG.roll ? 1 : 0));
-    v.env.shroud = fog.show(v.camera.position, x, 0, z, FOG.wide * size, FOG.high * (0.12 + 0.88 * k), thick) * thick;
+    v.env.shroud = fog.show(v.camera.position, x, 0, z, FOG.wide * size, FOG.high * (0.12 + 0.88 * k), thick, 1.7) * thick;
     const since = v.t - this.flash; fog.glow(this.flashAt.x, this.flashAt.y, this.flashAt.z, since >= 0 && since < FOG.glow ? (1 - since / FOG.glow) ** 2 : 0);
     if (age < FOG.roll) for (let i = v.dt * 60 + r(); i >= 1; i--) { const a = r() * 6.283, d = FOG.wide * size * 0.9; v.fight.fx.puffAt(x + Math.cos(a) * d, 0.8 + r() * 3, z + Math.sin(a) * d, Math.cos(a) * 9, 0.5, Math.sin(a) * 9, 2 + r() * 1.5, 1.4, 0, 0.6); }
   }

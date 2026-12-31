@@ -174,6 +174,8 @@
 
 **Late inputs are caught up gently,** at most four a step and only after a long wait, so nobody sees a mate dart.
 
+**A new player chooses a pirate while the rest is made ready.** The big shaders halt a frame for 50 to 90 ms each however little they draw, so they are met first, behind the flag. Then Come aboard opens. The small ones are met one to a frame behind the choosing screen, and Go aboard waits for the last. Whoever comes back to their place, and every test, goes straight on deck and so waits for everything.
+
 **The flag is visible while shaders warm up.** Once ready, the game skips drawing the hidden sea until the player leaves the title. All common surfaces share one shader and differ only in numbers, because each new shader costs a first visitor 0.05 to 0.1 seconds. New surfaces go through `surface()` or `submerge()` in `client/src/scene/water.ts`.
 
 **The sound card is opened before play and stays silent until the first click or key.** Opening it on that click stopped the page for a quarter of a second.
@@ -313,3 +315,13 @@
 **A tornado comes only in a storm,** one at a time, in 0.55 of storms. It pulls within 80 m and takes a ship within 25 m; outside 50 m full sail beats it. It costs the crew 35 and never kills. The cargo lies in a ring 40 to 90 m out. It keeps 52 m from the side of every rock, and clear of islands, havens and the edge.
 
 **Whoever is thrown falls no faster than 9 m/s,** so they come up in about 7 s. A page pushes swimmers only from ships the server says are still there.
+
+**Once it has broken our ship, a tornado thins away in about 10 s,** so Bo can come. What it holds always breaks, even if she runs or is full of water. Her men on our deck go over the side when it takes her.
+
+**Smoke's bomb is 8.4 m across and lands where it is aimed; in the great fog nothing is seen past about 70 m,** for raiders lie at 25 to 60 m and one must still be able to aim from inside.
+
+**A helm put hard over at once always gets clear of the whirlpool.** Its eye opens off the ship's own beam, on the side away from whoever called it.
+
+**The great fog is drawn 1.7 times as wide from outside as its rule,** with a thin edge; who is hidden still goes by the rule. It hides smoke, lightning and the tornado, never fire.
+
+**In the whirlpool our pumps are no use;** a full ride leaves any sound ship of ours about a fifth full. A raider takes twice that.

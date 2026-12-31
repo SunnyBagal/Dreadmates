@@ -18,8 +18,8 @@ export class Boarders {
   reset(): void { this.near = this.wait = this.idle = 0; this.clear.fill(-1); this.done.clear(); }
   /** Has he had enough of our deck for good? */
   beaten(i: number): boolean { return this.done.has(i); }
-  /** Once a step. `up` says who still stands, and `ours` is our ship. */
-  step(up: (i: number) => boolean, ours: Timber, health: (i: number) => number = () => 1): void {
+  /** Once a step. `up` says who still stands, and `ours` is our ship, and `taken` that the tornado has theirs. */
+  step(up: (i: number) => boolean, ours: Timber, health: (i: number) => number = () => 1, taken = false): void {
     const { foe } = this, { men } = this.men;
     this.wait = Math.max(0, this.wait - DT);
     let over = 0;
@@ -27,10 +27,10 @@ export class Boarders {
     const far = Math.hypot(foe.x - ours.pose.x, foe.z - ours.pose.z), close = this.gap(ours) < BOARD.gap;
     if (over) {
       // Their own ship has gone, one way or another: over the side with them.
-      if (!foe.sailing || foe.fled || far > BOARD.left) { for (let i = 1; i < men.length; i++) if (men[i].over && up(i)) this.lose(i); return; }
+      if (!foe.sailing || foe.fled || taken || far > BOARD.left) { for (let i = 1; i < men.length; i++) if (men[i].over && up(i)) this.lose(i); return; }
       this.idle = this.men.here.length ? 0 : this.idle + DT;
     }
-    const come = foe.sailing && !foe.boarded && /* Nobody leaps into a fog. */ !foe.ruses.lost && foe.captain.mood === MOOD.BOARD, home = this.idle > BOARD.bored || foe.captain.mood === MOOD.AWAY || foe.boarded;
+    const come = foe.sailing && !taken && !foe.boarded && /* Nobody leaps into a fog. */ !foe.ruses.lost && foe.captain.mood === MOOD.BOARD, home = this.idle > BOARD.bored || foe.captain.mood === MOOD.AWAY || foe.boarded;
     this.near = close && come ? this.near + DT : 0;
     // Nobody stays to be cut down, but for those who are new to it.
     const spent = (i: number): boolean => !foe.raw && (this.done.has(i) || health(i) < BOARD.enough);

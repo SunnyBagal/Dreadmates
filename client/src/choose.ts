@@ -194,17 +194,28 @@ export class Chooser {
   }
   private page = 'heroes';
 
-  /** Build the stage and draw it once into a single dot, behind the title. Left until it is opened, it halts the game for a twelfth of a second. */
+  /** The stage is made and every face drawn, so it can be opened. */
+  prepared = false;
+  private finish!: () => void;
+  readonly made = new Promise<void>((r) => { this.finish = r; });
+  private work: Generator<void> | undefined;
+  /** Makes the next piece of it, behind the title. All at once it would halt the page for a quarter of a second. */
   prepare(renderer: THREE.WebGLRenderer): void {
-    this.stage ??= new Stage(this.env);
-    renderer.setScissor(0, 0, 1, 1); renderer.setScissorTest(true);
-    for (const page of ['ships', 'heroes'] as const) { this.stage.showing = page; this.stage.draw(renderer, new DOMRect(0, 0, innerWidth, innerHeight), 0); }
-    renderer.setScissorTest(false);
-    this.stage.portraits(renderer, this.cards.map((c) => c.face));
+    this.work ??= this.pieces(renderer);
+    if (!this.work.next().done) return;
+    this.prepared = true; this.finish();
+  }
+  private *pieces(renderer: THREE.WebGLRenderer): Generator<void> {
+    this.stage = new Stage(this.env); yield;
+    yield* this.stage.pieces(renderer, this.cards.map((c) => c.face));
+  }
+  /** The deck is not ready yet, and the button says so. The rest can be used. */
+  wait(on: boolean): void {
+    this.go.disabled = on;
+    if (!on && this.opened && document.activeElement === document.body) this.go.focus({ preventScroll: true });
   }
   open(net: Net): void {
     this.net = net; this.last = ''; this.eyed = 0;
-    this.stage ??= new Stage(this.env);
     this.show('heroes');
     this.root.hidden = false;
     this.name.placeholder = heroOf(net.self.hero)?.name ?? '';

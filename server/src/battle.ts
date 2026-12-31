@@ -44,6 +44,8 @@ export class Battle {
   private swerve = 0; private pace = 0;
   /** Our ship is close to an island. No raider turns up there. Those about already leave us only once we have put in: see `berthed`. */
   haven = false; private lain = 0;
+  /** The whirlpool has our ship, so for this step her pumps throw nothing out. */
+  swamped = false;
   /** At anchor, at a berth or lying still in an island's water. Sailing past one saves nobody. */
   get berthed(): boolean { return this.haven && this.lain >= RAID.berth; }
   /** One of them throws her cargo over. The room knows what she carries. */
@@ -162,7 +164,8 @@ export class Battle {
 
   step(ours: Sim, pose: Pose, sea: Sea, dt: number): void {
     for (let i = 0; i < this.loaded.length; i++) this.loaded[i] = Math.max(0, this.loaded[i] - dt);
-    ours.flood = stepFlood(ours.flood + (ours.flood < 1 ? this.timbers.gush : 0), this.timbers.leaking, dt, this.def.roomy);
+    const wet = ours.flood + (ours.flood < 1 ? this.timbers.gush : 0), next = stepFlood(wet, this.timbers.leaking, dt, this.def.roomy);
+    ours.flood = this.swamped ? Math.max(wet, next) : next; this.swamped = false;
     this.timbers.gush = 0;
     this.lain = !this.haven ? 0 : ours.anchor > 0.6 ? RAID.berth : ours.speed < 1.5 ? this.lain + dt : 0;
 
@@ -211,7 +214,8 @@ export class Battle {
   }
   /** One that has given us up sails off, and is forgotten once she is well away. */
   private withdraw(f: Foe, ours: Sim, dt: number): void {
-    if (!f.sailing) return;
+    // While the tornado has her she goes nowhere.
+    if (!f.sailing || this.st.tornado?.held === f.id + 2) return;
     const far = Math.hypot(f.x - ours.x, f.z - ours.z);
     // Nobody fights for ever. Once it has begun the time runs on, however far apart two crippled ships have drifted.
     if (far < RAID.lost || f.fought > 0) f.fought += dt;

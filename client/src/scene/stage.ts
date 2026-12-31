@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HERO, HEROES, LINEUP } from '@dreadmates/shared';
+import { HERO, HEROES, LINEUP, type ShipDef } from '@dreadmates/shared';
 import { CrewMesh, type CrewView } from './crew.ts';
 import type { Env } from './env.ts';
 import { FIGS, FigsMesh, PERCH } from './figs.ts';
@@ -72,41 +72,54 @@ export class Stage {
     this.turn = this.still.matches ? 0 : 0.28;
   }
 
-  /** Photograph each face once during warm-up. The cards and crew strip reuse the result. */
-  portraits(renderer: THREE.WebGLRenderer, faces: HTMLCanvasElement[]): void {
+  /**
+   * Everything the stage will show, made and drawn once in small pieces, so that nothing halts when it is opened: each ship into a single dot, then
+   * the first pirate, then each face for the cards and the crew strip.
+   */
+  *pieces(renderer: THREE.WebGLRenderer, faces: HTMLCanvasElement[]): Generator<void> {
+    const dot = (page: Stage['showing']): void => {
+      this.showing = page;
+      renderer.setScissor(0, 0, 1, 1); renderer.setScissorTest(true);
+      this.draw(renderer, new DOMRect(0, 0, innerWidth, innerHeight), 0);
+      renderer.setScissorTest(false);
+    };
+    for (const d of LINEUP) {
+      this.berth(d); yield;
+      for (const s of this.ships) s.turn.visible = s === this.ships.at(-1);
+      dot('ships'); yield;
+    }
+    for (const s of this.ships) s.turn.visible = true;
+    dot('heroes'); yield;
+    for (let i = 0; i < this.crew.length; i++) { this.portrait(renderer, i, faces[i]); yield; }
+  }
+
+  private portrait(renderer: THREE.WebGLRenderer, i: number, face: HTMLCanvasElement): void {
     const viewport = renderer.getViewport(new THREE.Vector4()), scissor = renderer.getScissor(new THREE.Vector4());
     const ratio = renderer.getPixelRatio(), source = renderer.domElement;
     const w = Math.min(256, source.width), h = Math.min(192, source.height);
     const camera = new THREE.OrthographicCamera(-.66, .66, .495, -.495, .1, 10);
-    const colours = [0xa24b36, 0xba6320, 0x267f82, 0x627c48, 0x3d70a7, 0x745497, 0xbe8527, 0xb74f70, 0x4d7480, 0x3a4590];
+    const model = this.crew[i], p = POSE[i], colours = [0xa24b36, 0xba6320, 0x267f82, 0x627c48, 0x3d70a7, 0x745497, 0xbe8527, 0xb74f70, 0x4d7480, 0x3a4590];
     renderer.setViewport(0, 0, w / ratio, h / ratio);
     renderer.setScissor(0, 0, w / ratio, h / ratio); renderer.setScissorTest(true);
-    this.crew.forEach((model, i) => {
-      for (const c of this.crew) c.group.visible = c === model;
-      const p = POSE[i];
-      camera.position.set(p.x, HIGH + p.y, 4);
-      camera.zoom = p.zoom; camera.updateProjectionMatrix();
-      model.group.position.x = 0; model.group.rotation.y = p.turn;
-      this.scene.background = new THREE.Color(colours[i]);
-      renderer.render(this.scene, camera);
-      const face = faces[i];
-      face.width = w; face.height = h;
-      face.getContext('2d')!.drawImage(source, 0, source.height - h, w, h, 0, 0, w, h);
-    });
+    for (const c of this.crew) c.group.visible = c === model;
+    camera.position.set(p.x, HIGH + p.y, 4);
+    camera.zoom = p.zoom; camera.updateProjectionMatrix();
+    model.group.position.x = 0; model.group.rotation.y = p.turn;
+    this.scene.background = new THREE.Color(colours[i]);
+    renderer.render(this.scene, camera);
+    face.width = w; face.height = h;
+    face.getContext('2d')!.drawImage(source, 0, source.height - h, w, h, 0, 0, w, h);
     this.scene.background = this.backdrop;
     renderer.setScissorTest(false); renderer.setScissor(scissor); renderer.setViewport(viewport);
   }
 
-  private berth(): void {
-    if (this.ships.length) return;
-    for (const d of LINEUP) {
-      const mesh = new ShipMesh(this.env, d), turn = new THREE.Group();
-      mesh.group.traverse((o) => { o.castShadow = false; });
-      turn.add(mesh.group);
-      this.fleet.add(turn);
-      this.ships.push({ mesh, turn });
-    }
-    settle(this.fleet, this.env);
+  private berth(d: ShipDef): void {
+    const mesh = new ShipMesh(this.env, d), turn = new THREE.Group();
+    mesh.group.traverse((o) => { o.castShadow = false; });
+    turn.add(mesh.group);
+    this.fleet.add(turn);
+    this.ships.push({ mesh, turn });
+    settle(turn, this.env);
   }
 
   /** Frame the subject inside the empty space left by the controls, without shifting its perspective. */
@@ -138,7 +151,6 @@ export class Stage {
       this.sun.position.set(-4, HIGH + 6, 8); this.sun.target.position.set(0, HIGH + 1, 0);
       this.lamps[0].position.set(-1.3, HIGH + 2, -1.2); this.lamps[1].position.set(1.2, HIGH + 2.4, -1);
     } else {
-      this.berth();
       // Leave room for the bowsprit at the outer edge of the widest turn.
       const gap = units * box.width * .96 / LINEUP.length;
       this.rig.wind = Math.sin(this.time * 0.4) * 0.3 + 0.6;
