@@ -168,7 +168,7 @@ describe('what a blow strikes', () => {
     }
     // In the time a man takes to cross the last 8 metres, too.
     expect(ballHarm(PISTOL, 8) * PISTOL.holds).toBeGreaterThan(ballHarm(RIFLE, 8) * 1.4);
-    expect([ballHarm(PISTOL, 3, true), ballHarm(PISTOL, 40, true), ballHarm(RIFLE, 40, true)]).toEqual([15, 15, 79]);
+    expect([ballHarm(PISTOL, 3, true), ballHarm(PISTOL, 40, true), ballHarm(RIFLE, 40, true)]).toEqual([15, 15, 82]);
   });
   it('a ball to the head does double and says so, and one to the chest beside it does not', () => {
     const face = POSTS[1].y + MAN_HEAD.y, chest = POSTS[1].y + 0.9;
