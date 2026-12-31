@@ -9,7 +9,7 @@ const { SHIPS } = await import('../../shared/src/index.ts');
 const env = { u: new Proxy({}, { get: () => ({ value: blank() }) }) };
 const count = (group) => {
   const n = { calls: 0, triangles: 0, shadow_calls: 0, shadow_triangles: 0 };
-  group.traverse((o) => {
+  group.traverseVisible((o) => {
     if (!o.isMesh) return;
     const g = o.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1);
     n.calls++; n.triangles += t;
@@ -17,6 +17,6 @@ const count = (group) => {
   });
   return n;
 };
-const parts = (group) => { const o = {}; group.traverse((x) => { if (!x.isMesh) return; const g = x.geometry, k = x.name || 'other'; o[k] = (o[k] ?? 0) + (g.index ? g.index.count : g.attributes.position.count) / 3 * (x.isInstancedMesh ? x.count : 1); }); return Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '); };
-for (const d of SHIPS) for (const enemy of [false, true]) { const m = new ShipMesh(env, d, enemy).group; console.log(d.name, enemy ? '(seen from outside)' : '(your own)', JSON.stringify(count(m))); if (process.env.FULL) console.log('   ', parts(m)); }
+const parts = (group) => { const o = {}; group.traverseVisible((x) => { if (!x.isMesh) return; const g = x.geometry, k = x.name || 'other'; o[k] = (o[k] ?? 0) + (g.index ? g.index.count : g.attributes.position.count) / 3 * (x.isInstancedMesh ? x.count : 1); }); return Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '); };
+for (const d of SHIPS) for (const enemy of [false, true]) { const ship = new ShipMesh(env, d, enemy), m = ship.group; console.log(d.name, enemy ? '(seen from outside)' : '(your own)', JSON.stringify(count(m))); if (process.env.FULL) console.log('   ', parts(m)); if (ship.peek) { ship.peek({ distanceTo: () => 200 }); console.log('    from 200 m', JSON.stringify(count(m))); } }
 console.log('One pirate', count(new CrewMesh(0, env).group));

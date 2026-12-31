@@ -45,6 +45,8 @@ export class ShipMesh {
   private wheel: THREE.Mesh;
   /** The anchor's lever. It leans aft when the anchor is down. */
   private tiller: THREE.Mesh;
+  /** All that is only made out from near by, and the one plain shape that stands for it far off. */
+  private near: THREE.Object3D[]; private far: THREE.Mesh;
   private winch: THREE.Mesh;
   private lever: THREE.Mesh;
   /** The compass card beside the wheel. */
@@ -169,6 +171,11 @@ export class ShipMesh {
     const here = <T>(f: () => T): T => { const was = D; D = def; const v = f(); D = was; return v; };
     this.wounds = new Wounds(def, wetWood, (z, y) => here(() => sideAt(z, y)), (z) => here(() => sheer(z)));
     this.group.add(this.wounds.group);
+    const aloft: (THREE.Object3D | undefined)[] = [this.rig, this.foreRig, this.flag.group, this.sails.mesh, this.ropes.mesh, ...this.ghosts, ...this.group.children.filter((o) => o.name === 'lamps' || !o.visible)];
+    this.near = this.group.children.filter((o) => !aloft.includes(o));
+    this.far = new THREE.Mesh(farShip(def), wetWood); this.far.name = 'far'; this.far.visible = false;
+    if (painted) bakeLamps(this.far.geometry, lanternsOf(def).map(([x, y, z]) => ({ x, y, z, size: 1.25 })), 9);
+    this.group.add(this.far);
   }
 
   /** The hold's own lantern light is painted in its colours already. By night those colours glow by themselves, since no daylight brings them out. */
@@ -242,7 +249,12 @@ export class ShipMesh {
   }
 
   /** The hold's own walls keep the sun out of it. That only needs drawing for someone near enough to look inside. */
-  peek(eye: THREE.Vector3): void { if (this.below) this.below.castShadow = eye.distanceTo(this.group.getWorldPosition(gunAt)) < 13; }
+  peek(eye: THREE.Vector3, /** The lens: less than 1 when it brings things nearer. */ lens = 1): void {
+    const off = eye.distanceTo(gunAt.setFromMatrixPosition(this.group.matrix));
+    if (this.below) this.below.castShadow = off < 13;
+    const away = off * lens > (this.far.visible ? 74 : 82);
+    if (away !== this.far.visible) { this.far.visible = away; for (const o of this.near) o.visible = !away; }
+  }
   /** Let the gun we aim fade until it is nearly clear, so it hides nothing. -1 for none. */
   fade(gun: number, dt: number): void {
     if (gun !== this.faded) { this.faded = gun; this.clear = 0; }
@@ -321,7 +333,7 @@ function hull(b: Builder, inner: Builder): void {
         const nv = Math.min(0.97, (v0 + v1) / 2), n0 = n(z0, nv), n1 = n(z1, nv);
         // The dark lower lip is what makes each plank read.
         b.quad(a, e, c, d, [side, 0, 0], [n0, n1, n1, n0], [0.62, 0.62, 1.05, 1.05]);
-        b.quad(a, e, hullPoint(z1, v0, side, -0.02), hullPoint(z0, v0, side, -0.02), [0, -1, 0], undefined, [0.35, 0.35, 0.3, 0.3]);
+        if (high > -0.3) b.quad(a, e, hullPoint(z1, v0, side, -0.02), hullPoint(z0, v0, side, -0.02), [0, -1, 0], undefined, [0.35, 0.35, 0.3, 0.3]);
         if (wale) b.quad(d, c, hullPoint(z1, v1, side, -0.02), hullPoint(z0, v1, side, -0.02), [0, 1, 0]);
       }
     }
@@ -339,7 +351,7 @@ function hull(b: Builder, inner: Builder): void {
     for (let z = D.stern + 1; z < D.bow - 1.1; z += 1.15 * D.fit) {
       if (D.cannons.some((c) => c.y >= D.deck && Math.abs(c.z - z) < 0.52 * D.fit)) continue; // Leave the gun ports clear.
       const y0 = deckY(z), h = sheer(z) - y0;
-      inner.boxAt(0.12, h, 0.14, side * (hullHalfWidth(z) - 0.25), y0 + h / 2, z);
+      inner.boxAt(0.12, h, 0.14, side * (hullHalfWidth(z) - 0.25), y0 + h / 2, z, 0, 0);
     }
     // Capping rail.
     b.color(CAP);
@@ -396,11 +408,60 @@ function transom(b: Builder, inner: Builder, m: Builder, glow: Builder): void {
   b.ball([0, mid, z - 0.08], 0.36 * f, 0.3 * f, 0.1, 12, 6);
   for (const s of [1, -1]) for (let i = 0; i < 5; i++) b.ball([s * (0.6 + i * 0.27) * f, mid + Math.sin(i * 1.6) * 0.07 * f, z - 0.06], (0.17 - i * 0.02) * f, (0.1 - i * 0.01) * f, 0.06, 8, 4);
   b.color(RED); b.ball([0, mid, z - 0.14], 0.24 * f, 0.19 * f, 0.08, 10, 5);
-  if (D.house) for (const x of sternPanes()) pane(b, glow, x, z - 0.05);
+  gallery(b, glow, half, board, top);
   // Rudder and its irons.
   const rt = board - 0.3 * f, rb = D.keel - 0.1;
   b.color(OAK_DARK); b.boxAt(0.2 * f, rt - rb, 0.75 * f, 0, (rt + rb) / 2, z - 0.45 * f);
   m.color(0x3a3a3f); for (const t of [0.25, 0.55, 0.85]) m.boxAt(0.27 * f, 0.12 * f, 0.9 * f, 0, lerp(rb, rt, t), z - 0.4 * f);
+}
+
+/** A window seen only from outside: a lit pane in a gilt frame with its bars, all of it flat. `right` runs along it. */
+function flatPane(b: Builder, glow: Builder, at: V, right: V, out: V, w: number, h: number, bars = 2): void {
+  const p = (x: number, y: number, o: number): V => [at[0] + right[0] * x + out[0] * o, at[1] + y, at[2] + right[2] * x + out[2] * o];
+  const strip = (g: Builder, x0: number, y0: number, x1: number, y1: number, o: number) => g.quad(p(x0, y0, o), p(x1, y0, o), p(x1, y1, o), p(x0, y1, o), out);
+  const W = w / 2, H = h / 2, t = 0.07 * D.fit, k = 0.018;
+  strip(glow.color(0xffc46a), -W, -H, W, H, 0.02);
+  b.color(D.paint.trim); strip(b, -W - t, H, W + t, H + t, 0.05); strip(b, -W - t, -H - t, W + t, -H, 0.05); strip(b, -W - t, -H, -W, H, 0.05); strip(b, W, -H, W + t, H, 0.05);
+  b.color(OAK_DARK); strip(b, -k, -H, k, H, 0.035); for (let i = 1; i <= bars; i++) { const y = lerp(-H, H, i / (bars + 1)); strip(b, -W, y - k, W, y + k, 0.035); }
+}
+/** Her stern, which is what a chaser looks at: a carved crest over the rail, windows, and on the greater ships a gallery standing out from it and round both quarters. */
+function gallery(b: Builder, glow: Builder, half: (y: number) => number, board: number, top: number): void {
+  const z = D.stern, f = D.fit, out: V = [0, 0, -1], right: V = [1, 0, 0];
+  // The crest: low at the sides, high over the middle, gilt along its edge.
+  const w = half(top) + 0.08, high = (t: number) => (0.12 + 0.52 * Math.sqrt(Math.max(0, 1 - t * t)) + 0.13 * Math.cos(t * 9.4) * (1 - Math.abs(t))) * f, n = 14;
+  for (let i = 0; i < n; i++) {
+    const t0 = (i / n) * 2 - 1, t1 = ((i + 1) / n) * 2 - 1, a = high(t0), c = high(t1), at = (t: number, y: number, o: number): V => [t * w, top + 0.1 + y, z + o];
+    for (const [o, way] of [[-0.12, -1], [0.1, 1]]) b.color(D.paint.band).quad(at(t0, 0, o), at(t1, 0, o), at(t1, c, o), at(t0, a, o), [0, 0, way]);
+    b.color(D.paint.trim).quad(at(t0, a, -0.15), at(t1, c, -0.15), at(t1, c, 0.12), at(t0, a, 0.12), [0, 1, 0]);
+    b.quad(at(t0, a - 0.07 * f, -0.15), at(t1, c - 0.07 * f, -0.15), at(t1, c, -0.15), at(t0, a, -0.15), out);
+  }
+  if (!D.house) {
+    const y = Math.min(D.quarterdeck - 0.55 * f, D.deck + 0.35) - 0.42;
+    for (const s of [1, -1]) flatPane(b, glow, [s * half(y) * 0.6, y, z - 0.07], right, out, 0.42, 0.36, 1);
+    return;
+  }
+  // The gallery: a row of windows between gilt posts, on a sill that is carved away beneath, under a ledge.
+  const lo = D.deck + 0.7, hi = D.deck + 1.72, deep = 0.3, W = half(lo) + 0.1, many = 6, step = (W * 2) / many;
+  b.color(D.paint.band); b.quad([-W, lo, z - deep], [W, lo, z - deep], [W, hi, z - deep], [-W, hi, z - deep], out);
+  b.color(OAK_DARK); b.quad([-W, lo, z - deep], [W, lo, z - deep], [W * 0.9, lo - 0.62, z - 0.05], [-W * 0.9, lo - 0.62, z - 0.05], [0, -1, -1]);
+  b.quad([-W, hi, z - deep], [W, hi, z - deep], [W, hi + 0.26, z - 0.02], [-W, hi + 0.26, z - 0.02], [0, 1, -1]);
+  b.color(D.paint.trim); for (const y of [lo - 0.03, hi]) b.boxAt(W * 2 + 0.1, 0.09, 0.09, 0, y, z - deep, 0, 0);
+  for (let i = 0; i <= many; i++) { b.color(D.paint.trim, 0.9); b.boxAt(0.09, hi - lo, 0.09, -W + i * step, (lo + hi) / 2, z - deep, 0, 0); }
+  for (let i = 0; i < many; i++) flatPane(b, glow, [-W + (i + 0.5) * step, (lo + hi) / 2 + 0.02, z - deep], right, out, step - 0.3, 0.72);
+  // Round the quarters: a small closed balcony on either side, drawn in to a point below.
+  const z1 = z + 1.9 * f, bulge = 0.34;
+  for (const s of [1, -1]) {
+    const x = (q: number) => s * (hullHalfWidth(q) + bulge), face: V = [s, 0, 0], e: [number, number][] = [[z - deep, lo], [z1, lo]];
+    b.color(D.paint.band); b.quad([x(z + 0.01), lo, e[0][0]], [x(z1), lo, z1], [x(z1), hi, z1], [x(z + 0.01), hi, e[0][0]], face);
+    b.color(OAK_DARK); b.quad([x(z + 0.01), lo, z - deep], [x(z1), lo, z1], [s * sideAt(z1, lo - 0.9), lo - 0.9, z1 - 0.5], [s * sideAt(z + 0.05, lo - 0.9), lo - 0.9, z], [s, -0.7, 0]);
+    b.quad([x(z + 0.01), hi, z - deep], [x(z1), hi, z1], [s * (hullHalfWidth(z1) - 0.02), hi + 0.5, z1 - 0.35], [s * hullHalfWidth(z + 0.01), hi + 0.5, z + 0.05], [s, 0.7, 0]);
+    // Its two ends.
+    b.quad([x(z1), lo, z1], [s * (hullHalfWidth(z1) - 0.1), lo, z1], [s * (hullHalfWidth(z1) - 0.1), hi, z1], [x(z1), hi, z1], [0, 0, 1]);
+    b.color(D.paint.band); b.quad([x(z + 0.01), lo, z - deep], [s * W, lo, z - deep], [s * W, hi, z - deep], [x(z + 0.01), hi, z - deep], out);
+    b.color(D.paint.trim); for (const y of [lo, hi]) b.bar([x(z + 0.01), y, z - deep], [x(z1), y, z1], 0.055, 0.055, 5);
+    const dx = x(z1) - x(z + 0.01), dz = z1 - z + deep, l = Math.hypot(dx, dz);
+    for (const t of [0.27, 0.72]) flatPane(b, glow, [lerp(x(z + 0.01), x(z1), t), (lo + hi) / 2 + 0.02, lerp(z - deep, z1, t)], [dx / l, 0, dz / l], [s * dz / l, 0, -s * dx / l], 0.62 * f, 0.72);
+  }
 }
 
 function decks(b: Builder): void {
@@ -839,24 +900,21 @@ function carriageParts(b: Builder): void {
   const f = D.fit;
   b.color(0x55291f);
   for (const s of [1, -1]) {
-    b.boxAt(1.2 * f, 0.24 * f, 0.1 * f, 0, 0.32 * f, s * 0.24 * f);
-    b.boxAt(0.78 * f, 0.2 * f, 0.1 * f, 0.2 * f, 0.52 * f, s * 0.24 * f);
+    b.boxAt(1.2 * f, 0.24 * f, 0.1 * f, 0, 0.32 * f, s * 0.24 * f, 0, 0);
+    b.boxAt(0.78 * f, 0.2 * f, 0.1 * f, 0.2 * f, 0.52 * f, s * 0.24 * f, 0, 0);
   }
-  b.color(OAK_DARK); b.boxAt(1.1 * f, 0.08 * f, 0.4 * f, 0, 0.26 * f, 0);
-  for (const o of [0.42, -0.42]) for (const s of [1, -1]) {
-    b.color(0x3c3c42); b.bar([o * f, 0.17 * f, s * 0.31 * f], [o * f, 0.17 * f, s * 0.4 * f], 0.185 * f, 0.185 * f, 12);
-    b.color(OAK); b.bar([o * f, 0.17 * f, s * 0.4 * f], [o * f, 0.17 * f, s * 0.42 * f], 0.14 * f, 0.14 * f, 12);
-  }
+  b.color(OAK_DARK); b.boxAt(1.1 * f, 0.08 * f, 0.4 * f, 0, 0.26 * f, 0, 0, 0);
+  for (const o of [0.42, -0.42]) for (const s of [1, -1]) { b.color(0x3c3c42); b.bar([o * f, 0.17 * f, s * 0.3 * f], [o * f, 0.17 * f, s * 0.41 * f], 0.185 * f, 0.185 * f, 9); }
   b.color(ROPE);
-  for (const s of [1, -1]) b.path([[-0.72 * f, 0.6 * f, 0], [-0.62 * f, 0.4 * f, s * 0.34 * f], [-0.1 * f, 0.3 * f, s * 0.4 * f], [0.55 * f, 0.44 * f, s * 0.33 * f]], 0.03 * f, 5);
+  for (const s of [1, -1]) b.path([[-0.72 * f, 0.6 * f, 0], [-0.62 * f, 0.4 * f, s * 0.34 * f], [-0.1 * f, 0.3 * f, s * 0.4 * f], [0.55 * f, 0.44 * f, s * 0.33 * f]], 0.03 * f, 3);
 }
 /** The barrel, along +x with its trunnions at the origin, long enough to reach out through the ship's side. */
 function barrelParts(m: Builder): void {
   const f = D.fit, k = (gunBack(D) / f + 0.5 + 0.6) / 1.52, X = -0.6 * f;
   m.color(0x2e3238);
-  m.ball([X - 0.1 * f, 0, 0], 0.075 * f, 0.075 * f, 0.075 * f, 8, 6);
+  m.ball([X - 0.1 * f, 0, 0], 0.075 * f, 0.075 * f, 0.075 * f, 6, 4);
   const shape: [number, number][] = [[-0.06, 0.05], [0, 0.17], [0.08, 0.2], [0.5, 0.18], [0.54, 0.2], [0.62, 0.2], [0.66, 0.165], [1.25 * k, 0.13], [1.33 * k, 0.13], [1.4 * k, 0.18], [1.52 * k, 0.16], [1.52 * k, 0.085], [1.3 * k, 0.07]];
-  m.spin([X, 0, 0], [1, 0, 0], shape.map(([h, r]): [number, number] => [h * f, r * f]), 16, [1, 1, 1, 1.5, 1.5, 1.5, 1, 1, 1.5, 1.5, 1.2, 0.2]);
+  m.spin([X, 0, 0], [1, 0, 0], shape.map(([h, r]): [number, number] => [h * f, r * f]), 11, [1, 1, 1, 1.5, 1.5, 1.5, 1, 1, 1.5, 1.5, 1.2, 0.2]);
   m.bar([0, -0.02 * f, -0.3 * f], [0, -0.02 * f, 0.3 * f], 0.06 * f, 0.06 * f, 8);
 }
 /** A squat pot of a gun between two cheeks, on a round bed that turns. It points along +x. */
@@ -936,11 +994,30 @@ function yardParts(b: Builder, m: Pole): void {
   });
 }
 
-/** The same ship in one plain piece without her sails, which are `ShipMesh.twin`, for one that is only ever seen from far off: no guns, hold, ropes or clutter. */
+/** The same ship in one plain piece without her sails, which are `ShipMesh.twin`, for one seen from far off: her shape and her colours, and no guns, hold, ropes or clutter. */
 export function farShip(def: ShipDef): THREE.BufferGeometry {
   const was = D, had = R, b = new Builder();
   D = def; R = rigOf(def);
-  hull(b, b); transom(b, b, b, b); if (D.house) cabin(b, b); decks(b); rails(b); mast(b, b); if (R.masts[1]) foreMast(b, b, R.masts[1]);
+  const rows = [0, 0.27, 0.46, 0.62, 0.812, 0.905, 1], zs = zRange(14);
+  for (const side of [1, -1]) for (let i = 0; i + 1 < zs.length; i++) {
+    const [a, c] = [zs[i], zs[i + 1]];
+    for (let k = 0; k + 1 < rows.length; k++) {
+      b.color(k < 2 ? TAR : k === 4 ? D.paint.band : k === 5 ? OAK_DARK : D.paint.hull, k < 4 ? 0.85 : 1);
+      const p = (z: number, v: number): V => hullPoint(z, v, side, 0.04);
+      b.quad(p(a, rows[k]), p(c, rows[k]), p(c, rows[k + 1]), p(a, rows[k + 1]), [side, 0, 0]);
+    }
+    const w = (z: number) => side * Math.max(0, hullHalfWidth(z) - 0.2);
+    b.color(D.paint.inside); b.quad([w(a), deckY(a), a], [w(c), deckY(c), c], [w(c), sheer(c), c], [w(a), sheer(a), a], [-side, 0, 0]);
+    b.color(CAP); b.quad([w(a), sheer(a) + 0.05, a], [w(c), sheer(c) + 0.05, c], hullPoint(c, 1, side, 0.1), hullPoint(a, 1, side, 0.1), [0, 1, 0]);
+    b.color(DECK); b.quad([0, deckY(a), a], [0, deckY(c), c], [w(c), deckY(c), c], [w(a), deckY(a), a], [0, 1, 0]);
+  }
+  transom(b, b, b, b);
+  b.color(OAK_DARK); b.boxAt(hullHalfWidth(D.quarterZ) * 2 - 0.3, D.quarterdeck - D.deck, 0.1, 0, (D.quarterdeck + D.deck) / 2, D.quarterZ, 0, 0);
+  const H = sheer(D.bow - 0.1); b.bar([0, keelLine(D.bow * 0.7), D.bow * 0.7], [0, H + 0.2, D.bow + 0.2], 0.16 * D.fit, 0.16 * D.fit, 5);
+  b.color(PINE, 0.62); b.bar([0, H, D.bow - 0.1], R.tip, 0.2 * D.fit, 0.09 * D.fit, 5);
+  b.color(PINE); for (const m of R.masts) b.bar([0, m.y, m.z], [0, m.top, m.z], m.r, 0.06, 6);
+  b.color(OAK_DARK); b.spin([0, D.nest.y, D.mast.z], [0, 1, 0], [[-0.3, 0.3], [0, D.nest.r], [D.nest.rail, D.nest.r]], 8);
+  gaffSpars(b);
   D = was; R = had;
   return b.build();
 }
