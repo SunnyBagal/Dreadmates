@@ -1,4 +1,4 @@
-import { ISLANDS, PLAYER, deckHeight, floorAt, groundHeight, holdCeiling, holdHalfWidth, hullHalfWidth, islandAt, landFloor, overOpening, solidTop, type Island, type ShipDef } from '@dreadmates/shared';
+import { ISLANDS, PLAYER, deckHeight, floorAt, groundHeight, holdCeiling, holdHalfWidth, hullHalfWidth, islandAt, standAt, overOpening, solidTop, type Island, type ShipDef } from '@dreadmates/shared';
 
 /**
  * Finding a way on foot. A ship or an island becomes a net of small squares, each at the height you would stand there,
@@ -198,19 +198,27 @@ function deckNet(d: ShipDef): Net {
 
 /** Ground nobody should walk to: deeper than this you swim. */
 const DEEP = -0.95;
+/** Round the tide island they know the way over the sand bars too. Whether the sea is out is asked before they go (`bare`), and if it catches them they swim. */
+const FLATS = -1.9;
+/** The most a pier's planks may stand above the sand where he steps on to them. */
+const LEDGE = 0.25;
 /** An island, its pier and its shallows. */
 function shoreNet(i: Island): Net {
-  const r = i.r * 1.25, dry = (x: number, z: number): number => landFloor(x, z, 9, 9);
+  const r = i.shoals ? Math.max(...i.shoals.map((b) => Math.hypot(b.x1, b.z1) + b.r + 1)) : i.r * 1.25, deep = i.shoals ? FLATS : DEEP;
   const west = Math.min(i.x - r, ...i.boxes.map((b) => b.x0 - 1)), east = Math.max(i.x + r, ...i.boxes.map((b) => b.x1 + 1));
   return new Net(Math.floor(west), Math.floor(i.z - r), east, i.z + r, 0.8, (x, z, out) => {
-    const y = dry(x, z);
-    if (y < DEEP) return;
+    const y = standAt(x, z);
+    if (y < deep) return;
     for (const b of i.solids) if (x > b.x0 - R - 0.05 && x < b.x1 + R + 0.05 && z > b.z0 - R - 0.05 && z < b.z1 + R + 0.05 && y + PLAYER.height > b.bot && y < b.top - PLAYER.step) return;
     for (const o of i.posts) if (y <= o.top - PLAYER.step && Math.hypot(x - o.x, z - o.z) < o.r + R + 0.12) return;
     // Not on top of walls and counters.
     if (y > groundHeight(x, z) + 1.6 && !i.boxes.some((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1)) return;
     out.push(y);
-  }, (a, b, x, z) => Math.abs(a - b) < UP || Math.abs(groundHeight(x, z) - (a + b) / 2) < 0.4);
+  }, (a, b, x, z) => {
+    // On to a pier only where its planks are nearly level with the sand: coming up beside them any lower, he would slide along the edge and off again.
+    if (Math.abs(a - b) > LEDGE && i.boxes.some((k) => Math.abs(Math.max(a, b) - k.top) < 0.01 && x > k.x0 - 0.8 && x < k.x1 + 0.8 && z > k.z0 - 0.8 && z < k.z1 + 0.8)) return false;
+    return Math.abs(a - b) < UP || Math.abs(groundHeight(x, z) - (a + b) / 2) < 0.4;
+  });
 }
 
 /** By the ship's level: every room has its own copy of her, and a crew may change ships. */

@@ -10,7 +10,8 @@ const NO: Record<Refusal, string> = {
   arms: 'your arms are full', deck: 'no room on your deck', owned: 'yours already',
 };
 /** What he buys, dearest first. */
-const WANTS: [string, number][] = [['Treasure chest', LOOT.CHEST], ['Keg of gunpowder', LOOT.POWDER], ['Small chest', LOOT.COFFER], ['Barrel', LOOT.BARREL], ['Planks', LOOT.PLANKS]];
+const WANTS: [string, number][] = [['Treasure chest', LOOT.CHEST], ['Keg of gunpowder', LOOT.POWDER], ['Small chest', LOOT.COFFER], ['Barrel', LOOT.BARREL], ['Planks', LOOT.PLANKS],
+  ['Fire opal', LOOT.OPAL], ['Old idol', LOOT.RELIC], ['Silver', LOOT.SILVER], ['Pearls', LOOT.PEARLS], ['Spice', LOOT.SPICE], ['Rum', LOOT.RUM]];
 
 /** Their pictures. */
 const PICTURE: Icon[] = ['fruit', 'planks', 'powder', 'ship'];

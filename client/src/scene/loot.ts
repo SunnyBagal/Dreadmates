@@ -5,6 +5,7 @@ import { Builder } from './build.ts';
 import type { Env } from './env.ts';
 import type { Kit } from './kit.ts';
 import { barrel, itemMaterial, planks, powderKeg } from './models/index.ts';
+import { pearls, relic, rum, silver, spice, opal } from './riches.ts';
 import { woodTextures } from './textures.ts';
 import { submerge } from './water.ts';
 
@@ -12,7 +13,7 @@ const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0), COINS = 44, GULLS = 5;
 /** Size of a small chest beside the great one. */
 const SMALL = 0.68;
 /** How high above our own feet a thing is held: its top just shows at the foot of the picture, whatever its size, and the horizon stays clear. */
-const NEAR: Record<number, number> = { [LOOT.COFFER]: 0.5, [LOOT.PLANKS]: 0.72 };
+const NEAR: Record<number, number> = { [LOOT.COFFER]: 0.5, [LOOT.PLANKS]: 0.72, [LOOT.SILVER]: 0.56, [LOOT.PEARLS]: 0.46 };
 /** Seconds a find takes to come up out of the pit. */
 const RISE = 0.75;
 const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), at = new THREE.Vector3(), size = new THREE.Vector3(1, 1, 1), lift = new THREE.Vector3();
@@ -148,7 +149,13 @@ export class LootView {
     const shut = { meshes: [many(sw, wood, BODIES), many(sm, metal, BODIES)], n: 0 }, shutHoard = { meshes: [many(tw, wood, 1), many(tm, metal, 1)], n: 0 };
     this.stacks.push(shut, shutHoard);
     this.shutOf = { [LOOT.CHEST]: shut, [LOOT.COFFER]: shut, [LOOT.HOARD]: shutHoard };
-    this.stackOf = { [LOOT.CHEST]: chests, [LOOT.COFFER]: chests, [LOOT.FRUIT]: this.stacks[1], [LOOT.BARREL]: this.stacks[2], [LOOT.POWDER]: this.stacks[3], [LOOT.HOARD]: this.stacks[4], [LOOT.PLANKS]: this.stacks[5] };
+    const made = (draw: (b: Builder) => void, mat: THREE.Material): Stack => { const b = new Builder(); draw(b); const s = one(b, mat); this.stacks.push(s); return s; };
+    // Bright enough to catch the eye from across a beach.
+    const shine = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.35, emissive: 0x20262a, emissiveIntensity: 0.6 }), env);
+    // Lit from within, by day and by night.
+    const ember = submerge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0.1, emissive: 0xc8420a, emissiveIntensity: 0.9 }), env);
+    this.stackOf = { [LOOT.CHEST]: chests, [LOOT.COFFER]: chests, [LOOT.FRUIT]: this.stacks[1], [LOOT.BARREL]: this.stacks[2], [LOOT.POWDER]: this.stacks[3], [LOOT.HOARD]: this.stacks[4], [LOOT.PLANKS]: this.stacks[5],
+      [LOOT.RUM]: made(rum, soft), [LOOT.SPICE]: made(spice, soft), [LOOT.SILVER]: made(silver, shine), [LOOT.PEARLS]: made(pearls, shine), [LOOT.RELIC]: made(relic, metal), [LOOT.OPAL]: made(opal, ember) };
 
     // X marks the spot: two strokes of red paint that follow the ground.
     const g = new THREE.PlaneGeometry(1, 1, 12, 5);

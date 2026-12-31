@@ -103,6 +103,8 @@ export type WorkSchema = SchemaType<typeof WorkSchema>;
 export const CallingSchema = schema({ hero: t.uint8(), slot: t.uint8(), at: t.float64(), until: t.float64() }, 'Calling');
 export type CallingSchema = SchemaType<typeof CallingSchema>;
 
+export const FrontSchema = schema({ from: t.float64(), dir: t.float32(), holds: t.float32() }, 'Front');
+export type FrontSchema = SchemaType<typeof FrontSchema>;
 /** The great wave. See `Swell` in the shared rules. `from` is 0 until one has been called. */
 export const SwellSchema = schema({ from: t.float64(), x: t.float32(), z: t.float32(), dir: t.float32() }, 'Swell');
 export type SwellSchema = SchemaType<typeof SwellSchema>;
@@ -126,6 +128,8 @@ export const VoyageState = schema({
   /** Simulated seconds. Waves, ship and crew are all drawn against this one clock. */
   t: t.float64(),
   storm: t.float32(),
+  /** The storm that is on its way or about. See `Front` in the shared rules. */
+  front: FrontSchema,
   swell: SwellSchema,
   /** Which ship this crew sails. The captain can change her at a pier. */
   level: t.uint8(),
@@ -154,6 +158,8 @@ export const VoyageState = schema({
   /** Breath left by crew slot, in hundredths. Only what is below full matters to anyone. */
   breath: t.array('uint8'),
   loot: t.array(LootSchema),
+  /** What each island turned out to hold, and how much of it is left there. 0 until one of the crew has been ashore. See `richly` in the shared rules. */
+  riches: t.array('uint8'),
   flows: t.array(FlowSchema),
   works: t.array(WorkSchema),
   /** By crew slot: what the server has laid on them for a while (bits of BOON), and how full their ultimate is, 0 to 100. */

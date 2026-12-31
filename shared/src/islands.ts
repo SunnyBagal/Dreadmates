@@ -1,5 +1,6 @@
 import { clamp, rng, smoothstep, wrapAngle } from './constants.ts';
 import { SHOP, shopWalls } from './shop.ts';
+import { TIDE } from './tides.ts';
 
 /**
  * The islands, each defined once. The ground you walk on, what you bump into, where ships may go, where the sea
@@ -34,7 +35,16 @@ interface Plan {
   /** Black rock and ash instead of sand and grass. */
   bleak?: boolean;
   lair?: Lair;
+  /** A crater with fire in it, and what lies at its brink. See `volcano.ts`. */
+  fire?: { x: number; z: number; prize: { x: number; z: number } };
+  /** Sand that lies under water, and bare when the sea falls: a bar from one point to another, so wide and so high. Only on the tide island, which stands on a shelf. */
+  shoals?: Shoal[];
+  /** A cave in the rock: its walls, and last its roof. */
+  cave?: Box[];
+  /** Where its treasure may lie, if not just anywhere, and how much more of it there is than elsewhere. */
+  stash?: { x: number; z: number }[]; bounty?: number;
 }
+export interface Shoal { x0: number; z0: number; x1: number; z1: number; r: number; top: number }
 export interface Island extends Plan {
   /** Ships lie with their side to this line. `x` is where the quay, or the shallows, begin. */
   quay: { x: number; z: number; gap: number };
@@ -56,10 +66,28 @@ export const edgeAt = (i: Plan, dx: number, dz: number): number => {
 /** How far inland a point is, in metres. Below zero is out at sea. */
 export const inland = (i: Plan, x: number, z: number): number => edgeAt(i, x - i.x, z - i.z) - Math.hypot(x - i.x, z - i.z);
 
+/** How the bottom drops away below a waterline. */
+const fall = (s: number): number => (s > -4 ? s * 0.3 : s > -10 ? -1.2 + (s + 4) * 0.8 : Math.max(SEABED, -6 + (s + 10) * 0.55));
+/** The same where the sea falls: a broad flat, just deep enough for any ship at high water. She lies on it at low. */
+const SHELF = { deep: -3.4, from: -10, to: -17, slope: (3.4 - 1.2) / 6 } as const;
+const shelf = (s: number): number => (s > -4 ? s * 0.3 : s > SHELF.from ? -1.2 + (s + 4) * SHELF.slope : s > SHELF.to ? SHELF.deep : Math.max(SEABED, SHELF.deep + (s - SHELF.to) * 0.64));
+/** Metres from the middle of a sand bar to a point, both measured from the island's middle. */
+export function offShoal(b: Shoal, x: number, z: number): number {
+  const dx = b.x1 - b.x0, dz = b.z1 - b.z0, n = dx * dx + dz * dz, k = n ? clamp(((x - b.x0) * dx + (z - b.z0) * dz) / n, 0, 1) : 0;
+  return Math.hypot(x - b.x0 - dx * k, z - b.z0 - dz * k);
+}
+/** They lie further out than the shore does, so past the shallows they drop away faster, to be down on the sea bed in time. */
+function shoalsAt(all: Shoal[], x: number, z: number): number {
+  let h = SEABED;
+  for (const b of all) { const out = offShoal(b, x, z) - b.r; h = Math.max(h, b.top + (out > 10 ? -6 - (out - 10) * 1.05 : out > 0 ? fall(-out) : 0)); }
+  return h > -6 ? h + Math.sin(x * 0.5) * Math.sin(z * 0.43) * 0.07 : h;
+}
+
 function heightOn(i: Plan, x: number, z: number): number {
   const s = inland(i, x, z), lx = x - i.x, lz = z - i.z;
   // Wade for four metres, then it drops away fast enough for a ship to lie close.
-  if (s < 0) return s > -4 ? s * 0.3 : s > -10 ? -1.2 + (s + 4) * 0.8 : Math.max(SEABED, -6 + (s + 10) * 0.55);
+  if (i.shoals) { if (s < 0) return Math.max(shelf(s), shoalsAt(i.shoals, lx, lz)); }
+  else if (s < 0) return fall(s);
   let h = Math.min(s, 8) * 0.14 + smoothstep(8, 20, s) * 1.5;
   h += Math.sin(lx * 0.23 + i.seed) * Math.sin(lz * 0.19 + i.seed * 2) * 0.28 * smoothstep(3, 12, s);
   for (const b of i.hills) {
@@ -82,6 +110,7 @@ const SHAPES: Record<string, [number, number, number, number][]> = {
   barrel: [[0, 0, 0.6, 1.2]], crate: [[0, 0, 0.58, 0.77]], 'crate-bottles': [[0, 0, 0.58, 0.8]], 'flag-high-pennant': [[0, 0, 0.15, 3.6]], 'flag-pirate-high': [[0, 0, 0.15, 3.6]],
   // Drawn in code for the black island, not from the kit.
   spire: [[0, 0, 1.2, 8]], 'dead-tree': [[0, 0, 0.28, 4]], stake: [[0, 0, 0.14, 2.4]], ribs: [[3.1, -2.6, 0.3, 4], [-3.1, -2.6, 0.3, 4], [3.3, 0, 0.32, 4], [-3.3, 0, 0.32, 4], [3.1, 2.6, 0.3, 4], [-3.1, 2.6, 0.3, 4]],
+  belltower: [[0, 0, 2.3, 9]],
   'ship-wreck': [[0, 3, 1.5, 3], [0, 1, 2, 3], [0, -1.3, 2, 3], [0, -3.5, 1.9, 4]], fire: [[0, 0, 0.55, 0.5]],
 };
 
@@ -113,14 +142,15 @@ function design(p: Plan): Island {
     for (const [px, pz, pr, h] of SHAPES[o.kind] ?? []) posts.push({ x: p.x + o.x + (px * c + pz * s) * o.size, z: p.z + o.z + (pz * c - px * s) * o.size, r: pr * o.size, top: y + h * o.size });
   }
   if (p.trader) posts.push({ x: p.x + p.trader.x, z: p.z + p.trader.z, r: 0.4, top: 6 });
-  const shop = p.trader ? shopWalls(p.x, p.z, heightOn(p, p.x + (SHOP.x0 + SHOP.x1) / 2, p.z)) : undefined, walls = shop?.walls ?? [];
-  return { ...p, props, walls, roofs: shop?.roofs ?? [], solids: [...piers.boxes, ...walls, ...(shop ? [shop.bar] : [])], quay: { x: quayX, z: p.z, gap: p.pier ? 0.9 : 0.3 }, piers, boxes: piers.boxes, posts };
+  const shop = p.trader ? shopWalls(p.x, p.z, heightOn(p, p.x + (SHOP.x0 + SHOP.x1) / 2, p.z)) : undefined, rock = p.cave?.map((b) => ({ ...b, x0: p.x + b.x0, x1: p.x + b.x1, z0: p.z + b.z0, z1: p.z + b.z1 })) ?? [];
+  const walls = shop?.walls ?? rock.slice(0, -1), roofs = shop?.roofs ?? rock.slice(-1);
+  return { ...p, props, walls, roofs, solids: [...piers.boxes, ...walls, ...(shop ? [shop.bar] : roofs)], quay: { x: quayX, z: p.z, gap: p.pier ? 0.9 : 0.3 }, piers, boxes: piers.boxes, posts };
 }
 
 export const HOME = design({
   id: 0, name: 'Lantern Cove', x: -60, z: -400, r: 42, wobble: [[2, 0.09, 0.6], [3, 0.06, 2], [5, 0.03, 1]],
   hills: [{ x: 14, z: 10, r: 24, h: 8 }], flats: [{ x: -21, z: 0, r: 7, h: 1.9 }, { x: -12, z: -17, r: 5, h: 2.3 }],
-  side: -1, pier: true, palms: 17, seed: 3, sites: [], fruit: [{ x: -25, z: 4.5 }],
+  side: -1, pier: true, palms: 17, seed: 3, sites: [{ x: 18.5, z: 13.5, clue: 'behind the watchtower on the hill' }, { x: 21, z: -21.5, clue: 'by the grey rocks on the far beach' }, { x: -4.5, z: 29.5, clue: 'beside the lone rock at the north end' }], fruit: [{ x: -25, z: 4.5 }],
   props: [
     at('structure-roof', -12, -17, 0.3, 1.5), at('crate-bottles', -14.2, -13.6, 0.7), at('barrel', -10, -13.4, 0, 0.8), at('structure', -17, 8, -0.2, 1.4), at('crate', -20, 9.4, 0.4),
     at('boat-row-large', -31, 14, 0.9, 1.5), at('flag-high-pennant', -27.5, -3.6, 1.2, 1.5), at('tower-watch', 14, 10, 0.4, 1.7), at('barrel', -28, -7, 0, 0.75), at('barrel', -29, -8, 0, 0.7), at('fire', -20, -7.5, 0, 1),
@@ -171,7 +201,46 @@ export const LAIR = design({
     at('spire', -36, -13, 1.2, 0.8), at('spire', -31, 21, 2.4, 0.9), at('spire', -6, -38, 0.3, 1.1), at('spire', 37, 17, 4.2, 1.5), at('spire', 36, -15, 5.1, 1.7), at('spire', 40, 3, 4.7, 1.3), at('spire', 18, 38, 3.5, 1),
   ],
 });
-export const ISLANDS: Island[] = [HOME, TREASURE, TRADER, LAIR];
+/** Low and green, with an old bell tower to be seen from the sea. When the water falls a bar of sand leads out to a wreck, and another to a cave. */
+const CAVE = { x0: 48, x1: 56, z0: 1.2, z1: 6.8, thick: 2.2, bot: -3.4, top: 4.2, roof: 1.7 } as const;
+export const TIDEWATER = design({
+  id: 4, name: 'Tollwater', x: TIDE.x, z: TIDE.z, r: 36, wobble: [[2, 0.07, 4.5], [3, 0.06, 0.2], [5, 0.03, 2.9]],
+  hills: [{ x: 7, z: -8, r: 25, h: 6.5 }], flats: [{ x: 7, z: -8, r: 4.5, h: 7.6 }, { x: -13, z: 11, r: 5, h: 2.1 }],
+  side: -1, pier: false, palms: 10, seed: 53, fruit: [{ x: -18, z: -12 }], bounty: 2,
+  sites: [{ x: 11.5, z: -5.5, clue: 'at the foot of the bell tower' }, { x: 1.5, z: 61, clue: 'by the drowned wreck, when the sea is out' }],
+  shoals: [
+    { x0: 4, z0: 32, x1: 7, z1: 60, r: 2.8, top: -1.7 }, { x0: 7, z0: 66, x1: 7, z1: 66, r: 11, top: -1.7 },
+    { x0: 32, z0: 4, x1: 52, z1: 4, r: 3.2, top: -1.7 }, { x0: 51, z0: 4, x1: 53, z1: 4, r: 5, top: -1.7 },
+  ],
+  cave: [
+    { x0: CAVE.x0, x1: CAVE.x1 + CAVE.thick, z0: CAVE.z0 - CAVE.thick, z1: CAVE.z0, bot: CAVE.bot, top: CAVE.top },
+    { x0: CAVE.x0, x1: CAVE.x1 + CAVE.thick, z0: CAVE.z1, z1: CAVE.z1 + CAVE.thick, bot: CAVE.bot, top: CAVE.top },
+    { x0: CAVE.x1, x1: CAVE.x1 + CAVE.thick, z0: CAVE.z0 - CAVE.thick, z1: CAVE.z1 + CAVE.thick, bot: CAVE.bot, top: CAVE.top },
+    { x0: CAVE.x0, x1: CAVE.x1 + CAVE.thick, z0: CAVE.z0 - CAVE.thick, z1: CAVE.z1 + CAVE.thick, bot: CAVE.roof, top: CAVE.top },
+  ],
+  stash: [{ x: 0.5, z: 70 }, { x: 13.5, z: 60 }, { x: 15, z: 70 }, { x: 5.5, z: 46 }, { x: 54.3, z: 2.6 }, { x: 53.8, z: 5.5 }, { x: 42, z: 4 }, { x: -9, z: -21 }, { x: 22, z: 10 }, { x: 16, z: -20 }],
+  props: [
+    at('belltower', 7, -8, -Math.PI / 2, 1), at('ship-wreck', 7.5, 67.5, 1.1, 1.35), at('structure', -14, 13, 0.4, 1.4), at('barrel', -10.5, 14, 0, 0.8), at('crate', -11, 8.2, 0.5), at('fire', -16, 8, 0, 1),
+    at('boat-row-large', -27, 13, 2.2, 1.5), at('rocks-sand-a', 27, -17, 0.9, 1.2), at('rocks-sand-c', -4, 29, 0.3, 1.1), at('rocks-sand-b', 24, 22, 1.7, 0.9),
+  ],
+});
+/** A burning mountain, black at the foot and red at the top. Its treasure lies up the slopes, and the best of it at the very brink. */
+export const CINDERHORN = design({
+  id: 5, name: 'Cinderhorn', x: 430, z: -110, r: 48, wobble: [[2, 0.05, 4.1], [3, 0.07, 0.1], [5, 0.045, 2.9], [7, 0.02, 1.9]],
+  hills: [{ x: 2, z: 0, r: 41, h: 14 }, { x: -20, z: 24, r: 14, h: 3 }], flats: [{ x: 2, z: 0, r: 5.5, h: 11.4 }],
+  side: -1, pier: false, palms: 0, seed: 71, fruit: [], bleak: true, bounty: 1,
+  fire: { x: 2, z: 0, prize: { x: 6.4, z: 0.6 } },
+  sites: [{ x: -14.5, z: -25, clue: 'among the black rocks under the smoking hill' }, { x: 22, z: 31, clue: 'behind the smoking hill, by the ribs' }],
+  stash: [{ x: -9, z: -8 }, { x: -7, z: 10 }, { x: 4, z: 17 }, { x: 17, z: 15 }, { x: 24, z: -5 }, { x: 14, z: -16 }, { x: -2, z: -18 }, { x: 30, z: 11 }, { x: -20, z: 9 }, { x: 25, z: -21 }],
+  props: [
+    at('spire', -24, -24, 0.9, 1), at('spire', -8, -35, 0.3, 1.25), at('spire', 24, -34, 5.6, 1.1), at('spire', 41, -12, 4.7, 1.35), at('spire', 38, 19, 4.2, 0.95), at('spire', 6, 39, 3.2, 1.2), at('spire', -26, 27, 2.3, 0.85),
+    at('ribs', 27, 34, 2.5, 0.8), at('dead-tree', -30, 10, 0.4, 1.5), at('dead-tree', -22, -14, 2.6, 1.3), at('dead-tree', -17, 32, 4.4, 1.6), at('dead-tree', 32, -26, 1.7, 1.4),
+    at('rocks-sand-a', -36, 14, 0.8, 1.1), at('rocks-sand-c', 16, 41, 1.1, 1.2), at('boat-row-small', -38, -13, 2.1, 1.3), at('fire', -34, -8, 0, 1),
+  ],
+});
+export const ISLANDS: Island[] = [HOME, TREASURE, TRADER, LAIR, TIDEWATER, CINDERHORN];
+/** The outer ends of the sand bars, for whoever steers by circles. */
+export const SHOALS = ISLANDS.flatMap((i) => (i.shoals ?? []).map((b) => ({ x: i.x + b.x1, z: i.z + b.z1, r: b.r + 5 })));
 export const HOARD_AT = { x: LAIR.x + LAIR.lair!.hoard.x, z: LAIR.z + LAIR.lair!.hoard.z, yaw: LAIR.lair!.hoard.yaw } as const;
 
 /** The island a point is on or close to, if any. */
@@ -189,6 +258,11 @@ export function landFloor(x: number, z: number, y: number, reach = 0.7): number 
   let f = heightOn(i, x, z);
   for (const b of i.solids) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.top <= y + reach && b.top > f) f = b.top;
   return f;
+}
+/** What somebody walking would stand on at a point: the planks of a pier if there are any, and in a cave its floor, not its roof. */
+export function standAt(x: number, z: number): number {
+  const i = islandAt(x, z), covered = i?.cave && i.roofs.some((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1);
+  return covered ? groundHeight(x, z) : landFloor(x, z, 9, 9);
 }
 /** Is a point inside a wall, a shelf or a roof? For cameras, and for shots that should not pass through a building. */
 export function walledAt(x: number, y: number, z: number, pad = 0): boolean {
@@ -230,12 +304,15 @@ export function shelter(x: number, z: number): number {
 }
 /** The same shelter for the sea's shader. Input: px, pz. Output: lee. */
 export const shelterGLSL = (): string => 'float lee = 1.0;\n' + ISLANDS.map((i) => `{ float ix = px - (${i.x.toFixed(1)}); float iz = pz - (${i.z.toFixed(1)}); float ik = min(1.0, max(0.0, (sqrt(ix * ix + iz * iz) - ${(i.r + LEE.from).toFixed(1)}) / ${(LEE.to - LEE.from).toFixed(1)})); lee = min(lee, ${LEE.calm.toFixed(2)} + ${(1 - LEE.calm).toFixed(2)} * ik * ik * (3.0 - 2.0 * ik)); }`).join('\n') + '\n';
-/** Metres out from the nearest waterline, for foam on the beaches. Input: px, pz. Output: surf. */
-export const surfGLSL = (): string => 'float surf = 99.0;\n' + ISLANDS.map((i) => `{ vec2 s = vec2(px - (${i.x.toFixed(1)}), pz - (${i.z.toFixed(1)})); float g = atan(s.x, s.y); float e = 1.0${i.wobble.map(([n, a, t]) => ` + ${a.toFixed(3)} * sin(${n.toFixed(1)} * g + ${t.toFixed(2)})`).join('')}; float o = length(s) - ${i.r.toFixed(1)} * e; if (abs(o) < abs(surf)) surf = o; }`).join('\n');
+/** Metres out from the nearest waterline, for foam on the beaches. Input: px, pz, uTide. Output: surf. */
+export const surfGLSL = (): string => 'float surf = 99.0;\n' + ISLANDS.map((i) => `{ vec2 s = vec2(px - (${i.x.toFixed(1)}), pz - (${i.z.toFixed(1)})); float g = atan(s.x, s.y); float e = 1.0${i.wobble.map(([n, a, t]) => ` + ${a.toFixed(3)} * sin(${n.toFixed(1)} * g + ${t.toFixed(2)})`).join('')}; float o = length(s) - ${i.r.toFixed(1)} * e; ${i.shoals ? `o -= min(uTide, 1.2) / 0.3 + max(0.0, uTide - 1.2) / ${SHELF.slope.toFixed(4)}; ` : ''}if (abs(o) < abs(surf)) surf = o;${i.shoals ? shoalSurf(i.shoals) : ''} }`).join('\n');
+/** Where the sand bars stand out of the water, foam runs round them too. */
+const shoalSurf = (all: Shoal[]): string => ` if (length(s) < ${(TIDE.full + 10).toFixed(1)}) { ${all.map((b, n) => { const dx = b.x1 - b.x0, dz = b.z1 - b.z0, len = dx * dx + dz * dz; return `vec2 q${n} = s - vec2(${b.x0.toFixed(1)}, ${b.z0.toFixed(1)}); ${len ? `q${n} -= vec2(${dx.toFixed(1)}, ${dz.toFixed(1)}) * clamp(dot(q${n}, vec2(${dx.toFixed(1)}, ${dz.toFixed(1)})) / ${len.toFixed(1)}, 0.0, 1.0); ` : ''}surf = min(surf, length(q${n}) - ${b.r.toFixed(1)} + (${(-b.top).toFixed(2)} - uTide) / 0.3);`; }).join(' ')} }`;
 
 /** Keep a ship out of the shallows and off the piers. She is three circles along her keel. Returns true if she touched. */
 export function keepAfloat(d: { beam: number; bow: number; stern: number }, s: { x: number; z: number; heading: number }): boolean {
-  const i = islandAt(s.x, s.z);
+  // Seen from far enough out that her bow is never on a sand bar before she knows of it.
+  const i = islandAt(s.x, s.z, 80);
   if (!i) return false;
   let touched = false;
   const sin = Math.sin(s.heading), cos = Math.cos(s.heading), half = (d.bow - d.stern) / 2;
@@ -244,6 +321,14 @@ export function keepAfloat(d: { beam: number; bow: number; stern: number }, s: {
     if (over > 0) {
       const dx = x - i.x, dz = z - i.z, far = Math.hypot(dx, dz) || 1;
       s.x += (dx / far) * over; s.z += (dz / far) * over;
+      touched = true;
+    }
+    // Sand bars are wide of the island, and she keeps off them whether the sea is in or out.
+    for (const b of i.shoals ?? []) {
+      const lx = x - i.x, lz = z - i.z, far = offShoal(b, lx, lz), by = b.r + 5 + d.beam - far;
+      if (by <= 0 || far < 1e-6) continue;
+      const e = 0.01, gx = (offShoal(b, lx + e, lz) - offShoal(b, lx - e, lz)) / (2 * e), gz = (offShoal(b, lx, lz + e) - offShoal(b, lx, lz - e)) / (2 * e);
+      s.x += gx * by; s.z += gz * by;
       touched = true;
     }
     for (const b of i.boxes) {

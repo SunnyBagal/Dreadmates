@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { FOES, ISLANDS, PIER, groundHeight, smoothstep, type Island } from '@dreadmates/shared';
 import { SEA_LAMPS, type Env } from './env.ts';
 import { shopLamps } from './shop.ts';
+import { BELL } from './tollwater.ts';
 
 /** A light that stays where it is: a lantern, or a fire. `size` 1 is a ship's lantern. */
 export interface Lamp { x: number; y: number; z: number; size: number; /** Someone else draws the lantern. */ hung?: boolean; fire?: boolean }
@@ -15,12 +16,15 @@ export function shoreLamps(i: Island): Lamp[] {
     const p = i.piers.posts[1];
     out.push({ x: p.x, y: PIER.top + 0.96, z: p.z, size: 0.9 });
   }
-  if (i.pier) for (const o of i.props) {
+  if (i.pier || i.shoals) for (const o of i.props) {
     const x = i.x + o.x, z = i.z + o.z, y = groundHeight(x, z);
     if (o.kind === 'fire') out.push({ x, y: y + 0.42, z, size: 1.5, fire: true });
+    else if (o.kind === 'belltower') out.push({ x, y: y + BELL.lamp, z, size: 1.7, hung: true });
     else if (o.kind === 'tower-watch') out.push({ x, y: y + 3.3 * o.size, z, size: 1.5 });
     else if (o.kind === 'structure-roof') out.push({ x, y: y + 1.75 * o.size, z, size: 1.1 });
   }
+  // The fire in a crater: seen on the clouds of its own smoke long before the island is.
+  if (i.fire) out.push({ x: i.x + i.fire.x, y: groundHeight(i.x + i.fire.x, i.z + i.fire.z) + 2.4, z: i.z + i.fire.z, size: 3.4, hung: true });
   // The stall's own two, already hung there.
   if (i.trader) for (const [x, y, z] of shopLamps()) out.push({ x, y, z, size: 1.2, hung: true });
   return out;

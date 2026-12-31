@@ -5,6 +5,7 @@ import { LairSmoke } from './lair.ts';
 import type { Isle } from './land.ts';
 import { Shop } from './shop.ts';
 import { woodTextures } from './textures.ts';
+import { bellMesh, swing } from './tollwater.ts';
 import { submerge } from './water.ts';
 
 /** Beyond this the ground is drawn with a quarter of the triangles, and the small things not at all. */
@@ -17,6 +18,7 @@ export class Islands {
 
   private smoke: LairSmoke;
   private shop: Shop;
+  private bell: THREE.Mesh;
 
   constructor(env: Env, land: Isle[]) {
     this.smoke = new LairSmoke(env);
@@ -41,6 +43,7 @@ export class Islands {
       const isle = ISLANDS[i];
       this.parts.push({ isle, near: l.near, far: l.far, ground: this.add(l.near, ground, false), props: this.add(l.props, props, true), small: this.add(l.small, props, false), pier: l.pier && this.add(l.pier, wood, true) });
     });
+    this.bell = bellMesh(props); this.group.add(this.bell);
     this.shop = new Shop(env, wood, props);
     this.group.add(this.shop.group);
   }
@@ -53,7 +56,10 @@ export class Islands {
   }
 
   /** `under`: from below the surface nothing that stands on land can be seen. Far islands lose their small things and most of their triangles; only a near one casts shadows. */
-  update(eye: THREE.Vector3, sight: number, under = false): void {
+  update(eye: THREE.Vector3, sight: number, under = false, t = 0): void {
+    const toBell = eye.distanceTo(this.bell.position);
+    this.bell.visible = !under && toBell < 260 && toBell < sight;
+    if (this.bell.visible) { this.bell.rotation.x = swing(t); this.bell.updateMatrix(); }
     this.smoke.update(eye, sight);
     this.shop.update(eye, sight);
     // Under water nothing ashore is seen. Above it, each has already judged how far it shows.
@@ -71,5 +77,5 @@ export class Islands {
     }
   }
   /** Everything at once, for drawing each material before play. */
-  all(): void { this.shop.all(); this.smoke.group.traverse((o) => { o.visible = true; }); for (const p of this.parts) { p.small.visible = p.ground.visible = p.props.visible = p.props.castShadow = true; if (p.pier) p.pier.visible = true; } }
+  all(): void { this.shop.all(); this.bell.visible = true; this.smoke.group.traverse((o) => { o.visible = true; }); for (const p of this.parts) { p.small.visible = p.ground.visible = p.props.visible = p.props.castShadow = true; if (p.pier) p.pier.visible = true; } }
 }

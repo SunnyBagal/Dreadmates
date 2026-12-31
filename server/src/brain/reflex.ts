@@ -1,4 +1,4 @@
-import { BTN, EYE, FRAME, ITEM, KEG, LOOT, SHARK, SHARKS, STATION, STICKY, WORK, blowOf, onDeck, wrapAngle } from '@dreadmates/shared';
+import { BTN, EYE, FIRE, FRAME, groundHeight, inFire, ITEM, KEG, LOOT, SHARK, SHARKS, STATION, STICKY, WORK, blowOf, onDeck, wrapAngle } from '@dreadmates/shared';
 import type { Brains } from './brains.ts';
 import { dodge, reachOf, type Threat } from './dodge.ts';
 import { flat, vec, type Mind } from './mind.ts';
@@ -9,7 +9,24 @@ const o = vec(), me = vec();
 
 /** What nobody stops to think about: powder about to go up, a blow on its way, and somebody who wants to come past. True if it took over his feet this step. */
 export function reflex(b: Brains, m: Mind, dt: number): boolean {
-  return keg(b, m) || blow(b, m) || shark(b, m) || aside(b, m, dt);
+  return keg(b, m) || rock(b, m) || blow(b, m) || shark(b, m) || aside(b, m, dt);
+}
+
+/** Glowing rock on its way down. The mark on the ground is there for him as it is for anybody: he steps off it, by the shortest way that is not under another. */
+function rock(b: Brains, m: Mind): boolean {
+  const { p, body } = m, { st, rocks } = b.world, safe = FIRE.reach + 0.5;
+  if (p.frame !== FRAME.LAND || !rocks.length) return false;
+  let under = false, best = Infinity, bx = 0, bz = 0;
+  for (const r of rocks) { const left = r.t + FIRE.flight - st.t; if (left < FIRE.flight - WITS.react * 2 && Math.hypot(p.x - r.x, p.z - r.z) < safe) under = true; }
+  if (!under) return false;
+  for (let k = 0; k < 16; k++) for (const far of [1.5, 3, 4.5, 6]) {
+    const g = k * Math.PI / 8, x = p.x + Math.sin(g) * far, z = p.z + Math.cos(g) * far;
+    let cost = far + (groundHeight(x, z) < 0.3 || inFire(x, z) || Math.abs(groundHeight(x, z) - p.y) > far * 1.1 ? 20 : 0);
+    for (const r of rocks) cost += Math.max(0, safe - Math.hypot(x - r.x, z - r.z)) * 6;
+    if (cost < best) { best = cost; bx = x - p.x; bz = z - p.z; }
+  }
+  body.face(body.input.yaw, 0); body.drift(bx, bz, 1);
+  return true;
 }
 
 function keg(b: Brains, m: Mind): boolean {

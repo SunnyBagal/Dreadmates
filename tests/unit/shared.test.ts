@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BTN, CUTTER, DT, FRAME, PLAYER, SHIPS, STATION, Sea, WAVES, WAVE_COUNT, floorAt, holdHalfWidth, houseCeiling, HOUSE_DOOR, hullHalfWidth, inHouse, isClimbing, rng,
-  shipPose, shipToWorld, stepPlayer, stepShip, waveAmplitude, waveBodyGLSL, worldToShip, type PlayerInput, type PlayerState,
+  BTN, overSprit, CUTTER, DT, FRAME, PLAYER, SHIPS, STATION, Sea, WAVES, WAVE_COUNT, floorAt, holdHalfWidth, houseCeiling, HOUSE_DOOR, hullHalfWidth, inHouse, isClimbing, rng,
+  TIDE, tideAt, shipPose, shipToWorld, stepPlayer, stepShip, waveAmplitude, waveBodyGLSL, worldToShip, type PlayerInput, type PlayerState,
 } from '@dreadmates/shared';
 
 const player = (o: Partial<PlayerState> = {}): PlayerState => ({
@@ -10,7 +10,7 @@ const player = (o: Partial<PlayerState> = {}): PlayerState => ({
 const input = (o: Partial<PlayerInput> = {}): PlayerInput => ({ mx: 0, mz: 0, yaw: 0, pitch: 0, buttons: 0, ...o });
 
 /** The sea's shader text, run as JavaScript. */
-const shade = (): Function => new Function('px', 'pz', 'uAmp', 'uPhase', 'uSwell', 'uSwellHigh', `${waveBodyGLSL().replace(/float /g, 'let ').replace(/\b(sin|cos|sqrt|min|max|abs)\(/g, 'Math.$1(')}; return [ox, oy, oz, swell, swx, swz];`);
+const shade = (): Function => new Function('px', 'pz', 'uAmp', 'uPhase', 'uSwell', 'uSwellHigh', 'uTide', `${waveBodyGLSL().replace(/float /g, 'let ').replace(/\b(sin|cos|sqrt|min|max|abs)\(/g, 'Math.$1(')}; return [ox, oy, oz, swell, swx, swz];`);
 
 describe('waves', () => {
   it('the shader text gives the same surface as the game code', () => {
@@ -20,7 +20,7 @@ describe('waves', () => {
       sea.set(r() * 5000, r());
       const x = (r() - 0.5) * 2000, z = (r() - 0.5) * 2000;
       sea.displace(x, z, out);
-      const g = shader(x, z, sea.amp, sea.phase, flat, 0);
+      const g = shader(x, z, sea.amp, sea.phase, flat, 0, TIDE.drop * tideAt(sea.t));
       expect(g.slice(3)).toEqual([0, 0, 0]);
       expect(g[0]).toBeCloseTo(out.x, 4);
       expect(g[1]).toBeCloseTo(out.y, 4);
@@ -252,7 +252,8 @@ describe.each(SHIPS)('player step: $name', (D) => {
     for (let k = 0; k < 24; k++) {
       const yaw = (k / 24) * Math.PI * 2, p = player({ x: Math.sin(yaw) * 0.7, y: D.nest.y, z: D.mast.z + Math.cos(yaw) * 0.7 });
       for (let i = 0; i < 400; i++) stepPlayer(D, p, input({ mz: i < 90 ? 1 : 0, yaw, buttons: i < 10 ? BTN.JUMP : 0 }), DT);
-      const onBoard = Math.abs(p.x) < hullHalfWidth(D, p.z);
+      // The bowsprit holds you up as well as the deck does.
+      const onBoard = Math.abs(p.x) < hullHalfWidth(D, p.z) || overSprit(D, p.x, p.z);
       expect(p.y).toBeLessThan(D.nest.y - 2);
       if (onBoard) expect(p.y).toBeCloseTo(floorAt(D, p.x, p.z, p.y), 4); else expect(p.y).toBeLessThan(0);
     }

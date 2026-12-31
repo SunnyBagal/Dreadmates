@@ -1,4 +1,4 @@
-import { BO, ACT, BTN, COUNTER_AT, FRAME, HERO, LOOT, LOOT_SLOTS, MEN, ORDER, PIT, PRIZE, RAIDER, TRADER, TREASURE, atTrader, digSite, inWreck, PLAYER, SHARK, worth, isBucket, floatsFor, foeOf, landFloor, onFoe, onShip } from '@dreadmates/shared';
+import { bare, groundHeight, standAt, BO, ACT, BTN, COUNTER_AT, FRAME, HERO, LOOT, LOOT_SLOTS, MEN, ORDER, PIT, PRIZE, RAIDER, TRADER, atTrader, digSite, inWreck, PLAYER, SHARK, worth, isBucket, floatsFor, foeOf, landFloor, onFoe, onShip } from '@dreadmates/shared';
 import { FOE, type Foe } from '../foe.ts';
 import { isBig as BIG } from '../stowage.ts';
 import type { Brains } from './brains.ts';
@@ -113,7 +113,8 @@ const DIG: Job = {
     if (m.p.load || !(m.p.frame === FRAME.LAND || onShip(m.p.frame)) || !b.leave(m)) return;
     let left = false;
     for (let i = 0; i < PIT; i++) { const a = st.loot[i]; if (a.kind && a.deep && a.frame === FRAME.LAND) left = true; }
-    if (!left || sim.speed > 1 || Math.hypot(sim.x - TREASURE.x, sim.z - TREASURE.z) > TREASURE.r + 40) return;
+    // Not under water, nor where the sea will be back before he is done.
+    if (!left || !bare(s.x, s.z, groundHeight(s.x, s.z), st.t) || sim.speed > 1 || Math.hypot(sim.x - s.isle.x, sim.z - s.isle.z) > s.isle.r + 40) return;
     // He lends a hand once somebody is at the spot, or goes by himself if told to.
     if (errand(b, m, s.x, s.z, 7)) offer(0, 48);
   },
@@ -121,11 +122,11 @@ const DIG: Job = {
     const { st } = b.world, s = digSite(st.site), { p, body } = m;
     let left = false;
     for (let i = 0; i < PIT; i++) { const a = st.loot[i]; if (a.kind && a.deep && a.frame === FRAME.LAND) left = true; }
-    if (!left) return DONE;
+    if (!left || !bare(s.x, s.z, groundHeight(s.x, s.z), st.t, 5)) return DONE;
     // Each to his own side of the pit.
     const g = p.slot * 1.9 + 0.7, x = s.x + Math.sin(g) * 1.35, z = s.z + Math.cos(g) * 1.35;
     const there = p.frame === FRAME.LAND && Math.hypot(p.x - s.x, p.z - s.z) < 1.9 && Math.hypot(p.vx, p.vz) < 2.5;
-    if (!there) { go(b, m, FRAME.LAND, x, landFloor(x, z, 9, 9), z, 0.35, dt); return GOING; }
+    if (!there) { go(b, m, FRAME.LAND, x, standAt(x, z), z, 0.35, dt); return GOING; }
     body.face(body.toward(s.x, s.z), -0.6);
     if (body.facing(body.toward(s.x, s.z), 0.4)) {
       const h = m.handy(b);
@@ -203,12 +204,14 @@ const LIFT: Job = {
       if (!a.kind || a.by || a.deep) continue;
       if (a.frame === FRAME.SHIP) { if (selling && forSale(a) && !theirs(b, a.x, a.z, FRAME.SHIP)) offer(i, (BIG(a.kind) ? 50 : 47) - (Math.hypot(a.x - m.p.x, a.z - m.p.z) + Math.abs(a.y - m.p.y)) * 0.1); continue; }
       // Nobody goes over the side of a ship that is not lying still.
-      if (a.frame !== FRAME.LAND || !b.leave(m) || (onShip(m.p.frame) && sim.anchor < 0.6) || b.spent(m) || theirs(b, a.x, a.z, FRAME.LAND)) continue;
+      if (a.frame !== FRAME.LAND || !b.leave(m) || (onShip(m.p.frame) && sim.anchor < 0.6) || b.spent(m) || theirs(b, a.x, a.z, FRAME.LAND) || !bare(a.x, a.z, a.y, st.t)) continue;
       const far = flat(a, sim);
       if (far > 110 || !errand(b, m, a.x, a.z, 30)) continue;
       if (a.kind === LOOT.FRUIT) { if (!b.full && !b.foe) offer(i, 30 - Math.hypot(m.p.x - a.x, m.p.z - a.z) * 0.1); continue; }
       // Laying hands on the hoard wakes the island. That is for a person to decide, or for when nothing there is left alive.
       if (a.kind === LOOT.HOARD && st.guards.some((g) => g.act !== ACT.DEAD)) continue;
+      // The fire opal is too hot for a mate, and lifting it wakes a mountain.
+      if (a.kind === LOOT.OPAL) continue;
       // Digging comes before carrying, while there are others to carry.
       offer(i, (BIG(a.kind) ? 49 : 45) - Math.hypot(b.at(m.p, w).x - a.x, b.at(m.p, w).z - a.z) * 0.05);
     }
@@ -223,7 +226,7 @@ const LIFT: Job = {
       go(b, m, f.frame, 0, RAIDER.deck, 0, 1, dt);
       return GOING;
     }
-    if (!a.kind || a.by || a.deep) return DONE;
+    if (!a.kind || a.by || a.deep || (a.frame === FRAME.LAND && !bare(a.x, a.z, a.y, b.world.st.t, 5))) return DONE;
     if (onFoe(a.frame) && !crosses(b, m, b.world.battle.foes[foeOf(a.frame)])) return DONE;
     const far = Math.hypot(a.x - p.x, a.z - p.z);
     if (p.frame === a.frame && far < 1.7 && Math.abs(a.y - p.y) < 1.2) {

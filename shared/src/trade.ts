@@ -37,6 +37,12 @@ export function worth(kind: number, voyage: number): number {
     case LOAD.POWDER: return 220;
     case LOAD.BARREL: return 70;
     case LOAD.PLANKS: return 25;
+    case LOAD.RUM: return 60;
+    case LOAD.SPICE: return 90;
+    case LOAD.PEARLS: return 130;
+    case LOAD.SILVER: return 150;
+    case LOAD.RELIC: return 240;
+    case LOAD.OPAL: return 450;
     default: return 0;
   }
 }

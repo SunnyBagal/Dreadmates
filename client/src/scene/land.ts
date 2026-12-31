@@ -1,10 +1,12 @@
 import * as THREE from 'three';
-import { BASKETS, ISLANDS, PIER, clamp, groundHeight, inland, lerp, rng, smoothstep, type Island } from '@dreadmates/shared';
+import { BASKETS, ISLANDS, PIER, clamp, groundHeight, inland, lerp, rng, smoothstep, wrapAngle, type Island } from '@dreadmates/shared';
 import { bakeLamps } from './bake.ts';
 import { Builder } from './build.ts';
 import { gardens, type Patch } from './garden.ts';
 import { Heap, type Kit } from './kit.ts';
 import { SEAM, embers, lairPiece } from './lair.ts';
+import { grotto, tidePiece } from './tollwater.ts';
+import { lava } from './volcano.ts';
 import { shoreLamps, type Lamp } from './lamps.ts';
 import { lantern } from './shipmesh.ts';
 import { lattice } from './textures.ts';
@@ -19,14 +21,22 @@ const DRY = 0xf4d79a, DAMP = 0xb98f5c, PALE = 0xffe9b8, GRASS = [0x74a83e, 0x4f8
 /** The same places on a bleak island: black sand, ash and scorched earth. */
 const BLACK = { dry: 0x5a4f55, pale: 0x857a7c, damp: 0x2b252b, grass: [0x4b4440, 0x3a3335, 0x5b5348], earth: 0x2f282e, weed: 0x2c3a3c };
 /** Corners round an island, and rows from its middle to the waterline and on down under the sea. */
-const SEG = 160, LAND = 36, SEA = 18;
+const ROUND = 160, LAND = 36, DROP = 18;
+/** The directions its corners lie in. */
+function spokes(i: Island): number[] {
+  const out = Array.from({ length: ROUND }, (_, k) => (k / ROUND) * Math.PI * 2);
+  if (!i.shoals) return out;
+  for (let k = 0; k < ROUND; k++) { const g = (k + 0.5) / ROUND * Math.PI * 2; if (i.shoals.some((b) => Math.abs(wrapAngle(Math.atan2(b.x1, b.z1) - g)) < (b.r + 4) / Math.hypot(b.x1, b.z1) + 0.03)) out.push(g); }
+  if (out.length % 2) out.push(Math.PI * 2 * (1 - 0.5 / ROUND));
+  return out.sort((a, b) => a - b);
+}
 const paint = (c: THREE.Color, r: number, g: number, b: number, k: number, out: number[]): void => { out[0] = lerp(r, c.r, k); out[1] = lerp(g, c.g, k); out[2] = lerp(b, c.b, k); };
 
 /** The burning cracks of the black island light the ground at their feet. They are no lanterns: nothing shows of them from afar. */
-const fires = (i: Island): Lamp[] => i.props.filter((o) => o.kind === 'spire').map((o) => {
+const fires = (i: Island): Lamp[] => shoreLamps(i).concat(i.props.filter((o) => o.kind === 'spire').map((o) => {
   const x = i.x + o.x + Math.sin(o.yaw) * SEAM.z * o.size, z = i.z + o.z + Math.cos(o.yaw) * SEAM.z * o.size;
   return { x, y: groundHeight(i.x + o.x, i.z + o.z) + SEAM.y * o.size, z, size: 0.75 };
-});
+}));
 
 /** Everything that never moves and takes long to work out: the islands, and what grows under the sea. In the order of `ISLANDS`. */
 export function raise(kit: Kit): Land {
@@ -35,16 +45,19 @@ export function raise(kit: Kit): Land {
     if (lamps.length) far.setAttribute('lamp', lit(near).getAttribute('lamp'));
     const big = new Heap(), little = new Heap();
     props(isle, kit, big, little);
+    if (isle.fire) big.add(lava(isle), new THREE.Matrix4(), (r, g, b, _y, out) => { out[0] = r; out[1] = g; out[2] = b; });
+    if (isle.cave) big.add(grotto(isle), new THREE.Matrix4(), (r, g, b, _y, out) => { out[0] = r; out[1] = g; out[2] = b; });
     return { near, far, props: isle.bleak ? embers(lit(big.build())) : lit(big.build()), small: lit(little.build()), pier: isle.pier ? lit(pier(isle, lamps)) : undefined };
   }) };
 }
 
 function ground(isle: Island): [THREE.BufferGeometry, THREE.BufferGeometry] {
-  const B = isle.bleak, rows = LAND + SEA, pos: number[] = [], col: number[] = [], c = new THREE.Color(), d = new THREE.Color(), n1 = lattice(16, 60 + isle.id), n2 = lattice(32, 70 + isle.id);
+  // The tide island has more to show below the waterline: finer rows, and more of them where the sand bars run out.
+  const B = isle.bleak, SEA = isle.shoals ? 40 : DROP, turns = spokes(isle), SEG = turns.length, rows = LAND + SEA, pos: number[] = [], col: number[] = [], c = new THREE.Color(), d = new THREE.Color(), n1 = lattice(16, 60 + isle.id), n2 = lattice(32, 70 + isle.id);
   const dry = mix(B ? BLACK.dry : DRY), pale = mix(B ? BLACK.pale : PALE), grass = (B ? BLACK.grass : GRASS).map(mix), earth = mix(B ? BLACK.earth : EARTH), damp = mix(B ? BLACK.damp : DAMP), weed = mix(B ? BLACK.weed : WEED), palms = isle.props.filter((o) => o.kind.startsWith('palm'));
   for (let j = 0; j <= rows; j++) for (let i = 0; i < SEG; i++) {
-    const g = (i / SEG) * Math.PI * 2, dx = Math.sin(g), dz = Math.cos(g), edge = inland(isle, isle.x + dx, isle.z + dz) + 1;
-    const out = j <= LAND ? edge * Math.pow(j / LAND, 0.85) : edge + 1.4 * (j - LAND) + 0.16 * (j - LAND) ** 2;
+    const g = turns[i], dx = Math.sin(g), dz = Math.cos(g), edge = inland(isle, isle.x + dx, isle.z + dz) + 1;
+    const out = j <= LAND ? edge * Math.pow(j / LAND, 0.85) : isle.shoals ? edge + 1.1 * (j - LAND) + 0.022 * (j - LAND) ** 2 : edge + 1.4 * (j - LAND) + 0.16 * (j - LAND) ** 2;
     const x = isle.x + dx * out, z = isle.z + dz * out, y = groundHeight(x, z), s = edge - out;
     // It ends just under the floor of the open sea.
     pos.push(x, j === rows ? y - 1 : y, z);
@@ -59,7 +72,8 @@ function ground(isle: Island): [THREE.BufferGeometry, THREE.BufferGeometry] {
     c.lerp(d, green);
     c.lerp(earth, smoothstep(0.55, 0.85, slope) * 0.8);
     c.lerp(damp, 1 - smoothstep(-0.2, 1.6, s + (b - 0.5) * 0.8));
-    c.lerp(weed, smoothstep(-7, -14, s) * 0.7);
+    // On a flat the sea leaves, weed grows in patches, and the bars between are clean sand.
+    c.lerp(weed, isle.shoals ? smoothstep(-1.9, -2.7, y + (a - 0.5) * 1.6) * 0.75 : smoothstep(-7, -14, s) * 0.7);
     // Lie in the shade of the palms.
     let shade = 1;
     for (const o of palms) shade = Math.min(shade, 0.72 + 0.28 * smoothstep(0, 2.6 * o.size, Math.hypot(x - isle.x - o.x, z - isle.z - o.z)));
@@ -93,7 +107,7 @@ function props(isle: Island, kit: Kit, big: Heap, little: Heap): void {
   if (isle.bleak) { STONE.setHex(0x3f3841); TIMBER.setHex(0x54443c); FOAM.setHex(0x8d8480); }
   /** The kit is brighter and cooler than our world, so its paint is warmed towards ours. */
   const warm = (kind: string, lift: number) => {
-    const is = (name: string) => kind.startsWith(name), own = lairPiece(kind) !== undefined, rocks = is('rocks'), flag = is('flag-high'), roof = kind === 'structure-roof', bark = is('palm') ? TRUNK : TIMBER;
+    const is = (name: string) => kind.startsWith(name), own = lairPiece(kind) !== undefined || tidePiece(kind) !== undefined, rocks = is('rocks'), flag = is('flag-high'), roof = kind === 'structure-roof', bark = is('palm') ? TRUNK : TIMBER;
     return (cr: number, cg: number, cb: number, y: number, out: number[]) => {
       const shade = lift * (0.78 + 0.22 * clamp(y / 1.5, 0, 1));
       if (own) { out[0] = cr; out[1] = cg; out[2] = cb; }
@@ -108,7 +122,7 @@ function props(isle: Island, kit: Kit, big: Heap, little: Heap): void {
     };
   };
   const put = (h: Heap, kind: string, x: number, y: number, z: number, yaw: number, s: number, tilt = 0): void => {
-    const piece = lairPiece(kind) ?? kit.get(kind);
+    const piece = lairPiece(kind) ?? tidePiece(kind) ?? kit.get(kind);
     if (!piece) return;
     const palm = kind.startsWith('palm'), grass = kind.startsWith('grass');
     m.compose(at.set(x, y, z), q.setFromEuler(e.set(tilt, yaw, tilt * 0.6)), size.setScalar(s));

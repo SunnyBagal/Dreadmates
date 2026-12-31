@@ -1,5 +1,5 @@
 import { BODIES,
-  ACT, BO, BTN, FOOD, FRAME, HELM, HERO, ISLANDS, ITEM, LAIR, LEAK, LOOT, PLAYER, ORDER, RAIDER_SIZE, ROCKS, STATION, TRADER, TREASURE, berthOf, clamp, foeOf, groundHeight, inWreck, inland, islandAt, isBucket, isClimbing, leakage, onDeck, onFoe, onShip, shutSide, shipToWorld, sightNow, stationById, worldToShip, worldY, wrapAngle,
+  ACT, BO, BTN, FOOD, FRAME, HELM, HERO, ISLANDS, ITEM, LAIR, LEAK, LOOT, PLAYER, ORDER, RAIDER_SIZE, ROCKS, SHOALS, STATION, TRADER, berthOf, clamp, digSite, foeOf, groundHeight, inWreck, inland, islandAt, isBucket, isClimbing, leakage, onDeck, onFoe, onShip, shutSide, shipToWorld, sightNow, stationById, worldToShip, worldY, wrapAngle,
   type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
 import { MOOD } from '../captain.ts';
@@ -522,7 +522,7 @@ export class Brains {
     // Between one armful and the next he is aboard with his hands free, and far from done.
     if (this.minds.some((m) => m.job && LOOTING.includes(m.job.id)) || this.idleFor < 2) { if (this.idleFor >= 2) this.idleFor = 0; return; }
     const here = helm.docked(def, sim);
-    if (chest.kind && chest.frame === FRAME.LAND && chest.deep && here !== TREASURE) { this.idleFor = 0; return helm.go(TREASURE, false); }
+    if (chest.kind && chest.frame === FRAME.LAND && chest.deep && here !== digSite(st.site).isle) { this.idleFor = 0; return helm.go(digSite(st.site).isle, false); }
     let goods = false;
     for (const a of st.loot) if (a.kind && a.kind !== LOOT.FRUIT && a.kind !== LOOT.PLANKS && !a.kept && !a.by && a.frame === FRAME.SHIP) goods = true;
     if (goods && here !== TRADER) { this.idleFor = 0; return helm.go(TRADER, false); }
@@ -640,7 +640,7 @@ export class Brains {
   clearAhead(seconds: number): boolean {
     const s = this.world.sim, far = Math.max(3, s.speed) * seconds + 12, sin = Math.sin(s.heading), cos = Math.cos(s.heading), wide = this.world.def.beam + 7;
     const hits = (x: number, z: number, r: number): boolean => { const dx = x - s.x, dz = z - s.z, along = clamp(dx * sin + dz * cos, 0, far); return Math.hypot(dx - sin * along, dz - cos * along) < r + wide; };
-    return !ROCKS.some((r) => hits(r.x, r.z, r.r)) && !ISLANDS.some((i) => hits(i.x, i.z, i.r * 1.1 + 4)) && Math.hypot(s.x + sin * far, s.z + cos * far) < 1040;
+    return !ROCKS.some((r) => hits(r.x, r.z, r.r)) && !SHOALS.some((r) => hits(r.x, r.z, r.r)) && !ISLANDS.some((i) => hits(i.x, i.z, i.r * 1.1 + 4)) && Math.hypot(s.x + sin * far, s.z + cos * far) < 1040;
   }
 }
 const NOTHING: readonly PlayerInput[] = [];
