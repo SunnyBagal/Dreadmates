@@ -11,7 +11,7 @@ if (!URL_ || !PORT) { console.error('Say which game: URL=http://localhost:<clien
 /** The most each may be. `judge` marks those that only mean something on a quiet machine. */
 const MOST = {
   calls: 150, triangles_k: 500,
-  /** Kilobytes of garbage our page makes in a frame: about 80 in a silent fight, most of it in Three.js, and 125 with the guns heard. It costs 0.02 ms a frame to clear away. This catches a leap. */
+  /** Kilobytes of garbage our page makes in a frame: about 80 in a silent fight, most of it in Three.js, and 125 with the guns heard. It costs 0.02 ms a frame to clear away. This catches a leap: `leap_KB` is the most that came in one frame, so it tells one large thing from a little too much all the time. A hidden window draws half as many frames, so there a leap weighs double. */
   garbage_KB: 150,
   /** Times a frame Three.js looks a material's shader up again: one material on two kinds of mesh, or `needsUpdate` in a loop. See scene/settle.ts. */
   lookups: 0.5,
@@ -114,18 +114,18 @@ for (const name of names) {
   const r = await page.evaluate(async (ms) => {
     const d = window.__dm, out = { calls: 0, triangles_k: 0 }; window.watch(); window.lookups = 0; d.stats.reset();
     const seen = new Set(), aces = new Set();
-    let frames = 0, made = 0, rocks = 0, last = 0, long = 0, at = 0, was = performance.memory.usedJSHeapSize; const began = performance.now(), from = d.controls.yaw;
+    let frames = 0, made = 0, leap = 0, rocks = 0, last = 0, long = 0, at = 0, was = performance.memory.usedJSHeapSize; const began = performance.now(), from = d.controls.yaw;
     await new Promise((done) => { const tick = () => {
       const k = (performance.now() - began) / ms, now = performance.memory.usedJSHeapSize;
       for (const [i, f] of [...d.net().voyage.foes].entries()) if (f.aces >> 8 & 3) aces.add(`${i}:${f.aces >> (f.aces >> 10 & 1) * 4 & 15}`);
       if (d.volcano.marks.visible) rocks = Math.max(rocks, d.volcano.marks.count);
       for (const w of d.net().voyage.works) if (w.kind) seen.add(w.kind);
-      const t = performance.now(); if (last && t - last > long) { long = t - last; at = t - began; } last = t; frames++; if (now > was) made += now - was; was = now;
+      const t = performance.now(); if (last && t - last > long) { long = t - last; at = t - began; } last = t; frames++; if (now > was) { made += now - was; leap = Math.max(leap, now - was); } was = now;
       out.calls = Math.max(out.calls, d.stats.calls); out.triangles_k = Math.max(out.triangles_k, Math.round(d.stats.triangles / 1000));
       d.controls.yaw = from + k * Math.PI * 2; d.controls.pitch = -0.08;
       if (k < 1) requestAnimationFrame(tick); else done(); }; requestAnimationFrame(tick); });
     const t = d.stats.summary(), a = (n) => +n.toFixed(1);
-    return { ...out, works: [...seen].sort().join(' '), heroes: [...aces].join(' '), rocks, garbage_KB: a(made / frames / 1024), lookups: a(window.lookups / frames), script_ms: a(d.stats.cpu), p95_ms: a(t.p95), p99_ms: a(t.p99), worst_ms: a(t.max), worst_at_s: a(at / 1000) };
+    return { ...out, works: [...seen].sort().join(' '), heroes: [...aces].join(' '), rocks, garbage_KB: a(made / frames / 1024), leap_KB: Math.round(leap / 1024), lookups: a(window.lookups / frames), script_ms: a(d.stats.cpu), p95_ms: a(t.p95), p99_ms: a(t.p99), worst_ms: a(t.max), worst_at_s: a(at / 1000) };
   }, s.look ?? 4000);
   if (s.plays && r.heroes.split(' ').filter(Boolean).length < s.plays) bad.push(`${name}: only ${r.heroes || 'none'} of the raiders' heroes were at it, so this was not the full scene`);
   if (s.volcano && !r.rocks) bad.push(`${name}: no rock was in the air, so this was not the full scene`);
