@@ -275,3 +275,5 @@
 **First-person hands have a lens of their own, 54 degrees,** and really grip what they hold: weapons, wheel, bucket, loads, shovel and fruit. Chests have handles. Hands are among the things the owner cares about most.
 
 **The pirates' shapes are the owner's choice:** Ember a man of fire, Nix a hammerhead, Smoke a lantern in a hood, Rook with nothing on his back. Saffron and Juno are charming grown women, always dressed; the others look strong or scary.
+
+**Badges may be retired from the flag maker but never from the list,** so old flags still fly. Leaving the flag maker keeps unflown changes in the browser and says so.

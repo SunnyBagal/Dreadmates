@@ -18,3 +18,7 @@ Written as it lands, newest at the bottom. "Checked" says how we know. "Undo" is
 | L3 | Smoke: a hooded shadow in rags with a cracked storm lantern for a face and embers for eyes | Unit tests, pictures | `667e0a1 0ce25df` |
 | L4 | Rook in crimson and crow feathers with a hard, bearded face and nothing on his back. Ember with hair and beard of fire and a cannon on his back. Nix a hammerhead shark. Tully broad, with a wooden leg | Unit tests, pictures | `667e0a1 7c20220 30b2c3b fcd0afb a55fbaf` |
 | L5 | Gale, Marlow and Silk remade to Ember's standard, as the owner asked while the round ran | Unit tests, pictures | `9254688 b037101 ea6d668` |
+| V1 | The crew bar at the bottom of the choosing screen and the name plate at the top right are new. You see your own name on your seat, and the plate ends where the cards end | Browser tests, pictures | Revert the merge of Voices |
+| V2 | The flag maker: badges and skulls in one list, without crown, key, lantern, moon and bottle, with new buttons and a cross to close | Unit and browser tests, pictures | The same |
+| V4, first part | Each pirate screams their ultimate in a voice of their own, two takes | Browser test that they sound. Words, loudness and clipping measured by machine; how they sound is the owner's to judge | The same |
+| V5 | The mate on that side calls a raider "left", "right", "ahead" or "behind", with a face and a short line on the screen | Unit and browser tests | The same |
