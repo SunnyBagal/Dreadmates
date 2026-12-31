@@ -128,7 +128,7 @@ export class Ember implements HeroPart, Targets {
     }
     this.stick(k, FRAME.LAND, at.x, at.y + 0.2, at.z);
   }
-  /** Her crew have seen it: one goes to heave it over the side, and the rest get away from it. */
+  /** Her crew have seen it: they shrink from it, then one finds the heart to heave it over the side while the rest stay away. */
   private dread(k: Keg, x: number, y: number, z: number): void {
     const f = this.kit.battle.foes[foeOf(k.work!.frame)];
     if (!f?.crew) return;
@@ -138,7 +138,7 @@ export class Ember implements HeroPart, Targets {
       k.chore = undefined;
       this.kit.tell('able', { t: this.kit.st.t, hero: HERO.EMBER, k: 'heave', slot: k.slot, side });
       at.frame = FRAME.WATER; at.x = w.x; at.y = 0; at.z = w.z;
-    }, STICKY.shun);
+    }, STICKY.shun, STICKY.dares + Math.random() * STICKY.wavers);
     k.chores.push(k.chore);
   }
   private drop(k: Keg): void { const all = k.chores, i = k.chore && all ? all.indexOf(k.chore) : -1; if (i >= 0) all!.splice(i, 1); k.chore = undefined; }
