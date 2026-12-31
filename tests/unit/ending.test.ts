@@ -19,7 +19,7 @@ function late(fought: number, options: object = {}) {
 
 describe('when a raid has gone on for long enough', () => {
   it('she who is worse off runs, and she who is better off comes in to finish it, then takes her share', () => {
-    const w = late(RAID.weary - 1); w.r.state.hull = 1; w.f.flood = 0.6; w.run(2); expect(w.f.fled).toBe(true); expect(w.f.last).toBe(false); expect(w.told('foe-flees')).toHaveLength(1); expect(w.told('foe-last')).toHaveLength(0);
+    const w = late(RAID.weary - 1); w.r.state.hull = 1; w.f.flood = 0.6; w.run(2); expect(w.f.fled).toBe(true); expect(w.f.last).toBe(false); expect(w.told('foe-flees')).toHaveLength(1); expect(w.told('foe-last')).toHaveLength(0); /* The word for a sunk one's cargo would cover it, and she is not going down. */ expect(w.told('cargo')).toHaveLength(0);
     const b = late(RAID.weary - 1); b.r.state.hull = 0.3; b.run(2); expect(b.f.fled).toBe(false); expect(b.f.last).toBe(true); expect(b.told('foe-last')).toHaveLength(1);
     // Nobody settles it with steel, so time does.
     b.f.crew.fencers.launch = () => {}; b.r.state.hull = 0.3; const took = b.run(RAID.ends + 15, () => b.f.fled); expect(took).toBeLessThan(RAID.over - RAID.weary + 1); expect(b.told('foe-robs')).toHaveLength(1);

@@ -153,11 +153,11 @@ export class Haul {
     return -1;
   }
   /** A beaten raider's cargo, from the `CARGO` table. It bobs up in a ring round her, to be hooked as you sail through. */
-  spill(x: number, z: number): void {
+  spill(x: number, z: number, told = true): void {
     const r = this.random, cargo = CARGO.filter(([, chance]) => r() < chance).map(([kind]) => kind);
     const from = r() * 6.28;
     cargo.forEach((kind, i) => { const g = from + (i / cargo.length) * 6.28, far = 5 + r() * 4; this.float(kind, x + Math.sin(g) * far, z + Math.cos(g) * far); });
-    this.send('news', 'cargo');
+    if (told) this.send('news', 'cargo');
   }
 
   /** Something bought, put in someone's arms. False if there is no room in the world for it. */
@@ -215,9 +215,9 @@ export class Haul {
   }
   /** Her crew are beaten, and what is below is ours to carry. */
   yield(id: number): void { this.lade(id); for (const a of this.st.loot) if (a.kind && a.frame === foeFrame(id)) a.deep = false; }
-  /** She goes down. Of her own goods half float up, or the usual cargo if nobody was ever aboard her. What we set down on her goes over the side. */
-  lose(id: number, pose: Pose): void {
-    if (!this.laid[id]) return this.spill(pose.x, pose.z);
+  /** She goes down. Of her own goods half float up, or the usual cargo if nobody was ever aboard her. What we set down on her goes over the side. Not `told` when she only runs: the word for cargo says that she is going down. */
+  lose(id: number, pose: Pose, told = true): void {
+    if (!this.laid[id]) return this.spill(pose.x, pose.z, told);
     this.laid[id] = false;
     let up = false;
     this.st.loot.forEach((a, i) => {
@@ -228,7 +228,7 @@ export class Haul {
       const g = this.random() * 6.28, far = RAIDER_CLEAR + this.random() * 3;
       this.lay(a, a.kind, FRAME.WATER, pose.x + Math.sin(g) * far, 0, pose.z + Math.cos(g) * far, a.yaw); this.timer[i] = AFLOAT; up = true;
     });
-    if (up) this.send('news', 'cargo');
+    if (up && told) this.send('news', 'cargo');
   }
   /** Raiders have beaten us, and take half of the common goods in our ship, the odd one left to us. Nothing that somebody holds, and no treasure. Gives what they took. */
   robbed(): number[] {
