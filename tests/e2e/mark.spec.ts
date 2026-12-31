@@ -59,3 +59,34 @@ test('F at the gun Bo is firing gives it to you, 150 ms away, and he goes to ano
   expect(await bo()).not.toBe(gun);
   expect(faults).toEqual([]);
 });
+
+test("what a mate says never lies over the compass or the wind under it, wherever one looks", async ({ browser }) => {
+  const faults: string[] = [], p = await open(browser, 'seed=5&port=2569', faults);
+  await outToSea(p);
+  await send(p, { anchor: 1, holdFire: true, place: [0.8, 1.5, 0], foe: { far: 70, bearing: 1.2, heading: 0 } });
+  await expect(p.locator('#foe-line')).toContainText(/ m/);
+  await p.evaluate(() => { const d = window.__dm, f = d.fight().foes[0].pose; d.controls.yaw = Math.atan2(f.x - d.pose.x, f.z - d.pose.z) - d.pose.heading; d.controls.pitch = -0.05; });
+  await p.waitForTimeout(150);
+  await p.keyboard.press('t');
+  await expect(p.locator('.speech:visible').first()).toBeVisible();
+  // Looks all round while the words are up, high and low, so that every head passes behind the compass.
+  const seen = await p.evaluate(() => new Promise<{ frames: number; beside: number; over: number }>((done) => {
+    const d = window.__dm, out = { frames: 0, beside: 0, over: 0 }, began = performance.now(), keep = document.getElementById('compass')!;
+    const step = (): void => {
+      const t = (performance.now() - began) / 1000, k = keep.getBoundingClientRect();
+      for (const b of document.querySelectorAll<HTMLElement>('.speech:not([hidden]):not(.aside)')) {
+        const r = b.getBoundingClientRect(); out.frames++;
+        if (r.left < k.right && r.right > k.left && r.top < k.bottom && r.bottom > k.top) out.over++;
+        if (Math.abs(k.left - r.right - 10) < 1.5 || Math.abs(r.top - k.bottom - 10) < 1.5) out.beside++;
+      }
+      if (t > 3) return done(out);
+      d.controls.yaw = t * 4.2; d.controls.pitch = -0.3 + 0.28 * Math.sin(t * 17);
+      requestAnimationFrame(step);
+    };
+    step();
+  }));
+  expect(seen.over, JSON.stringify(seen)).toBe(0);
+  // It did pass behind, or this would prove nothing.
+  expect(seen.beside, JSON.stringify(seen)).toBeGreaterThan(0);
+  expect(faults).toEqual([]);
+});
