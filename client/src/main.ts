@@ -51,7 +51,7 @@ import { LootView, type Holder } from './scene/loot.ts';
 import { Ocean } from './scene/ocean.ts';
 import { Tools } from './scene/tools.ts';
 import { Rocks } from './scene/rocks.ts';
-import { ShipMesh, lanternsOf, type ShipPose } from './scene/shipmesh.ts';
+import { ShipMesh, lampsBelow, lanternsOf, type ShipPose } from './scene/shipmesh.ts';
 import { Spray } from './scene/spray.ts';
 import { Wake } from './scene/wake.ts';
 
@@ -202,6 +202,7 @@ const notYet = (): boolean => mode === 'title' || mode === 'choosing';
 let first = !testing || params.get('view') !== '3', peeping = false;
 /** Lying felled ashore: whether we looked out of our own eyes before, which way round the view stands, and that it has only just begun. */
 let lying = false, stoodFirst = true, lieWay = 0, lieCut = false; const lieAt = new THREE.Vector3(), lieLook = new THREE.Vector3();
+const HER_LAMPS = lampsBelow(RAIDER);
 let turn = 0, lastHeading = 0, sway = 0.5, bowWas = 0, tall = 0, low = 0, under = false;
 let fixedCamera: { from: Vec3; to: Vec3; ship: boolean; /** Fixed to the first raider. */ foe?: boolean } | undefined;
 let last = performance.now();
@@ -328,7 +329,7 @@ function frame(now: number): void {
   const seaEnds = ocean.look(camera, sight);
   env.u.uDip.value = Math.max(0.004, seaEnds < 1500 ? (camera.position.y + 2) / (seaEnds - 25) : 0);
   for (const f of fight.foes) foesAt[f.id] = f.seen ? f.ship.group.matrix : undefined;
-  lamps.update(ourLamps, ship.group.matrix, !lost, foeLamps, foesAt, mine, away, camera.position, dt);
+  lamps.update(ourLamps, ship.group.matrix, !lost, foeLamps, foesAt, mine, away, camera.position, dt, boarded && net.self.y < RAIDER.deck - 0.5 ? boarded.ship.group.matrix : undefined, HER_LAMPS);
   for (const f of fight.foes) { f.ship.lit = lamps.foeLit[f.id]; if (f.flashed > 6 && hidden(f.pose.x, f.pose.z, RAIDER_SIZE)) f.ship.group.visible = false; }
   if (hidden(pose.x, pose.z, def.bow + 3)) ship.group.visible = false;
   bucket.group.visible = ship.group.visible;

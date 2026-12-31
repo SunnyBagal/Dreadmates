@@ -309,6 +309,12 @@ export function lanternsOf(d: ShipDef): [number, number, number][] {
   return [[-x, y, d.stern + 0.35], [x, y, d.stern + 0.35], [0, d.deck + 2.71, d.mast.z + d.mast.r + 0.28]];
 }
 
+/** The lanterns below, where a ship has no house: in the hold, and in the cabin aft. As `hold` hangs them. */
+export function lampsBelow(d: ShipDef): [number, number, number][] {
+  const y = d.deck - 0.5, z = lerp(d.cabin.z, d.hold.open.z0, 0.5);
+  return [[holdHalfWidth(d, z, y) * 0.62, y - 0.2, z], [0, d.cabin.ceiling - 0.75, lerp(d.hold.z0, d.cabin.z, 0.45)]];
+}
+
 export const WHEEL_TURNS = Math.PI * 3;
 /** Foot of the compass, from the deck and the helm. */
 const HELM_COMPASS = { x: -0.86, y: 0.94, z: 0, turn: -0.46 } as const;
