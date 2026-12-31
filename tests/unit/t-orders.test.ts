@@ -17,13 +17,13 @@ function chase(seed: number, tell: (brains: any, a: any, b: any, r: TestRoom) =>
   } finally { Math.random = real; }
 }
 const seeds = [1, 2, 3, 4];
-describe('T twice', () => {
+describe('T three times', () => {
   it('has Bo close with her also when he was told to man the guns between the two', () => {
-    const all = seeds.map((s) => chase(s, (q, a, _b, r) => { q.mark(0); r.run(1); q.order(a, ORDER.GUNS, -1); r.run(3); q.mark(0); }));
+    const all = seeds.map((s) => chase(s, (q, a, _b, r) => { q.mark(0); r.run(1); q.order(a, ORDER.GUNS, -1); r.run(3); q.mark(0); q.mark(0); }));
     expect(all.filter((o) => o.near >= 10).length, JSON.stringify(all)).toBeGreaterThanOrEqual(3);
   });
   it('has Bo close with her also when he was told to stay where he was', () => {
-    const all = seeds.map((s) => chase(s, (q, a, _b, r) => { q.mark(0); r.run(1); q.order(a, ORDER.HOLD, BO); r.run(3); q.mark(0); }));
+    const all = seeds.map((s) => chase(s, (q, a, _b, r) => { q.mark(0); r.run(1); q.order(a, ORDER.HOLD, BO); r.run(3); q.mark(0); q.mark(0); }));
     expect(all.filter((o) => o.near >= 10).length, JSON.stringify(all)).toBeGreaterThanOrEqual(3);
   });
 });

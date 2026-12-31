@@ -38,7 +38,7 @@ export function place(b: Brains, m: Mind, p: PlayerSchema): typeof stand {
 }
 
 /** Can they be gone to from the ship as she lies? From one at anchor close by, or a few strokes from one lying still. Nobody goes over the side of a ship at sea to swim after somebody. */
-export function within(b: Brains, p: PlayerSchema): boolean {
+export function within(b: Brains, p: { frame: number; x: number; z: number }): boolean {
   if (p.frame !== FRAME.LAND && p.frame !== FRAME.WATER) return true;
   const { sim } = b.world, far = flat(p, sim);
   return sim.anchor > 0.6 ? far < (p.frame === FRAME.LAND ? 130 : 45) : p.frame === FRAME.WATER && sim.speed < 1 && far < 25;

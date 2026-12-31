@@ -11,6 +11,8 @@ export interface War {
   side: number;
   /** We mean to board her: lie against her side, and stay there. */
   board: boolean;
+  /** She is to lie broadside to broadside with us, near enough for every power we have. */
+  beside: boolean;
   /** Some of ours are on her deck. Her guns are silent, and nobody leaves them there. */
   aboard: boolean;
   /** Somebody has marked her with T: 1, he closes and does not ease off for a little water. 2, told so twice, he does not run either. */
@@ -20,6 +22,8 @@ export interface War {
 const RANGE = { like: 44, near: 27, far: 74, safe: 96 } as const;
 /** Metres of water left between the two ships for a leap across. A person clears two and a half without trying. */
 const LEAP = 0.3;
+/** Metres from our rail to her keel, side by side. Of all the powers thrown at a ship Rook's gaff carries least far, 22 m; the rest reach 35 m and more. */
+export const ABREAST = 17;
 /** Seconds a plan is kept, so nobody changes their mind at every wave. */
 const KEEP = 8;
 /** Seconds it takes to bring her beam on. */
@@ -63,8 +67,14 @@ export class Duel {
       return this.doing;
     }
 
-    if (war.board) { this.turn(HELM.BOARDING); this.lay(d, s, f, off, war, out); return this.doing; }
-    if (this.doing === HELM.BOARDING) this.turn(HELM.CLOSING);
+    if (war.board) {
+      this.turn(HELM.BOARDING);
+      // While she is under way he comes in from her side, at her speed. One that lies still, or has some of ours on her, he berths against.
+      if (Math.abs(f.speed) > 2.2 && !war.aboard) this.abeam(d, s, f, war, out, d.beam + RAIDER.beam + LEAP); else this.lay(d, s, f, off, war, out);
+      return this.doing;
+    }
+    if (war.beside) { this.turn(HELM.BESIDE); this.abeam(d, s, f, war, out, d.beam + ABREAST); return this.doing; }
+    if (this.doing === HELM.BOARDING || this.doing === HELM.BESIDE) this.turn(HELM.CLOSING);
 
     // Where she will be by the time we have turned.
     const soon = 2.2, fx = f.x + Math.sin(f.heading) * f.speed * soon, fz = f.z + Math.cos(f.heading) * f.speed * soon;
@@ -140,8 +150,10 @@ export class Duel {
     }
     if (beside) {
       if (!still || Math.abs(ex) < 0.6) this.creep = 0; else if (Math.abs(ex) > 1.2 && !this.creep) this.creep = ez < 0 ? -1 : 1;
-      if (Math.abs(ez) > 4) this.creep = this.creep && Math.sign(ez);
-      const go = this.creep ? this.creep * 1.2 : clamp(speed + (Math.abs(ez) < 1.5 ? 0 : ez * 0.3), -1.5, 3);
+      // Still a good way out, he makes longer and quicker strokes: a heavy ship comes no nearer by short ones.
+      const wide = Math.abs(ex) > 2.5 && !war.aboard;
+      if (Math.abs(ez) > (wide ? 10 : 4)) this.creep = this.creep && Math.sign(ez);
+      const go = this.creep ? this.creep * (wide ? 2.4 : 1.2) : clamp(speed + (Math.abs(ez) < 1.5 ? 0 : ez * 0.3), -1.5, 3);
       out.want = way + clamp(ex * 0.15, -0.5, 0.5) * (s.speed < 0 ? -1 : 1);
       out.pace = clamp((go - s.speed) * 0.6, -1, 1);
       return;
@@ -154,6 +166,52 @@ export class Duel {
     // A ship turns tightest at half speed. Flat out, two of them can chase each other's sterns in a ring for ever.
     const round = Math.abs(wrapAngle(out.want - s.heading)) > 0.9 ? d.handling.top * 0.45 : Infinity, like = Math.min(fast, most, round);
     out.pace = clamp(like / d.handling.top + (like - s.speed) * 0.45, -1, 1);
+  }
+  /**
+   * Side by side with her, broadside to broadside, and there he keeps us however she turns. The place beside her swings with her, so he goes at the speed of that place
+   * and leans in or out only gently: a ship that is steered hard at so small a mark swings past it and back for ever.
+   */
+  private abeam(d: ShipDef, s: Sim, f: Sim, war: War, out: { want: number; pace: number }, /** metres from keel to keel */ R: number): void {
+    const top = d.handling.top, dx = s.x - f.x, dz = s.z - f.z, still = Math.abs(f.speed) < (this.end ? 2.2 : 1.5);
+    // One that lies still can be lain beside either way about. He comes in whichever way he is heading.
+    if (!still) this.end = 0; else if (this.end === 0 || Math.hypot(dx, dz) > 60) this.end = Math.cos(Math.atan2(-dx, -dz) - f.heading) < 0 ? -1 : 1;
+    const way = this.end < 0 ? f.heading + Math.PI : f.heading, speed = this.end < 0 ? -f.speed : f.speed, sin = Math.sin(way), cos = Math.cos(way);
+    const x = cos * dx - sin * dz, z = sin * dx + cos * dz;
+    // A person at a gun has her on that side of us, if there is a choice. Otherwise whichever side of her we are on.
+    if (Math.abs(x) > 6 || this.berth === 0) this.berth = x < 0 ? -1 : 1;
+    if (war.side && Math.abs(z) > 45) this.berth = -war.side;
+    // Rail to rail he draws level a little way out first: coming in on her quarter the two only grind on each other, and he never gets further.
+    if (R < d.beam + ABREAST - 1) R += clamp((Math.abs(z) - 6) * 0.6, 0, 6);
+    const ex = this.berth * R - x, ez = -z, swing = f.turn * this.berth * R, goes = Math.max(0, speed - swing);
+    const far = Math.hypot(ex, ez);
+    if (far > 26) {
+      // To where that place will be when we get there, and round her rather than through her.
+      const t = clamp(far / Math.max(4, s.speed), 0, 9), across = Math.abs(x) < R * 0.7 && Math.sign(z) === Math.sign(ez) ? 0 : ex;
+      const px = across + (Math.abs(x) < R * 0.5 ? this.berth * 8 : 0), pz = ez + speed * t;
+      out.want = way + Math.atan2(px, pz);
+      const round = Math.abs(wrapAngle(out.want - s.heading)) > 0.9 ? top * 0.5 : Infinity, like = Math.min(top, round, Math.max(4, goes + far * 0.18));
+      out.pace = clamp(like / top + (like - s.speed) * 0.45, -1, 1);
+      return;
+    }
+    // How fast we draw in or out already, seen from the place we make for.
+    // To turn as she turns a heavy ship needs the wheel further over than a light one.
+    const lead = 1 / (1.5 * d.handling.fast), vx = Math.sin(s.heading - way) * s.speed, soon = ex - vx * 1.2;
+    const lean = Math.atan(soon / (still ? 12 : 16)) * (s.speed < 0 ? -1 : 1);
+    out.want = way + clamp(lean, -0.7, 0.7) + clamp(f.turn * lead, -0.6, 0.6);
+    let like = goes + clamp(ez * 0.28, -4, 4.5);
+    if (still) {
+      // A ship with no way on cannot be steered. So beside one that lies still he goes ahead a good length and astern a good length, and is nearer each time, until he lies as he should.
+      const askew = Math.abs(wrapAngle(way - s.heading));
+      if (Math.abs(ex) < 1.5 && Math.abs(ez) < 6 && askew < 0.2) this.creep = 0;
+      else if (!this.creep && (Math.abs(ex) > 3.5 || Math.abs(ez) > 9 || askew > 0.35)) this.creep = ez < 0 ? -1 : 1;
+      if (this.creep * ez < -12) this.creep = -this.creep;
+      if (this.creep) like = this.creep > 0 ? 3.2 : -2.4;
+    } else {
+      this.creep = 0;
+      // Much too near: out he goes, and with enough way on to steer her out.
+      if (Math.abs(x) < R - 6 && R > d.beam + ABREAST - 1) like = Math.max(like, goes + 3);
+    }
+    out.pace = Math.abs(like) < 0.3 && Math.abs(s.speed) < 0.4 ? 0 : clamp(like / top + (like - s.speed) * 0.5, -1, 1);
   }
   private berth = 0;
   /** Beside one lying still: 1 to lie as she does, -1 the other way about, 0 while she is under way. */
