@@ -50,12 +50,12 @@ Until you can board, in ms, one run each.
 
 ### A page held to 30 pictures a second
 
-To save the battery a browser may show only 30 pictures a second. The game took the long wait between frames for hard work: it drew one new thing a frame behind the title, and later blurred the picture to half its sharpness and remembered that. Now it times the drawing itself. Against `8ff26fe`, in one turn, battery 25 to 30% and charging, load 6 to 8, page held by `HZ=30`:
+To save the battery a browser may show only 30 pictures a second. The game took the long wait between frames for hard work: it drew one new thing a frame behind the title, and later blurred the picture to half its sharpness and remembered that. Now it times the drawing itself. Before is `8ff26fe`, after is `a44d4ac`, which also has the shorter first visit below. In one turn, battery 96% and charging, load 7 to 15. The hold goes by the clock, and every run showed 33.3 or 33.4 ms between pictures. (An older hold left out every second frame, which is 60 on a 120 Hz screen. Its later visits agree with these; its one first visit before was 12,845.) The two rows at 60 are from that older turn, before the shorter first visit:
 
 | Until you can board, ms | Before | After |
 |---|---|---|
-| 30 a second, later visit, two runs each | 10,146 and 10,097 | 1,710 and 1,709 |
-| 30 a second, first visit, one run each | 12,845 | 5,529 |
+| 30 a second, later visit, two runs each | 10,077 and 10,253 | 1,737 and 1,725 |
+| 30 a second, first visit, one run each | 10,810 | 4,757 |
 | 60 a second, later visit, two runs each | 1,380 and 1,381 | 1,381 and 1,401: no real change |
 | 60 a second, first visit, one run each | 4,795 | 4,906: one run cannot tell this from noise |
 
@@ -63,6 +63,8 @@ To save the battery a browser may show only 30 pictures a second. The game took 
 |---|---|---|
 | New player | 0.5 | 1 |
 | Blurred to 0.72 on an earlier visit | 0.5 | 0.85, and on its way back |
+
+**With no graphics chip at all** (`tools/paced.mjs <address> chip`, 640x360) every frame was so long that it passed for a stall, and relief came late or never. Now three long frames running count. One run each: sharpness came down after 6.8 s of play, not 32.7, and the 40 s ran at 5.4 pictures a second, not 4.1. Still not playable, but the game does what it can.
 
 That a weak chip on a held page is still eased off is tested with pretend machines only; we have no weak one.
 

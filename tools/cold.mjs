@@ -2,13 +2,14 @@
 // The Mac keeps every shader it has ever compiled, for all browsers and pages, so a second run is quick whatever we do. FRESH=1 makes
 // each page's shaders new to it, which is what a player's first visit is like, or the first run after a shader has changed.
 // BUSY=4 keeps that many more pages playing meanwhile, and SLOW=6 makes each page's processor six times slower.
-// HZ=30 holds the page to every other picture of a 60 Hz screen, as a browser does to save the battery.
+// HZ=30 holds the page to 30 pictures a second, as a browser does to save the battery. `middle` is the middle time between two of its pictures.
 // `shown` is when the title first has a picture, and `ready` when you can board.
 // URL=http://localhost:5209 PORT=2609 node tools/cold.mjs [pages at once] [rounds] [one browser for all: 1]
 import { chromium } from '@playwright/test';
 import { loadavg } from 'node:os';
+import { hold } from './hold.mjs';
 const pages = Number(process.argv[2] ?? 1), rounds = Number(process.argv[3] ?? 3), shared = process.argv[4] === '1';
-const URL_ = process.env.URL, PORT = process.env.PORT;
+const HZ = Number(process.env.HZ ?? 0), URL_ = process.env.URL, PORT = process.env.PORT;
 if (!PORT || !URL_) { console.error('Say which page and which server: URL=http://localhost:<port> PORT=<port> node tools/cold.mjs'); process.exit(1); }
 const launch = () => chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.env.ARGS ?? '').split(' ').filter(Boolean)] });
 const STEPS = ['code', 'files', 'joined', 'ship', 'islands', 'built', 'shown', 'drawn'];
@@ -35,7 +36,7 @@ for (let r = 0; r < rounds; r++) {
         return real.call(this, s, text);
       };
     }, 1000 + Math.random() * 1e6);
-    if (process.env.HZ === '30') await p.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => raf(() => raf(f)); });
+    if (HZ) await p.addInitScript(hold, HZ);
     if (process.env.SLOW) await (await ctx.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) });
     const t0 = Date.now();
     await p.goto(`${URL_}/?test=1&dpr=0.5&seed=5&port=${PORT}${process.env.QUERY ?? ''}`);
@@ -44,7 +45,8 @@ for (let r = 0; r < rounds; r++) {
     if (faults.length) faults.push(await p.locator('#status').textContent());
     const ready = Date.now() - t0;
     const at = await p.evaluate((steps) => Object.fromEntries(steps.map((s) => [s, Math.round(performance.getEntriesByName(`dm:${s}`)[0]?.startTime ?? -1)])), STEPS);
-    return { page: i, opened, ...at, ready, ...(process.env.FRESH ? { shaders: await p.evaluate(() => window.shaders) } : {}), ...(faults.length ? { faults } : {}) };
+    const middle = HZ ? await p.evaluate(() => { const b = window.beats, d = b.slice(1).map((t, i) => t - b[i]).sort((x, y) => x - y); return +d[d.length >> 1].toFixed(1); }) : 0;
+    return { page: i, opened, ...at, ready, ...(HZ ? { middle } : {}), ...(process.env.FRESH ? { shaders: await p.evaluate(() => window.shaders) } : {}), ...(faults.length ? { faults } : {}) };
   }));
   console.log(`round ${r + 1}, ${pages} at once, load ${load} to ${loadavg()[0].toFixed(0)}`);
   console.table(all);

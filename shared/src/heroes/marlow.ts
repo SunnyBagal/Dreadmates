@@ -5,7 +5,7 @@ import type { Pose, Vec3 } from '../sailing.ts';
  * for `holds` seconds, unless a friend spends `free` of them pulling it out. In a raider's side it tows a cask for `tows` seconds, unless they chop the line for `chop`:
  * she loses `drags` of her way each second, down to `least` metres a second, and her wheel turns no further than `helm`.
  */
-export const IRON = { speed: 38, up: 0.05, gravity: 12, near: 0.4, harm: 38, holds: 4, free: 1.1, tows: 10, chop: 2.2, drags: 0.45, least: 2.2, helm: 0.22, life: 3 } as const;
+export const IRON = { speed: 38, up: 0.05, gravity: 12, near: 0.4, harm: 38, holds: 4, free: 1.1, tows: 10, chop: 4.2, drags: 0.45, least: 2.2, helm: 0.22, life: 3 } as const;
 /** How it leaves the hand, for somebody looking along `dir`. */
 export function ironAway(dir: Vec3, out: Vec3): Vec3 {
   const flat = Math.hypot(dir.x, dir.z) || 1e-6, up = Math.min(1.3, Math.atan2(dir.y, flat) + IRON.up), c = Math.cos(up) * IRON.speed;

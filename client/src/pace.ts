@@ -13,7 +13,7 @@ export class Pace {
   shadows = 1;
   private pixels = 0; private work = 0;
   private n = 0; private slow = 0; private late = 0; private busy = 0; private span = 0; private count = 0;
-  private chip: number[] = []; private held = false;
+  private long = 0; private chip: number[] = []; private held = false;
   private calm = 0; private patience = 12; private risen = Infinity; private last: 'pixels' | 'work' = 'pixels';
 
   /** Begins where this machine ended last time, as `kept` wrote it, so a weak one is smooth from the first minute. */
@@ -30,8 +30,10 @@ export class Pace {
   /** `raw` is the time since the last frame and `script` what our own code took of it, in milliseconds. `chip`, when it was asked for,
    *  is the time from the first drawing command until the picture was finished. True when something has changed. */
   frame(raw: number, script: number, chip?: number): boolean {
-    // A hidden tab or a one-off stall says nothing about the machine.
-    if (raw > 250) { this.clear(); return false; }
+    // A hidden tab or a one-off stall says nothing about the machine. Among other long frames it is no stall: without a graphics
+    // chip every frame may take a third of a second, and nobody needs relief more.
+    this.long = raw > CRAWL ? this.long + 1 : 0;
+    if (raw > AWAY || raw > 250 && this.long < 3) { this.clear(); return false; }
     this.n++; this.span += raw; this.busy += script; this.risen += raw / 1000;
     if (chip !== undefined) this.chip.push(chip);
     if (raw > SLOW) this.slow++;
@@ -77,6 +79,8 @@ export class Pace {
 }
 /** More than one missed beat of a 60 Hz screen, and more than two. */
 const SLOW = 20, LATE = 36;
+/** Longer than any frame of a machine that keeps up, and longer than one of any machine that can play at all: the tab was hidden. */
+const CRAWL = 100, AWAY = 3000;
 /** Work this short, in milliseconds, fits between two beats of a 60 Hz screen with a little over. */
 const SPARE = 14;
 const PIXELS = [1, 0.85, 0.72, 0.6, 0.5], WORK = [1, 2, 4];
