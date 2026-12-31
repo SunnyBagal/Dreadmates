@@ -86,6 +86,8 @@ export class FoeView {
   boardable(T: ArrayLike<number>): boolean { return (this.is(T) === 1 || this.is(T) === 3) && T[S.fflood + this.o] < 1; }
   get seen(): boolean { return this.ship.group.visible; }
 
+  /** By the last word of the server she is no more, though our picture of her runs a little late. */
+  lost = false;
   private worn = -1;
   /** Her men are heroes: they look like themselves, with a touch of a raider's red. */
   dress(aces: number): void {
@@ -117,7 +119,7 @@ export class FoeView {
     for (let i = 0; i < this.since.length; i++) this.since[i] += dt;
     // The next raider comes under another flag. It changes only while she is not about.
     if (!this.is(T)) this.ship.fly(RAIDER_FLAGS[(voyage + this.id) % RAIDER_FLAGS.length]);
-    const on = this.is(T) > 0 && T[S.fflood + o] < 1.97, d = RAIDER;
+    const on = this.is(T) > 0 && T[S.fflood + o] < 1.97 && !this.lost, d = RAIDER;
     this.ship.group.visible = on;
     // How wet she was when she struck. Anything over that is the end of her.
     if (this.is(T) === 3) { if (this.wet < 0) this.wet = T[S.fflood + o]; } else this.wet = -1;
