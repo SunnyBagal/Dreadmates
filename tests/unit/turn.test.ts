@@ -21,3 +21,14 @@ it('a unit run uses the room a waiting browser cannot, but not before a landing'
   // As soon as there is room for it, the browser goes first.
   expect(next([t('a', 'unit', true), t('b', 'unit', true), t('c', 'share'), t('d', 'unit')])).toEqual(['c']);
 });
+it('worktrees take turns, however many jobs one of them has waiting', () => {
+  const j = (id: string, at: string, how = 'unit', running = false) => ({ id, how, running, at });
+  expect(next([j('a', 'foes', 'unit', true), j('b', 'foes', 'unit', true), j('c', 'foes'), j('d', 'world')])).toEqual(['d']);
+  expect(next([j('a', 'foes'), j('b', 'foes'), j('c', 'foes'), j('d', 'world'), j('e', 'looks')])).toEqual(['a', 'd', 'e']);
+  // A landing comes first, both halves of it.
+  expect(next([j('01', 'merge'), j('02', 'merge'), j('a', 'foes'), j('b', 'world')])).toEqual(['01', '02', 'a']);
+});
+it('a voice model leaves room for one unit run and for no browser', () => {
+  expect(next([t('a', 'model', true), t('b', 'share'), t('c', 'unit'), t('d', 'unit')])).toEqual(['c']);
+  expect(next([t('a', 'share', true), t('b', 'model'), t('c', 'unit')])).toEqual([]);
+});
