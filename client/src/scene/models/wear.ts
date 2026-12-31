@@ -99,6 +99,15 @@ export class Outfit {
   wrap(at: number, wide: number, lift: number, hex: number, slant = 0, lean = 0): void {
     this.skinTight((i, p) => { if (this.lines.some((l, k) => l.own[i] > (k === 4 ? 0.35 : 0.5))) return -1; const q = p.z - this.wrist.z - at + (p.y - this.wrist.y) * slant + (p.x - this.wrist.x) * lean; return Math.min(q + wide / 2, wide / 2 - q); }, lift, hex);
   }
+  /** Claws in place of nails, `long` metres of them past the end of each finger. */
+  claws(hex: number, long: number): void {
+    const { rest } = this.hand, seg = 7; for (const f of [...FINGER, THUMB]) {
+      const j = f[f.length - 1], line = this.lines[f === THUMB ? 4 : FINGER.indexOf(f as never)], tip = new THREE.Vector3(), way = new THREE.Vector3(), up = new THREE.Vector3(); let far = -1; const { pos, n } = this.hand;
+      for (let i = 0; i < n; i++) if (line.own[i] > 0.9 && line.far[i] > far) { far = line.far[i]; tip.fromArray(pos, i * 3); }
+      way.set(0, 0, -1).transformDirection(rest[j]); up.set(0, 1, 0).transformDirection(rest[j]); const side = new THREE.Vector3().crossVectors(way, up), first = this.pos.length / 3;
+      for (let r = 0; r <= 4; r++) { const t = r / 4, w0 = 0.0062 * (1 - t) ** 0.7 + 0.0002, o = tip.clone().addScaledVector(way, -0.007 + (long + 0.007) * t).addScaledVector(up, 0.0035 - t * t * 0.0075); for (let i = 0; i < seg; i++) { const g = i / seg * Math.PI * 2; v.copy(o).addScaledVector(side, Math.cos(g) * w0).addScaledVector(up, Math.sin(g) * w0 * 0.8); w.copy(side).multiplyScalar(Math.cos(g)).addScaledVector(up, Math.sin(g)); const at = this.add(v, w, [j, 0, 0, 0], [1, 0, 0, 0], -1, 0.4); c.setHex(hex).multiplyScalar(0.72 + t * 0.4); this.tint(at); if (r) { const p = first + (r - 1) * seg + i, q = first + (r - 1) * seg + (i + 1) % seg, e = p + seg, k = q + seg; this.index.push(p, q, k, p, k, e); } } }
+    }
+  }
 
   private add(p: THREE.Vector3, n: THREE.Vector3, j: number[], k: number[], from: number, shine: number): number { this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); this.col.push(1, 1, 1); this.joint.push(...j); this.weight.push(...k); this.from.push(from); this.shine.push(shine); return this.pos.length / 3 - 1; }
   private tint(i: number): void { this.col[i * 3] = c.r; this.col[i * 3 + 1] = c.g; this.col[i * 3 + 2] = c.b; }
@@ -188,11 +197,12 @@ const SETS: Record<number, (h: Hand, skin: number, coat: number, trim: number, l
     o.wrap(-0.002, 0.016, 0.0024, 0x2a1a14, 0.12);
     turned(o, 0.05, 0.0465, 0.085, 0x5b3a26, 0x2c1b14, 4); for (let k = 0; k < 5; k++) o.stud(0.122, 1.9 + k * 0.6, 0.0575, [0.0045, 0.0035, 0.0045], 0xb98a3c); o.sleeve(run(0.125, 0.0545, coat, 0.0045), { seed: 3 }); return o;
   },
-  // The diver: a sealskin sleeve down to the knuckles, a copper ring to seal it, and webs of wet light on dark hide.
+  // The diver: a shark's own hide, dark on the back and pale in the palm, webbed and clawed, with sailcloth bound round the wrist.
   [HERO.NIX]: (h, skin, coat, trim) => {
-    const o = new Outfit(h, skin); o.glove(coat, 0.004, -0.006, 0.09, 0.0017, (p, _, out) => { out.multiplyScalar(0.94 + blot(p.x * 70, p.y * 50, p.z * 40) * 0.1); }); o.hem(trim, 0.0045, -0.0055, 0.0045, 0.0026);
-    o.sleeve([{ at: 0.026, r: 0.03, hex: 0xb8693a, k: 0.5 }, { at: 0.026, r: 0.041, hex: 0xb8693a, k: 1.3 }, { at: 0.031, r: 0.0435, hex: 0xc87a45 }, { at: 0.044, r: 0.0435, hex: 0xc87a45 }, { at: 0.049, r: 0.0415, hex: 0xb8693a, k: 0.8 }, { at: 0.049, r: 0.034, hex: 0xb8693a, k: 0.5 }], { shine: 1 }); for (let k = 0; k < 8; k++) o.stud(0.0375, k * Math.PI / 4, 0.0435, [0.0034, 0.0026, 0.0034], 0xf0b878);
-    o.sleeve([{ at: 0.04, r: 0.036, hex: coat, k: 0.6 }, ...run(0.052, 0.04, coat, 0.0012)], { seed: 2 }); o.sleeve([{ at: 0.1, r: 0.043, hex: trim, k: 0.8 }, { at: 0.1, r: 0.0465, hex: trim }, { at: 0.112, r: 0.047, hex: trim }, { at: 0.112, r: 0.043, hex: trim, k: 0.7 }]); return o;
+    const o = new Outfit(h, skin, (p, n, along, own, out) => { stain(out, 0xe4e2d2, step(0.3, 0.8, n.x) * 0.9); stain(out, 0x3b5563, step(0.25, 0.9, -n.x) * 0.55 + step(0.3, 0.5, blot(p.x * 70, p.y * 70, p.z * 60)) * step(0, 0.5, -n.x) * 0.3); for (let k = 0; k < 5; k++) if (own(k) > 0.4) stain(out, 0x3b5563, step(0.03, 0.06, along(k)) * 0.5 * own(k)); });
+    o.claws(0xf3e9cf, 0.021);
+    for (let k = 0; k < 4; k++) o.sleeve(Array.from({ length: 6 }, (_, i): Ring => { const g = i / 5 * Math.PI; return { at: 0.022 + k * 0.015 - Math.cos(g) * 0.0095, r: 0.037 + k * 0.0016 + Math.sin(g) * 0.0042, hex: k % 2 ? 0xb9ac86 : coat, k: 0.6 + 0.5 * Math.sin(g), fold: 0.0009 }; }), { seed: k * 2, seg: 24 }); o.sleeve([{ at: 0.081, r: 0.036, hex: trim, k: 0.6 }, { at: 0.082, r: 0.0465, hex: trim }, { at: 0.092, r: 0.047, hex: trim }, { at: 0.093, r: 0.038, hex: trim, k: 0.6 }]);
+    o.sleeve(run(0.088, 0.0435, skin, 0.0008), { seed: 2 }); return o;
   },
   // The shipwright: forearms like posts, tar that never comes off, and a rag round a thumb he has hit once too often.
   [HERO.TULLY]: (h, skin, coat, _trim, left) => {

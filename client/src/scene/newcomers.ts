@@ -194,12 +194,12 @@ export function manner(v: CrewView, w: Float32Array, stride: number): number {
     return -0.01;
   }
   if (v.hero === HERO.NIX) {
-    // Moves as if there were still water round them: arms adrift, knees high for the flippers, the head slow to follow.
-    const drift = Math.sin(t * 0.9);
-    add(B.torso, 0.02 * drift, 0, 0.03 * Math.sin(t * 0.7) * still); add(B.head, 0.06 * Math.sin(t * 0.7 + 1), 0.35 * still * Math.sin(t * 0.45), 0.08 * Math.sin(t * 0.6) * still);
-    add(B.armL, -0.12 + 0.08 * drift, 0, 0.3 + 0.07 * Math.sin(t * 1.1)); add(B.handL, -0.4 - 0.12 * drift); add(B.armR, -0.12 - 0.08 * drift, 0, -0.3 - 0.07 * Math.sin(t * 1.1 + 0.8)); add(B.handR, -0.4 + 0.12 * drift);
-    add(B.legL, -0.28 * walk * Math.max(0, s), 0, 0.09); add(B.legR, -0.28 * walk * Math.max(0, -s), 0, -0.09); add(B.footL, 0.3 * walk * Math.max(0, s)); add(B.footR, 0.3 * walk * Math.max(0, -s));
-    return Math.abs(s) * 0.03 * walk;
+    // Swims even on dry land: the hips go one way, the shoulders the other, and that great head swings from side to side to see round itself.
+    const swim = s * walk + Math.sin(t * 1.1) * 0.35 * still, sniff = now(8, 2.4) * still;
+    add(B.hips, 0, swim * 0.13, 0); add(B.torso, 0.1 + 0.07 * walk - sniff * 0.05, -swim * 0.24, 0); add(B.head, -0.08 - 0.05 * walk - sniff * 0.16, swim * 0.12 + sniff * 0.45 * Math.sin(t * 2.1), 0.06 * Math.sin(t * 0.8) * still + s * 0.04 * walk);
+    add(B.armL, 0.02, 0, 0.27); add(B.armR, 0.02, 0, -0.27); add(B.handL, -0.45); add(B.handR, -0.45);
+    add(B.legL, 0, 0, 0.09); add(B.legR, 0, 0, -0.09);
+    return -0.012 * walk * Math.abs(s);
   }
   if (v.hero === HERO.TULLY) {
     // Leans back from the barrel, and goes over on the wooden leg at every other step. At rest he strokes his beard and thinks what to build.
