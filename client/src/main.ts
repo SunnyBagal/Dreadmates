@@ -50,6 +50,7 @@ import { loadLand } from './scene/parcel.ts';
 import { Lamps } from './scene/lamps.ts';
 import { VolcanoView } from './scene/volcano.ts';
 import { WeatherView } from './scene/weather.ts';
+import { TornadoView } from './scene/tornado.ts';
 import { Names } from './scene/names.ts';
 import { LootView, type Holder } from './scene/loot.ts';
 import { Ocean } from './scene/ocean.ts';
@@ -95,6 +96,7 @@ const kitReady = Promise.all([kitting, loadLand(() => kitting)]).then(([kit, lan
   // A lit fuse spits.
   loot.onSpark = (x, y, z) => { if (Math.random() < 0.6) fight.fx.puffAt(x, y, z, (Math.random() - 0.5) * 2, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.05, 0.3, 1, 1); };
   // Sand flies as a find comes up.
+  loot.onSplash = (x, y, z) => { spray.splash(x, y, z, 7, 40); audio.splash(Math.hypot(x - camera.position.x, z - camera.position.z)); };
   loot.onFind = (x, y, z) => { for (let i = 0; i < 9; i++) { const g = i * 0.7, k = 1.4 + Math.random() * 1.4; fight.fx.puffAt(x, y, z, Math.sin(g) * k, 1 + Math.random() * 1.4, Math.cos(g) * k, 0.1, 0.45, -0.15, 0.45); } };
 });
 const trader = new CrewMesh(7, env, env.u.uLamplight);
@@ -112,8 +114,8 @@ scene.add(depths.group);
 const sharks = new SharksView(env), diver = new Diver(), feetOf = (i: number): THREE.Vector3 => memory[i].feet;
 scene.add(sharks.group);
 sharks.onFin = (x, z) => { wake.puck(x, z, 0, 0, 0.35, 0.55, 1.1); };
-const volcano = new VolcanoView(), weather = new WeatherView(env), masthead = new THREE.Vector3();
-scene.add(volcano.group, weather.group);
+const volcano = new VolcanoView(), weather = new WeatherView(env), tornado = new TornadoView(env), masthead = new THREE.Vector3();
+scene.add(volcano.group, weather.group, tornado.group);
 const tide = new Tide(), audio = new Audio(), controls = new Controls();
 const abilities = new Abilities(audio, spray, depths, env);
 scene.add(abilities.group);
@@ -331,6 +333,7 @@ function frame(now: number): void {
   foundering.update(net, def, pose, sea, feetOf, under, depths, audio, dt);
   depths.update(camera.position, under, level, sight, t, dt);
   islands.update(camera.position, sight, under, sea.t);
+  if (fight) fight.shake = Math.max(fight.shake, tornado.update(t, net.voyage.tornado, camera.position, sea, audio));
   if (fight) fight.shake = Math.max(fight.shake, volcano.update(net.timeline.now[0], camera.position, fight.fx, audio, dt));
   if (!notYet()) tide.update(sea.t, mine.x, mine.z, net.self.frame === FRAME.LAND || net.self.frame === FRAME.WATER, audio, (text) => fight.advise(text));
   rocks.update(camera.position, sight);
@@ -907,7 +910,7 @@ async function start(): Promise<void> {
   joined.timeline.update(performance.now() / 1000);
   launch(joined.ship, joined.slot);
   joined.onRefit = () => { stale = true; };
-  joined.onBattle = (type, m) => { if (type === 'rock' || type === 'news') volcano.receive(type, m); if (type === 'bolt' || type === 'news') weather.receive(type, m); if (type !== 'rock' && type !== 'bolt') told(type, m); };
+  joined.onBattle = (type, m) => { if (type === 'rock' || type === 'news') volcano.receive(type, m); if (type === 'bolt' || type === 'news') weather.receive(type, m); if (type === 'broke') { tornado.receive(m); loot.rain(m); return; } if (type !== 'rock' && type !== 'bolt') told(type, m); };
   const told = (type: string, m: any): void => type === 'spied' ? glass.receive(m) : type === 'felled' ? (m.slot === joined.slot ? hud.fell(felledBy(m.act, m.kind)) : undefined) : type === 'say' ? orders.hear(m) : (type === 'refused' ? stall.refused(m.ware, m.no) : (type === 'shot' || type === 'cut' || type === 'met' ? weapons : fight).receive(type, m));
   fight.onBought = (m) => { stall.bought(m.ware); if (m.ware === WARE.SHIP) save('fleet', String((lastChoice().fleet ?? 0) | 1 << FOR_SALE)); };
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);

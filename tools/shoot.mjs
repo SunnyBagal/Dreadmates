@@ -427,6 +427,12 @@ Object.assign(SHOTS, {
   bankfirst: { storm: 0, wait: 1500, test: { front: 80 }, bank: true }, bankhalf: { storm: 0, wait: 1500, test: { front: 45 }, bank: true }, bankhere: { storm: 0, wait: 1500, test: { front: 6 }, bank: true },
   stormdeck: { storm: 1, wait: 2500, place: [0.8, 1.5, -1], yaw: 0.2, pitch: -0.35 }, stormhelm: { storm: 1, wait: 2500, station: 1, sail: 1, yaw: 0, pitch: 0.02 },
   stormflash: { storm: 1, wait: 1500, station: 1, sail: 1, yaw: 0, pitch: 0.12, flash: true }, stormside: { storm: 1, wait: 1500, flash: true, cam: ship([-20, 7, -26], [0, 7, 4]) },
+  // The tornado: far off, near, from the wheel, with our ship in its hold, and what comes down after.
+  tornadofar: { storm: 1, wait: 2500, test: { tornado: 390 }, cam: ship([1.5, 5, -9], [0, 14, 60]) }, tornadomid: { storm: 1, wait: 2500, test: { tornado: 190 }, cam: ship([1.5, 5, -9], [0, 18, 60]) },
+  tornadonear: { storm: 1, wait: 2000, test: { tornado: 95, anchor: 1 }, station: 1, yaw: 0, pitch: 0.2 }, tornadofoot: { storm: 1, wait: 2500, test: { tornado: 78, anchor: 1 }, cam: ship([-14, 5, 12], [0, 9, 70]) },
+  tornadoheld: { storm: 1, wait: 500, test: { tornado: 60, anchor: 0 }, until: '__dm.net().voyage.tornado.held === 1', still: 4200, cam: ship([-46, -2, -40], [4, 6, 0]) },
+  tornadodeck: { storm: 1, wait: 500, test: { tornado: 60, anchor: 0 }, until: '__dm.net().voyage.tornado.held === 1', still: 5600, place: [1.2, 1.5, -1], yaw: 1.4, pitch: -0.12 },
+  tornadorain: { storm: 1, wait: 500, test: { tornado: 60, anchor: 0, stow: [1, 3, 3, 3, 4, 1] }, until: '__dm.net().self.frame === 1000', still: 1700, place: [1.2, 1.5, -1], yaw: 1.4, pitch: 0.3 },
   mastflash: { storm: 1, wait: 1000, test: { bolt: 1 }, until: () => window.__dm.env.u.uFlash.value > 0.6 && window.__dm.weather.bolts.some((b) => b.mast), cam: ship([-16, 5, -20], [0, 9, 2]) },
 });
 const want = process.argv.slice(2);
