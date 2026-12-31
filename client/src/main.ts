@@ -227,12 +227,15 @@ const soon: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
 const fill = (i: PlayerInput): void => { controls.fill(i); fight.lead(net!, i, turn); };
 const bail: Bailing = { flood: 0, free: true };
 
+/** Another sharpness from the next frame on. Setting the size wipes the canvas, so it must come before the drawing: after it, that frame would be shown empty. */
+let resharpen = false;
 function frame(now: number): void {
   requestAnimationFrame(frame);
   const raw = now - last;
   last = now;
   if (!net || raw <= 0) return;
   const start = performance.now();
+  if (resharpen) { resharpen = false; resize(); }
   const dt = Math.min(raw / 1000, 0.1);
   net.update(now, dt, fill);
 
@@ -340,7 +343,7 @@ function frame(now: number): void {
   const script = performance.now() - start;
   stats.frame(raw, script);
   if (mode === 'playing') feel.frame(raw, net, easing ? pace.sharp : 1, storm);
-  if (pace.frame(raw, script) && easing) { resize(); save('pace', pace.kept); }
+  if (pace.frame(raw, script) && easing) { resharpen = true; save('pace', pace.kept); }
   stats.show(now, net, renderer.info, `${canvas.width}x${canvas.height}`);
 }
 
