@@ -89,6 +89,8 @@ export class Whirler {
     w.held = 0;
     // Full of water or not, she cannot stay up there.
     if (f && f.is === FOE.NONE) return;
+    // With our ship it has had its fill, and thins away. Otherwise Bo could not bring the next one to whoever swims there.
+    if (!f) w.until = Math.min(w.until, st.t + TORNADO.fades + 1);
     this.k.wreck(f, s.x, s.z);
   }
   holds(f?: Foe): boolean { return this.k.st.tornado.held === (f ? f.id + 2 : 1); }

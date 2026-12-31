@@ -157,7 +157,8 @@ describe('the tornado', () => {
   it('is followed by the next ship, which Bo truly sails to whoever swims, and the compass leads to the chests', () => {
     const { r, a, st } = out({}, { mates: 1 }); r.cheat('a', { tornado: 40 });
     for (let i = 0; i < 60 * 40 && !st.tornado.held; i++) r.step({ a: idle() });
-    st.tornado.until = st.t + LIFT.breaks + TORNADO.fades + 3;
+    // However long it might have stayed, it goes once it has had our ship.
+    expect(st.tornado.until).toBeGreaterThan(st.t + 100);
     while (a.frame === FRAME.SHIP) r.step({ a: idle() });
     const off = (): number => Math.hypot(st.ship.x - a.x, st.ship.z - a.z), g: Goal = { title: '', text: '', x: 0, z: 0, place: '' };
     expect(astray(a.frame, a, r.room.pose, 0, g, true)).toBe(true); expect(g.title).toContain('next ship'); expect(g.text).toContain('sails her to you');
