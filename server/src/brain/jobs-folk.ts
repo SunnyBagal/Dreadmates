@@ -54,7 +54,7 @@ const HOME: Job = {
 };
 const HOLD: Job = {
   id: JOB.HOLD, name: 'hold', shared: true, laden: true,
-  seek(b, m, offer) { if (m.order === ORDER.HOLD && m !== b.keeper) offer(0, 45); },
+  seek(b, m, offer) { if (m.order === ORDER.HOLD && m !== b.keeper && !b.posted(m)) offer(0, 45); },
   act(b, m, dt) {
     const s = m.post;
     if (m.p.frame !== s.frame && !(m.p.frame === FRAME.WATER && s.frame === FRAME.SHIP)) Object.assign(s, { frame: m.p.frame, x: m.p.x, y: m.p.y, z: m.p.z });

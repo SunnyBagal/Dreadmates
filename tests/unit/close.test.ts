@@ -37,4 +37,10 @@ describe('T twice on a raider', () => {
     const { room } = chase(2, 2, false, 5);
     expect(room.bo.close).toBe(true); room.brains.sailed('sail'); expect(room.bo.close).toBe(false);
   });
+  it('takes the same hand twice: two friends who mark her once each only mark her', () => {
+    const r = new TestRoom({ seed: 1, mates: 1 }), { brains, bo } = r.room, a = r.join('a', { hero: 3 }), b = r.join('b', { hero: 1 });
+    r.cheat('a', { at: [0, 0, 0], anchor: 0, sail: 1, speed: 6, holdFire: true, foe: { far: 90, bearing: 1, heading: 0 } }); r.run(1);
+    brains.mark(0, a.slot); brains.mark(0, b.slot); expect(bo.hunt).toBe(true); expect(bo.close).toBe(false);
+    brains.mark(0, b.slot); expect(bo.close).toBe(true);
+  });
 });

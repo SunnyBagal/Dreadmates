@@ -8,3 +8,5 @@ export const JOB = {
 export const GUNNER = { fire: 95, ready: 135, reload: 3, side: 0.16, up: 0.045 } as const;
 /** Metres off her at which the guns fall silent when we mean to take her and not to sink her. */
 export const PRIZED = 45;
+/** How much an order weighs. More than a fight, less than a ship going down. */
+export const TOLD = 40;

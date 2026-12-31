@@ -2,7 +2,7 @@ import { ACT, BO, BTN, EYE, FOE_MEN, FRAME, GUARDS, foeOf, HERO, ITEM, LAIR, ORD
 import type { Foe } from '../foe.ts';
 import type { Brains } from './brains.ts';
 import { DONE, FAIL, GOING, flat, vec, type Mind } from './mind.ts';
-import { JOB } from './kinds.ts';
+import { JOB, TOLD } from './kinds.ts';
 import { go, railBy } from './travel.ts';
 import { veiled } from '../tricks.ts';
 
@@ -62,11 +62,13 @@ export const combat = {
     // The wheel is Bo's when he is to lay us alongside: he leaves the muskets to the others.
     // Somebody has come over our rail: everyone lays into him, whatever else there was to do.
     if (onShip(p.frame) && b.world.sim.flood < 1) {
+      // Told to man the guns or not, they come first.
+      const guns = m.order === ORDER.GUNS ? TOLD : 0;
       // One of us cuts her line, whoever is nearest to it.
-      for (const f of b.world.battle.foes) if (f.tricks.hooked && !p.load && nearest(b, m, f.tricks.holds)) { best.id = LINE - f.id; best.score = HOOKED; return best; }
+      for (const f of b.world.battle.foes) if (f.tricks.hooked && !p.load && nearest(b, m, f.tricks.holds)) { best.id = LINE - f.id; best.score = HOOKED + guns; return best; }
       // Bo is her guardian: from wherever he is, and before the wheel itself, if there is sea room.
       const bo = p.slot === BO; let near = bo ? 60 : 14;
-      for (const f of b.world.battle.foes) if (f.sailing) f.crew!.fencers.men.forEach((o, i) => { if (!o.over || o.leap || !(f.men >> i & 1)) return; const far = flat(o.p, p); if (far < near) { near = far; best.id = numberOf(f, i); best.score = bo ? GUARDIAN : 82; } });
+      for (const f of b.world.battle.foes) if (f.sailing) f.crew!.fencers.men.forEach((o, i) => { if (!o.over || o.leap || !(f.men >> i & 1)) return; const far = flat(o.p, p); if (far < near) { near = far; best.id = numberOf(f, i); best.score = (bo ? GUARDIAN : 82) + guns; } });
       if (best.id >= 0) return best;
     }
     if (onShip(p.frame) && b.foe && !(p.slot === BO && b.world.helm.war.board && !b.spoken(STATION.HELM)) && b.world.sim.flood < 1) {
