@@ -253,3 +253,5 @@
 **A ship asked for at sea waits at the next pier.**
 
 **One queue for everything heavy on the Mac** (`tools/turn.sh`). A landing goes first, and a unit run may use the room a waiting browser cannot.
+
+**Wick is Smoke since round 7,** still number 10, so saved choices hold.

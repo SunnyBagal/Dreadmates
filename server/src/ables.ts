@@ -12,7 +12,7 @@ import { Nix } from './heroes/nix.ts';
 import { Rook } from './heroes/rook.ts';
 import { Silk } from './heroes/silk.ts';
 import { Tully } from './heroes/tully.ts';
-import { Wick } from './heroes/wick.ts';
+import { Smoke } from './heroes/smoke.ts';
 import { WorkSchema, type PlayerSchema } from './schema.ts';
 import { KIND, type Targets } from './targets.ts';
 import { Ultimates } from './ultimates.ts';
@@ -49,7 +49,7 @@ export class Ables {
     };
     this.tully = new Tully(this.kit); this.nix = new Nix(this.kit); this.marlow = new Marlow(this.kit);
     world.battle.toss = (f) => this.marlow.lift(f);
-    this.parts = { [HERO.ROOK]: new Rook(this.kit), [HERO.EMBER]: new Ember(this.kit), [HERO.NIX]: this.nix, [HERO.TULLY]: this.tully, [HERO.SILK]: new Silk(this.kit), [HERO.JUNO]: new Juno(this.kit), [HERO.GALE]: new Gale(this.kit), [HERO.SAFFRON]: new Saffron(this.kit), [HERO.MARLOW]: this.marlow, [HERO.WICK]: new Wick(this.kit) };
+    this.parts = { [HERO.ROOK]: new Rook(this.kit), [HERO.EMBER]: new Ember(this.kit), [HERO.NIX]: this.nix, [HERO.TULLY]: this.tully, [HERO.SILK]: new Silk(this.kit), [HERO.JUNO]: new Juno(this.kit), [HERO.GALE]: new Gale(this.kit), [HERO.SAFFRON]: new Saffron(this.kit), [HERO.MARLOW]: this.marlow, [HERO.SMOKE]: new Smoke(this.kit) };
   }
 
   private tully: Tully; private nix: Nix; private marlow: Marlow;
