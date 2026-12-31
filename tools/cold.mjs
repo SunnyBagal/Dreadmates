@@ -2,6 +2,7 @@
 // The Mac keeps every shader it has ever compiled, for all browsers and pages, so a second run is quick whatever we do. FRESH=1 makes
 // each page's shaders new to it, which is what a player's first visit is like, or the first run after a shader has changed.
 // BUSY=4 keeps that many more pages playing meanwhile, and SLOW=6 makes each page's processor six times slower.
+// HZ=30 holds the page to every other picture of a 60 Hz screen, as a browser does to save the battery.
 // `shown` is when the title first has a picture, and `ready` when you can board.
 // URL=http://localhost:5209 PORT=2609 node tools/cold.mjs [pages at once] [rounds] [one browser for all: 1]
 import { chromium } from '@playwright/test';
@@ -34,6 +35,7 @@ for (let r = 0; r < rounds; r++) {
         return real.call(this, s, text);
       };
     }, 1000 + Math.random() * 1e6);
+    if (process.env.HZ === '30') await p.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => raf(() => raf(f)); });
     if (process.env.SLOW) await (await ctx.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) });
     const t0 = Date.now();
     await p.goto(`${URL_}/?test=1&dpr=0.5&seed=5&port=${PORT}${process.env.QUERY ?? ''}`);
