@@ -96,6 +96,13 @@ export class Wake {
     }
   }
 
+  /** Start building its two shaders, so that the first wake does not halt for them. */
+  ask(r: THREE.WebGLRenderer): void {
+    r.setRenderTarget(this.targets[0]);
+    r.compile(this.fadeScene, this.cam); r.compile(this.puckScene, this.cam);
+    r.setRenderTarget(null);
+  }
+
   render(r: THREE.WebGLRenderer, cx: number, cz: number, dt: number): void {
     const cell = WAKE_SIZE / TEXELS, ox = Math.round(cx / cell) * cell, oz = Math.round(cz / cell) * cell;
     if (Number.isNaN(this.origin.x)) this.origin.set(ox, oz);

@@ -44,8 +44,8 @@ const SCENES = {
   dive: { hour: 12, storm: 0, ...fight, foe: undefined, sail: 0, speed: 0, anchor: 1, flood: 0, water: [14, -5, 4] },
   // The guardians would knock you out in the middle of it, so you are kept `whole`. The two raiders come late, because once here they stay. Last the sinking, for there is no ship after it.
   lair: { hour: 18, storm: 0, at: berth(3), anchor: 1, land: land(3), guards: 'wake', whole: true },
-  // Two raiders with four men each, one on either side, and then the same with the sea chart open over it.
-  pair: { hour: 18, storm: 1, ...fight, place: DECK, foe2: { far: 45, bearing: -1.5, heading: 0 }, holdFire: true },
+  // Two raiders with four men each, one on either side, and then the same with the sea chart open over it. In `pair` two of each four are heroes, and we look until all four have been at it.
+  pair: { hour: 18, storm: 1, ...fight, place: DECK, foe2: { far: 38, bearing: -1.5, heading: 0 }, holdFire: false, whole: true, aces: [2, 6], aces2: [5, 1], settle: 6000, look: 14000, plays: 4 },
   chart: { hour: 18, storm: 1, ...fight, place: DECK, foe2: { far: 45, bearing: -1.5, heading: 0 }, holdFire: true, key: 'm' },
   sinking: { hour: 18, storm: 1, ...fight, foe: undefined, place: DECK, flood: 0.985 },
 };
@@ -78,7 +78,7 @@ const links = await page.evaluate(() => window.links), rows = {}, bad = [];
 for (const name of names) {
   const s = SCENES[name], load = loadavg()[0];
   await page.waitForFunction(() => window.__dm.net().hp > 0, null, { timeout: 30000 });
-  await page.evaluate((s) => { const d = window.__dm, { third, hands, then, mauled, acts, again, key, ...m } = s; d.net().room.send('test', { foe: undefined, ...m }); d.thirdPerson(!!third);
+  await page.evaluate((s) => { const d = window.__dm, { third, hands, then, mauled, acts, again, key, whole, settle, look, plays, ...m } = s; d.net().room.send('test', { foe: undefined, ...m }); d.thirdPerson(!!third);
     d.controls.zoomed = 0; d.controls.item = hands?.item ?? 0;
     setTimeout(() => { if (then) d.net().room.send('test', then); if (hands?.zoom) { const up = setInterval(() => { if (d.controls.zooming) { d.controls.zoomed = hands.zoom; clearInterval(up); } }, 50); } }, 900); }, s);
   // Out from behind the guns, eyes on the raider, and each calls their own.
@@ -91,21 +91,23 @@ for (const name of names) {
   }
   if (s.whole) await page.evaluate(() => { window.keep = setInterval(() => window.__dm.net().room.send('test', { whole: true }), 200); });
   if (s.key) await page.keyboard.press(s.key);
-  await page.waitForTimeout(2200);
-  const r = await page.evaluate(async () => {
+  await page.waitForTimeout(s.settle ?? 2200);
+  const r = await page.evaluate(async (ms) => {
     const d = window.__dm, out = { calls: 0, triangles_k: 0 }; window.watch(); window.lookups = 0; d.stats.reset();
-    const seen = new Set();
+    const seen = new Set(), aces = new Set();
     let frames = 0, made = 0, was = performance.memory.usedJSHeapSize; const began = performance.now(), from = d.controls.yaw;
     await new Promise((done) => { const tick = () => {
-      const k = (performance.now() - began) / 4000, now = performance.memory.usedJSHeapSize;
+      const k = (performance.now() - began) / ms, now = performance.memory.usedJSHeapSize;
+      for (const [i, f] of [...d.net().voyage.foes].entries()) if (f.aces >> 8 & 3) aces.add(`${i}:${f.aces >> (f.aces >> 10 & 1) * 4 & 15}`);
       for (const w of d.net().voyage.works) if (w.kind) seen.add(w.kind);
       frames++; if (now > was) made += now - was; was = now;
       out.calls = Math.max(out.calls, d.stats.calls); out.triangles_k = Math.max(out.triangles_k, Math.round(d.stats.triangles / 1000));
       d.controls.yaw = from + k * Math.PI * 2; d.controls.pitch = -0.08;
       if (k < 1) requestAnimationFrame(tick); else done(); }; requestAnimationFrame(tick); });
     const t = d.stats.summary(), a = (n) => +n.toFixed(1);
-    return { ...out, works: [...seen].sort().join(' '), garbage_KB: a(made / frames / 1024), lookups: a(window.lookups / frames), script_ms: a(d.stats.cpu), p95_ms: a(t.p95), p99_ms: a(t.p99), worst_ms: a(t.max) };
-  });
+    return { ...out, works: [...seen].sort().join(' '), heroes: [...aces].join(' '), garbage_KB: a(made / frames / 1024), lookups: a(window.lookups / frames), script_ms: a(d.stats.cpu), p95_ms: a(t.p95), p99_ms: a(t.p99), worst_ms: a(t.max) };
+  }, s.look ?? 4000);
+  if (s.plays && r.heroes.split(' ').filter(Boolean).length < s.plays) bad.push(`${name}: only ${r.heroes || 'none'} of the raiders' heroes were at it, so this was not the full scene`);
   await page.evaluate(() => clearInterval(window.keep));
   if (!s.mauled && await page.evaluate(() => window.__dm.net().hp <= 0)) bad.push(`${name}: knocked out before the end, so this was not a fair look`);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });

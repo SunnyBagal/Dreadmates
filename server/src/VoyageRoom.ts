@@ -1,5 +1,6 @@
 import { Room, type Client } from '@colyseus/core';
 import {
+  ACES,
   DT, HEROES, hopAshore, rng,  AWAY, ORDER, BAIL, BO, BODIES, BTN, HULL, canPlank, CUTTER, FOOD, PLANKS, HELM_SAIL, HOARD_AT, LAIR, HOME, HP, LOAD, LOOT, MEN, FRAME, MAX_CREW, PATCH_MS, PLAYER, STATION, Sea, TICK_RATE, WADE, approach, berthOf, clamp, DAY, whenHour, deckHeight, grabsHull, groundHeight,
   holeInReach, hullHalfWidth, inHaven, isClimbing, isleOn, openWater, placeOf, islandAt, islandInSight, landFloor, railTop, shipOfLevel, FOR_SALE, maySail, shipPose, isBucket, shipToWorld, stepPlayer, stepShip, stationById, worldToShip, wrapAngle,
   CHARGE, FOE_MEN, HOTSHOT, HANDS, PISTOL, RIFLE, RAIDER, foeFrame, foeOf, SPY, bursting, freshAble, freshArms, hears, leftBehind, mayAble, onDeck, onFoe, onShip, seaBed, shove, waterY, worldY, type PlayerInput, type Pose, type ShipDef, type Vec3,
@@ -325,6 +326,10 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       const f = o as Record<string, unknown>, foe = this.battle.foes[id];
       this.battle.arrive(s, finite(f.far, 20, 600, 210), s.heading + finite(f.bearing, -4, 4, 0), id); foe.heading = s.heading + finite(f.heading, -4, 4, Math.PI); foe.flood = finite(f.flood, 0, 2, 0); if (f.trick !== undefined) foe.tricks.deal(finite(f.trick, 0, 3, 0)); this.syncShip();
     }
+    // `bloody` takes so much from one of the first raider's plain hands.
+    if (m.bloody) this.battle.foes[0].crew?.strike(1, finite(m.bloody, 0, 99, 0), 0, 0, -1, true, false);
+    // `aces` puts these heroes aboard the first raider, `aces2` aboard the second.
+    for (const [id, o] of [m.aces, m.aces2].entries()) if (Array.isArray(o)) this.battle.foes[id].aces.deal(o.map(Number).filter((h) => ACES[h]).slice(0, 2));
     if (m.trick) { const { tricks } = this.battle.foes[0]; tricks.deal(finite(m.trick, 1, 3, 1)); tricks.now = true; }
     if (m.site !== undefined) this.haul.bury(finite(m.site, 0, 20, 0));
     if (m.hands) { const c = this.haul.chest; if (m.hands === 1) { this.haul.drop(p); c.by = p.slot + 1; c.deep = false; p.load = LOOT.CHEST; } else this.haul.give(p, Number(m.hands)); }

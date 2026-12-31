@@ -66,6 +66,23 @@ describe('keeping pace on a weak machine', () => {
       expect(p.sharp, `${ms} ms, held to ${hold}`).toBeLessThan(1);
     }
   });
+  it('comes to the aid of a machine with no graphics chip, whose every frame is as long as a stall', () => {
+    for (const ms of [260, 333, 700]) {
+      const p = new Pace();
+      run(p, 15, () => [ms, 6]);
+      expect(p.sharp, `${ms} ms a frame`).toBe(0.5);
+    }
+    // Now on one side of a quarter second, now on the other.
+    const p = new Pace(); let n = 0;
+    run(p, 15, () => [++n % 2 ? 230 : 280, 6]);
+    expect(p.sharp).toBe(0.5);
+  });
+  it('still lets a stall or two pass, and a tab hidden again and again', () => {
+    const p = new Pace(); let n = 0;
+    expect(run(p, 60, () => [++n % 60 < 2 ? 400 : 16.67, 5])).toBe(0);
+    for (let i = 0; i < 20; i++) expect(p.frame(5000, 5)).toBe(false);
+    expect(p.sharp).toBe(1);
+  });
   it('asks for no timing while frames are short', () => {
     const p = new Pace();
     let asked = 0;

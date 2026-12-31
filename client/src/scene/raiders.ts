@@ -47,7 +47,11 @@ export class RaiderCrew {
       this.since[i] += dt;
       let walking = false, forward = 1, speed = 0;
       this.work[i] = up && loose ? T[m + M.work] : 0; if (this.work[i] > 2) this.work[i] = 0; if (!i) this.gun = up && T[m + M.work] > 2 ? T[m + M.work] : 0; this.armed[i] = up && loose && T[m + M.armed] === 1; this.guards[i] = up && loose && T[m + M.guard] === 1;
-      const over = loose && T[m + M.over] === 1; if (over !== this.over[i]) { this.over[i] = over; at.x = T[m + M.x]; at.y = T[m + M.y]; at.z = T[m + M.z]; }
+      const over = loose && T[m + M.over] === 1; if (over !== this.over[i]) {
+        this.over[i] = over; at.x = T[m + M.x]; at.y = T[m + M.y]; at.z = T[m + M.z];
+        // Another crew stands where the last one had a man on our deck: he starts at his post, and does not walk to it over the sea.
+        if (!loose) { at.x = post.crosses ? post.x * side : post.x; at.y = post.y; at.z = post.z; }
+      }
       this.low[i] = up && !loose && i > 0 && (this.bits & MEN.duck << (i - 1)) !== 0;
       if (loose) {
         const x = T[m + M.x], y = T[m + M.y], z = T[m + M.z], dx = x - at.x, dz = z - at.z, far = Math.hypot(dx, dz);
