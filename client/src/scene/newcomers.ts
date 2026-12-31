@@ -10,6 +10,9 @@ export const NEWCOMERS = 8;
 /** Which look a hero wears. */
 export const lookOf = (hero: number): number => (hero < HERO.GALE ? Math.max(0, hero - 1) : hero - HERO.GALE + NEWCOMERS);
 
+/** And which hero wears a look, or 0 for a raider, Bo and the trader. */
+export const wearerOf = (look: number): number => (look < 4 ? look + 1 : look < NEWCOMERS ? 0 : look - NEWCOMERS + HERO.GALE);
+
 export const LOOKS: readonly Look[] = [
   { skin: 0xb87a55, coat: 0x3d5f9e, trim: 0xf2ead6, legs: 0x2a3350, hair: 0xeef1f2, belly: 0.88 }, // Gale: storm cloak, sou'wester, a great brass ring
   { skin: 0xf0cfae, coat: 0x5a2f6e, trim: 0xd9c25a, legs: 0x211a28, hair: 0x1a141c, belly: 0.84 }, // Silk: stovepipe hat, half a white mask, swallow tails

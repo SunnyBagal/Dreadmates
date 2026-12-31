@@ -15,7 +15,7 @@ const JOINTS: [number, number, number, number][] = [
   [0.13, 0.68, 0, 0], [0.13, 0.37, 0, 7], [-0.13, 0.68, 0, 0], [-0.13, 0.37, 0, 9],
 ];
 
-const LOOKS: Look[] = [
+export const LOOKS: Look[] = [
   { skin: 0xd99a6c, coat: 0xa52e2b, trim: 0xe8b04a, legs: 0x2d3040, hair: 0x2a1a14, belly: 1 }, // Rook: long coat, wide hat
   { skin: 0x8d5534, coat: 0xe07b2a, trim: 0x3b2a22, legs: 0x5b4030, hair: 0xd8481f, belly: 0.95 }, // Ember: apron, goggles, wild hair
   { skin: 0xe3b189, coat: 0x1d8f8c, trim: 0xf0dfb8, legs: 0x20474f, hair: 0x18222c, belly: 0.88 }, // Nix: striped shirt, scarf

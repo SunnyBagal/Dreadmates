@@ -94,6 +94,11 @@ function basket(b: Builder): void {
   b.color(0x4f8f2f); for (let i = 0; i < 4; i++) { const g = i * 1.7; b.bar([Math.cos(g) * 0.08, 0.5, Math.sin(g) * 0.08], [Math.cos(g) * 0.24, 0.63, Math.sin(g) * 0.24], 0.035, 0.006, 4); }
 }
 
+/** Where something lies in our own arms, in the world: low and well forward, so we see where we are going. */
+export function inArms(kind: number, body: THREE.Object3D, out: THREE.Matrix4): THREE.Matrix4 {
+  return out.compose(at.copy(body.position).add(lift.set(0, NEAR[kind] ?? 0.36, 1.02).applyQuaternion(body.quaternion)), body.quaternion, size.setScalar(1));
+}
+
 /** Everything drawn with the same shapes, and how many there are this frame. */
 interface Stack { meshes: THREE.InstancedMesh[]; n: number }
 export interface Holder { group: THREE.Object3D; mine: boolean; /** The camera is inside them, so neither they nor their load are drawn. */ within: boolean }
@@ -227,8 +232,8 @@ export class LootView {
         if (h.within) continue;
         // Held low and well forward in your own hands, so you see where you are going.
         const near = h.mine && close;
-        lift.set(0, near ? NEAR[a.kind] ?? 0.36 : 0.62, near ? 1.02 : a.kind === LOOT.CHEST || a.kind === LOOT.HOARD ? 0.56 : 0.5).applyQuaternion(h.group.quaternion);
-        m.compose(at.copy(h.group.position).add(lift), h.group.quaternion, size.setScalar(big));
+        if (near) inArms(a.kind, h.group, m).scale(size.setScalar(big));
+        else { lift.set(0, 0.62, a.kind === LOOT.CHEST || a.kind === LOOT.HOARD ? 0.56 : 0.5).applyQuaternion(h.group.quaternion); m.compose(at.copy(h.group.position).add(lift), h.group.quaternion, size.setScalar(big)); }
       } else if (a.frame === FRAME.SHIP) { m.compose(at.set(a.x, a.y, a.z), q.setFromEuler(e.set(0, a.yaw, 0)), size.setScalar(big)); m.premultiply(ship); }
       else if (onFoe(a.frame)) { const on = hers(foeOf(a.frame), a.y); if (!on) continue; m.compose(at.set(a.x, a.y, a.z), q.setFromEuler(e.set(0, a.yaw, 0)), size.setScalar(big)); m.premultiply(on); }
       else if (a.frame === FRAME.LAND) {

@@ -43,6 +43,7 @@ export interface ShipPose { wheel: number; sail: number; trim: number; anchor: n
 export class ShipMesh {
   readonly group = new THREE.Group();
   private wheel: THREE.Mesh;
+  /** How far the wheel is turned, in radians. */ get turned(): number { return this.wheel.rotation.z; }
   /** The anchor's lever. It leans aft when the anchor is down. */
   private tiller: THREE.Mesh;
   /** All that is only made out from near by, and the one plain shape that stands for it far off. */
@@ -109,7 +110,7 @@ export class ShipMesh {
 
     const wh = new Builder(); wheelParts(wh);
     this.wheel = this.add(wh, wood);
-    this.wheel.position.set(0, D.quarterdeck + 0.93, D.helmZ - 0.16);
+    this.wheel.position.set(0, D.quarterdeck + HUB.up, D.helmZ - HUB.back);
     this.wheel.scale.setScalar(0.72);
     const s0 = def.stations[1].prop, wn = new Builder(), lv = new Builder();
     winchParts(wn); leverParts(lv);
@@ -315,6 +316,8 @@ export function lampsBelow(d: ShipDef): [number, number, number][] {
   return [[holdHalfWidth(d, z, y) * 0.62, y - 0.2, z], [0, d.cabin.ceiling - 0.75, lerp(d.hold.z0, d.cabin.z, 0.45)]];
 }
 
+/** Where the wheel turns, from the middle of the ship. */
+export const HUB = { up: 0.93, back: 0.16 } as const;
 export const WHEEL_TURNS = Math.PI * 3;
 /** Foot of the compass, from the deck and the helm. */
 const HELM_COMPASS = { x: -0.86, y: 0.94, z: 0, turn: -0.46 } as const;
@@ -990,7 +993,7 @@ export function lantern(m: Builder, glow: Builder, x: number, y: number, z: numb
   glow.color(0xffc46a).bar([x, y + 0.19, z], [x, y + 0.54, z], 0.115, 0.115, 8);
 }
 
-function wheelParts(b: Builder): void {
+export function wheelParts(b: Builder): void {
   const n = 8, r = 0.62;
   const ring = (rad: number, thick: number, seg = 24) => b.path(Array.from({ length: seg + 1 }, (_, i): V => [Math.cos(i / seg * 6.2832) * rad, Math.sin(i / seg * 6.2832) * rad, 0]), thick, 6);
   b.color(0x8a4b25); ring(r, 0.05);
