@@ -4,12 +4,12 @@ import { FOE } from '../../server/src/foe.ts';
 import { gapOf } from './alongside.ts';
 import { TestRoom, idle } from './room.ts';
 
-interface Trial { struck?: boolean; told?: 'stop' | number; swim?: boolean; other?: boolean; team?: number[]; seconds?: number }
+interface Trial { struck?: boolean; told?: 'stop' | number; swim?: boolean; level?: number; other?: boolean; team?: number[]; seconds?: number }
 /** Bo at the wheel, and one of us just come over to a raider 22 m off. How far our ship gets from her, how long she can be leapt to, and what our guns do. */
 function over(seed: number, o: Trial = {}) {
   const real = Math.random; Math.random = rng(seed * 7);
   try {
-    const r = new TestRoom({ seed, mates: 1 }), { room } = r, a = r.join('a', { hero: 3, team: o.team }), f = room.battle.foes[0], g = { gap: 99, x: 0, z: 0 };
+    const r = new TestRoom({ seed, mates: 1, level: o.level ?? 1 }), { room } = r, a = r.join('a', { hero: 3, team: o.team }), f = room.battle.foes[0], g = { gap: 99, x: 0, z: 0 };
     r.cheat('a', { at: [0, 0, seed], anchor: 0, sail: 1, speed: 7, storm: 0, foe: { far: 22, bearing: seed % 2 ? 1.5 : -1.5, heading: seed }, ...(o.other ? { foe2: { far: 70, bearing: seed % 2 ? -1.2 : 1.2, heading: seed } } : {}) }); r.run(1);
     Object.assign(a, { frame: f.frame, station: 0, x: 0, y: RAIDER.deck, z: 0 }); r.step();
     if (o.struck) { for (let i = 0; i < 4; i++) f.crew.strike(i, 999); r.step(); expect(f.men & MEN.all).toBe(0); r.run(0.5); expect(f.is).toBe(FOE.TAKEN); }
@@ -32,6 +32,10 @@ describe('While one of us is aboard a raider, Bo', () => {
   it('lies alongside her when she has struck, and never sails off', () => {
     const all = seeds.map((s) => over(s, { struck: true }));
     for (const o of all) { expect(o.most).toBeLessThan(55); expect(o.near, all.map((x) => x.near.toFixed(2)).join()).toBeGreaterThan(0.8); }
+  });
+  it.each([['Brig', 2], ['Galleon', 3], ['Sloop', 4]])('does so with the %s too, slow to turn as she may be', (_, level) => {
+    // The odd ones begin with her on the side he must come right about for.
+    for (const s of [2, 5, 7, 13]) { const o = over(s, { struck: true, level }); expect(o.most).toBeLessThan(70); expect(o.near).toBeGreaterThan(0.8); }
   });
   it('comes alongside too while her men still fight', () => {
     const all = seeds.map((s) => over(s));

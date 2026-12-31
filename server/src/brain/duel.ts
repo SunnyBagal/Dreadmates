@@ -111,9 +111,16 @@ export class Duel {
    * and he steers by how that place moves, and not only by where it is.
    */
   private lay(d: ShipDef, s: Sim, f: Sim, off: number, war: War, out: { want: number; pace: number }): void {
+    this.berthing(d, s, f, off, war, out);
+    // Right about in front of one lying still, he picks a side to turn to and keeps to it. Else a heavy ship swings to and fro, and sails on.
+    const turn = wrapAngle(out.want - s.heading);
+    if (this.end === 0 || Math.abs(turn) < 1.6) this.about = 0; else if (Math.abs(turn) > 2.2 && !this.about) this.about = Math.sign(turn);
+    if (this.about) out.want = s.heading + this.about * 1.6;
+  }
+  private berthing(d: ShipDef, s: Sim, f: Sim, off: number, war: War, out: { want: number; pace: number }): void {
     // Beside one that lies still he need not go her way: he comes in from whichever end he is at, and lies bow to her stern if that is how he comes.
     const was = this.end < 0, still = Math.abs(f.speed) < (this.end ? 2.2 : 1.5), on = (s.x - f.x) * Math.sin(f.heading) + (s.z - f.z) * Math.cos(f.heading);
-    if (!still) this.end = 0; else if (this.end === 0 || Math.abs(on) > 25) this.end = Math.abs(on) > 12 ? (on > 0 ? -1 : 1) : Math.cos(s.heading - f.heading) < 0 ? -1 : 1;
+    if (!still) this.end = 0; else if (this.end === 0 || Math.abs(on) > 25 || (Math.abs(on) > 12 && Math.hypot(s.x - f.x, s.z - f.z) > 28)) this.end = Math.abs(on) > 12 ? (on > 0 ? -1 : 1) : Math.cos(s.heading - f.heading) < 0 ? -1 : 1;
     // Her port side is her starboard from the other end.
     if (this.end < 0 !== was) this.berth = -this.berth;
     const back = this.end < 0, way = back ? f.heading + Math.PI : f.heading, speed = back ? -f.speed : f.speed;
@@ -132,7 +139,9 @@ export class Duel {
       return;
     }
     if (beside) {
-      const go = clamp(speed + (Math.abs(ez) < 1.5 ? 0 : ez * 0.3), -1.5, 3);
+      if (!still || Math.abs(ex) < 0.6) this.creep = 0; else if (Math.abs(ex) > 1.2 && !this.creep) this.creep = ez < 0 ? -1 : 1;
+      if (Math.abs(ez) > 4) this.creep = this.creep && Math.sign(ez);
+      const go = this.creep ? this.creep * 1.2 : clamp(speed + (Math.abs(ez) < 1.5 ? 0 : ez * 0.3), -1.5, 3);
       out.want = way + clamp(ex * 0.15, -0.5, 0.5) * (s.speed < 0 ? -1 : 1);
       out.pace = clamp((go - s.speed) * 0.6, -1, 1);
       return;
@@ -149,6 +158,10 @@ export class Duel {
   private berth = 0;
   /** Beside one lying still: 1 to lie as she does, -1 the other way about, 0 while she is under way. */
   private end = 0;
+  /** The side he has chosen to come about to, or 0. */
+  private about = 0;
+  /** Creeping ahead or astern to get nearer, for at rest she cannot be steered. */
+  private creep = 0;
   /** He came in across her and lost his way: he is working round to lie along her. */
   private crosswise = false;
   private turn(to: number): void { if (this.doing === to) return; this.doing = to; this.since = 0; this.course = undefined; }
