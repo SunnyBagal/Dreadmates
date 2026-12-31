@@ -23,12 +23,16 @@ export const CAPTAIN = {
   bold: 1, still: 7, /** and how long one with a hook waits, whoever he has before him */ eager: 14, tries: 2, /** seconds into a fight after which she comes in to board whoever we are, to have it over, once more than she otherwise would */ settle: 190, board: 48, haul: 0.9,
   /** Hull to hull there is no slipping away: how near that is, how long she lies there and fights it out, and how far off she must get before it can happen again. */
   locked: 15, holds: 30, free: 32,
+  /** One that hangs back: how far off she keeps, just beyond her guns, and for how many seconds of the other's fight at most. */
+  shy: 95, waits: 90,
   /** So much nearer than usual a rock must be before he will not turn across it. */
   nigh: -18,
   /** A ship that lies broadside to broadside with him this near, for so many seconds, has found her match: he neither edges out nor tries her stern, but gives it back gun for gun, and never slower than this share of his speed. */
   match: 36, matched: 2.5, stands: 0.45,
 } as const;
 
+/** Does she still leave us to the other? */
+export const hangs = (f: Foe, other: Foe | undefined): boolean => f.shy && other !== undefined && other.sailing && !other.fled && other.fought < CAPTAIN.waits;
 /** How far out from our keel she is: more than nothing on the side of our own +x. */
 const abreast = (f: Sim, ours: Sim): number => (f.x - ours.x) * Math.cos(ours.heading) - (f.z - ours.z) * Math.sin(ours.heading);
 
@@ -61,9 +65,9 @@ export class Captain {
     if (far < CAPTAIN.locked) this.lock += dt; else if (far > CAPTAIN.free) this.lock = 0;
     const held = far < CAPTAIN.locked && this.lock < CAPTAIN.holds && this.mood !== MOOD.BOARD;
     this.match = far < CAPTAIN.match && Math.cos(f.heading - ours.heading) > 0.8 && ours.speed > 2 ? Math.min(CAPTAIN.matched + 2, this.match + dt) : Math.max(0, this.match - dt);
-    const matched = this.match > CAPTAIN.matched && (this.mood === MOOD.BEAM || this.mood === MOOD.CLOSE);
+    const waits = hangs(f, other), matched = !waits && this.match > CAPTAIN.matched && (this.mood === MOOD.BEAM || this.mood === MOOD.CLOSE);
     if (held && this.mood !== MOOD.BEAM && this.mood !== MOOD.CLOSE) this.turn(MOOD.BEAM);
-    switch (this.mood) {
+    if (waits) this.mood = MOOD.BEAM; else switch (this.mood) {
       case MOOD.AWAY:
         // Tight again, or out of time, or there is no shaking us off.
         if ((!f.hurts.open && f.flood < 0.12) || this.since > CAPTAIN.away || (this.since > 14 && far < CAPTAIN.chased)) this.turn(MOOD.BEAM);
@@ -106,7 +110,7 @@ export class Captain {
     } else if (this.mood === MOOD.BOARD) want = this.lay(f, ours, def, side, ahead, dt);
     else {
       // Mending, she keeps us company from just out of reach.
-      const range = this.mood === MOOD.AWAY ? CAPTAIN.off : this.mood === MOOD.CLOSE ? CAPTAIN.close : CAPTAIN.range;
+      const range = waits ? CAPTAIN.shy : this.mood === MOOD.AWAY ? CAPTAIN.off : this.mood === MOOD.CLOSE ? CAPTAIN.close : CAPTAIN.range;
       ({ want, side: f.side } = alongside(f, ours, range, f.side));
       if (far < Math.min(CAPTAIN.near, range + 34)) want = to + f.side * (Math.PI / 2 - clamp((far - range) / 30, -1, 1) * CAPTAIN.turn);
       // Match our speed, so she stays with us instead of shooting past.

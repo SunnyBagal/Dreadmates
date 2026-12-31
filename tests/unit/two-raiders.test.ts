@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { FOES, FOE_MEN, FRAME, MEN, RAIDER, RAIDERS, foeFrame, foeMan, foeOf, manSlot, onDeck, onFoe, rng, shipsApart, Sea, DT } from '@dreadmates/shared';
 import { Battle } from '../../server/src/battle.ts';
+import { CAPTAIN } from '../../server/src/captain.ts';
+import { LINES } from '../../server/src/brain/talk.ts';
 import { FOE, freshShip } from '../../server/src/foe.ts';
 import { PlayerSchema, ShipSchema, VoyageState } from '../../server/src/schema.ts';
 import { TestRoom, idle } from './room.ts';
@@ -44,10 +46,42 @@ describe('two raiders at once', () => {
     for (const people of [1, 2, 4]) expect(raidsOf(5, people, true)).toBe(0);
     expect(raidsOf(0)).toBe(0);
   });
-  it('are common after that, more so with more people aboard, and still not every time', () => {
+  it('are common after that for a crew, more so with more people aboard, and still not every time', () => {
     const [one, two, four] = [1, 2, 4].map((n) => raidsOf(1, n));
-    expect(one).toBeGreaterThan(0.3); expect(two).toBeGreaterThan(one); expect(four).toBeGreaterThan(two); expect(four).toBeLessThan(0.95);
+    expect(one).toBeLessThan(0.3); expect(two).toBeGreaterThan(0.4); expect(four).toBeGreaterThan(two); expect(four).toBeLessThan(0.95);
     expect(raidsOf(0, 2)).toBeGreaterThan(0.4);
+  });
+  it('come seldom to one person alone, about one raid in seven, never twice running and never right after a lost ship', () => {
+    const st = new VoyageState(), room = new TestRoom(), ours = { ...freshShip(), anchor: 0 }, came: boolean[] = [];
+    st.ship = new ShipSchema(); st.t = 0; st.storm = 0; st.voyage = 3;
+    const b = new Battle(st, room.room.ship, () => {}, () => {}, rng(5)), p = new PlayerSchema(); p.slot = 0; p.bot = false; st.players.set('0', p);
+    const step = () => b.step(ours, { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 }, new Sea().set(0, 0), DT);
+    const come = () => { b.next = 0; step(); const two = b.foes[1].is === FOE.SAILING; for (const f of b.foes) b.gone(f, 9); return two; };
+    come(); for (let i = 0; i < 700; i++) came.push(come());
+    const share = came.filter(Boolean).length / came.length;
+    expect(share).toBeGreaterThan(0.11); expect(share).toBeLessThan(0.18);
+    expect(came.some((two, i) => two && came[i + 1])).toBe(false);
+    // However sure they were to come in a pair: after a lost ship one comes, and after her two again.
+    (b as any).random = () => 0;
+    come(); if (came.at(-1)) come();
+    ours.flood = 1; step(); ours.flood = 0;
+    expect([come(), come(), come()]).toEqual([false, true, false]);
+  });
+  it('send one person alone a second with new hands, who hangs back until the first is beaten or 90 s have gone, and Bo says so', () => {
+    const room = new TestRoom({ seed: 4 }); room.join('a'); room.cheat('a', { at: [520, -380, 0], anchor: 0, sail: 0.5, whole: true, voyage: 2 });
+    const { battle, state } = room.room as any, [one, two] = battle.foes;
+    battle.met = 1; battle.voyage = state.voyage; const { random } = battle; let first = true; battle.random = () => (first ? (first = false, 0) : random());
+    battle.raid(room.room.sim); battle.random = random; battle.holdFire = true;
+    expect([one.is, two.is]).toEqual([FOE.SAILING, FOE.SAILING]);
+    expect([one.raw, two.raw, one.shy, two.shy]).toEqual([false, true, false, true]);
+    expect(two.aces.has).toBe(-1); expect(two.aces.able).toBeLessThan(one.aces.able);
+    const far = (f: any) => Math.hypot(f.x - room.room.sim.x, f.z - room.room.sim.z);
+    let nearest = Infinity; const until = (ok: () => boolean, most: number) => { for (let t = 0; t < most && !ok(); t += 0.5) { battle.patchAll(); room.run(0.5); } };
+    until(() => one.fought > CAPTAIN.waits - 5, 200);
+    const said = room.sent.filter((m) => m.type === 'say').map((m) => JSON.stringify(m.m)).filter((s) => LINES.shy.some((l) => s.includes(l)));
+    expect(said.length).toBe(1);
+    expect(nearest).toBeGreaterThan(70);
+    until(() => one.fought > CAPTAIN.waits + 45, 60); expect(far(two)).toBeLessThan(70);
   });
   it('never lie inside one another', () => {
     const w = between();

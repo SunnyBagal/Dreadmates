@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RAID } from '../../server/src/battle.ts';
+import { WARMS } from '../../server/src/foe.ts';
 import { TestRoom } from './room.ts';
 
 const at = (voyage: number, options: object = {}) => {
@@ -23,10 +24,18 @@ describe('how hard the raiders are', () => {
     const [one, two, three, four] = [1, 2, 3, 4].map((n) => hard(n));
     expect(two).toBeGreaterThan(one); expect(three).toBeGreaterThan(two); expect(four).toBeGreaterThan(three); expect(hard(1, 1)).toBe(one);
   });
-  it('two together are each less than one alone', () => {
-    const w = at(5); w.meet(); const alone = w.meet(); w.r.battle.gone(w.r.battle.foes[0], 99);
-    w.r.battle.random = () => 0; w.r.battle.raid(w.r.sim);
-    for (const f of w.r.battle.foes) { expect(f.sailing).toBe(true); expect(f.hard).toBeLessThan(alone); }
+  it('two together are each less than one alone for a crew. For one person alone the first is no less, and no tougher, and the second is less', () => {
+    for (const people of [1, 2]) {
+      const w = at(5); if (people > 1) w.room.join('b'); w.meet(); const alone = w.meet(); w.r.battle.gone(w.r.battle.foes[0], 99);
+      w.r.battle.random = () => 0; w.r.battle.raid(w.r.sim); const [one, two] = w.r.battle.foes;
+      expect([one.sailing, two.sailing]).toEqual([true, true]); expect(two.hard).toBeLessThan(alone);
+      if (people > 1) expect(one.hard).toBeLessThan(alone); else expect(one.hard).toBe(alone);
+    }
+  });
+  it('for a crew her gunners and powers grow better with the fight, and are worse than most when it begins. For one person alone they stay as they are', () => {
+    const met = (n: number) => { const w = at(2); for (const id of ['b', 'c', 'd'].slice(0, n - 1)) w.room.join(id); w.meet(); w.meet(); const f = w.r.battle.foes[0]; return [0, 40, WARMS, WARMS * 2].map((t) => { f.fought = t; return f.wit; }); };
+    expect(met(1)).toEqual([1, 1, 1, 1]);
+    for (const n of [2, 3, 4]) { const [start, soon, warm, late] = met(n); expect(start).toBeLessThan(0.5); expect(soon).toBeLessThan(1); expect(warm).toBeGreaterThan(2); expect(late).toBe(warm); }
   });
   it('a ship with nobody left alive in her is ours, goods and all, though none of us has set foot there', () => {
     const w = at(2); w.meet(); const f = w.r.battle.foes[0]; for (const i of [0, 1, 2, 3]) f.crew.strike(i, 9999);

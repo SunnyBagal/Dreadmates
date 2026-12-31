@@ -19,6 +19,7 @@ export const LINES = {
   close: ['Closing with her! Stand by to board!', 'Rail to rail it is!'],
   unfit: ['She\'d sink under us! T again and I\'ll go in all the same.', 'We\'d go under first! T again if you mean it.'], reck: ['In we go, then!', 'On your head be it! At her!'],
   prize: ['She\'s ours! I\'ll lie by her. Her goods are below: hold E and choose Loot!', 'Laying us beside her. Hold E, choose Loot, and we\'ll empty her!'], goods: ['Her goods lie below! Bring us alongside, then hold E and choose Loot.', 'There\'s cargo in her hold. Lie by her, hold E and choose Loot!'],
+  shy: ['The far one hangs back. New hands! Sink the near one first!', 'That second one keeps her distance: green crew. The near one first!'],
   sheer: ['Too much water in her! Sheering off!', 'She can\'t take more. Sheering off!'],
   keg: ['Powder! Run!', 'It\'s lit!'], hurt: ['Argh!', 'That stung.'], haul: ['Got one.', 'Up she comes.'], dig: ['Here, I\'ll help dig.', 'Pass me a spade.'], ashore: ['Wait for me!', 'Coming with you.'], up: ['Up you get.', 'On your feet.'], heavy: ['Heavy, this.', 'Mind your backs.'],
 } as const;

@@ -3,6 +3,7 @@ import { BODIES,
   NIGH, goesWith, type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
 import { MOOD } from '../captain.ts';
+import { hangs } from '../captain.ts';
 import { FOE, type Foe } from '../foe.ts';
 import { PRESS } from '../pilot.ts';
 import { choose } from './foes.ts';
@@ -398,6 +399,7 @@ export class Brains {
       return helm.go(isle, true);
     }
   }
+  private toldShy = false;
   private answers: { m: Mind; at: number; what: Line }[] = [];
   /** Is there anything to be done about an order? */
   private fits(order: number): boolean {
@@ -478,6 +480,10 @@ export class Brains {
     this.wreck = theirs || busy ? undefined : struck(this, was, this.closest, this.steered);
     if (this.wreck) { const far = flat(this.wreck, w.sim); this.closest = this.wreck === was ? Math.min(this.closest, far) : far; }
     if (this.wreck && this.wreck !== was && this.wreck.held < 5) { const m = this.mindOf(BO); if (m && !m.down) this.answers.push({ m, at: this.now + 1.2, what: this.steered ? 'goods' : 'prize' }); }
+    // The second of two who leaves us to the first. He says so once, when the first is upon us.
+    const [near, shy] = w.battle.foes, hanging = hangs(shy, near), far = hanging ? flat(near, w.sim) : Infinity;
+    if (!hanging) this.toldShy = false;
+    else if (!this.toldShy && far < 110 && flat(shy, w.sim) > far + 15) { const m = this.mindOf(BO); if (m && !m.down) { this.toldShy = true; this.answers.push({ m, at: this.now + 0.25, what: 'shy' }); } }
     this.prey = theirs?.is === FOE.TAKEN ? theirs : busy ? this.foe : spoils ?? this.wreck ?? this.foe;
     war.won = this.prey?.is === FOE.TAKEN;
     // Told to one mate, it is still Bo who must bring us there, unless he has orders of his own.
