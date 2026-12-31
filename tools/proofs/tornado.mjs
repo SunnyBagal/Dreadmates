@@ -4,7 +4,7 @@
 // A jump is a frame in which the eye moves more than 0.35 m beyond what it was doing already, or turns with nobody touching the mouse.
 import { HERO } from '../../shared/src/index.ts';
 import { crew } from '../crewplay.mjs';
-const lines = process.argv[2] ? [process.argv[2]] : ['far', 'rough']; let bad = 0;
+const lines = process.argv[2] ? [process.argv[2]] : ['far', 'rough']; let bad = 0; const marks = [];
 const say = (ok, t) => { if (!ok) bad++; console.log(`${ok ? 'yes' : 'NO '}  ${t}`); };
 for (const line of lines) {
   const c = await crew([HERO.ROOK, HERO.GALE], { line, width: 1280, height: 720, dpr: 1 }), [a, b] = c.ps;
@@ -12,7 +12,7 @@ for (const line of lines) {
   await c.send(a, { place: [1, 1.5, -2], stow: [1, 5, 5, 3, 3] }); await c.send(b, { place: [-1, 1.5, 1] }); await a.waitForTimeout(1200);
   for (const p of c.ps) await p.evaluate(() => {
     const d = window.__dm, log = window.log = [], n = d.net();
-    const see = () => { const e = d.camera.position, q = d.camera.quaternion; log.push({ at: performance.now(), x: e.x, y: e.y, z: e.z, q: [q.x, q.y, q.z, q.w], held: n.voyage.tornado.held, frame: d.self().frame, hp: n.hp }); requestAnimationFrame(see); }; requestAnimationFrame(see);
+    const see = () => { const e = d.camera.position, q = d.camera.quaternion; log.push({ at: performance.now(), x: e.x, y: e.y, z: e.z, q: [q.x, q.y, q.z, q.w], held: n.voyage.tornado.held, me: [n.value('x'), n.value('y'), n.value('z')], ship: [d.pose.x, d.pose.y, d.pose.z], fix: n.correction, t: n.voyage.t, frame: d.self().frame, hp: n.hp }); requestAnimationFrame(see); }; requestAnimationFrame(see);
   });
   await c.send(a, { tornado: 55 });
   await a.waitForFunction(() => window.__dm.net().voyage.tornado.held === 1, null, { timeout: 60000 });
@@ -27,19 +27,21 @@ for (const line of lines) {
   for (const [i, p] of c.ps.entries()) {
     const r = await p.evaluate(() => {
       const l = window.log, s = l.findIndex((f) => f.held === 1), out = l.findIndex((f, k) => k > s && f.frame === 1000);
-      const part = (from, to) => { let jump = 0, when = 0, twist = 0, fast = 0, slow = 0, n = 0; for (let k = Math.max(3, from); k < to; k++) {
+      const part = (from, to) => { let jump = 0, when = 0, worst = 0, twist = 0, fast = 0, slow = 0, n = 0; for (let k = Math.max(3, from); k < to; k++) {
         const f = l[k], g = l[k - 1], h = l[k - 2], dt = (f.at - g.at) / 1000, du = (g.at - h.at) / 1000; if (dt <= 0 || du <= 0) continue; n++; slow = Math.max(slow, dt * 1000);
         const v = [(g.x - h.x) / du, (g.y - h.y) / du, (g.z - h.z) / du], off = Math.hypot(f.x - g.x - v[0] * dt, f.y - g.y - v[1] * dt, f.z - g.z - v[2] * dt);
-        if (off > jump) { jump = off; when = (f.at - l[s].at) / 1000; } fast = Math.max(fast, Math.hypot(f.x - g.x, f.y - g.y, f.z - g.z) / dt);
+        if (off > jump) { jump = off; worst = k; when = (f.at - l[s].at) / 1000; } fast = Math.max(fast, Math.hypot(f.x - g.x, f.y - g.y, f.z - g.z) / dt);
         twist = Math.max(twist, 2 * Math.acos(Math.min(1, Math.abs(f.q[0] * g.q[0] + f.q[1] * g.q[1] + f.q[2] * g.q[2] + f.q[3] * g.q[3]))) * 57.3); }
-        return { n, jump: +jump.toFixed(2), when: +when.toFixed(2), twist: +twist.toFixed(1), fast: +fast.toFixed(1), slow: +slow.toFixed(0) }; };
+        return { n, jump: +jump.toFixed(2), when: +when.toFixed(2), twist: +twist.toFixed(1), fast: +fast.toFixed(1), slow: +slow.toFixed(0), about: jump < 0.35 ? undefined : l.slice(worst - 4, worst + 5).map((f, i, all) => i ? { ms: +(f.at - all[i - 1].at).toFixed(1), eye: ['x', 'y', 'z'].map((c) => +(f[c] - all[i - 1][c]).toFixed(2)).join(' '), me: f.me.map((v, c) => +(v - all[i - 1].me[c]).toFixed(2)).join(' '), ship: f.ship.map((v, c) => +(v - all[i - 1].ship[c]).toFixed(2)).join(' '), fix: +f.fix.toFixed(2), t: +(f.t - all[i - 1].t).toFixed(3), frame: f.frame } : 0).slice(1) }; };
       return { up: part(s, out), thrown: part(out + 1, l.length), moment: part(out - 1, out + 2), high: Math.max(...l.slice(s, out).map((f) => f.y)), end: l.at(-1) };
     });
+    for (const k of ['up', 'thrown', 'moment']) { if (r[k].about) marks.push(`     ${line} ${i} ${k}, the frames about it (what each moved by):\n` + r[k].about.map((f) => '       ' + JSON.stringify(f)).join('\n')); delete r[k].about; }
     say(r.up.jump < 0.35 && r.up.twist < 6, `${line} ${i}: carried up, worst frame ${JSON.stringify(r.up)}, eye ${r.high.toFixed(0)} m high`);
     say(r.thrown.jump < 0.35, `${line} ${i}: in the air and the water, worst frame ${JSON.stringify(r.thrown)}`);
     say(r.moment.jump < 1, `${line} ${i}: the moment of the break ${JSON.stringify(r.moment)}`);
     say(r.end.hp > 0 && r.end.frame === 1000, `${line} ${i}: alive with ${r.end.hp} and swimming`);
   }
+  for (const m of marks.splice(0)) console.log(m);
   say(!c.faults.length, `${line}: no complaint from either page ${c.faults.join(' | ')}`);
   await c.done();
 }
