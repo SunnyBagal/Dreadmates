@@ -105,15 +105,15 @@ export class Captain {
         f.pace = clamp(ours.speed / 10.5 - (ahead + 2) * 0.03, 0.05, 1);
       }
     }
-    // A light where there is none.
+    // She has lost sight of us.
     const lure = f.ruses.lure?.(f);
     if (lure) { want = Math.atan2(lure.x - f.x, lure.z - f.z); f.pace = 1; f.sail = Math.min(1, f.sail + dt * 0.3); }
     // The great wave: bow into it, whatever else there was to do.
     const c = crestAt(st.swell, st.t, this.crest);
     if (c.high > 1) { const a = aheadOf(c, f.x, f.z); if (a > -SWELL.back * 0.4 && a < 95) { want = Math.atan2(-c.dx, -c.dz); f.pace = 0.7; } }
-    // The sea opens beside her: away from it with all she has. Once it holds her that is no use.
+    // The sea opens beside her: away from it with all she has, as soon as he has grasped what it is. Some take a second over that, some two and a half. Once it holds her that is no use.
     const m = st.maw, out = m?.from ? Math.hypot(f.x - m.x, f.z - m.z) : Infinity;
-    if (out < MAW.wide + 14 && st.t - m.from > 0.4) { want = Math.atan2(f.x - m.x, f.z - m.z); f.pace = 1; f.sail = Math.min(1, f.sail + dt * 0.5); }
+    if (out < MAW.wide + 14 && st.t - m.from > 1 + 1.6 * ((m.from * 7.31) % 1)) { want = Math.atan2(f.x - m.x, f.z - m.z); f.pace = 1; f.sail = Math.min(1, f.sail + dt * 0.5); }
     const safe = safeHeading(RAIDER, f, want, HAVEN);
     // No room to go round there.
     if (this.mood === MOOD.RAKE && Math.abs(wrapAngle(safe - want)) > 0.25) this.turn(MOOD.BEAM);

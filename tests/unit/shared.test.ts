@@ -20,7 +20,7 @@ describe('waves', () => {
       sea.set(r() * 5000, r());
       const x = (r() - 0.5) * 2000, z = (r() - 0.5) * 2000;
       sea.displace(x, z, out);
-      const g = shader(x, z, sea.amp, sea.phase, flat, 0);
+      const g = shader(x, z, sea.amp, sea.phase, flat, 0, flat, flat);
       expect(g.slice(3)).toEqual([0, 0, 0]);
       expect(g[0]).toBeCloseTo(out.x, 4);
       expect(g[1]).toBeCloseTo(out.y, 4);

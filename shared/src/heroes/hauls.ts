@@ -6,9 +6,9 @@ export const BOOTS = { reach: 3, harm: 30, shove: 8, cutter: 2.3, cut: 0.75 } as
 export const LINES = { reach: 75, haul: 17, gap: 0.7, cut: 1.8, tow: 3, at: [-3, 0, 3], stagger: 1 } as const;
 /**
  * The whirlpool, beyond what the sea does (`MAW`): how far off a raider it can be opened, how far to the side of her its eye is, and seconds of her way ahead. How near the eye there is
- * no getting out, water that comes over her side each second, how fast she is spat out, and how much water that costs her at once. Ours takes half of it, and never founders of it: `most`.
+ * no getting out, seconds before it closes on her, how much of its pull she is spared with way on and her helm hard over, water that comes over her side each second, how fast she is spat out, and how much water that costs her at once. Ours takes half of it, and never founders of it: `most`.
  */
-export const DEVIL = { reach: 90, off: 9, lead: 1, grip: 19, water: 0.032, spit: 13, hurt: 0.1, most: 0.95 } as const;
+export const DEVIL = { reach: 90, off: 15, lead: 1, grip: 15, slack: 2.6, fights: 0.65, water: 0.032, spit: 13, hurt: 0.1, most: 0.95 } as const;
 /** Nix out of the water on to a deck: how near, what it does, how hard. And what the current does for a ship: how near she must be to it, how much faster than her best, how quickly, and with a bulwark up. */
 export const SPLASH = { reach: 3.4, harm: 22, shove: 9, /** Out of a spout there is more sea in it: how near then, and seconds that men lie flat. */ wider: 4.6, flat: 1.6 } as const;
 export const RACE = { wide: 5, best: 1.35, surf: 1.65, gather: 1.6, shove: 3.5, ram: 7, holes: 0.6 } as const;

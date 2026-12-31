@@ -152,10 +152,10 @@ export class Nix implements HeroPart {
     for (const s of [sim, ...battle.foes]) {
       const f = s === sim ? undefined : s as Foe, id = f ? f.id + 1 : 0;
       if (f ? !f.boardable : sim.flood >= 1) { if (f) f.spun = false; continue; }
-      // Her anchor holds her, more or less.
-      const holds = s.anchor > 0.6 ? 0.3 : 1; mawFlow(maw, force, s.x, s.z, MAW.hull, this.flow);
-      s.x += this.flow.x * holds * dt; s.z += this.flow.z * holds * dt;
-      const r = Math.hypot(s.x - maw.x, s.z - maw.z), in_ = !out && force > 0.75 && r < DEVIL.grip && holds === 1;
+      // Our anchor holds us, more or less. A raider's cable parts.
+      const holds = !f && s.anchor > 0.6 ? 0.3 : 1, eases = 1 - this.fights(s) * (o?.had.has(id) ? 0 : DEVIL.fights); mawFlow(maw, force, s.x, s.z, MAW.hull, this.flow);
+      s.x += this.flow.x * holds * eases * dt; s.z += this.flow.z * holds * eases * dt;
+      const r = Math.hypot(s.x - maw.x, s.z - maw.z), in_ = !out && age > DEVIL.slack && r < DEVIL.grip && holds === 1;
       if (in_) {
         if (!o?.had.has(id)) { o?.had.add(id); if (f && o?.work) o.work.n |= 1 << f.id; if (f && o) this.kit.harm(o.slot, 40); }
         // The wheel is no use to anybody. She goes the way the water goes.
@@ -168,6 +168,11 @@ export class Nix implements HeroPart {
       if (out && o?.had.delete(id)) this.spit(s, f, o.slot);
     }
     for (const a of st.loot) if (a.kind && !a.by && !a.deep && a.frame === FRAME.WATER && mawFlow(maw, force, a.x, a.z, MAW.body, this.flow)) { a.x += this.flow.x * dt; a.z += this.flow.z * dt; }
+  }
+  /** How well she fights the water, 0 to 1: with way on her, and her helm hard over away from the eye or her stern already to it. */
+  private fights(s: Sim): number {
+    const { maw } = this.kit.st, off = wrapAngle(Math.atan2(s.x - maw.x, s.z - maw.z) - s.heading);
+    return clamp((s.speed - 2) / 3, 0, 1) * (Math.abs(off) < 0.6 ? 1 : clamp(-s.wheel * Math.sign(off) * 1.5, 0, 1));
   }
   /** The sea closes and throws out what it had. */
   private spit(s: Sim, f: Foe | undefined, slot: number): void {
