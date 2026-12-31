@@ -108,6 +108,29 @@ const S = {
     const p = await sea(7, 0); await send(p, { place: [0, 1.5, -1.5] }); await look(p, 0, -0.4); await wait(p, 500); await p.keyboard.press('q'); await wait(p, 900); await shot(p, 'stew-pot'); await p.keyboard.press('q'); await wait(p, 1200); await shot(p, 'stew-spilt');
     await cam(p, [-5, 6, -4], [0, 1.5, 1]); await wait(p, 200); await shot(p, 'stew-above'); log('stew', await works(p));
   },
+  async harpoon() {
+    const p = await sea(9, 14); await send(p, { place: [1.2, 1.5, 0.6] }); await wait(p, 600);
+    await p.evaluate(() => { const d = window.__dm, o = d.fight().foes[0].crew[1].group, m = o.matrixWorld.elements, e = d.camera.position, c = d.controls, x = m[12] - e.x, y = m[13] + 1.1 - e.y, z = m[14] - e.z, far = Math.hypot(x, z); c.yaw = Math.atan2(x, z); c.pitch = Math.atan2(y, far) - 0.05 + 12 * far / (2 * 38 * 38); });
+    await wait(p, 120); await p.keyboard.press('q'); await wait(p, 130); await shot(p, 'iron-fly'); await wait(p, 600); await shot(p, 'iron-eyes'); log('iron', await works(p)); await her(p, -6, 4.5, 4); await wait(p, 150); await shot(p, 'iron-man');
+    const q = await sea(9, 20); await send(q, { place: [1.2, 1.5, 0.6] }); await wait(q, 500); await aim(q, 0.9, 3); await wait(q, 100); await q.keyboard.press('q'); await wait(q, 900); log('cask', await works(q)); await shot(q, 'cask-eyes'); await her(q, -15, 6, -8); await wait(q, 900); await shot(q, 'cask-side');
+  },
+  async whale() {
+    const p = await sea(9, 42); await send(p, { place: [1.2, 1.5, 0.6], ult: 100 }); await aim(p); await wait(p, 500); await p.keyboard.press('x'); await wait(p, 2950); await shot(p, 'whale-boil');
+    for (let i = 0; i < 9; i++) { await wait(p, 230); await shot(p, `whale-${i}`); } log('whale', await works(p), await p.evaluate(() => window.__dm.fight().foes[0].pose));
+    await p.context().close(); const q = await sea(9, 42); await send(q, { place: [1.2, 1.5, 0.6], ult: 100 }); await aim(q); await wait(q, 500); await q.keyboard.press('x'); await her(q, 26, 7, -14, 3); await wait(q, 3150); for (let i = 0; i < 9; i++) { await shot(q, `whale-near-${i}`); await wait(q, 250); }
+  },
+  async flare() {
+    for (const hour of [11, 23]) {
+      const p = await sea(10, 15, `hour=${hour}`); await send(p, { place: [1.2, 1.5, 0.6] }); await wait(p, 500); await aim(p, 3.2); await wait(p, 100); await p.keyboard.press('q'); await wait(p, 170); await shot(p, `flare-fly-${hour}`);
+      await wait(p, 480); await shot(p, `flare-burst-${hour}`); await wait(p, 1400); await shot(p, `flare-eyes-${hour}`); log('flare', await works(p)); await her(p, -9, 7, 8); await wait(p, 200); await shot(p, `flare-her-${hour}`); await p.context().close();
+    }
+  },
+  async beacon() {
+    for (const hour of [11, 22]) {
+      const p = await sea(10, 55, `hour=${hour}`); await send(p, { place: [1.2, 1.5, 0.6], ult: 100 }); await look(p, 1.0, -0.05); await wait(p, 500); await p.keyboard.press('x'); await wait(p, 2600); await shot(p, `beacon-lit-${hour}`);
+      await cam(p, [-6, 14, -16], [34, 2, 22]); for (let i = 0; i < 6; i++) { await wait(p, 1500); await shot(p, `beacon-${hour}-${i}`); } log('beacon', await works(p)); await p.context().close();
+    }
+  },
   /** Face to face with one of her men while the supper burns: from her own eyes, from beside, and from a friend's. */
   async supper() {
     const p = await sea(7, 14); await send(p, { aboard: [0, 1.5], ult: 100 }); await wait(p, 500);

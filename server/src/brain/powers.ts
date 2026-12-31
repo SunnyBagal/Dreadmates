@@ -2,7 +2,7 @@ import { BTN, CHARGE, EYE, FRAME, HANDS, HERO, MOVES, ORDER, aimAt, mayAble, onS
 import type { PlayerSchema } from '../schema.ts';
 import type { Brains } from './brains.ts';
 import { flat, vec, type Mind } from './mind.ts';
-import { catches, figs, lays, sideOf } from './quick.ts';
+import { catches, figs, lays, sideOf, spears } from './quick.ts';
 import { go } from './travel.ts';
 
 /** How far ahead of whoever asks the spot is that they mean, if they look at nothing nearer, and seconds a mate goes on trying. */
@@ -54,6 +54,9 @@ function aim(b: Brains, m: Mind): typeof out {
   if (p.hero === HERO.EMBER && b.target) {
     if (ult) { out.yaw = Math.atan2(b.target.x - me.x, b.target.z - me.z); out.pitch = 0; }
     else { const d = lays(b, m, b.target); if (d) { out.yaw = Math.atan2(d.x, d.z); out.pitch = Math.asin(d.y); } }
+  } else if (p.hero === HERO.MARLOW && b.target) {
+    const d = ult ? undefined : spears(b, m, b.target);
+    out.yaw = d ? Math.atan2(d.x, d.z) : Math.atan2(b.target.x - me.x, b.target.z - me.z); out.pitch = d ? Math.asin(d.y) : 0;
   } else if (!ult && onShip(p.frame) && (p.hero === HERO.TULLY || p.hero === HERO.GALE)) {
     const to = sideOf(b); if (to) { out.yaw = pose.heading + to * Math.PI / 2; out.pitch = 0; }
   }
