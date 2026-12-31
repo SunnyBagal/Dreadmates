@@ -41,3 +41,4 @@
 - The second ship of a pair against one player comes in to about 50 m for some ten seconds before she falls back to 95 m. Seen once in a browser; it cost nothing.
 - The landing runs unit tests only, so out-of-date browser tests can stay red unseen (three did in round 7). Run `pnpm test:e2e` before a round is called finished.
 - Tried against lag and left out: skipping hidden work in the sea and sky (saved 0.0 ms), and a small step down in sharpness at 120 Hz (0.7 ms, and asking the graphics chip cost 40 to 66 ms each time). The pace guard asks the same way once frames are long; whether that hurts a slow machine was not measured.
+- **The rare halt in Brave** when a power goes off (50 to 300 ms, 3 of 39 first uses in round 7) is neither explained nor mended. `node tools/evening.mjs --story` prints each halt over 100 ms from real play, with the powers that were on.
