@@ -2,7 +2,7 @@
 
 # Dreadmates
 
-A browser pirate game where 1 to 4 friends crew one ship. Pick one of ten pirates, hire others as mates or bring friends. Sail to the treasure island, dig up what is buried there, get it past a raider or board her and take hers, sell it at the trader's stall, and save for the Galleon. And somewhere off every route lies Widowmaw, a black island with a hoard worth eight chests and three guardians asleep around it. Bring a friend.
+A browser pirate game where 1 to 4 friends crew one ship. Pick one of ten pirates, hire others as mates or bring friends. Six islands, and each voyage deals out anew where you start and where the treasure lies. Dig it up, get it past a raider or board her and take hers, sell it at the trader's stall, and save for the Galleon. The sea falls away around Tollwater, Cinderhorn throws glowing rocks, and storms and tornadoes come by themselves. And somewhere off every route lies Widowmaw, a black island with a hoard worth eight chests and three guardians asleep around it. Bring a friend.
 
 ## Play
 
@@ -26,8 +26,9 @@ Open http://localhost:5173 and use **Copy invite link**. A friend on the same ne
 | F, at the trader | Sell, then open or close his price list, and buy with 1 to 4. Tab opens it at any time |
 | W A S D at the wheel | Hold to speed up, steer, brake and reverse |
 | Mouse and click at a cannon | Point the gun and fire. The marks show the distance, and the line ends where the ball meets the sea. Hold to keep firing as it loads |
-| T | Tell Bo, your helmsman, to sail the way you are looking. Look at an island and he docks there. Ashore, T calls the ship to you. Hold T to stop the ship. On a raider, T marks her for every gun and Bo goes after her. Press T on her again and he closes in, near enough to board. |
-| E | Tap: give the mates the order that makes most sense now, which stands in small letters under the compass; with nothing to be done there is none. Hold: guns, board her, a mate's ability, a mate's ultimate, save the ship, loot, with me or stay here, as you see fit. Lean the mouse and let go. With E held, 1 to 4 choose the mate, and Q and X are the short way to the ability and the ultimate. Bo has neither: the pirates you hire do |
+| T | Tell Bo, your helmsman, to sail the way you are looking. Look at an island and he docks there. Ashore, T calls the ship to you. Hold T to stop the ship. On a raider, T marks her for every gun and Bo goes after her. Press T on her again and he lies side by side with every power in reach, a third time rail to rail, near enough to board. On loot, T sends the nearest free mate for it. |
+| C, at the wheel | Raise or drop the anchor with the lever beside you |
+| E | Tap: give the mates the order that makes most sense now, which stands in small letters under the compass; with nothing to be done there is none. Hold: guns, board her, a mate's ability, a mate's ultimate, save the ship, loot, carry and follow, with me or stay here, as you see fit. Lean the mouse and let go. With E held, 1 to 4 choose the mate, and Q and X are the short way to the ability and the ultimate. Bo has neither: the pirates you hire do |
 | M | The sea chart: islands, your ship, friends, the wind, what the crew have marked, and raiders and cargo while you can see them. The captain clicks a place and Bo sails there. M or Esc folds it up |
 | Hold R below deck | Patch holes, then nail planks over the damage. Planks bring the hull back, patches only stop the leak |
 | F with the bucket | Take it from the front of the mast, fill it below, throw it over the side (or click). The prompt counts how many are left |
