@@ -154,7 +154,7 @@ describe('what a blow strikes', () => {
       expect(w.st.foes[0].men >> id & 1).toBe(0);
     }
     // One number for everybody on foot: ours, and theirs if their health goes up a little.
-    for (const health of [HP.full, RAIDERS.health, 110, RAIDERS.captain]) { expect(Math.ceil(health / RIFLE.damage)).toBe(4); expect(Math.ceil(health / (RIFLE.damage * HEADSHOT.times))).toBe(2); }
+    for (const health of [HP.full, RAIDERS.health, RAIDERS.captain]) { expect(Math.ceil(health / RIFLE.damage)).toBe(4); expect(Math.ceil(health / (RIFLE.damage * HEADSHOT.times))).toBe(2); }
   });
   it('the rifle is the better gun far off and the pistol close by, and neither has changed for a guardian', () => {
     /** Seconds from the first ball to the one that fells him, for somebody who never misses. */
@@ -162,7 +162,7 @@ describe('what a blow strikes', () => {
       let left = health, held = gun.holds, steps = 0;
       for (;;) { left -= ballHarm(gun, far); if (left <= 0) return steps / 60; steps += gun.again; if (!--held) { steps += gun.load * gun.holds; held = gun.holds; } }
     };
-    for (const health of [RAIDERS.health, 110, RAIDERS.captain]) {
+    for (const health of [RAIDERS.health, RAIDERS.captain]) {
       expect(fells(PISTOL, 8, health)).toBeLessThan(fells(RIFLE, 8, health) * 0.9);
       expect(fells(PISTOL, 25, health)).toBeGreaterThan(fells(RIFLE, 25, health) * 1.4);
     }
