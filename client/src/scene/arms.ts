@@ -133,7 +133,8 @@ export class ArmsView {
     this.afloat = clamp(this.afloat + (wet ? dt : -dt) * 4, 0, 1); this.paddle += dt * 3.4;
     this.fly(dt);
     if (!right || !left) return;
-    this.sway(armed && sword ? 1 - this.fencer.live : 1, wet ? 0 : Math.min(1, speed / 4.6), dt);
+    // What a hand has hold of out in the world does not breathe with us, so neither does the hand.
+    this.sway(toil.on ? 0 : armed && sword ? 1 - this.fencer.live : 1, wet ? 0 : Math.min(1, speed / 4.6), dt);
     if (!eyes) { right.hide(); left.hide(); return; }
     if (toil.on || (!armed && toil.was)) { this.rod.visible = false; toil.pose(right, left, this.camera, dt); return; }
     toil.was = false; focus(this.camera, 1);

@@ -5,7 +5,7 @@ export const PARENT = [-1, 0, 1, 2, 3, 0, 5, 6, 7, 8, 0, 10, 11, 12, 13, 0, 15, 
 export const ARM = 25, JOINTS = 26;
 /** A finger's joints from the knuckle on: index, middle, ring, little. */
 export const FINGER = [[6, 7, 8, 9], [11, 12, 13, 14], [16, 17, 18, 19], [21, 22, 23, 24]] as const, THUMB = [1, 2, 3, 4] as const;
-export type Hold = 'hilt' | 'pistol' | 'rifle' | 'stock' | 'rod' | 'open' | 'bucket' | 'wheel' | 'loot' | 'fruit';
+export type Hold = 'hilt' | 'pistol' | 'rifle' | 'stock' | 'rod' | 'open' | 'bucket' | 'wheel' | 'rim' | 'loot' | 'fruit';
 /**
  * How a right hand lies on a thing, in that thing's own space, where it points along +z with +y up and right is -x. `at` is the wrist and
  * `turn` how the hand is turned. Fingers: spread, then the bend at the knuckle, the middle joint and the last, in radians. Thumb: the

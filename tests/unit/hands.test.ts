@@ -26,7 +26,7 @@ describe('hands', () => {
     const b = new THREE.Box3(); for (let i = 0; i < hand.nails; i++) if (hand.pos[i * 3 + 2] > hand.rest[0].elements[14]) b.expandByPoint(new THREE.Vector3().fromArray(hand.pos, i * 3));
     const s = b.getSize(new THREE.Vector3()); expect(s.z).toBeGreaterThan(0.15); expect(s.z).toBeLessThan(0.22);
   });
-  it.each(['hilt', 'pistol', 'rifle', 'rod', 'bucket', 'wheel', 'fruit'] as const)('closes on the %s: skin all round it, touching, and only the soft of the palm pressed in', (hold) => {
+  it.each(['hilt', 'pistol', 'rifle', 'rod', 'bucket', 'wheel', 'rim', 'fruit'] as const)('closes on the %s: skin all round it, touching, and only the soft of the palm pressed in', (hold) => {
     const feel = (HOLDS[hold] as Spec).feel!, far = laid(hold).map((p) => feel(p));
     // Flesh gives: the ball of the thumb and the pads flatten on what they hold. That is under the hand, where no eye gets.
     expect(Math.min(...far)).toBeGreaterThan(-0.0125); expect(far.filter((d) => d < -0.0045).length / far.length).toBeLessThan(0.05);

@@ -7,19 +7,23 @@ import { focus, seen, turned, type HandRig } from './hands.ts';
  * or with both palms round it, `hug` being how far round toward us, in radians.
  */
 const GRIPS: Record<number, { at: [number, number, number]; hug?: number }> = {
-  [LOAD.CHEST]: { at: [0.53, 0.2, 0] }, [LOAD.COFFER]: { at: [0.345, 0.13, 0] }, [LOAD.HOARD]: { at: [0.71, 0.3, 0] },
+  [LOAD.CHEST]: { at: [0.575, 0.27, -0.215] }, [LOAD.COFFER]: { at: [0.391, 0.1836, -0.146] }, [LOAD.HOARD]: { at: [0.71, 0.3, 0] },
   [LOAD.BARREL]: { at: [0.325, 0.46, 0], hug: 0.75 }, [LOAD.POWDER]: { at: [0.325, 0.46, 0], hug: 0.75 }, [LOAD.PLANKS]: { at: [0.645, 0.06, -0.12], hug: 0 },
 };
-/** The wheel's grips: how far out along a spoke, how many spokes, and where each hand likes to be, up from level. */
-const SPOKE = 0.545, SPOKES = 8, HOME = 0.62;
+/**
+ * The wheel. Each hand is closed on the rim, `RIM` metres out, between two of its spokes, and likes to be `HOME` up from level. It goes
+ * round with the wheel until it is `REACH` from there, then slides back along the rim for a new hold. Spun faster than `SPIN` radians a
+ * second no hand could follow: the rim runs through both. So they are on it at every moment.
+ */
+const RIM = 0.446, SPOKES = 8, HOME = 0.66, REACH = 0.62, SPIN = 5;
 const m = new THREE.Matrix4(), at = new THREE.Matrix4(), elbow = new THREE.Vector3(), low = new THREE.Vector3(), body = new THREE.Matrix4();
 
 /** What our own two hands are about when they hold no weapon. Whoever knows says so each frame; `ArmsView` lays the hands on it. */
 export class Toil {
   private kind: 'none' | 'bucket' | 'wheel' | 'load' | 'dig' | 'fruit' = 'none';
   private thing = new THREE.Matrix4(); private load = 0;
-  /** The spoke each hand has hold of. */
-  private spoke = [0, 0]; private turn = 0;
+  /** For each hand: where on the rim it has hold, as the wheel has it; where round the hub that is, as the ship has it; where it slides from, and how far it has got. */
+  private spot = [0, 0]; private round = [0, 0]; private from = [0, 0]; private slid = [1, 1]; private turn = 0; private turnWas = 0;
   get on(): boolean { return this.kind !== 'none'; }
   /** True while hands are still on their way down from the last job. */
   was = false;
@@ -52,20 +56,26 @@ export class Toil {
       const { at: [x, y, z], hug } = GRIPS[this.load];
       for (const [hand, s] of [[right, -1], [left, 1]] as const) {
         m.copy(at);
-        if (hug === undefined) m.multiply(body.makeTranslation(s * x, y, z)).multiply(body.makeRotationX(1.0));
+        if (hug === undefined) m.multiply(body.makeTranslation(s * x, y, z)).multiply(body.makeRotationX(1.25));
         else { const c = Math.cos(hug), n = Math.sin(hug); m.multiply(body.makeTranslation(s * x * c, y - 0.08, z - x * n)).multiply(body.makeRotationY(s * hug)); }
         low.set(s * 0.42, 0.6, -1.2).applyMatrix4(at); hand.to(hug === undefined ? 'wheel' : 'loot', m, low, dt, 0.18, 0);
       }
       return;
     }
-    // The wheel. Hands go round with it, and each lets go for the next spoke when its own has gone too far.
-    const roll = this.turn;
+    // The wheel.
+    const roll = this.turn, by = fresh ? 0 : roll - this.turnWas, fast = dt > 0 && Math.abs(by) / dt > SPIN, { spot, round, from, slid } = this; this.turnWas = roll;
     for (const [hand, s, i] of [[right, -1, 0], [left, 1, 1]] as const) {
-      const home = s > 0 ? HOME : Math.PI - HOME, step = Math.PI * 2 / SPOKES, best = Math.round((home - roll) / step);
-      if (fresh || Math.abs(this.spoke[i] * step + roll - home) > step * 0.8) this.spoke[i] = best;
-      const g = this.spoke[i] * step;
-      m.copy(at).multiply(body.makeRotationZ(roll + g - Math.PI / 2)).multiply(body.makeTranslation(0, SPOKE, 0));
-      low.set(s * 0.36, 0.05, -1.15).applyMatrix4(at); hand.to('wheel', m, low, dt, fresh ? 0.2 : 0.13, 0, this.spoke[i]);
+      const home = s > 0 ? HOME : Math.PI - HOME, step = Math.PI * 2 / SPOKES;
+      const take = (near: number): void => { spot[i] = (Math.round((near - roll) / step - 0.5) + 0.5) * step; from[i] = round[i]; slid[i] = 0; };
+      if (fresh) { take(home); slid[i] = 1; }
+      else if (fast) { round[i] += (home + 0.13 * Math.sin(roll + i * 2) - round[i]) * (1 - Math.exp(-dt * 14)); slid[i] = -1; }
+      // One hand at a time, unless it cannot wait; and it reaches toward where the rim is coming from.
+      else if (slid[i] < 0) take(round[i]);
+      else if (slid[i] === 1 && Math.abs(spot[i] + roll - home) > REACH && (slid[1 - i] === 1 || Math.abs(spot[i] + roll - home) > REACH * 1.5)) take(home - Math.sign(by) * 0.2);
+      if (slid[i] >= 0) { slid[i] = Math.min(1, slid[i] + (fresh ? 1 : dt / 0.16)); const k = slid[i]; round[i] = from[i] + (spot[i] + roll - from[i]) * (fresh ? 1 : k * k * (3 - 2 * k)); }
+      // Its thumb up along the rim, its palm to the outer edge.
+      m.copy(at).multiply(body.makeRotationZ(round[i] - (s > 0 ? 0 : Math.PI))).multiply(body.makeTranslation(s * RIM, 0, 0));
+      low.set(s * 0.42, -0.05, -1.05).applyMatrix4(at); hand.to('rim', m, low, dt, 0.18, 0);
     }
   }
 }

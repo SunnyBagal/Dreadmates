@@ -36,7 +36,9 @@ export const HOLDS = {
   rod: { held: models.ramrod, feel: round(0.0065, [0, 0, -0.2], [0, 0, 0.2]), grip: [0, 0, 0], axis: [0, 0, -1], ahead: [0.8, 0.2, 0.35], cross: [0.022, 0.0, 0.074], thumb: [0.028, 0.012, 0.012], nail: [1, 0.35, 0.2] },
   open: { held: rod(0.001, [9, 9, 9], [9, 9, 9.1]), grip: [0, 0, 0], axis: [0, 1, 0], ahead: [0, 0, 1], cross: [0, 0, 0.07], laid: { 0: [-0.03, 0.18, 0.24, 0.14], 1: [0, 0.22, 0.28, 0.16], 2: [0.02, 0.26, 0.3, 0.18], 3: [0.05, 0.3, 0.32, 0.2] }, thumb: [0.012, 0.062, 0.012], nail: [-0.2, 1, -0.2], loose: true, lies: [0.1, 0, 0.12, 0.15, 0] },
   bucket: { held: models.bucket, feel: round(0.0165, [-0.2, -0.0155, 0], [0.2, -0.0155, 0]), grip: [0, -0.0155, 0], axis: [1, 0, 0], ahead: [0.05, -0.1, 0.99], cross: [0.031, 0.0, 0.07], thumb: [0.036, 0.01, 0.008], nail: [1, 0.35, 0.2] },
-  // A wheel's spoke or rim, a rail, a rope: anything round and as thick as a broomstick.
+  // The rim of a ship's wheel, as good as straight for the width of a hand.
+  rim: { held: rod(0.035, [0, -0.16, 0], [0, 0.16, 0]), feel: round(0.0345, [0, -0.3, 0], [0, 0.3, 0]), grip: [0, 0, 0], axis: [0, 1, 0], ahead: [0.42, 0.22, 0.9], cross: [0.046, 0.0, 0.07], thumb: [0.05, 0.03, 0.0], nail: [1, 0.35, 0.2] },
+  // A handle, a rail, a rope: anything round and as thick as a broomstick.
   wheel: { held: rod(0.022, [0, -0.16, 0], [0, 0.16, 0]), feel: round(0.022, [0, -0.3, 0], [0, 0.3, 0]), grip: [0, 0, 0], axis: [0, 1, 0], ahead: [0.35, 0.18, 0.93], cross: [0.033, 0.0, 0.07], thumb: [0.036, 0.012, 0.008], nail: [1, 0.35, 0.2] },
   // Flat against the side of a chest, fingers spread along it.
   loot: { held: slab(0.3, 0.4, 0.5, 0.15, 0.2, 0), feel: (p: THREE.Vector3) => -p.x, grip: [0, 0.08, 0], axis: [0, 0.95, 0.35], ahead: [0.06, -0.35, 0.93], cross: [0.021, 0.0, 0.07], laid: { 0: [-0.12, -0.04, 0.1, 0.06], 1: [-0.02, -0.02, 0.12, 0.06], 2: [0.08, 0, 0.12, 0.08], 3: [0.2, 0.04, 0.1, 0.1] }, thumb: [-0.011, 0.075, -0.005], nail: [-1, 0.3, 0], lies: [-0.12, 0.05, 0.05, 0.08, 0] },

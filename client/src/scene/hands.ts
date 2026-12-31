@@ -129,5 +129,7 @@ export function turned(px: number, py: number, pz: number, rx: number, ry: numbe
 }
 /** From any space into the camera's, as the models have it. */
 export function seen(camera: THREE.Camera, world: THREE.Matrix4, out: THREE.Matrix4): THREE.Matrix4 {
+  // Where it is now, not where the last picture was taken from: under sail those are a hand's breadth apart.
+  camera.updateWorldMatrix(true, false);
   return out.copy(camera.matrixWorld).invert().multiply(world).premultiply(m.makeRotationY(Math.PI));
 }
