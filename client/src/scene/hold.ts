@@ -21,7 +21,7 @@ export class HoldDamage {
   private state = new Int8Array(HOLES).fill(-1);
   private level = 0;
 
-  constructor(env: Env, def: ShipDef) {
+  constructor(env: Env, def: ShipDef, /** Nothing but the water: nobody mends a raider from inside. */ bare = false) {
     this.def = def;
     const wood = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     const many = (b: Builder | THREE.BufferGeometry, mat: THREE.Material) => {
@@ -78,6 +78,7 @@ export class HoldDamage {
     this.water.frustumCulled = false;
     this.water.renderOrder = 3;
     this.group.add(this.water);
+    if (bare) this.group.remove(this.breaches, this.patches, this.jets, this.glows);
   }
 
   /** `ship` is her tilt. The water in her stays level with the world, so it runs to the low side. */

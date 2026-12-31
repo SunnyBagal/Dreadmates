@@ -235,9 +235,9 @@ describe('floating loot and food', () => {
     const gold = (table: typeof CARGO) => table.reduce((n, [kind, chance]) => n + worth(kind, 0) * chance, 0);
     expect(gold(CARGO)).toBeGreaterThan(100); expect(gold(CARGO)).toBeLessThan(150);
     expect(gold(PRIZES) / gold(CARGO)).toBeGreaterThan(1.8); expect(gold(PRIZES) / gold(CARGO)).toBeLessThan(2.3);
-    // And that is what is handed over.
+    // And that is what lies in her hold.
     let got = 0; const n = 200;
-    for (let i = 0; i < n; i++) { for (const a of st.loot) if (a !== haul.chest) a.kind = LOOT.NONE; haul.prize(true, 50, 50); for (const a of st.loot) if (a !== haul.chest && a.kind) got += worth(a.kind, 0) / n; }
+    for (let i = 0; i < n; i++) { for (const a of st.loot) if (a !== haul.chest) a.kind = LOOT.NONE; haul.lade(0); for (const a of st.loot) if (a !== haul.chest && a.kind) got += worth(a.kind, 0) / n; haul.forget(0, pose); }
     expect(got / gold(PRIZES)).toBeGreaterThan(0.85); expect(got / gold(PRIZES)).toBeLessThan(1.15);
   });
   it('stows a whole voyage of finds on deck without piling them on one spot', () => {

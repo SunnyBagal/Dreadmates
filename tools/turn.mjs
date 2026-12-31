@@ -32,7 +32,8 @@ export function next(list) {
 }
 /** Waits for a place. `slot` keeps the ports of two browser runs apart. `free` gives the place back; so does dying. */
 export async function take(how, what = '') {
-  const id = `${Date.now()}-${String(process.pid).padStart(6, '0')}`, t = { id, how, pid: process.pid, what: what.slice(0, 120), at: process.cwd(), since: Date.now(), running: false, slot: 0 };
+  // Places go by name, and a landing goes before everything else that waits: DM_FIRST=1.
+  const id = `${process.env.DM_FIRST ? '0' : ''}${Date.now()}-${String(process.pid).padStart(6, '0')}`, t = { id, how, pid: process.pid, what: what.slice(0, 120), at: process.cwd(), since: Date.now(), running: false, slot: 0 };
   await locked(() => write(t));
   for (let told = 0; ; ) {
     const ok = await locked(() => {

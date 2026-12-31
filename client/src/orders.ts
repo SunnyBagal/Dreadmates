@@ -238,7 +238,7 @@ export class Orders {
     this.who = -1; p.told = this.under(-1);
     const order = wise(p);
     if (order === this.tapped) return;
-    this.tapped = order; this.word.textContent = `${orderName(order)}. Hold: orders, powers`;
+    this.tapped = order; this.word.textContent = `${orderName(order)}. Hold: powers`;
   }
 
   /** Once a frame: words over heads. Someone out of sight is heard all the same, with their name. */

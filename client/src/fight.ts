@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  FOES, GUN, LOOT, BODIES, MORTAR, RAIDER, STATION, ballAt, barrel, clamp, groundHeight, hullHalfWidth, launch, layOf, muzzle, reloadOf, shipToWorld, sweepShip, traverseOf, WARE,
+  FOES, MEN, floatsFor, GUN, LOOT, BODIES, MORTAR, RAIDER, STATION, ballAt, barrel, clamp, groundHeight, hullHalfWidth, launch, layOf, muzzle, reloadOf, shipToWorld, sweepShip, traverseOf, WARE,
   type PlayerInput, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
@@ -37,7 +37,6 @@ const NEWS: Record<string, string> = {
   'ace-6': 'Silk is with them, about to hide the ship! Shoot now.', 'ace-7': 'Saffron is with them, dishing out soup! Spill it, or they all heal.',
   'trick-cut': 'The line is cut!', 'trick-spoilt': 'That put a stop to it!',
   boarders: 'Boarders! Swords out!', surprise: 'They never saw it coming! Twice the harm.',
-  'foe-taken': 'She strikes her colours! Her cargo is ours.',
   'foe-spares': 'They have had their sport, and let you go. Mend her, and try the next one.',
   'foe-leaves': 'The raiders turn away. They keep clear of the islands.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
   'lair-found': 'Widowmaw. The charts say nothing of it, and sailors will not speak of it.', 'lair-quiet': 'The island is quiet. For now.', 'hoard-sunk': 'The hoard has gone to the bottom!',
@@ -281,6 +280,10 @@ export class Fight {
         const [, kind, left] = m.id.split(':').map(Number);
         this.tell(dugUp(kind, left));
         this.audio.find(kind === LOOT.CHEST, kind === LOOT.CHEST || kind === LOOT.COFFER);
+      } else if (m.id === 'foe-taken') {
+        // Whichever of them has nobody left standing.
+        let wet = 0; for (let i = 0; i < FOES; i++) { const f = net.voyage.foes[i]; if (f?.is && !(f.men & MEN.all)) wet = Math.max(wet, f.ship?.flood ?? 0); }
+        this.tell(`She strikes her colours! Her cargo is below, and she floats for ${Math.floor(floatsFor(wet) / 5) * 5} seconds.`);
       } else { this.tell(NEWS[m.id] ?? ''); if (m.id === 'sunk') this.audio.bell(5); }
       if (m.id === 'raised') this.audio.coins(false);
       if (m.id === 'new-ship') this.loading.fill(0);

@@ -7,6 +7,7 @@ import {
 import { CrewMesh, type CrewView } from './scene/crew.ts';
 import type { Env } from './scene/env.ts';
 import { lookOf } from './scene/newcomers.ts';
+import { HoldDamage } from './scene/hold.ts';
 import { RaiderCrew } from './scene/raiders.ts';
 import { ShipMesh, type ShipPose } from './scene/shipmesh.ts';
 import type { Wake } from './scene/wake.ts';
@@ -26,6 +27,10 @@ export class FoeView {
   /** Add this to `S.foe`, `S.fx` and the rest to read her fields. */
   readonly o: number;
   readonly ship: ShipMesh;
+  /** She has struck, and the sea has begun to come in: time to be off her. */
+  filling = false; private wet = -1;
+  /** The water in her hold. */
+  private readonly bilge: HoldDamage;
   readonly crew: CrewMesh[];
   readonly men: RaiderCrew;
   readonly pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
@@ -50,6 +55,7 @@ export class FoeView {
     this.men = new RaiderCrew(id);
     this.ship = new ShipMesh(env, RAIDER, true, light, this.fired);
     this.ship.group.matrixAutoUpdate = false;
+    this.bilge = new HoldDamage(env, RAIDER, true); this.ship.group.add(this.bilge.group);
     this.crew = RAIDER_POSTS(RAIDER).map(({ x, y, z }, i) => {
       const c = new CrewMesh(i ? RAIDER_LOOK : 4, env, light, this.fired);
       c.group.position.set(x, y, z);
@@ -116,6 +122,9 @@ export class FoeView {
     if (!this.is(T)) this.ship.fly(RAIDER_FLAGS[(voyage + this.id) % RAIDER_FLAGS.length]);
     const on = this.is(T) > 0 && T[S.fflood + o] < 1.97, d = RAIDER;
     this.ship.group.visible = on;
+    // How wet she was when she struck. Anything over that is the end of her.
+    if (this.is(T) === 3) { if (this.wet < 0) this.wet = T[S.fflood + o]; } else this.wet = -1;
+    this.filling = this.wet >= 0 && T[S.fflood + o] > this.wet + 0.01;
     if (!on) return;
     const r = this.rig;
     r.wheel = T[S.fwheel + o]; r.sail = T[S.fsail + o]; r.trim = T[S.ftrim + o]; r.heading = T[S.fheading + o]; r.wind = windDirection(t);
@@ -128,6 +137,8 @@ export class FoeView {
     });
     this.ship.update(r, T[S.storm]);
     this.ship.hurt(this.hull);
+    this.bilge.group.visible = this.ship.open;
+    if (this.ship.open) this.bilge.update([], Math.min(1, T[S.fflood + o]), this.tilt, t, dt);
     wake.ship(this.pose.x, this.pose.z, this.pose.heading, T[S.fspeed + o], dt, d, this.id + 1);
     this.men.update(this.crew, this.view, r.wheel, to, t, T, dt);
     this.crossed(ours);
