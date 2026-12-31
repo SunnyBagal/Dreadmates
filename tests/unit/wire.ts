@@ -1,4 +1,5 @@
-import { Reflection } from '../../server/node_modules/@colyseus/schema';
+// @ts-expect-error Node wants the very file, and there are no types beside it.
+import { Reflection } from '../../server/node_modules/@colyseus/schema/build/index.mjs';
 import { TestRoom, idle } from './room.ts';
 import type { PlayerInput } from '@dreadmates/shared';
 

@@ -40,6 +40,9 @@ interface Call { line: Line; x: number; z: number; at: number }
 export class Lookout {
   private box = document.createElement('div'); private face = document.createElement('canvas'); private who = document.createElement('b'); private said = document.createElement('span');
   private left = 0; private look = 0;
+  /** How far down the screen the box reaches while it is up, in dots, or 0. What else stands in the middle keeps below. */
+  bottom = 0;
+  private news = document.getElementById('news')!; private under = '';
   private waits: Call[] = [];
   /** When each raider was last in sight, and when we first saw her this time. */
   private raiders = [0, 1].map(() => ({ last: -99, first: -99 }));
@@ -68,7 +71,7 @@ export class Lookout {
 
   /** Once a frame. `ours` is our ship as drawn, and `feet` where each of the crew stands in the world. */
   update(net: Net, fight: Fight, ours: Pose, sight: number, playing: boolean, feet: (slot: number) => Place, voices: Voices | undefined, dt: number): void {
-    if (this.left > 0 && (this.left -= dt) <= 0) this.box.hidden = true;
+    if (this.left > 0) { if ((this.left -= dt) <= 0) { this.box.hidden = true; this.bottom = 0; } else if (this.news.textContent !== this.under) this.place(); }
     if ((this.look -= dt) > 0) return;
     this.look = 0.2;
     const now = performance.now() / 1000;
@@ -139,5 +142,13 @@ export class Lookout {
     this.who.textContent = h.hero ? net.nameOf(h.slot) || heroOf(h.hero)!.name : 'Bo';
     this.said.textContent = WORDS[h.hero]?.[line] ?? line;
     this.box.dataset.side = side; this.box.hidden = false; this.left = SHOWN;
+    this.box.style.top = ''; this.place();
+  }
+  /** Stands under the big news, however many lines that takes. It goes down for it and not up again, so nobody has to chase the words. */
+  private place(): void {
+    this.under = this.news.textContent!;
+    const low = this.under ? this.news.getBoundingClientRect().bottom + 12 : 0;
+    if (low > this.box.offsetTop) this.box.style.top = `${Math.round(low)}px`;
+    this.bottom = this.box.offsetTop + this.box.offsetHeight;
   }
 }
