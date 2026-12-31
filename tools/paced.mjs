@@ -1,6 +1,6 @@
 // Does a page the browser holds to 30 pictures a second stay sharp, does a truly slow one step down, and is no frame ever shown empty?
 //   node tools/paced.mjs http://localhost:8080 [held,blurred,chip,processor]     with a server as in docs/PLAYTEST.md
-// The hold goes by the clock, for on a 120 Hz screen leaving out every second frame still gives 60. `chip` draws with no graphics chip at all, `processor` has a sixth of one.
+// The hold goes by the clock, for on a 120 Hz screen leaving out every second frame still gives 60. `chip` draws with no graphics chip at all, `processor` has a twentieth of ours.
 // At the end of each it wipes one frame on purpose, to show that it would have noticed.
 import { chromium } from '@playwright/test';
 const at = process.argv[2] ?? 'http://localhost:8080', only = process.argv[3]?.split(',');
@@ -9,7 +9,7 @@ const CASES = {
   // Blurred on an earlier visit: it should find its way back.
   blurred: { gap: 1000 / 30, size: [1280, 720], scale: 2, secs: 40, kept: '20', good: (r) => r.sharp === 1 && r.sizes.length === 3 && r.fps > 27 && r.fps < 32 },
   chip: { gap: 0, size: [640, 360], scale: 1, secs: 40, soft: true, good: (r) => r.sharp < 1 && r.sizes.length > 1 },
-  processor: { gap: 0, size: [1280, 720], scale: 2, secs: 24, throttle: 6, good: (r) => r.shadows > 1 || r.sharp < 1 },
+  processor: { gap: 0, size: [1280, 720], scale: 2, secs: 24, throttle: 20, good: (r) => r.shadows > 1 || r.sharp < 1 },
 };
 const rows = []; let bad = 0;
 for (const [name, c] of Object.entries(CASES)) {

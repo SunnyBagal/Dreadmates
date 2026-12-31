@@ -24,7 +24,7 @@ const look = (p) => p.evaluate(() => { const d = window.__dm, n = d.net(), v = n
   return { t: v.t, me: { x: me.x, y: me.y, z: me.z, frame: me.frame, station: me.station, slot: n.slot }, hp: n.hp, ult: v.ults[n.slot], ship: { x: s.x, z: s.z, flood: s.flood, heading: s.heading }, crew: n.crewSize, calling: v.calling.hero, mark: v.mark,
     foes: [...v.foes].map((f, i) => ({ is: f.is, men: f.men, x: f.ship?.x, z: f.ship?.z, flood: f.ship?.flood, y: d.fight().foes[i].pose.y, far: f.ship ? Math.hypot(f.ship.x - s.x, f.ship.z - s.z) : Infinity })), works: [...v.works].filter((w) => w.kind).map((w) => ({ kind: w.kind, slot: w.slot, frame: w.frame, x: w.x, y: w.y, z: w.z, n: w.n })) }; });
 /** Being set down somewhere by a test command is not a correction. */
-const calm = () => Promise.all(browser.contexts().map((c) => c.pages()[0].evaluate(() => { window.jump = 0; })));
+const calm = () => Promise.all(browser.contexts().map((c) => c.pages()[0].evaluate(() => { window.jump = window.__dm.net().correction = 0; })));
 const news = (p) => p.evaluate(() => window.news);
 /** Turns the head towards a place on the sea, `down` below level. */
 const face = (p, x, z, down = 0) => p.evaluate(([x, z, down]) => { const d = window.__dm, s = d.net().voyage.ship, me = d.self(), on = me.frame === 0, c = Math.cos(s.heading), k = Math.sin(s.heading), X = on ? s.x + me.x * c + me.z * k : me.x, Z = on ? s.z - me.x * k + me.z * c : me.z; d.controls.yaw = Math.atan2(x - X, z - Z) - (on ? s.heading : 0); d.controls.pitch = -down; }, [x, z, down]);
@@ -49,7 +49,6 @@ const gunner = (p) => p.evaluate(() => {
 });
 const wait = async (p, ms, until) => { const from = Date.now(); let s = await look(p); while (!until(s) && Date.now() - from < ms) { await p.waitForTimeout(150); s = await look(p); } return s; };
 try {
-  if (what === 'keg') for (const w of WHO) w[1] = 2;
   const crew = [await page(WHO[0])], room = await crew[0].evaluate(() => window.__dm.net().room.roomId);
   crew.push(...await Promise.all(WHO.slice(1).map((w) => page(w, room))));
   const [marlow, wick] = crew; let s = await look(marlow);
@@ -82,11 +81,14 @@ try {
     const told = (await news(crew[2])).filter((n) => n.type === 'ult').map((n) => `${n.hero} ${n.k}`); say(['9 call', '9 on', '9 over', '10 call', '10 on', '10 over'].every((k) => told.includes(k)), `Rook, who did nothing, was told of both: ${told.join(', ')}`);
   }
   if (what === 'keg') {
-    // All four play Ember, and each lobs a keg at another man of hers, where their own page shows him and will show him when it lands.
+    // Nobody can choose a hero who is taken, so a test command makes all four Ember. Each lobs a keg at another man of hers, where their own page shows him and will show him when it lands.
     await test(marlow, { anchor: 1, sail: 0, speed: 0, storm: 0, mates: false, holdFire: true, foe: { far: 24, bearing: 1.5, heading: 0 }, aces: [1, 6] });
-    await Promise.all(crew.map(async (p, i) => test(p, { place: [1.2, await p.evaluate(() => window.__dm.net().ship.deck), 3 - i * 2] })));
+    await Promise.all(crew.map(async (p, i) => test(p, { hero: 2, place: [1.2, await p.evaluate(() => window.__dm.net().ship.deck), 3 - i * 2] })));
     await marlow.waitForTimeout(1500); await calm(); console.log(`        the line is ${(await marlow.evaluate(() => window.__dm.net().ping)).toFixed(0)} ms, and she lies ${(await look(marlow)).foes[0].far.toFixed(0)} m off`);
     for (const [i, p] of crew.entries()) {
+      // Within a fair throw: past 30 m it is in the air for two seconds, and she turns meanwhile.
+      s = await wait(p, 40_000, (o) => o.foes[0].far < 28);
+      const mine = async () => (await news(p)).filter((n) => n.type === 'able' && n.k === 'lob' && n.slot === s.me.slot), had = (await mine()).length;
       const aim = await p.evaluate((i) => new Promise((done) => {
         const d = window.__dm, turn = (v) => Math.atan2(Math.sin(v), Math.cos(v)), man = () => { const g = d.fight().foes[0].crew[i].group; g.updateWorldMatrix(true, false); const e = g.matrixWorld.elements; return { x: e[12], y: e[13] + 1.1, z: e[14], t: performance.now() }; };
         const { G, SPEED, UP, DROP } = { G: 15, SPEED: 25, UP: 0.16, DROP: 0.15 }, path = []; let n = 0;
@@ -103,23 +105,23 @@ try {
         }; f();
       }), i);
       await p.waitForTimeout(700); if (i === 1) await shot(p, 'flying'); await p.waitForTimeout(900);
-      const lob = (await news(p)).filter((n) => n.type === 'able' && n.k === 'lob').at(-1), at = (await look(p)).works.filter((w) => w.kind === WORK.KEG && w.slot === (lob?.slot ?? -1))[0];
+      const lob = (await mine())[had], at = lob && (await look(p)).works.find((w) => w.kind === WORK.KEG && w.slot === lob.slot);
       say(at && (at.frame === FRAME.FOE), `keg ${i + 1}, at a man ${aim.far.toFixed(0)} m off going ${aim.speed.toFixed(1)} m/s, aimed within ${(aim.off * 57.3).toFixed(1)} degrees: ${!lob ? 'was never thrown' : !at ? 'has gone' : at.frame === FRAME.FOE ? `sticks aboard her at ${at.x.toFixed(1)}, ${at.y.toFixed(1)}, ${at.z.toFixed(1)}` : at.frame === FRAME.WATER ? 'fell in the sea' : `is in frame ${at.frame}`}`);
       await shot(p, `keg-${i + 1}`);
     }
     await marlow.waitForTimeout(6000); s = await look(marlow); await shot(marlow, 'after');
-    const told = (await news(marlow)).filter((n) => n.type === 'able' || n.type === 'blast'); console.log(`        told: ${told.map((n) => n.k ?? n.type).join(', ')}; her water ${s.foes[0].flood?.toFixed(2)}, men ${s.foes[0].men.toString(2)}`);
+    const told = (await news(marlow)).filter((n) => n.type === 'able' || n.type === 'blast'); console.log(`        told: ${told.map((n) => `${n.k ?? n.type}${n.slot ?? ''}`).join(', ')}; her water ${s.foes[0].flood?.toFixed(2)}, men ${s.foes[0].men.toString(2)}`);
   }
   if (what === 'pair') {
     await Promise.all(crew.map((p, i) => test(p, { station: 10 + i })));
     await test(marlow, { foe: { far: 100, bearing: 1.1, heading: 0 }, foe2: { far: 110, bearing: -1.2, heading: 0 }, aces: [2, 7], aces2: [5, 6] }); await marlow.waitForTimeout(1000);
     s = await look(marlow); say(s.foes.every((f) => f.is === 1), `two raiders, at ${s.foes.map((f) => f.far.toFixed(0)).join(' and ')} m`);
-    await Promise.all(crew.map(gunner)); await marlow.waitForTimeout(6000); await Promise.all(crew.map((p, i) => shot(p, `fight-${WHO[i][0]}`)));
-    const from = Date.now(); let low = 100, wet = 0, both; while (Date.now() - from < 105_000) { const all = await Promise.all(crew.map(look)); low = Math.min(low, ...all.map((o) => o.hp)); wet = Math.max(wet, all[0].ship.flood); if (all[0].foes.every((f) => f.is !== 1) || all[0].ship.flood >= 1) { both = true; break; } await marlow.waitForTimeout(400); }
+    await calm(); await Promise.all(crew.map(gunner)); await marlow.waitForTimeout(6000); await Promise.all(crew.map((p, i) => shot(p, `fight-${WHO[i][0]}`)));
+    const from = Date.now(), log = []; let low = 100, wet = 0, both; while (Date.now() - from < 105_000) { const all = await Promise.all(crew.map(look)); low = Math.min(low, ...all.map((o) => o.hp)); wet = Math.max(wet, all[0].ship.flood); if (Date.now() - from > log.length * 8000) { const o = all[0]; log.push(`        ${String(Math.round((Date.now() - from) / 1000) + 6).padStart(4)} s  ours ${(o.ship.flood * 100).toFixed(0)}%  ${o.foes.map((f) => (f.is === 1 ? `${f.far.toFixed(0)} m ${((f.flood ?? 0) * 100).toFixed(0)}%` : ['gone', '', 'sinking', 'taken'][f.is])).join('  ')}  ${await marlow.evaluate(() => [...document.querySelectorAll('*')].filter((e) => !e.children.length && /^Bo$/.test(e.textContent)).map((e) => e.parentElement.textContent)[0] ?? '')}`); } if (all[0].foes.every((f) => f.is !== 1) || all[0].ship.flood >= 1) { both = true; break; } await marlow.waitForTimeout(400); }
     await Promise.all(crew.map((p, i) => shot(p, `end-${WHO[i][0]}`))); s = await look(marlow);
     const all = await news(marlow), hits = all.filter((n) => n.type === 'hit' && n.k === 'ship');
     say(both, `${both ? 'the fight ended' : 'no end'} after ${((Date.now() - from) / 1000 + 6).toFixed(0)} s: raiders ${s.foes.map((f) => ['gone', 'sailing', 'sinking', 'taken'][f.is]).join(' and ')}. We hit ${hits.filter((n) => n.ship).length} times, they hit ${hits.filter((n) => !n.ship).length}, most water ${wet.toFixed(2)}, least health ${low}`);
-    console.log(`        news: ${all.filter((n) => n.type === 'news').map((n) => n.id).join(', ')}`);
+    console.log(log.join('\n')); console.log(`        news: ${all.filter((n) => n.type === 'news').map((n) => n.id).join(', ')}`);
   }
   if (what === 'loss') {
     // Holed and half full already, against a hard pair. Nobody lifts a hand but Tully, who jumps.
