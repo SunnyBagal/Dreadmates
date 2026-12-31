@@ -120,7 +120,7 @@ function design(p: Plan): Island {
 export const HOME = design({
   id: 0, name: 'Lantern Cove', x: -60, z: -400, r: 42, wobble: [[2, 0.09, 0.6], [3, 0.06, 2], [5, 0.03, 1]],
   hills: [{ x: 14, z: 10, r: 24, h: 8 }], flats: [{ x: -21, z: 0, r: 7, h: 1.9 }, { x: -12, z: -17, r: 5, h: 2.3 }],
-  side: -1, pier: true, palms: 17, seed: 3, sites: [], fruit: [{ x: -25, z: 4.5 }],
+  side: -1, pier: true, palms: 17, seed: 3, sites: [{ x: 18.5, z: 13.5, clue: 'behind the watchtower on the hill' }, { x: 21, z: -21.5, clue: 'by the grey rocks on the far beach' }, { x: -4.5, z: 29.5, clue: 'beside the lone rock at the north end' }], fruit: [{ x: -25, z: 4.5 }],
   props: [
     at('structure-roof', -12, -17, 0.3, 1.5), at('crate-bottles', -14.2, -13.6, 0.7), at('barrel', -10, -13.4, 0, 0.8), at('structure', -17, 8, -0.2, 1.4), at('crate', -20, 9.4, 0.4),
     at('boat-row-large', -31, 14, 0.9, 1.5), at('flag-high-pennant', -27.5, -3.6, 1.2, 1.5), at('tower-watch', 14, 10, 0.4, 1.7), at('barrel', -28, -7, 0, 0.75), at('barrel', -29, -8, 0, 0.7), at('fire', -20, -7.5, 0, 1),

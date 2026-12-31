@@ -1,5 +1,5 @@
 import './seachart.css';
-import { BODIES, CHART, FRAME, ISLANDS, LAIR, LOOT, ROCKS, SPY, TREASURE, digSite, DRAWN, edgeAt, isUnder, islandAt, isleOn, openWater, rng, windDirection, type Island, type Pose, type Vec3 } from '@dreadmates/shared';
+import { BODIES, CHART, FRAME, ISLANDS, LAIR, LOOT, ROCKS, SPY, digSite, DRAWN, edgeAt, richLeft, richOf, isUnder, islandAt, isleOn, openWater, rng, windDirection, type Island, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Controls } from './controls.ts';
 import type { Fight } from './fight.ts';
 import { glimpse, islandLabel, type Goal } from './goal.ts';
@@ -81,7 +81,7 @@ export class SeaChart {
 
     // The X, from when one of us has stood on that beach, for as long as the chest lies under it.
     const chest = v.loot[0], buried = !!chest && chest.kind === LOOT.CHEST && chest.deep && chest.frame === FRAME.LAND;
-    if (this.shown !== v.voyage) for (let i = 0; i < BODIES; i++) if (T[S.crew + i * C.size + C.on] === 1 && islandAt(feet(i).x, feet(i).z, 20) === TREASURE) this.shown = v.voyage;
+    if (this.shown !== v.voyage) for (let i = 0; i < BODIES; i++) if (T[S.crew + i * C.size + C.on] === 1 && islandAt(feet(i).x, feet(i).z, 20) === digSite(v.site).isle) this.shown = v.voyage;
     if (buried && this.shown === v.voyage) { const s = digSite(v.site); ink(g, RED, 3.4 * u); cross(g, X(s.x), Y(s.z), 7 * u); }
     else if (goal.title) { ink(g, GOLD, 2.4 * u); g.setLineDash([5 * u, 4 * u]); ring(g, X(goal.x), Y(goal.z), 33 * u); g.setLineDash([]); }
 
@@ -98,6 +98,8 @@ export class SeaChart {
       if (l.kind === LOOT.NONE || l.by || l.deep || l.frame !== FRAME.WATER || Math.hypot(l.x - eye.x, l.z - eye.z) > reach) continue;
       g.fillStyle = GOLD; g.fillRect(X(l.x) - 3.5 * u, Y(l.z) - 3.5 * u, 7 * u, 7 * u);
     }
+    // What the crew have found out about each island, under its name.
+    for (const i of ISLANDS) { const r = v.riches[i.id], what = richOf(r); if (what) label(g, richLeft(r) ? `${what.name}, ${richLeft(r)} left` : `${what.name}, all taken`, X(i.x), Y(i.z) + i.r * k * 1.15 + 42 * u, 14 * u, richLeft(r) ? GOLD : INK); }
     // Our ship, kept on the paper when she is beyond its edge.
     const ex = Math.max(16 * u, Math.min(w - 16 * u, sx)), ey = Math.max(16 * u, Math.min(h - 16 * u, sy));
     hull(g, ex, ey, ship.heading, 11 * u, SEA);

@@ -288,7 +288,7 @@ describe('the Bellwarden', () => {
 
 describe('tricks that must not win', () => {
   const FAST = 0.75;
-  /** Someone who never misses, a ball for `RIFLE.damage` every `FAST` seconds, and never eats. */
+  /** Someone who never misses, a ball for 34 every `FAST` seconds, and never eats. */
   const shoot = (seconds: number, stand: (p: ReturnType<typeof crewOf>, t: number, w: ReturnType<typeof island>) => void) => {
     const w = island(9), p = crewOf(w.st, 0, LAIR.x - 30, LAIR.z);
     let wait = 2; w.guards.rouse();

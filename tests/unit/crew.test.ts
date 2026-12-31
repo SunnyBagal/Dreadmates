@@ -126,7 +126,11 @@ describe('the captain', () => {
     expect(st.level).toBe(2);
     expect(p).toMatchObject({ frame: FRAME.SHIP, grounded: true });
     expect(p.y).toBeCloseTo(BRIG.deck, 2);
-    for (const l of st.loot) if (l.kind && l.frame === FRAME.SHIP) expect(l.y).toBeCloseTo(BRIG.deck, 2);
+    // Stowed as the mates would: each on the floor of the new ship's hold, or on her deck, and in a place of its own.
+    const cargo = st.loot.filter((l: any) => l.kind && l.frame === FRAME.SHIP);
+    expect(cargo).toHaveLength(2);
+    for (const l of cargo) expect(Math.min(Math.abs(l.y - BRIG.deck), Math.abs(l.y - BRIG.hold.floor))).toBeLessThan(0.005);
+    expect(Math.hypot(cargo[0].x - cargo[1].x, cargo[0].z - cargo[1].z)).toBeGreaterThan(0.6);
     // Another room still has its own.
     expect(new TestRoom().room.state.level).toBe(1);
   });

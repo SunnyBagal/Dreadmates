@@ -151,6 +151,8 @@ export class Sails {
       if (!seen) { s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${RENT}`).replace('#include <map_fragment>', '#include <map_fragment>\nif (uTorn + uRag > 0.0 && rent() < 0.0) discard;'); return; }
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${RENT}\nuniform vec3 uSunDir, uSun; uniform float uDark;\nfloat set3(float seed) { return vSail.y > 0.0 ? 1.0 : 0.0; }\n${LOOK.replace('tall = vSail.y', 'tall = abs(vSail.y)')}`)
         .replace('#include <map_fragment>', /* glsl */ `
+          // Cloth you stand right beside is left out, as ropes are, or a rolled sail would fill the view.
+          if (dot(vViewPosition, vViewPosition) < 3.2) discard;
           float gap = uTorn + uRag > 0.0 ? rent() : 1.0; if (gap < 0.0) discard;
           diffuseColor.rgb = canvas() * mix(0.5, 1.0, smoothstep(0.0, 0.014, gap));`)
         .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>

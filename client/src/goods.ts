@@ -8,8 +8,21 @@ const GOODS: Record<number, { the: string; lift: string; afloat: string; some: s
   [LOOT.BARREL]: { the: 'the barrel', lift: 'Pick up the barrel', afloat: 'barrel', some: 'A barrel of goods' },
   [LOOT.POWDER]: { the: 'the powder keg', lift: 'Pick up the powder keg, gently', afloat: 'powder keg', some: 'A keg of gunpowder' },
   [LOOT.PLANKS]: { the: 'the planks', lift: 'Pick up the repair planks', afloat: 'planks', some: 'Repair planks' },
+  [LOOT.RUM]: { the: 'the rum', lift: 'Pick up the cask of rum', afloat: 'cask of rum', some: 'A cask of rum' },
+  [LOOT.SPICE]: { the: 'the spice', lift: 'Pick up the spice. Keep it out of the sea', afloat: 'sack of spice', some: 'A sack of spice' },
+  [LOOT.SILVER]: { the: 'the silver', lift: 'Lift the silver. It is heavy', afloat: 'silver', some: 'Silver bars' },
+  [LOOT.PEARLS]: { the: 'the pearls', lift: 'Take the shell of pearls', afloat: 'pearls', some: 'A shell full of pearls' },
+  [LOOT.RELIC]: { the: 'the idol', lift: 'Lift the idol. It breaks if you fall', afloat: 'idol', some: 'An old idol' },
   [LOOT.FRUIT]: { the: 'the fruit', lift: 'Take the fruit', afloat: 'fruit', some: 'Fruit' },
 };
+/** Things that go straight to the bottom. */
+export const sinks = (kind: number): boolean => kind === LOOT.CHEST || kind === LOOT.COFFER || kind === LOOT.HOARD || kind === LOOT.SILVER || kind === LOOT.PEARLS || kind === LOOT.RELIC;
+/** What to say when the crew find out what an island holds. */
+export function foundOut(isle: string, which: number, left: number): string {
+  const how = ['It floats, so throw it over the side if you must.', 'The sea spoils it, so do not swim far with it.', 'It is heavy, and it sinks.', 'It lies on the sea bed off the beach. Look for bubbles, and dive.', 'Carry it gently: it breaks if you fall.'][which];
+  const what = ['casks of rum', 'sacks of spice', 'loads of silver', 'shells of pearls', 'old idols'][which], one = ['a cask of rum', 'a sack of spice', 'a load of silver', 'a shell of pearls', 'an old idol'][which];
+  return `${isle} hides ${left === 1 ? one : `${left} ${what}`}. ${how}`;
+}
 const NOTHING = { the: 'it', lift: 'Pick it up', afloat: 'loot', some: 'Something' };
 /** What to shout when a find comes up. `left` is how many still lie below it. */
 export function dugUp(kind: number, left: number): string {
