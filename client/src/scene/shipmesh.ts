@@ -3,32 +3,15 @@ import { HOUSE_DOOR, captainsRoom, roomHalfWidth, GUN, MAST_LADDER, TRIM_MAX, ca
 import { Builder, type V } from './build.ts';
 import { CARD, cardTexture, compassCard, helmCompass, itemMaterial } from './models/index.ts';
 import type { Env } from './env.ts';
-import { FlagCloth, flagTint } from './flag.ts';
-import { SAIL_MARK, sailTexture, woodTextures } from './textures.ts';
+import { FlagCloth } from './flag.ts';
+import { OUR_CLOTH, RAIDER_CLOTH, Sails } from './sails.ts';
+import { rigOf } from './rigs.ts';
+import { woodTextures } from './textures.ts';
 import { bakeLamps } from './bake.ts';
 import { submerge, surface } from './water.ts';
 import { Wounds } from './wounds.ts';
 
 const OAK = 0xa9693a, OAK_DARK = 0x6b3d22, DECK = 0xc79a62, TAR = 0x2f211c, RED = 0x9c2f26, GOLD = 0xe0a43a, ROPE = 0xc9a86a, PINE = 0xd9b27a;
-
-/** Shot holes and rips in a sail, more and wider as `uTorn` rises to 1. `rent` is below zero where the cloth is gone. */
-const TORN = /* glsl */ `
-varying vec2 vCloth; uniform float uTorn;
-float rent(vec2 q) {
-  float far = 1.0;
-  for (int i = 0; i < 9; i++) {
-    float n = float(i), big = smoothstep(n / 9.0, n / 9.0 + 0.3, uTorn);
-    vec2 c = vec2(0.1 + 0.8 * fract(n * 0.618 + 0.21), 0.16 + 0.7 * fract(n * 0.755 + 0.4)), d = (q - c) * vec2(1.0, 0.8);
-    float a = atan(d.y, d.x), r = (0.028 + 0.03 * fract(n * 0.37)) * (1.0 + 0.24 * sin(a * 5.0 + n) + 0.16 * sin(a * 11.0 + n * 2.0));
-    if (big > 0.0) far = min(far, length(d) - r * big);
-    // Every third one has run down to the foot of the sail.
-    if (i % 3 == 1 && big > 0.4 && q.y < c.y) far = min(far, abs(q.x - c.x - sin(q.y * 31.0 + n) * 0.006) - (0.004 + 0.034 * (c.y - q.y)) * big);
-  }
-  return far;
-}`;
-/** Goes where a sail's colour is worked out. Frayed and dirty at the edge. */
-const TEAR = /* glsl */ `
-if (uTorn > 0.0) { float gap = rent(vCloth); if (gap < 0.0) discard; diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.014, gap)); }`;
 
 /** The ship being built. Building happens in one go, so the parts below can all read it. */
 let D: ShipDef;
@@ -64,14 +47,12 @@ export class ShipMesh {
   private card: THREE.Mesh | undefined;
   /** Her flag, above the lookout's head. `hoisted` strikes it. */
   readonly flag: FlagCloth;
-  /** The mainsail's cloth, and the colour its mark is painted in. */
-  private canvas: THREE.CanvasTexture | undefined; private mark = SAIL_MARK;
   private rig = new THREE.Group();
   /** The yard and sail of a second mast, which swing with the great one. */
   private foreRig: THREE.Group | undefined;
   private anchor: THREE.Mesh;
   private cable: THREE.Mesh;
-  private sailU = { uSet: { value: 0 }, uFill: { value: 0.5 }, uFlap: { value: 0 }, uTorn: { value: 0 } };
+  private sails: Sails;
   private wounds: Wounds;
   private lamp: THREE.MeshStandardMaterial;
   /** How far her lanterns are opened, 0 to 1. */
@@ -181,7 +162,8 @@ export class ShipMesh {
     this.guns = def.cannons.map(() => ({ traverse: 0, lift: GUN.rest, kick: 0 }));
     this.aimGuns();
     this.group.add(this.rig);
-    this.sails();
+    this.sails = new Sails(env, rigOf(def), enemy ? RAIDER_CLOTH : OUR_CLOTH);
+    this.group.add(this.sails.mesh);
     // Asked again long after she was built, when another ship may be the one in `D`.
     const here = <T>(f: () => T): T => { const was = D; D = def; const v = f(); D = was; return v; };
     this.wounds = new Wounds(def, wetWood, (z, y) => here(() => sideAt(z, y)), (z) => here(() => sheer(z)));
@@ -216,91 +198,23 @@ export class ShipMesh {
     this.group.add(at);
   }
 
-  /** Hoist the crew's flag, and paint the mark on their mainsail to match. */
-  fly(text: string): void {
-    if (text === this.flag.text) return;
-    this.flag.fly(text);
-    const tint = flagTint(text);
-    if (!this.canvas || tint === this.mark) return;
-    this.mark = tint;
-    sailTexture(true, tint, this.canvas);
-  }
+  /** Hoist the crew's flag. */
+  fly(text: string): void { if (text !== this.flag.text) this.flag.fly(text); }
 
   /** Her yards, sails and flag over again, for a ship that is to be taken for her. They share her shapes and her cloth, so they fill, tear and wave as hers do. */
   twin(): THREE.Group {
     const g = new THREE.Group();
-    for (const o of [this.rig, this.foreRig, this.flag.group]) if (o) g.add(o.clone());
+    for (const o of [this.rig, this.foreRig, this.flag.group, this.sails.mesh]) if (o) g.add(o.clone());
     g.traverse((o) => { o.visible = true; o.castShadow = o.receiveShadow = false; });
     return g;
   }
   /** Swing a twin's yards the way hers are trimmed. */
   trim(twin: THREE.Group): void { twin.children[0].rotation.y = this.rig.rotation.y; if (this.foreRig) twin.children[1].rotation.y = this.rig.rotation.y; }
 
-  /** Her square sails. The cloth is bent in the vertex shader: `uSet` lowers it, `uFill` is the wind in it. */
-  private sails(): void {
-    // Her measurements are handed over as numbers, so that every ship's sails share one shader.
-    let cut: number[] = [];
-    const f = (n: number) => `uCut[${cut.push(n) - 1}]`;
-    let S = D.sail as { yard: number; drop: number; half: number }, thick = D.mast.r;
-    const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, side: THREE.DoubleSide });
-    const u = { ...this.sailU, uTime: this.env.u.uTime, uSunDir: this.env.u.uSunDir, uSun: this.env.u.uSun };
-    const shape = (foot = S.drop / 8.6) => /* glsl */ `
-      uniform float uSet, uFill, uFlap, uTime;
-      vec3 cloth(vec2 q) {
-        float u = q.x * 2.0 - 1.0, d = 1.0 - q.y;
-        float drop = mix(${f(0.9 * D.fit)}, ${f(S.drop)}, uSet);
-        float wide = mix(${f(S.half * 0.85)}, ${f(S.half)}, d * uSet);
-        float belly = sin(min(1.0, d * 0.92 + 0.06) * 3.1416) * (1.0 - u * u * 0.75);
-        float z = belly * uFill * ${f(2.3 * foot)} * uSet + ${f(thick + 0.1)};
-        z += sin(u * 7.0 + uTime * 5.5 + d * 4.0) * 0.10 * uFlap * d * uSet;
-        z += (1.0 - uSet) * sin(q.y * 18.8) * 0.2 * (0.8 + 0.2 * sin(u * 25.0));
-        float foot = (1.0 - u * u) * ${f(0.7 * foot)} * d * uSet;
-        return vec3(u * wide, ${f(S.yard - 0.1)} - d * drop + foot, z);
-      }`;
-    const patch = (text: string, uCut: THREE.IUniform) => (s: THREE.WebGLProgramParametersWithUniforms) => {
-      Object.assign(s.uniforms, u, { uCut });
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec2 vCloth;\n${text}`)
-        .replace('#include <beginnormal_vertex>', /* glsl */ `
-          vec3 c0 = cloth(position.xy);
-          vec3 objectNormal = normalize(cross(cloth(position.xy + vec2(0.01, 0.0)) - c0, cloth(position.xy + vec2(0.0, 0.01)) - c0) + 1e-6);`)
-        .replace('#include <begin_vertex>', 'vec3 transformed = cloth(position.xy); vCloth = position.xy;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${TORN}`).replace('#include <map_fragment>', `#include <map_fragment>\n${TEAR}`);
-      if (s.fragmentShader.includes('#include <emissivemap_fragment>')) {
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunDir, uSun;')
-          // Low sun glowing through the cloth from behind.
-          .replace('#include <emissivemap_fragment>', /* glsl */ `
-            vec3 sunV = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
-            totalEmissiveRadiance += diffuseColor.rgb * uSun * max(0.0, -dot(normalize(normal), sunV)) * 0.62;`);
-      }
-    };
-    for (const part of D.fore ? ['main', 'fore'] : ['main']) {
-      cut = [];
-      if (part === 'fore') { S = D.fore!; thick = D.fore!.r; } else { S = D.sail; thick = D.mast.r; }
-      const body = shape(), bend = patch(`uniform float uCut[${cut.length}];${body}`, { value: cut });
-      const g = new THREE.PlaneGeometry(1, 1, 22, 16);
-      g.translate(0.5, 0.5, 0);
-      const mm = mat.clone();
-      const ours = part === 'main' && !D.paint.cloth, map = sailTexture(ours);
-      mm.map = map;
-      if (ours) this.canvas = map;
-      if (D.paint.cloth) mm.color.setHex(D.paint.cloth);
-      mm.onBeforeCompile = bend;
-      mm.customProgramCacheKey = () => 'sail';
-      const depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
-      depth.onBeforeCompile = bend;
-      depth.customProgramCacheKey = () => 'sail-depth';
-      const mesh = new THREE.Mesh(g, mm);
-      mesh.customDepthMaterial = depth;
-      mesh.castShadow = mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
-      (part === 'main' ? this.rig : this.foreRig!).add(mesh);
-    }
-  }
-
   /** How much of her is left, 0 to 1: broken planking, boards over what has been mended, and sails in ribbons once she is badly hurt. */
   hurt(sound: number, holes?: Parameters<Wounds['update']>[1]): void {
     this.wounds.update(sound, holes);
-    this.sailU.uTorn.value = clamp((0.7 - sound) / 0.6, 0, 1);
+    this.sails.torn = clamp((0.7 - sound) / 0.6, 0, 1);
   }
 
   private aimGuns(): void {
@@ -341,7 +255,7 @@ export class ShipMesh {
     this.flag.hoisted = 1 - this.struck;
   }
   /** Take the sails out of the picture for someone aiming a cannon. */
-  furlFor(gunner: boolean): void { this.rig.visible = !gunner; if (this.foreRig) this.foreRig.visible = !gunner; }
+  furlFor(gunner: boolean): void { this.rig.visible = this.sails.mesh.visible = !gunner; if (this.foreRig) this.foreRig.visible = !gunner; }
 
   update(p: ShipPose, storm: number): void {
     this.aimGuns();
@@ -358,9 +272,7 @@ export class ShipMesh {
     this.anchor.position.set(-halfWidth(d, az) - 0.22, lerp(d.deck - 0.85 * d.fit, -7, p.anchor), az);
     this.cable.position.copy(this.anchor.position).setY(this.anchor.position.y + 1.7 * d.fit);
     this.cable.scale.y = deckHeight(d, az) + d.rail + 0.1 - this.cable.position.y;
-    this.sailU.uSet.value = p.sail;
-    this.sailU.uFill.value = p.fill;
-    this.sailU.uFlap.value = 0.25 + (1 - p.fill) * 1.4 + storm * 0.6;
+    this.sails.update(p.sail, p.fill, p.trim, storm);
     this.lamp.emissiveIntensity = (1.4 + Math.max(storm, this.env.dark) * 2.4) * this.lit;
   }
 }
