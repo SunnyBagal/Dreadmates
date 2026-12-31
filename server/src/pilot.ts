@@ -106,6 +106,8 @@ export class Helmsman {
   readonly due: Swell = { from: 0, x: 0, z: 0, dir: 0 };
   /** The wave he last made up his mind about, by when it was called, and whether he takes it on the bow. */
   private shy = false; private met = 0; private bows = false;
+  /** Which of the three `wave` last steered for: the great wave, the whirlpool or the tornado. */
+  private dread: number = MATE.WAVE;
   /** It carried us off from a raider he was fighting: he goes back to her. Or she lay still with her sail in, and is to lie still again. */
   private chase = false; private lay = false;
   /** T on a raider: after her, however far off she is and wherever he was bound. The crew's brain says when that is over. */
@@ -155,7 +157,7 @@ export class Helmsman {
       // She turns tightest at half her speed, so he takes the way off her until she is round.
       const round = Math.abs(wrapAngle(wave - s.heading)) < (this.bows ? RIDE.bow : RIDE.stern) - 0.1;
       s.pace = round ? this.bows ? 0.7 : 1 : clamp((d.handling.top * 0.5 - s.speed) * 0.7, -1, 1);
-      return MATE.WAVE;
+      return this.dread;
     }
     if (this.chase && Math.hypot(foe!.x - s.x, foe!.z - s.z) < 100) this.chase = false;
     if (this.errand) { if (!this.turned) { this.turned = true; this.way = Math.max(this.way, s.speed); } return this.visit(d, s, this.errand, dt); }
@@ -200,19 +202,19 @@ export class Helmsman {
   }
 
   /**
-   * The heading on which to meet the great wave, while it is near enough to matter: stern to it, and she rides. Lying nearly bow to it with no time to
+   * Away from the whirlpool or the tornado, whichever is by us, and otherwise the heading on which to meet the great wave, while it is near enough to matter: stern to it, and she rides. Lying nearly bow to it with no time to
    * come round, he keeps her bow to it, for half way round is where it would roll her.
    */
   wave(d: ShipDef, s: Sim, t: number, foe?: Sim): number | undefined {
     // A hole in the sea beside us: away from it, whoever called it.
     const m = this.maw;
-    if (m?.from && t - m.from < MAW.lasts - 1 && s.anchor <= 0.6 && s.flood < 1 && !this.war.aboard && Math.hypot(s.x - m.x, s.z - m.z) < MAW.wide + 12) { this.bows = false; return Math.atan2(s.x - m.x, s.z - m.z); }
+    if (m?.from && t - m.from < MAW.lasts - 1 && s.anchor <= 0.6 && s.flood < 1 && !this.war.aboard && Math.hypot(s.x - m.x, s.z - m.z) < MAW.wide + 12) { this.bows = false; this.dread = MATE.WHIRLPOOL; return Math.atan2(s.x - m.x, s.z - m.z); }
     // The tornado: he gives it as wide a berth as there is, and runs from it with everything set.
     const o = this.tornado;
     if (o?.from && !o.held && s.anchor <= 0.6 && s.flood < 1 && !this.war.aboard) {
       const { x, z } = tornadoAt(o, t + 6, this.eye), far = Math.hypot(s.x - x, s.z - z);
       if (far < (this.shy ? SHY.till : SHY.from)) {
-        this.shy = true; this.bows = false;
+        this.shy = true; this.bows = false; this.dread = MATE.TORNADO;
         const away = Math.atan2(s.x - x, s.z - z), to = this.bound ?? this.place, goal = to ? Math.atan2(to.x - s.x, to.z - s.z) : this.course;
         // Near, straight away from it. Further off he goes round it, by whichever side lies nearer to where he was bound.
         const off = wrapAngle(goal - away);
@@ -235,6 +237,7 @@ export class Helmsman {
       const stern = off - RIDE.stern + 0.1, bow = Math.PI - RIDE.bow + 0.1 - off;
       this.bows = stern > turn && bow < stern;
     }
+    this.dread = MATE.WAVE;
     return this.bows ? wrapAngle(dir + Math.PI) : dir;
   }
 
