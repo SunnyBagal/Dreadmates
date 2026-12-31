@@ -14,3 +14,10 @@ it('nobody passes one who waits for the whole Mac, and nothing starts beside it'
   expect(next([t('b', 'alone', true), t('c', 'unit')])).toEqual([]);
   expect(next([t('b', 'alone'), t('c', 'unit')])).toEqual(['b']);
 });
+it('a unit run uses the room a waiting browser cannot, but not before a landing', () => {
+  expect(next([t('a', 'share', true), t('b', 'unit', true), t('c', 'share'), t('d', 'unit'), t('e', 'unit')])).toEqual(['d']);
+  expect(next([t('a', 'share', true), t('b', 'unit', true), t('01', 'share'), t('d', 'unit')])).toEqual([]);
+  expect(next([t('a', 'share', true), t('b', 'unit', true), t('01', 'share'), t('02', 'unit'), t('d', 'unit')])).toEqual(['02']);
+  // As soon as there is room for it, the browser goes first.
+  expect(next([t('a', 'unit', true), t('b', 'unit', true), t('c', 'share'), t('d', 'unit')])).toEqual(['c']);
+});
