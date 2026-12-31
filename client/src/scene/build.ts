@@ -3,22 +3,23 @@ import * as THREE from 'three';
 type V = readonly [number, number, number];
 const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const dot = (a: V, b: V): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const len = (a: V): number => Math.hypot(a[0], a[1], a[2]);
+// `Math.hypot` guards against numbers we never have, at ten times the price. Half a million of these are made before play.
+const len = (a: V): number => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+const dist = (a: V, b: V): number => { const x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2]; return Math.sqrt(x * x + y * y + z * z); };
 const norm = (a: V): V => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 export type { V };
 
 /** Metres of surface covered by one repeat of the wood texture. */
 const TILE = 2.2;
 const ONE: V = [1, 1, 1];
+/** How many corners a new one has room for. */
+const ROOM = 512;
 
 /** Collects many small painted pieces into one mesh, so a whole ship is a handful of draw calls. */
 export class Builder {
-  private pos: number[] = [];
-  private nor: number[] = [];
-  private uv: number[] = [];
-  private col: number[] = [];
-  private bone: number[] = [];
+  /** Corner after corner, in lists that double when they are full. */
+  private pos = new Float64Array(3 * ROOM); private nor = new Float64Array(3 * ROOM); private uv = new Float64Array(2 * ROOM); private col = new Float64Array(3 * ROOM); private bone = new Uint16Array(ROOM);
+  private n = 0;
   private c = new THREE.Color();
   private shift = 0;
   /** Bone index written to new vertices (crew only). */
@@ -27,32 +28,41 @@ export class Builder {
   light: ((x: number, y: number, z: number) => V) | undefined;
 
   private vert(p: V, n: V, u: number, v: number, shade: number): void {
-    this.pos.push(...p); this.nor.push(...n); this.uv.push(u, v);
-    const l = this.light ? this.light(p[0], p[1], p[2]) : ONE;
-    this.col.push(this.c.r * shade * l[0], this.c.g * shade * l[1], this.c.b * shade * l[2]);
-    this.bone.push(this.currentBone);
+    if (this.n === this.bone.length) this.grow();
+    const i = this.n++, k = i * 3, c = this.c, pos = this.pos, nor = this.nor, col = this.col, l = this.light ? this.light(p[0], p[1], p[2]) : ONE;
+    pos[k] = p[0]; pos[k + 1] = p[1]; pos[k + 2] = p[2];
+    nor[k] = n[0]; nor[k + 1] = n[1]; nor[k + 2] = n[2];
+    this.uv[i * 2] = u; this.uv[i * 2 + 1] = v;
+    col[k] = c.r * shade * l[0]; col[k + 1] = c.g * shade * l[1]; col[k + 2] = c.b * shade * l[2];
+    this.bone[i] = this.currentBone;
+  }
+  private grow(): void {
+    const twice = (a: Float64Array): Float64Array<ArrayBuffer> => { const b = new Float64Array(a.length * 2); b.set(a); return b; }, bone = new Uint16Array(this.bone.length * 2);
+    this.pos = twice(this.pos); this.nor = twice(this.nor); this.uv = twice(this.uv); this.col = twice(this.col);
+    bone.set(this.bone); this.bone = bone;
   }
   color(hex: number, shade = 1): this { this.c.setHex(hex).multiplyScalar(shade); return this; }
 
   /** How many corners have been laid down so far. */
-  get corners(): number { return this.bone.length; }
+  get corners(): number { return this.n; }
 
   /** Four corners in order. `out` is any vector pointing away from the solid, so winding is always right. */
   quad(a: V, b: V, c: V, d: V, out: V, normals?: [V, V, V, V], shades: [number, number, number, number] = [1, 1, 1, 1]): void {
-    let n = norm(cross(sub(c, a), sub(d, b)));
-    let P = [a, b, c, d], N = normals, S = shades;
-    if (dot(n, out) < 0) {
-      n = [-n[0], -n[1], -n[2]];
-      P = [a, d, c, b];
-      if (N) N = [N[0], N[3], N[2], N[1]];
-      S = [S[0], S[3], S[2], S[1]];
-    }
+    const x1 = c[0] - a[0], y1 = c[1] - a[1], z1 = c[2] - a[2], x2 = d[0] - b[0], y2 = d[1] - b[1], z2 = d[2] - b[2];
+    let nx = y1 * z2 - z1 * y2, ny = z1 * x2 - x1 * z2, nz = x1 * y2 - y1 * x2;
+    const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1, back = nx * out[0] + ny * out[1] + nz * out[2] < 0, far = back ? -l : l;
+    nx /= far; ny /= far; nz /= far;
+    // Turned round, the second and the last corner change places.
+    const p1 = back ? d : b, p3 = back ? b : d, i1 = back ? 3 : 1, i3 = back ? 1 : 3, flat: V = [nx, ny, nz];
+    const n0 = normals ? normals[0] : flat, n1 = normals ? normals[i1] : flat, n2 = normals ? normals[2] : flat, n3 = normals ? normals[i3] : flat;
     // Grain runs along the longer edge.
-    const e1 = len(sub(P[1], P[0])), e2 = len(sub(P[3], P[0]));
-    const o = (this.shift = (this.shift + 0.377) % 1);
-    const u1 = e1 / TILE, u2 = e2 / TILE;
-    const UV = e1 >= e2 ? [[o, o], [o + u1, o], [o + u1, o + u2], [o, o + u2]] : [[o, o], [o, o + u1], [o + u2, o + u1], [o + u2, o]];
-    for (const i of [0, 1, 2, 0, 2, 3]) this.vert(P[i], N ? N[i] : n, UV[i][0], UV[i][1], S[i]);
+    const e1 = dist(p1, a), e2 = dist(p3, a), o = (this.shift = (this.shift + 0.377) % 1), u1 = o + e1 / TILE, u2 = o + e2 / TILE, along = e1 >= e2 - 1e-9;
+    this.vert(a, n0, o, o, shades[0]);
+    this.vert(p1, n1, along ? u1 : o, along ? o : u1, shades[i1]);
+    this.vert(c, n2, along ? u1 : u2, along ? u2 : u1, shades[2]);
+    this.vert(a, n0, o, o, shades[0]);
+    this.vert(c, n2, along ? u1 : u2, along ? u2 : u1, shades[2]);
+    this.vert(p3, n3, along ? o : u2, along ? u2 : o, shades[i3]);
   }
 
   /** Box with worn, lighter edges. `m` places it. */
@@ -143,23 +153,25 @@ export class Builder {
   build(skinned = false): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
     // Drop the empty halves of triangles made from quads with a repeated corner.
-    const keep: number[] = [];
-    for (let i = 0; i < this.pos.length / 3; i += 3) {
-      const p = (k: number): V => [this.pos[(i + k) * 3], this.pos[(i + k) * 3 + 1], this.pos[(i + k) * 3 + 2]];
-      if (len(cross(sub(p(1), p(0)), sub(p(2), p(0)))) > 1e-8) keep.push(i, i + 1, i + 2);
+    const { pos: p, n } = this, keep = new Uint32Array(n);
+    let kept = 0;
+    for (let i = 0; i < n; i += 3) {
+      const k = i * 3, x0 = p[k], y0 = p[k + 1], z0 = p[k + 2], x1 = p[k + 3] - x0, y1 = p[k + 4] - y0, z1 = p[k + 5] - z0, x2 = p[k + 6] - x0, y2 = p[k + 7] - y0, z2 = p[k + 8] - z0;
+      const x = y1 * z2 - z1 * y2, y = z1 * x2 - x1 * z2, z = x1 * y2 - y1 * x2;
+      if (x * x + y * y + z * z > 1e-16) { keep[kept++] = i; keep[kept++] = i + 1; keep[kept++] = i + 2; }
     }
-    const pick = (src: number[], n: number) => {
-      const out = new Float32Array(keep.length * n);
-      keep.forEach((v, i) => { for (let k = 0; k < n; k++) out[i * n + k] = src[v * n + k]; });
-      return new THREE.BufferAttribute(out, n);
+    const pick = (src: Float64Array, size: number): THREE.BufferAttribute => {
+      const out = new Float32Array(kept * size);
+      for (let i = 0, o = 0; i < kept; i++) for (let k = 0, v = keep[i] * size; k < size; k++) out[o++] = src[v++];
+      return new THREE.BufferAttribute(out, size);
     };
     g.setAttribute('position', pick(this.pos, 3));
     g.setAttribute('normal', pick(this.nor, 3));
     g.setAttribute('uv', pick(this.uv, 2));
     g.setAttribute('color', pick(this.col, 3));
     if (skinned) {
-      const idx = new Uint16Array(keep.length * 4), w = new Float32Array(keep.length * 4);
-      keep.forEach((v, i) => { idx[i * 4] = this.bone[v]; w[i * 4] = 1; });
+      const idx = new Uint16Array(kept * 4), w = new Float32Array(kept * 4);
+      for (let i = 0; i < kept; i++) { idx[i * 4] = this.bone[keep[i]]; w[i * 4] = 1; }
       g.setAttribute('skinIndex', new THREE.BufferAttribute(idx, 4));
       g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4));
     }
