@@ -34,6 +34,8 @@ interface Plan {
   nest: { y: number; r: number; rail: number };
   /** A second mast before the first, on a ship with a raised bow. Its sail is set and swung with the great one, and nobody climbs it. */
   fore?: { z: number; r: number; top: number; yard: number; drop: number; half: number };
+  /** Her bowsprit: how far its tip is out before the bow, and how much higher than its foot on the rail. */
+  sprit: { out: number; up: number };
   stairs: { z0: number; z1: number; x: [number, number][] };
   /** Railings along the front of the quarterdeck. */
   frontRails: [number, number][];
@@ -84,6 +86,19 @@ export function railTop(d: Plan, z: number): number {
   if (z > z0 && z < z1) return d.quarterdeck + d.rail + (d.deck - d.quarterdeck) * ((z - z0) / (z1 - z0));
   return deckHeight(d, z) + d.rail;
 }
+/** How much higher the rail is drawn than its plain line: she sweeps up a little to the stern, and more to the stem. Whoever stands on it stands on what is drawn. */
+export const railLift = (d: Plan, z: number): number => Math.pow(clamp((d.quarterZ - 1 - z) / (d.quarterZ - 1 - d.stern), 0, 1), 2) * 0.2 + Math.pow(clamp((z - d.bow * 0.56) / (d.bow * 0.44), 0, 1), 2) * 0.55 * d.fit;
+/** The bowsprit: a spar from the top of her stem out over the sea. Its middle at `z`, and how thick it is there through half. */
+export const spritRoot = (d: Plan): V2 => ({ y: railTop(d, d.bow) + railLift(d, d.bow - 0.1) + 0.02 * d.fit, z: d.bow - 0.05 * d.fit });
+export const spritTip = (d: Plan): V2 => ({ y: railTop(d, d.bow) + 0.55 * d.fit + d.sprit.up, z: d.bow + d.sprit.out });
+interface V2 { y: number; z: number }
+export const spritThick = (d: Plan, z: number): number => lerp(0.2, 0.09, clamp((z - d.bow) / d.sprit.out, 0, 1)) * d.fit;
+/** The height your feet are at on it, a little into the round of the wood. Without end either way, so ask `overSprit` first. */
+export const spritTop = (d: Plan, z: number): number => { const a = spritRoot(d), b = spritTip(d); return lerp(a.y, b.y, (z - a.z) / (b.z - a.z)) + spritThick(d, z) * 0.94; };
+/** Is this over the bowsprit, near enough to its middle to stand on it? */
+export const overSprit = (d: Plan, x: number, z: number): boolean => z > d.bow - 0.45 && z < d.bow + d.sprit.out + 0.05 && Math.abs(x) < spritThick(d, z) + 0.3;
+/** Is somebody out on the bowsprit, or in the air just over it? */
+export const onSprit = (d: Plan, p: { x: number; y: number; z: number }): boolean => overSprit(d, p.x, p.z) && p.y > spritTop(d, p.z) - 0.3;
 /** Bottom edge of the hull. It sweeps up into the stem at the bow. */
 export const keelLine = (d: Plan, z: number): number =>
   d.keel + (d.deck + d.rail - d.keel) * Math.pow(clamp((z - d.widest) / (d.bow - d.widest), 0, 1), 6);
@@ -205,7 +220,7 @@ export const SLOOP = design({
   keel: -1.5, deck: 1.5, quarterdeck: 2.1, quarterZ: -2.6, forecastle: 1.5, forecastleZ: 5.8,
   rail: 0.74, railSlope: { z0: -2.6, z1: -1.5 },
   mast: { x: 0, z: 0.35, r: 0.2, top: 10.6 }, sail: { yard: 8, drop: 4.2, half: 2.6 }, nest: { y: 8.7, r: 1, rail: 0.85 },
-  stairs: { z0: -2.6, z1: -1.8, x: [[0.85, 1.95], [-1.95, -0.85]] }, frontRails: [[-0.85, 0.85]],
+  sprit: { out: 3.9, up: 1.15 }, stairs: { z0: -2.6, z1: -1.8, x: [[0.85, 1.95], [-1.95, -0.85]] }, frontRails: [[-0.85, 0.85]],
   hold: { z0: -4.8, z1: 3.9, floor: -0.5, open: { x: 0.45, z0: 1.65, z1: 3.3 } },
   cabin: { z: -1.4, ceiling: 1.95, door: 0.46 },
   helmZ: -3.45, anchorZ: 3.1, ladderZ: 0.35, fit: 0.66, stout: 0.8, roomy: 0.8, holes: 6, cannonZ: [-0.95],
@@ -220,7 +235,7 @@ export const CUTTER = design({
   keel: -1.6, deck: 1.5, quarterdeck: 2.3, quarterZ: -3.7, forecastle: 1.5, forecastleZ: 7.5,
   rail: 0.78, railSlope: { z0: -3.7, z1: -1.9 },
   mast: { x: 0, z: 0.2, r: 0.24, top: 12.9 }, sail: { yard: 9.7, drop: 5, half: 3.3 }, nest: { y: 10.5, r: 1.1, rail: 0.85 },
-  stairs: { z0: -3.7, z1: -2.75, x: [[0.95, 2.12], [-2.12, -0.95]] }, frontRails: [[-0.95, 0.95]],
+  sprit: { out: 4.9, up: 1.4 }, stairs: { z0: -3.7, z1: -2.75, x: [[0.95, 2.12], [-2.12, -0.95]] }, frontRails: [[-0.95, 0.95]],
   hold: { z0: -6.5, z1: 4, floor: -0.45, open: { x: 0.55, z0: 1.5, z1: 3.5 } },
   cabin: { z: -2, ceiling: 2.2, door: 0.48 },
   helmZ: -4.7, anchorZ: 4.6, ladderZ: -0.65, fit: 0.72, stout: 1, roomy: 1, holes: 8, cannonZ: [-1.6, 0.95],
@@ -236,7 +251,7 @@ export const BRIG = design({
   keel: -2.1, deck: 2.2, quarterdeck: 4.5, quarterZ: -5.6, forecastle: 2.6, forecastleZ: 7,
   rail: 0.92, railSlope: { z0: -5.6, z1: -3.2 },
   mast: { x: 0, z: 1.4, r: 0.34, top: 20.6 }, sail: { yard: 16.4, drop: 8.6, half: 5.3 }, nest: { y: 17.3, r: 1.3, rail: 0.9 },
-  stairs: { z0: -5.6, z1: -3.2, x: [[1.25, 3.35], [-3.35, -1.25]] }, frontRails: [[-1.25, 1.25]],
+  fore: { z: 10, r: 0.25, top: 25.2, yard: 15.2, drop: 4.8, half: 3.4 }, sprit: { out: 7, up: 2.2 }, stairs: { z0: -5.6, z1: -3.2, x: [[1.25, 3.35], [-3.35, -1.25]] }, frontRails: [[-1.25, 1.25]],
   hold: { z0: -11.4, z1: 6.6, floor: 0, open: { x: 0.65, z0: 3.3, z1: 5.6 } },
   cabin: { z: -4.4, ceiling: 2.1, door: 0.5 }, house: true,
   helmZ: -7.7, anchorZ: 8.2, ladderZ: 0.05, fit: 1, stout: 1.35, roomy: 1.35, holes: 10, cannonZ: [-1.9, 2, 5.9],
@@ -253,7 +268,7 @@ export const GALLEON = design({
   rail: 0.92, railSlope: { z0: -7.6, z1: -5.1 },
   mast: { x: 0, z: 1, r: 0.4, top: 24.6 }, sail: { yard: 19.8, drop: 10.4, half: 6.6 }, nest: { y: 20.7, r: 1.4, rail: 0.9 },
   fore: { z: 10.4, r: 0.28, top: 19.4, yard: 16.2, drop: 7.6, half: 4.7 },
-  stairs: { z0: -7.6, z1: -5.1, x: [[2, 4.2], [-4.2, -2]] }, frontRails: [[-2, 2]],
+  sprit: { out: 8.6, up: 2.8 }, stairs: { z0: -7.6, z1: -5.1, x: [[2, 4.2], [-4.2, -2]] }, frontRails: [[-2, 2]],
   hold: { z0: -14.6, z1: 8.6, floor: 0, open: { x: 0.7, z0: 3.4, z1: 6.1 } },
   cabin: { z: -6, ceiling: 2.4, door: 0.52 }, house: true,
   helmZ: -9.9, anchorZ: 12, ladderZ: 7.4, fit: 1.08, stout: 1.8, roomy: 1.8, holes: 12, cannonZ: [-3.6, 0.7, 5], lowerZ: [-1.45, 2.85], mortarZ: -13.2,
@@ -264,7 +279,7 @@ export const GALLEON = design({
 
 /** The enemy: the Cutter's hull in black and blood red. Nobody sails her but the server. */
 export const RAIDER = design({
-  ...CUTTER, name: 'Raider', level: 9,
+  ...CUTTER, name: 'Raider', level: 9, sprit: { out: 4.2, up: 1.7 },
   handling: { ...CUTTER.handling, top: 10.5, fast: 0.44 },
   paint: { hull: 0x2a2221, band: 0x7a1c18, inside: 0x40332d, trim: 0x3a2d28 },
 });

@@ -1,7 +1,7 @@
 import {
   PIT, fetchable, haulage, toilOf,
   CARGO, GOODS, LEFT_BELOW, PRIZES, RAIDER, foeFrame, deckHeight, holdHalfWidth, DRIFT, PLANKS, TIMBER, roomForPlanks,
-  BASKETS, BTN, FOOD, FRAME, HP, LOOT, seaBed, LOOT_SLOTS, BODIES, STATION, TOIL, WADE, atTrader, bucketFree, canHold, digSite, floorAt, groundHeight, handy, hullHalfWidth, inHaven, foeOf, inRock, landFloor, setDown, solidTop, worth, shipToWorld, siteCount,
+  BASKETS, BTN, FOOD, FRAME, HP, LOOT, seaBed, LOOT_SLOTS, BODIES, STATION, TOIL, WADE, atTrader, bucketFree, canHold, digSite, floorAt, groundHeight, handy, hullHalfWidth, inHaven, foeOf, inRock, landFloor, onSprit, setDown, solidTop, worth, shipToWorld, siteCount,
   type Handy, type Pose, type Sea, type ShipDef, type ShipState, type Vec3,
 } from '@dreadmates/shared';
 import { LootSchema, type PlayerSchema, type VoyageState } from './schema.ts';
@@ -278,6 +278,8 @@ export class Haul {
     p.load = 0;
     if (!a) return;
     const yaw = p.yaw, d = p.frame === FRAME.SHIP ? this.def : this.hers[foeOf(p.frame)]?.def;
+    // Nothing lies still on a bowsprit: it goes back on the deck behind.
+    if (d && onSprit(d, p)) return this.rest(a, p.frame, 0, deckHeight(d, d.bow - 1.6), d.bow - 1.6, yaw);
     if (d) {
       const lying = this.st.loot, below = p.frame !== FRAME.SHIP && p.y < d.deck - 0.6, wide = (z: number): number => (below ? holdHalfWidth(d, z, p.y + 0.1) - 0.4 : hullHalfWidth(d, z) - 0.6);
       const at = setDown(p, yaw, (x, z, clear) => Math.abs(x) < wide(z) - 0.1 && Math.abs(floorAt(d, x, z, p.y) - p.y) < 0.3

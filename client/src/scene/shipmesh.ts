@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { STORES, HOUSE_DOOR, captainsRoom, roomHalfWidth, GUN, MAST_LADDER, TRIM_MAX, anchorLever, cabinFurniture, clamp, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth as halfWidth, hullProfile, keelLine as keelAt, lerp, overOpening, railTop as railAt, rng, smoothstep, type CannonSpot, type ShipDef } from '@dreadmates/shared';
+import { STORES, HOUSE_DOOR, captainsRoom, roomHalfWidth, GUN, MAST_LADDER, TRIM_MAX, anchorLever, cabinFurniture, clamp, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth as halfWidth, hullProfile, keelLine as keelAt, lerp, overOpening, railLift, railTop as railAt, rng, smoothstep, type CannonSpot, type ShipDef } from '@dreadmates/shared';
 import { Builder, type V } from './build.ts';
 import { CARD, cardTexture, compassCard, helmCompass, itemMaterial } from './models/index.ts';
 import type { Env } from './env.ts';
@@ -26,9 +26,9 @@ const stepped = (): boolean => D.forecastleZ < D.bow;
 
 /** Top of the hull side as drawn: the collision rail, with its steps eased into curves. */
 const sheer = (z: number): number => {
-  if (z < D.railSlope.z1) return railTop(z) + Math.pow(clamp((D.quarterZ - 1 - z) / (D.quarterZ - 1 - D.stern), 0, 1), 2) * 0.2;
+  if (z < D.railSlope.z1) return railTop(z) + railLift(D, z);
   const step = stepped() ? lerp(D.deck, D.forecastle, smoothstep(D.forecastleZ - 0.8, D.forecastleZ + 0.4, z)) : D.deck;
-  return step + D.rail + Math.pow(clamp((z - D.bow * 0.56) / (D.bow * 0.44), 0, 1), 2) * 0.55 * D.fit;
+  return step + D.rail + railLift(D, z);
 };
 const hullPoint = (z: number, v: number, side: number, out = 0): V => {
   const y = lerp(keelLine(z), sheer(z), v);
