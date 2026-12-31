@@ -140,6 +140,8 @@ export const VoyageState = schema({
   /** How sound her timbers are, 0 to 1. Holes wear it down, a patch alone does not bring it back, planks do. */
   hull: t.float32(),
   /** Repair planks in the ship's store. */
+  /** How near Bo is to bring us to her: one of NIGH. */
+  nigh: t.uint8(),
   planks: t.uint8(),
   /** How far along the next new plank is, 0 to 1. */
   repair: t.float32(),

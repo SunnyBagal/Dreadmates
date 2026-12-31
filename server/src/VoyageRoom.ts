@@ -121,7 +121,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.ship = new ShipSchema();
     this.stormTarget = finite(options.storm, 0, 1, 0);
     this.state.storm = this.stormTarget;
-    this.state.mark = 0;
+    this.state.mark = this.state.nigh = 0;
     this.state.swell = this.sea.swell = this.bo.swell = Object.assign(new SwellSchema(), { from: 0, x: 0, z: 0, dir: 0 });
     this.state.mate = MATE.WAITING;
     for (let i = 0; i < BODIES; i++) { this.state.hp.push(HP.full); this.state.told.push(0); this.state.doing.push(0); }

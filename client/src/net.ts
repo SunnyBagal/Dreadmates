@@ -11,7 +11,7 @@ export interface Hole { x: number; y: number; z: number; open: boolean; mend: nu
 interface Raider { is: number; ship?: ShipState; hull?: number; men: number; trick?: number; aces?: number; fencers?: ArrayLike<Fencer> }
 interface Voyage { t: number; storm: number; swell?: Swell; level: number; /** The ship waiting at the next pier, or 0. */ next?: number; captain: number; ship: ShipState; foes: ArrayLike<Raider>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; /** Or the place on the chart he is bound for; both 0 for none. */ toX: number; toZ: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; fleet: number; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
 /** The enemy marked for the guns, plus one. */
-interface Voyage { mark?: number }
+interface Voyage { mark?: number; /** How near Bo is to bring us to her: one of NIGH. */ nigh?: number }
 /** What the band plays. See `server/src/conductor.ts`. */
 interface Voyage { /** Missing until we are near the black island. */ guards?: ArrayLike<Drawing> }
 interface Voyage { tune: number; tuneAt: number; take: number; danger: number }

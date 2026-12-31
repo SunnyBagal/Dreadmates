@@ -39,6 +39,10 @@ export function wise(p: Plight): number {
 /** What the helm is about. The first six are older than the rest and keep their numbers. */
 export const HELM = {
   WAITING: 0, SAILING: 1, FIGHTING: 2, STOPPING: 3, MOORING: 4, GUNNING: 5,
+/** How near T has asked Bo to bring us to the raider it marked: once, twice, three times. A fourth press is the first again. */
+export const NIGH = { NONE: 0, GUNS: 1, BESIDE: 2, RAIL: 3 } as const;
+/** What stands beside the mark over her. */
+export const NIGH_SAYS: readonly string[] = ['', 'Gun range', 'Side by side', 'Rail to rail'];
   CLOSING: 6, BROADSIDE: 7, STERN: 8, EASING: 9, RUNNING: 10, FINISHING: 11, FETCHING: 12, SALVAGE: 13, CASTING: 14,
   /** What Bo is about when he is not at the wheel. */
   PATCHING: 15, BAILING: 16, HANDLING: 17, DIGGING: 18, ON_FOOT: 19, FOLLOWING: 20, POSTED: 21, RESCUING: 22,
@@ -49,9 +53,11 @@ export const HELM = {
 } as const;
 /** How the display says it. */
 export const HELM_SAYS: Record<number, string> = {
+  /** Side by side with a raider, near enough for every power to reach her. */
+  BESIDE: 25,
   [HELM.WAITING]: 'waiting for orders', [HELM.FIGHTING]: 'bringing the guns to bear', [HELM.STOPPING]: 'stopping the ship', [HELM.MOORING]: 'coming alongside',
   [HELM.CLOSING]: 'closing on her', [HELM.BROADSIDE]: 'holding her broadside on', [HELM.STERN]: 'crossing her stern', [HELM.EASING]: 'easing off to bail and patch',
   [HELM.RUNNING]: 'running from her', [HELM.FINISHING]: 'turning in to finish her', [HELM.FETCHING]: 'going back for a swimmer', [HELM.SALVAGE]: 'making for the loot', [HELM.CASTING]: 'casting off', [HELM.GUNNING]: 'at the guns',
-  [HELM.BOARDING]: 'laying her alongside', [HELM.WAVE]: 'meeting the great wave',
+  [HELM.BOARDING]: 'laying her alongside', [HELM.WAVE]: 'meeting the great wave', [HELM.BESIDE]: 'keeping her side by side',
   [HELM.PATCHING]: 'patching below', [HELM.BAILING]: 'bailing', [HELM.HANDLING]: 'seeing to the loot', [HELM.DIGGING]: 'digging', [HELM.ON_FOOT]: 'fighting', [HELM.FOLLOWING]: 'going with you', [HELM.POSTED]: 'staying where he was told', [HELM.RESCUING]: 'fetching a swimmer',
 };

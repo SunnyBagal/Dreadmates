@@ -1,6 +1,6 @@
 import { BODIES,
   ACT, BO, BTN, FOOD, FRAME, HELM, HERO, ISLANDS, ITEM, LAIR, LEAK, LOOT, PLAYER, ORDER, RAIDER_SIZE, ROCKS, STATION, TRADER, TREASURE, berthOf, clamp, foeOf, groundHeight, inWreck, inland, islandAt, isBucket, isClimbing, leakage, onDeck, onFoe, onShip, shutSide, shipToWorld, sightNow, stationById, worldToShip, worldY, wrapAngle,
-  type PlayerInput, type Vec3,
+  NIGH, type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
 import { MOOD } from '../captain.ts';
 import { FOE, type Foe } from '../foe.ts';
@@ -172,9 +172,14 @@ export class Brains {
     if (again && helm.hunt) {
       // The second T must come from the same hand: two friends who each point at her once mean no more than one. But whoever answers his warning has heard it.
       if (!this.markers.has(by) && !(this.warned && !helm.reck)) { this.markers.add(by); return; }
-      // Marked already: now he closes with her until she can be boarded. If he has said that we would sink of it, he is told once more.
-      const reck = this.warned && !helm.reck, close = !helm.close;
-      if (!this.steered && (reck || close)) { helm.close = true; helm.reck ||= reck; if (bo) { if (bo.order !== ORDER.FIGHT) { bo.order = ORDER.NONE; bo.named = false; } bo.think = 0; if (!bo.down) this.answers.push({ m: bo, at: this.now + 0.25, what: reck ? 'reck' : 'close' }); } }
+      // Marked already: each press brings us a step nearer, side by side and then rail to rail, and the next is gun range again. If he has said that we would sink of it, this one is his answer and no step.
+      const reck = this.warned && !helm.reck;
+      if (this.steered) return;
+      if (reck) helm.reck = true; else { helm.nigh = helm.nigh >= NIGH.RAIL ? NIGH.GUNS : helm.nigh + 1; this.stepped = this.now; }
+      if (!bo) return;
+      bo.order = ORDER.NONE; bo.named = false; bo.think = 0;
+      // Pressed quickly, he answers only the last.
+      if (!bo.down) { this.answers = this.answers.filter((a) => a.m !== bo); this.answers.push({ m: bo, at: this.now + 0.25, what: reck ? 'reck' : helm.nigh === NIGH.RAIL ? 'close' : helm.nigh === NIGH.BESIDE ? 'beside' : 'range' }); }
       return;
     }
     battle.provoke();
@@ -189,6 +194,10 @@ export class Brains {
     const m = this.gunner ?? this.minds.find((o) => !o.down && !o.kept);
     if (m) this.answers.push({ m, at: this.now + 0.25, what: 'mark' });
   }
+  /** When T last changed how near we are to lie. */
+  private stepped = -99;
+  /** Told to board her, and nothing said of how near we are to lie since? */
+  private crosses(m: Mind): boolean { return m.order === ORDER.FIGHT && (!this.world.helm.hunt || m.told >= this.stepped); }
   /** Who has marked the raider we are after. */
   private readonly markers = new Set<number>();
   /** Seconds since the raider we are after was last to be seen, and whether he has said that he is after her. */
@@ -281,6 +290,7 @@ export class Brains {
       m.said = this.now - 9;
       if (!m.down) this.answers.push({ m, at: this.now + 0.25 + n++ * 0.55, what: bring && onShip(m.p.frame) ? 'bring' : this.fits(order) ? (`yes${order}` as Line) : (`no${order}` as Line) });
     }
+    if (order === ORDER.FIGHT && this.world.helm.hunt) this.world.helm.nigh = NIGH.RAIL;
     // The newest word counts: to come for somebody, to go for loot, or to leave it to him.
     if (order === ORDER.FETCH || order === ORDER.LOOT || order === ORDER.FREE) this.world.helm.quit();
     if (order === ORDER.FETCH && from.frame === FRAME.LAND) { const isle = islandAt(from.x, from.z); if (isle) this.world.helm.go(isle, true); }
@@ -421,8 +431,9 @@ export class Brains {
     const spoils = theirs || this.foe ? undefined : prize(this);
     this.prey = theirs?.is === FOE.TAKEN ? theirs : this.foe ?? spoils;
     // Told to one mate, it is still Bo who must bring us there, unless he has orders of his own.
-    const his = this.mindOf(BO)?.order;
-    war.board = theirs !== undefined || w.helm.close || his === ORDER.FIGHT || (his === ORDER.NONE && this.minds.some((m) => m.order === ORDER.FIGHT)); war.aboard = theirs !== undefined;
+    const bo = this.mindOf(BO), own = bo?.order === ORDER.NONE || bo?.order === ORDER.FIGHT;
+    war.board = theirs !== undefined || w.helm.close || (own && this.minds.some((m) => this.crosses(m))); war.aboard = theirs !== undefined; war.beside = w.helm.nigh === NIGH.BESIDE;
+    if (st.nigh !== w.helm.nigh) st.nigh = w.helm.nigh;
     if (spoils || (this.foe && this.foe === prize(this))) war.board = true;
     let guns = 0; this.manned = false;
     for (const p of this.folk) { const c = w.def.cannons[p.station - STATION.CANNON]; if (c) { guns++; if (!p.bot) { this.manned = true; war.side = war.side && war.side !== c.side ? 0 : c.side; } } }

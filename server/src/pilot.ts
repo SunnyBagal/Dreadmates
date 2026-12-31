@@ -1,4 +1,4 @@
-import { PLACE, HELM, ISLANDS, RIDE, ROCKS, SWELL, TRIM_MAX, WORLD_RADIUS, approach, berthOf, clamp, windDirection, wrapAngle, type Island, type ShipDef, type Swell } from '@dreadmates/shared';
+import { PLACE, HELM, NIGH, ISLANDS, RIDE, ROCKS, SWELL, TRIM_MAX, WORLD_RADIUS, approach, berthOf, clamp, windDirection, wrapAngle, type Island, type ShipDef, type Swell } from '@dreadmates/shared';
 import type { Sim } from './foe.ts';
 import { Duel, type War } from './brain/duel.ts';
 
@@ -42,7 +42,8 @@ function arcs(d: ShipDef, s: Sim, shy: number, bound: Island | undefined, more: 
 }
 const inArc = (n: number, h: number): boolean => { for (let i = 0; i < n; i++) if (Math.abs(wrapAngle(h - ats[i])) < clears[i]) return true; return false; };
 export function steer(s: Sim, want: number, dt: number): void {
-  const wheel = clamp(-wrapAngle(want - s.heading) * 1.8, -1, 1);
+  // Going astern the rudder works the other way: see `stepShip`.
+  const wheel = clamp(-wrapAngle(want - s.heading) * 1.8, -1, 1) * (s.speed < 0 ? 1 - 2 * clamp(-s.speed / 0.8, 0, 1) : 1);
   s.wheel += clamp(wheel - s.wheel, -1.4 * dt, 1.4 * dt);
 }
 /** Which way to go to lie beside another ship at gun range. `side` is which side of us she is kept on, and is passed back in next time. */
@@ -86,7 +87,7 @@ export class Helmsman {
   private readonly duel = new Duel();
   private readonly plan = { want: 0, pace: 0 };
   /** How we stand, for a fight. The crew's brain keeps it up to date. */
-  readonly war: War = { holes: 0, hull: 1, guns: true, side: 0, board: false, aboard: false, sent: 0 };
+  readonly war: War = { holes: 0, hull: 1, guns: true, side: 0, board: false, beside: false, aboard: false, sent: 0 };
   /** Somewhere to go before anything else: a swimmer to pick up, or loot to lie beside. He stops there. */
   errand: { x: number; z: number; doing: number } | undefined;
   /** How fast she was going before the errand, and whether this one has been begun. */
@@ -103,8 +104,10 @@ export class Helmsman {
   hunt = false;
   /** Told a second time, after he had warned that she would sink of it: in he goes, whatever comes. */
   reck = false;
-  /** T a second time on the one he is after: up against her side, and there he stays. */
-  close = false;
+  /** How near he is to bring us to the one he is after, by how often T has been pressed on her: one of NIGH. */
+  nigh: number = NIGH.NONE;
+  /** Up against her side, and there he stays. */
+  get close(): boolean { return this.nigh === NIGH.RAIL; }
   /** One we have beaten draws off: he keeps after her, though nobody pointed at her. The crew's brain says when. */
   press = false;
   /** He stopped of himself, at the place on the chart he was sent to. */
@@ -119,9 +122,9 @@ export class Helmsman {
   make(x: number, z: number, raid: boolean): void { this.sail(this.course, raid); this.place = { x, z }; }
   sail(course: number, raid: boolean): void { this.order = 'sail'; this.place = undefined; this.bound = undefined; this.course = course; this.leave = raid; this.chase = this.lay = false; }
   /** After a raider somebody has marked. Once that is over he sails on from there, and not back to a course nobody means any more. A harbour he was bound for he still makes. */
-  after(): void { this.hunt = true; this.leave = false; if (this.order !== 'go') { this.order = 'keep'; this.place = undefined; } }
+  after(): void { this.hunt = true; this.nigh = NIGH.GUNS; this.leave = false; if (this.order !== 'go') { this.order = 'keep'; this.place = undefined; } }
   /** No longer after her. */
-  quit(): void { this.hunt = this.reck = this.close = false; }
+  quit(): void { this.hunt = this.reck = false; this.nigh = NIGH.NONE; }
   /** Would she truly sink if he took her in now? */
   unfit(s: Sim): boolean { return this.duel.worn(s, this.war); }
   /** Lie still. Told so with a raider about, he lets her be. One that turns up later he fights, and lies still again after. */
