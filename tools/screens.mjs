@@ -15,7 +15,7 @@ async function page(query, name = 'John Wick') {
   const p = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
   p.on('pageerror', (e) => console.log('fault', e.message));
   await p.addInitScript((n) => { try { localStorage.setItem('dm-name', n); } catch { /* No matter. */ } }, name);
-  await p.goto(`http://localhost:${client}/?test=1&seed=5&port=${server}&${query}`);
+  await p.goto(`http://localhost:${client}/?test=1&seed=5&port=${server}&choose=1&${query}`);
   await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 90000 });
   await p.evaluate(() => { window.__dm.board(); window.__dm.stats.toggle(); window.__dm.choose(); });
   return p;

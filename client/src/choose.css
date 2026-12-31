@@ -34,7 +34,9 @@
 .choose .called { display: flex; align-items: center; gap: .75em; padding-left: 1.5em; border-left: 1px solid var(--rule); cursor: text; }
 .called canvas { width: 3em; height: 3em; object-fit: cover; object-position: 50% 30%; border-radius: 50%; box-shadow: 0 0 0 2px var(--accent); }
 .called span { display: block; }
+/* As wide as the name, so that the plate ends where the cards below it do. */
 .choose .called input { width: 9em; padding: 0; border-bottom: 1px solid transparent; text-overflow: ellipsis; outline: 0; }
+@supports (field-sizing: content) { .choose .called input { width: auto; field-sizing: content; min-width: 5em; max-width: 11em; } }
 .called:hover input { border-color: var(--rule); }
 .choose .called input:focus { border-color: var(--accent); }
 .choose .called input::placeholder { color: #c3ced8; }
@@ -167,7 +169,7 @@ button.open-seat:hover i { border-color: var(--accent); background: #ffc67218; }
 @media (max-width: 800px) {
   .choose { grid-template-rows: 9% minmax(0, 1fr) auto; }
   .choose-tabs { gap: .85em; }
-  .choose .called input { width: 7em; }
+  .choose .called input { width: 7em; max-width: 7em; }
   .me { gap: .8em; } .choose .called { padding-left: .8em; } .choose .vessel { padding: 0 1.2em 0 0; } .vessel::before, .vessel span, .called canvas { display: none; } .vessel::after { right: .1em; }
   .pirates { grid-template-columns: 50% 50%; grid-template-rows: 60% 40%; }
   .about { grid-column: 1/-1; grid-row: 2; margin-top: .75em; }
