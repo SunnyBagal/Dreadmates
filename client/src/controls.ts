@@ -37,6 +37,8 @@ export class Controls {
   /** While something else has the mouse and the numbers: the orders wheel. `pick` says whether it took the key. */
   lean: ((dx: number, dy: number) => void) | undefined;
   pick: ((code: string) => boolean) | undefined;
+  /** The mouse buttons point at the sea chart, and neither fire nor guard. */
+  point: ((button: number) => void) | undefined;
   onKey: (code: string) => void = () => {};
   /** Cmd went down: the system wants the mouse, for a screenshot or another app. */
   onCommand: () => void = () => {};
@@ -73,6 +75,7 @@ export class Controls {
     addEventListener('contextmenu', (e) => { if (this.active) e.preventDefault(); });
     addEventListener('mousedown', (e) => {
       if (!this.active || !(document.pointerLockElement || this.free)) return;
+      if (this.point) return this.point(e.button);
       if (e.button === 2) this.warding = true;
       if (e.button !== 0) return;
       this.strike = 14;

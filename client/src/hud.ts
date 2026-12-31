@@ -150,7 +150,7 @@ export class Hud {
     let held = mine === STATION.HELM ? 'you have the wheel' : '';
     for (let i = 0; i < BODIES; i++) { const at = S.crew + i * C.size; if (i !== net.slot && now[at + C.on] && now[at + C.station] === STATION.HELM && !net.isBot(i)) held = 'a mate has the wheel'; }
     if (net.mate === HELM.GUNNING || (net.mate >= HELM.PATCHING && net.mate !== HELM.BOARDING)) held = '';
-    const text = held || (net.mate !== HELM.SAILING && !(net.voyage.bound && (net.mate === HELM.WAITING || net.mate === HELM.CASTING)) ? HELM_SAYS[net.mate] : net.voyage.bound ? `bound for ${islandLabel(net.voyage.bound - 1, net.voyage.lair)}` : `sailing ${pointName(now[S.heading])}`);
+    const text = held || (net.mate !== HELM.SAILING && !(net.voyage.bound && (net.mate === HELM.WAITING || net.mate === HELM.CASTING)) ? HELM_SAYS[net.mate] : net.voyage.bound ? `bound for ${islandLabel(net.voyage.bound - 1, net.voyage.lair)}` : net.voyage.toX || net.voyage.toZ ? 'bound for the mark on the map' : `sailing ${pointName(now[S.heading])}`);
     if (text !== this.bo) { this.bo = text; $('bo').textContent = text; }
   }
   private bo = '';
@@ -195,12 +195,13 @@ export class Hud {
   private quiet(): void { this.one.hide(); this.two.hide(); }
 
   private afloat = new Int8Array(3);
-  private goal: Goal = { title: '', text: '', x: 0, z: 0, place: '' };
+  /** What the crew are to do next, and where. The sea chart shows it too. */
+  readonly goal: Goal = { title: '', text: '', x: 0, z: 0, place: '' };
   private purse = [-1, -1, -1];
   private task = ''; private telling = 0;
   /** The next thing to do, the gold mark on the compass, and what is in the purse and the larder. */
   private voyage(net: Net, view: number, me: Vec3, ours: Pose, dt: number): void {
-    const v = net.voyage, g = nextGoal(v.loot, v.site, v.bound, net.slot, net.self.frame, me, ours, this.goal);
+    const v = net.voyage, g = nextGoal(v.loot, v.site, v.bound, net.slot, net.self.frame, me, ours, this.goal, net.captain);
     // Ashore with something to do close by, that comes first. And nobody who has been felled can swim after her.
     if (v.hp[net.slot] > 0 && (net.self.frame !== FRAME.LAND || !g.title || Math.hypot(g.x - me.x, g.z - me.z) > 120)) astray(net.self.frame, me, ours, net.timeline.now[S.flood], g);
     if (this.task !== g.title + g.text) {

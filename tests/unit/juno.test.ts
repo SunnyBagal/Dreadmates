@@ -80,6 +80,10 @@ describe('the whole family', () => {
     const none = stay(true), three = stay(false), shot = stay(false, 1);
     expect(none).toBeLessThanOrEqual(FAMILY.lasts); expect(three).toBeLessThan(none - 2); expect(shot).toBeLessThan(three - 1);
   });
+  test('pulls planks out of her as well, so she leaks', () => {
+    const { r, foe } = call(), was = foe.hurts.open; r.run(5.6);
+    expect(foe.hurts.open).toBeGreaterThan(was); expect(foe.flood).toBeGreaterThan(0.03);
+  });
   test('will not be called with no raider near', () => {
     const { r, p, st } = sea(90);
     r.room.ables.ults.charge(p.slot, CHARGE.full);

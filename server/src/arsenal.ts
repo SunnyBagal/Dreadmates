@@ -51,6 +51,8 @@ export class Arsenal {
   }
   /** How our ship lay so many steps ago. */
   lay(ago: number): Pose { return this.ours.at(ago); }
+  /** How a raider lay so many steps ago. */
+  lain(foe: number, ago: number): Pose { return this.theirs[foe].at(ago); }
   /** Once a step, when the ships have moved. */
   record(ours: Pose): void { Object.assign(this.ours.next(), ours); this.foes.forEach((f, i) => Object.assign(this.theirs[i].next(), f.pose)); }
 
