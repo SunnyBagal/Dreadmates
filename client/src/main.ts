@@ -45,16 +45,17 @@ import { Constellations } from './scene/constellations.ts';
 import { HoldDamage } from './scene/hold.ts';
 import { Islands } from './scene/islands.ts';
 import { loadKit } from './scene/kit.ts';
+import { loadHand } from './scene/hands.ts';
 import { loadLand } from './scene/parcel.ts';
 import { Lamps } from './scene/lamps.ts';
 import { VolcanoView } from './scene/volcano.ts';
 import { WeatherView } from './scene/weather.ts';
 import { Names } from './scene/names.ts';
-import { LootView, type Holder } from './scene/loot.ts';
+import { inArms, LootView, type Holder } from './scene/loot.ts';
 import { Ocean } from './scene/ocean.ts';
 import { Tools } from './scene/tools.ts';
 import { Rocks } from './scene/rocks.ts';
-import { ShipMesh, lampsBelow, lanternsOf, type ShipPose } from './scene/shipmesh.ts';
+import { HUB, ShipMesh, lampsBelow, lanternsOf, type ShipPose } from './scene/shipmesh.ts';
 import { Spray } from './scene/spray.ts';
 import { Wake } from './scene/wake.ts';
 
@@ -87,7 +88,7 @@ scene.add(camera, sky, constellations.mesh, rocks.group, lamps.group, spray.grou
 /** The islands and everything on them. Their models arrive while we are connecting. */
 let islands: Islands, loot: LootView, tools: Tools;
 const kitting = loadKit();
-const kitReady = Promise.all([kitting, loadLand(() => kitting)]).then(([kit, land]) => {
+const kitReady = Promise.all([kitting, loadLand(() => kitting), loadHand()]).then(([kit, land]) => {
   mark('files');
   islands = new Islands(env, land.isles); depths.plant(land.gardens); loot = new LootView(env, kit); tools = new Tools(kit, camera, crew);
   scene.add(islands.group, loot.group);
@@ -280,6 +281,7 @@ function frame(now: number): void {
   placeCamera(dt);
   fight.mark(dt);
   weapons.busy = busyFor > 0;
+  busyHands();
   weapons.update(net, controls, sea, camera, memory[net.slot].feet, first && !fixedCamera && !notYet(), dt);
   weapons.aim(controls, net, camera, memory[net.slot].feet);
   abilities.update(net, def, pose, fight, sea, controls, camera, wake, crew, memory[net.slot].feet, first && !fixedCamera, mode === 'playing', dt);
@@ -450,6 +452,15 @@ function drawCrew(t: number, dt: number): void {
 
 /** Where to draw something that lies this high up in a raider, or nothing if it is below and nobody can see down there. */
 const inHer = (id: number, y: number): THREE.Matrix4 | undefined => { const f = fight.foes[id]; return f.seen && (y > RAIDER.deck - 0.5 || f.ship.open) ? f.ship.group.matrix : undefined; };
+/** What our own two hands have hold of besides a weapon: the wheel, a bucket, a load, a shovel or something to eat. */
+function busyHands(): void {
+  const me = net!.self, { toil } = weapons.view; toil.rest();
+  if (me.station === STATION.HELM) toil.wheel(grasped.makeTranslation(0, def.quarterdeck + HUB.up, def.helmZ - HUB.back).premultiply(ship.group.matrix), ship.turned);
+  else if (busyFor === 1 || busyFor === 3) tools.grip(toil, busyFor);
+  else if (isBucket(me.load)) bucket.grip(toil);
+  else if (me.load) toil.carry(me.load, inArms(me.load, crew[net!.slot].group, grasped));
+}
+const grasped = new THREE.Matrix4();
 /** Loot, tools, the trader, and what our own hands are doing. */
 function drawVoyage(t: number, dt: number): void {
   const n = net!, v = n.voyage, me = n.self, at = memory[n.slot].feet, playing = mode === 'playing';
@@ -918,6 +929,8 @@ async function start(): Promise<void> {
   guards.join(joined); orders.join(joined); sharks.join(joined);
 
   env.follow(shipAt);
+  // Our hands are dressed first, so that they are warm too.
+  weapons.view.dress(lookOf(joined.self.hero));
   // Warm the rest of the game behind the flag before enabling play.
   warm.ask();
   mark('built');
