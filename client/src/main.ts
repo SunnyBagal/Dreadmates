@@ -389,7 +389,7 @@ function frame(now: number): void {
   if (weigh) drawn(renderer.getContext());
   const chip = weigh ? performance.now() - drawing : undefined;
   stats.frame(raw, script);
-  if (mode === 'playing') feel.frame(raw, net, easing ? pace.sharp : 1, storm);
+  if (mode === 'playing') feel.frame(raw, script, net, easing ? pace.sharp : 1, storm);
   if (pace.frame(raw, script, chip) && easing) { resharpen = true; save('pace', pace.kept); }
   stats.show(now, net, renderer.info, `${canvas.width}x${canvas.height}`);
 }
@@ -811,6 +811,7 @@ addEventListener('mousemove', (e) => {
 });
 // Browsers only let sound start from a click or a key.
 for (const e of ['mousedown', 'keydown']) addEventListener(e, () => { if (!document.hidden) audio.wake(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) feel.hidden(); });
 $('exit').onclick = async () => {
   await net?.leave().catch(() => {});
   const u = new URL(location.href);

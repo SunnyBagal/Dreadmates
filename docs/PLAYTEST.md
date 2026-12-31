@@ -93,7 +93,7 @@ node tools/evening.mjs            # how each voyage went, and what the log can s
 node tools/evening.mjs --story    # and everything that happened, minute by minute
 ```
 
-The server writes `logs/voyages.jsonl` on its own disk, one short line for each thing that happens: how long, who joined and dropped, raids, sinkings, chests, gold, powers used, falls. Once a minute each page adds how smoothly it runs. Friends are A, B, C in the order they came aboard. It holds **no names, no addresses, no room codes and nothing anybody typed**. It never leaves the disk. Delete the file and it is gone. `pnpm dev` writes none.
+The server writes `logs/voyages.jsonl` on its own disk, one short line for each thing that happens: how long, who joined and dropped, raids, sinkings, chests, gold, powers used, falls. Once a minute each page adds how smoothly it runs, and at once when its picture stood still for more than a tenth of a second (`halt`): for how long, how much of that was the game's own code, seconds since the page was opened, whether it had been hidden, and which powers were on in both ships. Friends are A, B, C in the order they came aboard. It holds **no names, no addresses, no room codes and nothing anybody typed**. It never leaves the disk. Delete the file and it is gone. `pnpm dev` writes none.
 
 ## Is step 1's gate met?
 
