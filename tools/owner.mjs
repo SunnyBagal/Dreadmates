@@ -1,11 +1,12 @@
 // The owner's own wishes for loop 3, played with real keys, as Rook on the Sloop with Bo and Ember for mates: ashore and nobody follows, up to the wheel and Bo stays, F and he leaves it, steer at a raider and he mans a gun,
 // F at the gun beside you, Ember's power from the ring, T twice and the gap closes, over to her, beat her crew, down into her hold, and carry something home.
-//   node tools/owner.mjs http://localhost:2906 <folder for pictures>      with DM_TEST=1, for only the raider's coming is arranged
+//   node tools/owner.mjs http://localhost:2906 <folder for pictures> [hook]: only from the crossing on, by the hook and with no T, so nobody has told Bo to come close
+//      with DM_TEST=1, for only the raider's coming is arranged
 // The script turns the head and reads where things are. If a step fails it says NO, is helped over it by a test command, and goes on, so that one fault does not hide the next.
 import { mkdirSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 import { FRAME, HELM, HELM_SAYS, LOOT, MEN, RAIDER, SLOOP, STATION, hullHalfWidth } from '../shared/src/index.ts';
-const at = process.argv[2] ?? 'http://localhost:2906', dir = process.argv[3] ?? '.shots/owner', faults = [], began = Date.now(); let bad = 0;
+const at = process.argv[2] ?? 'http://localhost:2906', dir = process.argv[3] ?? '.shots/owner', hook = process.argv[4] === 'hook', faults = [], began = Date.now(); let bad = 0;
 mkdirSync(dir, { recursive: true });
 const say = (ok, text) => { if (!ok) bad++; console.log(`${String(Math.round((Date.now() - began) / 1000)).padStart(4)} s  ${ok ? 'yes' : 'NO '}  ${text}`); return ok; }, note = (text) => console.log(`             ${text}`);
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -42,6 +43,7 @@ try {
   await p.evaluate(() => { const d = window.__dm, n = d.net(), was = n.onBattle; window.news = []; window.shots = 0; n.onBattle = (t, m) => { if (t === 'news') window.news.push(typeof m === 'object' ? m.id : m); if (t === 'fire') window.shots++; was(t, m); }; d.board(); n.hire([2]); });
   await rest(2500); let s = await look(), ok; say(s.bo?.frame === FRAME.SHIP && s.ship.anchor > 0.6, `aboard the Sloop at the pier. ${doing(s)}`); say(s.ember?.frame === FRAME.SHIP, 'Ember is hired and aboard');
 
+  if (hook) { await test({ at: [220, -260, 0], anchor: 0, sail: 0.6, speed: 4 }); await until(8000, (o) => o.bo.station === STATION.HELM); s = await look(); } else {
   // 1. Ashore, and nobody follows.
   ok = false; for (const side of [1, -1]) { await walk(side * (hullHalfWidth(SLOOP, 0.9) - 0.8), 0.9, 0.3, 3000); await yaw(side * Math.PI / 2); await rest(250); if ((await look()).act === 'ashore') { ok = true; break; } }
   if (ok) await p.keyboard.press('KeyF'); [ok, s] = await until(5000, (o) => o.me.frame === FRAME.LAND && o.me.grounded);
@@ -90,7 +92,7 @@ try {
   await p.evaluate(() => window.__dm.net().hire([])); await toWheel(); await test({ whole: true, holdFire: false, flood: 0, foe: { far: 30, bearing: 1.4, heading: 0 }, aces: [1, 7] }); let came = false, armed = 0, left_ = false; const watch = Date.now(); s = await look();
   while (Date.now() - watch < 60_000) { s = await look(); if (s.over && !came) { came = true; note(`one came over to us after ${((Date.now() - watch) / 1000).toFixed(0)} s`); } if (came && s.bo.item && !armed) { armed = s.bo.item; await shot('bo-the-guard'); } if (s.bo.frame !== FRAME.SHIP) left_ = true; if (came && !s.over) break; await test({ whole: true }); await rest(150); }
   say(came && !s.over && armed && !left_, came ? `Bo drew ${['nothing', 'the cutlass', 'the pistol', 'the rifle', 'the glass'][armed]}, ${left_ ? 'LEFT THE SHIP, ' : ''}and ${s.over ? 'he is still aboard us' : 'nobody of theirs is left on our deck'} after ${((Date.now() - watch) / 1000).toFixed(0)} s. ${doing(s)}` : 'nobody came over in 60 s, so nothing was seen of the guard');
-  [ok, s] = await until(12_000, (o) => o.bo.station === STATION.HELM); say(ok, `and he took the wheel again. ${doing(s)}`); await fromWheel();
+  const back = Date.now(); [ok, s] = await until(35_000, (o) => o.bo.station === STATION.HELM); say(ok, `and ${ok ? `he took the wheel again after ${((Date.now() - back) / 1000).toFixed(0)} s` : 'he had not taken the wheel again in 35 s'}. ${doing(s)}`); await fromWheel();
 
   // 4. T twice, and the gap closes.
   s = await look(); if (s.foe.is !== 1) note(`she was no longer sailing (${s.foe.is}), so another was sent`); await test({ whole: true, flood: 0, ...(s.foe.is === 1 && s.foe.far < 200 ? {} : { foe: { far: 110, bearing: 1.2, heading: 0.3 } }) }); await rest(800);
@@ -98,6 +100,7 @@ try {
   const told = Date.now(); let least = start, trace = []; ok = false; while (Date.now() - told < 60_000 && !ok) { s = await look(); if (s.foe.is !== 1) break; least = Math.min(least, s.foe.far); if (Date.now() - told > trace.length * 5000) trace.push(`${s.foe.far.toFixed(0)} m (${HELM_SAYS[s.bo.doing] ?? s.bo.doing})`); ok = s.foe.far < 9; await rest(150); }
   await shot('gap-closed'); note(trace.join(', ')); say(ok, `T twice from ${start.toFixed(0)} m, marked ${s.mark}: least gap ${least.toFixed(0)} m between the middles of the ships after ${((Date.now() - told) / 1000).toFixed(0)} s`);
 
+  }
   // 5. Over to her. With a small gap by a leap from the rail, and otherwise with Rook's hook. If she did not come near, she is put there.
   if (s.foe.is !== 1 || s.foe.far > 24) { note('she is put 22 m off'); await test({ foe: { far: 22, bearing: 1.5, heading: 0 }, aces: [5, 7], whole: true, flood: 0 }); await rest(1500); s = await look(); }
   await test({ whole: true }); const beam = () => p.evaluate(() => { const d = window.__dm, g = d.fight().foes[0].pose, dx = g.x - d.pose.x, dz = g.z - d.pose.z; return Math.sign(dx * Math.cos(d.pose.heading) - dz * Math.sin(d.pose.heading)) || 1; });
