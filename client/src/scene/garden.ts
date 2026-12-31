@@ -14,16 +14,22 @@ const SECTORS = 16;
 // Mostly the browns, buffs and dull greens of real reefs, so that the one warm piece in four or five is worth seeing.
 const CORAL = [0x9a7f58, 0x7f8a5c, 0xa88e86, 0x8a6f7c, 0xb39a6a, 0x6f8478, 0x94765e, 0x857a90, 0xff7038, 0xf0504a, 0xffa03a], SPONGE = [0xa08a4a, 0x8a7a58, 0x7d6f86, 0x9a8f62, 0xffa02a], ASH = [0xb9b2a6, 0x9d9a96, 0x8a7f86];
 
+/** What makes stones and corals lumpy. */
+const BUMPS = lattice(16, 7);
+
 /** Collects leaves, branches and stones. Each corner has its colour and how far the swell moves it. */
 class Bed {
-  private pos: number[] = []; private nor: number[] = []; private col: number[] = []; private sway: number[] = []; private idx: number[] = []; private fine: number[] = [];
-  private c = new THREE.Color(); private d = new THREE.Color();
+  /** Ten numbers to a corner: place, way it faces, colour and sway. Doubled when full. */
+  private data = new Float32Array(10 * 4096); private n = 0; private idx: number[] = []; private fine: number[] = [];
+  private c = new THREE.Color(); private d = new THREE.Color(); private low = new THREE.Color();
   readonly x: number; readonly z: number; readonly r: number;
   constructor(x: number, z: number, r: number) { this.x = x; this.z = z; this.r = r; }
   get empty(): boolean { return this.idx.length === 0; }
   private corner(p: V, n: V, c: THREE.Color, k: number, s: number): number {
-    this.pos.push(p[0], p[1], p[2]); this.nor.push(n[0], n[1], n[2]); this.col.push(c.r * k, c.g * k, c.b * k); this.sway.push(s);
-    return this.sway.length - 1;
+    let i = this.n * 10, a = this.data;
+    if (i === a.length) { a = new Float32Array(i * 2); a.set(this.data); this.data = a; }
+    a[i++] = p[0]; a[i++] = p[1]; a[i++] = p[2]; a[i++] = n[0]; a[i++] = n[1]; a[i++] = n[2]; a[i++] = c.r * k; a[i++] = c.g * k; a[i++] = c.b * k; a[i] = s;
+    return this.n++;
   }
 
   /** Runs `f`, and leaves what it makes out of the view from far off. */
@@ -72,11 +78,11 @@ class Bed {
   }
   /** Round and lumpy: a stone, or a coral shaped like one. */
   lump(o: V, rx: number, ry: number, seg: number, tint: number, top: number, rough: number, seed: number): void {
-    const { c, d } = this, rows = Math.max(3, seg >> 1), at = this.sway.length, n = lattice(16, 7);
+    const { c, d } = this, rows = Math.max(3, seg >> 1), at = this.n, n = BUMPS, low = this.low.setHex(tint), high = d.setHex(top);
     for (let j = 0; j <= rows; j++) for (let i = 0; i < seg; i++) {
       const th = (j / rows) * 1.9, g = (i / seg) * 6.2832, sx = Math.sin(th) * Math.cos(g), sy = Math.cos(th), sz = Math.sin(th) * Math.sin(g);
       const w = 1 + (n(sx * 1.7 + seed, sz * 1.7 + sy * 1.3 + seed) - 0.5) * rough * 1.6 + (n(sx * 4 + seed * 3, sz * 4 + sy * 4) - 0.5) * rough * 0.6;
-      c.setHex(tint).lerp(d.setHex(top), smoothstep(0.1, 0.9, sy + (w - 1) * 2));
+      c.copy(low).lerp(high, smoothstep(0.1, 0.9, sy + (w - 1) * 2));
       this.corner([o[0] + sx * rx * w, o[1] + sy * ry * w, o[2] + sz * rx * w], [sx, sy, sz], c, lerp(0.5, 1.05, clamp(sy * 0.6 + 0.45, 0, 1)) * (0.82 + (w - 1) * 1.5 + 0.18), 0);
     }
     for (let j = 0; j < rows; j++) for (let i = 0; i < seg; i++) { const k = (i + 1) % seg, p = at + j * seg + i, q = at + j * seg + k; this.idx.push(p, q, p + seg, q, q + seg, p + seg); }
@@ -84,7 +90,7 @@ class Bed {
   /** Round tapering twig, `seg`-sided. */
   private twig(a: V, b: V, r0: number, r1: number, seg: number, tint: number, k0: number, k1: number, s0: number, s1: number): void {
     const { c } = this, dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz) || 1, flat = Math.hypot(dx, dz) || 1e-4;
-    const ux = dz / flat, uz = -dx / flat, vx = -(dy * uz) / L, vy = (dz * ux - dx * uz) / -L, vz = (dy * ux) / L, at = this.sway.length;
+    const ux = dz / flat, uz = -dx / flat, vx = -(dy * uz) / L, vy = (dz * ux - dx * uz) / -L, vz = (dy * ux) / L, at = this.n;
     c.setHex(tint);
     for (let e = 0; e < 2; e++) for (let i = 0; i < seg; i++) {
       const g = (i / seg) * 6.2832, q = Math.cos(g), w = Math.sin(g), n: V = [ux * q + vx * w, vy * w, uz * q + vz * w], o = e ? b : a, r = e ? r1 : r0;
@@ -94,7 +100,7 @@ class Bed {
   }
   /** Closes the end of the last twig with a round tip. */
   private tip(a: V, b: V, w: number, seg: number, tint: number, k: number): void {
-    const at = this.sway.length - seg, L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1, n: V = [(b[0] - a[0]) / L, (b[1] - a[1]) / L, (b[2] - a[2]) / L];
+    const at = this.n - seg, L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1, n: V = [(b[0] - a[0]) / L, (b[1] - a[1]) / L, (b[2] - a[2]) / L];
     this.c.setHex(tint);
     const e = this.corner([b[0] + n[0] * w, b[1] + n[1] * w, b[2] + n[2] * w], n, this.c, k, 0);
     for (let i = 0; i < seg; i++) this.idx.push(at + i, at + (i + 1) % seg, e);
@@ -125,7 +131,7 @@ class Bed {
   }
   /** A shelf of coral on a short stalk. */
   table(o: V, size: number, tint: number, r: () => number): void {
-    const { c } = this, seg = 14, at = this.sway.length, h = size * 0.42;
+    const { c } = this, seg = 14, at = this.n, h = size * 0.42;
     this.twig(o, [o[0], o[1] + h, o[2]], size * 0.14, size * 0.2, 7, tint, 0.4, 0.5, 0, 0);
     c.setHex(tint);
     for (const [k, y, shade, up] of [[0, 0.02, 0.95, 1], [0.62, 0.06, 1, 1], [1, 0.1, 1.5, 1], [0.95, 0.04, 0.6, -1], [0, -0.1, 0.35, -1]] as const) for (let i = 0; i < seg; i++) {
@@ -150,8 +156,8 @@ class Bed {
   }
   patch(): Patch {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); g.setAttribute('sway', new THREE.Float32BufferAttribute(this.sway, 1));
+    const pick = (from: number, size: number): THREE.BufferAttribute => { const out = new Float32Array(this.n * size); for (let i = 0; i < this.n; i++) for (let k = 0; k < size; k++) out[i * size + k] = this.data[i * 10 + from + k]; return new THREE.BufferAttribute(out, size); };
+    g.setAttribute('position', pick(0, 3)); g.setAttribute('normal', pick(3, 3)); g.setAttribute('color', pick(6, 3)); g.setAttribute('sway', pick(9, 1));
     g.setIndex(this.idx.concat(this.fine)); g.computeBoundingSphere();
     // Room for the swell to lean things past their own corners.
     g.boundingSphere!.radius += 2;

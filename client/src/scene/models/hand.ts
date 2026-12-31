@@ -10,11 +10,16 @@ import { Parts, lathe } from './shape.ts';
 export type Hold = 'hilt' | 'pistol' | 'rifle' | 'stock' | 'rod' | 'open';
 export const SKIN = 0xd99a6c;
 const made = new Map<Hold, { g: THREE.BufferGeometry; skin: number }>(), NAIL = new THREE.Color(0xffe3d2), tone = new THREE.Color();
+/** A hand's shape in white, and how many of its corners are skin. It takes long to work out, so a worker makes them before they are wanted and lends them here. */
+export function shapeOf(hold: Hold): { g: THREE.BufferGeometry; skin: number } {
+  let m = made.get(hold);
+  if (!m) { const p = new Parts(), skin = hand(p, hold); made.set(hold, (m = { g: p.build(), skin })); }
+  return m;
+}
+export function lend(hold: Hold, g: THREE.BufferGeometry, skin: number): void { if (!made.has(hold)) made.set(hold, { g, skin }); }
 /** The hand alone. Its shape is worked out once for each hold, and each skin only paints it again. */
 export function fist(hold: Hold = 'hilt', skin = SKIN): THREE.BufferGeometry {
-  let m = made.get(hold);
-  if (!m) { const p = new Parts(), n = hand(p, hold); made.set(hold, (m = { g: p.build(), skin: n })); }
-  const g = new THREE.BufferGeometry(), light = m.g.getAttribute('color').array, c = new Float32Array(light.length);
+  const m = shapeOf(hold), g = new THREE.BufferGeometry(), light = m.g.getAttribute('color').array, c = new Float32Array(light.length);
   for (const k of ['position', 'normal', 'uv', 'shine']) g.setAttribute(k, m.g.getAttribute(k));
   tone.setHex(skin);
   for (let i = 0; i < c.length; i += 3) { if (i === m.skin * 3) tone.lerp(NAIL, 0.42); c[i] = light[i] * tone.r; c[i + 1] = light[i + 1] * tone.g; c[i + 2] = light[i + 2] * tone.b; }
@@ -25,6 +30,8 @@ export const sleeve = (cuff: number, long = 0.55): THREE.BufferGeometry => { con
 /** Where hand and sleeve meet when they are apart, inside the cuff. */
 export const WRIST = { x: -0.012, z: -0.17 } as const;
 
+/** Every way a hand may close. */
+export const holds = (): Hold[] => Object.keys(HOLDS) as Hold[];
 /** How thick the thing in the hand is, as a radius, and how each finger lies when it is not simply wrapped round it. */
 const HOLDS: Record<Hold, { r: number; /** How far forward the thing slants through the fist, metres for each metre up. */ lean?: number; /** How far round the fingers get, in radians, and how much they give up of it. */ short?: number; index?: V[]; thumb: V[] }> = {
   // Closed tight, the thumb locked down over the first two fingers.
