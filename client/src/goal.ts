@@ -4,8 +4,8 @@ import { RAIDER_SIZE, LOST, clamp, leftBehind, FRAME, ISLANDS, LAIR, LOOT, PIT, 
 export interface Goal { title: string; text: string; x: number; z: number; place: string }
 
 const bill = { n: 0, gold: 0 };
-/** `me` is where we stand in the world, and `ship` where she lies. */
-export function nextGoal(loot: ArrayLike<Loot>, site: number, bound: number, slot: number, frame: number, me: Vec3, ship: Pose, out: Goal, captain = false): Goal {
+/** `moored` is whether she lies at anchor: nobody is told to jump before that. `me` is where we stand in the world, and `ship` where she lies. */
+export function nextGoal(loot: ArrayLike<Loot>, site: number, bound: number, slot: number, frame: number, me: Vec3, ship: Pose, out: Goal, captain = false, moored = true): Goal {
   const c = loot[0], here = islandAt(me.x, me.z, 20), sail = (name: string, id: number) => (bound === id + 1 ? `Bo is taking her to ${name}.` : captain ? `Press M and click ${name} on the map. Bo will sail there.` : `Turn to the gold mark on the compass until you see ${name}, then press T. Bo will sail there.`);
   const point = (x: number, z: number, place: string) => { out.x = x; out.z = z; out.place = place; };
   out.title = out.text = '';
@@ -22,7 +22,7 @@ export function nextGoal(loot: ArrayLike<Loot>, site: number, bound: number, slo
     if (here === TRADER && frame === FRAME.LAND && !c.by && haulage(loot, ship, 0, bill).n) { out.title = 'Sell the rest'; out.text = 'Ask the trader. His lads will fetch it from the ship.'; point(COUNTER_AT.x, COUNTER_AT.z, 'the counter'); return out; }
     out.title = 'Find the treasure';
     if (here !== TREASURE) { out.text = sail(TREASURE.name, TREASURE.id); point(TREASURE.x, TREASURE.z, TREASURE.name); return out; }
-    out.text = frame === FRAME.LAND ? `The map marks an X ${s.clue}. Stand on it and hold F to dig.` : `The map marks an X ${s.clue}. Jump over the side and wade ashore.`;
+    out.text = frame === FRAME.LAND ? `The map marks an X ${s.clue}. Stand on it and hold F to dig.` : `The map marks an X ${s.clue}. ${frame === FRAME.SHIP && !moored ? 'Wait until she lies at anchor.' : 'Jump over the side and wade ashore.'}`;
     point(s.x, s.z, 'the X');
   } else if (below && !held && here === TREASURE) {
     const s = digSite(site);
