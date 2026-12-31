@@ -14,10 +14,11 @@ button { font: inherit; color: inherit; background: #ffffff17; border: 0; border
 .row { display: grid; grid-template-columns: 150px 1fr; gap: 10px; padding: 6px 0; border-top: 1px solid #ffffff14; } .row > span { color: #b9c0ca; padding-top: 7px; } .takes { display: flex; flex-wrap: wrap; gap: 8px; }
 .take { display: flex; border-radius: 6px; overflow: hidden; } .take button { border-radius: 0; } .take .no { padding: 7px 11px; color: #ff9b86; } .take.on button:first-child { background: var(--accent); color: #1b130e; } .take.out { opacity: .5; } .take.out button:first-child { text-decoration: line-through; }
 #foot { position: fixed; inset: auto 0 0; background: #1a202b; border-top: 1px solid #ffffff22; padding: 12px 20px; display: flex; gap: 14px; align-items: center; justify-content: center; }
-#guess { background: #1a202b; border-radius: 10px; padding: 16px; margin: 18px 0; } #guess div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } #guess button { text-transform: capitalize; }
+#guess, #doubt { background: #1a202b; border-radius: 10px; padding: 16px; margin: 18px 0; } #guess div, #doubt div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } #guess button { text-transform: capitalize; }
 </style>
 <main><h1>The voices</h1><p>Press a line to hear it as it sounds in the game. Press the cross to turn it down; press again to take that back. At the end, copy the list at the bottom and send it. No machine can tell whether a voice is good, so nothing here counts as finished until you have heard it.</p>
 <button class="main" id="run">Play all ten ultimates</button> <button id="foes">The same ten as enemies</button>
+<section id="doubt"><b>Please listen to these three</b><p>They are Tully's, and a machine wrote “Ock” for “Och” and “you” for “ye”: does he sound Scottish to you, or just unclear?</p><div></div></section>
 <section id="guess"><b>With closed eyes</b> <button id="ask">Play one of them</button> <span id="score"></span><div id="who"></div></section><div id="all"></div></main>
 <div id="foot"><span id="n"></span><button class="main" id="copy">Copy what I turned down</button></div>
 <script>
@@ -29,6 +30,8 @@ const mark = () => { $('n').textContent = out.size ? out.size + ' turned down' :
 for (const who of Object.keys(D.cast)) { const mine = D.sheet.filter((s) => s.who === who); if (!mine.length) continue; $('all').append(el('h2', '', D.shown[who]), el('p', '', D.cast[who]));
   for (const line of Object.keys(D.names)) { const ts = mine.filter((s) => s.line === line); if (!ts.length) continue; const r = el('div', 'row'), box = el('div', 'takes'); r.append(el('span', '', D.names[line]), box); $('all').append(r);
     for (const t of ts) { const b = el('div', 'take' + (out.has(t.name) ? ' out' : '')), go = el('button', '', t.text), no = el('button', 'no', '✕'); no.title = 'Turn it down'; no.setAttribute('aria-label', 'Turn down: ' + t.text); go.onclick = () => { queue = []; play(t); }; no.onclick = () => { out.has(t.name) ? out.delete(t.name) : out.add(t.name); b.classList.toggle('out'); mark(); }; b.append(go, no); box.append(b); boxes[t.name] = b; } } }
+// What a machine could not settle. The cross beside the line further down turns it down.
+for (const t of D.sheet.filter((s) => /^tully-(hurt-[01]|thanks-1)-/.test(s.name))) { const b = el('button', '', t.text); b.onclick = () => { queue = []; play(t); }; document.querySelector('#doubt div').append(b); }
 const row = (line) => { const seen = new Set(), l = D.sheet.filter((s) => s.line === line && !seen.has(s.who) && seen.add(s.who)); queue = l.slice(1); play(l[0]); }; $('run').onclick = () => row('ult'); $('foes').onclick = () => row('foe');
 $('ask').onclick = () => { queue = []; const l = D.sheet.filter((s) => s.who !== 'bo' && !['ult', 'foe'].includes(s.line)); want = l[Math.floor(Math.random() * l.length)]; a.src = 'takes/' + want.name + '.wav'; a.play(); };
 for (const who of Object.keys(D.cast)) if (who !== 'bo') { const b = el('button', '', D.shown[who]); b.onclick = () => { if (!want) return; asked++; const ok = who === want.who; if (ok) right++; $('score').textContent = (ok ? 'Yes. ' : 'No, that was ' + D.shown[want.who] + '. ') + right + ' of ' + asked; want = undefined; }; $('who').append(b); }
