@@ -40,7 +40,7 @@
 
 **Health is kept off the player's predicted state.** Otherwise every wound would look like a correction to the smoothness meter.
 
-**Raiders sail a repainted Cutter.** (Since round 6 she has a hold and four men, and shoots faster; see the end.) Her deck can be boarded. Her captain and two musketeers are synced as one byte. One of her guns fires every 9 seconds and does 0.026 of damage.
+**Raiders sail a repainted Cutter.** (Since round 6 she has a hold and four men, and shoots faster; see the end.) Her deck can be boarded. Her captain and two musketeers are synced as one byte. How often her guns fire and what a ball does is in `RAID`, `server/src/battle.ts`.
 
 **All sound is made in code** (`client/src/audio.ts`). No files to load or credit.
 
