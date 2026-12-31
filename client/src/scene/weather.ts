@@ -152,7 +152,9 @@ export class WeatherView {
       this.tall.value = tall; this.far.value = Math.max(70, Math.hypot(s.position.x - eye.x, s.position.z - eye.z));
       s.geometry.setDrawRange(seen!.shape * this.each, this.each);
       s.scale.set(tall * seen!.turn, tall, 1); s.rotation.y = Math.atan2(eye.x - s.position.x, eye.z - s.position.z);
-      this.bright.value = Math.min(1, flash * 1.9);
+      // From within the great fog only its light is seen, unless it falls close by.
+      const off = Math.hypot(s.position.x - eye.x, s.position.z - eye.z) * 0.029;
+      this.bright.value = Math.min(1, flash * 1.9) * (1 - this.env.shroud * (1 - Math.exp(-off * off)));
     }
     // Blue fire at the masthead, before it is struck.
     if (this.hums > t && t > this.hums - STORM.hums - 1) {

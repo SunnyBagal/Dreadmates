@@ -14,6 +14,8 @@ const AXIS = /* glsl */ `
   uniform float uTime, uForce; uniform vec2 uWind; uniform vec3 uFoot;
   vec2 axis(float h) { return uFoot.xz + uWind * ${TORNADO.lean.toFixed(1)} * h * h + vec2(sin(h * 6.0 - uTime * 0.9), cos(h * 5.0 - uTime * 0.7)) * 9.0 * h * (1.15 - h); }
 `;
+/** What the great fog leaves to be seen `far` metres off. As thick as `Env.haze` when it is full. */
+const LEFT = 'uniform vec4 uShroud; float left(float far) { return 1.0 - uShroud.a * (1.0 - exp(-far * far * 0.00084)); }';
 const END = '#include <tonemapping_fragment>\n#include <colorspace_fragment>';
 
 /** The tornado as it is seen and heard: a column from the cloud to the sea, the spray it stands in, and whatever it is carrying. Three draw calls while there is one and none when there is not; everything moves in the shaders. */
@@ -43,7 +45,7 @@ export class TornadoView {
           vAt = vec2(position.x, h); vEnd = h - low;
           gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
         }`,
-      fragmentShader: /* glsl */ `uniform sampler2D uNoise; uniform float uTime, uForce, uDark, uFlash; uniform vec3 uCloudShade, uHorizon, uAir, uSunDir, uFog; varying vec3 vP, vOut; varying vec2 vAt; varying float vEnd;
+      fragmentShader: /* glsl */ `${LEFT} uniform sampler2D uNoise; uniform float uTime, uForce, uDark, uFlash; uniform vec3 uCloudShade, uHorizon, uAir, uSunDir, uFog; varying vec3 vP, vOut; varying vec2 vAt; varying float vEnd;
         void main() {
           vec3 to = cameraPosition - vP; float far = length(to), h = vAt.y, face = abs(dot(vOut, normalize(vec3(to.x, 0.0, to.z))));
           // Wound round it, faster below than above. Whole turns in the texture, so there is no seam.
@@ -56,7 +58,7 @@ export class TornadoView {
           c += vec3(0.5, 0.56, 0.68) * uFlash * (0.04 + 0.26 * n);
           // Haze takes less of it than of anything else out there. It has to be feared from 400 m.
           c = mix(uFog, c, exp(-far * far * 0.0000009));
-          gl_FragColor = vec4(c, min(0.95, alpha));
+          gl_FragColor = vec4(c, min(0.95, alpha) * left(far));
           ${END}
         }`,
     }));
@@ -77,12 +79,12 @@ export class TornadoView {
           v.xy += mat2(cos(s), sin(s), -sin(s), cos(s)) * position.xy * w; vQ = position.xy; vK = vec3(k, a.y, a.z);
           gl_Position = projectionMatrix * v;
         }`,
-      fragmentShader: /* glsl */ `uniform sampler2D uNoise; uniform float uForce, uDark, uFlash; uniform vec3 uHorizon, uAir, uFog; varying vec2 vQ; varying vec3 vK; varying float vFar;
+      fragmentShader: /* glsl */ `${LEFT} uniform sampler2D uNoise; uniform float uForce, uDark, uFlash; uniform vec3 uHorizon, uAir, uFog; varying vec2 vQ; varying vec3 vK; varying float vFar;
         void main() {
           float d = length(vQ), n = texture2D(uNoise, vQ * 0.2 + vK.yz).g;
           float al = smoothstep(1.0, 0.2, d + (n - 0.5) * 1.1) * smoothstep(0.0, 0.12, vK.x) * (1.0 - smoothstep(0.4, 1.0, vK.x)) * 0.6 * smoothstep(0.35, 0.9, uForce) * smoothstep(2.0, 12.0, vFar);
           vec3 c = mix(uHorizon * 0.8, vec3(0.86, 0.92, 0.94) * mix(vec3(1.0), uAir, uDark), 0.45 + n * 0.3) * (0.75 + 0.4 * n) + uFlash * 0.25;
-          gl_FragColor = vec4(mix(uFog, c, exp(-vFar * vFar * 0.0000022)), al);
+          gl_FragColor = vec4(mix(uFog, c, exp(-vFar * vFar * 0.0000022)), al * left(vFar));
           ${END}
         }`,
     }));
@@ -106,8 +108,8 @@ export class TornadoView {
           q.yz = mat2(cos(s), sin(s), -sin(s), cos(s)) * q.yz; q.xz = mat2(cos(e), sin(e), -sin(e), cos(e)) * q.xz;
           vL = 0.55 + 0.45 * a.z; vec4 v = viewMatrix * vec4(p + q, 1.0); vFar = -v.z; gl_Position = projectionMatrix * v;
         }`,
-      fragmentShader: /* glsl */ `uniform vec3 uHorizon, uFog; uniform float uFlash; varying float vL, vFar, vCloth;
-        void main() { gl_FragColor = vec4(mix(uFog, mix(vec3(0.34, 0.23, 0.14), vec3(0.62, 0.58, 0.5), vCloth) * vL * (uHorizon * 1.5 + 0.05 + uFlash * 0.6), exp(-vFar * vFar * 0.0000022)), 1.0);
+      fragmentShader: /* glsl */ `${LEFT} uniform vec3 uHorizon, uFog; uniform float uFlash; varying float vL, vFar, vCloth;
+        void main() { gl_FragColor = vec4(mix(uShroud.rgb, mix(uFog, mix(vec3(0.34, 0.23, 0.14), vec3(0.62, 0.58, 0.5), vCloth) * vL * (uHorizon * 1.5 + 0.05 + uFlash * 0.6), exp(-vFar * vFar * 0.0000022)), left(vFar)), 1.0);
           ${END}
         }`,
     }));
