@@ -1,0 +1,49 @@
+# How fast is it, and where does the time go?
+
+Before and after stand side by side here, measured the same way and in the same turn. Before is `e164ce2`, the start of round 6. All on an M1 Pro on battery, with other work on the Mac kept out by `tools/turn.sh alone`.
+
+**Can it be ten times faster?** Not the frame on this Mac. It takes about 5 ms of the 16.7 ms a 60 Hz screen allows, so nobody would see the difference. What can be won is in the first visit and on weak computers.
+
+## The frame, at 1920x1080
+
+Time on the graphics chip in ms. A still frame is drawn and waited for, with parts left out in turn: what a part costs is what the frame saves without it. The browser's clock counts in steps of 0.1 ms, so small numbers are rough, and the parts need not add up.
+
+| Before | All | Shadows and corners | Pixels | Shadows | Sea | Sky | Our ship | Raiders | Islands |
+|---|---|---|---|---|---|---|---|---|---|
+| Fight in a storm | 2.7 | 1.0 | 1.7 | 0.3 | 1.0 | 0.1 | 0.3 | 0.4 | 0.2 |
+| Chase at noon | 2.8 | 0.9 | 1.9 | 0.3 | 1.5 | 0.2 | 0.3 | 0.4 | 0.1 |
+| Harbour | 2.1 | 0.6 | 1.5 | 0.3 | 0.5 | 0.1 | 0 | 0.1 | 0.1 |
+
+Our own script, ms a frame while looking all the way round, the middle frame and the slowest in twenty:
+
+| Before | This Mac | Processor 4 times slower | 6 times slower |
+|---|---|---|---|
+| Fight in a storm | 1.8 / 2.8 | 4.6 / 5.5 | 6.9 / 8.9 |
+| Chase at noon | 2.1 / 3.0 | 4.5 / 5.5 | 7.1 / 8.6 |
+| Harbour | 2.3 / 3.2 | 3.8 / 4.5 | 5.6 / 6.6 |
+
+Slowing the processor does not slow the graphics chip, and we have no weak one to try. What a weak one gains is worked out, not measured.
+
+## The first visit
+
+Until you can board, in ms, one run each.
+
+| Before | Picture | Ready |
+|---|---|---|
+| First visit, this Mac | 3,804 | 5,304 |
+| First visit, processor 4 times slower | 7,759 | 9,738 |
+| Later visit, 4 times slower | 5,460 | 6,383 |
+
+## The server
+
+One room: a step takes 0.07 to 0.19 ms (middle) of the 16.7 it has. With 100 players in 25 rooms: middle 0.22, slowest in a hundred 0.36 ms, no late steps, 47% of one core, and 5.7 KB/s to each player. Light enough that we left it alone.
+
+## Measure it again
+
+```
+URL=http://localhost:<client> PORT=<server> tools/turn.sh alone node tools/frame.mjs fight harbour     (B=http://localhost:<another build> puts two side by side)
+FRESH=1 SLOW=4 URL=... PORT=... tools/turn.sh alone node tools/cold.mjs 1 1
+URL=... PORT=... tools/turn.sh share node tools/startup.mjs        what our script does before play, by function
+tools/turn.sh alone node tools/server/step.mjs --seconds 6 --warm 3 --again 2
+tools/turn.sh alone node tools/load.mjs --players 100 --seconds 10 --warm 4 --port 2915
+```
