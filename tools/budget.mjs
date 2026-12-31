@@ -60,8 +60,8 @@ const SCENES = {
   cindershore: { hour: 22, storm: 0, foe: undefined, at: berth(5), anchor: 1, land: land(5), volcano: 1, whole: true, settle: 6200 },
   // Four of the remade pirates on our deck in a fight, all four in the picture.
   remade: { hour: 18, storm: 1, ...fight, holdFire: true, third: true, acts: [[1, '', 1], [2, '', 5], [3, '', 6], [4, '', 9]] },
-  // Two raiders with four men each, one on either side, and then the same with the sea chart open over it. In `pair` two of each four are heroes, and we look until all four have been at it. Ember goes last, for her turn is the longest.
-  pair: { hour: 18, storm: 1, ...fight, place: DECK, foe2: { far: 38, bearing: -1.5, heading: 0 }, holdFire: false, whole: true, afloat: true, aces: [6, 2], aces2: [5, 1], settle: 6000, look: 20000, plays: 4 },
+  // Two raiders with four men each, one on either side, and then the same with the sea chart open over it. In `pair` two of each four are heroes, and we look until all four have been at it. Ember goes last, for her turn is the longest, and Rook first of his ship: he swings over from 42 m at most, and she soon lies further off.
+  pair: { hour: 18, storm: 1, ...fight, place: DECK, foe2: { far: 38, bearing: -1.5, heading: 0 }, holdFire: false, whole: true, afloat: true, aces: [6, 2], aces2: [1, 5], settle: 6000, look: 20000, plays: 4 },
   chart: { hour: 18, storm: 1, ...fight, place: DECK, foe2: { far: 45, bearing: -1.5, heading: 0 }, holdFire: true, key: 'm' },
   // Nix's ultimate with Smoke's and Marlow's Q, seen by Rook. Then Smoke's ultimate instead: a crew has one at a time, and a fog may hide the rest.
   feared: { ...feared, acts: [[1, '', 1], [2, 'q', 10], [4, 'q', 9], [3, 'x', 3]] },
@@ -110,14 +110,15 @@ for (const name of names) {
   }
   if (s.whole) await page.evaluate((flood) => { window.keep = setInterval(() => window.__dm.net().room.send('test', { whole: true, ...flood }), 200); }, s.afloat ? { flood: 0.3, hull: 1 } : {});
   if (s.key) await page.keyboard.press(s.key);
+  // Who is at it, from half a second on, when the last scene's raiders are gone: a hero may have had his turn before the counting begins.
+  await page.evaluate(() => { clearInterval(window.eye); const aces = window.aces = new Set(), from = performance.now() + 500; window.eye = setInterval(() => { if (performance.now() > from) for (const [i, f] of [...window.__dm.net().voyage.foes].entries()) aces.add(`${i}:${f.aces}`); }, 100); });
   await page.waitForTimeout(s.settle ?? 2200);
   const r = await page.evaluate(async (ms) => {
     const d = window.__dm, out = { calls: 0, triangles_k: 0 }; window.watch(); window.lookups = 0; d.stats.reset();
-    const seen = new Set(), aces = new Set();
+    const seen = new Set();
     let frames = 0, made = 0, leap = 0, rocks = 0, last = 0, long = 0, at = 0, was = performance.memory.usedJSHeapSize; const began = performance.now(), from = d.controls.yaw;
     await new Promise((done) => { const tick = () => {
       const k = (performance.now() - began) / ms, now = performance.memory.usedJSHeapSize;
-      for (const [i, f] of [...d.net().voyage.foes].entries()) aces.add(`${i}:${f.aces}`);
       if (d.volcano.marks.visible) rocks = Math.max(rocks, d.volcano.marks.count);
       for (const w of d.net().voyage.works) if (w.kind) seen.add(w.kind);
       const t = performance.now(); if (last && t - last > long) { long = t - last; at = t - began; } last = t; frames++; if (now > was) { made += now - was; leap = Math.max(leap, now - was); } was = now;
@@ -125,7 +126,7 @@ for (const name of names) {
       d.controls.yaw = from + k * Math.PI * 2; d.controls.pitch = -0.08;
       if (k < 1) requestAnimationFrame(tick); else done(); }; requestAnimationFrame(tick); });
     const t = d.stats.summary(), a = (n) => +n.toFixed(1);
-    return { ...out, works: [...seen].sort().join(' '), aces: [...aces], rocks, garbage_KB: a(made / frames / 1024), leap_KB: Math.round(leap / 1024), lookups: a(window.lookups / frames), script_ms: a(d.stats.cpu), p95_ms: a(t.p95), p99_ms: a(t.p99), worst_ms: a(t.max), worst_at_s: a(at / 1000) };
+    return { ...out, works: [...seen].sort().join(' '), aces: [...window.aces], rocks, garbage_KB: a(made / frames / 1024), leap_KB: Math.round(leap / 1024), lookups: a(window.lookups / frames), script_ms: a(d.stats.cpu), p95_ms: a(t.p95), p99_ms: a(t.p99), worst_ms: a(t.max), worst_at_s: a(at / 1000) };
   }, s.look ?? 4000);
   // Read by the rules' own readers: the page only hands over the numbers, so this cannot go stale when they are packed another way.
   r.heroes = [...new Set(r.aces.map((k) => k.split(':').map(Number)).filter(([, n]) => rules.acePlay(n)).map(([i, n]) => `${i}:${rules.aceOf(n, rules.aceAt(n))}`))].join(' '); delete r.aces;
