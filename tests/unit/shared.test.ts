@@ -10,7 +10,7 @@ const player = (o: Partial<PlayerState> = {}): PlayerState => ({
 const input = (o: Partial<PlayerInput> = {}): PlayerInput => ({ mx: 0, mz: 0, yaw: 0, pitch: 0, buttons: 0, ...o });
 
 /** The sea's shader text, run as JavaScript. */
-const shade = (): Function => new Function('px', 'pz', 'uAmp', 'uPhase', 'uSwell', 'uSwellHigh', `${waveBodyGLSL().replace(/float /g, 'let ').replace(/\b(sin|cos|sqrt|min|max|abs)\(/g, 'Math.$1(')}; return [ox, oy, oz, swell, swx, swz];`);
+const shade = (): Function => new Function('px', 'pz', 'uAmp', 'uPhase', 'uSwell', 'uSwellHigh', 'uPit0', 'uPit1', `${waveBodyGLSL().replace(/float /g, 'let ').replace(/\b(sin|cos|sqrt|min|max|abs)\(/g, 'Math.$1(')}; return [ox, oy, oz, swell, swx, swz];`);
 
 describe('waves', () => {
   it('the shader text gives the same surface as the game code', () => {
