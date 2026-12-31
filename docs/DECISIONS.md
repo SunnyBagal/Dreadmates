@@ -331,3 +331,5 @@
 **In the whirlpool our pumps are no use;** a full ride leaves any sound ship of ours about a fifth full. A raider takes twice that.
 
 **Bo lies beside a beaten raider until she sinks,** unless told otherwise, a friend is in the sea, another raider fights us, or our own ship is going down. Fetching her goods still needs the order.
+
+**T straight at the gold mark means that island, at any distance.** Anywhere else T takes the nearest island within 900 m, and the one she is moored at hides none behind it.
