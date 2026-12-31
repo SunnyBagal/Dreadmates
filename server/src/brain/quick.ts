@@ -1,4 +1,4 @@
-import { ACT, BLOWS_ON, BOON, BTN, EYE, FIGS_DOES, FOE_MEN, FRAME, GRAPPLE, HERO, HOOK, HP, PLIGHT, RAIDER, RAIDERS, STATION, STICKY, WORK, aimHook, bursting, flyBall, groundHeight, hullHalfWidth, leakage, lob, lobbed, mayAble, noCatch, onShip, sees, shipToWorld, worldToShip, wrapAngle, type Catch, type Pose, type Vec3 } from '@dreadmates/shared';
+import { ACT, BLOWS_ON, BOON, BTN, EYE, FIGS_DOES, FOE_MEN, FRAME, GRAPPLE, HERO, HOOK, HP, FLARE, IRON, PLIGHT, RAIDER, RAIDERS, STATION, STICKY, WORK, aimHook, bursting, flyBall, groundHeight, hullHalfWidth, leakage, lob, lobbed, mayAble, noCatch, onShip, sees, shipToWorld, worldToShip, wrapAngle, type Catch, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Foe } from '../foe.ts';
 import type { Brains } from './brains.ts';
 import { flat, vec, type Mind } from './mind.ts';
@@ -158,10 +158,54 @@ function keg(b: Brains, m: Mind): boolean {
   if (body.facing(yaw - pose.heading, 0.3)) body.press(BTN.ABILITY);
   return true;
 }
+/** The way to look for an iron to find a raider's side, a little below her rail, or nothing if it would not get there. */
+export function spears(b: Brains, m: Mind, f: Foe): Vec3 | undefined {
+  const { p } = m, { pose } = b.world, vv = IRON.speed ** 2, g = IRON.gravity;
+  shipToWorld(pose, p.x, p.y + EYE, p.z, eye); eye.y -= 0.1;
+  let t = 0, yaw = 0, up = 0;
+  for (let k = 0; k < 3; k++) {
+    shipToWorld(ahead(f.pose, f, t, hers), 0, RAIDER.deck - 0.5, 0, to);
+    const far = Math.hypot(to.x - eye.x, to.z - eye.z), root = vv * vv - g * (g * far * far + 2 * (to.y - eye.y) * vv);
+    if (root < 0) return undefined;
+    up = Math.atan((vv - Math.sqrt(root)) / (g * far)); yaw = Math.atan2(to.x - eye.x, to.z - eye.z); t = far / (Math.cos(up) * IRON.speed);
+  }
+  const pitch = up - IRON.up;
+  dir.x = Math.sin(yaw) * Math.cos(pitch); dir.y = Math.sin(pitch); dir.z = Math.cos(yaw) * Math.cos(pitch);
+  return dir;
+}
+/** How far off Wick's light still gets over a raider's deck, and how near a guardian must be to a friend. */
+const FLASH = { far: 27, near: 14, by: 5 } as const;
+/** Wick lights up a raider whose gunners are on us, or a guardian who is on one of us. It bursts by itself over their heads. */
+function flash(b: Brains, m: Mind): boolean {
+  const { p, body } = m, { st, battle, sim } = b.world;
+  if (p.frame === FRAME.WATER || p.load) return false;
+  Object.assign(eye, b.at(p, eye)); eye.y += EYE;
+  let found = false;
+  if (onShip(p.frame)) { const f = battle.about().find((o) => !o.boarded && flat(o, sim) < FLASH.far); if (f) { found = true; at.x = f.x; at.z = f.z; at.y = f.pose.y + RAIDER.deck + 3; } }
+  else if (p.frame === FRAME.LAND) for (const g of st.guards) if (!found && (g.act === ACT.HUNTING || g.act >= ACT.SNAP) && g.act !== ACT.COVER && !(g.plight & PLIGHT.BLIND) && Math.hypot(g.x - p.x, g.z - p.z) < FLASH.near && b.folk.some((o) => o.frame === FRAME.LAND && st.hp[o.slot] > 0 && Math.hypot(o.x - g.x, o.z - g.z) < FLASH.by)) { found = true; at.x = g.x; at.z = g.z; at.y = groundHeight(g.x, g.z) + 3; }
+  if (!found) return false;
+  const yaw = Math.atan2(at.x - eye.x, at.z - eye.z), far = Math.max(1, Math.hypot(at.x - eye.x, at.z - eye.z)), heading = b.heading(p);
+  body.aim(yaw, Math.atan2(at.y - eye.y, far) + FLARE.gravity * far / (2 * FLARE.speed ** 2) - FLARE.up, heading);
+  if (body.facing(yaw - heading, 0.3)) body.press(BTN.ABILITY);
+  return true;
+}
+/** How far off a mate trusts their arm, and how fast she must be going for a cask to be worth it. */
+const SPEAR = { far: 42, way: 3 } as const;
+/** Marlow puts a cask on a raider that is under way, from our own deck. */
+function harpoon(b: Brains, m: Mind): boolean {
+  const { p, body } = m, { def, sim, pose, battle } = b.world;
+  if (!onShip(p.frame) || p.y < def.deck - 0.5 || p.load || sim.flood >= 1) return false;
+  const f = battle.about().find((o) => !o.boarded && o.speed > SPEAR.way && flat(o, sim) < SPEAR.far);
+  if (!f || !spears(b, m, f)) return false;
+  const yaw = Math.atan2(dir.x, dir.z);
+  body.aim(yaw, Math.asin(dir.y), pose.heading);
+  if (body.facing(yaw - pose.heading, 0.3)) body.press(BTN.ABILITY);
+  return true;
+}
 /** Metres off at which it is worth working out whether a keg would reach. */
 const LOB = 48;
 
-const QUICK: Readonly<Partial<Record<number, (b: Brains, m: Mind) => boolean>>> = { [HERO.EMBER]: keg, [HERO.TULLY]: shut, [HERO.GALE]: wall, [HERO.SILK]: straw, [HERO.SAFFRON]: pot, [HERO.JUNO]: figs };
+const QUICK: Readonly<Partial<Record<number, (b: Brains, m: Mind) => boolean>>> = { [HERO.EMBER]: keg, [HERO.TULLY]: shut, [HERO.GALE]: wall, [HERO.SILK]: straw, [HERO.SAFFRON]: pot, [HERO.JUNO]: figs, [HERO.MARLOW]: harpoon, [HERO.WICK]: flash };
 
 /** Could Rook's hook fetch something this far off, by the look of it? Not with a raider near: it might take hold of her instead. */
 export const throws = (b: Brains, m: Mind, a: { x: number; z: number }): boolean =>

@@ -31,7 +31,7 @@ describe('things said once', () => {
 describe('what is said of a key', () => {
   it('names the key and the move of every hero, each remembered apart, and is short enough to read', () => {
     const all = HEROES.flatMap((h) => [keyWords(h.id, 'Q'), keyWords(h.id, 'X')]).filter((p) => p) as Piece[];
-    expect(all).toHaveLength(16); expect(new Set(all.map((p) => p.id)).size).toBe(16);
+    expect(all).toHaveLength(20); expect(new Set(all.map((p) => p.id)).size).toBe(20);
     for (const p of all) expect(p.text.length).toBeLessThan(140);
     expect(keyWords(HERO.GALE, 'X')!.text).toMatch(new RegExp(`^X  ${MOVES[HERO.GALE].ult.name}`)); expect(keyWords(0, 'Q')).toBeUndefined();
   });

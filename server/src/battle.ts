@@ -49,6 +49,8 @@ export class Battle {
   shield: (s: Shot, at: Vec3) => boolean = () => false;
   /** Somebody may have this raider on a line. Called once a step, before she is laid on the waves. */
   tug: (f: Foe, dt: number) => void = () => {};
+  /** Something may throw her up out of the sea. Called when she has been laid on the waves. */
+  toss: (f: Foe) => void = () => {};
   /** A ball that `slot` fired has gone home in a raider. */
   home(slot: number, f: Foe): void { for (const fn of this.homes) fn(slot, f); }
   /** Who wants to know of that, and who wants to know that one of our own guns has gone off, whoever touched it off (-1 for nobody). */
@@ -178,7 +180,7 @@ export class Battle {
     if (f.flood < 1 && ours.flood < 1) shipsApart(this.def, ours, RAIDER, f);
     this.tug(f, dt);
     shipPose(RAIDER, f, f.turn, sea, f.pose);
-    f.list = heelOver(f.pose, f.list, f.flood < 1 ? f.heel : 0, dt);
+    f.list = heelOver(f.pose, f.list, f.flood < 1 ? f.heel : 0, dt); this.toss(f);
     if (f.is === FOE.TAKEN && (f.held += dt) > PRIZE.rest) f.flood = Math.min(1, f.flood + PRIZE.fill * dt);
     if (f.flood >= 1 && f.is !== FOE.SINKING) { if (f.is === FOE.SAILING) this.send('news', 'foe-sunk'); f.is = FOE.SINKING; }
     if (f.flood >= 2) this.gone(f, RAID.again);

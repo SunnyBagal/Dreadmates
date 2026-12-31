@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import {
-  GUN, RAIDER, heelOver, RAIDER_FLAGS, STATION, clamp, sailEfficiency, shipPose, windDirection, wrapAngle,
+  GUN, RAIDER, heave, heelOver, RAIDER_FLAGS, STATION, clamp, sailEfficiency, shipPose, windDirection, wrapAngle,
   type Pose, type Sea,
+  type Work,
 } from '@dreadmates/shared';
 import { CrewMesh, type CrewView } from './scene/crew.ts';
 import type { Env } from './scene/env.ts';
@@ -78,6 +79,8 @@ export class FoeView {
   boardable(T: ArrayLike<number>): boolean { return (this.is(T) === 1 || this.is(T) === 3) && T[S.fflood + this.o] < 1; }
   get seen(): boolean { return this.ship.group.visible; }
 
+  /** Marlow's whale, while it is about: it may throw her up. */
+  whale: Work | undefined;
   /** Where she lies this frame. Before anyone is drawn: some may be standing on her. */
   lie(T: Float64Array, sea: Sea, dt: number): void {
     const { o } = this;
@@ -87,6 +90,7 @@ export class FoeView {
     this.turn += (swing - this.turn) * (1 - Math.exp(-dt * 5));
     shipPose(RAIDER, { x: T[S.fx + o], z: T[S.fz + o], heading: T[S.fheading + o], speed: T[S.fspeed + o], flood: T[S.fflood + o] }, this.turn, sea, this.pose);
     this.list = heelOver(this.pose, this.list, this.heel, dt);
+    if (this.whale?.n) heave(this.whale, this.id, T[S.t], this.pose);
     this.tilt.setFromEuler(e.set(this.pose.pitch, this.pose.heading, this.pose.roll));
     this.ship.group.matrix.compose(at.set(this.pose.x, this.pose.y, this.pose.z), this.tilt, one);
     this.ship.group.matrixWorldNeedsUpdate = true;

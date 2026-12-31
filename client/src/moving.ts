@@ -100,6 +100,18 @@ function pot(g: G, x: number, y: number, u: number, tip = 0): void {
   put(g, x, y, tip, 1, () => { line(g, 1.6, INK, -6, 0, -4, -4); line(g, 1.6, INK, 6, 0, 4, -4); g.beginPath(); g.moveTo(-7, -11); g.quadraticCurveTo(-9, -2, 0, -2); g.quadraticCurveTo(9, -2, 7, -11); g.closePath(); g.fillStyle = '#4a4542'; g.fill(); g.lineWidth = 1; g.strokeStyle = INK; g.stroke(); g.fillStyle = FIRE; g.beginPath(); g.ellipse(0, -11, 7, 1.8, 0, 0, TAU); g.fill(); });
   if (!tip) for (let i = 0; i < 3; i++) { const k = (u * 2 + i / 3) % 1; thin(g, hop(k) * 0.6, () => dot(g, x + Math.sin(k * 5 + i * 2) * 4, y - 13 - k * 17, 2 + k * 3, '#8a7a68')); }
 }
+/** A harpoon with its head at `x y`, flying the way of `a`. */
+const iron = (g: G, x: number, y: number, a: number, long = 24): void => put(g, x, y, a, 1, () => { line(g, 1.8, WOOD, -long, 0, -6, 0); area(g, '#c9d2d4', 0, 0, -8, -3, -6, 0, -8, 3); });
+/** The great whale, its head at the spot, lying along `a`. */
+function whale(g: G, x: number, y: number, a: number, size = 1): void {
+  put(g, x, y, a, size, () => {
+    g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-4, -15, -30, -15, -52, -3); g.quadraticCurveTo(-60, -10, -67, -9); g.quadraticCurveTo(-64, 0, -67, 7); g.quadraticCurveTo(-59, 7, -52, 1); g.bezierCurveTo(-34, 12, -8, 11, 0, 0); g.closePath();
+    g.fillStyle = '#3f5560'; g.fill(); g.lineWidth = 1.2; g.strokeStyle = INK; g.stroke();
+    g.beginPath(); g.moveTo(-1, 2); g.quadraticCurveTo(-10, 2, -20, 5); g.quadraticCurveTo(-12, 9.5, -4, 5); g.closePath(); g.fillStyle = '#d9d6c4'; g.fill(); g.lineWidth = 0.8; g.stroke(); dot(g, -17, -1, 1.1, INK);
+  });
+}
+/** Rays round a light. */
+const rays = (g: G, x: number, y: number, r: number, k: number, u: number): void => thin(g, k, () => { for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU + u * 2, q = i % 2 ? 1 : 0.72; line(g, 1.9, GLOW, x + Math.cos(a) * r * 0.45, y + Math.sin(a) * r * 0.45, x + Math.cos(a) * r * q, y + Math.sin(a) * r * q); } });
 /** Somebody knocked off their feet: falls back as `k` goes from 0 to 1. */
 const felled = (g: G, x: number, y: number, k: number, far = 8): void => man(g, x + far * k, y - hop(k) * 6, THEIRS, { left: true, lean: k * 1.5, arm: 0.4 + k * 2, other: -k * 2 });
 
@@ -241,6 +253,41 @@ export const PICTURES: Readonly<Record<number, { q: Scene; ult: Scene }>> = {
       const spots: readonly (readonly [number, number])[] = [[50, 43], [62, 46], [78, 46], [92, 42], [66, 24], [54, 12], [78, 11]];
       spots.forEach(([x, y], i) => { const k = go(u, 0.04 + i * 0.03, 0.26 + i * 0.03), away = go(u, 0.8 + i * 0.01, 0.98); if (k <= 0) return; const sx = -8 - i * 3; monkey(g, mix(mix(sx, x, k), -14, away) + Math.sin(u * 30 + i) * 1.5, mix(mix(52, y, k), 50, away) - hop(k) * 18 - hop(away) * 12, u + i * 0.13, { left: away > 0 || i % 2 === 1, load: away > 0 && i % 3 === 0 ? 'chest' : undefined, size: 0.95 }); });
       if (drop > 0.5 && u < 0.8) put(g, 26, 22, u * 16, 1, () => { g.lineWidth = 2; g.strokeStyle = WOOD; g.beginPath(); g.arc(0, 0, 8, 0, TAU); g.stroke(); for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 4; line(g, 1.5, WOOD, Math.cos(a) * 11, Math.sin(a) * 11, -Math.cos(a) * 11, -Math.sin(a) * 11); } });
+    },
+  },
+  [HERO.MARLOW]: {
+    q: (g, u) => {
+      sea(g, u, 62); deck(g, 46, -2, 40); deck(g, 46, 72, 122); line(g, 4, WOOD, 108, 46, 108, 0);
+      const k = at(u, 0.16, 0.36), hit = k >= 1, back = go(u, 0.36, 0.42) * 8, x = mix(28, 100, k) + back * 0.6, y = 30 - hop(k) * 7 + k * 3;
+      man(g, 20, 46, '#4b6b70', { arm: u < 0.16 ? 2.7 : 1.5, lean: u < 0.16 ? -0.15 : 0.15, hat: false, size: 1.15 });
+      const jerk = hit ? Math.sin(u * 70) * 0.14 : 0; man(g, 94 + back, 46, THEIRS, { left: true, arm: hit ? 2.2 + jerk * 3 : 1.5, other: hit ? 2.4 - jerk * 3 : -0.3, gun: !hit });
+      if (u > 0.05) iron(g, hit ? 108 : x, y, hit ? 0.04 : mix(-0.25, 0.22, k)); puff(g, 104, 33, at(u, 0.36, 0.52), '#8a5a30', 8);
+    },
+    ult: (g, u) => {
+      const up = go(u, 0.24, 0.44), down = go(u, 0.6, 0.84), high = up * (1 - down), tail = at(u, 0.8, 0.98);
+      thin(g, 1 - at(u, 0.2, 0.3), () => { g.fillStyle = '#1f4a55'; g.beginPath(); g.ellipse(62, 63, 12 + u * 60, 3 + u * 8, 0, 0, TAU); g.fill(); });
+      ship(g, 64 + down * 10, 56 - high * 30, 0.95, { theirs: true, lean: high * 0.55 + down * (1 - at(u, 0.9, 1)) * 0.25 });
+      if (up > 0 && down < 1) whale(g, 58 - down * 24, 62 - high * 26 + down * 20, mix(-1.35, -0.5, down), 0.95);
+      sea(g, u, 57); for (const x of [44, 58, 74]) puff(g, x, 56, at(u, 0.3, 0.6), '#eef6f3', 11);
+      if (tail > 0 && tail < 1) put(g, 88, 60, 0.5 - hop(tail) * 0.9, 1, () => { area(g, '#3f5560', -3, 0, -2, -22, -13, -32, 0, -28, 13, -32, 3, -22, 3, 0); });
+    },
+  },
+  [HERO.WICK]: {
+    q: (g, u) => {
+      g.fillStyle = '#1d2740aa'; g.fillRect(0, 0, 120, 72); deck(g, 56);
+      const k = go(u, 0.08, 0.32), lit = u > 0.32 && u < 0.9, x = mix(26, 84, k), y = 34 - hop(k) * 10 - k * 20;
+      if (lit) thin(g, 0.5 * (1 - at(u, 0.78, 0.9)), () => { g.fillStyle = GLOW; g.beginPath(); g.moveTo(84, 14); g.lineTo(52, 56); g.lineTo(118, 56); g.fill(); });
+      man(g, 18, 56, '#2b3568', { arm: u < 0.2 ? 2.6 : 0.8 });
+      for (const q of [74, 98]) man(g, q, 56, THEIRS, { left: true, arm: lit ? 2.75 : 1.5, other: lit ? 2.6 : -0.3, gun: !lit, lean: lit ? 0.12 : 0 });
+      if (u > 0.05 && u < 0.92) { if (lit) rays(g, 84, 14, 17, 1.2 - at(u, 0.7, 0.9), u); dot(g, x, y, 3.2, GLOW, true); }
+    },
+    ult: (g, u) => {
+      g.fillStyle = '#1d274099'; g.fillRect(0, 0, 120, 72);
+      const on = go(u, 0.1, 0.26) * (1 - at(u, 0.92, 1)), come = go(u, 0.22, 0.7), bang_ = at(u, 0.7, 0.9), a = Math.sin(u * TAU * 1.5) * 0.6;
+      thin(g, on * 0.55, () => { g.fillStyle = GLOW; for (const s of [1, -1]) { g.beginPath(); g.moveTo(84, 19); g.lineTo(84 + s * 90, 19 + a * 30 - 13); g.lineTo(84 + s * 90, 19 + a * 30 + 13); g.fill(); } });
+      thin(g, on, () => { area(g, '#6a5a4e', 66, 60, 74, 48, 95, 48, 104, 60); area(g, '#e9dcc0', 78, 50, 80.5, 24, 87.5, 24, 90, 50); area(g, RED, 79, 42, 80, 33, 88, 33, 89, 42); dot(g, 84, 19, 4.6, GLOW, true); });
+      ship(g, mix(4, 53, come), 57, 0.86, { theirs: true, lean: -go(u, 0.7, 0.86) * 0.34 }); ship(g, 12, 70, 0.4);
+      sea(g, u, 59); puff(g, 66, 56, bang_, '#eef6f3', 12); puff(g, 64, 50, bang_, '#8a5a30', 8);
     },
   },
 };
