@@ -1,5 +1,5 @@
-// The owner's own wishes for loop 3, played alone with real keys, as Rook on the Sloop: ashore and nobody follows, up to the wheel and Bo stays, F and he leaves it, steer at a raider and he mans a gun,
-// T twice and the gap closes, over to her, beat her crew, down into her hold, and carry something home.
+// The owner's own wishes for loop 3, played with real keys, as Rook on the Sloop with Bo and Ember for mates: ashore and nobody follows, up to the wheel and Bo stays, F and he leaves it, steer at a raider and he mans a gun,
+// F at the gun beside you, Ember's power from the ring, T twice and the gap closes, over to her, beat her crew, down into her hold, and carry something home.
 //   node tools/owner.mjs http://localhost:2906 <folder for pictures>      with DM_TEST=1, for only the raider's coming is arranged
 // The script turns the head and reads where things are. If a step fails it says NO, is helped over it by a test command, and goes on, so that one fault does not hide the next.
 import { mkdirSync } from 'node:fs';
@@ -14,7 +14,7 @@ p.on('pageerror', (e) => faults.push(e.message)); p.on('console', (m) => { if (m
 let shots = 0; const shot = (name) => p.screenshot({ path: `${dir}/${String(++shots).padStart(2, '0')}-${name}.png` }), rest = (ms) => p.waitForTimeout(ms);
 const test = (m) => p.evaluate((m) => window.__dm.net().room.send('test', m), m);
 const look = () => p.evaluate(() => { const d = window.__dm, n = d.net(), v = n.voyage, me = d.self(), s = v.ship, b = n.room.state.players.get('bo'), f = v.foes[0], g = d.fight().foes[0].pose, h = d.handy();
-  return { me: { x: me.x, y: me.y, z: me.z, frame: me.frame, station: me.station, load: me.load, grounded: me.grounded }, hp: n.hp, act: h.act, prompt: document.getElementById('prompt')?.innerText.replace(/\s+/g, ' ').trim(), bo: b && { frame: b.frame, station: b.station, x: b.x, z: b.z, doing: v.doing[b.slot] }, ship: { x: s.x, z: s.z, heading: s.heading, speed: s.speed, flood: s.flood, anchor: s.anchor }, mark: v.mark,
+  return { me: { x: me.x, y: me.y, z: me.z, frame: me.frame, station: me.station, load: me.load, grounded: me.grounded }, hp: n.hp, act: h.act, prompt: document.getElementById('prompt')?.innerText.replace(/\s+/g, ' ').trim(), ember: [0, 1, 2, 3, 4].map((i) => n.mateAt(i)).filter((o) => o?.hero === 2).map((o) => ({ frame: o.frame, station: o.station, cool: o.cool }))[0], bo: b && { frame: b.frame, station: b.station, x: b.x, z: b.z, doing: v.doing[b.slot] }, ship: { x: s.x, z: s.z, heading: s.heading, speed: s.speed, flood: s.flood, anchor: s.anchor }, mark: v.mark,
     foe: { is: f.is, men: f.men, far: f.ship ? Math.hypot(f.ship.x - s.x, f.ship.z - s.z) : Infinity, x: g.x, z: g.z, heading: g.heading, flood: f.ship?.flood }, loot: [...v.loot].map((l, i) => ({ i, kind: l.kind, frame: l.frame, x: l.x, y: l.y, z: l.z, by: l.by, deep: l.deep })).filter((l) => l.kind), news: window.news }; });
 /** Looks until it is so, or the time is up. Gives the last look, and whether. */
 const until = async (ms, so, each = 100) => { const from = Date.now(); let s = await look(); while (!so(s) && Date.now() - from < ms) { await rest(each); s = await look(); } return [so(s), s]; };
@@ -39,16 +39,16 @@ const climbHome = async () => { const from = Date.now(); let s = await look(); a
 
 try {
   await p.goto(`${at}/?test=1&dpr=0.75&seed=5&mates=1&hero=1&ship=4`); await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 60_000 });
-  await p.evaluate(() => { const d = window.__dm, n = d.net(), was = n.onBattle; window.news = []; window.shots = 0; n.onBattle = (t, m) => { if (t === 'news') window.news.push(typeof m === 'object' ? m.id : m); if (t === 'fire') window.shots++; was(t, m); }; d.board(); });
-  await rest(1500); let s = await look(), ok; say(s.bo?.frame === FRAME.SHIP && s.ship.anchor > 0.6, `aboard the Sloop at the pier. ${doing(s)}`);
+  await p.evaluate(() => { const d = window.__dm, n = d.net(), was = n.onBattle; window.news = []; window.shots = 0; n.onBattle = (t, m) => { if (t === 'news') window.news.push(typeof m === 'object' ? m.id : m); if (t === 'fire') window.shots++; was(t, m); }; d.board(); n.hire([2]); });
+  await rest(2500); let s = await look(), ok; say(s.bo?.frame === FRAME.SHIP && s.ship.anchor > 0.6, `aboard the Sloop at the pier. ${doing(s)}`); say(s.ember?.frame === FRAME.SHIP, 'Ember is hired and aboard');
 
   // 1. Ashore, and nobody follows.
   ok = false; for (const side of [1, -1]) { await walk(side * (hullHalfWidth(SLOOP, 0.9) - 0.8), 0.9, 0.3, 3000); await yaw(side * Math.PI / 2); await rest(250); if ((await look()).act === 'ashore') { ok = true; break; } }
   if (ok) await p.keyboard.press('KeyF'); [ok, s] = await until(5000, (o) => o.me.frame === FRAME.LAND && o.me.grounded);
   if (say(ok, `F stepped ashore (frame ${s.me.frame}, prompt "${s.prompt}")`)) {
     const pier = s.me, dx = s.me.x - s.ship.x, dz = s.me.z - s.ship.z, n = Math.hypot(dx, dz); await walk(s.me.x + dx / n * 9, s.me.z + dz / n * 9, 0.6, 4000);
-    let left = 0; for (let i = 0; i < 40; i++) { s = await look(); if (s.bo.frame !== FRAME.SHIP) left++; await rest(400); }
-    await shot('ashore'); say(!left, `16 s ashore, ${Math.hypot(s.me.x - s.ship.x, s.me.z - s.ship.z).toFixed(0)} m from her, and Bo ${left ? `came along in ${left} looks of 40` : 'stayed aboard'}. ${doing(s)}`);
+    let left = 0; for (let i = 0; i < 40; i++) { s = await look(); if (s.bo.frame !== FRAME.SHIP || s.ember?.frame !== FRAME.SHIP) left++; await rest(400); }
+    await shot('ashore'); say(!left, `16 s ashore, ${Math.hypot(s.me.x - s.ship.x, s.me.z - s.ship.z).toFixed(0)} m from her, and ${left ? `a mate had left her in ${left} looks of 40` : 'both mates stayed aboard'}. ${doing(s)}`);
     await walk(pier.x, pier.z, 0.5); if (!say(await climbHome(), 'back aboard')) await test({ place: [0.8, SLOOP.deck, 0.5] });
   }
 
@@ -73,8 +73,19 @@ try {
   await steer(''); await p.keyboard.up('KeyW'); const fired = await p.evaluate(() => window.shots); say(!!manned, `I steered at her and Bo ${manned ? `manned a gun; ${fired} shots were heard from both ships since` : 'manned no gun in 75 s'}. She is ${s.foe.far.toFixed(0)} m off. ${doing(s)}`);
   await p.keyboard.press('KeyF'); [ok, s] = await until(12_000, (o) => o.me.station === STATION.NONE && o.bo.station === STATION.HELM); say(ok, `F let go of the wheel, and he took it again. ${doing(s)}`);
 
+  // The gun beside me: at the rail within arm's reach of it, but looking out past it and not at it.
+  await fromWheel(); s = await look(); const abeam = Math.sin(Math.atan2(s.foe.x - s.ship.x, s.foe.z - s.ship.z) - s.ship.heading) >= 0 ? 1 : -1, gun = SLOOP.stations.find((o) => o.id === STATION.CANNON + SLOOP.cannons.findIndex((c) => c.side === abeam));
+  await walk(gun.x, gun.z + 0.7, 0.25); await yaw(abeam * Math.PI / 2 - abeam * 0.6); await rest(300); s = await look(); const offered = s.prompt; await p.keyboard.press('KeyF'); [ok, s] = await until(1500, (o) => o.me.station === gun.id); await shot('gun-beside-me');
+  say(ok, `F at the gun beside me, ${Math.hypot(s.me.x - gun.x, s.me.z - gun.z).toFixed(1)} m from its place and looking past it: I am at ${s.me.station}, wanted ${gun.id}. Prompt was "${offered}"`); if (s.me.station) { await p.keyboard.press('KeyF'); await until(1500, (o) => !o.me.station); }
+
+  // Ember's keg from the ring: hold E, choose her by number, lean the mouse to the right, let go.
+  await test({ whole: true, foe: { far: 40, bearing: 1.4, heading: 0 } }); await rest(900); s = await look(); await face(s.foe.x, s.foe.z); await p.mouse.move(400, 300); await p.keyboard.down('KeyE'); await rest(600);
+  const cards = await p.locator('#orders li:visible').allTextContents(), nth = cards.findIndex((t) => t.includes('Ember')) + 1; if (nth && (await p.locator('#orders p b').textContent()) !== 'Ember') await p.keyboard.press(`Digit${nth}`);
+  await p.mouse.move(500, 300); await rest(250); const leaned = await p.locator('#orders .on b').first().textContent().catch(() => ''), ready = await p.locator('#orders .ready').textContent().catch(() => ''); await shot('ring'); await p.keyboard.up('KeyE');
+  [ok, s] = await until(12_000, (o) => o.ember?.cool > 0); say(ok && leaned === 'Sticky Keg', `the ring under E named "${leaned}" (${ready}), and Ember ${ok ? 'threw it' : 'did not throw it in 12 s'}. Cards: ${cards.join(' | ').replace(/\s+/g, ' ')}`);
+
   // 4. T twice, and the gap closes.
-  await fromWheel(); s = await look(); if (s.foe.is !== 1) { say(false, `she was no longer sailing (${s.foe.is}), so another was sent`); } await test({ whole: true, flood: 0, ...(s.foe.is === 1 && s.foe.far < 200 ? {} : { foe: { far: 110, bearing: 1.2, heading: 0.3 } }) }); await rest(800);
+  s = await look(); if (s.foe.is !== 1) note(`she was no longer sailing (${s.foe.is}), so another was sent`); await test({ whole: true, flood: 0, ...(s.foe.is === 1 && s.foe.far < 200 ? {} : { foe: { far: 110, bearing: 1.2, heading: 0.3 } }) }); await rest(800);
   s = await look(); const start = s.foe.far; for (let i = 0; i < 2; i++) { s = await look(); await face(s.foe.x, s.foe.z); await rest(60); await p.keyboard.press('KeyT', { delay: 60 }); await rest(180); }
   const told = Date.now(); let least = start, trace = []; ok = false; while (Date.now() - told < 60_000 && !ok) { s = await look(); if (s.foe.is !== 1) break; least = Math.min(least, s.foe.far); if (Date.now() - told > trace.length * 5000) trace.push(`${s.foe.far.toFixed(0)} m (${HELM_SAYS[s.bo.doing] ?? s.bo.doing})`); ok = s.foe.far < 9; await rest(150); }
   await shot('gap-closed'); note(trace.join(', ')); say(ok, `T twice from ${start.toFixed(0)} m, marked ${s.mark}: least gap ${least.toFixed(0)} m between the middles of the ships after ${((Date.now() - told) / 1000).toFixed(0)} s`);
