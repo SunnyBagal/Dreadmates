@@ -7,6 +7,22 @@ import { lookOf } from './newcomers.ts';
 import { settle } from './settle.ts';
 import { ShipMesh, type ShipPose } from './shipmesh.ts';
 
+/**
+ * How each hero, in the order of HEROES, sits for a portrait: which way they turn, how close we stand and where we look.
+ */
+const POSE: { turn: number; zoom: number; x: number; y: number }[] = [
+  { turn: 0.32, zoom: 1.08, x: 0.02, y: 1.43 }, // Rook
+  { turn: -0.32, zoom: 1.08, x: 0.0, y: 1.45 }, // Ember
+  { turn: 0.32, zoom: 0.92, x: 0.03, y: 1.52 }, // Nix
+  { turn: -0.32, zoom: 1.2, x: 0.03, y: 1.27 }, // Tully
+  { turn: -0.3, zoom: 1.08, x: 0.06, y: 1.46 }, // Gale
+  { turn: -0.32, zoom: 1.08, x: 0, y: 1.43 }, // Silk
+  { turn: 0.3, zoom: 1.16, x: 0, y: 1.39 }, // Saffron
+  { turn: 0.3, zoom: 1.14, x: -0.04, y: 1.38 }, // Juno
+  { turn: 0.28, zoom: 1.0, x: 0, y: 1.5 }, // Marlow
+  { turn: -0.3, zoom: 1.08, x: 0.0, y: 1.45 }, // Smoke
+];
+
 /** The stage stands high above the real sea, whose colour fades whatever lies below it. */
 const HIGH = 60;
 /** A single portrait, or the fleet at one scale. Use the same light types as at sea to share shaders. */
@@ -66,10 +82,10 @@ export class Stage {
     renderer.setScissor(0, 0, w / ratio, h / ratio); renderer.setScissorTest(true);
     this.crew.forEach((model, i) => {
       for (const c of this.crew) c.group.visible = c === model;
-      const tall = model.mesh.scale.y;
-      camera.position.set(.02, HIGH + 1.34 * tall, 4);
-      camera.zoom = 1 / tall; camera.updateProjectionMatrix();
-      model.group.rotation.y = i % 2 ? -.32 : .32;
+      const p = POSE[i];
+      camera.position.set(p.x, HIGH + p.y, 4);
+      camera.zoom = p.zoom; camera.updateProjectionMatrix();
+      model.group.rotation.y = p.turn;
       this.scene.background = new THREE.Color(colours[i]);
       renderer.render(this.scene, camera);
       const face = faces[i];
