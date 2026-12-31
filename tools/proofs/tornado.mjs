@@ -12,7 +12,7 @@ for (const line of lines) {
   await c.send(a, { place: [1, 1.5, -2], stow: [1, 5, 5, 3, 3] }); await c.send(b, { place: [-1, 1.5, 1] }); await a.waitForTimeout(1200);
   for (const p of c.ps) await p.evaluate(() => {
     const d = window.__dm, log = window.log = [], n = d.net();
-    const see = () => { const e = d.camera.position, q = d.camera.quaternion; log.push({ at: performance.now(), x: e.x, y: e.y, z: e.z, q: [q.x, q.y, q.z, q.w], held: n.voyage.tornado.held, me: [n.value('x'), n.value('y'), n.value('z')], ship: [d.pose.x, d.pose.y, d.pose.z], fix: n.correction, t: n.voyage.t, frame: d.self().frame, hp: n.hp }); requestAnimationFrame(see); }; requestAnimationFrame(see);
+    const see = (at) => { const e = d.camera.position, q = d.camera.quaternion; log.push({ at, x: e.x, y: e.y, z: e.z, q: [q.x, q.y, q.z, q.w], held: n.voyage.tornado.held, me: [n.value('x'), n.value('y'), n.value('z')], ship: [d.pose.x, d.pose.y, d.pose.z], fix: n.correction, t: n.voyage.t, frame: d.self().frame, hp: n.hp }); requestAnimationFrame(see); }; requestAnimationFrame(see);
   });
   await c.send(a, { tornado: 55 });
   await a.waitForFunction(() => window.__dm.net().voyage.tornado.held === 1, null, { timeout: 60000 });

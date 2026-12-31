@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FOR_SALE,
   DRAWN, GLASS, walledAt,
-  FOES, FOE_MEN, type Timber, STRAW, foeOf, onDeck, onFoe, onShip, seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, SLOOP, STATION, Sea, readCode, type Afloat, clamp, lerp, deckHeight, handy, holdCeiling, inHouse, captainsRoom, roomHalfWidth, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
+  FOES, FOE_MEN, type Timber, STRAW, foeOf, onDeck, onFoe, onShip, seaBed, shove, stillThere, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, SLOOP, STATION, Sea, readCode, type Afloat, clamp, lerp, deckHeight, handy, holdCeiling, inHouse, captainsRoom, roomHalfWidth, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
   TRADER, TRADER_AT, WARE, BUCKETS, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { GunView } from './aim.ts';
@@ -236,8 +236,11 @@ function adrift(p: { frame: number; x: number; y: number; z: number; vx: number;
     Object.assign(soon, at); soon.x += Math.sin(at.heading) * speed * ahead; soon.z += Math.cos(at.heading) * speed * ahead;
     shove(d, soon, speed, p, lift());
   };
-  if (T[S.flood] < 1) by(def, pose, T[S.speed]);
-  for (const f of fight.foes) if (f.is(T) === 1 || f.is(T) === 3) by(RAIDER, f.pose, T[S.fspeed + f.o]);
+  if (T[S.flood] < 1 && stillThere(pose, n.voyage.ship)) by(def, pose, T[S.speed]);
+  for (const f of fight.foes) {
+    const l = n.voyage.foes[f.id];
+    if ((f.is(T) === 1 || f.is(T) === 3) && (l?.is === 1 || l?.is === 3) && stillThere(f.pose, l.ship?.x === undefined ? undefined : l.ship)) by(RAIDER, f.pose, T[S.fspeed + f.o]);
+  }
 }
 const foesAt: (THREE.Matrix4 | undefined)[] = [];
 const soon: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };

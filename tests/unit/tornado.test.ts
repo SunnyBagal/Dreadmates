@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { FRAME, ISLANDS, LIFT, LOOT, ROCKS, SHIPS, WORLD_RADIUS, inRock, shipToWorld, Sea, TORNADO, drawn, holdAt, noTornado, shipPose, tornadoAt, tornadoForce } from '@dreadmates/shared';
+import { FRAME, ISLANDS, LIFT, LOOT, ROCKS, SHIPS, WORLD_RADIUS, inRock, shipToWorld, Sea, TORNADO, drawn, holdAt, noTornado, shipPose, shove, stillThere, tornadoAt, tornadoForce } from '@dreadmates/shared';
 import { astray, nearestAfloat, type Goal } from '../../client/src/goal.ts';
 import { Whirler } from '../../server/src/tornado.ts';
 import { TestRoom, idle } from './room.ts';
 
+const plain = (p: any) => ({ frame: p.frame, x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz });
 /** A ship out in open water, with nobody at the wheel and way off her unless told otherwise. */
 function out(more: object = {}, o: object = {}): { r: TestRoom; a: any; st: any } {
   const r = new TestRoom({ seed: 3, mates: 0, ...o }), a = r.join('a', { hero: 3 });
@@ -53,6 +54,17 @@ describe('the tornado', () => {
     for (const l of rain) { const d = Math.hypot(l.x - mid.x, l.z - mid.z); expect(d).toBeGreaterThan(TORNADO.ring.from - 14); expect(d).toBeLessThan(TORNADO.ring.to + 14); }
     for (i = 0; i < 60 * 6; i++) r.step({ a: idle() });
     expect(st.hp[a.slot]).toBeGreaterThan(0); expect(a.y).toBeLessThan(2);
+  });
+  it('has taken the ship from about her crew: her picture, a moment late, pushes nobody any more', () => {
+    const { r, a } = out(), was = { ...r.room.pose };
+    r.cheat('a', { tornado: 60 });
+    for (let i = 0; i < 60 * 50 && a.frame === FRAME.SHIP; i++) { Object.assign(was, r.room.pose); expect(stillThere(was, r.room.state.ship)).toBe(true); r.step({ a: idle() }); }
+    expect(a.frame).toBe(FRAME.WATER);
+    // Where she was they would be pushed out of her side.
+    expect(shove(r.room.ship, was, 0, { ...plain(a) }, r.room.sea.height(a.x, a.z))).toBe(true);
+    expect(stillThere(was, r.room.state.ship)).toBe(false);
+    // A ship under way is only a little ahead of her picture.
+    expect(stillThere({ x: 0, z: 0 }, { x: 0, z: 6, flood: 0.4 })).toBe(true); expect(stillThere({ x: 0, z: 0 }, { x: 0, z: 0, flood: 2 })).toBe(false);
   });
   it('is told of once, with the place where it stands, however long it stays and whatever it does', () => {
     const { r, st } = out(), seen = (): any[] => r.sent.filter((s) => s.type === 'news' && s.m.id === 'tornado-seen');
