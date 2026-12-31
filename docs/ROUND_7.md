@@ -21,6 +21,14 @@ Where two wishes pull apart, or one can be read two ways, this is the reading. E
 | "Make the spawn and treasure random also" | The crew starts at a different place each voyage, and which island holds what, how much and where is drawn anew each voyage. The islands themselves stay where they are, because the chart, the sea's shader and the workers are built on them |
 | Voices | Every pirate has a voice of their own: a scream for the ultimate, heard by friend and foe, short words for Q, and the lookout's calls |
 
+## Added by the owner while the round ran
+
+- Rook: a better face, and nothing on his back.
+- Gale, Silk and Marlow remade to Ember's standard, scary and strong, with harder names: **Tempest**, **Nightshade** and **Harrow**. Shown words only; the ids in the code stay.
+- Saffron and Juno keep their names and characters, in the new detail: charming, stylish grown women, always dressed.
+
+Looks makes the bodies, one commit each, after the hands and the first five. Voices changes the names, after the choosing screen has landed.
+
 ## The plan, gone over three times
 
 **First pass: by subject.** Pirates, Bo, raiders, world, islands. That gave one thread 11 points and another 2.
