@@ -174,6 +174,8 @@
 
 **Late inputs are caught up gently,** at most four a step and only after a long wait, so nobody sees a mate dart.
 
+**A new player chooses a pirate while the rest is made ready.** The big shaders halt a frame for 50 to 90 ms each however little they draw, so they are met first, behind the flag. Then Come aboard opens. The small ones are met one to a frame behind the choosing screen, and Go aboard waits for the last. Whoever comes back to their place, and every test, goes straight on deck and so waits for everything.
+
 **The flag is visible while shaders warm up.** Once ready, the game skips drawing the hidden sea until the player leaves the title. All common surfaces share one shader and differ only in numbers, because each new shader costs a first visitor 0.05 to 0.1 seconds. New surfaces go through `surface()` or `submerge()` in `client/src/scene/water.ts`.
 
 **The sound card is opened before play and stays silent until the first click or key.** Opening it on that click stopped the page for a quarter of a second.
