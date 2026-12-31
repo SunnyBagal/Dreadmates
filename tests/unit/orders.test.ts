@@ -142,11 +142,11 @@ describe('A crew with some sense', () => {
 describe('the one order a tap gives', () => {
   const calm: Plight = { overboard: false, ashore: false, boarding: false, foe: Infinity, weak: false, holes: 0, flood: 0, loot: false, told: ORDER.NONE };
   it.each([
-    ['nothing about', {}, ORDER.FOLLOW], ['nothing about, with an order standing', { told: ORDER.FOLLOW }, ORDER.FREE],
+    ['nothing about', {}, ORDER.NONE], ['nothing about, with an order standing', { told: ORDER.FOLLOW }, ORDER.FREE],
     ['a raider', { foe: 120 }, ORDER.GUNS], ['a raider and a hole or two', { foe: 60, holes: 2, flood: 0.2 }, ORDER.GUNS], ['a raider while we go down', { foe: 60, holes: 4, flood: 0.6 }, ORDER.SAVE],
-    ['a beaten raider close by', { foe: 25, weak: true }, ORDER.FIGHT], ['a beaten raider far off', { foe: 140, weak: true }, ORDER.GUNS], ['one far out of range', { foe: 400 }, ORDER.FOLLOW],
+    ['a beaten raider close by', { foe: 25, weak: true }, ORDER.FIGHT], ['a beaten raider far off', { foe: 140, weak: true }, ORDER.GUNS], ['one far out of range', { foe: 400 }, ORDER.NONE],
     ['us on her deck', { foe: 5, boarding: true }, ORDER.FIGHT], ['holes in peace', { holes: 1 }, ORDER.SAVE], ['water in the hold', { flood: 0.2, loot: true }, ORDER.SAVE], ['barrels afloat', { loot: true }, ORDER.LOOT],
     ['us in the water', { overboard: true, foe: 50, flood: 0.7 }, ORDER.FETCH], ['us ashore', { ashore: true }, ORDER.FOLLOW], ['us ashore with them', { ashore: true, told: ORDER.FOLLOW }, ORDER.HOLD],
-  ] as [string, Partial<Plight>, number][])('with %s', (_n, p, order) => { expect(wise({ ...calm, ...p })).toBe(order); expect(orderName(order)).not.toBe(''); });
+  ] as [string, Partial<Plight>, number][])('with %s', (_n, p, order) => { expect(wise({ ...calm, ...p })).toBe(order); if (order) expect(orderName(order)).not.toBe(''); });
   it('has six orders and both powers on the ring', () => { expect(RING).toHaveLength(8); expect(RING.map((o) => o.id)).toEqual(expect.arrayContaining([ORDER.ABILITY, ORDER.ULTIMATE])); });
 });

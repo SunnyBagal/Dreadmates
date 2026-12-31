@@ -41,6 +41,7 @@ Written as it happens, newest at the bottom of each table. "Checked" says how we
 | 9 | Ember's keg goes off about half the time | Done | Before, a raider's crew threw every one of them overboard (163 of 163 measured). Her men first shrink back for 1 to 4.5 s, then one goes in and needs 1.6 s to lift it (was 1.1). Hit him while he lifts and he must start again. Now 55% are thrown out | `shared/src/heroes/ember.ts` |
 | 8 | A beaten raider does not slip away | Done | When she draws off to mend herself, Bo goes after her by himself, out to 450 m, as long as our own ship is fit. Stop, a set course and T still win | `server/src/pilot.ts` |
 | 4 | The treasure chest is no longer lost with a sinking raider | Done | Put down on her deck, or let go by somebody knocked out aboard, a chest or barrel now lies in the sea and can be hauled up. **Undo:** revert 05e94cf | `server/src/haul.ts` |
+| 6 | A tap on E no longer takes Bo off the ship by accident | Done | Aboard with nothing to do, a tap told everyone "With me", and Bo left the ship at the next island. Now such a tap gives no order. "With me" is on the wheel, and on the tap ashore. **Undo:** revert 12dba2a | `shared/src/orders.ts` |
 
 ## Frame budget, loop 1
 
