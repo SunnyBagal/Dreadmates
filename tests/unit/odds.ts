@@ -25,7 +25,7 @@ if (process.argv[1]?.endsWith('odds.ts')) {
     const all = Array.from({ length: raids }, (_, i) => odds(line, from + i + 1)), mean = (f: (o: Fight) => number): string => (all.reduce((n, o) => n + f(o), 0) / raids).toFixed(1), won = all.filter((o) => o.won).length, lost = all.filter((o) => o.lost).length;
     // As wide as chance alone throws it, 19 times in 20.
     const sure = 196 * Math.sqrt(won / raids * (1 - won / raids) / raids);
-    console.log(`${String(line).padEnd(6)} won ${won}/${raids} = ${(100 * won / raids).toFixed(0)}% (give or take ${sure.toFixed(0)}), lost ${lost}, neither ${raids - won - lost} | ${mean((o) => o.seconds)} s, holed ${mean((o) => o.hurt)}, powers begun ${mean((o) => o.begun)} stopped ${mean((o) => o.stopped)}, shots at men ${mean((o) => o.aimed)}, seconds boarded ${mean((o) => o.aboard)}, Q ${mean((o) => o.qs)} X ${mean((o) => o.ults)}`);
+    console.log(`${String(line).padEnd(6)} won ${won}/${raids} = ${(100 * won / raids).toFixed(0)}% (give or take ${sure.toFixed(0)}), lost ${lost}, neither ${raids - won - lost}${['time', 'haven', 'spared'].map((w) => { const n = all.filter((o) => o.why === w).length; return n ? ` ${w} ${n}` : ''; }).join('')} | ${mean((o) => o.seconds)} s, holed ${mean((o) => o.hurt)}, powers begun ${mean((o) => o.begun)} stopped ${mean((o) => o.stopped)}, shots at men ${mean((o) => o.aimed)}, seconds boarded ${mean((o) => o.aboard)}, Q ${mean((o) => o.qs)} X ${mean((o) => o.ults)}`);
   }
   process.exit(0);
 }

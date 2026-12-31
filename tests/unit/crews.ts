@@ -12,7 +12,7 @@ import { TestRoom, idle } from './room.ts';
 export interface Play { raid?: 'first' | 'next' | 'pair'; aims?: boolean }
 /** How a practised hand shoots: seconds before they see what is up, and how far wide, in radians. */
 const HAND = { sees: 0.7, boards: 0.9, wide: 0.014, near: 11, far: 45 } as const;
-export interface Fight { /** Shots fired at men, powers of theirs seen beginning, and those stopped. */ aimed: number; begun: number; stopped: number; /** Seconds any of theirs stood on our deck. */ aboard: number; won: boolean; lost: boolean; seconds: number; hurt: number; ults: number; qs: number; pairs: number }
+export interface Fight { /** Shots fired at men, powers of theirs seen beginning, and those stopped. */ aimed: number; begun: number; stopped: number; /** Seconds any of theirs stood on our deck. */ aboard: number; /** Why it is neither won nor lost: `time`, `haven` near an island, or `spared` by her. */ why: string; won: boolean; lost: boolean; seconds: number; hurt: number; ults: number; qs: number; pairs: number }
 /** `heroes` may name one twice, which the game itself does not allow. */
 export function fight(heroes: readonly number[], seed: number, charge = 0, limit = Number(process.env.LIMIT ?? 260), play: Play = {}): Fight {
   const real = Math.random; Math.random = rng(seed * 13 + 1);
@@ -21,14 +21,14 @@ export function fight(heroes: readonly number[], seed: number, charge = 0, limit
     const ids = heroes.map((_, i) => 'abcd'[i]), ps = ids.map((id, i) => { const p = r.join(id, { hero: heroes[i] }); p.hero = heroes[i]; return p; });
     room.state.voyage = play.raid === 'first' ? 0 : Number(process.env.VOYAGE ?? 2);
     const raw = !!process.env.RAW, wide = raw ? 0.4 : 0.2, high = raw ? 0.14 : 0.075, again = raw ? 2.4 : 1.8;
-    r.cheat('a', { at: [0, 0, seed], anchor: 0, sail: 1, speed: 6, ...(play.raid ? {} : { foe: { far: 170, bearing: (seed % 5 - 2) * 0.7, heading: Math.PI, trick: Number(process.env.TRICK ?? 0) } }) });
+    r.cheat('a', { at: [...(play.raid ? OPEN : [0, 0]), seed], anchor: 0, sail: 1, speed: 6, ...(play.raid ? {} : { foe: { far: 170, bearing: (seed % 5 - 2) * 0.7, heading: Math.PI, trick: Number(process.env.TRICK ?? 0) } }) });
     ids.forEach((id) => r.cheat(id, { ult: charge }));
     const { battle } = room, { foes } = battle, two = play.raid ? play.raid === 'pair' : !!process.env.TWO;
     if (play.raid) deals(battle, room.sim, play.raid);
     else if (two) r.cheat('a', { foe2: { far: 190, bearing: (seed % 5 - 2) * 0.7 + 0.7, heading: Math.PI } });
     if (!play.raid && (two || process.env.MET)) for (const o of foes) o.hard = room.battle.hardness(room.state.voyage, false) * (two ? RAID.each : 1);
     if (process.env.ACES) { const deal = rng(seed + 7); let taken: number[] = []; for (const o of foes) if (o.is) o.aces.deal(taken = dealAces(heroes, taken, deal)); }
-    let f = foes[0]; const lay = { traverse: 0, lift: 0, range: 0 }, wait = ids.map(() => 1), at = ids.map(() => -1), o: Fight = { aimed: 0, begun: 0, stopped: 0, aboard: 0, won: false, lost: false, seconds: 0, hurt: 0, ults: 0, qs: 0, pairs: 0 };
+    let f = foes[0]; const lay = { traverse: 0, lift: 0, range: 0 }, wait = ids.map(() => 1), at = ids.map(() => -1), o: Fight = { aimed: 0, begun: 0, stopped: 0, aboard: 0, why: 'time', won: false, lost: false, seconds: 0, hurt: 0, ults: 0, qs: 0, pairs: 0 };
     let n = 0; const seen = foes.map(() => 0), sunk = foes.map((q: any) => !q.is), boards = { for: 0 }, met = foes.map((q: any) => !!q.is), a3 = { x: 0, y: 0, z: 0 };
     for (let i = 0; i < limit * 60; i++) {
       // Whichever of them is nearest and still fights.
@@ -86,9 +86,9 @@ export function fight(heroes: readonly number[], seed: number, charge = 0, limit
         go[id] = input;
       });
       r.step(go);
-      if (s.flood >= 1.5) { o.lost = true; break; }
+      if (s.flood >= 1.5) { o.lost = true; o.why = ''; break; }
       foes.forEach((q: any, j: number) => { if (q.is >= 2) sunk[j] = true; });
-      if (foes.every((q: any) => q.is !== 1)) { o.won = foes.every((_q: any, j: number) => !met[j] || sunk[j]); break; }
+      if (foes.every((q: any) => q.is !== 1)) { o.won = foes.every((_q: any, j: number) => !met[j] || sunk[j]); o.why = o.won ? '' : r.sent.some((q) => q.type === 'news' && (q.m?.id ?? q.m) === 'foe-spares') ? 'spared' : 'haven'; break; }
       if (n || far < 130) n++;
     }
     for (const { type, m } of r.sent) { if (type === 'hit' && m.k === 'ship' && !m.ship) o.hurt++; if (type === 'pair') o.pairs++; if (type === 'news' && (m?.id ?? m) === 'trick-spoilt') o.stopped++; }
@@ -104,6 +104,8 @@ function deals(battle: any, sim: any, kind: 'first' | 'next' | 'pair'): void {
   battle.random = () => (first ? (first = false, 0) : random());
   battle.raid(sim); battle.random = random;
 }
+/** The widest water there is: a raid here is not cut short by an island. */
+const OPEN = [520, -380];
 /** Many of them, and what they come to on average. */
 export function many(heroes: readonly number[], seeds: number, charge = 0): { won: number; lost: number; seconds: number; hurt: number; ults: number; qs: number; pairs: number } {
   const all = Array.from({ length: seeds }, (_, i) => fight(heroes, i + 1, charge)), mean = (g: (f: Fight) => number) => +(all.reduce((n, f) => n + g(f), 0) / seeds).toFixed(2);
