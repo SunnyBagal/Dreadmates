@@ -1,4 +1,4 @@
-import { bare, groundHeight, standAt, BO, ACT, BTN, COUNTER_AT, FRAME, HERO, LOOT, LOOT_SLOTS, MEN, ORDER, PIT, PRIZE, RAIDER, TRADER, atTrader, digSite, inWreck, PLAYER, SHARK, worth, isBucket, floatsFor, foeOf, landFloor, onFoe, onShip } from '@dreadmates/shared';
+import { bare, groundHeight, standAt, BO, ACT, BTN, COUNTER_AT, FRAME, HERO, LOOT, LOOT_SLOTS, MEN, ORDER, PIT, PRIZE, RAIDER, TRADER, atTrader, digSite, inWreck, PLAYER, SHARK, worth, isBucket, floatsFor, foeOf, goesWith, landFloor, onFoe, onShip } from '@dreadmates/shared';
 import { FOE, type Foe } from '../foe.ts';
 import { isBig as BIG } from '../stowage.ts';
 import type { Brains } from './brains.ts';
@@ -158,12 +158,12 @@ export function prize(b: Brains): Foe | undefined {
 /** May he go over to her, or stay aboard her for one thing more? Only if he was told to loot, and while there is time. */
 function crosses(b: Brains, m: Mind, f: Foe): boolean {
   const { sim, st } = b.world, { p } = m;
-  if (m.order !== ORDER.LOOT || !beaten(f) || sim.flood >= 1) return false;
+  if (!(m.order === ORDER.LOOT || m.bring.item >= 0 || (m.order === ORDER.CARRY && b.person(m.by)?.frame === f.frame)) || !beaten(f) || sim.flood >= 1) return false;
   // Told since then to sail somewhere: he comes off her.
-  if (b.asked && m.told < b.sailedAt) return false;
+  if (b.asked && m.told < b.sailedAt && m.bring.item < 0) return false;
   if (p.frame === f.frame) return left(f) > (p.y < RAIDER.deck - 1 ? BELOW.out + 2 : BELOW.out + 8);
   // Bo stays by our ship unless it was he who was told, and so does whoever minds her.
-  if ((p.slot === BO && !m.named) || m === b.keeper || st.hp[p.slot] < 50) return false;
+  if ((p.slot === BO && !m.named && m.bring.item < 0) || m === b.keeper || st.hp[p.slot] < 50) return false;
   const far = flat(b.at(p, w), f);
   if (left(f) < BELOW.trip + Math.max(0, far - BELOW.near) * BELOW.metre) return false;
   if (p.frame === FRAME.WATER) return far < ACROSS;
@@ -175,7 +175,7 @@ function crosses(b: Brains, m: Mind, f: Foe): boolean {
 const QUIT: Job = {
   id: JOB.QUIT, name: 'leave her', shared: true, laden: true,
   seek(b, m, offer) {
-    const f = b.world.battle.foes[foeOf(m.p.frame)], chief = m.order === ORDER.FOLLOW ? b.person(m.by) : undefined;
+    const f = b.world.battle.foes[foeOf(m.p.frame)], chief = goesWith(m.order) ? b.person(m.by) : undefined;
     if (f && beaten(f) && left(f) < BELOW.out && chief?.frame !== m.p.frame && b.world.sim.flood < 1) offer(0, 130);
   },
   act(b, m, dt) { if (!onFoe(m.p.frame)) return DONE; go(b, m, FRAME.SHIP, 0, 0, 0, 1, dt); return GOING; },
@@ -244,15 +244,47 @@ const LIFT: Job = {
   },
 };
 
+/** Does he carry for somebody who is not aboard our ship? Then he keeps hold of it and goes behind them. */
+function tows(b: Brains, m: Mind): boolean { const p = m.order === ORDER.CARRY ? b.person(m.by) : undefined; return !!p && !onShip(p.frame) && b.world.st.hp[p.slot] > 0; }
+/** The thing somebody pointed at: into his arms by whatever way it takes. Stowing it is a job of its own. */
+const BRING: Job = {
+  id: JOB.BRING, name: 'bring it', fills: true,
+  seek(_b, m, offer) { if (m.bring.item >= 0 && !m.bring.held && !m.p.load) offer(m.bring.item, 92); },
+  act(b, m, dt) {
+    const a = b.world.st.loot[m.at];
+    if (m.bring.item !== m.at || !a.kind || a.by || (a.deep && a.frame !== FRAME.WATER)) return DONE;
+    if (a.frame !== FRAME.WATER) return LIFT.act(b, m, dt);
+    return a.deep ? RAISE.act(b, m, dt) : onShip(m.p.frame) && (hooks(b, a) || throws(b, m, a) || !still(b)) ? HOOK.act(b, m, dt) : SWIM.act(b, m, dt);
+  },
+};
+/** How far round whoever he carries for he picks things up, and how near he must be to think of it. */
+const ABOUT = 9;
+/** With somebody ashore or aboard a beaten raider: whatever lies about them, into his arms, and on behind them. */
+const PORTER: Job = {
+  id: JOB.PORTER, name: 'carry for them', fills: true,
+  seek(b, m, offer) {
+    const p = b.person(m.by), { st } = b.world;
+    if (!p || m.p.load || !tows(b, m) || (p.frame !== FRAME.LAND && !onFoe(p.frame)) || m.p.frame !== p.frame || b.spent(m) || b.hunted(m.p)) return;
+    for (let i = 0; i < st.loot.length; i++) {
+      const a = st.loot[i], far = Math.hypot(a.x - p.x, a.z - p.z);
+      if (!a.kind || a.by || a.deep || a.frame !== p.frame || a.kind === LOOT.FRUIT || far > ABOUT) continue;
+      // The hoard is for a person to lift, while there is anything left alive to mind.
+      if (a.kind === LOOT.HOARD && st.guards.some((g) => g.act !== ACT.DEAD)) continue;
+      offer(i, (BIG(a.kind) ? 49 : 45) - flat(a, m.p) * 0.2);
+    }
+  },
+  act(b, m, dt) { const a = b.world.st.loot[m.at], p = b.person(m.by); if (!p || Math.hypot(a.x - p.x, a.z - p.z) > ABOUT * 1.6) return DONE; return LIFT.act(b, m, dt); },
+};
 const STOW: Job = {
   id: JOB.STOW, name: 'stow', shared: true, laden: true,
   seek(b, m, offer) {
     const a = b.carried(m.p);
     if (!a) return;
-    const trader = m.p.frame === FRAME.LAND && Math.hypot(m.p.x - TRADER.x, m.p.z - TRADER.z) < TRADER.r + 20;
-    if ((trader && forSale(a)) || (m.order === ORDER.LOOT && forSale(a) && b.world.helm.docked(b.world.def, b.world.sim) === TRADER)) return;
+    if (tows(b, m) && !m.bring.held) return;
+    const trader = !m.bring.held && m.p.frame === FRAME.LAND && Math.hypot(m.p.x - TRADER.x, m.p.z - TRADER.z) < TRADER.r + 20;
+    if ((trader && forSale(a)) || (!m.bring.held && m.order === ORDER.LOOT && forSale(a) && b.world.helm.docked(b.world.def, b.world.sim) === TRADER)) return;
     // Off a raider with it, whatever he has been told since: set down there it would go to the bottom with her.
-    const out = (onFoe(m.p.frame) || m.p.frame === FRAME.WATER) && m.order !== ORDER.FOLLOW && m.order !== ORDER.HOLD;
+    const out = (onFoe(m.p.frame) || m.p.frame === FRAME.WATER) && m.order !== ORDER.HOLD && !tows(b, m) || m.bring.held;
     offer(0, onShip(m.p.frame) ? 53 : out ? 91 : 51);
   },
   act(b, m, dt) {
@@ -286,7 +318,7 @@ const SELL: Job = {
   id: JOB.SELL, name: 'sell', laden: true, shared: true,
   seek(b, m, offer) {
     const { sim, def, helm } = b.world, a = b.carried(m.p), near = helm.docked(def, sim) === TRADER;
-    if (!a || !forSale(a) || (!near && !(m.p.frame === FRAME.LAND && Math.hypot(m.p.x - TRADER.x, m.p.z - TRADER.z) < TRADER.r + 20))) return;
+    if (!a || m.bring.held || tows(b, m) || !forSale(a) || (!near && !(m.p.frame === FRAME.LAND && Math.hypot(m.p.x - TRADER.x, m.p.z - TRADER.z) < TRADER.r + 20))) return;
     if (m.order === ORDER.LOOT || m.p.frame === FRAME.LAND) offer(0, 55);
   },
   act(b, m, dt) {
@@ -305,4 +337,4 @@ const SELL: Job = {
     return GOING;
   },
 };
-export const FINDS: readonly Job[] = [HOOK, SWIM, RAISE, DIG, LIFT, STOW, SELL, QUIT];
+export const FINDS: readonly Job[] = [BRING, PORTER, HOOK, SWIM, RAISE, DIG, LIFT, STOW, SELL, QUIT];

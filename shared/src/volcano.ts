@@ -19,8 +19,8 @@ export const FIRE = {
   clear: 6.5,
   /** The fire itself: how far it reaches from the middle of the crater, and what it takes from whoever stands in it, each second. */
   pool: 2.7, burns: 30,
-  /** Seconds the opal can be held on the island before it burns, what it then takes each second, and how fast it cools when it is set down. */
-  hold: 11, blister: 7, cools: 2.5,
+  /** Seconds the opal can be held on the island before it burns, what it then takes each second, and how fast it cools when it is set down. Whoever takes it over from somebody else has `fresh` seconds at the least, however hot it is. */
+  hold: 11, blister: 7, cools: 2.5, fresh: 7,
 } as const;
 const HILL = CINDERHORN.fire!;
 /** The middle of the crater, and where the fire opal lies. */

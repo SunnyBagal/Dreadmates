@@ -21,6 +21,8 @@ export const CAPTAIN = {
   bold: 1, still: 7, /** and how long one with a hook waits, whoever he has before him */ eager: 14, tries: 2, board: 48, haul: 0.9,
   /** Hull to hull there is no slipping away: how near that is, how long she lies there and fights it out, and how far off she must get before it can happen again. */
   locked: 15, holds: 30, free: 32,
+  /** A ship that lies broadside to broadside with him this near, for so many seconds, has found her match: he neither edges out nor tries her stern, but gives it back gun for gun, and never slower than this share of his speed. */
+  match: 36, matched: 2.5, stands: 0.45,
 } as const;
 
 /** How far out from our keel she is: more than nothing on the side of our own +x. */
@@ -29,11 +31,13 @@ const abreast = (f: Sim, ours: Sim): number => (f.x - ours.x) * Math.cos(ours.he
 /** One raider's captain. He says where she goes and how fast; the battle fires her guns. */
 export class Captain {
   mood: number = MOOD.BEAM;
-  private since = 0; private runs = 0; private tries = 0; private still = 0; private across = 1; private way = 1; private lock = 0;
+  private since = 0; private runs = 0; private tries = 0; private still = 0; private across = 1; private way = 1; private lock = 0; private match = 0;
+  /** The course she holds beside a ship that has matched her. */
+  private course: number | undefined;
   private crest = noCrest(); private p: Vec3 = { x: 0, y: 0, z: 0 };
   private st: VoyageState;
   constructor(st: VoyageState) { this.st = st; }
-  reset(): void { this.mood = MOOD.BEAM; this.since = this.runs = this.tries = this.still = this.lock = 0; }
+  reset(): void { this.mood = MOOD.BEAM; this.since = this.runs = this.tries = this.still = this.lock = this.match = 0; this.course = undefined; }
   private turn(mood: number): void { this.mood = mood; this.since = 0; }
 
   /** How many of us stand on our own deck. */
@@ -51,6 +55,8 @@ export class Captain {
     const hurt = f.crew !== undefined && f.crew.hands > 0 && this.runs < CAPTAIN.runs && f.hurts.open > 1 && (f.hurts.hull < CAPTAIN.worn - this.runs * 0.25 || f.flood > CAPTAIN.awash + this.runs * 0.2);
     if (far < CAPTAIN.locked) this.lock += dt; else if (far > CAPTAIN.free) this.lock = 0;
     const held = far < CAPTAIN.locked && this.lock < CAPTAIN.holds && this.mood !== MOOD.BOARD;
+    this.match = far < CAPTAIN.match && Math.cos(f.heading - ours.heading) > 0.8 && ours.speed > 2 ? Math.min(CAPTAIN.matched + 2, this.match + dt) : Math.max(0, this.match - dt);
+    const matched = this.match > CAPTAIN.matched && (this.mood === MOOD.BEAM || this.mood === MOOD.CLOSE);
     if (held && this.mood !== MOOD.BEAM && this.mood !== MOOD.CLOSE) this.turn(MOOD.BEAM);
     switch (this.mood) {
       case MOOD.AWAY:
@@ -58,7 +64,8 @@ export class Captain {
         if ((!f.hurts.open && f.flood < 0.12) || this.since > CAPTAIN.away || (this.since > 14 && far < CAPTAIN.chased)) this.turn(MOOD.BEAM);
         break;
       case MOOD.RAKE:
-        if (this.since > CAPTAIN.rake || abreast(f, ours) * this.across > 20 || far > 110) this.turn(MOOD.BEAM);
+        // And whoever has come up beside her has seen through it.
+        if (this.match > CAPTAIN.matched || this.since > CAPTAIN.rake || abreast(f, ours) * this.across > 20 || far > 110) this.turn(MOOD.BEAM);
         break;
       case MOOD.BOARD:
         // Beaten off, or it came to nothing. She does not sail away from men of hers who are still with us.
@@ -67,11 +74,11 @@ export class Captain {
         break;
       default: {
         if (fit && far < 60 && (weak && ours.speed < 7 || this.still > CAPTAIN.still || f.tricks.kind === TRICK.HOOK && this.since > CAPTAIN.eager) && !(pair && pair.captain.mood === MOOD.BOARD)) { this.tries++; this.turn(MOOD.BOARD); break; }
-        if (held) break;
+        if (held || matched && !(hurt && far < 100)) break;
         if (hurt && far < 100) { this.runs++; this.turn(MOOD.AWAY); break; }
         // Two of them never lie on the same side for long: whoever is further off goes round.
         const crowded = pair !== undefined && pair.captain.mood !== MOOD.RAKE && far > Math.hypot(pair.x - ours.x, pair.z - ours.z) && Math.sign(abreast(pair, ours)) === side;
-        if (far < 70 && this.since > (crowded ? 5 : CAPTAIN.bored) && (crowded || !pair)) { this.across = -side; this.turn(MOOD.RAKE); break; }
+        if (far < 70 && !this.match && this.since > (crowded ? 5 : CAPTAIN.bored) && (crowded || !pair)) { this.across = -side; this.turn(MOOD.RAKE); break; }
         const mood = weak ? MOOD.CLOSE : MOOD.BEAM;
         if (mood !== this.mood) this.mood = mood;
       }
@@ -105,6 +112,12 @@ export class Captain {
         f.pace = clamp(ours.speed / 10.5 - (ahead + 2) * 0.03, 0.05, 1);
       }
     }
+    if (matched && !held && (this.mood === MOOD.BEAM || this.mood === MOOD.CLOSE)) {
+      // She holds her course, level with us, and it is for us to come nearer or draw off. Nearer than her guns like she still gives us room, or two hulls grind on each other.
+      if (this.course === undefined || Math.abs(wrapAngle(this.course - ours.heading)) > 0.5) this.course = f.heading;
+      want = this.course + side * clamp((CAPTAIN.close - 5 - Math.abs(abreast(f, ours))) / 40, 0, 0.12);
+      f.pace = clamp(ours.speed / 10.5 - ahead * 0.03, CAPTAIN.stands, 1);
+    } else this.course = undefined;
     // A light where there is none.
     const lure = f.ruses.lure?.(f);
     if (lure) { want = Math.atan2(lure.x - f.x, lure.z - f.z); f.pace = 1; f.sail = Math.min(1, f.sail + dt * 0.3); }
@@ -112,6 +125,8 @@ export class Captain {
     const c = crestAt(st.swell, st.t, this.crest);
     if (c.high > 1) { const a = aheadOf(c, f.x, f.z); if (a > -SWELL.back * 0.4 && a < 95) { want = Math.atan2(-c.dx, -c.dz); f.pace = 0.7; } }
     const safe = safeHeading(RAIDER, f, want, HAVEN);
+    // Round a rock she goes on from there on the course that took her past it.
+    if (this.course !== undefined && Math.abs(wrapAngle(safe - want)) > 0.05) this.course = safe;
     // No room to go round there.
     if (this.mood === MOOD.RAKE && Math.abs(wrapAngle(safe - want)) > 0.25) this.turn(MOOD.BEAM);
     steer(f, safe, dt);

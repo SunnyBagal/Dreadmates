@@ -9,11 +9,15 @@ import { pearls, relic, rum, silver, spice, opal } from './riches.ts';
 import { woodTextures } from './textures.ts';
 import { submerge } from './water.ts';
 
+/** How much larger the rim round a thing is than the thing, about its middle. */
+const RIM = new THREE.Matrix4().makeTranslation(0, -0.03, 0).multiply(new THREE.Matrix4().makeScale(1.09, 1.09, 1.09));
 const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0), COINS = 44, GULLS = 5;
 /** Size of a small chest beside the great one. */
 const SMALL = 0.68;
-/** How high above our own feet a thing is held: its top just shows at the foot of the picture, whatever its size, and the horizon stays clear. */
-const NEAR: Record<number, number> = { [LOOT.COFFER]: 0.5, [LOOT.PLANKS]: 0.72, [LOOT.SILVER]: 0.56, [LOOT.PEARLS]: 0.46 };
+/** How high above our own feet a thing is held: its top and our knuckles just show at the foot of the picture, whatever its size, and the horizon stays clear. */
+const NEAR: Record<number, number> = { [LOOT.CHEST]: 0.56, [LOOT.COFFER]: 0.62, [LOOT.HOARD]: 0.52, [LOOT.PLANKS]: 0.78, [LOOT.BARREL]: 0.46, [LOOT.POWDER]: 0.46, [LOOT.RUM]: 0.6, [LOOT.SPICE]: 0.62, [LOOT.SILVER]: 0.66, [LOOT.PEARLS]: 0.68, [LOOT.RELIC]: 0.62, [LOOT.OPAL]: 0.6 };
+/** And in somebody else's arms: the same for all, but what is low is lifted until it lies in their hands. */
+const FAR: Record<number, number> = { [LOOT.PLANKS]: 0.88, [LOOT.SILVER]: 0.86, [LOOT.PEARLS]: 0.82, [LOOT.RUM]: 0.7, [LOOT.SPICE]: 0.72, [LOOT.RELIC]: 0.72, [LOOT.OPAL]: 0.72, [LOOT.COFFER]: 0.7 };
 /** Seconds a find takes to come up out of the pit. */
 const RISE = 0.75;
 const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), at = new THREE.Vector3(), size = new THREE.Vector3(1, 1, 1), lift = new THREE.Vector3();
@@ -22,6 +26,10 @@ const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0
 function gable(b: Builder, x: number, y: number, rise: number, deep: number, hex: number): void {
   const at = (i: number): [number, number] => { const g = (i / 8 - 0.5) * Math.PI; return [y + Math.cos(g) * rise, Math.sin(g) * deep]; };
   b.color(hex); for (const s of [1, -1]) for (let i = 0; i < 8; i++) { const [y0, z0] = at(i), [y1, z1] = at(i + 1); b.quad([s * x, y, z0], [s * x, y, z1], [s * x, y1, z1], [s * x, y0, z0], [s, 0, 0]); }
+}
+/** A bail on each side high up under the lid, where a bearer sees his own knuckles. `z` is half its length. */
+function handles(b: Builder, x: number, y: number, z: number, hex: number): void {
+  b.color(hex); for (const s of [1, -1]) { b.path([[s * (x - 0.01), y - 0.03, -z], [s * (x + 0.07), y, -z - 0.004], [s * (x + 0.105), y, -z + 0.04], [s * (x + 0.105), y, z - 0.04], [s * (x + 0.07), y, z + 0.004], [s * (x - 0.01), y - 0.03, z]], 0.017, 6); for (const e of [1, -1]) b.boxAt(0.02, 0.075, 0.06, s * (x + 0.012), y - 0.03, e * z, 0, 0.006); }
 }
 /** The full chest: planks, iron bands with rivets, a domed lid held ajar by the gold inside it, or `shut` to be carried. 0.95 m wide. */
 export function chest(wood: Builder, metal: Builder, shut = false): void {
@@ -42,7 +50,7 @@ export function chest(wood: Builder, metal: Builder, shut = false): void {
   }
   for (const s of [1, -1]) for (const x of [1, -1]) metal.boxAt(0.07, H + 0.02, 0.07, x * (W / 2 - 0.02), H / 2 + 0.02, s * (D / 2 - 0.02));
   metal.color(0xe0a43a); metal.boxAt(0.17, 0.17, 0.035, 0, H - 0.03, D / 2 + 0.02, 0, 0.015); metal.color(0x2b1c10); metal.boxAt(0.03, 0.07, 0.01, 0, H - 0.05, D / 2 + 0.04);
-  metal.color(0x5a5e66); for (const s of [1, -1]) metal.path([[s * (W / 2 + 0.01), 0.27, -0.1], [s * (W / 2 + 0.06), 0.2, -0.06], [s * (W / 2 + 0.06), 0.2, 0.06], [s * (W / 2 + 0.01), 0.27, 0.1]], 0.016, 5);
+  handles(metal, W / 2, 0.36, 0.2, 0x5a5e66);
   if (shut) return gable(wood, W / 2 - 0.03, H + 0.01, 0.22, D / 2 - 0.03, 0x755234);
   // Gold, heaped to the brim.
   const r = rng(3);
@@ -57,6 +65,7 @@ export function chest(wood: Builder, metal: Builder, shut = false): void {
 export function hoard(wood: Builder, metal: Builder, shut = false): void {
   const W = 1.3, D = 0.86, H = 0.52, r = rng(31);
   for (const s of [1, -1]) for (let i = 0; i < 3; i++) { wood.color(0x4a2c26, 0.9 + (i % 2) * 0.25); wood.boxAt(W, H / 3 - 0.01, 0.06, 0, 0.04 + (i + 0.5) * H / 3, s * (D / 2 - 0.03), 0, 0.012); wood.boxAt(0.06, H / 3 - 0.01, D - 0.12, s * (W / 2 - 0.03), 0.04 + (i + 0.5) * H / 3, 0, 0, 0.012); }
+  handles(metal, W / 2, 0.45, 0.24, 0x4c4f58);
   if (shut) return hoardLid(wood, metal, W, D, H);
   // Lid thrown back.
   const lid = new THREE.Matrix4().makeRotationX(-1.25).setPosition(0, H + 0.1, -D / 2 - 0.02);
@@ -95,6 +104,11 @@ function basket(b: Builder): void {
   b.color(0x4f8f2f); for (let i = 0; i < 4; i++) { const g = i * 1.7; b.bar([Math.cos(g) * 0.08, 0.5, Math.sin(g) * 0.08], [Math.cos(g) * 0.24, 0.63, Math.sin(g) * 0.24], 0.035, 0.006, 4); }
 }
 
+/** Where something lies in our own arms, in the world: low and well forward, so we see where we are going. */
+export function inArms(kind: number, body: THREE.Object3D, out: THREE.Matrix4): THREE.Matrix4 {
+  return out.compose(at.copy(body.position).add(lift.set(0, NEAR[kind] ?? 0.36, 1.02).applyQuaternion(body.quaternion)), body.quaternion, size.setScalar(1));
+}
+
 /** Everything drawn with the same shapes, and how many there are this frame. */
 interface Stack { meshes: THREE.InstancedMesh[]; n: number }
 export interface Holder { group: THREE.Object3D; mine: boolean; /** The camera is inside them, so neither they nor their load are drawn. */ within: boolean }
@@ -106,6 +120,9 @@ export class LootView {
   private mark: THREE.Mesh; private hole: THREE.Mesh; private marked = -1; private pit = digSite(0);
   private coins: THREE.InstancedMesh; private coin = Array.from({ length: COINS }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 })); private flying = 0;
   private gulls: THREE.InstancedMesh; private gullAt = new THREE.Vector3(NaN); private wing = { value: 0 };
+  /** The piece a mate would be sent for, by its slot, or -1: it is drawn with a bright rim. */
+  lit = -1;
+  private rim: THREE.Mesh;
   /** How far off things can be seen, and how dark it is. */
   sight = 1e3; dark = 0;
   /** And how far off things afloat are worth drawing: further through the spyglass. */
@@ -166,7 +183,10 @@ export class LootView {
     for (let i = 0; i < COINS; i++) this.coins.setMatrixAt(i, NOWHERE);
     this.coins.frustumCulled = false;
     this.gulls = this.birds();
-    this.group.add(this.coins, this.gulls);
+    // The same shape a little larger, only its far side drawn, so that a rim of it shows round the thing itself.
+    this.rim = new THREE.Mesh(this.stacks[2].meshes[0].geometry, new THREE.MeshBasicMaterial({ color: 0xffd98a, side: THREE.BackSide, fog: false }));
+    this.rim.matrixAutoUpdate = false; this.rim.visible = false; this.rim.frustumCulled = false;
+    this.group.add(this.coins, this.gulls, this.rim);
   }
 
   private birds(): THREE.InstancedMesh {
@@ -210,6 +230,7 @@ export class LootView {
   /** `holders` are the crew by slot. `ship` places what lies on our own deck, and `hers` what lies in a raider, unless nobody could see it. */
   update(loot: ArrayLike<Loot>, site: number, holders: Holder[], ship: THREE.Matrix4, hers: (id: number, y: number) => THREE.Matrix4 | undefined, sea: Sea, eye: THREE.Vector3, close: boolean, bubble: (x: number, y: number, z: number) => void, dt: number): void {
     for (const k of this.stacks) k.n = 0;
+    this.rim.visible = false;
     if (this.marked !== site) this.pit = digSite(site);
     const s = this.pit;
     for (let i = 0; i < PIT; i++) {
@@ -234,8 +255,8 @@ export class LootView {
         if (h.within) continue;
         // Held low and well forward in your own hands, so you see where you are going.
         const near = h.mine && close;
-        lift.set(0, near ? NEAR[a.kind] ?? 0.36 : 0.62, near ? 1.02 : a.kind === LOOT.CHEST || a.kind === LOOT.HOARD ? 0.56 : 0.5).applyQuaternion(h.group.quaternion);
-        m.compose(at.copy(h.group.position).add(lift), h.group.quaternion, size.setScalar(big));
+        if (near) inArms(a.kind, h.group, m).scale(size.setScalar(big));
+        else { lift.set(0, FAR[a.kind] ?? 0.62, a.kind === LOOT.CHEST || a.kind === LOOT.HOARD ? 0.56 : 0.5).applyQuaternion(h.group.quaternion); m.compose(at.copy(h.group.position).add(lift), h.group.quaternion, size.setScalar(big)); }
       } else if (a.frame === FRAME.SHIP) { m.compose(at.set(a.x, a.y, a.z), q.setFromEuler(e.set(0, a.yaw, 0)), size.setScalar(big)); m.premultiply(ship); }
       else if (onFoe(a.frame)) { const on = hers(foeOf(a.frame), a.y); if (!on) continue; m.compose(at.set(a.x, a.y, a.z), q.setFromEuler(e.set(0, a.yaw, 0)), size.setScalar(big)); m.premultiply(on); }
       else if (a.frame === FRAME.LAND) {
@@ -261,6 +282,7 @@ export class LootView {
       if (a.kind === LOOT.POWDER && !a.deep && a.work > 0) { at.set(0, 0.92, 0).applyMatrix4(m); this.onSpark(at.x, at.y, at.z); }
       for (const o of k.meshes) o.setMatrixAt(k.n, m);
       k.n++;
+      if (i === this.lit) { this.rim.visible = true; this.rim.geometry = k.meshes[0].geometry; this.rim.matrix.copy(m).multiply(RIM); this.rim.matrixWorldNeedsUpdate = true; }
     }
     this.begun = true;
     // Only the slots in use are drawn.

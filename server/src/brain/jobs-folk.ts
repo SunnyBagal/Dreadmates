@@ -1,4 +1,4 @@
-import { FRAME, ISLANDS, ORDER, deckHeight, onShip, wrapAngle } from '@dreadmates/shared';
+import { FRAME, ISLANDS, ORDER, deckHeight, goesWith, isBucket, onShip, wrapAngle } from '@dreadmates/shared';
 import type { PlayerSchema } from '../schema.ts';
 import type { Brains } from './brains.ts';
 import { combat } from './combat.ts';
@@ -14,7 +14,7 @@ const MENDED = 65;
 const w = vec(), o = vec();
 /** Whom a mate should be with: whoever told him to follow, and nobody else. Aboard our own ship he goes about his work, whatever he was told. */
 function leader(b: Brains, m: Mind): PlayerSchema | undefined {
-  const p = m.order === ORDER.FOLLOW ? b.person(m.by) : undefined;
+  const p = goesWith(m.order) ? b.person(m.by) : undefined;
   return p && b.world.st.hp[p.slot] > 0 && !(onShip(p.frame) && onShip(m.p.frame)) ? p : undefined;
 }
 const FOLLOW: Job = {
@@ -58,7 +58,8 @@ const HOLD: Job = {
   act(b, m, dt) {
     const s = m.post;
     if (m.p.frame !== s.frame && !(m.p.frame === FRAME.WATER && s.frame === FRAME.SHIP)) Object.assign(s, { frame: m.p.frame, x: m.p.x, y: m.p.y, z: m.p.z });
-    if (go(b, m, s.frame, s.x, s.y, s.z, 0.6, dt)) glance(b, m, dt);
+    // Told to stay with something in his arms, he sets it down there.
+    if (go(b, m, s.frame, s.x, s.y, s.z, 0.6, dt) && !(m.p.load && !isBucket(m.p.load) && !onShip(m.p.frame) && b.putDown(m))) glance(b, m, dt);
     return GOING;
   },
 };

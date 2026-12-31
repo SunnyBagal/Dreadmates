@@ -77,8 +77,9 @@ export function rifle(): THREE.BufferGeometry {
   metal.color(IRON); metal.boxAt(0.014, 0.008, 0.006, 0, 0.086, 0.21, 0, 0); metal.color(BRASS, 1.3); metal.boxAt(0.003, 0.008, 0.014, 0, 0.084, 0.925, 0, 0);
   trigger(metal, 0.004, 0.075, 1.1);
   wood.color(0xb07b48); wood.bar([0, 0.043, 0.45], [0, 0.0515, 0.89], 0.005, 0.005, 6); metal.color(BRASS); metal.bar([0, 0.0513, 0.88], [0, 0.0517, 0.9], 0.006, 0.007, 7);
-  // Cord bound round the wrist, where the hand goes.
-  plain.color(LEATHER); loft(plain, Array.from({ length: 11 }, (_, i) => { const t = i / 10; return section(-0.013 + 0.0225 * t, -0.075 + 0.085 * t, 14 * deg, (i % 2 ? 0.044 : 0.039), (i % 2 ? 0.054 : 0.049), 8, 0.9); }), { shade: (r) => (r % 2 ? 0.85 : 1.3), crease: 0.3 });
+  // Cord bound round the wrist, where the hand goes. It follows the wood, or the wood would show through it in splinters.
+  const wrist = (z: number): number[] => { const k = Math.max(1, stock.findIndex((r) => r[1] >= z)), [a, b] = [stock[k - 1], stock[k]], t = (z - a[1]) / (b[1] - a[1]); return a.map((v, i) => v + (b[i] - v) * t); };
+  plain.color(LEATHER); loft(plain, Array.from({ length: 13 }, (_, i) => { const [y, z, a, w, h] = wrist(-0.088 + 0.098 * i / 12), out = i % 2 ? 0.0075 : 0.0025; return section(y, z, a * deg, w + out, h + out, 10); }), { shade: (r) => (r % 2 ? 1.25 : 0.7), crease: 0.3 });
   return build();
 }
 

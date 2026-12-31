@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FOR_SALE,
   DRAWN, GLASS, walledAt,
-  STRAW, foeOf, onDeck, onFoe, onShip, seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, SLOOP, STATION, Sea, readCode, type Afloat, clamp, lerp, deckHeight, handy, holdCeiling, inHouse, captainsRoom, roomHalfWidth, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
+  FOES, FOE_MEN, type Timber, STRAW, foeOf, onDeck, onFoe, onShip, seaBed, shove, worldY, FOOD, FRAME, ISLANDS, BO, BODIES, PLAYER, RAIDER, SLOOP, STATION, Sea, readCode, type Afloat, clamp, lerp, deckHeight, handy, holdCeiling, inHouse, captainsRoom, roomHalfWidth, holdHalfWidth, hullHalfWidth, keelLine, landFloor, overOpening, sailEfficiency, shipPose, shipToWorld, windDirection, worldToShip, wrapAngle, MAST_LADDER, aboardAt,
   TRADER, TRADER_AT, WARE, BUCKETS, isBucket, roomForPlanks, type Bailing, type Handy, type PlayerInput, type Pose, type ShipDef, type Vec3,
 } from '@dreadmates/shared';
 import { GunView } from './aim.ts';
@@ -22,8 +22,11 @@ import { lookOn, outOf } from './fallen.ts';
 import { MasterBar, felledBy } from './master.ts';
 import { Hud } from './hud.ts';
 import { joinFor } from './join.ts';
+import { Chatter } from './chatter.ts';
+import { Lookout } from './lookout.ts';
 import { Mark } from './mark.ts';
 import { Orders } from './orders.ts';
+import { Point } from './point.ts';
 import { Net } from './net.ts';
 import { Tide } from './tide.ts';
 import { Diver } from './diver.ts';
@@ -45,16 +48,17 @@ import { Constellations } from './scene/constellations.ts';
 import { HoldDamage } from './scene/hold.ts';
 import { Islands } from './scene/islands.ts';
 import { loadKit } from './scene/kit.ts';
+import { loadHand } from './scene/hands.ts';
 import { loadLand } from './scene/parcel.ts';
 import { Lamps } from './scene/lamps.ts';
 import { VolcanoView } from './scene/volcano.ts';
 import { WeatherView } from './scene/weather.ts';
 import { Names } from './scene/names.ts';
-import { LootView, type Holder } from './scene/loot.ts';
+import { inArms, LootView, type Holder } from './scene/loot.ts';
 import { Ocean } from './scene/ocean.ts';
 import { Tools } from './scene/tools.ts';
 import { Rocks } from './scene/rocks.ts';
-import { ShipMesh, lampsBelow, lanternsOf, type ShipPose } from './scene/shipmesh.ts';
+import { HUB, ShipMesh, lampsBelow, lanternsOf, type ShipPose } from './scene/shipmesh.ts';
 import { Spray } from './scene/spray.ts';
 import { Wake } from './scene/wake.ts';
 
@@ -87,7 +91,7 @@ scene.add(camera, sky, constellations.mesh, rocks.group, lamps.group, spray.grou
 /** The islands and everything on them. Their models arrive while we are connecting. */
 let islands: Islands, loot: LootView, tools: Tools;
 const kitting = loadKit();
-const kitReady = Promise.all([kitting, loadLand(() => kitting)]).then(([kit, land]) => {
+const kitReady = Promise.all([kitting, loadLand(() => kitting), loadHand()]).then(([kit, land]) => {
   mark('files');
   islands = new Islands(env, land.isles); depths.plant(land.gardens); loot = new LootView(env, kit); tools = new Tools(kit, camera, crew);
   scene.add(islands.group, loot.group);
@@ -103,8 +107,10 @@ scene.add(trader.group);
 const guards = new GuardsView(env), masterBar = new MasterBar();
 scene.add(guards.group);
 guards.onStruck = (heavy) => { fight.shake = Math.max(fight.shake, heavy ? 1 : 0.65); audio.wrath('hurt', 0, heavy ? 1 : 0.7); masterBar.sting(); };
-/** Everybody's name, Bo's too, and those of Silk's doubles. */
-const names = new Names(BODIES + STRAW.most);
+/** Everybody's name, Bo's too, those of Silk's doubles, and those of the raiders' men. */
+const names = new Names(BODIES + STRAW.most + FOES * FOE_MEN);
+/** What a name may be hidden by, and how far over his feet each raider's hangs. */
+const planks: Timber[] = [], hats = Array.from({ length: FOES * FOE_MEN }, () => new THREE.Vector3());
 scene.add(names.mesh);
 const depths = new Underworld(env);
 scene.add(depths.group);
@@ -180,7 +186,7 @@ addEventListener('resize', resize);
 resize();
 
 controls.free = loose;
-const hud = new Hud(), advice = new Advice(), orders = new Orders(controls, $('hud'), (hero) => chooser.face(hero)), marked = new Mark($('hud')), stall = new Stall($('hud')), chart = new SeaChart($('hud'), controls);
+const hud = new Hud(), advice = new Advice(), orders = new Orders(controls, $('hud'), (hero) => chooser.face(hero)), chatter = new Chatter(), lookout = new Lookout($('hud'), (hero) => chooser.face(hero)), marked = new Mark($('hud')), point = new Point($('hud')), stall = new Stall($('hud')), chart = new SeaChart($('hud'), controls);
 const stats = new Stats();
 const sea = new Sea();
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
@@ -213,7 +219,7 @@ let fixedCamera: { from: Vec3; to: Vec3; ship: boolean; /** Fixed to the first r
 let last = performance.now();
 
 const a: Vec3 = { x: 0, y: 0, z: 0 }, local: Vec3 = { x: 0, y: 0, z: 0 };
-const eye = new THREE.Vector3(), dir = new THREE.Vector3(), feet = new THREE.Vector3(), look = new THREE.Vector3();
+const eye = new THREE.Vector3(), dir = new THREE.Vector3(), feet = new THREE.Vector3(), look = new THREE.Vector3(), foot = new THREE.Vector3();
 const qFrame = new THREE.Quaternion(), qLook = new THREE.Quaternion(), qShip = new THREE.Quaternion(), euler = new THREE.Euler(0, 0, 0, 'YXZ');
 const one = new THREE.Vector3(1, 1, 1), shipAt = new THREE.Vector3();
 
@@ -280,6 +286,7 @@ function frame(now: number): void {
   placeCamera(dt);
   fight.mark(dt);
   weapons.busy = busyFor > 0;
+  busyHands();
   weapons.update(net, controls, sea, camera, memory[net.slot].feet, first && !fixedCamera && !notYet(), dt);
   weapons.aim(controls, net, camera, memory[net.slot].feet);
   abilities.update(net, def, pose, fight, sea, controls, camera, wake, crew, memory[net.slot].feet, first && !fixedCamera, mode === 'playing', dt);
@@ -287,7 +294,9 @@ function frame(now: number): void {
   weapons.show(hud, net.self);
   glass.update(net, fight, sea, camera, env.sight, controls.yaw + (deckPose(net.self.frame)?.heading ?? 0), hud, dt);
   marked.update(net, fight, camera, env.sight, dt);
+  point.update(net, loot, sea, camera, (id) => fight.foes[id].pose, mode === 'playing' && !glass.eye && !orders.shown, dt);
   orders.update(net, fight, pose, env.sight, mode === 'playing', camera, feetOf, audio, dt);
+  lookout.update(net, fight, pose, env.sight, mode === 'playing', feetOf, audio.voices, dt); chatter.update(net, mode === 'playing', feetOf, audio.voices, dt);
   weapons.view.dress(lookOf(net.self.hero));
   advice.update(net, fight, guards, memory[net.slot].feet, mode === 'playing' && !stall.open && !abilities.calls.loud, dt);
   chart.update(net, fight, glass, hud.goal, pose, camera.position, env.sight, feetOf, dt);
@@ -311,6 +320,7 @@ function frame(now: number): void {
   // Its word takes half a ping to get here, so on a slow line the band would come in late by that much: reckon it in, and mates singing along keep together.
   audio.band(net.timeline.clock(now / 1000) + Math.min(0.4, net.ping / 2000), net.voyage.tune, net.voyage.tuneAt, net.voyage.take, net.voyage.danger);
   audio.sink(under);
+  audio.voices?.hear(camera);
   const mine = memory[net.slot].feet, away = Math.hypot(mine.x - pose.x, mine.z - pose.z);
   env.u.uSeaY.value = under ? level : away > 30 ? sea.height(mine.x, mine.z) : sea.height(pose.x, pose.z);
   ocean.update(sea, camera.position, ship.group.matrix, env, lost, into);
@@ -374,7 +384,20 @@ function drawNames(dt: number): void {
     names.put(i, p && !(i === n.slot && (first || close) && !fixedCamera) ? p.name : '', n.voyage.captain === i + 1, f.x + h.x, f.y + h.y + 0.03, f.z + h.z, under !== (memory[i].frame === FRAME.WATER && f.y + 1.56 < sea.height(f.x, f.z)));
   }
   for (const o of abilities.tags(n.slot)) names.put(BODIES + o.i, title ? '' : o.text, o.captain, o.x, o.y, o.z, under);
-  names.update(camera, def, pose, dt);
+  planks.length = 0; planks.push({ def, pose });
+  for (const f of fight.foes) {
+    const her = n.voyage.foes[f.id], called = her?.called?.split(' ');
+    if (f.seen) planks.push({ def: RAIDER, pose: f.pose });
+    for (let i = 0; i < FOE_MEN; i++) {
+      const at = f.id * FOE_MEN + i, up = f.seen && !title && !!called?.[i] && f.men.stands(i), h = hats[at];
+      if (up) {
+        const { x, y, z } = f.crew[i].group.getWorldPosition(foot); f.crew[i].crest(look).sub(foot);
+        if (h.y === 0) h.copy(look); else h.lerp(look, 1 - Math.exp(-dt * 9));
+        names.put(BODIES + STRAW.most + at, called![i], !i, x + h.x, y + h.y + 0.03, z + h.z, under, (her.fencers?.[i]?.hp ?? 100) / 100);
+      } else { h.set(0, 0, 0); names.put(BODIES + STRAW.most + at, '', false, 0, 0, 0, false, 1); }
+    }
+  }
+  names.update(camera, planks, dt);
   names.mesh.visible = !orders.shown && mode !== 'paused';
 }
 
@@ -450,6 +473,15 @@ function drawCrew(t: number, dt: number): void {
 
 /** Where to draw something that lies this high up in a raider, or nothing if it is below and nobody can see down there. */
 const inHer = (id: number, y: number): THREE.Matrix4 | undefined => { const f = fight.foes[id]; return f.seen && (y > RAIDER.deck - 0.5 || f.ship.open) ? f.ship.group.matrix : undefined; };
+/** What our own two hands have hold of besides a weapon: the wheel, a bucket, a load, a shovel or something to eat. */
+function busyHands(): void {
+  const me = net!.self, { toil } = weapons.view; toil.rest();
+  if (me.station === STATION.HELM) toil.wheel(grasped.makeTranslation(0, def.quarterdeck + HUB.up, def.helmZ - HUB.back).premultiply(ship.group.matrix), ship.turned);
+  else if (busyFor === 1 || busyFor === 3) tools.grip(toil, busyFor);
+  else if (isBucket(me.load)) bucket.grip(toil);
+  else if (me.load) toil.carry(me.load, inArms(me.load, crew[net!.slot].group, grasped));
+}
+const grasped = new THREE.Matrix4();
 /** Loot, tools, the trader, and what our own hands are doing. */
 function drawVoyage(t: number, dt: number): void {
   const n = net!, v = n.voyage, me = n.self, at = memory[n.slot].feet, playing = mode === 'playing';
@@ -713,6 +745,7 @@ async function grabMouse(say: HTMLElement): Promise<void> {
 }
 // A test goes straight on deck, and so does whoever comes back to a place they already had.
 board.onclick = () => { if ((testing && params.get('choose') !== '1') || net?.returned) void grabMouse(status); else setMode('choosing'); };
+chooser.onPick = (hero) => audio.voices?.greet(hero);
 chooser.onReady = () => void grabMouse(status);
 $('crewing').onclick = () => setMode('choosing');
 $('resume').onclick = () => grabMouse(hint);
@@ -836,12 +869,14 @@ form.oninput = (e) => {
 form.onreset = (e) => { e.preventDefault(); for (const k of Object.keys(DEFAULTS)) { show(k, DEFAULTS[k]); save(k, DEFAULTS[k]); } };
 form.onsubmit = (e) => e.preventDefault();
 
-/** Tap T at an enemy to mark her for the guns, or anywhere else to have Bo sail the way you are looking. Hold it and he stops the ship. */
+/** Tap T at something lying about to have it brought aboard, at an enemy to mark her for the guns, or anywhere else to have Bo sail the way you are looking. Hold it and he stops the ship. */
 /** Seconds T has been held, by the frames drawn meanwhile, or -1. A page that stalls during a tap is not a long press. */
 let held = -1;
 function order(stop: boolean): void {
   if (held < 0 || !net || mode !== 'playing') return;
   held = -1;
+  // Something lying about, close by, comes before a ship behind it.
+  if (!stop && point.press(net)) return;
   // A press a moment too long must not stop the ship when somebody means "at her".
   if (marked.press(net, fight, camera, env.sight, glass.zoom, audio)) return;
   net.order(stop ? 'stop' : wrapAngle(controls.yaw + (deckPose(net.self.frame)?.heading ?? 0)));
@@ -907,6 +942,7 @@ async function start(): Promise<void> {
   joined.onBattle = (type, m) => { if (type === 'rock' || type === 'news') volcano.receive(type, m); if (type === 'bolt' || type === 'news') weather.receive(type, m); if (type !== 'rock' && type !== 'bolt') told(type, m); };
   const told = (type: string, m: any): void => type === 'spied' ? glass.receive(m) : type === 'felled' ? (m.slot === joined.slot ? hud.fell(felledBy(m.act, m.kind)) : undefined) : type === 'say' ? orders.hear(m) : (type === 'refused' ? stall.refused(m.ware, m.no) : (type === 'shot' || type === 'cut' || type === 'met' ? weapons : fight).receive(type, m));
   fight.onBought = (m) => { stall.bought(m.ware); if (m.ware === WARE.SHIP) save('fleet', String((lastChoice().fleet ?? 0) | 1 << FOR_SALE)); };
+  fight.onNews = (m) => { if (m.id === 'foe-sighted') lookout.sighted(pose, m.to ?? 0, m.n ?? 1); else chatter.news(m.id, joined, feetOf, audio.voices); };
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
   mark('ship');
   // Start warming the ship and sea first.
@@ -918,6 +954,8 @@ async function start(): Promise<void> {
   guards.join(joined); orders.join(joined); sharks.join(joined);
 
   env.follow(shipAt);
+  // Our hands are dressed first, so that they are warm too.
+  weapons.view.dress(lookOf(joined.self.hero));
   // Warm the rest of the game behind the flag before enabling play.
   warm.ask();
   mark('built');
@@ -945,7 +983,7 @@ if (testing) {
     __dm: {
       ready: () => !!net && !board.disabled,
       net: () => net, draw: () => renderer.render(scene, camera), constellations, parts: () => ({ sky, stars: constellations.mesh, ocean: ocean.mesh, ship: ship.group, enemy: fight.foes[0].ship.group, enemy2: fight.foes[1].ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group, below: depths.group, guards: guards.group }), env, pace: () => ({ sharp: pace.sharp, shadows: pace.shadows }), def: () => def, stats, controls, renderer, fight: () => fight, weapons: () => weapons, hud, sea, pose, memory, handy: () => reachable,
-      invite: inviteLink, weather, volcano, crew, abilities, guards, sharks, depths, names, flagMaker, ship: () => ship,
+      invite: inviteLink, weather, volcano, crew, abilities, guards, sharks, depths, names, flagMaker, lookout, ship: () => ship,
       audio,
       loadMs: () => loadMs,
       board: () => setMode('playing'), pause: () => setMode('paused'), choose: () => setMode('choosing'),

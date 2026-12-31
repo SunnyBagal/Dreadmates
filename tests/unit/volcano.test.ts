@@ -97,6 +97,21 @@ describe('the fire opal', () => {
     t.step({ a: idle({ buttons: BTN.USE }) }); t.step(); expect(p.load).toBe(0);
     const hp = t.room.state.hp[0]; t.run(6); expect(t.room.state.hp[0]).toBeGreaterThanOrEqual(hp); expect(t.room.volcano.held).toBe(0);
   });
+  it('gives every new pair of hands seven seconds, and whoever set it down only what it has cooled', () => {
+    const { t, p, opal } = lift(), q = t.join('b'), hp = t.room.state.hp; t.cheat('b', { land: [p.x + 1, p.z] });
+    t.room.volcano.rage = 0; t.room.volcano.wait = 999;
+    /** From one to the other, or back to the same, after lying for so many seconds. Gives the seconds it can then be held. */
+    const pass = (to: any, lies: number): number => {
+      for (const o of [p, q]) if (o.load) t.room.haul.drop(o);
+      t.run(lies); opal.by = to.slot + 1; to.load = LOOT.OPAL; hp[to.slot] = 100;
+      let n = 0; while (hp[to.slot] === 100 && n < 60 * 15) { t.step(); n++; } return n / 60;
+    };
+    t.run(FIRE.hold - 0.5);
+    for (const [to, lies] of [[q, 0.1], [p, 0.1], [q, 1.8]] as const) { const s = pass(to, lies); expect(s).toBeGreaterThanOrEqual(FIRE.fresh - 0.05); expect(s).toBeLessThan(FIRE.fresh + 1.5); }
+    // To drop it and snatch it up again is no way round it.
+    expect(pass(q, 0.2)).toBeLessThan(1.2); const s = pass(q, 1); expect(s).toBeGreaterThan(0.4); expect(s).toBeLessThan(3.2);
+    expect(FIRE.rage).toBe(65);
+  });
   it('does not burn on our own deck, and goes home if it is left lying', () => {
     const { t, p, opal } = lift();
     t.cheat('a', { place: [0, t.room.ship.deck, 0] }); expect(p.frame).toBe(FRAME.SHIP);

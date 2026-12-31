@@ -82,25 +82,29 @@ const sink = (wet: string): string => /* glsl */ `
 /**
  * One shader for every common surface: ship, crew, loot, pier and tools, wet or dry, lamplit or not. The ways differ only in
  * numbers handed to it. On a first visit every different shader costs the player about a tenth of a second of waiting, so a
- * new surface should go through here, not bring its own. Corners without a `lamp` or a `shine` read as zero.
+ * new surface should go through here, not bring its own. Corners without a `lamp` or a `shine` read as zero, and so do those
+ * without `live`: how far a corner stirs by itself, in metres, and its own light, or below zero how far it has gone up in smoke.
  */
 export function surface<T extends THREE.Material>(mat: T, env: Env, ways: Ways = {}): T {
   mat.onBeforeCompile = (s) => {
     const { uDeep, uShallow, uSeaY, uUnder, uDark, uNoise } = env.u;
     Object.assign(s.uniforms, { uDeep, uShallow, uSeaY, uUnder, uDark, uNoise, uLamplight: ways.lamp ?? NO_LIGHT, uWet: ways.wet ? ON : OFF, uAbove: ways.above ? ON : OFF, uHold: ways.hold ? ON : OFF, uFolk: ways.folk ? ON : OFF, uFired: ways.fired ?? OFF }, underUniforms(env));
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float lamp, shine; varying float vLamp, vShine; varying vec3 vSea; uniform float uFolk;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float lamp, shine; attribute vec2 live; varying float vLamp, vShine, vLive; varying vec3 vSea, vSelf; uniform float uFolk, uClock;')
       // Far off somebody is drawn a little stouter, up to a hand's breadth round the trunk. Never his arms or his height, or he would be seen where no ball can hit him: see `RAIDERS.girth`.
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLamp = lamp; vShine = shine;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLamp = lamp; vShine = shine; vLive = live.y; vSelf = position;\ntransformed += live.x * vec3(sin(uClock * 2.3 + position.y * 5.0 + position.z * 4.0), 0.25 * sin(uClock * 1.7 + position.x * 6.0), cos(uClock * 1.9 + position.y * 4.0 + position.x * 5.0));')
       .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n#ifdef USE_SKINNING\ntransformed.xz += objectNormal.xz * (uFolk * 0.12 * smoothstep(20.0, 110.0, distance(cameraPosition, modelMatrix[3].xyz)) * (1.0 - smoothstep(0.28, 0.46, length(transformed.xz))));\n#endif')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvSea = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vLamp, vShine; varying vec3 vSea; uniform vec3 uDeep, uShallow, uLamplight; uniform float uSeaY, uUnder, uDark, uWet, uAbove, uHold, uFolk, uFired; uniform sampler2D uNoise;\n${DEPTHS_GLSL}\n${UNDER_GLSL}`)
+      .replace('#include <common>', `#include <common>\nvarying float vLamp, vShine, vLive; varying vec3 vSea, vSelf; uniform vec3 uDeep, uShallow, uLamplight; uniform float uSeaY, uUnder, uDark, uWet, uAbove, uHold, uFolk, uFired; uniform sampler2D uNoise;\n${DEPTHS_GLSL}\n${UNDER_GLSL}`)
+      // Smoke is eaten away from its tips, by holes that climb through it.
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        if (vLive < -0.01 && 0.5 + 0.5 * sin(vSelf.x * 34.0 + 2.2 * sin(vSelf.y * 17.0 - uClock * 2.1)) * sin(vSelf.y * 25.0 - uClock * 3.2 + 2.0 * sin(vSelf.z * 27.0 + vSelf.x * 9.0)) < -vLive) discard;`)
       // Metal parts of a wooden thing catch the light.
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.36, vShine);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(metalness, 0.45, vShine);')
       .replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
         float lamps = vLamp + uAbove * (0.5 + 0.4 * dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
-        totalEmissiveRadiance += diffuseColor.rgb * (uLamplight * lamps + vec3(1.0, 0.72, 0.42) * (uHold * uDark * 0.75));
+        totalEmissiveRadiance += diffuseColor.rgb * (uLamplight * lamps + vec3(1.0, 0.72, 0.42) * (uHold * uDark * 0.75) + max(vLive, 0.0) * (1.0 + 0.18 * sin(uClock * 5.0 + vSelf.x * 21.0)));
         // From fifteen metres on, somebody shows in their own colours whatever the shade, with a pale edge. Far off that is all there is of them.
         float off = uFolk * smoothstep(15.0, 70.0, distance(cameraPosition, vSea));
         float edge = 1.0 - abs(dot(normal, normalize(vViewPosition)));

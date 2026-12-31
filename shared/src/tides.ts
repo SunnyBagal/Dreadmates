@@ -27,6 +27,12 @@ export function tideTurns(t: number): number {
   const u = ((t % TIDE_ROUND) + TIDE_ROUND) % TIDE_ROUND, at = TIDE.high + TIDE.fall + TIDE.low;
   return u <= at ? at - u : at + TIDE_ROUND - u;
 }
+/** What there is to say of it: 0 the sand is covered, 1 the sea is drawing back, 2 the sand lies bare, 3 the bell has tolled and the sea is coming. */
+export function sandAt(t: number): 0 | 1 | 2 | 3 {
+  const u = ((t % TIDE_ROUND) + TIDE_ROUND) % TIDE_ROUND, turn = TIDE.high + TIDE.fall + TIDE.low;
+  // Not bare until it stands clear of the waves too, a good while after the sea begins to go.
+  return u <= TIDE.high ? 0 : u >= turn - TIDE.bell ? 3 : u < turn && tideAt(t) < 0.8 ? 1 : 2;
+}
 /** Seconds between two strokes of the bell. */
 export const TOLL = 2.4;
 /** Which stroke of the bell this is, counted from the first warning, or -1 while it hangs still. It tolls until the sea has begun to come. */

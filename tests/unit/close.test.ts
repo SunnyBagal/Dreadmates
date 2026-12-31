@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HP, rng } from '@dreadmates/shared';
+import { HP, NIGH, rng } from '@dreadmates/shared';
 import { gapOf } from './alongside.ts';
 import { TestRoom } from './room.ts';
 
@@ -22,25 +22,28 @@ function chase(seed: number, presses: number, slow = false, seconds = 90) {
   } finally { Math.random = real; }
 }
 const seeds = [1, 2, 3, 4, 5, 6];
-describe('T twice on a raider', () => {
+describe('T three times on a raider', () => {
   it('has Bo close with her until you can leap across; once keeps the range the guns like', () => {
-    const twice = seeds.map((s) => chase(s, 2)), once = seeds.map((s) => chase(s, 1));
-    expect(twice.filter((o) => o.near >= 10).length, twice.map((o) => o.near.toFixed(0)).join()).toBeGreaterThanOrEqual(5);
+    const thrice = seeds.map((s) => chase(s, 3)), once = seeds.map((s) => chase(s, 1));
+    expect(thrice.filter((o) => o.near >= 10).length, thrice.map((o) => o.near.toFixed(0)).join()).toBeGreaterThanOrEqual(5);
     expect(once.filter((o) => o.near >= 10).length, once.map((o) => o.near.toFixed(0)).join()).toBeLessThanOrEqual(1);
-    expect(twice.every((o) => o.said)).toBe(true); expect(once.some((o) => o.said)).toBe(false);
+    expect(thrice.every((o) => o.said)).toBe(true); expect(once.some((o) => o.said)).toBe(false);
   });
   it('lies beside her and stays there when she is stopped', () => {
-    const all = seeds.map((s) => chase(s, 2, true));
+    const all = seeds.map((s) => chase(s, 3, true));
     expect(all.filter((o) => o.last > 24).length, all.map((o) => o.last.toFixed(0)).join()).toBeGreaterThanOrEqual(5);
   });
   it('is called off by a newer order', () => {
-    const { room } = chase(2, 2, false, 5);
+    const { room } = chase(2, 3, false, 5);
     expect(room.bo.close).toBe(true); room.brains.sailed('sail'); expect(room.bo.close).toBe(false);
   });
-  it('takes the same hand twice: two friends who mark her once each only mark her', () => {
+  it('takes the same hand: two friends who mark her once each only mark her', () => {
     const r = new TestRoom({ seed: 1, mates: 1 }), { brains, bo } = r.room, a = r.join('a', { hero: 3 }), b = r.join('b', { hero: 1 });
     r.cheat('a', { at: [0, 0, 0], anchor: 0, sail: 1, speed: 6, holdFire: true, foe: { far: 90, bearing: 1, heading: 0 } }); r.run(1);
     brains.mark(0, a.slot); brains.mark(0, b.slot); expect(bo.hunt).toBe(true); expect(bo.close).toBe(false);
-    brains.mark(0, b.slot); expect(bo.close).toBe(true);
+    brains.mark(0, b.slot); expect(bo.nigh).toBe(NIGH.BESIDE); expect(bo.close).toBe(false);
+    brains.mark(0, a.slot); expect(bo.close).toBe(true); r.step(); expect(r.room.state.nigh).toBe(NIGH.RAIL);
+    // And the fourth is the first again.
+    brains.mark(0, b.slot); expect(bo.nigh).toBe(NIGH.GUNS); expect(bo.hunt).toBe(true);
   });
 });

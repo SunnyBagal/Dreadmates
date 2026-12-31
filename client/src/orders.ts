@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BODIES, CHARGE, FRAME, HELM, HELM_SAYS, HERO, LOOT, MEN, MOVES, ORDER, RAIDER_SIZE, RING, STAY, atPier, charges, clamp, haulage, heroOf, onFoe, onShip, orderName, waiting, wise, wrapAngle, type Plight, type Pose } from '@dreadmates/shared';
+import { BODIES, CHARGE, FRAME, HELM, HELM_SAYS, HERO, LOOT, MEN, MOVES, ORDER, RAIDER_SIZE, RING, STAY, atPier, charges, clamp, goesWith, haulage, heroOf, onFoe, onShip, orderName, waiting, wise, wrapAngle, type Plight, type Pose } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
 import { ABLE } from './choose.ts';
 import type { Controls } from './controls.ts';
@@ -9,7 +9,7 @@ import type { Net } from './net.ts';
 import { C, S } from './timeline.ts';
 
 /** A picture for each place on the ring, and for staying put. */
-const PICTURES: Icon[] = ['guns', 'fight', 'keg', 'choir', 'mend', 'loot', 'follow', 'free'];
+const PICTURES: Icon[] = ['guns', 'fight', 'keg', 'choir', 'mend', 'loot', 'follow', 'barrel', 'free'];
 /** Where the powers stand on it. */
 const ABILITY = RING.findIndex((o) => o.id === ORDER.ABILITY), ULTIMATE = RING.findIndex((o) => o.id === ORDER.ULTIMATE);
 /** Dots from the middle of the ring to its pictures. */
@@ -129,7 +129,7 @@ export class Orders {
   }
   private whom(): void {
     // Whoever goes with us already is told to stay, and the other way round.
-    this.stay = this.under() === ORDER.FOLLOW;
+    this.stay = goesWith(this.under());
     this.spots[RING.findIndex((o) => o.id === ORDER.FOLLOW)].querySelector('b')!.textContent = this.stay ? STAY.name : orderName(ORDER.FOLLOW);
     this.name.textContent = this.who < 0 ? 'All mates' : this.net!.nameOf(this.who) || 'Mate';
     this.mark();
