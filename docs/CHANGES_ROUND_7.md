@@ -27,3 +27,5 @@ Written as it lands, newest at the bottom. "Checked" says how we know. "Undo" is
 | F3 | T on loot sends the nearest free mate for it. "Carry and follow" is a new place on the ring | Unit tests, pictures. Not yet played in a browser | `520eac6` |
 | F4 | Raiders have names like players', and a health bar once hurt. Men have 110 health, the captain 120 | Unit tests, pictures. Not yet played in a browser | `cdb569f 541d9c3` |
 | L6 | Saffron and Juno redrawn after the owner's pictures: two stylish grown women with long hair, laced boots and bracers, and arms to match in the first person | Unit tests, pictures drawn from the models. Not yet seen in the game | `9e954ca 33e875e 4915ab5` |
+| Names | Gale is Tempest, Silk is Nightshade and Marlow is Harrow, wherever a player reads a name. The code keeps the old ids | Unit and browser tests | `6bf4ff1` |
+| Bubbles | A mate's words never cover the compass, the wind or the lines below it | A browser test looks all round while mates speak | `4bb610b` |
