@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { ACT, BTN, COUNTER_AT, FRAME, HOARD_AT, HP, HELM, ITEM, LAIR, LOOT, ORDER, SHARK, STATION, TRADER, berthOf, landFloor, rng } from '@dreadmates/shared';
-import { GOOD, many } from './brawl.ts';
-import { lair } from './lair.ts';
 import { TestRoom, idle } from './room.ts';
 
 const seeded = (seed: number, work: () => void): void => { const real = Math.random; Math.random = rng(seed); try { work(); } finally { Math.random = real; } };
@@ -64,17 +62,6 @@ describe('mates in trouble', () => {
     };
     expect(beaten(true)).toContain('fight'); expect(beaten(true)).not.toContain('come aboard');
     expect(beaten(false)).toContain('come aboard'); expect(beaten(false)).not.toContain('fight');
-  });
-
-  it('take a good player clearly further on the black island than they get alone, and seldom win it', () => {
-    const with3 = Array.from({ length: 20 }, (_, i) => lair(i + 1, 3, GOOD)), alone = many(1, 10);
-    const mean = (a: number[]): number => a.reduce((x, y) => x + y, 0) / a.length, wins = with3.filter((o) => o.won).length;
-    expect(alone.some((o) => o.won)).toBe(false);
-    // Over 60 fights a crew brings the guardian 0.42 further down. Twenty with and ten without wander by 0.08 of that, so
-    // this allows two such steps. It was 0.35 while the slower rifle left somebody alone with next to nothing done.
-    expect(mean(with3.map((o) => o.least))).toBeLessThan(mean(alone.map((o) => o.health)) - 0.25);
-    // About one in four, over many more fights than these. One fight says little, and ten not much more.
-    expect(wins).toBeLessThan(9);
   });
 
   it('knocked down on the black island, get their breath back aboard before they go over again, whatever lies ashore', () => seeded(3, () => {

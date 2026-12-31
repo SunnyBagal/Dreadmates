@@ -37,11 +37,12 @@ function clear(i: Island, x: number, z: number): boolean {
     && !(Math.abs(z - i.z) < 5 && (x - i.x) * i.side > i.r * 0.35);
 }
 function strew(i: Island, sunk: boolean): { x: number; z: number }[] {
+  if (i.stash && !sunk) return i.stash.map((o) => ({ x: i.x + o.x, z: i.z + o.z }));
   const out: { x: number; z: number }[] = [], r = rng(i.seed * 7 + (sunk ? 3 : 1)), far = (x: number, z: number): boolean => out.every((o) => Math.hypot(o.x - x, o.z - z) > APART);
   for (let n = 0; out.length < PLACES && n < 4000; n++) {
-    const g = r() * Math.PI * 2, dx = Math.sin(g), dz = Math.cos(g), e = edgeAt(i, dx, dz), d = sunk ? e + 13 + r() * 5 : r() * e, x = i.x + dx * d, z = i.z + dz * d;
+    const g = r() * Math.PI * 2, dx = Math.sin(g), dz = Math.cos(g), e = edgeAt(i, dx, dz), d = sunk ? e + (i.shoals ? 22 : 13) + r() * 5 : r() * e, x = i.x + dx * d, z = i.z + dz * d;
     // Under water it keeps off the side the ships lie at, or her keel would come down on it.
-    if (!far(x, z) || (sunk ? dx * i.side > 0.55 : !clear(i, x, z))) continue;
+    if (!far(x, z) || (sunk ? dx * i.side > 0.55 || groundHeight(x, z) > -6 : !clear(i, x, z))) continue;
     out.push({ x, z });
   }
   return out;

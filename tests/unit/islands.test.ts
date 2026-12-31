@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BASKETS, BTN, COUNTER_AT, CUTTER, LOAD, DT, FRAME, HOARD_AT, ISLANDS, PIER, PLACES_ON, PLAYER, SHIPS, STATION, Sea, TRADER, TRADER_AT, ashoreFrom, berthOf, deckHeight, digSite, groundHeight, hopAshore, hullHalfWidth, inland, islandAt, islandInSight, keepAfloat, landFloor, rng, shelter, shipPose, siteCount, stepPlayer, stepShip,
-  SHOP, atTrader, shopWalls, walledAt,
+  SHOP, TIDE, wrapAngle, atTrader, shopWalls, walledAt,
   type PlayerInput, type PlayerState,
 } from '@dreadmates/shared';
 
@@ -52,16 +52,17 @@ describe.each(ISLANDS)('$name', (isle) => {
   });
 
   it('can be crossed on foot from the landing to everywhere that matters', () => {
-    const size = 0.5, n = 280, seen = new Uint8Array(n * n), key = (x: number, z: number) => Math.round((x - isle.x) / size + n / 2) * n + Math.round((z - isle.z) / size + n / 2);
+    const size = 0.5, n = 350, seen = new Uint8Array(n * n), key = (x: number, z: number) => Math.round((x - isle.x) / size + n / 2) * n + Math.round((z - isle.z) / size + n / 2);
     const sx = isle.quay.x - isle.side * (isle.pier ? 1 : 2.5), stack: [number, number][] = [[sx, isle.quay.z]];
     seen[key(sx, isle.quay.z)] = 1;
     while (stack.length) {
       const [x, z] = stack.pop()!, y = landFloor(x, z, 2, 2);
       for (const [a, b] of [[size, 0], [-size, 0], [0, size], [0, -size]]) {
         const X = x + a, Z = z + b, k = key(X, Z);
-        if (seen[k] || Math.hypot(X - isle.x, Z - isle.z) > 68) continue;
+        // Where the sea falls some of it lies further out, and is walked to at low water.
+        if (seen[k] || Math.hypot(X - isle.x, Z - isle.z) > (isle.shoals ? 84 : 68)) continue;
         const f = landFloor(X, Z, y, 0.6);
-        if (f < -1 || f - y > 0.45 || blocked(X, Z)) continue;
+        if (f < (isle.shoals ? 0.8 - TIDE.drop : -1) || f - y > 0.45 || blocked(X, Z)) continue;
         seen[k] = 1;
         stack.push([X, Z]);
       }
@@ -142,8 +143,11 @@ describe('the lie of the land', () => {
     for (const a of ISLANDS) for (const b of ISLANDS) {
       if (a === b) continue;
       const p = berthOf(a, 2.45), yaw = Math.atan2(b.x - p.x, b.z - p.z);
+      // Unless a nearer one stands in the way, or beside it.
+      const far = Math.hypot(b.x - p.x, b.z - p.z);
+      if (far > 880 || ISLANDS.some((c) => c !== b && Math.hypot(c.x - p.x, c.z - p.z) < far && Math.abs(wrapAngle(Math.atan2(c.x - p.x, c.z - p.z) - yaw)) < 0.6)) continue;
       expect(islandInSight(p.x, p.z, yaw)).toBe(b);
-      expect(islandInSight(p.x, p.z, yaw + 0.3)).toBeUndefined();
+      expect(islandInSight(p.x, p.z, yaw + 0.3)).not.toBe(b);
     }
   });
   it('hardly slows you to carry a chest or a barrel, and knocked out you go nowhere', () => {

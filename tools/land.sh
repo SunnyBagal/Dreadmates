@@ -12,8 +12,10 @@ pnpm typecheck >"$log/types" 2>&1 & a=$!
 pnpm build >"$log/build" 2>&1 & b=$!
 wait $a || { echo TYPES; tail -15 "$log/types"; wait; exit 1; }
 wait $b || { echo BUILD; tail -15 "$log/build"; exit 1; }
-npx vitest run --shard=1/2 >"$log/u1" 2>&1 & a=$!
-npx vitest run --shard=2/2 >"$log/u2" 2>&1 & b=$!
+# Both lists are made before either half starts, for a run writes down new times.
+node tools/halves.mjs 1 >"$log/f1" && node tools/halves.mjs 2 >"$log/f2" && [ -s "$log/f1" ] && [ -s "$log/f2" ] || { echo "UNITS (no list of files)"; exit 1; }
+npx vitest run $(cat "$log/f1") >"$log/u1" 2>&1 & a=$!
+npx vitest run $(cat "$log/f2") >"$log/u2" 2>&1 & b=$!
 wait $a; x=$?; wait $b; y=$?
 [ $x$y = 00 ] || { echo "UNITS (all of it in $log)"; grep -hE 'FAIL|Error:' "$log/u1" "$log/u2" | sort -u | head -15; exit 1; }
 grep -hE 'Tests ' "$log/u1" "$log/u2"

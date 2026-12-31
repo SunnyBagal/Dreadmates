@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  BTN, CARGO, COUNTER_AT, CUTTER, DT, FOOD, FRAME, HOARD_AT, HOME, HP, LOAD, LOOT, LOOT_SLOTS, PIT, PLANKS, PRIZES, STATION, TIMBER, Sea, TOIL, TRADER, TRADER_AT, berthOf, chestValue, digSite, groundHeight, landFloor, rng, shipPose, siteCount, stepPlayer, worth, type Pose,
+  BTN, CARGO, COUNTER_AT, CUTTER, DT, FOOD, FRAME, HOARD_AT, HOME, HP, LOAD, LOOT, LOOT_SLOTS, PIT, PLANKS, PRIZES, STATION, TIMBER, Sea, TIDE, TOIL, TRADER, TRADER_AT, berthOf, chestValue, digSite, groundHeight, landFloor, rng, shipPose, siteCount, stepPlayer, worth, type Pose,
 } from '@dreadmates/shared';
 import { freshShip } from '../../server/src/battle.ts';
 import { BUSY, Haul } from '../../server/src/haul.ts';
@@ -147,6 +147,8 @@ describe('the pit', () => {
     for (let site = 0; site < siteCount; site++) {
       log.length = 0;
       haul.bury(site);
+      // Low water, or one of them would lie under the sea.
+      st.t = TIDE.high + TIDE.fall;
       const s = digSite(site), p = crew(0, { yaw: -Math.PI / 2 });
       land(p, s.x + 1.2, s.z);
       hold([p], BTN.USE, TOIL.dig + 0.1);

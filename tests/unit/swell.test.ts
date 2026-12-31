@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { CUTTER, ISLANDS, SWELL, Sea, crestAt, noCrest, rng, shelter, shipPose, swellShape, waveBodyGLSL } from '@dreadmates/shared';
+import { TIDE, tideAt, CUTTER, ISLANDS, SWELL, Sea, crestAt, noCrest, rng, shelter, shipPose, swellShape, waveBodyGLSL } from '@dreadmates/shared';
 import { TestRoom } from './room.ts';
 
-const shader = new Function('px', 'pz', 'uAmp', 'uPhase', 'uSwell', 'uSwellHigh', `${waveBodyGLSL().replace(/float /g, 'let ').replace(/\b(sin|cos|sqrt|min|max|abs)\(/g, 'Math.$1(')}; return [ox, oy, oz, swell, swx, swz, lee];`);
+const shader = new Function('px', 'pz', 'uAmp', 'uPhase', 'uSwell', 'uSwellHigh', 'uTide', `${waveBodyGLSL().replace(/float /g, 'let ').replace(/\b(sin|cos|sqrt|min|max|abs)\(/g, 'Math.$1(')}; return [ox, oy, oz, swell, swx, swz, lee];`);
 const called = { from: 100, x: 30, z: -20, dir: 0.8 };
 const at = (age: number, storm = 0.3): Sea => { const s = new Sea(); s.swell = called; return s.set(called.from + age, storm); };
 
@@ -12,7 +12,7 @@ describe('the great wave', () => {
     for (let n = 0; n < 1500; n++) {
       const sea = at(r() * SWELL.lasts, r()), c = sea.crest, x = c.x + (r() - 0.5) * 300, z = c.z + (r() - 0.5) * 300, u = { x: c.x, y: c.z, z: c.dx, w: c.dz };
       sea.displace(x, z, out);
-      const g = shader(x, z, sea.amp, sea.phase, u, c.high), e = 1e-4, h = (a: number, b: number) => c.high * swellShape(c, a, b);
+      const g = shader(x, z, sea.amp, sea.phase, u, c.high, TIDE.drop * tideAt(sea.t)), e = 1e-4, h = (a: number, b: number) => c.high * swellShape(c, a, b);
       if (g[3] > 0.1) met++;
       expect(g[1]).toBeCloseTo(out.y, 4);
       expect(g[4]).toBeCloseTo((h(x + e, z) - h(x - e, z)) / (2 * e), 2);

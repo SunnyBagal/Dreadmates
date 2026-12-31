@@ -26,6 +26,7 @@ import { Mark } from './mark.ts';
 import { Orders } from './orders.ts';
 import { Point } from './point.ts';
 import { Net } from './net.ts';
+import { Tide } from './tide.ts';
 import { Diver } from './diver.ts';
 import { Pace } from './pace.ts';
 import { SeaChart } from './seachart.ts';
@@ -47,6 +48,8 @@ import { Islands } from './scene/islands.ts';
 import { loadKit } from './scene/kit.ts';
 import { loadLand } from './scene/parcel.ts';
 import { Lamps } from './scene/lamps.ts';
+import { VolcanoView } from './scene/volcano.ts';
+import { WeatherView } from './scene/weather.ts';
 import { Names } from './scene/names.ts';
 import { LootView, type Holder } from './scene/loot.ts';
 import { Ocean } from './scene/ocean.ts';
@@ -111,7 +114,9 @@ scene.add(depths.group);
 const sharks = new SharksView(env), diver = new Diver(), feetOf = (i: number): THREE.Vector3 => memory[i].feet;
 scene.add(sharks.group);
 sharks.onFin = (x, z) => { wake.puck(x, z, 0, 0, 0.35, 0.55, 1.1); };
-const audio = new Audio(), controls = new Controls();
+const volcano = new VolcanoView(), weather = new WeatherView(env), masthead = new THREE.Vector3();
+scene.add(volcano.group, weather.group);
+const tide = new Tide(), audio = new Audio(), controls = new Controls();
 const abilities = new Abilities(audio, spray, depths, env);
 scene.add(abilities.group);
 const gunView = new GunView(), foundering = new Foundering();
@@ -134,7 +139,7 @@ function launch(d: ShipDef, slot: number): void {
 /** Everything shaped to the ship we sail. */
 function fitOut(hold: HoldDamage): void {
   ocean = new Ocean(env, wake, def);
-  ship = new ShipMesh(env, def);
+  ship = new ShipMesh(env, def); weather.board(def, ship.group);
   abilities.fit(ship);
   ship.group.matrixAutoUpdate = false;
   ourLamps = lanternsOf(def);
@@ -216,8 +221,8 @@ const qFrame = new THREE.Quaternion(), qLook = new THREE.Quaternion(), qShip = n
 const one = new THREE.Vector3(1, 1, 1), shipAt = new THREE.Vector3();
 
 /** Ships push our own swimmer aside here as they do on the server, or we would swim into her side and be fetched back. They are reckoned forward to the moment the server will be at. */
-function adrift(p: { x: number; y: number; z: number; vx: number; vy: number; vz: number }): void {
-  const n = net!, T = n.timeline.now, ahead = n.timeline.delay + Math.min(0.4, n.ping / 1000), lift = (): number => sea.height(p.x, p.z);
+function adrift(p: { frame: number; x: number; y: number; z: number; vx: number; vy: number; vz: number }): void {
+  const n = net!, T = n.timeline.now, ahead = n.timeline.delay + Math.min(0.4, n.ping / 1000), lift = (): number => (p.frame === FRAME.LAND ? 0 : sea.height(p.x, p.z));
   const by = (d: ShipDef, at: Pose, speed: number): void => {
     if (Math.abs(at.x - p.x) > 45 || Math.abs(at.z - p.z) > 45) return;
     Object.assign(soon, at); soon.x += Math.sin(at.heading) * speed * ahead; soon.z += Math.cos(at.heading) * speed * ahead;
@@ -315,9 +320,8 @@ function frame(now: number): void {
   ocean.update(sea, camera.position, ship.group.matrix, env, lost, into);
   if (under) env.dive(level - camera.position.y);
   constellations.update(camera, canvas.height, under, dt);
-  // Distant lightning, timed by the shared clock so everyone sees the same flash.
-  const beat = t % 11.3;
-  env.u.uFlash.value = storm > 0.7 && beat < 0.5 ? Math.exp(-beat * 9) + (beat > 0.18 ? Math.exp(-(beat - 0.18) * 14) * 0.7 : 0) : 0;
+  // The masthead: where lightning strikes, if it strikes us.
+  fight.shake = Math.max(fight.shake, weather.update(t, storm, net.voyage.front, camera.position, masthead.set(def.mast.x, def.mast.top, def.mast.z).applyMatrix4(ship.group.matrix), under, fight.fx, audio, dt));
   spray.update(dt, under ? 0 : storm);
   const ashore = net.self.frame === FRAME.LAND && away > 14, boarded = fight.foes[foeOf(net.self.frame)];
   env.follow(ashore || boarded ? mine : shipAt, boarded ? boarded.ship.group.matrix : ashore ? undefined : ship.group.matrix, under ? 4 : easing ? pace.shadows : 1);
@@ -328,7 +332,9 @@ function frame(now: number): void {
   diver.update(net, feetOf, under, depths, audio, dt);
   foundering.update(net, def, pose, sea, feetOf, under, depths, audio, dt);
   depths.update(camera.position, under, level, sight, t, dt);
-  islands.update(camera.position, sight, under);
+  islands.update(camera.position, sight, under, sea.t);
+  if (fight) fight.shake = Math.max(fight.shake, volcano.update(net.timeline.now[0], camera.position, fight.fx, audio, dt));
+  if (!notYet()) tide.update(sea.t, mine.x, mine.z, net.self.frame === FRAME.LAND || net.self.frame === FRAME.WATER, audio, (text) => fight.advise(text));
   rocks.update(camera.position, sight);
   const seaEnds = ocean.look(camera, sight);
   env.u.uDip.value = Math.max(0.004, seaEnds < 1500 ? (camera.position.y + 2) / (seaEnds - 25) : 0);
@@ -894,7 +900,7 @@ async function start(): Promise<void> {
   if (num('ship') !== undefined) delete choice.level;
   // A crew's first ship is the smallest.
   else choice.level ??= SLOOP.level;
-  const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour'), mates: num('mates'), drawn: num('drawn'), start: num('start'), hero: num('hero'), flag: savedFlag(), ...(testing && params.get('choose') !== '1' ? {} : choice) };
+  const options = { port: num('port'), seed: num('seed'), storm: num('storm'), level: num('ship'), foe: num('foe'), hour: num('hour'), mates: num('mates'), drawn: num('drawn'), start: num('start'), t: num('clock'), hero: num('hero'), flag: savedFlag(), ...(testing && params.get('choose') !== '1' ? {} : choice) };
   const before = status.textContent;
   const { net: joined, fresh } = await joinFor(roomId, (id) => Net.join({ roomId: id, ...options }), (what) => { status.textContent = what; });
   status.textContent = before;
@@ -917,7 +923,8 @@ async function start(): Promise<void> {
   joined.timeline.update(performance.now() / 1000);
   launch(joined.ship, joined.slot);
   joined.onRefit = () => { stale = true; };
-  joined.onBattle = (type, m) => type === 'spied' ? glass.receive(m) : type === 'felled' ? (m.slot === joined.slot ? hud.fell(felledBy(m.act, m.kind)) : undefined) : type === 'say' ? orders.hear(m) : (type === 'refused' ? stall.refused(m.ware, m.no) : (type === 'shot' || type === 'cut' || type === 'met' ? weapons : fight).receive(type, m));
+  joined.onBattle = (type, m) => { if (type === 'rock' || type === 'news') volcano.receive(type, m); if (type === 'bolt' || type === 'news') weather.receive(type, m); if (type !== 'rock' && type !== 'bolt') told(type, m); };
+  const told = (type: string, m: any): void => type === 'spied' ? glass.receive(m) : type === 'felled' ? (m.slot === joined.slot ? hud.fell(felledBy(m.act, m.kind)) : undefined) : type === 'say' ? orders.hear(m) : (type === 'refused' ? stall.refused(m.ware, m.no) : (type === 'shot' || type === 'cut' || type === 'met' ? weapons : fight).receive(type, m));
   fight.onBought = (m) => { stall.bought(m.ware); if (m.ware === WARE.SHIP) save('fleet', String((lastChoice().fleet ?? 0) | 1 << FOR_SALE)); };
   fight.onSold = () => loot.burst(TRADER_AT.x + Math.sin(TRADER_AT.yaw) * 0.9, trader.group.position.y + 1.1, TRADER_AT.z + Math.cos(TRADER_AT.yaw) * 0.9);
   mark('ship');
@@ -957,7 +964,7 @@ if (testing) {
     __dm: {
       ready: () => !!net && !board.disabled,
       net: () => net, draw: () => renderer.render(scene, camera), constellations, parts: () => ({ sky, stars: constellations.mesh, ocean: ocean.mesh, ship: ship.group, enemy: fight.foes[0].ship.group, enemy2: fight.foes[1].ship.group, effects: fight.fx.group, islands: islands.group, loot: loot.group, rocks: rocks.group, below: depths.group, guards: guards.group }), env, pace: () => ({ sharp: pace.sharp, shadows: pace.shadows }), def: () => def, stats, controls, renderer, fight: () => fight, weapons: () => weapons, hud, sea, pose, memory, handy: () => reachable,
-      invite: inviteLink, crew, abilities, guards, sharks, depths, names, flagMaker, ship: () => ship,
+      invite: inviteLink, weather, volcano, crew, abilities, guards, sharks, depths, names, flagMaker, ship: () => ship,
       audio,
       loadMs: () => loadMs,
       board: () => setMode('playing'), pause: () => setMode('paused'), choose: () => setMode('choosing'),

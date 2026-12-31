@@ -11,7 +11,7 @@ const NO: Record<Refusal, string> = {
 };
 /** What he buys, dearest first. */
 const WANTS: [string, number][] = [['Treasure chest', LOOT.CHEST], ['Keg of gunpowder', LOOT.POWDER], ['Small chest', LOOT.COFFER], ['Barrel', LOOT.BARREL], ['Planks', LOOT.PLANKS],
-  ['Old idol', LOOT.RELIC], ['Silver', LOOT.SILVER], ['Pearls', LOOT.PEARLS], ['Spice', LOOT.SPICE], ['Rum', LOOT.RUM]];
+  ['Fire opal', LOOT.OPAL], ['Old idol', LOOT.RELIC], ['Silver', LOOT.SILVER], ['Pearls', LOOT.PEARLS], ['Spice', LOOT.SPICE], ['Rum', LOOT.RUM]];
 
 /** Their pictures. */
 const PICTURE: Icon[] = ['fruit', 'planks', 'powder', 'ship'];

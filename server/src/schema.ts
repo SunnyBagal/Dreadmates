@@ -105,6 +105,8 @@ export type WorkSchema = SchemaType<typeof WorkSchema>;
 export const CallingSchema = schema({ hero: t.uint8(), slot: t.uint8(), at: t.float64(), until: t.float64() }, 'Calling');
 export type CallingSchema = SchemaType<typeof CallingSchema>;
 
+export const FrontSchema = schema({ from: t.float64(), dir: t.float32(), holds: t.float32() }, 'Front');
+export type FrontSchema = SchemaType<typeof FrontSchema>;
 /** The great wave. See `Swell` in the shared rules. `from` is 0 until one has been called. */
 export const SwellSchema = schema({ from: t.float64(), x: t.float32(), z: t.float32(), dir: t.float32() }, 'Swell');
 export type SwellSchema = SchemaType<typeof SwellSchema>;
@@ -130,6 +132,8 @@ export const VoyageState = schema({
   /** Simulated seconds. Waves, ship and crew are all drawn against this one clock. */
   t: t.float64(),
   storm: t.float32(),
+  /** The storm that is on its way or about. See `Front` in the shared rules. */
+  front: FrontSchema,
   swell: SwellSchema,
   /** Which ship this crew sails. The captain can change her at a pier. */
   level: t.uint8(),

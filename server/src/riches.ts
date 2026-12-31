@@ -22,6 +22,7 @@ export class Riches {
 
   constructor(st: VoyageState, haul: Haul, send: (type: string, m: unknown) => void, random: () => number) {
     this.st = st; this.haul = haul; this.send = send; this.random = random;
+    haul.riches = (a) => this.troves.some((t) => t?.pieces.some((p) => p.slot >= 0 && st.loot[p.slot] === a && this.lies(t, p)));
     this.deal();
   }
   /** Deal afresh, everywhere but where some of the crew are now. No two islands get the same thing while there is something else to give. */
@@ -32,7 +33,7 @@ export class Riches {
       if (!rich(i) || here.has(i.id)) continue;
       if (!pack.length) pack.push(...this.shuffle(RICHES.map((_, n) => n)));
       if (old) for (const p of old.pieces) this.hide(old, p);
-      const which = pack.pop()!, { least, most, sunk } = RICHES[which], n = least + Math.floor(this.random() * (most - least + 1));
+      const which = pack.pop()!, { least, most, sunk } = RICHES[which], n = least + (i.bounty ?? 0) + Math.floor(this.random() * (most - least + 1));
       const pieces = this.shuffle((sunk ? PLACES_OFF : PLACES_ON)[i.id].slice()).slice(0, n).map(({ x, z }) => ({ x, z, slot: -1, yaw: this.random() * 6.28 }));
       this.troves[i.id] = { which, pieces, known: false };
       this.st.riches[i.id] = 0;
