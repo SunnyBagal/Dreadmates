@@ -114,6 +114,24 @@ The round 6 game (`4bed7c0`), measured on 31 December, 17:59 to 18:34, on mains 
 
 **One long frame is not explained:** 58 ms once, in an earlier make of `feared` with Marlow's whale in it, at the end of a full run. No shader was made there. It did not come back in the scene as it is now, but the whale is no longer in that one.
 
+## Both ships' powers at once
+
+The owner felt a halt when our ship and a raider used their powers together. Played with real keys at the owner's size, 2526x1464 at 120 Hz (8.3 ms a beat), sound on, our key going down as her warning begins. A quiet Mac unless it says otherwise.
+
+| | Longest frame | |
+|---|---|---|
+| Chrome, all ten heroes | 18 ms | our script at most 5 ms, the server's step 13 ms. In some plays a power did not go off, and those were not played again |
+| Chrome, shaders never compiled before | 17 ms | all 138 changed for the run |
+| Chrome beside two whole unit runs | 18 ms | load 10 to 12. On the night of the halt it was 60 to 100 |
+| Chrome beside two 1920x1080 test pages and four small ones | 26 to 32 ms | about 134 missed beats a scene; 95 in 100 frames within 17 ms, as in the owner's five bad minutes |
+| Brave, first use after opening, Smoke against Gale | **300, 66 and 50 ms in 3 of 30** | the other 27 at most 18 ms. None on a second use, and none in 204 quiet seconds |
+
+**The halts in Brave are not explained.** None of the 16 runs that were recorded had one. Known of the three: they fell as a power was called or took hold, our script had taken 1 to 2 ms, the page was not busy, and no shader of ours was made.
+
+**The best lead is the words over the game, not the game.** Nearly every first use misses one beat (15 to 18 ms). One record was read for it, and there the graphics process spent 13.6 ms in one piece on painting the shout, 74 px letters with four blurred shadows, and our picture waited behind it. The next longest such job, 10 ms, came 1.4 s later, about when the ultimate takes hold, with the notes painted anew. That a halt is the same thing grown long is a guess. To try: paint the shout once, unseen, before play, or give it cheaper shadows, and see whether the missed beat goes.
+
+The log now has a line `halt` for each picture over 100 ms, with the powers on in both ships (`node tools/evening.mjs --story`).
+
 ## Measure it again
 
 ```
@@ -121,6 +139,7 @@ URL=http://localhost:<client> PORT=<server> tools/turn.sh alone node tools/frame
 FRESH=1 SLOW=4 URL=... PORT=... tools/turn.sh alone node tools/cold.mjs 1 1
 HZ=30 URL=... PORT=... tools/turn.sh alone node tools/cold.mjs 1 2     a page held to 30 pictures a second
 PORT=... tools/turn.sh alone node tools/held.mjs        whether such a page is blurred for nothing
+SHIP=4 PORT=... CLIENT=... tools/turn.sh alone tools/with.sh node tools/together.mjs smoke.qx+gale.x        both ships' powers at once (`vite build --minify false` first; BRAVE=1, TRACE=<folder>)
 URL=... PORT=... tools/turn.sh share node tools/startup.mjs        what our script does before play, by function
 tools/turn.sh alone node tools/server/step.mjs --seconds 6 --warm 3 --again 2
 tools/turn.sh alone node tools/load.mjs --players 100 --seconds 10 --warm 4 --port 2915
@@ -131,3 +150,5 @@ tools/turn.sh alone node tools/load.mjs --players 100 --seconds 10 --warm 4 --po
 - **Coarser reading of the sea's ripples and noise** (anisotropy 8 down to 4, 2 and 1). The battery was running low and the chip gave about twice the times it gave earlier, so no gain stood clear of the noise. Left as it was.
 - **Three.js's check of each new shader** seems to take a second of a first visit (`getProgramInfoLog`). It only waits for the chip: with the check off the wait moved elsewhere, the total was no shorter and one frame halted for 0.7 s. It stays on, and finds mistakes.
 - **No smoothing of edges** saved about a sixth of a frame at 1920x1080, in one noisy run. Ropes and rails turn jagged, so it is not worth it.
+- **Working out less in the sea and sky** where it comes to nothing (no storm, no surf, no haze). The picture was the same to the eye, and 30 paired turns at 2526x1464 gave 0.0 ms in a storm and at night, and 0.1 ms worse by day, of about 4.7.
+- **A step down in sharpness when a 120 Hz screen gets only 60.** Beside heavy test pages 0.85 does bring the missed beats from about 134 to 45 a scene. But the rule for it never acted there, and to weigh the drawing it waits for the chip, which took 40 to 66 ms each time. So it made halts of its own. The easing that is in the game weighs in the same way once frames are long; whether that hurts a slow machine was not measured.

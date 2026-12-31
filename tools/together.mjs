@@ -7,7 +7,7 @@
 // BIG=1 adds that many at 1920x1080, as the budget is measured. BRAVE=1 plays in Brave, with a new profile. PAIR=1 brings two raiders. A hand on the mouse moves all the while.
 // COLD=1 plays as on a Mac that has never seen this build: macOS keeps what it once compiled for each app, so a browser our tests have used for weeks never has to compile, and a player's does after every update. Every shader gets a number of its own that changes nothing in the picture.
 // SETTLE=40 waits so many seconds before the first scene, so that what a browser does just after it starts is over.
-// TRACE=<folder> keeps Chrome's own record of each scene. OUT=<file> gets every number as JSON. MOST=25 makes a frame longer than that a failure.
+// TRACE=<folder> keeps the browser's own record of each scene, with a mark `halt` where a frame took over 40 ms; ONLY_HALTS=1 keeps just the records that have one, and NAME goes before their names. OUT=<file> gets every number as JSON. MOST=25 makes a frame longer than that a failure.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 import { loadavg } from 'node:os';
@@ -37,6 +37,7 @@ await p.addInitScript((cold) => {
     if (open) { gl.endQuery(ext.TIME_ELAPSED_EXT); waiting.push([n, open]); open = undefined; }
     while (waiting.length && gl.getQueryParameter(waiting[0][1], gl.QUERY_RESULT_AVAILABLE)) { const [k, q] = waiting.shift(); if (L.frames[k]) L.frames[k].gpu = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(q); }
     const d = window.__dm, made = {}; for (const k in L.gl) { const by = L.gl[k] - (was[k] ?? 0); if (by) made[k] = by; } was = { ...L.gl };
+    if (last && t - last > 40) performance.mark(`halt ${(t - last).toFixed(1)}`);
     L.frames.push({ t, at: s, raw: last ? t - last : 0, script: e - s, heap: performance.memory.usedJSHeapSize, programs: d?.renderer.info.programs.length, calls: d?.stats.calls, sharp: d?.pace?.().sharp, made }); last = t;
   });
   new PerformanceObserver((l) => { for (const e of l.getEntries()) L.long.push({ at: e.startTime, ms: e.duration, render: e.renderStart, scripts: e.scripts.map((s) => `${s.invoker} ${s.sourceFunctionName} ${s.duration.toFixed(0)}`) }); }).observe({ type: 'long-animation-frame' });
@@ -71,7 +72,7 @@ for (let round = 1; round <= ROUNDS; round++) for (const scene of scenes) {
   await send({ foe: { far: 590, flood: 2 }, ...(process.env.PAIR ? { foe2: { far: 590, flood: 2 } } : {}), at: [0, 0, 0], sail: 0.5, speed: 5, anchor: 0, wheel: 0, hero: us, mates: 1, place: AT }); await wait(1800);
   await send({ foe: { far: big && her === HERO.GALE ? 62 : 36, bearing: 1.5, heading: 0 }, aces: [her], ...(process.env.PAIR ? { foe2: { far: 40, bearing: -1.5, heading: 0 }, aces2: rest.slice(0, 3) } : {}), ult: 100, holdFire: false, holed: [HERO.TULLY, HERO.SAFFRON].includes(her) ? 5 : 0, bloody: her === HERO.SAFFRON ? 60 : 0 });
   if (key === 'q' && us === HERO.NIX) await send({ swim: true });
-  if (cdp) await cdp.send('Tracing.start', { transferMode: 'ReturnAsStream', traceConfig: { includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8', 'disabled-by-default-v8.gc', 'gpu', 'viz', 'cc', 'blink', 'toplevel', 'webaudio', 'disabled-by-default-gpu.service'] } });
+  if (cdp) await cdp.send('Tracing.start', { transferMode: 'ReturnAsStream', traceConfig: { traceBufferSizeInKb: 800000, includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'blink.user_timing', 'v8', 'disabled-by-default-v8.gc', 'gpu', 'gpu.angle', 'disabled-by-default-gpu.service', 'viz', 'cc', 'blink', 'toplevel', 'sequence_manager', 'mojom', 'ipc', 'webaudio', 'audio', 'media', 'loading', 'benchmark', 'ui', 'views', 'skia'] } });
   await wait(2200); const calm = await now();
   if (process.env.WEIGH) await p.evaluate(() => { window.weighed = []; window.weigh?.(); });
   if (big) await send({ grand: true });
@@ -81,7 +82,7 @@ for (let round = 1; round <= ROUNDS; round++) for (const scene of scenes) {
   const from = met.t || await now();   await wait(Number(process.env.LOOK ?? 9000)); const until = await now();
   if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${scene}-${round}.png` });
   const r = await p.evaluate(([calm]) => ({ frames: L.frames.filter((f) => f.t > calm), long: L.long.filter((f) => f.at > calm), marks: L.marks.filter(([t]) => t > calm), works: [...window.__dm.net().voyage.works].filter((w) => w.kind).map((w) => w.kind), size: window.__dm.renderer.domElement.width }), [calm]);
-  if (cdp) { const end = new Promise((ok) => cdp.once('Tracing.tracingComplete', ok)); await cdp.send('Tracing.end'); const { stream } = await end; const at = `${process.env.TRACE}/${scene}-${round}.json`; writeFileSync(at, ''); for (;;) { const c = await cdp.send('IO.read', { handle: stream, size: 1 << 20 }); appendFileSync(at, c.base64Encoded ? Buffer.from(c.data, 'base64') : c.data); if (c.eof) break; } }
+  if (cdp) { const end = new Promise((ok) => cdp.once('Tracing.tracingComplete', ok)); await cdp.send('Tracing.end'); const { stream } = await end; const at = `${process.env.TRACE}/${process.env.NAME ?? ''}${scene}-${round}.json`; if (process.env.ONLY_HALTS && !r.frames.some((f) => f.t >= from && f.t < until && f.raw > 40)) { await cdp.send('IO.close', { handle: stream }); } else { writeFileSync(at, ''); for (;;) { const c = await cdp.send('IO.read', { handle: stream, size: 1 << 20 }); appendFileSync(at, c.base64Encoded ? Buffer.from(c.data, 'base64') : c.data); if (c.eof) break; } } }
   r.frames = r.frames.filter((f) => f.t < until);
   const part = (a) => { const raw = a.map((f) => f.raw), g = a.filter((f) => f.gpu !== undefined).map((f) => f.gpu); return { n: a.length, p50: f1(cut(raw, 0.5)), p95: f1(cut(raw, 0.95)), max: f1(Math.max(...raw)), /** a beat missed on a screen of 120 Hz */ over12: raw.filter((x) => x > 12).length, /** pictures in the poorest whole second */ poorest: poorest(a), over25: raw.filter((x) => x > 25).length, over50: raw.filter((x) => x > 50).length, script95: f1(cut(a.map((f) => f.script), 0.95)), scriptMax: f1(Math.max(...a.map((f) => f.script))), gpu50: f1(cut(g, 0.5)), gpu95: f1(cut(g, 0.95)), gpuMax: f1(Math.max(0, ...g)) }; };
   const quiet = part(r.frames.filter((f) => f.t < from)), both = part(r.frames.filter((f) => f.t >= from));
