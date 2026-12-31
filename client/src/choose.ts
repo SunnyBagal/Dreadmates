@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { BO, HERO, HEROES, KNOTS, MAX_CREW, MOVES, NAME_LONG, PAIRS, SAYS, LINEUP, maySail, WARE, WARES, cleanName, heroOf } from '@dreadmates/shared';
+import { BO, HERO, HEROES, ISLANDS, KNOTS, MAX_CREW, MOVES, NAME_LONG, PAIRS, SAYS, LINEUP, maySail, WARE, WARES, cleanName, heroOf } from '@dreadmates/shared';
 import type { Mate, Net } from './net.ts';
 import type { Env } from './scene/env.ts';
 import { type Icon } from './look.ts';
@@ -23,6 +23,9 @@ export const ABLE: Record<number, [Icon, Icon]> = {
   [HERO.ROOK]: ['grapple', 'aboard'], [HERO.EMBER]: ['keg', 'choir'], [HERO.NIX]: ['stream', 'chain'], [HERO.TULLY]: ['bulwark', 'spared'],
   [HERO.GALE]: ['gale', 'wave'], [HERO.SILK]: ['straw', 'fleet'], [HERO.SAFFRON]: ['pot', 'supper'], [HERO.JUNO]: ['figs', 'family'], [HERO.MARLOW]: ['harpoon', 'whale'], [HERO.WICK]: ['flare', 'beacon'],
 };
+
+/** Does she lie tied up where ships are changed? Near enough: the server has the last word, and where it says no she waits at the next pier. */
+const moored = (v: Net['voyage']): boolean => v.ship.anchor > 0.6 && ISLANDS.some((i) => Math.hypot(i.quay.x - v.ship.x, i.quay.z - v.ship.z) < 16);
 
 /** Something of a kind with a class and words of its own. */
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
@@ -90,6 +93,8 @@ export class Chooser {
   private crew = el('ol', 'lineup');
   private count = el('b');
   private help = el('p', 'roster-hint');
+  /** The ship we sail, on every page, and the way to the others. */
+  private vessel = el('button', 'vessel');
   private portrait = el('div', 'portrait');
   private fleet = el('div', 'fleet');
   private about = new About();
@@ -155,7 +160,8 @@ export class Chooser {
     this.go.onclick = () => this.onReady();
     const bar = el('div', 'choose-bar');
     const top = el('header', 'choose-head'), caption = el('div', 'crew-size', 'Your crew');
-    top.append(this.tabs, label);
+    this.vessel.onclick = () => this.show('ships');
+    top.append(this.tabs, this.vessel, label);
     this.say.setAttribute('role', 'status');
     this.crew.setAttribute('aria-label', 'Your crew');
     caption.append(this.count);
@@ -215,7 +221,7 @@ export class Chooser {
   frame(renderer: THREE.WebGLRenderer, dt: number): void {
     const n = this.net!, v = n.voyage;
     this.stage!.flag = v.flag;
-    let id = `${n.self.hero} ${v.level} ${v.captain} ${v.fleet} ${n.timeline.now[10] > 0.6}`;
+    let id = `${n.self.hero} ${v.level} ${v.next} ${v.captain} ${v.fleet} ${moored(v)}`;
     v.players.forEach((p) => { id += `|${p.slot} ${p.hero} ${p.name} ${p.bot}`; });
     if (id !== this.last) { this.last = id; this.write(n); }
     if (this.measured !== innerWidth * 1e5 + innerHeight) {
@@ -261,14 +267,17 @@ export class Chooser {
       c.add.title = full ? 'Remove a mate to free a place' : `Add ${h.name} to crew`;
     });
     this.showCrew(n, people);
-    const moored = n.timeline.now[10] > 0.6;
+    const tied = moored(v), skipper = people.find((p) => p.slot + 1 === v.captain)?.name ?? 'The captain';
     LINEUP.forEach((d, i) => {
-      const c = this.hulls[i], here = v.level === d.level, locked = !maySail(v.fleet, d.level);
-      c.box.classList.toggle('mine', here); c.box.classList.toggle('locked', locked);
+      const c = this.hulls[i], here = v.level === d.level, locked = !maySail(v.fleet, d.level), waits = v.next === d.level;
+      c.box.classList.toggle('mine', here); c.box.classList.toggle('locked', locked); c.box.classList.toggle('waits', waits);
       c.take.setAttribute('aria-pressed', String(here));
-      c.take.disabled = here || locked || !lead || !moored;
-      c.note.textContent = here ? 'Your ship' : locked ? `Buy her from the trader on Penny Cay for ${WARES[WARE.SHIP].gold} gold` : !lead ? 'The captain picks the ship' : !moored ? 'Change ships when tied up at a pier' : 'Press to sail her';
+      c.take.disabled = (here && !v.next) || waits || locked || !lead;
+      c.note.textContent = here ? (v.next && lead ? 'Your ship. Press to keep her' : 'Your ship') : locked ? `Buy her from the trader on Penny Cay for ${WARES[WARE.SHIP].gold} gold` : waits ? 'Waits for you at the next pier'
+        : !lead ? `${skipper} is captain and picks the ship` : tied ? 'Press to sail her' : 'Press, and she waits for you at the next pier';
     });
+    const name = (level: number) => LINEUP.find((d) => d.level === level)?.name ?? '';
+    this.vessel.replaceChildren('Your ship ', el('b', '', name(v.level)), v.next ? `, then the ${name(v.next)}` : '');
     const friends = people.length - mates.length;
     this.say.textContent = `${friends === 1 ? 'You sail alone' : `${friends} friends aboard`}${mates.length ? `, with ${mates.length} hired ${mates.length === 1 ? 'mate' : 'mates'}` : ''}. ${lead ? 'You are the captain.' : ''}`;
     this.name.placeholder = heroOf(me)?.name ?? '';

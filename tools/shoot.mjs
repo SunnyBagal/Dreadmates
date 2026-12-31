@@ -332,6 +332,24 @@ Object.assign(SHOTS, {
   wavefar: { storm: 0, hour: 18, wait: 4600, test: { swell: 0 }, cam: { from: { x: 120, y: 26, z: 60 }, to: { x: 0, y: 2, z: -10 } } },
   waveside: { storm: 0, hour: 11, wait: 4600, test: { swell: 1.57 }, cam: ship([3, 7, 38], [0, 4, 0]) },
 });
+// Every ship as she is judged: at the wheel, in the wide view from it, from the deck looking up, from the masthead, end on, far off, and by every light.
+for (const [n, level, k] of [['sloop', 4, 0.8], ['cutter', 1, 1], ['brig', 2, 1.65], ['galleon', 3, 2.2]]) {
+  const d = SHIPS.find((q) => q.level === level), side = { level, storm: 0, hour: 11, sail: 1, wait: 4000, cam: ship([-15 * k, 4.5 * k, 9 * k], [0, 5.4 * k, 0]) };
+  Object.assign(SHOTS, {
+    [`helm_${n}`]: { level, storm: 0, hour: 11, sail: 1, wait: 4000, station: 1, yaw: 0, pitch: 0.05 }, [`chase_${n}`]: { level, storm: 0, hour: 11, sail: 1, wait: 4000, station: 1, third: true, yaw: 0, pitch: -0.1 },
+    [`up_${n}`]: { level, storm: 0, hour: 11, sail: 1, wait: 3000, place: [d.beam * 0.42, d.deck, d.mast.z - 2.6 * k], yaw: -0.25, pitch: 0.8 },
+    [`nest_${n}`]: { level, storm: 0, hour: 11, sail: 1, wait: 3000, place: [0.2, d.nest.y, d.mast.z - 0.7], yaw: 0, pitch: -0.05 },
+    [`full_${n}`]: side, [`dusk_${n}`]: { ...side, hour: 19.6 }, [`night_${n}`]: { ...side, hour: 23 }, [`storm_${n}`]: { ...side, storm: 1, sail: 0.7 }, [`furled_${n}`]: { ...side, sail: 0 },
+    [`bowon_${n}`]: { ...side, cam: ship([8 * k, 3 * k, 19 * k], [0, 5.2 * k, 0]) }, [`aft_${n}`]: { ...side, cam: ship([8 * k, 3.4 * k, -19 * k], [0, 4.6 * k, 0]) }, [`sun_${n}`]: { ...side, hour: 18.4, cam: ship([13 * k, 3 * k, -13 * k], [0, 6 * k, 2]) },
+    [`sternclose_${n}`]: { ...side, cam: ship([3 * k, 2.6 * k, d.stern - 5 * k], [0, d.deck * 0.9, d.stern]) }, [`bowclose_${n}`]: { ...side, cam: ship([4.4 * k, 2.4 * k, d.bow + 3.4 * k], [0, d.deck * 0.9, d.bow - 1]) },
+    [`far_${n}`]: { ...side, cam: ship([-195, 6, 44], [0, 8, 0]) },
+  });
+}
+// The raider beside ours, near, and at 200 metres by day, at dusk and at night.
+for (const [n, hour, storm] of [['', 11, 0], ['dusk', 19.6, 0], ['night', 23, 0], ['storm', 11, 1]]) Object.assign(SHOTS, {
+  [`foenear${n}`]: { storm, hour, sail: 1, wait: 3500, foe: { far: 30, bearing: 1.5, heading: 0 }, test: { holdFire: true }, cam: ship([-14, 5, -12], [16, 6, 2]) },
+  [`foe200${n}`]: { storm, hour, wait: 3000, foe: { far: 200, bearing: 1.5, heading: 0.6 }, test: { holdFire: true }, place: [0.8, 1.5, -1], yaw: 1.55, pitch: 0.02 },
+});
 const want = process.argv.slice(2);
 // No defaults: 5173 and 2567 are the game people play on.
 const base = process.env.URL, port = process.env.PORT;
@@ -425,6 +443,7 @@ async function one(name) {
   if (s.gaze !== undefined) { await p.evaluate((i) => { const d = window.__dm, c = d.constellations, v = c.middles[i].clone().applyMatrix3(d.env.u.uTurn.value); d.controls.yaw = Math.atan2(v.x, v.z) - d.pose.heading; d.controls.pitch = Math.asin(v.y) - 0.05; }, s.gaze); await p.waitForTimeout(3500); }
   if (s.flown) { await p.getByRole('button', { name: 'Flag', exact: true }).click(); await p.getByRole('button', { name: 'Surprise me' }).click(); await p.getByRole('button', { name: 'Fly it' }).click(); await p.waitForTimeout(2500); }
   if (s.maker) { await p.evaluate(() => window.__dm.flagMaker.show()); await p.waitForTimeout(700); }
+  if (process.env.BARE) await p.evaluate(() => { document.querySelectorAll('body > *:not(canvas)').forEach((e) => { e.style.visibility = 'hidden'; }); });
   if (s.cam && name.startsWith('sea')) await p.evaluate(() => { document.getElementById('hud').hidden = true; });
   await p.screenshot({ path: `${OUT}${process.env.TAG ?? ''}${name}.png` });
   const info = await p.evaluate(() => { const d = window.__dm; return `calls ${d.stats.calls} tris ${d.stats.triangles} load ${Math.round(d.loadMs())} ms speed ${d.net().timeline.now[5].toFixed(1)} err ${d.renderer.getContext().getError()}`; });
