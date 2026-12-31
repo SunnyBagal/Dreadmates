@@ -68,13 +68,6 @@ const STEER: Job = {
     if (!take(b, m, STATION.HELM, dt)) return GOING;
     m.step++;
     const trimmed = b.folk.some((p) => p.station === STATION.SAIL);
-    const f = b.prey;
-    if (f?.boarded && !helm.errand && !helm.war.board) {
-      // Some of ours are aboard her, and he was not told to lie alongside. He heaves to within a swim of them, and keeps out of her way.
-      const far = flat(f, sim), off = wrapAngle(Math.atan2(f.x - sim.x, f.z - sim.z) - sim.heading);
-      m.body.work(far > 32 ? clamp(-off * 1.5, -1, 1) : 0, far > 32 ? 0.45 : sim.speed > 0.4 ? -1 : 0);
-      return GOING;
-    }
     const was = helm.fighting;
     b.doing = helm.step(def, sim, b.prey, { sail: !trimmed, anchor: false }, st.t, dt);
     if (was === HELM.BOARDING && (b.doing === HELM.EASING || b.doing === HELM.RUNNING)) b.say(m, 'sheer', 2);
