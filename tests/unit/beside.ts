@@ -1,4 +1,4 @@
-// T twice and three times on a raider: does Bo hold the ship where he was asked to? `node tests/unit/beside.ts [2|3] [cases each] [name]`.
+// T twice and three times on a raider: does Bo hold the ship where he was asked to? `node tests/unit/beside.ts [2|3] [cases each] [name]`. `FROM=100` takes seeds nobody has steered by.
 import { HAVEN, RAIDER, ROCKS, STATION, rng, wrapAngle } from '@dreadmates/shared';
 import { safeHeading } from '../../server/src/pilot.ts';
 import { gapOf } from './alongside.ts';
@@ -46,10 +46,10 @@ export function beside(way: Way, seed: number, presses: number, trace = false): 
 /** Is that holding it? There within the minute, and for nine tenths of the time after. */
 export const holds = (h: Held): boolean => !h.lost && h.first >= 0 && h.first <= TIME.there && h.kept >= 0.9;
 if (process.argv[1]?.endsWith('beside.ts')) {
-  const presses = Number(process.argv[2] ?? 2), cases = Number(process.argv[3] ?? 12), one = Number(process.env.SEED ?? 0);
+  const presses = Number(process.argv[2] ?? 2), cases = Number(process.argv[3] ?? 12), one = Number(process.env.SEED ?? 0), from = Number(process.env.FROM ?? 0);
   for (const way of WAYS) {
     if (process.argv[4] && way !== process.argv[4]) continue;
-    const all = Array.from({ length: one ? 1 : cases }, (_, i) => beside(way, one || i + 1, presses, !!one));
+    const all = Array.from({ length: one ? 1 : cases }, (_, i) => beside(way, one || from + i + 1, presses, !!one));
     const mean = (f: (h: Held) => number): string => (all.reduce((s, h) => s + f(h), 0) / all.length).toFixed(1);
     console.log(`T ${presses}, ${way.padEnd(11)} held ${all.filter(holds).length}/${all.length}; there after ${mean((h) => h.first)} s, ${mean((h) => h.far)} m, ${mean((h) => h.askew * 57)} deg | ${all.map((h) => (h.lost ? 'gone' : (h.kept * 100).toFixed(0))).join(' ')}`);
   }
