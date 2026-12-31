@@ -15,8 +15,8 @@ import { Timbers } from './timbers.ts';
 export { FOE, Foe, freshShip, type Sim };
 
 /** How the enemy fights: seconds between shots from one gun, how unsteady her gunners are sideways and up and down, in radians, once they have the range (the first shots go wide), and how long a loaded gun waits for its neighbour. */
-export const RAID = { reload: 4.8, hands: [0.2, 0.45, 0.75, 1], alone: 2.2, side: 0.08, up: 0.033, patience: 4, reach: 85, traverse: 0.5, damage: 0.0086, leak: 0.00095, wait: 75, again: 75, /** chests sold before they come in pairs, and how often they then do */ pair: 3, two: 0.45, lost: 230, /** and seconds she may take over it */ linger: 90,
-  /** How hard she is, 1 being a fair match for one good hand and a mate: before the first chest is sold, so much more for each one, at most, so much less for the first of each voyage, and each of a pair as a share of one alone. */ green: 0.8, chest: 0.1, hardest: 1.3, first: 0.1, /** chests sold before a captain may have a trick of his own, and how many of them then do */ wily: 2, trick: 0.6, each: 0.8, /** and how sound we may still be when she lets a crew go who have never sold a chest */ mercy: 0.2 };
+export const RAID = { reload: 4.8, hands: [0.2, 0.45, 0.75, 1], alone: 2.2, side: 0.08, up: 0.033, patience: 4, reach: 85, traverse: 0.5, damage: 0.0086, leak: 0.00095, wait: 75, again: 75, /** chests one person must have sold before they come in pairs; two people or more need none. And how often they then do, by how many people are aboard: never the first raid of a voyage */ pair: 1, two: [0, 0.45, 0.6, 0.7, 0.75], lost: 230, /** and seconds she may take over it */ linger: 90,
+  /** How hard she is, 1 being a fair match for one good hand and a mate: before the first chest is sold, so much more for each one, at most, so much less for the first of each voyage, so much harder by how many people are aboard, and each of a pair as a share of one alone. */ green: 0.8, chest: 0.1, hardest: 1.3, first: 0.1, crew: [1, 1, 1.12, 1.22, 1.3], /** chests sold before a captain may have a trick of his own, and how many of them then do */ wily: 2, trick: 0.6, each: 0.8, /** and how sound we may still be when she lets a crew go who have never sold a chest */ mercy: 0.2 };
 
 /** A click this many seconds before a gun is loaded still counts, and the wait is added to the next. The crew's own clocks run a little apart from ours. */
 const EARLY = 0.12;
@@ -211,19 +211,21 @@ export class Battle {
   /** She is out of it. The next raid is counted from when the last of them is. */
   gone(f: Foe, wait: number): void { f.is = FOE.NONE; if (!this.any) this.next = wait; }
 
-  /** Whether they hunt in a pair: only after a crew that has sold a few chests, or one chest and sails a Galleon. Never in anybody's first fight. */
-  get pairs(): boolean { return (this.st.voyage ?? 0) >= (this.def.cannons.length > 8 ? 1 : RAID.pair); }
+  /** People aboard, without the mates the machine plays: 1 to 4. */
+  get people(): number { let n = 0; for (const p of this.st.players?.values() ?? []) if (!p.bot) n++; return clamp(n, 1, 4); }
+  /** Whether they may hunt in a pair: never the first of a voyage, nor while one person alone has yet to sell a chest. */
+  get pairs(): boolean { const v = this.st.voyage ?? 0; return this.met > 0 && this.voyage === v && (v >= RAID.pair || this.people > 1); }
   /** A raid begins: one of them, or two from either side. */
   private raid(ours: Sim): void {
-    const two = this.pairs && this.random() < RAID.two, bearing = ours.heading + (this.random() - 0.5) * 2.4;
+    const two = this.pairs && this.random() < RAID.two[this.people], bearing = ours.heading + (this.random() - 0.5) * 2.4;
     this.arrive(ours, 210, bearing, 0, two);
     if (!two) return;
     this.arrive(ours, 230, bearing + 0.7, 1);
     for (const f of this.foes) f.hard *= RAID.each;
   }
 
-  /** How hard the next is: by the chests we have sold, and whether she is the first since the last of them. */
-  hardness(voyage: number, first: boolean): number { return Math.min(RAID.hardest, RAID.green + RAID.chest * voyage) - (first ? RAID.first : 0); }
+  /** How hard the next is: by the chests we have sold, whether she is the first since the last of them, and how many people are aboard to meet her. */
+  hardness(voyage: number, first: boolean): number { return (Math.min(RAID.hardest, RAID.green + RAID.chest * voyage) - (first ? RAID.first : 0)) * RAID.crew[this.people]; }
   /** Raiders met since the last chest was sold, and how many had been sold then. */
   private met = 0; private voyage = -1;
 

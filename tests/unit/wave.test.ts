@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HELM, HERO, STATION, wrapAngle } from '@dreadmates/shared';
+import { FRAME, HELM, HERO, STATION, wrapAngle } from '@dreadmates/shared';
 import { TestRoom, idle } from './room.ts';
 import { reefs, wave } from './wave.ts';
 
