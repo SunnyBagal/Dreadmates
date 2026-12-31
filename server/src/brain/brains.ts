@@ -162,18 +162,21 @@ export class Brains {
   tells(m: Mind, text: string): void { m.said = this.now; this.world.tell('say', { t: this.now, slot: m.p.slot, text }); }
 
   /** T on an enemy: every mate's gun that can bear goes for her, until she is gone or another is marked. */
-  mark(id: number): void {
+  mark(id: number, by = 0): void {
     const { st } = this.world;
     const { helm, sim, battle } = this.world, e = battle.foes.find((f) => f.id === id && f.sailing), again = st.mark === id + 1, bo = this.mindOf(BO);
     if (!e) return;
     if (again && helm.hunt) {
+      // The second T must come from the same hand: two friends who each point at her once mean no more than one.
+      if (!this.markers.has(by)) { this.markers.add(by); return; }
       // Marked already: now he closes with her until she can be boarded. If he has said that we would sink of it, he is told once more.
       const reck = this.warned && !helm.reck, close = !helm.close;
-      if (!this.steered && (reck || close)) { helm.close = true; helm.reck ||= reck; if (bo) { bo.think = 0; if (!bo.down) this.answers.push({ m: bo, at: this.now + 0.25, what: reck ? 'reck' : 'close' }); } }
+      if (!this.steered && (reck || close)) { helm.close = true; helm.reck ||= reck; if (bo) { if (bo.order !== ORDER.FIGHT) { bo.order = ORDER.NONE; bo.named = false; } bo.think = 0; if (!bo.down) this.answers.push({ m: bo, at: this.now + 0.25, what: reck ? 'reck' : 'close' }); } }
       return;
     }
     battle.provoke();
     st.mark = id + 1; this.markedAt = this.now;
+    this.markers.clear(); this.markers.add(by);
     helm.quit(); helm.after(); this.unseen = 0; this.cried = this.warned = false;
     // It is his work, whatever he was told before, unless it was to lay us alongside her: for that he must close with her all the same.
     if (bo && bo.order !== ORDER.FIGHT && !this.steered) { bo.order = ORDER.NONE; bo.named = false; bo.think = 0; }
@@ -183,6 +186,8 @@ export class Brains {
     const m = this.gunner ?? this.minds.find((o) => !o.down && !o.kept);
     if (m) this.answers.push({ m, at: this.now + 0.25, what: 'mark' });
   }
+  /** Who has marked the raider we are after. */
+  private readonly markers = new Set<number>();
   /** Seconds since the raider we are after was last to be seen, and whether he has said that he is after her. */
   private unseen = 0; private cried = false;
   /** He has warned that she would sink if he took her in, and waits to be told again. */
@@ -301,7 +306,7 @@ export class Brains {
     if (!m.down) this.answers.push({ m, at: this.now + 0.25, what });
   }
   /** The player in this place has left for good: what they told anybody goes with them, and is not owed to whoever takes the place next. */
-  forget(slot: number): void { for (const m of this.minds) if (m.order !== ORDER.NONE && m.by === slot) { m.order = ORDER.NONE; m.named = m.saving = false; m.think = 0; } }
+  forget(slot: number): void { this.markers.delete(slot); for (const m of this.minds) if (m.order !== ORDER.NONE && m.by === slot) { m.order = ORDER.NONE; m.named = m.saving = false; m.think = 0; } }
   /** May he go ashore? Only somebody who was told something that takes him there. Whoever is ashore already may do what there is to do. */
   leave(m: Mind): boolean { return !onShip(m.p.frame) || m.order === ORDER.FOLLOW || m.order === ORDER.FIGHT || m.order === ORDER.LOOT; }
   /** Has he been told to be ashore? Then nobody waits for him. */

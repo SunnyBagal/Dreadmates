@@ -181,7 +181,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     });
     this.onMessage('mark', (c, id: unknown) => {
       const p = this.state.players.get(c.sessionId);
-      if (p && this.state.hp[p.slot] > 0 && typeof id === 'number' && this.veil.knows(c, { what: SPY.RAIDER, id })) this.brains.mark(id);
+      if (p && this.state.hp[p.slot] > 0 && typeof id === 'number' && this.veil.knows(c, { what: SPY.RAIDER, id })) this.brains.mark(id, p.slot);
     });
     this.onMessage('order', (c, v: unknown) => {
       const p = this.state.players.get(c.sessionId);
@@ -268,7 +268,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     const isle = p.frame === FRAME.LAND ? islandAt(p.x, p.z) : islandInSight(w.x, w.z, yaw);
     // Nearly at a raider is meant for her. Taken for a course it would send him past her, and off.
     const e = p.frame === FRAME.LAND ? undefined : this.nearly(w, yaw, isle ? NEARLY / 2 : NEARLY);
-    if (e) return this.brains.mark(e.id);
+    if (e) return this.brains.mark(e.id, p.slot);
     if (!isle) { this.brains.sailed('sail'); return this.bo.sail(yaw, raid); }
     // Already there.
     if (this.sim.anchor > 0.6 && berthNear(this.ship, this.sim, 4) === isle) return this.brains.sailed('here');
