@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const HEROES = ['', 'Rook', 'Ember', 'Nix', 'Tully', 'Gale', 'Silk', 'Saffron', 'Juno', 'Marlow', 'Wick'], SHIPS = { 1: 'Cutter', 2: 'Brig', 3: 'Galleon', 4: 'Sloop' }, CHEST = 1;
+const HEROES = ['', 'Rook', 'Ember', 'Nix', 'Tully', 'Gale', 'Silk', 'Saffron', 'Juno', 'Marlow', 'Smoke'], SHIPS = { 1: 'Cutter', 2: 'Brig', 3: 'Galleon', 4: 'Sloop' }, CHEST = 1;
 const hero = (n) => HEROES[n] ?? `hero ${n}`, min = (m) => `${m.toFixed(1)} min`, worst = (a, q) => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * q))];
 
 /** What the lines say, voyage by voyage. A line cut short when the machine went down is passed over. */

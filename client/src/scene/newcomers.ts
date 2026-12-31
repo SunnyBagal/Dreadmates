@@ -3,7 +3,7 @@ import { B, type Look } from './bones.ts';
 import type { Builder, V } from './build.ts';
 import type { CrewView } from './crew.ts';
 
-/** Gale, Silk, Saffron, Juno, Marlow and Wick: what sets each apart from the plain body every pirate has, and how each carries themselves. */
+/** Gale, Silk, Saffron, Juno, Marlow and Smoke: what sets each apart from the plain body every pirate has, and how each carries themselves. */
 
 /** Their looks come after the raiders, Bo and the trader in the crew's own list. */
 export const NEWCOMERS = 8;
@@ -16,7 +16,7 @@ export const LOOKS: readonly Look[] = [
   { skin: 0x6f4630, coat: 0xe9b32c, trim: 0xf6efe0, legs: 0x7a3f2a, hair: 0x1d1412, belly: 1.3 }, // Saffron: apron, head wrap, a cauldron on the back
   { skin: 0xd8996c, coat: 0xc93f7c, trim: 0x5ec0a5, legs: 0x4a3b63, hair: 0x5a2c17, belly: 0.9 }, // Juno: two great buns, short waistcoat, a pack to steal into
   { skin: 0xe0ab84, coat: 0x4b6b70, trim: 0xece2c8, legs: 0x2c3338, hair: 0x9a9c98, belly: 1.16 }, // Marlow: the jaws of a whale over her shoulders, and irons on her back
-  { skin: 0xc08a62, coat: 0x2b3568, trim: 0xffb84a, legs: 0x1d2236, hair: 0xd06a2a, belly: 0.86 }, // Wick: a ladder, a candle on his hat, a lantern on a pole
+  { skin: 0xc08a62, coat: 0x2b3568, trim: 0xffb84a, legs: 0x1d2236, hair: 0xd06a2a, belly: 0.86 }, // Smoke: a ladder, a candle on his hat, a lantern on a pole
 ];
 /** How wide and how tall each stands. */
 export const BUILDS: readonly (readonly [number, number])[] = [[0.98, 1.12], [0.93, 1.06], [1.18, 0.95], [0.9, 0.82], [1.12, 1.16], [0.92, 0.88]];
@@ -225,7 +225,7 @@ export function manner(v: CrewView, w: Float32Array, stride: number): number {
     add(B.legL, 0, 0, 0.11); add(B.legR, 0, 0, -0.11);
     return -0.015 * walk * Math.abs(s);
   }
-  if (v.hero === HERO.WICK) {
+  if (v.hero === HERO.SMOKE) {
     // Neat quick steps, chin up. At rest he goes up on his toes and blows out something nobody else can see.
     const puff = now(7, 2) * still;
     add(B.torso, -0.05 + puff * 0.22, 0, 0.03 * Math.sin(t * 1.9) * still); add(B.head, -0.1 - puff * 0.12, 0.25 * still * Math.sin(t * 0.8) * (1 - puff));

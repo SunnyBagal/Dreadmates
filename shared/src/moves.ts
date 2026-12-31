@@ -89,7 +89,7 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
       line: 'A whale comes up under a raider, throws her out of the sea, and brings down its tail on her deck.',
       cost: 'Too near it, we are soaked and thrown about as well.', answer: 'It rises where she is heading. Whoever turns hard in time feels only the tail.' },
   },
-  [HERO.WICK]: {
+  [HERO.SMOKE]: {
     q: { name: 'Flare', wait: s(22), charges: 1, lasts: 7,
       line: 'Throws a light that bursts and hangs over them. Whoever looks at it is blind, and whoever is under it shows through wood, dark and smoke.',
       cost: 'It dazzles us as well if we stare at it.', answer: 'Whoever has his back to it sees as well as ever.' },
@@ -118,8 +118,8 @@ export const PAIRS: readonly Pair[] = [
   { id: 'delivery', heroes: [HERO.JUNO, HERO.NIX], word: 'Special delivery!', line: "Loot Figs drops in Nix's current swims home by itself." },
   { id: 'nailed', heroes: [HERO.MARLOW, HERO.ROOK], word: 'Nailed it!', line: 'Rook lands boots first on a man Marlow has nailed down, and he does not get up.' },
   { id: 'hotiron', heroes: [HERO.MARLOW, HERO.SAFFRON], word: 'Strike while it is hot!', line: "Fed at the pot, Marlow's iron sets fire to whatever it bites." },
-  { id: 'fuse', heroes: [HERO.WICK, HERO.EMBER], word: 'Short fuse!', line: "A flare over Ember's keg sets it off at once." },
-  { id: 'flash', heroes: [HERO.WICK, HERO.SILK], word: 'Flash powder!', line: 'A double that bursts under the flare goes up in a white flash that hurts.' },
+  { id: 'fuse', heroes: [HERO.SMOKE, HERO.EMBER], word: 'Short fuse!', line: "A flare over Ember's keg sets it off at once." },
+  { id: 'flash', heroes: [HERO.SMOKE, HERO.SILK], word: 'Flash powder!', line: 'A double that bursts under the flare goes up in a white flash that hurts.' },
 ];
 
 /** What stands in the world by somebody's ability. See `Work`. */

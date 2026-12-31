@@ -48,8 +48,8 @@ function outline(): THREE.BufferGeometry {
   return new THREE.ShapeGeometry(s, 5);
 }
 
-/** Wick's flare, whoever it shows up, how it dazzles us, and the false beacon. */
-export class WickView implements HeroView {
+/** Smoke's flare, whoever it shows up, how it dazzles us, and the false beacon. */
+export class SmokeView implements HeroView {
   readonly group = new THREE.Group();
   private flights: Flight[] = Array.from({ length: 2 }, () => ({ on: false, slot: 0, sure: false, born: 0, late: 0, from: vec(), v: vec() }));
   private marks: THREE.InstancedMesh; private halo: THREE.Mesh; private lamp: THREE.Mesh;
@@ -102,7 +102,7 @@ export class WickView implements HeroView {
   private shine(v: View, o: THREE.Mesh, x: number, y: number, z: number, size: number): void { o.visible = true; o.position.set(x, y, z); o.quaternion.copy(v.camera.quaternion); o.scale.setScalar(size); }
 
   private throwing(v: View): void {
-    if (v.press && v.net.self.hero === HERO.WICK) { const f = this.cast(v.net.slot, v.t); Object.assign(f.from, v.eye); flareAway(v.look, f.v); this.strike(v, 0); }
+    if (v.press && v.net.self.hero === HERO.SMOKE) { const f = this.cast(v.net.slot, v.t); Object.assign(f.from, v.eye); flareAway(v.look, f.v); this.strike(v, 0); }
     for (const f of this.flights) {
       if (!f.on) continue;
       const since = v.t - f.born, age = Math.max(0, since - f.late * Math.min(1, since / 0.4));
