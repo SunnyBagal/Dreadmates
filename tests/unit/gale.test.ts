@@ -121,6 +121,14 @@ describe('the great wave', () => {
     o.r.run(WASH.swims - 1); expect(gone.some((i) => o.foe.crew.up(i))).toBe(false);
     o.r.run(1.2); expect(gone.every((i) => o.foe.crew.up(i))).toBe(true); expect(o.foe.crew.health(1)).toBeCloseTo(left, 5);
   });
+  test('catches a raider whose captain is at his wheel often enough to be worth the shout, and not every time', () => {
+    let hit = 0; const n = 16;
+    for (let k = 0; k < n; k++) {
+      const o = sea(30 + (k % 3) * 15); Object.assign(o.foe, { anchor: 0, sail: 0.8, speed: 6, pace: 0.7, heading: k * 1.1 }); o.r.run(1 + k * 0.13);
+      call(o, Math.atan2(o.foe.x - o.sim.x, o.foe.z - o.sim.z)); o.r.run(SWELL.lasts); hit += o.told('rolled').filter((m) => m.m.ship === 1).length;
+    }
+    expect(hit).toBeGreaterThan(3); expect(hit).toBeLessThan(14);
+  });
   test('reaches nobody below deck, in the cabin or up the mast', () => {
     const out = { x: 0, z: 0 }; for (const d of SHIPS) { const w = hullHalfWidth(d, 0); expect(railGap(d, w - 0.5, d.deck, 0, out)).toBeCloseTo(0.5, 5); expect(out.x).toBe(1); expect(railGap(d, w - 0.5, d.hold.floor, 0, out)).toBe(Infinity); expect(railGap(d, 0, d.nest.y, d.mast.z, out)).toBe(Infinity); if (d.house) expect(railGap(d, 0, d.deck, d.quarterZ - 1.5, out)).toBe(Infinity); }
   });

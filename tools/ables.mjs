@@ -147,7 +147,7 @@ const S = {
   /** On a raider's deck as the whale comes up under her: from our own eyes, and from beside her with her men reeling. */
   async dazed() {
     for (const n of ['eyes', 'beside']) {
-      const p = await sea(9, 42); await send(p, { place: [1.2, 1.5, 0.6], ult: 100, mates: false }); await aim(p); await wait(p, 500); await p.keyboard.press('x'); await wait(p, 3000); await send(p, { aboard: [0, 1] }); await look(p, 0, -0.1);
+      const p = await sea(9, 42); await send(p, { place: [1.2, 1.5, 0.6], ult: 100, mates: false }); await aim(p); await wait(p, 500); await p.keyboard.press('x'); await wait(p, 2500); await send(p, { aboard: [0, 1] }); await look(p, 0, -0.1);
       for (let i = 0; i < 14; i++) { await wait(p, 150); if (n === 'beside') await her(p, -8, 6, 6, 2.4); await shot(p, `dazed-${n}-${i}`); log('dazed', n, i, await me(p), await p.evaluate(() => { const s = window.__dm.net(); return [s.self.daze, [...s.voyage.foes[0].fencers].map((m) => m.plight), +s.voyage.foes[0].ship.flood.toFixed(2)]; })); }
       await p.context().close();
     }
@@ -155,7 +155,7 @@ const S = {
   /** The smoke bomb among her men by day and by night, from our deck, from beside her, and from inside it on her deck; and one at our own feet. */
   async bomb() {
     for (const hour of [11, 23]) {
-      const p = await sea(10, 15, `hour=${hour}`); await send(p, { place: [1.2, 1.5, 0.6] }); await wait(p, 300); await aim(p, 2.6, 6.5); await wait(p, 40); await p.keyboard.press('q'); for (let i = 0; i < 4; i++) { await wait(p, 60); await shot(p, `bomb-fly-${hour}-${i}`); }
+      const p = await sea(10, 15, `hour=${hour}`); await send(p, { place: [1.2, 1.5, 0.6] }); await wait(p, 300); await aim(p, 1.4, 3); await wait(p, 40); await p.keyboard.press('q'); for (let i = 0; i < 4; i++) { await wait(p, 60); await shot(p, `bomb-fly-${hour}-${i}`); }
       await wait(p, 500); await shot(p, `bomb-burst-${hour}`); log('bomb', await works(p)); await her(p, -9, 6, 8); await wait(p, 200); await shot(p, `bomb-her-${hour}`); const w = (await works(p)).find((o) => o.kind === 17); await cam(p);
       if (w) { await send(p, { aboard: [w.x, w.z] }); await wait(p, 500); await shot(p, `bomb-in-${hour}`); await send(p, { aboard: [w.x, w.z - 4.5] }); await look(p, 0, -0.05); await wait(p, 400); await shot(p, `bomb-aboard-${hour}`); } await p.context().close();
     }

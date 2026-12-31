@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RAIDER, SWELL, wrapAngle } from '@dreadmates/shared';
+import { RAIDER, RIDE, wrapAngle } from '@dreadmates/shared';
 import { CAPTAIN, MOOD } from '../../server/src/captain.ts';
 import { FOE } from '../../server/src/foe.ts';
 import { DT, TestRoom } from './room.ts';
@@ -57,11 +57,16 @@ describe("a raider's captain", () => {
     let both = 0, n = 0; w.sail(90, (t) => { if (t > 35) { n++; if (w.abeam(w.f) !== w.abeam(w.g)) both++; } });
     expect([w.f.is, w.g.is]).toEqual([FOE.SAILING, FOE.SAILING]); expect(both / n).toBeGreaterThan(0.6);
   });
-  it('turns her bow into the great wave', () => {
-    const w = chase(); w.r.battle.holdFire = true;
-    // Far enough off that she has time to come round. One caught before that is rolled, and may lose her captain over the side.
-    w.f.z += 60; w.room.cheat('a', { swell: 0 });
-    let best = 9; w.sail(SWELL.lasts, () => { const d = w.r.state.swell.dir + Math.PI; best = Math.min(best, Math.abs(wrapAngle(w.f.heading - d))); });
-    expect(best).toBeLessThan(0.7);
+  it('turns her bow into the great wave, when he sees it in time, and is not rolled then', () => {
+    let saved = 0, rolled = 0;
+    for (let k = 0; k < 8; k++) {
+      const w = chase(); w.r.battle.holdFire = true; w.sail(k * 0.11 + 0.02);
+      // More or less side-on to it as it comes near. One caught so is rolled, and may lose her captain over the side.
+      w.room.cheat('a', { swell: 0 }); w.sail(1.5); w.f.heading = Math.PI - 1.2;
+      let best = 9; w.sail(6, () => { const d = w.r.state.swell.dir + Math.PI; best = Math.min(best, Math.abs(wrapAngle(w.f.heading - d))); });
+      const hit = w.room.sent.some((m) => m.type === 'able' && m.m.k === 'rolled' && m.m.ship === 1);
+      if (hit) rolled++; else { saved++; expect(best).toBeLessThan(RIDE.bow); }
+    }
+    expect(saved).toBeGreaterThan(0); expect(rolled).toBeGreaterThan(0);
   });
 });
