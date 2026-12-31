@@ -48,6 +48,24 @@ Until you can board, in ms, one run each.
 | First visit, ready | 7,103 and 7,085 | 6,578 and 6,479 |
 | Later visit, ready | 3,620 and 3,647 | 3,592 and 3,618: no real change |
 
+### A page held to 30 pictures a second
+
+To save the battery a browser may show only 30 pictures a second. The game took the long wait between frames for hard work: it drew one new thing a frame behind the title, and later blurred the picture to half its sharpness and remembered that. Now it times the drawing itself. Against `8ff26fe`, in one turn, battery 25 to 30% and charging, load 6 to 8, page held by `HZ=30`:
+
+| Until you can board, ms | Before | After |
+|---|---|---|
+| 30 a second, later visit, two runs each | 10,146 and 10,097 | 1,710 and 1,709 |
+| 30 a second, first visit, one run each | 12,845 | 5,529 |
+| 60 a second, later visit, two runs each | 1,380 and 1,381 | 1,381 and 1,401: no real change |
+| 60 a second, first visit, one run each | 4,795 | 4,906: one run cannot tell this from noise |
+
+| Sharpness after 16 s of play, held to 30 | Before | After |
+|---|---|---|
+| New player | 0.5 | 1 |
+| Blurred to 0.72 on an earlier visit | 0.5 | 0.85, and on its way back |
+
+That a weak chip on a held page is still eased off is tested with pretend machines only; we have no weak one.
+
 ## The server
 
 One room: a step takes 0.07 to 0.19 ms (middle) of the 16.7 it has. With 100 players in 25 rooms: middle 0.22, slowest in a hundred 0.36 ms, no late steps, 47% of one core, and 5.7 KB/s to each player. Light enough that we left it alone.
@@ -57,6 +75,8 @@ One room: a step takes 0.07 to 0.19 ms (middle) of the 16.7 it has. With 100 pla
 ```
 URL=http://localhost:<client> PORT=<server> tools/turn.sh alone node tools/frame.mjs fight harbour     (B=http://localhost:<another build> puts two side by side)
 FRESH=1 SLOW=4 URL=... PORT=... tools/turn.sh alone node tools/cold.mjs 1 1
+HZ=30 URL=... PORT=... tools/turn.sh alone node tools/cold.mjs 1 2     a page held to 30 pictures a second
+PORT=... tools/turn.sh alone node tools/held.mjs        whether such a page is blurred for nothing
 URL=... PORT=... tools/turn.sh share node tools/startup.mjs        what our script does before play, by function
 tools/turn.sh alone node tools/server/step.mjs --seconds 6 --warm 3 --again 2
 tools/turn.sh alone node tools/load.mjs --players 100 --seconds 10 --warm 4 --port 2915
