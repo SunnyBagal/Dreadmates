@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { TIDEWATER, TOLL, groundHeight, rng, strokeAt, type Island } from '@dreadmates/shared';
+import { TIDEWATER, TOLL, groundHeight, rng, smoothstep, strokeAt, type Island } from '@dreadmates/shared';
 import { Builder, type V } from './build.ts';
 import type { Piece } from './kit.ts';
 
 /** What stands on the tide island and nowhere else: the bell tower on its hill, and the cave the sea keeps shut. Made here, painted already. */
-const STONE = [0xb9a98c, 0xa8977b, 0xc7b79a, 0x968770], ROCK = [0x8f7a68, 0x7d6a5b, 0xa28d78], WEED = 0x4d6338, WET = 0x5a4c42, TILE = 0x9c4b34, OAK = 0x6b4a30;
+const STONE = [0xb9a98c, 0xa8977b, 0xc7b79a, 0x968770], ROCK = [0x8f7a68, 0x7d6a5b, 0xa28d78], WEED = 0x55603a, WET = 0x5a4c42, TILE = 0x9c4b34, OAK = 0x6b4a30;
 /** Metres above its foot where the lamp burns and the bell hangs. */
 export const BELL = { lamp: 11.35, hang: 11.0, high: 0.95, wide: 0.52 } as const;
 
@@ -46,12 +46,16 @@ export function tidePiece(kind: string): Piece | undefined {
 
 /** The rock over the cave, in the world's own space, built round the very walls you bump into: rough within, a crag without, dark and weedy as high as the sea comes. */
 export function grotto(isle: Island): Piece {
-  const b = new Builder(), r = rng(91), [low, high, end] = isle.walls, [roof] = isle.roofs, x0 = low.x0, x1 = end.x0, z0 = low.z1, z1 = high.z0, mz = (z0 + z1) / 2, half = (z1 - z0) / 2, foot = -3.2, N = 14;
-  const paint = (y: number, inside: boolean): void => { const damp = y < 0.25; b.color(damp ? (r() < 0.45 ? WEED : WET) : ROCK[Math.floor(r() * 3)], (inside ? 0.62 : 0.85) + r() * 0.28); };
+  const b = new Builder(), r = rng(91), [low, high, end] = isle.walls, [roof] = isle.roofs, x0 = low.x0, x1 = end.x0, z0 = low.z1, z1 = high.z0, mz = (z0 + z1) / 2, half = (z1 - z0) / 2, foot = -3.2, N = 24;
+  // As high as the sea comes it is dark and wet, with weed hanging in a ragged fringe at the line, and paler rock above.
+  const paint = (y: number, inside: boolean): void => {
+    const wet = 1 - smoothstep(-0.5, 0.9, y + (r() - 0.5) * 0.7), weed = y > -1.6 && y < 0.5 && r() < 0.28;
+    b.color(weed ? WEED : wet > 0.5 ? WET : ROCK[Math.floor(r() * 3)], (inside ? 0.62 : 0.85) + r() * 0.16 + (wet > 0.5 ? 0.12 : 0) - (wet > 0.1 && wet <= 0.5 ? 0.18 : 0));
+  };
   // Within: an arch, a little rough, never nearer than the walls are.
   const inner = (k: number, i: number): V => {
     const u = i / N * 2 - 1, a = Math.abs(u), y = a > 0.62 ? foot + (roof.bot - 0.75 - foot) * (1 - a) / 0.38 : roof.bot - 0.75 + 0.95 * Math.cos(a / 0.62 * Math.PI / 2);
-    return [x0 - (k === 0 ? 0.5 : 0) + (x1 - x0 + (k === 0 ? 0 : 0.15)) * k / 6, y + 0.1 + rough[k * 40 + i] * 0.22, mz + Math.sign(u) * (a > 0.62 ? half + 0.05 + rough[k * 40 + i + 20] * 0.3 : half * a / 0.62)];
+    return [x0 - (k === 0 ? 0.5 : 0) + (x1 - x0 + (k === 0 ? 0 : 0.15)) * k / 6, y + 0.1 + rough[k * 40 + i] * 0.22, mz + Math.sign(u) * (a > 0.62 ? half + 0.05 + rough[k * 40 + i + 300] * 0.3 : half * a / 0.62)];
   };
   const rough = Array.from({ length: 900 }, () => r());
   for (let k = 0; k < 6; k++) for (let i = 0; i < N; i++) {
