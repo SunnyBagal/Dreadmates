@@ -18,7 +18,7 @@ const JOINTS: [number, number, number, number][] = [
 
 export const LOOKS: Look[] = [
   { skin: 0xd99a6c, coat: 0xa52e2b, trim: 0xe8b04a, legs: 0x24232c, hair: 0x2a1a14, belly: 1 }, // Rook: a beaked hat, a mantle of feathers, a crimson coat, an iron talon
-  { skin: 0x8d5534, coat: 0xe07b2a, trim: 0x3b2a22, legs: 0x5b4030, hair: 0xd8481f, belly: 0.95 }, // Ember: a scorched apron, powder horns, a plait lit like a fuse
+  { skin: 0x9a5f3c, coat: 0x4a3228, trim: 0xd99a35, legs: 0x3a2c26, hair: 0xe8501a, belly: 0.95 }, // Ember: hair and beard of fire, a gun barrel on his back
   { skin: 0x5f8494, coat: 0xd8cba6, trim: 0xe0653c, legs: 0xd8cba6, hair: 0x3b5563, belly: 0.88 }, // Nix: a hammerhead in half a sail, a harpoon in his back
   { skin: 0xc98560, coat: 0x55713a, trim: 0xc79a5c, legs: 0x6d4a30, hair: 0xe6e0d2, belly: 1.28 }, // Tully: a barrel for a breastplate, a table leg, planks and a saw
   { skin: 0xc9956e, coat: 0x2b2430, trim: 0x8f1f1c, legs: 0x241c1c, hair: 0x15100f, belly: 1.05 }, // The raiders' captain
@@ -87,7 +87,7 @@ function model(who: number): THREE.BufferGeometry {
 }
 
 /** How tall and how wide each hero stands, against the others. */
-const BUILD: readonly [number, number][] = [[1, 1.07], [1, 0.98], [1.04, 1.1], [1.14, 0.9]];
+const BUILD: readonly [number, number][] = [[1, 1.07], [1.06, 1.06], [1.04, 1.1], [1.14, 0.9]];
 export interface CrewView { frame: number; speed: number; forward: number; station: number; grounded: boolean; ctl: number; pitch: number; time: number; y: number; /** What the hands are busy with, and carrying. */ busy: number; load: number;
   /** The weapon in hand, seconds since its last blow, how far along loading is, and whether a gun is levelled or at rest. */
   item?: number; blow?: number; charge?: number; aim?: boolean;

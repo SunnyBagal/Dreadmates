@@ -99,6 +99,7 @@ export class Outfit {
   wrap(at: number, wide: number, lift: number, hex: number, slant = 0, lean = 0): void {
     this.skinTight((i, p) => { if (this.lines.some((l, k) => l.own[i] > (k === 4 ? 0.35 : 0.5))) return -1; const q = p.z - this.wrist.z - at + (p.y - this.wrist.y) * slant + (p.x - this.wrist.x) * lean; return Math.min(q + wide / 2, wide / 2 - q); }, lift, hex);
   }
+
   /** Claws in place of nails, `long` metres of them past the end of each finger. */
   claws(hex: number, long: number): void {
     const { rest } = this.hand, seg = 7; for (const f of [...FINGER, THUMB]) {
@@ -188,14 +189,12 @@ const SETS: Record<number, (h: Hand, skin: number, coat: number, trim: number, l
     for (let k = 0; k < 4; k++) { const a = 0.034 + k * 0.0098; o.sleeve(Array.from({ length: 7 }, (_, i): Ring => { const g = i / 6 * Math.PI; return { at: a - Math.cos(g) * 0.0052, r: 0.0375 + k * 0.0007 + Math.sin(g) * 0.0052, hex: 0xc9a466, k: 0.5 + 0.6 * Math.sin(g) }; }), { seg: 22 }); }
     turned(o, 0.083, 0.0505, 0.058, coat, trim, 2); o.sleeve(run(0.128, 0.053, coat, 0.004), { seed: 1 }); for (const g of [2.4, 3.1, 3.8]) o.stud(0.114, g, 0.0595, [0.0065, 0.0045, 0.0065], 0xe2ae48); return o;
   },
-  // The gunner: old burns over the back of the hand, soot in every fold, and a scorched leather cuff.
-  [HERO.EMBER]: (h, skin, coat) => {
-    const o = new Outfit(h, skin, (p, n, along, own, out) => {
-      const b = blot(p.x * 95 + 3, p.y * 95, p.z * 80); stain(out, 0xb4604a, step(0.12, 0.34, b) * step(-0.2, 0.4, -n.x) * 0.62); stain(out, 0xe0a284, step(0.42, 0.55, b) * step(0, 0.5, -n.x) * 0.5);
-      for (let k = 0; k < 5; k++) if (own(k) > 0.4) stain(out, 0x1c1412, step(0.036, 0.062, along(k)) * 0.62 * own(k) * (0.75 + blot(p.x * 300, p.y * 300, p.z * 300) * 0.4));
-    });
-    o.wrap(-0.002, 0.016, 0.0024, 0x2a1a14, 0.12);
-    turned(o, 0.05, 0.0465, 0.085, 0x5b3a26, 0x2c1b14, 4); for (let k = 0; k < 5; k++) o.stud(0.122, 1.9 + k * 0.6, 0.0575, [0.0045, 0.0035, 0.0045], 0xb98a3c); o.sleeve(run(0.125, 0.0545, coat, 0.0045), { seed: 3 }); return o;
+  // The gunner: fire still showing in the cracks over the back of the hand, soot in the fingertips, an iron-bound bracer.
+  [HERO.EMBER]: (h, skin, coat, trim) => {
+    const o = new Outfit(h, skin, (p, n, along, own, out) => { stain(out, 0xb4604a, step(0.16, 0.36, blot(p.x * 95 + 3, p.y * 95, p.z * 80)) * step(-0.2, 0.4, -n.x) * 0.45); for (let k = 0; k < 5; k++) if (own(k) > 0.4) stain(out, 0x1c1412, step(0.036, 0.062, along(k)) * 0.6 * own(k)); });
+    for (const [path, w] of [[[[0.012, 0.012], [0.02, 0.034], [0.008, 0.05], [0.014, 0.076]], 0.0075], [[[0.02, 0.034], [0.034, 0.045]], 0.0055], [[[0.008, 0.05], [-0.012, 0.06], [-0.014, 0.08]], 0.006]] as [[number, number][], number][]) { o.line(path, w * 1.9, 0.0004, 0x4a1a0e); o.line(path, w, 0.0009, 0xff8a24); }
+    turned(o, 0.03, 0.0445, 0.1, 0x3a2620, trim, 4); { const at = 0.112; o.sleeve([{ at: at - 0.006, r: 0.05, hex: trim, k: 0.7 }, { at: at - 0.004, r: 0.0565 + at * 0.02, hex: trim, k: 1.2 }, { at: at + 0.004, r: 0.0567 + at * 0.02, hex: trim }, { at: at + 0.006, r: 0.05, hex: trim, k: 0.6 }], { shine: 1 }); }
+    o.sleeve(run(0.125, 0.0545, skin, 0.0012), { seed: 3 }); void coat; return o;
   },
   // The diver: a shark's own hide, dark on the back and pale in the palm, webbed and clawed, with sailcloth bound round the wrist.
   [HERO.NIX]: (h, skin, coat, trim) => {

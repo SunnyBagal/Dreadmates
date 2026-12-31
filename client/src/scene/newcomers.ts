@@ -186,7 +186,7 @@ export function manner(v: CrewView, w: Float32Array, stride: number): number {
     return -0.02 * still - 0.02 * walk;
   }
   if (v.hero === HERO.EMBER) {
-    // Planted wide, fists on the hips, rocking on the heels; now and then a glance up at the fuse.
+    // Planted wide, fists on the hips, rocking on the heels; now and then a glance over the shoulder at the gun on his back.
     const glance = now(8, 2) * still, rock = Math.sin(t * 1.8) * 0.03 * still;
     add(B.torso, -0.06 + rock, 0, s * 0.06 * walk); add(B.head, 0.03 - rock - glance * 0.3, glance * 0.35, -glance * 0.16 - s * 0.05 * walk);
     add(B.armL, 0.3 * still, 0, 0.6 * still + 0.16 * walk); add(B.handL, -1.05 * still - 0.3 * walk, 0, -0.75 * still); add(B.armR, 0.3 * still, 0, -0.6 * still - 0.16 * walk); add(B.handR, -1.05 * still - 0.3 * walk, 0, 0.75 * still);
