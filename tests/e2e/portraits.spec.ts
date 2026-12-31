@@ -20,7 +20,13 @@ test('portraits of the heroes among the raiders', async ({ browser }, info) => {
     await p.waitForFunction(() => (window.__dm.net().voyage.foes[0].aces >> 8 & 3) === 1, null, { timeout: 14000 }).catch(() => console.log(names[h], 'never began'));
     await near(); await p.waitForTimeout(700); await shot(`${names[h]}-2-warning`);
     for (let n = 0; n < 60 && await play() === 1; n++) await p.waitForTimeout(50);
-    if (h === 1) await p.evaluate(() => window.__dm.cam({ ship: true, from: { x: -4, y: 4.5, z: -3 }, to: { x: 2, y: 2, z: 2 } })); else await near(true);
-    await p.waitForTimeout(h === 1 ? 250 : 900); await shot(`${names[h]}-3-done`);
+    if (h === 1) {
+      // He stands on our deck now, and is looked for there.
+      const over = await p.waitForFunction(() => window.__dm.fight().foes[0].men.over[2], null, { timeout: 5000 }).then(() => true, () => false);
+      if (!over) console.log('rook never landed');
+      await p.waitForTimeout(700);
+      await p.evaluate(() => { const d = window.__dm, a = d.fight().foes[0].men.place(2), s = Math.sign(a.x) || 1; d.cam({ ship: true, from: { x: a.x - s * 3.4, y: a.y + 2.4, z: a.z - 2.6 }, to: { x: a.x, y: a.y + 0.9, z: a.z } }); });
+    } else await near(true);
+    await p.waitForTimeout(h === 1 ? 60 : 900); await shot(`${names[h]}-3-done`);
   }
 });
