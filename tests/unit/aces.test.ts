@@ -27,6 +27,21 @@ describe('heroes who sail with the raiders', () => {
       for (const h of dealAces([HERO.ROOK, HERO.EMBER, HERO.TULLY, HERO.GALE], one, rng(s)).slice(0, 3)) expect([HERO.SILK, HERO.SAFFRON, HERO.NIX, HERO.JUNO]).toContain(h);
     }
   });
+  it('all four of two raiders are at it before half a minute is over, and never two of them warn at once', () => {
+    for (const [one, two] of [[[HERO.SILK, HERO.EMBER], [HERO.GALE, HERO.ROOK]], [[HERO.EMBER, HERO.JUNO], [HERO.NIX, HERO.SILK]]]) {
+      const room = new TestRoom({ seed: 5 }), r = room.room, seen = new Set<string>(); for (const n of ['a', 'b', 'c', 'd']) room.join(n);
+      const at = { at: [0, 0, 0], sail: 1, anchor: 0, speed: 8, pace: 1, holdFire: false, foe: { far: 38, bearing: 1.5, heading: 0 }, foe2: { far: 38, bearing: -1.5, heading: 0 }, aces: one, aces2: two };
+      room.cheat('a', at);
+      // Nobody of ours lifts a hand, so they are kept from being beaten before it is over.
+      for (let i = 0; i < 26 * 60; i++) {
+        if (i % 12 === 0) room.cheat('a', { whole: true, flood: 0.3, hull: 1 });
+        room.step(); let warn = 0;
+        r.state.foes.forEach((f: any, id: number) => { if (acePlay(f.aces) === PLAY.WARNING) { warn++; seen.add(`${id}:${aceOf(f.aces, aceAt(f.aces))}`); } });
+        expect(warn).toBeLessThan(2);
+      }
+      expect([...seen].sort()).toEqual([...one.map((h) => `0:${h}`), ...two.map((h) => `1:${h}`)].sort());
+    }
+  });
   it('come with every raid, and everybody is told who they are', () => {
     const w = meet([]); w.r.battle.gone(w.f, 0); w.r.battle.raid(w.r.sim); w.room.step();
     const n = w.r.state.foes[0].aces; const four = [0, 1, 2, 3].map((k) => aceOf(n, k)); for (const h of four.slice(0, 3)) expect(ACES[h]).toBeDefined(); expect(new Set(four).size).toBe(4); expect(four[3]).toBeGreaterThan(0);

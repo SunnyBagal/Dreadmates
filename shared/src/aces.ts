@@ -8,10 +8,10 @@ import { HERO, HEROES } from './heroes.ts';
 export const ACES: Readonly<Record<number, { warn: number; lasts: number; again: number; near: number }>> = {
   /** Swings over to our deck alone, from as far off as she likes to lie. */
   [HERO.ROOK]: { warn: 1.8, lasts: 0, again: 10, near: 42 },
-  /** Her next three balls are red hot. */
-  [HERO.EMBER]: { warn: 2.6, lasts: 9, again: 9, near: 75 },
-  /** Dives in, and bubbles show where he swims: up he comes over our rail. */
-  [HERO.NIX]: { warn: 1.8, lasts: 0, again: 11, near: 38 },
+  /** Her next three balls are red hot, and stay so until they are fired. The others need not wait for that. */
+  [HERO.EMBER]: { warn: 2.6, lasts: 3, again: 9, near: 75 },
+  /** Dives in, and bubbles show where he swims: up he comes over our rail. He too from as far off as she likes to lie. */
+  [HERO.NIX]: { warn: 1.8, lasts: 0, again: 11, near: 42 },
   /** Whistles, and Figs is off to wet our powder. */
   [HERO.JUNO]: { warn: 2.4, lasts: 0, again: 13, near: 60 },
   /** Her three worst holes shut at once. */
@@ -31,7 +31,7 @@ export const GRANDS: Readonly<Record<number, { /** other words than ours have fo
   /** Every gunner of hers swings over at once. */
   [HERO.ROOK]: { cry: "Your ship is mine!", warn: 2.4, lasts: 0, from: 0, near: 42 },
   /** Her whole broadside again at once, and red hot. */
-  [HERO.EMBER]: { cry: "Burn, burn, burn!", warn: 2.8, lasts: 7, from: 0, near: 75 },
+  [HERO.EMBER]: { cry: "Burn, burn, burn!", warn: 2.8, lasts: 3, from: 0, near: 75 },
   /** Every hole in her shut. */
   [HERO.TULLY]: { cry: "You'll never sink us!", warn: 3.4, lasts: 0, from: 0, near: 110 },
   /** The great wave, from behind her and on to us. Take it on the stern or the bow. */
@@ -42,8 +42,8 @@ export const GRANDS: Readonly<Record<number, { /** other words than ours have fo
 /** `first`: seconds into the fight before anybody calls one. `apart`: between any two big things of theirs, whichever ship they come from. `up`: how much of a felled man Saffron's supper gives back. `balls`: Ember's, red hot. `ahead`: metres past her at which the wave stands up. */
 export const GRAND = { first: 15, apart: 2.5, up: 0.5, balls: 4, ahead: 12 } as const;
 
-/** The first of them stands here among her men, and the second behind him. `hot`: balls. `slow`: the most way we keep in Gale's lull, metres a second. `soup`: what each man gets back. `shut`: holes. `first`: seconds before the first does anything, and `apart`, between one and the other. */
-export const ACE = { man: 2, /** who plays the first, the second, the third and the fourth of them: the captain last, for he has a wheel to mind */ men: [2, 3, 1, 0], /** how many of the four are to have a power */ able: 3, /** and how many of them use it in the first raid a new crew ever meets */ gentle: 1, hot: 3, slow: 2.5, soup: 70, shut: 3, /** seconds our guns want for dry powder after Figs */ wet: 6, /** seconds under water */ dive: 3.2, /** seconds one with something that hides or slows waits for the right moment before he does it anyway */ patient: 5, first: 4, apart: 2 } as const;
+/** The first of them stands here among her men, and the second behind him. `hot`: balls. `slow`: the most way we keep in Gale's lull, metres a second. `soup`: what each man gets back. `shut`: holes. `first`: seconds before the first does anything, `then` how much later each of the others may, and `apart`, between one and the other. */
+export const ACE = { man: 2, /** who plays the first, the second, the third and the fourth of them: the captain last, for he has a wheel to mind */ men: [2, 3, 1, 0], /** how many of the four are to have a power */ able: 3, /** and how many of them use it in the first raid a new crew ever meets */ gentle: 1, hot: 3, slow: 2.5, soup: 70, shut: 3, /** seconds our guns want for dry powder after Figs */ wet: 6, /** seconds under water */ dive: 3.2, /** seconds one with something that hides or slows waits for the right moment before he does it anyway */ patient: 5, first: 4, then: 3, apart: 2 } as const;
 
 /** In twenty-one bits: who the four are, how far it has got, which of them is at it, and whether it is their ultimate. */
 export const packAces = (heroes: readonly number[], play: number, which: number, grand = false): number => heroes.reduce((n, h, k) => n | h << k * 4, 0) | play << 16 | which << 18 | (grand ? 1 << 20 : 0);

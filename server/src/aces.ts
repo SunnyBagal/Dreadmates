@@ -22,7 +22,7 @@ export class Aces {
   constructor(st: VoyageState, foe: Foe) { this.st = st; this.foe = foe; }
 
   /** `gentle`: a crew's very first raider. They meet the faces and the names, one power, and no ultimate. */
-  deal(heroes: number[], gentle = false): void { this.heroes = heroes; this.able = gentle ? ACE.gentle : heroes.length; this.play = PLAY.READY; this.which = this.left = this.pause = 0; this.rest = ACE.men.map((_, k) => ACE.first + k * 5); this.grand = false; this.due = GRAND.first; const able = heroes.map((_, k) => k).filter((k) => GRANDS[heroes[k]]); this.has = able.length && !gentle ? able[(heroes.reduce((n, h) => n * 11 + h, 0)) % able.length] : -1; this.show(); }
+  deal(heroes: number[], gentle = false): void { this.heroes = heroes; this.able = gentle ? ACE.gentle : heroes.length; this.play = PLAY.READY; this.which = this.left = this.pause = 0; this.rest = ACE.men.map((_, k) => ACE.first + k * ACE.then); this.grand = false; this.due = GRAND.first; const able = heroes.map((_, k) => k).filter((k) => GRANDS[heroes[k]]); this.has = able.length && !gentle ? able[(heroes.reduce((n, h) => n * 11 + h, 0)) % able.length] : -1; this.show(); }
   /** The man who is at it, or was last. */
   private get man(): number { return ACE.men[this.which]; }
   get hero(): number { return this.heroes[this.which] ?? 0; }
