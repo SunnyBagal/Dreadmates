@@ -72,7 +72,7 @@
 
 **The sea is calm near islands.** `shelter` is part of the shared wave formula and of its shader copy, so a ship at a pier, a swimmer and the picture agree. It also makes docking safe in a storm.
 
-**Harbours are havens.** Raiders are not sent within 40 m of an island's shore, and one who follows you there turns away and leaves. So nobody can be trapped at a dock, and the danger is on the crossing. The first raider comes about nine seconds after you leave harbour with a chest aboard; without one, about 75 seconds after leaving.
+**Harbours are havens.** Raiders are not sent within 40 m of an island's shore, and one who follows you there turns away and leaves. So nobody can be trapped at a dock, and the danger is on the crossing. The first raider comes about nine seconds after you leave harbour with a chest aboard; without one, after about 75 seconds of open sea, and the next 150 seconds after a raid (round 7).
 
 **Bo knows the islands.** Look at one and press T: he sails there, keeps off rocks and shallows, and lays her alongside. The last few metres are warped in on a fixed curve, because steering a sailing ship to a stop beside a pier was slow and sometimes missed. Pressing T ashore calls the ship to you, so nobody is left behind.
 
@@ -335,3 +335,5 @@
 **T straight at the gold mark means that island, at any distance.** Anywhere else T takes the nearest island within 900 m, and the one she is moored at hides none behind it.
 
 **With half her men down a raider mends at about a third of the speed,** so that beating her crew helps to sink her.
+
+**About one raid a voyage.** The fights are even, so more of them take too much: at 1.7 raids a lone player lost the ship in 70% of voyages, at one in 44%. Good hands alone afford the Galleon by voyage 6, poor hands in 85% of cases within ten.
