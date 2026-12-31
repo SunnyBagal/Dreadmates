@@ -33,7 +33,7 @@
 - Fights of four people against two raiders are often not over after six minutes in simulation.
 - Whether Bo should patch a little earlier: more raiders were sunk that way (35 of 60 against 25), but 60 raids do not prove it.
 - The second pistol shot at 150 ms missed in 4 of 17 runs on the builds of 31 December before Bo kept the wheel, and in none of 16 after. The cause was never found.
-- Raiders' strength for a crew of three was not measured, nor the four new pairs of heroes.
+- The four new pairs of heroes were not measured by themselves. A crew of four (40%) and a pair against one player (about 55%) lie at the edges of what was wanted; the numbers are `RAID` in `server/src/battle.ts`.
 - Bo lying alongside in a storm was not measured.
 
 - **T twice among rocks** holds the place in only 13 of 24 simulated cases (round 7): she swerves round a rock and Bo loses his place beside her.
