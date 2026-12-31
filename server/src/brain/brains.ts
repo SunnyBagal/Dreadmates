@@ -2,7 +2,9 @@ import { BODIES,
   ACT, BO, BTN, FOOD, FRAME, HELM, HERO, ISLANDS, ITEM, LAIR, LEAK, LOOT, PLAYER, ORDER, RAIDER_SIZE, ROCKS, STATION, TRADER, TREASURE, berthOf, clamp, foeOf, groundHeight, inWreck, inland, islandAt, isBucket, isClimbing, leakage, onDeck, onFoe, onShip, shutSide, shipToWorld, sightNow, stationById, worldToShip, worldY, wrapAngle,
   type PlayerInput, type Vec3,
 } from '@dreadmates/shared';
+import { MOOD } from '../captain.ts';
 import { FOE, type Foe } from '../foe.ts';
+import { PRESS } from '../pilot.ts';
 import { choose } from './foes.ts';
 import type { LootSchema, PlayerSchema } from '../schema.ts';
 import { GUNNER, PRIZED } from './kinds.ts';
@@ -27,6 +29,8 @@ const LED = 20;
 const BREATH = 6;
 /** Metres from which a raider we are after is one to sail after, and not one to fight. */
 const OFF = 150, CLOSE = 80;
+/** How full of water she is when she is as good as beaten. */
+const BEATEN = 0.3;
 /** Seconds from sinking at which Bo lets go of the wheel in a fight to patch her, if nobody else has. */
 const DROWNING = 45;
 /** Seconds from the berth he was sent to within which he passes loose cargo by. */
@@ -185,6 +189,17 @@ export class Brains {
   private unseen = 0; private cried = false;
   /** He has warned that she would sink if he took her in, and waits to be told again. */
   private warned = false;
+  /** Which raiders have been near enough to fight us. */
+  private met = 0;
+  /** One that has fought us and is beaten does not get away to mend herself: with no other order he goes after her, while she can be seen and we are fit for it. */
+  private press(): void {
+    const { st, sim, helm, battle } = this.world, e = this.foe, bo = this.mindOf(BO), was = helm.press;
+    for (const f of battle.foes) if (!f.sailing) this.met &= ~(1 << f.id); else if (flat(f, sim) < OFF) this.met |= 1 << f.id;
+    const far = e ? flat(e, sim) : 0;
+    helm.press = !!e && !!bo && !bo.down && bo.order === ORDER.NONE && !this.steered && !helm.hunt && helm.loose && sim.anchor < 0.02 && (this.met >> e.id & 1) === 1
+      && (e.flood > BEATEN || e.captain.mood === MOOD.AWAY) && far < PRESS && far < sightNow(st.t, st.storm) + RAIDER_SIZE && !helm.unfit(sim);
+    if (helm.press && !was && far > OFF) this.say(bo!, 'after', 30);
+  }
   /** After her for as long as she can be seen, and nobody has said anything newer. */
   private pursue(dt: number): void {
     const { st, sim, helm } = this.world;
@@ -398,7 +413,7 @@ export class Brains {
     for (const p of this.folk) this.still.set(p.slot, p.held || Math.hypot(p.vx, p.vz) > 1.2 ? 0 : (this.still.get(p.slot) ?? 0) + dt);
     for (let i = 0; i < st.guards.length; i++) { const g = st.guards[i], id = g.nth * 32 + g.act; if (id !== this.acts[i]) { this.acts[i] = id; this.began[i] = st.t; } }
     for (const p of this.folk) if (!p.bot) this.trailOf(p).mark(p);
-    this.pursue(dt);
+    this.press(); this.pursue(dt);
     this.keeper = this.minder();
     this.post();
     if ((this.planned -= dt) <= 0) { this.planned = 0.4; this.plan(); }
