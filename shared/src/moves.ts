@@ -116,6 +116,10 @@ export const PAIRS: readonly Pair[] = [
   { id: 'landing', heroes: [HERO.SAFFRON, HERO.ROOK], word: 'Hot landing!', line: 'Fed at the pot, Rook lands in a ring of fire.' },
   { id: 'done', heroes: [HERO.SAFFRON, HERO.EMBER], word: 'Well done!', line: 'A burning hand on the keg makes twice the blaze.' },
   { id: 'delivery', heroes: [HERO.JUNO, HERO.NIX], word: 'Special delivery!', line: "Loot Figs drops in Nix's current swims home by itself." },
+  { id: 'nailed', heroes: [HERO.MARLOW, HERO.ROOK], word: 'Nailed it!', line: 'Rook lands boots first on a man Marlow has nailed down, and he does not get up.' },
+  { id: 'hotiron', heroes: [HERO.MARLOW, HERO.SAFFRON], word: 'Strike while it is hot!', line: "Fed at the pot, Marlow's iron sets fire to whatever it bites." },
+  { id: 'fuse', heroes: [HERO.WICK, HERO.EMBER], word: 'Short fuse!', line: "A flare over Ember's keg sets it off at once." },
+  { id: 'flash', heroes: [HERO.WICK, HERO.SILK], word: 'Flash powder!', line: 'A double that bursts under the flare goes up in a white flash that hurts.' },
 ];
 
 /** What stands in the world by somebody's ability. See `Work`. */
