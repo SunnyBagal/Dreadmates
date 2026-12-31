@@ -1,4 +1,5 @@
 import { ACE, ACES, GRAND, GRANDS, HERO, PLAY, SWELL, hullHalfWidth, onShip, packAces, shipToWorld, worldToShip, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import { MOOD } from './captain.ts';
 import type { Foe, Sim } from './foe.ts';
 import type { VoyageState } from './schema.ts';
 
@@ -14,6 +15,8 @@ export class Aces {
   private grand = false; private has = -1; private due = 0;
   /** Shared by both raiders. */
   stage: Stage = { free: 0 };
+  /** So many seconds before any gun of ours can be fired. */
+  wets: (seconds: number) => void = () => {};
   private w: Vec3 = { x: 0, y: 0, z: 0 };
   private foe: Foe; private st: VoyageState;
   constructor(st: VoyageState, foe: Foe) { this.st = st; this.foe = foe; }
@@ -51,7 +54,7 @@ export class Aces {
       if (this.calls(far, send)) return;
       for (let k = 0; k < this.heroes.length; k++) {
         const h = this.heroes[k];
-        if (!ACES[h] || this.rest[k] > 0 || far > ACES[h].near || !this.free(k) || !this.wants(h)) continue;
+        if (!ACES[h] || this.rest[k] > 0 || far > ACES[h].near || !this.free(k) || !this.wants(h) || !this.ripe(h, k)) continue;
         this.which = k; this.play = PLAY.WARNING; this.left = ACES[h].warn; this.stage.free = this.st.t + this.left + GRAND.apart; this.show();
         send('news', `ace-${h}`);
         return;
@@ -63,7 +66,7 @@ export class Aces {
     if (this.play === PLAY.WARNING) {
       if (!crew.up(this.man)) { if (this.grand) this.cry('lost', send); return this.end(); }
       if (this.left > 0) return;
-      if (this.grand) { this.cry('on', send); this.strikes(h, ours, def, pose); } else this.does(h, def, pose);
+      if (this.grand) { this.cry('on', send); this.strikes(h, ours, def, pose); } else this.does(h, def, pose, send);
       if (!lasts) return this.end();
       this.play = PLAY.ON; this.left = lasts; this.show();
     }
@@ -101,9 +104,15 @@ export class Aces {
     if (h === HERO.GALE) { const dir = Math.atan2(ours.x - foe.x, ours.z - foe.z), on = SWELL.off + GRAND.ahead; Object.assign(this.st.swell, { x: foe.x + Math.sin(dir) * on, z: foe.z + Math.cos(dir) * on, dir, from: this.st.t }); }
   }
   /** On a rope from her deck to ours, `along` metres from where it would have put him. */
-  private crosses(i: number, def: ShipDef, pose: Pose, along = 0): void {
+  private crosses(i: number, def: ShipDef, pose: Pose, along = 0, under = 0): void {
     const { p } = this.foe.crew!.fencers.men[i], w = shipToWorld(this.foe.pose, p.x, p.y, p.z, this.w), l = worldToShip(pose, w.x, w.y, w.z, w), z = Math.min(def.bow - 3.5, Math.max(def.stern + 4, l.z + along));
-    this.foe.crew!.fencers.launch(i, true, l, Math.sign(l.x) * (hullHalfWidth(def, z) - 1.1), def.deck, z);
+    this.foe.crew!.fencers.launch(i, true, l, Math.sign(l.x) * (hullHalfWidth(def, z) - 1.1), def.deck, z, under);
+  }
+  /** They work together: what hides her or slows us is kept for when she comes in to board, crosses our stern or runs to mend. Not for ever. */
+  private ripe(h: number, k: number): boolean {
+    if (h !== HERO.SILK && h !== HERO.GALE || this.rest[k] < -ACE.patient) return true;
+    const { mood } = this.foe.captain;
+    return mood === MOOD.BOARD || mood === MOOD.RAKE || mood === MOOD.AWAY;
   }
   /** Is there any point in it now? */
   private wants(h: number): boolean {
@@ -111,14 +120,17 @@ export class Aces {
     if (h === HERO.TULLY) return foe.hurts.open > 0;
     if (h === HERO.SAFFRON) return crew.fencers.men.some((_, i) => crew.up(i) && crew.health(i) < 0.75);
     // Not to an empty deck.
-    if (h === HERO.ROOK) return [...this.st.players.values()].some((p) => onShip(p.frame) && this.st.hp[p.slot] > 0);
+    if (h === HERO.ROOK || h === HERO.NIX) return [...this.st.players.values()].some((p) => onShip(p.frame) && this.st.hp[p.slot] > 0);
     return true;
   }
-  private does(h: number, def: ShipDef, pose: Pose): void {
+  private does(h: number, def: ShipDef, pose: Pose, send: (type: string, m: unknown) => void): void {
     const { foe } = this, crew = foe.crew!, i = this.man;
     if (h === HERO.EMBER) foe.tricks.hot = Math.max(foe.tricks.hot, ACE.hot);
     if (h === HERO.TULLY) for (let n = 0; n < ACE.shut; n++) { const w = foe.hurts.worst(); if (w) foe.hurts.patch(w, 99); }
     if (h === HERO.SAFFRON) crew.feed(ACE.soup);
     if (h === HERO.ROOK) this.crosses(i, def, pose);
+    // Aft of where anybody looks for him.
+    if (h === HERO.NIX) this.crosses(i, def, pose, -4, ACE.dive);
+    if (h === HERO.JUNO) { this.wets(ACE.wet); send('news', 'figs'); }
   }
 }

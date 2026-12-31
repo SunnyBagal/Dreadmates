@@ -2,7 +2,7 @@ import { HERO, HEROES } from './heroes.ts';
 
 /**
  * Heroes who sail with the raiders: every man of hers plays one, never one of our own crew while there are others. The powers of those listed here they have too. What each does there is seen coming, and whoever hurts him while he is at it
- * puts a stop to it. They have less in hand than ours, and it comes back sooner. Nix and Juno stay ashore: to be dragged under or robbed by a monkey is only a nuisance.
+ * puts a stop to it. They have less in hand than ours, and it comes back sooner. None of it takes anybody's legs or eyes away: that is no fun to be given.
  * Seconds of warning, seconds it then lasts, seconds before he does it again, and how near we must be.
  */
 export const ACES: Readonly<Record<number, { warn: number; lasts: number; again: number; near: number }>> = {
@@ -10,6 +10,10 @@ export const ACES: Readonly<Record<number, { warn: number; lasts: number; again:
   [HERO.ROOK]: { warn: 1.8, lasts: 0, again: 14, near: 42 },
   /** Her next two balls are red hot. */
   [HERO.EMBER]: { warn: 2.6, lasts: 9, again: 13, near: 75 },
+  /** Dives in, and bubbles show where he swims: up he comes over our rail. */
+  [HERO.NIX]: { warn: 1.8, lasts: 0, again: 16, near: 38 },
+  /** Whistles, and Figs is off to wet our powder. */
+  [HERO.JUNO]: { warn: 2.4, lasts: 0, again: 18, near: 60 },
   /** Her two worst holes shut at once. */
   [HERO.TULLY]: { warn: 3, lasts: 0, again: 16, near: 110 },
   /** Takes the wind out of our sails. */
@@ -39,7 +43,7 @@ export const GRANDS: Readonly<Record<number, { warn: number; lasts: number; from
 export const GRAND = { first: 22, apart: 2.5, up: 0.5, balls: 4, ahead: 12 } as const;
 
 /** The first of them stands here among her men, and the second behind him. `hot`: balls. `slow`: the most way we keep in Gale's lull, metres a second. `soup`: what each man gets back. `shut`: holes. `first`: seconds before the first does anything, and `apart`, between one and the other. */
-export const ACE = { man: 2, /** who plays the first, the second, the third and the fourth of them: the captain last, for he has a wheel to mind */ men: [2, 3, 1, 0], /** how many of the four are to have a power */ able: 3, hot: 2, slow: 3.5, soup: 45, shut: 2, first: 7, apart: 4 } as const;
+export const ACE = { man: 2, /** who plays the first, the second, the third and the fourth of them: the captain last, for he has a wheel to mind */ men: [2, 3, 1, 0], /** how many of the four are to have a power */ able: 3, hot: 2, slow: 3.5, soup: 45, shut: 2, /** seconds our guns want for dry powder after Figs */ wet: 4, /** seconds under water */ dive: 3.2, /** seconds one with something that hides or slows waits for the right moment before he does it anyway */ patient: 5, first: 7, apart: 4 } as const;
 
 /** In twenty-one bits: who the four are, how far it has got, which of them is at it, and whether it is their ultimate. */
 export const packAces = (heroes: readonly number[], play: number, which: number, grand = false): number => heroes.reduce((n, h, k) => n | h << k * 4, 0) | play << 16 | which << 18 | (grand ? 1 << 20 : 0);

@@ -1,5 +1,5 @@
 import {
-  EYE, FRAME, ITEM, MEN, VERB, RAIDER, manSlot, foeOf, RAIDERS, RAIDER_POSTS, MAN_HEAD, approach, flyBall, gunOf, hitsHead, passes, shipToWorld, wields, worldToShip, worldY, wrapAngle,
+  EYE, FRAME, ITEM, MEN, VERB, RAIDER, manSlot, foeOf, RAIDERS, RAIDER_POSTS, sidestep, MAN_HEAD, approach, flyBall, gunOf, hitsHead, passes, shipToWorld, wields, worldToShip, worldY, wrapAngle,
   type Pose, type Sea, type ShipDef, type Timber, type Vec3,
 } from '@dreadmates/shared';
 import { Past, type ShotNews } from './arsenal.ts';
@@ -101,7 +101,7 @@ export class Raiders implements Targets {
       POSTS.forEach((post, i) => {
         if (!(post.crosses || this.armed) || this.hp[i] <= 0) return;
         const to = post.crosses ? post.x * side : post.x, p = this.fencers.men[i].p, here = this.fencers.posted(i), low = this.ducks(i, here, dt);
-        if (here) p.x = approach(p.x, to, RAIDERS.walk * dt);
+        if (here) { p.x = approach(p.x, to, RAIDERS.walk * dt); if (i && !low && !quiet) p.z = approach(p.z, post.z + sidestep(this.foe.id, i, this.st.t), RAIDERS.walk * 0.6 * dt); }
         const mark = quiet || this.foe.adrift || !here || p.x !== to || this.plights.on(i, VERB.BLIND) || low || this.foe.tricks.at(i) || this.foe.aces.at(i) ? undefined : this.mark(ours, i);
         // Nobody to shoot at: he waits with his musket down, ready to take aim.
         this.wait[i] = mark ? this.wait[i] - dt : Math.max(this.wait[i], RAIDERS.aim + 0.5);

@@ -80,7 +80,7 @@ export class Battle {
     berthFoes(st);
     this.ruses = new Ruses(st);
     this.foes = Array.from({ length: FOES }, (_, i) => new Foe(st, i, this.ruses));
-    this.foes.forEach((f) => { f.aces.stage = f.tricks.stage = this.foes[0].aces.stage; });
+    this.foes.forEach((f) => { f.aces.wets = (s) => { this.drown(s); }; f.aces.stage = f.tricks.stage = this.foes[0].aces.stage; });
   }
   /** Is any raider there at all, in whatever state? */
   get any(): boolean { return this.foes.some((f) => f.is !== FOE.NONE); }

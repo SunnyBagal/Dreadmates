@@ -11,9 +11,9 @@ import { surface } from './scene/water.ts';
 const PIECES = 10, FLIES = 0.4, FALLS = 0.8;
 const GONE = new THREE.Matrix4().makeScale(0, 0, 0);
 /** What a man's hands are at while he does it. See `busy` in the crew's mesh. */
-const LULL = 4, TOOLS = 5;
+const LULL = 4, TOOLS = 5, DIVE = 6;
 /** What a hero's power looks like while he is about it: a captain's trick, or one of its own. */
-const LOOKS: Record<number, number> = { [HERO.ROOK]: TRICK.HOOK, [HERO.EMBER]: TRICK.HOT, [HERO.SILK]: TRICK.SMOKE, [HERO.SAFFRON]: TRICK.SMOKE, [HERO.GALE]: LULL, [HERO.TULLY]: TOOLS };
+const LOOKS: Record<number, number> = { [HERO.ROOK]: TRICK.HOOK, [HERO.EMBER]: TRICK.HOT, [HERO.SILK]: TRICK.SMOKE, [HERO.SAFFRON]: TRICK.SMOKE, [HERO.GALE]: LULL, [HERO.TULLY]: TOOLS, [HERO.NIX]: DIVE, [HERO.JUNO]: LULL };
 /** They stand up to it, in plain sight over the rail: whoever is told to shoot him must be able to see him. Saffron stirs. */
 const heroHands = (h: number): number => (h === HERO.SAFFRON ? 3 : 4);
 const SEATS = FOES * 2;
@@ -43,6 +43,7 @@ export class TrickView {
   /** `byte` is what the server says of her captain, and `aces` of the heroes aboard. After she and her men have been placed. */
   draw(f: FoeView, byte: number, aces: number, def: ShipDef, ours: Pose, fx: BattleFx, audio: Audio, ear: THREE.Vector3, speed: number, t: number, dt: number): void {
     f.men.trick = -1;
+    if (f.seen) for (let i = 0; i < f.men.over.length; i++) this.bubbles(f, i, ours, fx, dt);
     this.one(f, f.id, f.seen ? trickOf(byte) : 0, playOf(byte), trickMan(byte), HANDS_AT[trickOf(byte)], spotOf(byte), def, ours, fx, audio, ear, speed, t, dt);
     const which = aceAt(aces), h = aceOf(aces, which), p = acePlay(aces), look = LOOKS[h] ?? 0;
     // Only Silk's smoke and Gale's lull go on being seen after the warning.
@@ -91,6 +92,13 @@ export class TrickView {
       else if (hot && r() < 0.6) fx.sparkAt(p.x, p.y + 0.75, p.z, this.vx + (r() - 0.5) * 2.4, 3 + r() * 3, this.vz + (r() - 0.5) * 2.4, 0.07, 0.8);
       else fx.puffAt(p.x, p.y + 0.85, p.z, this.vx * 0.8 + (r() - 0.5) * 0.8, 2.6 + r() * 1.4, this.vz * 0.8 + (r() - 0.5) * 0.8, 0.4, 1.7, hot ? 0.3 : -0.65, hot ? 0.45 : 0.75);
     }
+  }
+  /** Somebody swims for our side under water: white water over him all the way, so that he can be met. */
+  private bubbles(f: FoeView, i: number, ours: Pose, fx: BattleFx, dt: number): void {
+    const at = f.men.place(i), r = Math.random;
+    if (!f.men.over[i] || at.y > -0.4 || !f.men.stands(i)) return;
+    const p = shipToWorld(ours, at.x, at.y, at.z, this.p);
+    for (let n = dt * 45; n > r(); n--) fx.puffAt(p.x + (r() - 0.5) * 1.3, 0.25 + r() * 0.4, p.z + (r() - 0.5) * 1.3, (r() - 0.5) * 1.6, 1.2 + r() * 1.8, (r() - 0.5) * 1.6, 0.4 + r() * 0.3, 0.9, 0.25, 0.85);
   }
   /** Gale draws the wind in: wisps from our sail to his hands. */
   private lull(f: FoeView, e: { due: number }, at: { x: number; y: number; z: number }, ours: Pose, warns: boolean, fx: BattleFx, dt: number): void {

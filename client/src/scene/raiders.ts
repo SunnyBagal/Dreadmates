@@ -1,4 +1,4 @@
-import { FOE_MEN, FRAME, ITEM, MEN, RAIDER, RAIDERS, RAIDER_POSTS, STATION, approach, clamp, wrapAngle } from '@dreadmates/shared';
+import { FOE_MEN, FRAME, ITEM, MEN, RAIDER, RAIDERS, RAIDER_POSTS, STATION, approach, sidestep, clamp, wrapAngle } from '@dreadmates/shared';
 import { M } from '../timeline.ts';
 import type { CrewMesh, CrewView } from './crew.ts';
 
@@ -66,10 +66,10 @@ export class RaiderCrew {
         if (up && blows !== this.blows[i] && this.blows[i] >= 0) { this.since[i] = 0; this.cut[i] = T[m + M.cut]; this.began[i] = true; }
         this.blows[i] = blows;
       } else {
-        const goal = post.crosses ? post.x * side : post.x, off = goal - at.x;
+        const goal = post.crosses ? post.x * side : post.x, off = goal - at.x, spot = post.z + sidestep(this.id, i, t), aside = spot - at.z;
         this.blows[i] = -1; walking = up && Math.abs(off) > 0.01;
-        if (up) { at.x = approach(at.x, goal, RAIDERS.walk * dt); at.y = post.y; at.z = approach(at.z, post.z, dt); }
-        speed = walking ? RAIDERS.walk : 0;
+        if (up) { at.x = approach(at.x, goal, RAIDERS.walk * dt); at.y = post.y; if (!this.low[i]) at.z = approach(at.z, spot, RAIDERS.walk * 0.6 * dt); }
+        speed = walking ? RAIDERS.walk : up && !this.low[i] && Math.abs(aside) > 0.03 ? RAIDERS.walk * 0.6 : 0;
         const face = !post.crosses ? (this.gun ? to : 0) : walking ? Math.sign(off) * Math.PI / 2 : to;
         if (up) this.yaw[i] += wrapAngle(face - this.yaw[i]) * still;
       }

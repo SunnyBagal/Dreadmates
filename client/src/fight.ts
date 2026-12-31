@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  FOES, MEN, floatsFor, GUN, LOOT, BODIES, MORTAR, RAIDER, STATION, ballAt, barrel, clamp, groundHeight, hullHalfWidth, launch, layOf, muzzle, reloadOf, shipToWorld, sweepShip, traverseOf, WARE,
+  ACE, FOES, MEN, floatsFor, GUN, LOOT, BODIES, MORTAR, RAIDER, STATION, ballAt, barrel, clamp, groundHeight, hullHalfWidth, launch, layOf, muzzle, reloadOf, shipToWorld, sweepShip, traverseOf, WARE,
   type PlayerInput, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
@@ -33,6 +33,7 @@ const NEWS: Record<string, string> = {
   'trick-smoke': 'Her captain is lighting a smoke pot! Shoot him before she is hidden.', 'trick-hot': 'They are heating shot! Hit the man at the brazier, or keep clear of that rail.',
   'trick-hook': 'He is swinging a boarding hook! Shoot him before he throws.', 'trick-hooked': 'A hook on our rail! Cut the line with your sword.',
   'ace-1': 'Rook is with them, and swings a hook! Shoot before that lands on our deck.', 'ace-2': 'Ember is with them, heating shot! Shoot at the brazier.',
+  'ace-3': 'Nix is with them, and dives in! Follow the bubbles, and meet that swimmer at our rail.', 'ace-8': 'Juno is with them, whistling for Figs! Shoot now, or it is wet powder for us.', figs: 'Figs has been in our powder! Give the guns a moment to dry.',
   'ace-4': 'Tully is with them, mending her side! One hit stops the hammer.', 'ace-5': 'Gale is with them, and after our wind! Shoot now, or lose our way.',
   'ace-6': 'Silk is with them, about to hide the ship! Shoot now.', 'ace-7': 'Saffron is with them, dishing out soup! Spill it, or they all heal.',
   'trick-cut': 'The line is cut!', 'trick-spoilt': 'That put a stop to it!',
@@ -292,6 +293,7 @@ export class Fight {
       } else { this.tell(NEWS[m.id] ?? ''); if (m.id === 'sunk') this.audio.bell(5); }
       if (m.id === 'raised') this.audio.coins(false);
       if (m.id === 'new-ship') this.loading.fill(0);
+      if (m.id === 'figs') for (let i = 0; i < this.loading.length; i++) this.loading[i] = Math.max(this.loading[i], ACE.wet);
       return;
     }
     if (type === 'blast') { this.shake = Math.max(this.shake, explode(m, this.fx, this.spray, this.wake, this.audio, sea, camera)); return; }
