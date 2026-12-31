@@ -55,6 +55,12 @@ test('M opens the sea chart, the captain clicks an island and the open sea, and 
   // It unrolls first, and is narrower until it has.
   await chart.evaluate((e) => Promise.all(e.getAnimations().map((x) => x.finished)));
   const box = (await chart.boundingBox())!, to = (x: number, z: number) => a.mouse.move(box.x + box.width * (0.5 - (x - CHART.x) / CHART.wide / 2), box.y + box.height * (0.5 - (z - CHART.z) / CHART.tall / 2));
+  // The raider is drawn as soon as the compass has her, and is gone from the chart once out of sight. Nothing else on it is this red before a course is set.
+  const red = () => a.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('#chart canvas')!, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 141) < 6 && Math.abs(d[i + 1] - 31) < 6 && Math.abs(d[i + 2] - 20) < 6) n++; return n; });
+  await expect(a.locator('#foe-line')).not.toBeEmpty(); await expect.poll(red).toBeGreaterThan(20);
+  if (process.env.SHOT) await a.screenshot({ path: process.env.SHOT.replace('.png', '-raider.png') });
+  // In a storm nobody sees 600 metres.
+  await send(a, { storm: 1, foe: { far: 600, bearing: 1.5, heading: 0 }, holdFire: true }); await expect.poll(red).toBe(0); await send(a, { storm: 0 });
   await to(TRADER.x, TRADER.z); await expect(chart.locator('p')).toContainText('Bo sails to Penny Cay');
   if (process.env.SHOT) await a.screenshot({ path: process.env.SHOT });
   const loaded = await a.evaluate(() => window.__dm.controls.firing);
