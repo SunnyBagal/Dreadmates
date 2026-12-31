@@ -92,6 +92,13 @@ describe('her crew under a rifle', () => {
     w.r.battle.holdFire = false; const shots = () => w.room.sent.filter((m) => m.type === 'shot' && m.m.slot === -1).length;
     w.until(() => { w.r.state.hp[w.a.slot] = 100; return shots() > 0; }, 40); expect(shots()).toBeGreaterThan(0);
   });
+  it('her captain shot under full sail, a gunner steers her within ten seconds or so, and she has way on again', () => {
+    const w = becalmed(0); w.room.cheat('a', { foe: { far: 110, bearing: 1.5, heading: 0 }, holdFire: true }); w.room.run(2);
+    w.f.crew.strike(0, 999); let slowest = 99, n = 0;
+    for (; n < 10 * 60 && !w.f.crew.steered; n++) { w.room.step(); slowest = Math.min(slowest, w.f.speed); }
+    expect(n / 60).toBeGreaterThan(4); expect(w.f.crew.steered).toBe(true);
+    w.room.run(12); expect(w.f.sailing).toBe(true); expect(w.f.speed).toBeGreaterThan(Math.max(2, slowest));
+  });
   it('drifts with nobody at the wheel, until one of her gunners has gone to it, and then another', () => {
     const w = becalmed(0), { crew } = w.f; crew.strike(0, 999); w.room.run(RAIDERS.relief - 1); expect(crew.steered).toBe(false);
     for (let men = 3; men > 0; men--) {

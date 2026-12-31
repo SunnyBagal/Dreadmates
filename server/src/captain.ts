@@ -8,13 +8,15 @@ export const MOOD = { /** Broadside to broadside. */ BEAM: 0, /** Across our ste
 
 /** How he sails: metres off he likes to lie, and closes to on a ship in trouble; when he thinks us in trouble; and when he has had enough himself. */
 export const CAPTAIN = {
-  range: 38, close: 23, weak: 0.4, wet: 0.45,
+  /** What a captain with new hands does otherwise: see below for what each is. */
+  raw: { weak: 0.4, wet: 0.45, worn: 0.6, awash: 0.42, runs: 1, bored: 26 },
+  range: 38, close: 23, weak: 0.5, wet: 0.35,
   /** How sharply he turns in or out to keep his distance: under way beside us, and going round us within `near` metres. Gently, so his guns stay on us. */
   swing: 0.45, turn: 0.4, near: 60,
   /** Hull and water at which he turns away to mend, how often he will, for how long at most, and how far he runs. */
-  worn: 0.6, awash: 0.42, runs: 1, away: 34, off: 102,
+  worn: 0.8, awash: 0.3, runs: 3, away: 34, off: 102,
   /** Seconds broadside to broadside before he tries our stern, how long he gives it, and how far behind us he crosses. */
-  bored: 26, rake: 30, astern: 27,
+  bored: 16, rake: 30, astern: 27,
   /** Metres behind which a chaser has kept up: no use running from him. */
   chased: 48,
   /** Chests sold before they board anybody, seconds we lie still before they think of it, how often they try, for how long, and how fast they haul the two ships together. */
@@ -45,14 +47,14 @@ export class Captain {
 
   /** One step at her wheel. `other` is the raider she hunts with, if there is one. */
   step(f: Foe, ours: Sim, def: ShipDef, other: Foe | undefined, dt: number): void {
-    const { st } = this, dx = ours.x - f.x, dz = ours.z - f.z, far = Math.hypot(dx, dz), to = Math.atan2(dx, dz);
+    const { st } = this, how = f.raw ? CAPTAIN.raw : CAPTAIN, dx = ours.x - f.x, dz = ours.z - f.z, far = Math.hypot(dx, dz), to = Math.atan2(dx, dz);
     this.since += dt;
     // Which side of us she lies on, and how far along.
     const side = Math.sign(abreast(f, ours)) || 1, pair = other && other.is === FOE.SAILING && !other.boarded && Math.hypot(other.x - ours.x, other.z - ours.z) < 110 ? other : undefined;
-    const weak = st.hull < CAPTAIN.weak || ours.flood > CAPTAIN.wet || (st.players.size > 0 && this.hands() <= 1);
+    const weak = st.hull < how.weak || ours.flood > how.wet || (st.players.size > 0 && this.hands() <= 1);
     this.still = ours.speed < 1.5 ? this.still + dt : 0;
     const crew = f.crew, settle = f.fought > CAPTAIN.settle, fit = crew !== undefined && crew.hands > 1 && f.flood < 0.5 && (settle ? this.tries <= CAPTAIN.tries : this.tries < CAPTAIN.tries && (st.voyage ?? 0) >= CAPTAIN.bold);
-    const hurt = f.crew !== undefined && f.crew.hands > 0 && this.runs < CAPTAIN.runs && f.hurts.open > 1 && (f.hurts.hull < CAPTAIN.worn - this.runs * 0.25 || f.flood > CAPTAIN.awash + this.runs * 0.2);
+    const hurt = f.crew !== undefined && f.crew.hands > 0 && this.runs < how.runs && f.hurts.open > 1 && (f.hurts.hull < how.worn - this.runs * 0.25 || f.flood > how.awash + this.runs * 0.2);
     if (far < CAPTAIN.locked) this.lock += dt; else if (far > CAPTAIN.free) this.lock = 0;
     const held = far < CAPTAIN.locked && this.lock < CAPTAIN.holds && this.mood !== MOOD.BOARD;
     this.match = far < CAPTAIN.match && Math.cos(f.heading - ours.heading) > 0.8 && ours.speed > 2 ? Math.min(CAPTAIN.matched + 2, this.match + dt) : Math.max(0, this.match - dt);
@@ -78,7 +80,7 @@ export class Captain {
         if (hurt && far < 100) { this.runs++; this.turn(MOOD.AWAY); break; }
         // Two of them never lie on the same side for long: whoever is further off goes round.
         const crowded = pair !== undefined && pair.captain.mood !== MOOD.RAKE && far > Math.hypot(pair.x - ours.x, pair.z - ours.z) && Math.sign(abreast(pair, ours)) === side;
-        if (far < 70 && !this.match && this.since > (crowded ? 5 : CAPTAIN.bored) && (crowded || !pair)) { this.across = -side; this.turn(MOOD.RAKE); break; }
+        if (far < 70 && !this.match && this.since > (crowded ? 5 : how.bored) && (crowded || !pair)) { this.across = -side; this.turn(MOOD.RAKE); break; }
         const mood = weak ? MOOD.CLOSE : MOOD.BEAM;
         if (mood !== this.mood) this.mood = mood;
       }

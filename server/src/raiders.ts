@@ -34,6 +34,8 @@ export class Raiders implements Targets {
   private armed = false; private fetching = 0;
   /** Are any of them on our deck? */
   get aboard(): boolean { return this.fencers.men.some((m, i) => m.over && this.hp[i] > 0); }
+  /** Is nobody left who could sail her? One who is swimming back to her still counts. */
+  get deserted(): boolean { return this.hp.every((n, i) => n <= 0 && !(this.swims[i] > 0)); }
   /** Is there a hand on her wheel? */
   get steered(): boolean { return this.hp[0] > 0 ? !this.fetching : this.helm > 0 && this.hp[this.helm] > 0 && this.reached; }
   /** Which gunner has taken a fallen captain's wheel, or 0, whether he is at it yet, and how long nobody has had it. */

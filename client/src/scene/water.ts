@@ -109,7 +109,7 @@ export function surface<T extends THREE.Material>(mat: T, env: Env, ways: Ways =
         float off = uFolk * smoothstep(15.0, 70.0, distance(cameraPosition, vSea));
         float edge = 1.0 - abs(dot(normal, normalize(vViewPosition)));
         totalEmissiveRadiance += (diffuseColor.rgb * 1.5 + vec3(1.0, 0.86, 0.66) * (0.12 + 0.75 * edge * edge)) * off * mix(1.0, 0.3, uDark);
-        totalEmissiveRadiance += vec3(1.0, 0.03, 0.015) * uHostile * (0.05 + 1.5 * smoothstep(0.35, 0.95, edge)) * mix(1.0, 0.45, uDark);`)
+        totalEmissiveRadiance += vec3(1.0, 0.03, 0.015) * uHostile * (0.02 + 1.5 * smoothstep(0.35, 0.95, edge) * smoothstep(0.35, 0.7, edge)) * mix(1.0, 0.45, uDark);`)
       .replace('#include <tonemapping_fragment>', sink('uWet > 0.5'))
       .replace('#include <fog_fragment>', 'if (uWet < 0.5 || uUnder < 0.5) {\nvec3 plain = gl_FragColor.rgb;\n#include <fog_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, plain, uFired);\n}');
   };

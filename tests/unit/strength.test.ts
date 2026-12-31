@@ -28,6 +28,16 @@ describe('how hard the raiders are', () => {
     w.r.battle.random = () => 0; w.r.battle.raid(w.r.sim);
     for (const f of w.r.battle.foes) { expect(f.sailing).toBe(true); expect(f.hard).toBeLessThan(alone); }
   });
+  it('a ship with nobody left alive in her is ours, goods and all, though none of us has set foot there', () => {
+    const w = at(2); w.meet(); const f = w.r.battle.foes[0]; for (const i of [0, 1, 2, 3]) f.crew.strike(i, 9999);
+    w.room.run(RAID.empty - 2); expect(f.sailing).toBe(true); w.room.run(3); expect(f.sailing).toBe(false); expect(f.is).toBeGreaterThan(1);
+    expect(w.room.sent.filter((m) => m.m?.id === 'foe-empty')).toHaveLength(1); expect(w.r.state.loot.some((l: any) => l.kind && l.frame === f.frame)).toBe(true);
+  });
+  it('and not while one of them is swimming back to her', () => {
+    const w = at(2); w.meet(); const f = w.r.battle.foes[0]; for (const i of [0, 1, 2]) f.crew.strike(i, 9999);
+    f.crew.overboard(3, RAID.empty + 5); w.room.run(RAID.empty + 3); expect(f.sailing).toBe(true);
+    w.room.run(4); expect(f.crew.up(3)).toBe(true); w.room.run(RAID.empty + 3); expect(f.sailing).toBe(true);
+  });
   it('nobody fights for ever: she has had enough, runs, throws her cargo over once, and is gone', () => {
     const w = at(2); w.meet(); const { battle } = w.r, f = battle.foes[0], told = (id: string) => w.room.sent.filter((m) => m.m?.id === id).length, afloat = () => w.r.state.loot.filter((l: any) => l.kind).length;
     battle.holdFire = true; const before = afloat(); f.fought = RAID.weary - 1; Object.assign(f, { x: w.r.sim.x + 60, z: w.r.sim.z }); w.room.run(0.5); expect(f.fled).toBe(false);
