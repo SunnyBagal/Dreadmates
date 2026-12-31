@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { Journal } from '../../server/src/journal.ts';
 // @ts-expect-error A plain script.
 import { gate, read } from '../../tools/evening.mjs';
-import { TestRoom } from './room.ts';
+import { BTN } from '@dreadmates/shared';
+import { TestRoom, idle } from './room.ts';
 
 /** A room whose journal writes here. */
 function logged(options: object = {}): { r: TestRoom; lines: string[]; voyage: () => any } {
@@ -34,6 +35,13 @@ test('a power is counted for the friend who used it, and not for a mate', () => 
   r.room.tell('ult', { k: 'warn', slot: r.player('a').slot }); r.room.tell('ult', { k: 'on', slot: r.player('a').slot });
   expect(voyage().friends).toHaveLength(1);
   expect(voyage().friends[0]).toMatchObject({ q: 1, ult: 1 });
+});
+
+test.each([['Rook on deck, into the rigging', 1, false, 1], ['Rook in the open sea, at nothing', 1, true, 0], ['Saffron on deck', 7, false, 1]])('Q counts once it has come to something: %s', (_, hero, swims, uses) => {
+  const { r, voyage } = logged();
+  r.join('a', { hero }); if (swims) r.cheat('a', { water: [300, 0, 300] }); r.run(1);
+  r.step({ a: idle({ buttons: BTN.ABILITY, pitch: 1.4, aimPitch: 1.4 }) }); r.run(0.5);
+  expect(voyage().friends[0].q).toBe(uses);
 });
 
 test('sinkings, raids and sales are counted, and a lost line is told from a goodbye', () => {

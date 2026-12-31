@@ -440,12 +440,12 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   /** One step of one player's hands and feet, whoever moves them. */
   private act(p: PlayerSchema, input: PlayerInput, dt: number): void {
     const st = this.state, pressed = input.buttons & ~p.held, fresh = (pressed & BTN.USE) !== 0;
-    const was = p.station, blows = p.blows, heard = pressed & BTN.ABILITY && st.hp[p.slot] > 0 && hears(p), ready = heard && mayAble(p);
+    const was = p.station, blows = p.blows, heard = pressed & BTN.ABILITY && st.hp[p.slot] > 0 && hears(p), ready = heard && mayAble(p), { cool } = p;
     this.castaways.hear(p.slot, input, dt);
     if (pressed & (BTN.JUMP | BTN.DIVE) && this.sim.flood >= 1 && st.hp[p.slot] > 0) this.swimOut(p);
     this.guards.saw(p.slot, input.seen); this.guards.drag(p, dt);
     stepPlayer(this.ship, p, input, dt);
-    if (ready) { this.jot('q', p.slot); this.ables.press(p, input); } else if (heard) this.ables.again(p, input);
+    if (ready) { this.ables.press(p, input); /* A hook that catches nothing costs nothing, and is no use of it. */ if (p.cool > cool) this.jot('q', p.slot); } else if (heard) this.ables.again(p, input);
     this.ables.hear(p, input, ((input.hands ?? 0) & HANDS.ULT) !== 0);
     if (st.hp[p.slot] > 0) { if (p.blows !== blows) this.arsenal.blow(p, input, st.t - dt, this.sea); this.arsenal.swing(p, input, st.t - dt, this.sea); }
     this.blows.saw(p, input.seen);
