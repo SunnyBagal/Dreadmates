@@ -18,7 +18,7 @@ interface Flight { on: boolean; slot: number; sure: boolean; born: number; late:
 function iron(): THREE.BufferGeometry {
   const b = new Builder();
   b.color(0xc9d2d6); b.spin([0, 0, -0.26], [0, 0, 1], [[0, 0.012], [0.03, 0.085], [0.3, 0.004]], 6); b.bar([0, 0, -0.85], [0, 0, -0.24], 0.02, 0.016, 6);
-  b.color(0x9a6c3e); b.bar([0, 0, -2.1], [0, 0, -0.8], 0.028, 0.034, 6); b.color(0xc0392b); b.bar([0, 0, -1.0], [0, 0, -0.84], 0.042, 0.042, 6);
+  b.color(0x9a6c3e); b.bar([0, 0, -2.3], [0, 0, -0.8], 0.042, 0.05, 6); b.color(0xd8402c); b.bar([0, 0, -1.2], [0, 0, -0.84], 0.066, 0.066, 6); b.color(0xf0e3c4); b.bar([0, 0, -2.3], [0, 0, -1.9], 0.062, 0.062, 6);
   return b.build();
 }
 function cask(): THREE.BufferGeometry {
@@ -62,6 +62,8 @@ export class MarlowView implements HeroView {
   private p = new THREE.Vector3(); private d = new THREE.Vector3(); private a = vec(); private b = vec();
   /** Where the cask drifts, and which iron it belongs to. */
   private drift = new THREE.Vector3(); private towed = -1;
+  /** An iron is in the air, and the line runs out behind it. */
+  private flying = false;
   private seen = { from: -1, down: false, turn: 0 };
 
   make(env: Env): void {
@@ -83,10 +85,10 @@ export class MarlowView implements HeroView {
       for (const f of this.flights) if (f.slot === m.slot) f.on = false;
       if (m.on === 'sea') { v.spray.splash(m.x, 0.1, m.z, 4, 18); v.audio.play(far, 30, (g, a) => a.hiss(0.3 * g, 1400, 500, 0.3, 0, 'bandpass')); }
       else if (m.on === 'flesh') {
-        for (let i = 0; i < 6; i++) fx.puffAt(m.x + off(0.3), m.y, m.z + off(0.3), off(2), r(), off(2), 0.12, 0.45, 0, 0.6);
+        for (let i = 0; i < 9; i++) fx.puffAt(m.x + off(0.3), m.y, m.z + off(0.3), off(3.4), r() * 2, off(3.4), 0.24, 0.6, 0, 0.8);
         v.audio.play(far, 40, (g, a) => { a.tone(0.55 * g, 190, 60, 0.16, 0, 'triangle'); a.hiss(0.4 * g, 2200, 400, 0.1); a.tone(0.2 * g, 96, 92, 0.7, 0.06, 'sawtooth'); });
       } else if (m.on !== 'gone') {
-        for (let i = 0; i < 9; i++) fx.sparkAt(m.x, m.y, m.z, off(6), r() * 4, off(6), 0.07, 0.4);
+        for (let i = 0; i < 9; i++) { fx.sparkAt(m.x, m.y, m.z, off(6), r() * 4, off(6), 0.09, 0.5); fx.puffAt(m.x, m.y, m.z, off(4), r() * 2.4, off(4), 0.3, 0.8, 0, 0.8); }
         // A knock, and the shaft sings in the wood.
         v.audio.play(far, 60, (g, a) => { a.tone(0.7 * g, 210, 74, 0.12, 0, 'triangle'); a.hiss(0.5 * g, 1800, 300, 0.1); a.tone(0.16 * g, 143, 138, 0.9, 0.05, 'sawtooth'); if (m.on === 'hull') a.hiss(0.22 * g, 3400, 900, 1.1, 0.15, 'bandpass'); });
       }
@@ -114,7 +116,7 @@ export class MarlowView implements HeroView {
 
   private throwing(v: View): void {
     if (v.press && v.net.self.hero === HERO.MARLOW) { const f = this.cast(v.net.slot, v.t); Object.assign(f.from, v.eye); f.from.y -= 0.1; ironAway(v.look, f.v); this.heft(v, 0); }
-    this.count = 0;
+    this.count = 0; this.flying = false;
     for (const f of this.flights) {
       if (!f.on) continue;
       const since = v.t - f.born, age = Math.max(0, since - f.late * Math.min(1, since / 0.4));
@@ -122,7 +124,12 @@ export class MarlowView implements HeroView {
       ironAt(f.from, f.v, age, this.a); ironAt(f.from, f.v, age + 0.03, this.b);
       this.p.set(this.a.x, this.a.y, this.a.z); this.d.set(this.b.x - this.a.x, this.b.y - this.a.y, this.b.z - this.a.z).normalize();
       this.lay(this.p, this.d);
-      if (r() < v.dt * 30) v.fight.fx.puffAt(this.p.x, this.p.y, this.p.z, 0, 0.1, 0, 0.06, 0.35, 0.2, 0.35);
+      // Its line whips out behind it, and a little spray off that, so the eye can follow where it goes.
+      this.flying = true; ironAt(f.from, f.v, Math.max(0, age - 0.24), this.b);
+      const { line, d, p } = this; p.addScaledVector(d, -2.2); d.set(this.b.x - p.x, this.b.y - p.y, this.b.z - p.z); const long = d.length() || 1; d.divideScalar(long);
+      line.position.copy(p); line.quaternion.setFromUnitVectors(ALONG, d); line.scale.set(1.5, 1.5, long);
+      // Not before our own eyes, where one puff is a fog.
+      if (age > 0.2 && r() < v.dt * 45) v.fight.fx.puffAt(p.x, p.y, p.z, 0, 0.1, 0, 0.13, 0.5, 0.2, 0.5);
     }
   }
   private count = 0;
@@ -145,7 +152,7 @@ export class MarlowView implements HeroView {
         this.tow(v, w, this.p.addScaledVector(this.d, -1.9), f.pose.heading, s);
       }
     }
-    this.float.visible = this.line.visible = !!cask; if (!cask) this.towed = -1;
+    this.float.visible = !!cask; this.line.visible = !!cask || this.flying; if (!cask) this.towed = -1;
     for (let i = this.count; i < IRONS; i++) this.irons.setMatrixAt(i, GONE);
     this.irons.visible = this.count > 0; if (this.count) this.irons.instanceMatrix.needsUpdate = true;
   }

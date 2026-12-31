@@ -11,7 +11,7 @@ const NOWHERE = { x: 1e6, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
 /** Wick: the flare, and the light that is not there. */
 export class Wick implements HeroPart {
   private kit: Kit;
-  private flight: { slot: number; from: Vec3; v: Vec3; age: number } | undefined;
+  private flight: { slot: number; from: Vec3; v: Vec3; age: number; /** How many steps behind the room its thrower saw. */ ago: number } | undefined;
   private lit: WorkSchema | undefined;
   /** Whom this one has caught already. */
   private dazed = new Map<Targets, Set<number>>();
@@ -29,9 +29,9 @@ export class Wick implements HeroPart {
 
   press(p: PlayerSchema, i: PlayerInput): boolean {
     if (this.flight) return false;
-    const { kit } = this, from = vec(), v = vec();
+    const { kit } = this, from = vec(), v = vec(), { ago } = kit.glimpse(p, i);
     kit.sight(p, i, from, this.d); flareAway(this.d, v);
-    this.flight = { slot: p.slot, from, v, age: 0 };
+    this.flight = { slot: p.slot, from, v, age: 0, ago };
     kit.tell('able', { t: kit.st.t, hero: HERO.WICK, k: 'throw', slot: p.slot, x: from.x, y: from.y, z: from.z, vx: v.x, vy: v.y, vz: v.z });
     return true;
   }
@@ -41,24 +41,25 @@ export class Wick implements HeroPart {
     const { a, b, d, kit } = this;
     flareAt(s.from, s.v, s.age, a); flareAt(s.from, s.v, (s.age += dt), b);
     let due = s.age >= FLARE.fuse;
-    kit.near(b, FLARE.near, () => { due = true; }, KIND.MEN | KIND.GUARDS | KIND.BEASTS);
+    kit.near(b, FLARE.near, () => { due = true; }, KIND.MEN | KIND.GUARDS | KIND.BEASTS, s.ago);
     if (!due) {
       d.x = b.x - a.x; d.y = b.y - a.y; d.z = b.z - a.z;
       const n = Math.hypot(d.x, d.y, d.z) || 1e-6; d.x /= n; d.y /= n; d.z /= n;
-      for (const f of kit.battle.foes) this.wood[f.id + 1].pose = f.boardable ? f.pose : NOWHERE;
+      for (const f of kit.battle.foes) this.wood[f.id + 1].pose = f.boardable ? kit.lain(f.id, s.ago) : NOWHERE;
       if (flyBall(a, d, n, (x, z) => kit.sea.height(x, z), this.wood, b) === 'none') return;
     }
-    this.burst(s.slot, b);
+    this.burst(s.slot, b, s.ago);
   }
   /** Near a ship it settles over her deck and goes along with her. Otherwise it stays where it is, over land or sea. */
-  private burst(slot: number, at: Vec3): void {
+  private burst(slot: number, at: Vec3, ago = 0): void {
     const { kit, l } = this; this.flight = undefined; this.dazed.clear();
     let frame: number = FRAME.WATER, { x, z } = at, y = Math.max(at.y, Math.max(0, groundHeight(x, z)) + FLARE.high);
     for (const h of [kit.hull(FRAME.SHIP), ...kit.battle.foes.map((f) => (f.boardable ? kit.hull(f.frame) : undefined))]) {
       if (!h) continue;
-      worldToShip(h.pose, at.x, at.y, at.z, l);
+      const foe = kit.battle.foes.find((f) => kit.hull(f.frame) === h);
+      worldToShip(foe ? kit.lain(foe.id, ago) : h.pose, at.x, at.y, at.z, l);
       if (l.z < h.def.stern - 6 || l.z > h.def.bow + 6 || Math.abs(l.x) > hullHalfWidth(h.def, Math.max(h.def.stern, Math.min(h.def.bow, l.z))) + 6) continue;
-      frame = h === kit.hull(FRAME.SHIP) ? FRAME.SHIP : kit.battle.foes.find((f) => kit.hull(f.frame) === h)!.frame;
+      frame = foe ? foe.frame : FRAME.SHIP;
       z = Math.max(h.def.stern + 1.5, Math.min(h.def.bow - 2, l.z)); x = Math.max(-1.2, Math.min(1.2, l.x)); y = deckHeight(h.def, z) + FLARE.high + 0.6;
       break;
     }
