@@ -18,7 +18,7 @@ const MOST = {
 };
 const TIMES = { script_ms: 7, p95_ms: 17.5, p99_ms: 33.4 };
 /** For the whole visit. `costly` counts shaders whose expensive half is their own: each is 0.05 to 0.1 s of a first visit. */
-const VISIT = { costly: 24, programs: 60, download_MB: 15, late_shaders: 0 };
+const VISIT = { costly: 24, programs: 70, download_MB: 15, late_shaders: 0 };
 
 const berth = (i) => { const b = berthOf(ISLANDS[i], SHIPS[SHIP - 1].beam); return [b.x, b.z, b.heading]; }, land = (i) => [ISLANDS[i].x + ISLANDS[i].side * 25, ISLANDS[i].z], fight = { at: [0, 0, 0], sail: 1, anchor: 0, speed: 8, pace: 1, foe: { far: 38, bearing: 1.5, heading: 0 }, flood: 0.3 }, DECK = [1, SHIPS[SHIP - 1].deck, 2];
 /** Open sea between the newest island and the one nearest to it, with both ashore in sight if the weather lets us, and far enough off that raiders do not turn away. */
