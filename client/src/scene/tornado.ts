@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { TORNADO, clamp, rng, tornadoAt, tornadoForce, type Sea, type Tornado } from '@dreadmates/shared';
 import type { Audio } from '../audio.ts';
+import type { BattleFx } from './battle.ts';
 import type { Env } from './env.ts';
 
 /** Sides and rings of the column, puffs of spray round its foot, and boards in the air. */
-const SIDES = 28, RINGS = 34, PUFFS = 64, BOARDS = 56;
+const SIDES = 28, RINGS = 34, PUFFS = 64, BOARDS = 90;
 /** Seconds for which the pieces of a ship come down. */
 const RAINS = 7;
 
@@ -89,7 +90,7 @@ export class TornadoView {
     const box = new THREE.BoxGeometry(1, 1, 1);
     this.boards = new THREE.Mesh(quads(BOARDS, [...box.attributes.position.array], [...box.index!.array]), new THREE.ShaderMaterial({
       uniforms,
-      vertexShader: /* glsl */ `${AXIS} attribute vec4 a; uniform float uBroke; uniform vec3 uFrom; varying float vL, vFar;
+      vertexShader: /* glsl */ `${AXIS} attribute vec4 a; uniform float uBroke; uniform vec3 uFrom; varying float vL, vFar, vCloth;
         void main() {
           vec3 p; float on = 0.0, i = a.x * ${BOARDS}.0;
           if (uBroke < ${RAINS}.0) {
@@ -99,12 +100,14 @@ export class TornadoView {
             float h = 0.02 + 0.1 * a.w + 0.03 * sin(uTime * 0.8 + a.y * 9.0), g = a.y * 6.28318 - uTime * (1.3 + a.z * 0.8), r = 8.0 + 8.0 * a.z; vec2 m = axis(h);
             p = vec3(m.x + sin(g) * r, uFoot.y + h * ${TORNADO.tall.toFixed(1)}, m.y + cos(g) * r); on = step(i, 13.5) * step(0.6, uForce);
           }
-          vec3 q = position * vec3(0.32, 0.09, 1.2 + 2.0 * a.z) * on; float s = uTime * (2.0 + a.w * 4.0) + a.y * 20.0, e = uTime * (1.0 + a.z * 3.0);
+          // When she breaks there are whole beams among them, and pieces of her sail.
+          float big = step(uBroke, 90.0) * step(i, 13.5); vCloth = step(uBroke, 90.0) * step(13.5, i) * step(i, 25.5);
+          vec3 q = position * mix(vec3(0.42, 0.12, 1.4 + 2.4 * a.z) * mix(1.0, 2.6, big), vec3(2.0 + 2.2 * a.z, 0.05, 1.6 + 2.0 * a.y), vCloth) * on; float s = uTime * (2.0 + a.w * 4.0) + a.y * 20.0, e = uTime * (1.0 + a.z * 3.0);
           q.yz = mat2(cos(s), sin(s), -sin(s), cos(s)) * q.yz; q.xz = mat2(cos(e), sin(e), -sin(e), cos(e)) * q.xz;
           vL = 0.55 + 0.45 * a.z; vec4 v = viewMatrix * vec4(p + q, 1.0); vFar = -v.z; gl_Position = projectionMatrix * v;
         }`,
-      fragmentShader: /* glsl */ `uniform vec3 uHorizon, uFog; uniform float uFlash; varying float vL, vFar;
-        void main() { gl_FragColor = vec4(mix(uFog, vec3(0.34, 0.23, 0.14) * vL * (uHorizon * 1.5 + 0.05 + uFlash * 0.6), exp(-vFar * vFar * 0.0000022)), 1.0);
+      fragmentShader: /* glsl */ `uniform vec3 uHorizon, uFog; uniform float uFlash; varying float vL, vFar, vCloth;
+        void main() { gl_FragColor = vec4(mix(uFog, mix(vec3(0.34, 0.23, 0.14), vec3(0.62, 0.58, 0.5), vCloth) * vL * (uHorizon * 1.5 + 0.05 + uFlash * 0.6), exp(-vFar * vFar * 0.0000022)), 1.0);
           ${END}
         }`,
     }));
@@ -112,8 +115,13 @@ export class TornadoView {
     this.group.visible = false;
   }
 
-  /** A ship has come apart. */
-  receive(m: { t: number; x: number; y: number; z: number }): void { this.broke = m.t; this.u.uFrom.value.set(m.x, m.y + 2, m.z); }
+  /** A ship has come apart: a crack, a burst of splinters and dust, and then her pieces come down. */
+  receive(m: { t: number; x: number; y: number; z: number }, eye: THREE.Vector3, fx: BattleFx, audio: Audio): void {
+    this.broke = m.t; this.u.uFrom.value.set(m.x, m.y + 2, m.z);
+    const R = Math.random, far = eye.distanceTo(this.u.uFrom.value);
+    for (let k = 0; k < 34; k++) { const g = k * 2.4, out = 5 + R() * 13; fx.puffAt(m.x + (R() - 0.5) * 6, m.y + 2 + R() * 4, m.z + (R() - 0.5) * 6, Math.sin(g) * out, (R() - 0.35) * 12, Math.cos(g) * out, 1.2 + R() * 1.6, 1 + R() * 1.3, k % 3 ? 0 : -0.4, 0.75); }
+    audio.crash(far * 0.5); audio.crash(far * 0.8); audio.boom(far * 0.6);
+  }
 
   /** Gives how hard it shakes the view, 0 to 1. */
   update(t: number, w: Tornado | undefined, eye: THREE.Vector3, sea: Sea, audio: Audio): number {
