@@ -89,12 +89,12 @@ export class FoeView {
   get seen(): boolean { return this.ship.group.visible; }
 
   private worn = -1;
-  /** Two of her men are heroes: they look like themselves, with a touch of a raider's red. */
+  /** Her men are heroes: they look like themselves, with a touch of a raider's red. */
   dress(aces: number): void {
-    const who = aces & 255;
+    const who = aces & 0xffff;
     if (who === this.worn) return;
     this.worn = who;
-    for (let k = 0; k < 2; k++) { const c = this.crew[ACE.man + k], h = aceOf(who, k); c.wear(h ? lookOf(h) : RAIDER_LOOK); (c.mesh.material as THREE.MeshStandardMaterial).color.setHex(h ? HERS : 0xffffff); }
+    for (let k = 0; k < ACE.men.length; k++) { const i = ACE.men[k], c = this.crew[i], h = aceOf(who, k); c.wear(h ? lookOf(h) : i ? RAIDER_LOOK : 4); (c.mesh.material as THREE.MeshStandardMaterial).color.setHex(h ? HERS : 0xffffff); }
   }
   /** Marlow's whale, while it is about: it may throw her up. */
   whale: Work | undefined;

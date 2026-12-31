@@ -119,8 +119,8 @@ export const FoeSchema = schema({
   men: t.uint16(),
   /** What her captain is up to. See `packTrick` in the shared rules. */
   trick: t.uint8(),
-  /** The two heroes aboard her, and what they are at. See `packAces`. */
-  aces: t.uint16(),
+  /** The heroes her men play, and what they are at. See `packAces`. */
+  aces: t.uint32(),
   /** What her men call themselves, the captain first, with a space between. They are nobody's crew: no list of people ever reads this. */
   called: t.string().view(SEEN.FOE),
   fencers: t.array(ManSchema).view(SEEN.FOE),

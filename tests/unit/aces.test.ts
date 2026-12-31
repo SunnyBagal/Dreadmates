@@ -18,17 +18,18 @@ function meet(aces: number[], far = 20) {
 }
 
 describe('heroes who sail with the raiders', () => {
-  it('are two, never one of ours, and not the same in both ships while there are others', () => {
+  it('are four, never one of ours, three of them with a power, and those not the same in both ships while there are others', () => {
     for (let s = 1; s < 60; s++) {
       const ours = [HERO.ROOK, HERO.EMBER], one = dealAces(ours, [], rng(s)), two = dealAces(ours, one, rng(s + 99));
-      for (const d of [one, two]) { expect(new Set(d).size).toBe(2); for (const h of d) { expect(ours).not.toContain(h); expect(ACES[h]).toBeDefined(); } }
-      expect(one.some((h) => two.includes(h))).toBe(false);
-      expect(dealAces([HERO.ROOK, HERO.EMBER, HERO.TULLY, HERO.GALE], one, rng(s)).sort()).toEqual([HERO.SILK, HERO.SAFFRON].sort());
+      for (const d of [one, two]) { expect(new Set(d).size).toBe(4); for (const h of d) expect(ours).not.toContain(h); expect(d.filter((h) => ACES[h]).length).toBeGreaterThanOrEqual(3); }
+      // Only four powers are left for two ships, so some are met twice. Whoever the other ship has not comes first.
+      expect(two.filter((h) => !one.includes(h)).length).toBeGreaterThanOrEqual(1);
+      expect(dealAces([HERO.ROOK, HERO.EMBER, HERO.TULLY, HERO.GALE], one, rng(s)).slice(0, 2).sort()).toEqual([HERO.SILK, HERO.SAFFRON].sort());
     }
   });
   it('come with every raid, and everybody is told who they are', () => {
     const w = meet([]); w.r.battle.gone(w.f, 0); w.r.battle.raid(w.r.sim); w.room.step();
-    const n = w.r.state.foes[0].aces; expect(ACES[aceOf(n, 0)]).toBeDefined(); expect(ACES[aceOf(n, 1)]).toBeDefined(); expect(aceOf(n, 0)).not.toBe(aceOf(n, 1));
+    const n = w.r.state.foes[0].aces; const four = [0, 1, 2, 3].map((k) => aceOf(n, k)); for (const h of four.slice(0, 3)) expect(ACES[h]).toBeDefined(); expect(new Set(four).size).toBe(4); expect(four[3]).toBeGreaterThan(0);
   });
   it.each([HERO.ROOK, HERO.EMBER, HERO.TULLY, HERO.GALE, HERO.SILK, HERO.SAFFRON])('hero %i warns first, and one hit in that time stops it', (h) => {
     const w = meet([h]), hurt = () => { if (h === HERO.TULLY && !w.f.hurts.open) w.f.hurts.strike(2, 0, 1); if (h === HERO.SAFFRON) w.f.crew.strike(1, 40, 0, 0, 0, true, false); };
