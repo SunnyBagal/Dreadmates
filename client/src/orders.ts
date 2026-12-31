@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BODIES, CHARGE, FRAME, HELM, HELM_SAYS, HERO, LOOT, MEN, MOVES, ORDER, RAIDER_SIZE, RING, STAY, atPier, charges, clamp, haulage, heroOf, onFoe, onShip, orderName, waiting, wise, wrapAngle, type Plight, type Pose } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
+import { ABLE } from './choose.ts';
 import type { Controls } from './controls.ts';
 import type { Fight } from './fight.ts';
 import { icon, type Icon } from './look.ts';
@@ -8,7 +9,11 @@ import type { Net } from './net.ts';
 import { C, S } from './timeline.ts';
 
 /** A picture for each place on the ring, and for staying put. */
-const PICTURES: Icon[] = ['guns', 'fight', 'mend', 'loot', 'follow', 'free'];
+const PICTURES: Icon[] = ['guns', 'fight', 'keg', 'choir', 'mend', 'loot', 'follow', 'free'];
+/** Where the powers stand on it. */
+const ABILITY = RING.findIndex((o) => o.id === ORDER.ABILITY), ULTIMATE = RING.findIndex((o) => o.id === ORDER.ULTIMATE);
+/** Dots from the middle of the ring to its pictures. */
+const OUT = 192;
 /** Dots the mouse must travel from the middle to mean anything, and the most it is let stray. */
 const DEAD = 34, REACH = 110;
 /** Seconds E is held before the ring opens. Anything shorter is a tap. */
@@ -18,11 +23,11 @@ const SPOKEN = 3.4, EARSHOT = 32;
 
 interface Bubble { box: HTMLElement; left: number; aside: boolean; text: string; x: number; y: number }
 
-interface Card { box: HTMLElement; face: HTMLCanvasElement; name: HTMLElement; doing: HTMLElement; hp: HTMLElement; said: string }
+interface Card { box: HTMLElement; face: HTMLCanvasElement; name: HTMLElement; doing: HTMLElement; hp: HTMLElement; powers: [HTMLElement, HTMLElement]; said: string }
 
 /**
  * Telling the mates what to do, and hearing what they say to it. A tap on E gives the one order that makes most sense, which stands beside Bo's line all the while.
- * Held, it opens a ring: lean toward an order and let go. The numbers choose the mate it is for, and Q and X ask for their powers.
+ * Held, it opens a ring: lean toward an order, or a power of theirs, and let go. The numbers choose the mate it is for, and Q and X are the short way to the powers.
  */
 export class Orders {
   private box: HTMLElement;
@@ -56,8 +61,9 @@ export class Orders {
     this.box.id = 'orders'; this.box.hidden = true;
     RING.forEach((o, i) => {
       const e = document.createElement('span'), g = i / RING.length * Math.PI * 2;
-      e.style.transform = `translate(${(Math.sin(g) * 168).toFixed(1)}px, ${(-Math.cos(g) * 168).toFixed(1)}px)`;
+      e.style.transform = `translate(${(Math.sin(g) * OUT).toFixed(1)}px, ${(-Math.cos(g) * OUT).toFixed(1)}px)`;
       e.append(icon(PICTURES[i]), Object.assign(document.createElement('b'), { textContent: o.name }));
+      if (i === ABILITY || i === ULTIMATE) e.append(Object.assign(document.createElement('kbd'), { textContent: i === ABILITY ? 'Q' : 'X' }));
       this.spots.push(e); this.box.append(e);
     });
     const p = document.createElement('p');
@@ -120,7 +126,7 @@ export class Orders {
   private whom(): void {
     // Whoever goes with us already is told to stay, and the other way round.
     this.stay = this.under() === ORDER.FOLLOW;
-    this.spots[RING.findIndex((o) => o.id === ORDER.FOLLOW)].lastChild!.textContent = this.stay ? STAY.name : orderName(ORDER.FOLLOW);
+    this.spots[RING.findIndex((o) => o.id === ORDER.FOLLOW)].querySelector('b')!.textContent = this.stay ? STAY.name : orderName(ORDER.FOLLOW);
     this.name.textContent = this.who < 0 ? 'All mates' : this.net!.nameOf(this.who) || 'Mate';
     this.mark();
   }
@@ -138,8 +144,8 @@ export class Orders {
   private muster(): void {
     const n = this.net!, all = this.slots();
     while (this.cards.length < all.length) {
-      const c: Card = { box: document.createElement('li'), face: document.createElement('canvas'), name: document.createElement('b'), doing: document.createElement('span'), hp: document.createElement('i'), said: '' }, key = document.createElement('kbd'), words = document.createElement('div'), bar = document.createElement('u');
-      key.textContent = `${this.cards.length + 1}`; bar.append(c.hp); words.append(c.name, c.doing, bar);
+      const c: Card = { box: document.createElement('li'), face: document.createElement('canvas'), name: document.createElement('b'), doing: document.createElement('span'), hp: document.createElement('i'), powers: [document.createElement('em'), document.createElement('em')], said: '' }, key = document.createElement('kbd'), words = document.createElement('div'), bar = document.createElement('u');
+      key.textContent = `${this.cards.length + 1}`; bar.append(c.hp); words.append(c.name, c.doing, ...c.powers, bar);
       c.box.append(c.face, key, words); this.crew.append(c.box); this.cards.push(c);
     }
     this.cards.forEach((c, k) => {
@@ -147,10 +153,13 @@ export class Orders {
       if (i === undefined) return;
       const hero = n.heroOf(i), hp = n.voyage.hp[i] ?? 0, doing = n.voyage.doing?.[i] ?? 0, told = n.voyage.told?.[i] ?? 0;
       c.box.classList.toggle('on', this.who < 0 || this.who === i);
-      const says = hp <= 0 ? 'knocked out' : doing === HELM.SAILING ? 'at the wheel' : doing === HELM.WAITING && told ? orderName(told).toLowerCase() : doing === HELM.WAITING ? 'standing by' : HELM_SAYS[doing] ?? '', said = `${hero} ${n.nameOf(i)} ${says} ${hp}`;
+      const says = hp <= 0 ? 'knocked out' : doing === HELM.SAILING ? 'at the wheel' : doing === HELM.WAITING && told ? orderName(told).toLowerCase() : doing === HELM.WAITING ? 'standing by' : HELM_SAYS[doing] ?? '', q = this.power(i, false), x = this.power(i, true), said = `${hero} ${n.nameOf(i)} ${says} ${hp} ${q?.text} ${x?.text}`;
       if (said === c.said) return;
       const face = !c.said.startsWith(`${hero} `) || !c.said;
       c.said = said; c.name.textContent = n.nameOf(i) || 'Mate'; c.doing.textContent = says; c.hp.style.width = `${hp}%`; c.box.classList.toggle('low', hp <= 30);
+      [q, x].forEach((o, u) => { const e = c.powers[u]; e.hidden = !o; e.textContent = o ? `${u ? 'X' : 'Q'}  ${o.text}` : ''; e.classList.toggle('full', !!o?.ready); });
+      // A power that has filled while the ring is open lights up on it too.
+      this.mark();
       if (!face) return;
       const g = c.face.getContext('2d')!, from = this.portrait(hero);
       c.face.width = 96; c.face.height = 96;
@@ -159,11 +168,12 @@ export class Orders {
     });
   }
   /** How a mate's powers stand: by name, and ready or how much there is to go. */
-  private power(slot: number, ult: boolean): { text: string; ready: boolean } | undefined {
+  private power(slot: number, ult: boolean): { name: string; text: string; ready: boolean } | undefined {
     const n = this.net!, o = MOVES[n.heroOf(slot)], a = n.mateAt(slot);
     if (!o || !a) return undefined;
     const full = n.voyage.ults[slot] ?? 0, ready = ult ? full >= CHARGE.full : charges(a) > 0;
-    return { ready, text: `${(ult ? o.ult : o.q).name}: ${ready ? 'ready' : ult ? `${full}%` : `${Math.ceil(waiting(a) * o.q.wait / 60)} s`}` };
+    const { name } = ult ? o.ult : o.q;
+    return { name, ready, text: `${name}: ${ready ? 'ready' : ult ? `${full}%` : `${Math.ceil(waiting(a) * o.q.wait / 60)} s`}` };
   }
   private lean(dx: number, dy: number): void {
     this.x += dx; this.y += dy;
@@ -191,7 +201,13 @@ export class Orders {
       const who = this.slots().filter((i) => this.power(i, ult)?.ready).map((i) => this.net!.nameOf(i));
       if (who.length) text += `${ult ? '\nX' : 'Q'}  ${who.join(', ')}`;
     }
-    this.ready.textContent = text.trim();
+    this.ready.textContent = text.trim() || (this.slots().some((i) => (this.who < 0 || i === this.who) && this.power(i, false)) ? '' : 'No powers here. The pirates you hire have them');
+    // Both powers stand on the ring by their own names once it is plain whose they are, and are dim until there is one to be had.
+    for (const [at, ult] of [[ABILITY, false], [ULTIMATE, true]] as const) {
+      const e = this.spots[at], one = this.who < 0 ? undefined : this.power(this.who, ult), pic = one ? ABLE[this.net!.heroOf(this.who)]?.[ult ? 1 : 0] : undefined;
+      e.querySelector('b')!.textContent = one?.name ?? RING[at].name; e.querySelector('.ico')!.className = `ico ico-${pic ?? PICTURES[at]}`;
+      e.classList.toggle('spent', !(this.who < 0 ? this.slots().some((i) => this.power(i, ult)?.ready) : one?.ready));
+    }
   }
   private close(give: boolean): void {
     if (!this.open) return;
@@ -218,7 +234,7 @@ export class Orders {
     this.who = -1; p.told = this.under(-1);
     const order = wise(p);
     if (order === this.tapped) return;
-    this.tapped = order; this.word.textContent = `${orderName(order)}. Hold for more`;
+    this.tapped = order; this.word.textContent = `${orderName(order)}. Hold: orders, powers`;
   }
 
   /** Once a frame: words over heads. Someone out of sight is heard all the same, with their name. */
