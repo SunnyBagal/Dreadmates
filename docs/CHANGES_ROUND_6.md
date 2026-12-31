@@ -59,3 +59,12 @@ Written as it happens, newest at the bottom of each table. "Checked" says how we
 | Two raiders and the map open | 113 calls, 378k | 103 calls, 330k |
 
 95 of 100 frames took 9.3 ms or less, and the most ever fetched was 6.6 MB. The graphics chip needs 2.5 ms for a still frame on the Galleon with one raider, 2.8 ms with two. The Cutter's heaviest scene was measured on the build before. **Not measured fairly yet:** the Galleon with two raiders and the map shut, and the time in her harbour scene.
+
+## The last check, on 33bb961
+
+- All 1,389 unit tests and all 73 browser tests passed.
+- **Frame budget,** four players, two raiders, eight of their men and four raider heroes at work: 119 draw calls and 381k triangles at most, with the map open; 95 of 100 frames took 9.2 ms or less, the worst 9.4 ms. The other scenes were not measured again.
+- **Raider strength,** simulated: one practised player with Bo lost 27% of 124 fights against two raiders, four players 23%.
+- **Your own wishes** were played once more with real keys and worked. Two waits to know of: after a boarding Bo may patch holes before he goes back to the wheel, and T twice from 185 m took almost a minute.
+- **Four friends on the guns against two raiders:** both sunk in 77 and 117 s, with the ship 62 to 78% full of water at the worst. One friend should patch and bail.
+- **Not checked:** a storm, two friends boarding at once, ultimates and 150 ms of delay in play on this last build, and real friends over the internet.
