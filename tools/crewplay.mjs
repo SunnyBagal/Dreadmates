@@ -15,7 +15,7 @@ export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let browser;
 export const close = async () => { await browser?.close(); };
 
-export async function crew(heroes, { line = 'far', seed = 5, mates = 0, hour = 11, query = '', view = '', width = 960, height = 540, dpr = 0.5 } = {}) {
+export async function crew(heroes, { line = 'far', seed = 5, /** 0 switches off all that Bo and the mates do unasked, for a script that needs a still ship. Players always have the whole of it. */ mates = 1, hour = 11, query = '', view = '', width = 960, height = 540, dpr = 0.5 } = {}) {
   browser ??= await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
   const ps = [], lines = [], faults = [], kinds = [line].flat(), ctxs = [];
   let room = '';

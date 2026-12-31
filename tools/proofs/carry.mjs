@@ -6,7 +6,7 @@ import { crew } from '../crewplay.mjs';
 const lines = process.argv[2] ? [process.argv[2]] : ['good', 'far'], q = ISLANDS[2].quay, side = ISLANDS[2].side, X = q.x - side * 1.7, Z = q.z - 6.5; let bad = 0;
 const say = (ok, t) => { if (!ok) bad++; console.log(`${ok ? 'yes' : 'NO '}  ${t}`); };
 for (const line of lines) {
-  const c = await crew([HERO.ROOK, HERO.GALE], { line, width: 1280, height: 720, dpr: 1 }), [a, b] = c.ps;
+  const c = await crew([HERO.ROOK, HERO.GALE], { line, mates: 0, width: 1280, height: 720, dpr: 1 }), [a, b] = c.ps;
   const mine = () => a.evaluate(() => { const d = window.__dm, n = d.net(); return { load: d.self().load, held: [...n.voyage.loot].filter((l) => l.kind && l.by === n.slot + 1).length }; });
   /** F, and how long until our own page knows. */
   const press = async (full) => { const t = Date.now(); await a.keyboard.press('KeyF'); await a.waitForFunction((f) => !!window.__dm.self().load === f, full, { timeout: 4000 }).catch(() => {}); return Date.now() - t; };
