@@ -109,7 +109,16 @@
     </div>
     <p id="status" role="status">Getting the ship ready</p>
     <button id="board" disabled>Come aboard</button>
-    <div id="extras" hidden><button class="invite" data-label="Copy invite link">Copy invite link</button></div>
+    <div id="extras" hidden>
+      <button class="code" title="Copy the code of your ship">Your ship's code <b></b><span>Copy</span></button>
+      <button class="invite" data-label="Copy invite link">Copy invite link</button>
+    </div>
+    <form id="join" novalidate>
+      <label for="join-code">Join with a code</label>
+      <input id="join-code" maxlength="200" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KBMTX" aria-describedby="join-say">
+      <button>Join</button>
+      <p id="join-say" role="status"></p>
+    </form>
   </div>
 </main>
 <section id="pause" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
@@ -124,8 +133,9 @@
     <div class="acts">
       <button id="crewing">Crew and ship</button>
       <button id="make-flag">Your flag</button>
-      <button class="invite" data-label="Invite a mate">Invite a mate</button>
       <button id="exit">Exit to title</button>
+      <button class="code" title="Copy the code of your ship">Code <b></b><span>Copy</span></button>
+      <button class="invite" data-label="Copy invite link">Copy invite link</button>
     </div>
     <p id="pause-hint" role="status"></p>
     <nav aria-label="Pages"><button data-go="settings">Settings</button><button data-go="controls">Controls</button></nav>

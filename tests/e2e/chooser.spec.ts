@@ -151,3 +151,28 @@ test('the light behind the pirate is painted anew when the window changes size',
   }
   expect(faults).toEqual([]);
 });
+
+test('a friend joins by typing the code, and is told plainly when a code will not do', async ({ browser }) => {
+  const faults: string[] = [], a = await open(browser, 'seed=5&port=2568', faults), b = await open(browser, 'seed=5&port=2568', faults);
+  const code = new URL(a.url()).searchParams.get('room')!, own = new URL(b.url()).searchParams.get('room')!;
+  expect(code).toMatch(/^[B-Z]{5}$/); expect(own).not.toBe(code);
+  await expect(a.locator('#extras .code b')).toHaveText(code);
+  // The title again, as it stands before going aboard.
+  await b.evaluate(() => { document.getElementById('menu')!.hidden = false; });
+  const field = b.getByLabel('Join with a code'), say = b.locator('#join-say'), tell = async (text: string) => { await field.fill(text); await field.press('Enter'); };
+  await tell('hello'); await expect(say).toContainText('five letters');
+  await tell(own); await expect(say).toContainText('your own ship');
+  // Every place taken by a friend. Each is a new one, not somebody coming back to the seat this page remembers.
+  await a.evaluate(async () => { const { net } = window.__dm, port = Number(new URLSearchParams(location.search).get('port')); window.more = []; for (const hero of [2, 3, 4]) { sessionStorage.removeItem('dm-seat'); window.more.push(await net().constructor.join({ roomId: net().room.roomId, port, hero })); } });
+  await tell(code); await expect(say).toContainText('Four is a full crew');
+  await a.evaluate(() => Promise.all(window.more.map((n: any) => n.leave())));
+  await expect.poll(() => a.evaluate(() => window.__dm.net().crewSize)).toBe(1);
+  await tell(`${code.slice(0, 2)} ${code.slice(2)}`.toLowerCase());
+  await b.waitForURL((u) => u.searchParams.get('room') === code);
+  await b.waitForFunction(() => window.__dm?.ready());
+  await expect.poll(() => a.evaluate(() => window.__dm.net().crewSize)).toBe(2);
+  // The ship they left is no more. The browser itself notes the refused request.
+  const c = await open(browser, `room=${own}&port=2568`, []);
+  await expect(c.locator('#status')).toContainText(`The voyage of ship ${own} is over`);
+  expect(faults).toEqual([]);
+});
