@@ -3,7 +3,7 @@ import { ISLANDS, edgeAt, type Island } from './islands.ts';
 import { ROCKS } from './sailing.ts';
 
 /** The water on the sea chart: its middle, and metres from there to its edges. All islands and rocks lie well inside it. */
-export const CHART = { x: -90, z: -285, wide: 990, tall: 770 } as const;
+export const CHART = { x: -90, z: -310, wide: 990, tall: 770 } as const;
 /** How close to a place on the open sea the helmsman takes her before he stops, and how far from a rock such a place is moved. */
 export const PLACE = { near: 30, rock: 45, shore: 40, edge: 110 } as const;
 
