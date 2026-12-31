@@ -21,8 +21,8 @@ test('two friends join by link and sail the ship together', async ({ browser }) 
   await expect(a.locator('#vitals .mate-hp:visible .pct')).toHaveText('60%'); await expect(b.locator('#vitals .me .pct')).toHaveText('60%');
   await expect(a.locator('#vitals .me .pct')).toHaveText('100%');
 
-  // Friend B walks to the lever at the rail and brings the anchor up at one press. Friend A walks to the mast and drops the sail.
-  await send(b, { place: [-0.7, 1.5, 4.6] }); await face(b, -Math.PI / 2);
+  // Friend B walks to the lever beside the wheel and brings the anchor up at one press. Friend A walks to the mast and drops the sail.
+  await send(b, { place: [0.95, 2.3, -5.8] }); await face(b, Math.PI);
   await send(a, { place: [0, 1.5, -1.3] }); await face(a, 0);
   await expect(b.locator('#prompt')).toContainText('Raise the anchor');
   await expect(a.locator('#prompt')).toContainText('Work the sail');
