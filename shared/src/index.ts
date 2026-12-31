@@ -22,7 +22,7 @@ export * from './heroes/juno.ts';
 export * from './heroes/ember.ts';
 export * from './heroes/hauls.ts';
 export * from './heroes/marlow.ts';
-export * from './heroes/wick.ts';
+export * from './heroes/smoke.ts';
 export * from './combat.ts';
 export * from './bail.ts';
 export * from './hull.ts';

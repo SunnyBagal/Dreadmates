@@ -272,7 +272,7 @@ export const PICTURES: Readonly<Record<number, { q: Scene; ult: Scene }>> = {
       if (tail > 0 && tail < 1) put(g, 88, 60, 0.5 - hop(tail) * 0.9, 1, () => { area(g, '#3f5560', -3, 0, -2, -22, -13, -32, 0, -28, 13, -32, 3, -22, 3, 0); });
     },
   },
-  [HERO.WICK]: {
+  [HERO.SMOKE]: {
     q: (g, u) => {
       g.fillStyle = '#1d2740aa'; g.fillRect(0, 0, 120, 72); deck(g, 56);
       const k = go(u, 0.08, 0.32), lit = u > 0.32 && u < 0.9, x = mix(26, 84, k), y = 34 - hop(k) * 10 - k * 20;

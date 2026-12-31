@@ -4,8 +4,8 @@ import { Q, board, look, sea } from './play.ts';
 import { idle } from './room.ts';
 
 const V = () => ({ x: 0, y: 0, z: 0 });
-/** Every pair of Marlow's and Wick's comes off by playing, and says its word. */
-describe("Marlow's and Wick's pairs", () => {
+/** Every pair of Marlow's and Smoke's comes off by playing, and says its word. */
+describe("Marlow's and Smoke's pairs", () => {
   test('Nailed it: boots on a man with an iron in him fell him', () => {
     const w = sea([HERO.MARLOW, HERO.ROOK], 12), man = w.crew.fencers.men[1].p, part = w.r.room.ables.parts[HERO.ROOK];
     w.crew.feel(1, VERB.HOLD, 1, 4, 0, V()); w.r.room.ables.kit.put({ kind: WORK.IRON, slot: 0, frame: FRAME.FOE, x: man.x, y: man.y, z: man.z, n: 2, seconds: 4 });
@@ -19,14 +19,14 @@ describe("Marlow's and Wick's pairs", () => {
     expect(w.told('bit').map((m: any) => m.on)).toEqual(['flesh']); expect(w.pairs()).toEqual(['hotiron']); expect(w.st.foes[0].fencers[1].plight & PLIGHT.BURNING).toBeTruthy();
   });
   test('Short fuse: a flare over a keg sets it off', () => {
-    const w = sea([HERO.WICK, HERO.EMBER], 16), at = shipToWorld(w.f.pose, 0, 2.6, 0, V());
+    const w = sea([HERO.SMOKE, HERO.EMBER], 16), at = shipToWorld(w.f.pose, 0, 2.6, 0, V());
     w.r.step({ b: idle({ buttons: Q, ...look(w, w.ps[1], at.x, at.y + 1, at.z) }) }); w.r.run(1); expect(w.work(WORK.KEG)).toBeDefined();
-    w.r.room.ables.parts[HERO.WICK].burst(0, at); w.r.run(0.5);
+    w.r.room.ables.parts[HERO.SMOKE].burst(0, at); w.r.run(0.5);
     expect(w.pairs()).toEqual(['fuse']); expect(w.work(WORK.KEG)).toBeUndefined(); expect(w.f.flood).toBeGreaterThan(0.05);
   });
   test('Flash powder: soot under a flare goes up', () => {
-    const w = sea([HERO.WICK, HERO.SILK], 16), at = shipToWorld(w.f.pose, w.crew.fencers.men[1].p.x, 3, w.crew.fencers.men[1].p.z, V()), was = w.crew.health(1);
-    w.r.room.ables.parts[HERO.WICK].burst(0, { ...at, y: at.y + 3 }); w.r.room.ables.parts[HERO.SILK].burst({ ...at, slot: 1, frame: FRAME.FOE, until: 99 }, false);
+    const w = sea([HERO.SMOKE, HERO.SILK], 16), at = shipToWorld(w.f.pose, w.crew.fencers.men[1].p.x, 3, w.crew.fencers.men[1].p.z, V()), was = w.crew.health(1);
+    w.r.room.ables.parts[HERO.SMOKE].burst(0, { ...at, y: at.y + 3 }); w.r.room.ables.parts[HERO.SILK].burst({ ...at, slot: 1, frame: FRAME.FOE, until: 99 }, false);
     expect(w.pairs()).toEqual(['flash']); expect(w.crew.health(1)).toBeLessThan(was - 0.2);
   });
 });
