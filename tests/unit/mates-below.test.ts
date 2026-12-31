@@ -3,8 +3,8 @@ import { BO, FOE_MEN, FRAME, LOOT, ORDER, RAIDER, RAIDERS, STATION, onFoe } from
 import { TestRoom } from './room.ts';
 
 /** Bo, three mates and a player who stands on our deck, with a raider close by. `beaten`: her crew are down and she has struck. */
-function beside(o: { beaten?: boolean; far?: number; anchor?: number; seed?: number; team?: number[]; heading?: number; landed?: boolean } = {}) {
-  const r = new TestRoom({ seed: o.seed ?? 3, mates: 1 }), { room } = r, a = r.join('a', { hero: 3, team: o.team ?? [1, 2, 4] });
+function beside(o: { beaten?: boolean; far?: number; anchor?: number; seed?: number; level?: number; team?: number[]; heading?: number; landed?: boolean } = {}) {
+  const r = new TestRoom({ seed: o.seed ?? 3, mates: 1, level: o.level ?? 1 }), { room } = r, a = r.join('a', { hero: 3, team: o.team ?? [1, 2, 4] });
   r.cheat('a', { at: [0, 0, 0], anchor: o.anchor ?? 1, sail: 0, speed: 0, holdFire: true, foe: { far: o.far ?? 14, bearing: 1.57, heading: o.heading ?? 0 } });
   const f = room.battle.foes[0]; f.speed = 0;
   Object.assign(a, { x: 0, y: room.ship.deck, z: 0.6, station: STATION.NONE });
@@ -32,6 +32,17 @@ describe('Told to loot, the mates and a beaten raider', () => {
     const v = beside({ anchor: 0, far: 45 }); v.tell(ORDER.LOOT); let gone = 0, off = 0, home = 0;
     v.until(130, () => v.f.flood >= 1, () => { if (v.f.flood < 0.99) home = v.ours().length; if (onFoe(v.r.player('bo').frame)) gone++; off = v.over().length; });
     expect(home).toBeGreaterThan(0); expect(gone).toBe(0); expect(off).toBe(0);
+  });
+  it.each([[1, 11], [1, 12], [2, 14], [3, 16], [3, 17], [4, 18]])('are brought to her by Bo however she lies, on ship %i (seed %i)', (level, seed) => {
+    const v = beside({ level, seed, anchor: 0, far: 60, heading: seed }); v.tell(ORDER.LOOT); let hers = v.n, below = false, off = 0;
+    v.until(130, () => v.f.flood >= 1, () => { if (v.f.flood < 0.99) hers = v.hers().length; below ||= v.over().some((p) => p.y < RAIDER.deck - 1); off = v.over().length; });
+    expect(below).toBe(true); expect(hers).toBeLessThanOrEqual(Math.max(0, v.n - 3)); expect(off).toBe(0);
+  });
+  it('sail on when we say so with T, and not before they are off her', () => {
+    const v = beside({ anchor: 0 }); v.tell(ORDER.LOOT); expect(v.until(60, () => v.over().length > 0)).toBeLessThan(60);
+    v.r.step(); v.room.order(v.a, 0); let left = 0;
+    v.until(90, () => v.room.sim.speed > 5, () => { if (Math.hypot(v.f.x - v.room.sim.x, v.f.z - v.room.sim.z) > 60 && v.over().length) left++; });
+    expect(left).toBe(0); expect(v.over()).toHaveLength(0); expect(v.room.sim.speed).toBeGreaterThan(5); expect(v.mates().every((p) => p.frame === FRAME.SHIP)).toBe(true);
   });
   it('do not go unless they are told', () => {
     const v = beside(); let went = 0;
