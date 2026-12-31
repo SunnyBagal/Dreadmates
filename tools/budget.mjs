@@ -45,8 +45,8 @@ const SCENES = {
   // The guardians would knock you out in the middle of it, so you are kept `whole`. The two raiders come late, because once here they stay. Last the sinking, for there is no ship after it.
   lair: { hour: 18, storm: 0, at: berth(3), anchor: 1, land: land(3), guards: 'wake', whole: true },
   // Two raiders with four men each, one on either side, and then the same with the sea chart open over it.
-  pair: { hour: 18, storm: 1, ...fight, foe2: { far: 45, bearing: -1.5, heading: 0 }, holdFire: true },
-  chart: { hour: 18, storm: 1, ...fight, foe2: { far: 45, bearing: -1.5, heading: 0 }, holdFire: true, key: 'm' },
+  pair: { hour: 18, storm: 1, ...fight, place: DECK, foe2: { far: 45, bearing: -1.5, heading: 0 }, holdFire: true },
+  chart: { hour: 18, storm: 1, ...fight, place: DECK, foe2: { far: 45, bearing: -1.5, heading: 0 }, holdFire: true, key: 'm' },
   sinking: { hour: 18, storm: 1, ...fight, foe: undefined, place: DECK, flood: 0.985 },
 };
 const HIDDEN = !!process.env.HEADLESS, names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(SCENES);
