@@ -12,7 +12,7 @@ test('portraits of the heroes among the raiders', async ({ browser }, info) => {
   /** On the raider: from outside her rail on the side they stand, at the first of the two. */
   const near = (wide = false) => p.evaluate((w) => { const d = window.__dm, a = d.fight().foes[0].men.place(2), s = Math.sign(a.x) || 1; d.cam({ ship: true, foe: true, from: w ? { x: s * 9, y: 5, z: a.z + 5 } : { x: s * 4.6, y: 3.1, z: a.z + 1.6 }, to: { x: a.x * 0.6, y: w ? 3 : 2.5, z: a.z + (w ? -1 : 0.3) } }); }, wide);
   const names = ['', 'rook', 'ember', '', 'tully', 'gale', 'silk', 'saffron'], play = () => p.evaluate(() => window.__dm.net().voyage.foes[0].aces >> 8 & 3);
-  for (const [h, other] of [[1, 2], [4, 5], [6, 7], [2, 1], [5, 4], [7, 6]]) {
+  for (const [h, other] of [[1, 2], [4, 5], [6, 7], [2, 1], [5, 4], [7, 6]] as const) {
     await send(p, { at: [0, 0, 0], anchor: 1, sail: 0, speed: 0, flood: 0, mates: false, holdFire: true, place: [2, 1.5, 0.4], foe: { far: 16, bearing: 1.5, heading: 0 }, aces: [h, other] });
     await p.waitForTimeout(1600); await near(); await shot(`${names[h]}-1-light`);
     // Only this one now, so that it is his turn.

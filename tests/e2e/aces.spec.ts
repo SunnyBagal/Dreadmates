@@ -8,9 +8,9 @@ test('two of our heroes among the raiders look like themselves, and are announce
   await outToSea(p);
   await send(p, { anchor: 1, sail: 0, speed: 0, mates: false, place: [2, 1.5, 0.4], foe: { far: 14, bearing: 1.5, heading: 0 }, aces: [2, 6] });
   const men = () => p.evaluate(() => window.__dm.fight().foes[0].crew.map((c: any) => [c.mesh.geometry.uuid, c.mesh.material.color.getHex()]));
-  await expect.poll(async () => (await men())[2][1]).toBe(0xc87468);
+  await expect.poll(async () => (await men())[2][1]).toBe(0xf2cfc6);
   const [, plain, one, two] = await men();
-  expect(new Set([plain[0], one[0], two[0]]).size).toBe(3); expect(two[1]).toBe(0xc87468); expect(plain[1]).toBe(0xffffff);
+  expect(new Set([plain[0], one[0], two[0]]).size).toBe(3); expect(two[1]).toBe(0xf2cfc6); expect(plain[1]).toBe(0xffffff);
   const look = () => p.evaluate(() => { const d = window.__dm, f = d.fight().foes[0], ours = d.pose, dx = f.pose.x - ours.x, dz = f.pose.z - ours.z, n = Math.hypot(dx, dz); d.controls.yaw = Math.atan2(dx, dz) - ours.heading; d.controls.pitch = 0; return n; });
   await look(); await p.waitForTimeout(400); await p.screenshot({ path: info.outputPath('crew.png') });
   await expect(p.locator('#news')).toContainText('Ember is with them', { timeout: 20000 });

@@ -37,8 +37,9 @@ describe('heroes who sail with the raiders', () => {
     let early = false; w.until(() => (early ||= w.play() !== PLAY.READY), ACES[h].again - 1); expect(early).toBe(false);
   });
   it('do what they are known for once the warning is over', () => {
-    const go = (h: number, before?: (w: ReturnType<typeof meet>) => void) => { const w = meet([h]); before?.(w); w.until(() => w.play() === PLAY.WARNING); w.until(() => w.play() !== PLAY.WARNING, 5); return w; };
-    const rook = go(HERO.ROOK); rook.until(() => !rook.men[ACE.man].leap, 2); expect(rook.men[ACE.man].over).toBe(true); expect(rook.men.filter((m) => m.over)).toHaveLength(1);
+    const go = (h: number, before?: (w: ReturnType<typeof meet>) => void, far = 20) => { const w = meet([h], far); before?.(w); w.until(() => w.play() === PLAY.WARNING); w.until(() => w.play() !== PLAY.WARNING, 5); return w; };
+    // From where she likes to lie, and not only from close by.
+    const rook = go(HERO.ROOK, undefined, 38); rook.until(() => !rook.men[ACE.man].leap, 3); rook.until(() => false, 2); expect(rook.men[ACE.man].over).toBe(true); expect(rook.men.filter((m) => m.over)).toHaveLength(1);
     expect(go(HERO.EMBER).f.tricks.hot).toBe(ACE.hot);
     const silk = go(HERO.SILK); expect(veiled(silk.f)).toBeGreaterThan(1); silk.until(() => silk.play() === PLAY.READY, 8); expect(veiled(silk.f)).toBe(1);
     const gale = go(HERO.GALE); for (let n = 0; n < 200; n++) gale.step(); expect(gale.r.sim.speed).toBeLessThan(5);

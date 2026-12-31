@@ -6,8 +6,8 @@ import { HERO } from './heroes.ts';
  * Seconds of warning, seconds it then lasts, seconds before he does it again, and how near we must be.
  */
 export const ACES: Readonly<Record<number, { warn: number; lasts: number; again: number; near: number }>> = {
-  /** Swings over to our deck alone. */
-  [HERO.ROOK]: { warn: 1.8, lasts: 0, again: 14, near: 24 },
+  /** Swings over to our deck alone, from as far off as she likes to lie. */
+  [HERO.ROOK]: { warn: 1.8, lasts: 0, again: 14, near: 42 },
   /** Her next two balls are red hot. */
   [HERO.EMBER]: { warn: 2.6, lasts: 9, again: 13, near: 75 },
   /** Her two worst holes shut at once. */

@@ -16,6 +16,8 @@ import { RAID, S } from './timeline.ts';
 
 /** How a plain hand of hers looks. */
 const RAIDER_LOOK = 5;
+/** What a hero's own colours are seen through among the raiders: a little duller and redder, and still a face. */
+const HERS = 0xf2cfc6;
 const OURS = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 /** One raider as she is drawn: her ship, her men, and what we have seen happen to her. There is one for each place in `foes`, made before play begins. */
@@ -81,12 +83,12 @@ export class FoeView {
   get seen(): boolean { return this.ship.group.visible; }
 
   private worn = -1;
-  /** Two of her men are heroes: they look like themselves, in a raider's dark red. */
+  /** Two of her men are heroes: they look like themselves, with a touch of a raider's red. */
   dress(aces: number): void {
     const who = aces & 255;
     if (who === this.worn) return;
     this.worn = who;
-    for (let k = 0; k < 2; k++) { const c = this.crew[ACE.man + k], h = aceOf(who, k); c.wear(h ? lookOf(h) : RAIDER_LOOK); (c.mesh.material as THREE.MeshStandardMaterial).color.setHex(h ? 0xc87468 : 0xffffff); }
+    for (let k = 0; k < 2; k++) { const c = this.crew[ACE.man + k], h = aceOf(who, k); c.wear(h ? lookOf(h) : RAIDER_LOOK); (c.mesh.material as THREE.MeshStandardMaterial).color.setHex(h ? HERS : 0xffffff); }
   }
   /** Marlow's whale, while it is about: it may throw her up. */
   whale: Work | undefined;

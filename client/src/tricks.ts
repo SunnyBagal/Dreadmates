@@ -14,8 +14,10 @@ const GONE = new THREE.Matrix4().makeScale(0, 0, 0);
 const LULL = 4, TOOLS = 5;
 /** What a hero's power looks like while he is about it: a captain's trick, or one of its own. */
 const LOOKS: Record<number, number> = { [HERO.ROOK]: TRICK.HOOK, [HERO.EMBER]: TRICK.HOT, [HERO.SILK]: TRICK.SMOKE, [HERO.SAFFRON]: TRICK.SMOKE, [HERO.GALE]: LULL, [HERO.TULLY]: TOOLS };
+/** They stand up to it, in plain sight over the rail: whoever is told to shoot him must be able to see him. Saffron stirs. */
+const heroHands = (h: number): number => (h === HERO.SAFFRON ? 3 : 4);
 const SEATS = FOES * 2;
-const HANDS_AT = { [TRICK.NONE]: 0, [TRICK.SMOKE]: 5, [TRICK.HOT]: 6, [TRICK.HOOK]: 4, [LULL]: 4, [TOOLS]: 5 } as Record<number, number>;
+const HANDS_AT = { [TRICK.NONE]: 0, [TRICK.SMOKE]: 5, [TRICK.HOT]: 6, [TRICK.HOOK]: 4 } as Record<number, number>;
 
 /** The raider captains' tricks as they are seen and heard: the pot or the brazier at a man's feet, the smoke and the glow, and the line with a hook on it. */
 export class TrickView {
@@ -41,19 +43,19 @@ export class TrickView {
   /** `byte` is what the server says of her captain, and `aces` of the heroes aboard. After she and her men have been placed. */
   draw(f: FoeView, byte: number, aces: number, def: ShipDef, ours: Pose, fx: BattleFx, audio: Audio, ear: THREE.Vector3, speed: number, t: number, dt: number): void {
     f.men.trick = -1;
-    this.one(f, f.id, f.seen ? trickOf(byte) : 0, playOf(byte), trickMan(byte), spotOf(byte), def, ours, fx, audio, ear, speed, t, dt);
+    this.one(f, f.id, f.seen ? trickOf(byte) : 0, playOf(byte), trickMan(byte), HANDS_AT[trickOf(byte)], spotOf(byte), def, ours, fx, audio, ear, speed, t, dt);
     const which = aceAt(aces), h = aceOf(aces, which), p = acePlay(aces), look = LOOKS[h] ?? 0;
     // Only Silk's smoke and Gale's lull go on being seen after the warning.
-    this.one(f, FOES + f.id, f.seen && p && (p === PLAY.WARNING || h === HERO.SILK || h === HERO.GALE) ? look : 0, p, ACE.man + which, 0, def, ours, fx, audio, ear, speed, t, dt);
+    this.one(f, FOES + f.id, f.seen && p && (p === PLAY.WARNING || h === HERO.SILK || h === HERO.GALE) ? look : 0, p, ACE.man + which, heroHands(h), 0, def, ours, fx, audio, ear, speed, t, dt);
   }
-  private one(f: FoeView, seat: number, kind: number, now: number, man: number, spot: number, def: ShipDef, ours: Pose, fx: BattleFx, audio: Audio, ear: THREE.Vector3, speed: number, t: number, dt: number): void {
+  private one(f: FoeView, seat: number, kind: number, now: number, man: number, hands: number, spot: number, def: ShipDef, ours: Pose, fx: BattleFx, audio: Audio, ear: THREE.Vector3, speed: number, t: number, dt: number): void {
     const e = this.each[seat], play = kind ? now : 0, at = f.men.place(man), far = Math.hypot(f.pose.x - ear.x, f.pose.z - ear.z);
     if (kind !== e.kind || play !== e.play) { if (e.kind === TRICK.HOOK && e.play === PLAY.ON && f.seen) e.cut = 0; this.heard(kind, play, far, audio); e.kind = kind; e.play = play; e.age = 0; }
     e.age += dt; e.cut += dt;
     // What rises from her deck has her own way on it.
     this.vx = Math.sin(f.pose.heading) * speed * 0.9; this.vz = Math.cos(f.pose.heading) * speed * 0.9;
     const warns = play === PLAY.WARNING;
-    if (warns) { f.men.trick = man; f.men.pose = HANDS_AT[kind]; }
+    if (warns) { f.men.trick = man; f.men.pose = hands; }
     this.brazier(f, seat, e, warns && (kind === TRICK.SMOKE || kind === TRICK.HOT), kind, at, fx, dt);
     if (kind === TRICK.SMOKE && play === PLAY.ON) this.smoke(f, e, fx, dt);
     this.line(f, seat, e, warns, kind, at, spot, def, ours, t);
@@ -94,8 +96,9 @@ export class TrickView {
   private lull(f: FoeView, e: { due: number }, at: { x: number; y: number; z: number }, ours: Pose, warns: boolean, fx: BattleFx, dt: number): void {
     const r = Math.random, p = shipToWorld(f.pose, at.x, at.y + 2, at.z, this.p);
     for (e.due += dt * (warns ? 16 : 34); e.due > 1; e.due--) {
-      const dx = p.x - ours.x, dz = p.z - ours.z, far = Math.hypot(dx, dz) || 1, k = warns ? 0.85 + r() * 0.1 : r() * 0.5;
-      fx.puffAt(ours.x + dx * k + (r() - 0.5) * 3, p.y + 1 + r() * 4 * (1 - k), ours.z + dz * k + (r() - 0.5) * 3, dx / far * 14, 0.2, dz / far * 14, 0.35, 0.9, 0, 0.45);
+      if (warns) { const a = r() * 6.28; fx.puffAt(p.x + Math.sin(a) * 1.3, p.y + r() * 0.8, p.z + Math.cos(a) * 1.3, Math.cos(a) * 5 + this.vx, 0.6, -Math.sin(a) * 5 + this.vz, 0.35, 0.7, 0.25, 0.8); continue; }
+      const dx = p.x - ours.x, dz = p.z - ours.z, far = Math.hypot(dx, dz) || 1, k = r() * 0.8;
+      fx.puffAt(ours.x + dx * k + (r() - 0.5) * 4, ours.y + 7 - 4 * k + (r() - 0.5) * 3, ours.z + dz * k + (r() - 0.5) * 4, dx / far * 16, 0.2, dz / far * 16, 0.55, 0.9, 0.25, 0.7);
     }
   }
   /** A bank of it all along her, low at the rail and thinning at the top. */
