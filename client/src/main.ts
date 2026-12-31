@@ -296,7 +296,7 @@ function frame(now: number): void {
   marked.update(net, fight, camera, env.sight, dt);
   point.update(net, loot, sea, camera, (id) => fight.foes[id].pose, mode === 'playing' && !glass.eye && !orders.shown, dt);
   orders.update(net, fight, pose, env.sight, mode === 'playing', camera, feetOf, audio, dt);
-  lookout.update(net, fight, pose, env.sight, mode === 'playing', feetOf, audio.voices, dt);
+  lookout.update(net, fight, pose, env.sight, mode === 'playing', feetOf, audio.voices, dt); orders.below = lookout.bottom;
   // Nobody's talk is fetched while the game itself is still on its way.
   chatter.update(net, mode === 'playing', feetOf, warm.done ? audio.voices : undefined, dt);
   weapons.view.dress(lookOf(net.self.hero));
