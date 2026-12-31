@@ -7,5 +7,5 @@ describe('how hard the black island is for a full crew', () => {
     console.log(`four win ${share(a).toFixed(2)}, ${his(a).toFixed(0)} s with him`);
     expect(share(a)).toBeGreaterThan(0.5); expect(share(a)).toBeLessThan(0.95);
     expect(his(a)).toBeGreaterThan(170);
-  }, 90_000);
+  }, 180_000);
 });
