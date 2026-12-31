@@ -32,10 +32,10 @@ describe('how hard the raiders are', () => {
       if (people > 1) expect(one.hard).toBeLessThan(alone); else expect(one.hard).toBe(alone);
     }
   });
-  it('for a crew her gunners and powers grow better with the fight, and are worse than most when it begins. For one person alone they stay as they are', () => {
-    const met = (n: number) => { const w = at(2); for (const id of ['b', 'c', 'd'].slice(0, n - 1)) w.room.join(id); w.meet(); w.meet(); const f = w.r.battle.foes[0]; return [0, 40, WARMS, WARMS * 2].map((t) => { f.fought = t; return f.wit; }); };
-    expect(met(1)).toEqual([1, 1, 1, 1]);
-    for (const n of [2, 3, 4]) { const [start, soon, warm, late] = met(n); expect(start).toBeLessThan(0.5); expect(soon).toBeLessThan(1); expect(warm).toBeGreaterThan(2); expect(late).toBe(warm); }
+  it('her gunners and powers are poor when a fight begins and grow better with it, for a crew most of all. Only the very first raider stays as she is', () => {
+    const met = (n: number, voyage = 2) => { const w = at(voyage); for (const id of ['b', 'c', 'd'].slice(0, n - 1)) w.room.join(id); w.meet(); if (voyage) w.meet(); const f = w.r.battle.foes[0]; return [0, 40, WARMS, WARMS * 2].map((t) => { f.fought = t; return f.wit; }); };
+    expect(met(1, 0)).toEqual([1, 1, 1, 1]);
+    for (const n of [1, 2, 3, 4]) { const [start, soon, warm, late] = met(n); expect(start).toBeLessThan(0.5); expect(soon).toBeLessThan(1); expect(warm).toBeGreaterThan(n > 1 ? 2 : 1); expect(late).toBe(warm); }
   });
   it('a ship with nobody left alive in her is ours, goods and all, though none of us has set foot there', () => {
     const w = at(2); w.meet(); const f = w.r.battle.foes[0]; for (const i of [0, 1, 2, 3]) f.crew.strike(i, 9999);
