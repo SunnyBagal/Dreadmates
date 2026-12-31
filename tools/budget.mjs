@@ -44,8 +44,8 @@ const SCENES = {
   dive: { hour: 12, storm: 0, ...fight, foe: undefined, sail: 0, speed: 0, anchor: 1, flood: 0, water: [14, -5, 4] },
   // The guardians would knock you out in the middle of it, so you are kept `whole`. The two raiders come late, because once here they stay. Last the sinking, for there is no ship after it.
   lair: { hour: 18, storm: 0, at: berth(3), anchor: 1, land: land(3), guards: 'wake', whole: true },
-  // Two raiders with four men each, one on either side, and then the same with the sea chart open over it. In `pair` two of each four are heroes, and we look until all four have been at it.
-  pair: { hour: 18, storm: 1, ...fight, place: DECK, foe2: { far: 38, bearing: -1.5, heading: 0 }, holdFire: false, whole: true, aces: [2, 6], aces2: [5, 1], settle: 6000, look: 14000, plays: 4 },
+  // Two raiders with four men each, one on either side, and then the same with the sea chart open over it. In `pair` two of each four are heroes, and we look until all four have been at it. Ember goes last, for her turn is the longest.
+  pair: { hour: 18, storm: 1, ...fight, place: DECK, foe2: { far: 38, bearing: -1.5, heading: 0 }, holdFire: false, whole: true, aces: [6, 2], aces2: [5, 1], settle: 6000, look: 14000, plays: 4 },
   chart: { hour: 18, storm: 1, ...fight, place: DECK, foe2: { far: 45, bearing: -1.5, heading: 0 }, holdFire: true, key: 'm' },
   sinking: { hour: 18, storm: 1, ...fight, foe: undefined, place: DECK, flood: 0.985 },
 };
