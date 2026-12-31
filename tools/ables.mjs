@@ -109,10 +109,23 @@ const S = {
     await cam(p, [-5, 6, -4], [0, 1.5, 1]); await wait(p, 200); await shot(p, 'stew-above'); log('stew', await works(p));
   },
   async harpoon() {
-    const p = await sea(9, 14); await send(p, { place: [1.2, 1.5, 0.6] }); await wait(p, 600);
-    await p.evaluate(() => { const d = window.__dm, o = d.fight().foes[0].crew[1].group, m = o.matrixWorld.elements, e = d.camera.position, c = d.controls, x = m[12] - e.x, y = m[13] + 1.1 - e.y, z = m[14] - e.z, far = Math.hypot(x, z); c.yaw = Math.atan2(x, z); c.pitch = Math.atan2(y, far) - 0.05 + 12 * far / (2 * 38 * 38); });
-    await wait(p, 120); await p.keyboard.press('q'); await wait(p, 130); await shot(p, 'iron-fly'); await wait(p, 600); await shot(p, 'iron-eyes'); log('iron', await works(p)); await her(p, -6, 4.5, 4); await wait(p, 150); await shot(p, 'iron-man');
-    const q = await sea(9, 20); await send(q, { place: [1.2, 1.5, 0.6] }); await wait(q, 500); await aim(q, 0.9, 3); await wait(q, 100); await q.keyboard.press('q'); await wait(q, 900); log('cask', await works(q)); await shot(q, 'cask-eyes'); await her(q, -15, 6, -8); await wait(q, 900); await shot(q, 'cask-side');
+    // Every able that is told, and when, since the page was opened.
+    const hear = (p) => p.evaluate(() => { const a = window.__dm.abilities, real = a.told.bind(a); window.heard = []; a.told = (t, m) => { real(t, m); window.heard.push([Math.round(performance.now()), m.k, m.on ?? '']); }; });
+    const heard = (p) => p.evaluate(() => window.heard);
+    for (const n of [0, 1, 2, 3]) {
+      const p = await sea(9, 14); await hear(p); await send(p, { place: [1.2, 1.5, 0.6] }); await wait(p, 600);
+      // Where the head and shoulders of one of her men will be when it gets there, going by what we have seen her do. The rail hides the rest of him.
+      await p.evaluate(async (n) => {
+        const d = window.__dm, m = d.fight().foes[0].crew[n].group.matrixWorld.elements, x0 = m[12], z0 = m[14], t0 = performance.now(); await new Promise((k) => setTimeout(k, 250));
+        const s = (performance.now() - t0) / 1000, e = d.camera.position, c = d.controls, vx = (m[12] - x0) / s, vz = (m[14] - z0) / s; let x = m[12] - e.x, z = m[14] - e.z; const y = m[13] + 1.5 - e.y, t = Math.hypot(x, z) / 38 + 0.02; x += vx * t; z += vz * t; const far = Math.hypot(x, z);
+        c.yaw = Math.atan2(x, z) - d.pose.heading; c.pitch = Math.atan2(y, far) - 0.05 + 12 * far / (2 * 38 * 38);
+      }, n);
+      await p.keyboard.press('q'); if (!n) { await wait(p, 150); await shot(p, 'iron-fly'); } await wait(p, n ? 750 : 400); await shot(p, `iron-eyes-${n}`); log('iron', n, await works(p), await heard(p));
+      // Close beside him, from the side we threw from.
+      await p.evaluate((n) => { const o = window.__dm.fight().foes[0].crew[n].group.matrixWorld.elements, e = window.__dm.camera.position, x = e.x - o[12], z = e.z - o[14], far = Math.hypot(x, z); window.__dm.cam({ from: { x: o[12] + x / far * 3.4 + 1, y: o[13] + 3, z: o[14] + z / far * 3.4 + 1 }, to: { x: o[12], y: o[13] + 0.9, z: o[14] } }); }, n);
+      await wait(p, 60); await shot(p, `iron-man-${n}`); await p.context().close();
+    }
+    const q = await sea(9, 20); await hear(q); await send(q, { place: [1.2, 1.5, 0.6] }); await wait(q, 500); await aim(q, 0.9, 3); await wait(q, 100); await q.keyboard.press('q'); await wait(q, 700); log('cask', await works(q)); await shot(q, 'cask-eyes'); await her(q, -15, 6, -8); await wait(q, 300); await shot(q, 'cask-side'); await wait(q, 5000); log('cask', await heard(q));
   },
   async whale() {
     const p = await sea(9, 42); await send(p, { place: [1.2, 1.5, 0.6], ult: 100 }); await aim(p); await wait(p, 500); await p.keyboard.press('x'); await wait(p, 2950); await shot(p, 'whale-boil');
@@ -121,8 +134,8 @@ const S = {
   },
   async flare() {
     for (const hour of [11, 23]) {
-      const p = await sea(10, 15, `hour=${hour}`); await send(p, { place: [1.2, 1.5, 0.6] }); await wait(p, 500); await aim(p, 3.2); await wait(p, 100); await p.keyboard.press('q'); await wait(p, 170); await shot(p, `flare-fly-${hour}`);
-      await wait(p, 480); await shot(p, `flare-burst-${hour}`); await wait(p, 1400); await shot(p, `flare-eyes-${hour}`); log('flare', await works(p)); await her(p, -9, 7, 8); await wait(p, 200); await shot(p, `flare-her-${hour}`); await p.context().close();
+      const p = await sea(10, 15, `hour=${hour}`); await send(p, { place: [1.2, 1.5, 0.6] }); await wait(p, 500); await aim(p, 3.2); await wait(p, 100); await p.keyboard.press('q'); for (let i = 0; i < 8; i++) { await wait(p, 40); await shot(p, `flare-fly-${hour}-${i}`); }
+      await wait(p, 200); await shot(p, `flare-burst-${hour}`); await wait(p, 1400); await shot(p, `flare-eyes-${hour}`); log('flare', await works(p)); await her(p, -9, 7, 8); await wait(p, 200); await shot(p, `flare-her-${hour}`); await p.context().close();
     }
   },
   async beacon() {
