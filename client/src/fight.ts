@@ -70,7 +70,7 @@ export class Fight {
   onSold: (m: { kind: number; gold: number }) => void = () => {};
   /** Somebody in the crew has bought something. */
   /** The server's news, as it is told: for whoever has a word to say about it. */
-  onNews: (m: { id: string; to?: number; n?: number }) => void = () => {};
+  onNews: (m: { id: string; to?: number; n?: number; x?: number; z?: number }) => void = () => {};
   onBought: (m: { ware: number }) => void = () => {};
   /** Somebody's ability has done something. */
   onAble: (type: string, m: any) => void = () => {};

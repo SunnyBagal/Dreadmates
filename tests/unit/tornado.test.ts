@@ -54,6 +54,14 @@ describe('the tornado', () => {
     for (i = 0; i < 60 * 6; i++) r.step({ a: idle() });
     expect(st.hp[a.slot]).toBeGreaterThan(0); expect(a.y).toBeLessThan(2);
   });
+  it('is told of once, with the place where it stands, however long it stays and whatever it does', () => {
+    const { r, st } = out(), seen = (): any[] => r.sent.filter((s) => s.type === 'news' && s.m.id === 'tornado-seen');
+    r.cheat('a', { tornado: 60 });
+    const at = { x: st.tornado.x, z: st.tornado.z };
+    for (let i = 0; i < 60 * 40 && !st.tornado.held; i++) r.step({ a: idle() });
+    for (let i = 0; i < 60 * 9; i++) r.step({ a: idle() });
+    expect(seen().length).toBe(1); expect(seen()[0].m).toMatchObject(at);
+  });
   it.each([[0, true], [0.8, true], [-0.8, true], [2, true], [3.1, true], [0, false]])('Bo, sailing, with one coming down %f off the bow, sees it: %s', (g, sees) => {
     const { r, st } = out({ sail: 1, speed: 6 });
     r.room.bo.sail(r.room.sim.heading, false); if (!sees) r.room.bo.tornado = undefined;

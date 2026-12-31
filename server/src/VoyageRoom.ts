@@ -557,6 +557,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private tell(type: string, m: unknown): void {
     this.log(type, m);
     if (type === 'fire' && (m as { ship: number }).ship) this.veil.flash((m as { ship: number }).ship - 1);
+    // Where it stands, for whoever calls it: the word is here before the sight of it.
+    if (m === 'tornado-seen') return this.broadcast(type, { t: this.state.t, id: m, x: this.state.tornado.x, z: this.state.tornado.z });
     if (m !== 'foe-sighted') return this.broadcast(type, type === 'news' ? { t: this.state.t, id: m } : m);
     // Which way to look, in eighths of a turn from the bow. She may still be too far off in the dark to be sent.
     const about = this.battle.foes.filter((f) => f.sailing), s = this.sim, f = about.length > 1 ? { x: (about[0].x + about[1].x) / 2, z: (about[0].z + about[1].z) / 2 } : about[0], to = wrapAngle(Math.atan2(f.x - s.x, f.z - s.z) - s.heading);
