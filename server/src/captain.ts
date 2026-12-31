@@ -1,4 +1,4 @@
-import { FRAME, HAVEN, RAIDER, SWELL, TRICK, aheadOf, clamp, crestAt, noCrest, shipToWorld, wrapAngle, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import { FRAME, HAVEN, MEN, RAIDER, SWELL, TRICK, aheadOf, clamp, crestAt, noCrest, shipToWorld, wrapAngle, type ShipDef, type Vec3 } from '@dreadmates/shared';
 import { FOE, type Foe, type Sim } from './foe.ts';
 import { alongside, safeHeading, steer } from './pilot.ts';
 import type { VoyageState } from './schema.ts';
@@ -61,7 +61,7 @@ export class Captain {
       case MOOD.BOARD:
         // Beaten off, or it came to nothing. She does not sail away from men of hers who are still with us.
         if (crew?.aboard) this.since = Math.min(this.since, CAPTAIN.board - 4);
-        if (this.since > CAPTAIN.board || far > 70 || !(f.men & 6)) this.turn(MOOD.BEAM);
+        if (this.since > CAPTAIN.board || far > 70 || !(f.men & MEN.all & ~1)) this.turn(MOOD.BEAM);
         break;
       default: {
         if (fit && far < 60 && (weak && ours.speed < 7 || this.still > CAPTAIN.still || f.tricks.kind === TRICK.HOOK && this.since > CAPTAIN.eager) && !(pair && pair.captain.mood === MOOD.BOARD)) { this.tries++; this.turn(MOOD.BOARD); break; }
@@ -102,6 +102,9 @@ export class Captain {
         f.pace = clamp(ours.speed / 10.5 - (ahead + 2) * 0.03, 0.05, 1);
       }
     }
+    // A light where there is none.
+    const lure = f.ruses.lure?.(f);
+    if (lure) { want = Math.atan2(lure.x - f.x, lure.z - f.z); f.pace = 1; f.sail = Math.min(1, f.sail + dt * 0.3); }
     // The great wave: bow into it, whatever else there was to do.
     const c = crestAt(st.swell, st.t, this.crest);
     if (c.high > 1) { const a = aheadOf(c, f.x, f.z); if (a > -SWELL.back * 0.4 && a < 95) { want = Math.atan2(-c.dx, -c.dz); f.pace = 0.7; } }

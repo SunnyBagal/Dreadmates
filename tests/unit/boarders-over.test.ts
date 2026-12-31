@@ -19,7 +19,7 @@ describe('raiders coming aboard us', () => {
   it('lie rail to rail with steel drawn first, are called out, and come over one after the other; never the captain', () => {
     const w = becalmed();
     w.until(() => w.f.captain.mood === MOOD.BOARD, CAPTAIN.still + 5); expect(w.f.captain.mood).toBe(MOOD.BOARD);
-    let most = 0, armed = 0, jump = 0, last = [0, 0, 0].map(() => ({ x: NaN, y: 0, z: 0 }));
+    let most = 0, armed = 0, jump = 0, last = w.men.map(() => ({ x: NaN, y: 0, z: 0 }));
     const took = w.until(() => {
       w.r.state.hp[w.a.slot] = HP.full; most = Math.max(most, w.over());
       if (!w.over() && w.men[1].armed > 0) armed++;
@@ -33,7 +33,7 @@ describe('raiders coming aboard us', () => {
     for (const m of w.men.slice(1)) if (m.over) { expect(Math.abs(m.p.x)).toBeLessThan(hullHalfWidth(w.r.ship, m.p.z)); expect(m.p.y).toBeGreaterThan(w.r.ship.hold.floor - 0.1); }
   });
   it('fight whoever is on deck, and can be cut down and shot there', () => {
-    const w = becalmed(); w.until(() => w.over() === 2 && !w.men[2].leap && !w.men[1].leap, 60); expect(w.over()).toBe(2);
+    const w = becalmed(); w.until(() => w.over() === 2 && !w.men[2].leap && !w.men[1].leap, 60); w.f.crew.strike(3, 9999); expect(w.over()).toBe(2);
     let hurt = 0; w.until(() => { hurt = Math.max(hurt, HP.full - w.r.state.hp[w.a.slot]); return hurt > 0; }, 15); expect(hurt).toBeGreaterThan(0);
     const at = shipToWorld(w.r.pose, w.men[1].p.x, w.men[1].p.y + 1, w.men[1].p.z, { x: 0, y: 0, z: 0 });
     const hit = w.f.crew.sweep({ x: at.x, y: at.y, z: at.z - 3 }, { x: at.x, y: at.y, z: at.z + 3 }, 0.05, 0); expect(hit).toBeTruthy();
@@ -52,7 +52,7 @@ describe('raiders coming aboard us', () => {
   });
   it('leave what is on her own deck to those still there', () => {
     const w = becalmed(); w.until(() => w.over() === 2 && !w.men[1].leap && !w.men[2].leap, 60); expect(w.over()).toBe(2);
-    const { fencers } = w.f.crew, up = () => true, p = w.men[1].p, was = { ...p };
+    w.f.crew.strike(3, 9999); const { fencers } = w.f.crew, up = (i: number) => i !== 3, p = w.men[1].p, was = { ...p };
     // A line at the same spot, but on her deck and not on ours.
     expect(fencers.beside(p.x, p.z, 1, (i: number) => i > 0)).toBe(-1);
     let cut = -1; fencers.chores.push(chore(was.x, RAIDER.deck, was.z, 1, (i) => { cut = i; }, 6));
@@ -61,8 +61,8 @@ describe('raiders coming aboard us', () => {
   });
   it('do not leap while there is a line to cut at home', () => {
     const w = becalmed(); w.until(() => w.f.captain.mood === MOOD.BOARD, 20);
-    const { chores } = w.f.crew.fencers; for (const z of [-2, 4]) chores.push(chore(0, RAIDER.deck, z, 999, () => {}));
-    let most = 0; w.until(() => { most = Math.max(most, w.over()); return false; }, 40); expect(chores.map((c: any) => c.man > 0)).toEqual([true, true]); expect(most).toBe(0);
+    const { chores } = w.f.crew.fencers; for (const z of [-2, 1, 4]) chores.push(chore(0, RAIDER.deck, z, 999, () => {}));
+    let most = 0; w.until(() => { most = Math.max(most, w.over()); return false; }, 40); expect(chores.map((c: any) => c.man > 0)).toEqual([true, true, true]); expect(most).toBe(0);
   });
   it('never try it on a crew who have yet to sell a chest, nor one who is under way and well', () => {
     const w = becalmed(0); let tried = false; w.until(() => (tried ||= w.f.captain.mood === MOOD.BOARD), 40); expect(tried).toBe(false);
@@ -85,8 +85,8 @@ describe('her crew under a rifle', () => {
     }
     expect(spells).toBeGreaterThan(3); expect(ducked / n).toBeGreaterThan(0.08); expect(ducked / n).toBeLessThan(0.4);
   });
-  it('when both gunners are down her captain fetches a musket, and shoots from the wheel', () => {
-    const w = becalmed(0); w.f.crew.strike(1, 999); w.f.crew.strike(2, 999);
+  it('when all her gunners are down her captain fetches a musket, and shoots from the wheel', () => {
+    const w = becalmed(0); for (const i of [1, 2, 3]) w.f.crew.strike(i, 999);
     let left = false; w.until(() => { left ||= !w.f.crew.steered; return w.r.state.foes[0].fencers[0].work >= 3; }, 15);
     expect(left).toBe(true); expect(w.r.state.foes[0].fencers[0].work).toBeGreaterThanOrEqual(3);
     w.r.battle.holdFire = false; const shots = () => w.room.sent.filter((m) => m.type === 'shot' && m.m.slot === -1).length;

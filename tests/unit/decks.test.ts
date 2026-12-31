@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BTN, FRAME, LOOT, PLAYER, RAIDER, STATION, deckHeight, hullHalfWidth, isClimbing, shipToWorld, stepPlayer, worldToShip, worldY } from '@dreadmates/shared';
+import { BTN, FOE_MEN, FRAME, LOOT, PLAYER, RAIDER, STATION, VERB, deckHeight, hullHalfWidth, isClimbing, shipToWorld, stepPlayer, worldToShip, worldY } from '@dreadmates/shared';
 import { DT, TestRoom, idle } from './room.ts';
 
 /** Out at sea with the raider lying alongside, `gap` metres of water between the two hulls, and nobody shooting. */
@@ -60,9 +60,11 @@ describe('boarding the raider', () => {
   it('steps you on her deck exactly as your own machine does, from any input', () => {
     const w = alongside(4);
     Object.assign(w.a, { frame: FRAME.FOE, x: 0, y: RAIDER.deck, z: 0.6, station: STATION.NONE, grounded: true });
-    const q = { ...w.a.toJSON() };
+    const q = { ...w.a.toJSON() }, held = { x: 0, y: 0, z: 0 };
     for (let i = 0; i < 400; i++) {
       const input = idle({ mz: 1, mx: i % 50 < 20 ? 1 : 0, yaw: (i * 0.031) % 6.28, buttons: i % 70 === 0 ? BTN.JUMP : 0 });
+      // Her men are held where they stand: a blow that shoves you is not something your own machine can know of.
+      for (let n = 0; n < FOE_MEN; n++) w.f.crew.feel(n, VERB.HOLD, 1, 1, 0, held);
       w.hold(); w.room.step({ a: input }); stepPlayer(w.r.ship, q, input, DT);
       if (w.a.frame !== FRAME.FOE) break;
       for (const k of ['x', 'y', 'z'] as const) expect(w.a[k]).toBeCloseTo(q[k], 3);

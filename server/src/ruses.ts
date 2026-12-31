@@ -32,6 +32,8 @@ export class Ruses {
   readonly dolls: Doll[] = [];
   /** Set while there are false ships about: where this raider's next shot goes, if not at us. */
   seeming: ((f: Foe, ours: Pose) => Seeming | undefined) | undefined;
+  /** Set while a false light burns: what this raider's captain steers for, if not for us. */
+  lure: ((f: Foe) => { x: number; z: number } | undefined) | undefined;
   /** Set at the same time: would a gun of ours, going off now, take them by surprise? */
   ambush: (() => boolean) | undefined;
   private st: VoyageState;

@@ -10,10 +10,10 @@ beforeAll(async () => {
 });
 const all = Object.values(HERO).filter((h) => h > 0);
 
-describe('eight bodies', () => {
+describe('ten bodies', () => {
   it('gives every hero a body of their own, none dearer than the first four', () => {
     const cost = all.map((h) => new bodies.CrewMesh(more.lookOf(h), stub).mesh.geometry.getAttribute('position').count / 3);
-    expect(new Set(all.map((h) => more.lookOf(h))).size).toBe(8);
+    expect(new Set(all.map((h) => more.lookOf(h))).size).toBe(all.length);
     for (const n of cost) expect(n).toBeLessThan(7500);
   });
   it('never puts a hero in the clothes of a raider, Bo or the trader', () => {
@@ -29,14 +29,14 @@ describe('eight bodies', () => {
       }
       return on;
     });
-    for (let b = 4; b < 8; b++) for (let a = 0; a < b; a++) {
+    for (let b = 4; b < all.length; b++) for (let a = 0; a < b; a++) {
       let both = 0; for (const c of cells[a]) if (cells[b].has(c)) both++;
       expect(1 - both / (cells[a].size + cells[b].size - both), `${all[a]} and ${all[b]}`).toBeGreaterThan(0.2);
     }
   });
   it('lets nobody wave their own habits about while they work, swim or fight', () => {
     const v = { frame: 0, speed: 0, forward: 0, station: 0, grounded: true, time: 1.5, busy: 0, load: 0, item: 0 };
-    for (const hero of [HERO.GALE, HERO.SILK, HERO.SAFFRON, HERO.JUNO]) {
+    for (const hero of [HERO.GALE, HERO.SILK, HERO.SAFFRON, HERO.JUNO, HERO.MARLOW, HERO.WICK]) {
       const moved = (o: object) => { const w = new Float32Array(33); more.manner({ ...v, hero, ...o }, w, 1); return w.some((x) => x !== 0); };
       expect(moved({})).toBe(true);
       for (const o of [{ station: 1 }, { frame: 1000 }, { item: 1 }, { busy: 1 }, { load: 1 }, { grounded: false }]) expect(moved(o)).toBe(false);

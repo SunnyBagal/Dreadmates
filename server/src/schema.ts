@@ -114,7 +114,7 @@ export const FoeSchema = schema({
   /** How sound her timbers are, as ours. */
   hull: t.float32().view(SEEN.FOE),
   /** Her crew on deck. See `MEN` in the shared rules. */
-  men: t.uint8(),
+  men: t.uint16(),
   /** What her captain is up to. See `packTrick` in the shared rules. */
   trick: t.uint8(),
   fencers: t.array(ManSchema).view(SEEN.FOE),

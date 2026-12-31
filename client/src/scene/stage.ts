@@ -61,7 +61,7 @@ export class Stage {
     const ratio = renderer.getPixelRatio(), source = renderer.domElement;
     const w = Math.min(256, source.width), h = Math.min(192, source.height);
     const camera = new THREE.OrthographicCamera(-.66, .66, .495, -.495, .1, 10);
-    const colours = [0xa24b36, 0xba6320, 0x267f82, 0x627c48, 0x3d70a7, 0x745497, 0xbe8527, 0xb74f70];
+    const colours = [0xa24b36, 0xba6320, 0x267f82, 0x627c48, 0x3d70a7, 0x745497, 0xbe8527, 0xb74f70, 0x4d7480, 0x3a4590];
     renderer.setViewport(0, 0, w / ratio, h / ratio);
     renderer.setScissor(0, 0, w / ratio, h / ratio); renderer.setScissorTest(true);
     this.crew.forEach((model, i) => {
@@ -99,7 +99,7 @@ export class Stage {
     if (this.still.matches) dt = 0;
     this.time += dt;
     this.studio.visible = heroes; this.fleet.visible = !heroes;
-    const units = heroes ? Math.max(2.36 / box.height, 1.46 / box.width) : Math.max(36 / box.height, 144 / box.width);
+    const units = heroes ? Math.max(2.36 / box.height, 1.46 / box.width) : Math.max(43 / box.height, 150 / box.width);
     const far = units * h / (2 * Math.tan(cam.fov * Math.PI / 360));
     if (this.lastBox !== box) {
       this.lastBox = box;
@@ -107,7 +107,7 @@ export class Stage {
       cam.setViewOffset(w, h, w / 2 - x, h / 2 - y, w, h);
       this.lightBackdrop(x, y, units);
     }
-    cam.position.set(0, HIGH + (heroes ? 1.08 : 13.5), far);
+    cam.position.set(0, HIGH + (heroes ? 1.08 : 17), far);
     if (heroes) {
       const c = this.crew[this.hero];
       for (const model of this.crew) model.group.visible = model === c;

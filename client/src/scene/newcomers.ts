@@ -3,7 +3,7 @@ import { B, type Look } from './bones.ts';
 import type { Builder, V } from './build.ts';
 import type { CrewView } from './crew.ts';
 
-/** Gale, Silk, Saffron and Juno: what sets each apart from the plain body every pirate has, and how each carries themselves. */
+/** Gale, Silk, Saffron, Juno, Marlow and Wick: what sets each apart from the plain body every pirate has, and how each carries themselves. */
 
 /** Their looks come after the raiders, Bo and the trader in the crew's own list. */
 export const NEWCOMERS = 8;
@@ -15,11 +15,13 @@ export const LOOKS: readonly Look[] = [
   { skin: 0xf0cfae, coat: 0x5a2f6e, trim: 0xd9c25a, legs: 0x211a28, hair: 0x1a141c, belly: 0.84 }, // Silk: stovepipe hat, half a white mask, swallow tails
   { skin: 0x6f4630, coat: 0xe9b32c, trim: 0xf6efe0, legs: 0x7a3f2a, hair: 0x1d1412, belly: 1.3 }, // Saffron: apron, head wrap, a cauldron on the back
   { skin: 0xd8996c, coat: 0xc93f7c, trim: 0x5ec0a5, legs: 0x4a3b63, hair: 0x5a2c17, belly: 0.9 }, // Juno: two great buns, short waistcoat, a pack to steal into
+  { skin: 0xe0ab84, coat: 0x4b6b70, trim: 0xece2c8, legs: 0x2c3338, hair: 0x9a9c98, belly: 1.16 }, // Marlow: the jaws of a whale over her shoulders, and irons on her back
+  { skin: 0xc08a62, coat: 0x2b3568, trim: 0xffb84a, legs: 0x1d2236, hair: 0xd06a2a, belly: 0.86 }, // Wick: a ladder, a candle on his hat, a lantern on a pole
 ];
 /** How wide and how tall each stands. */
-export const BUILDS: readonly (readonly [number, number])[] = [[0.98, 1.12], [0.93, 1.06], [1.18, 0.95], [0.9, 0.82]];
+export const BUILDS: readonly (readonly [number, number])[] = [[0.98, 1.12], [0.93, 1.06], [1.18, 0.95], [0.9, 0.82], [1.12, 1.16], [0.92, 0.88]];
 
-const GALE = 0, SILK = 1, SAFFRON = 2;
+const GALE = 0, SILK = 1, SAFFRON = 2, MARLOW = 4;
 const ring = (n: number, i: number, r: number): [number, number] => [Math.cos((i / n) * Math.PI * 2) * r, Math.sin((i / n) * Math.PI * 2) * r];
 
 /** A sheet hung from one curved edge to another, seen from both sides. */
@@ -54,6 +56,16 @@ export function chest(b: Builder, n: number, L: Look): void {
     };
     wrap(1.17, 0.275, 0.97, 0.365, 0.17); wrap(0.97, 0.365, 0.83, 0.378, 0.24); wrap(0.83, 0.385, 0.46, 0.42, 0.27);
     b.color(0xb5502c); b.ball([0.1, 0.66, 0.392], 0.05, 0.035, 0.012, 6, 4); b.ball([-0.1, 0.9, 0.36], 0.035, 0.045, 0.012, 6, 4);
+  } else if (n === MARLOW) {
+    // An oilskin smock laced up the front, a wide belt, and a coil of whale line at the hip.
+    b.color(0x39535a); b.spin([0, 0.8, 0], [0, -1, 0], [[0, 0.33], [0.16, 0.37]], 10);
+    b.color(L.trim); for (let i = 0; i < 4; i++) for (const s of [1, -1]) b.bar([s * 0.05, 0.9 + i * 0.075, 0.318 - i * 0.017], [-s * 0.05, 0.945 + i * 0.075, 0.314 - i * 0.017], 0.01, 0.01, 4);
+    b.color(0xc09a5c); for (let k = 0; k < 3; k++) for (let i = 0; i < 9; i++) { const [y, z] = ring(9, i, 0.13 - k * 0.012), [y1, z1] = ring(9, i + 1, 0.13 - k * 0.012), x = -0.36 - k * 0.035; b.bar([x, 0.66 + y, z], [x, 0.66 + y1, z1], 0.022, 0.022, 4, false); }
+  } else if (n > MARLOW) {
+    // A long buttoned coat with a short cape, and wax down the front of it.
+    b.color(L.trim); for (const s of [1, -1]) for (const y of [0.88, 0.97, 1.06]) b.ball([s * 0.075, y, 0.228], 0.022, 0.022, 0.016, 6, 4);
+    b.color(0xb5432e); b.spin([0, 1.1, 0], [0, 1, 0], [[0, 0.19], [0.06, 0.21], [0.12, 0.15]], 9); b.bar([0.1, 1.12, 0.17], [0.16, 0.86, 0.25], 0.045, 0.03, 5);
+    b.color(0xf7efdc); b.ball([-0.13, 1.04, 0.2], 0.022, 0.05, 0.012, 5, 4); b.ball([-0.17, 0.95, 0.205], 0.016, 0.035, 0.012, 5, 4);
   } else {
     // A short waistcoat over a striped shirt.
     b.color(0xf6ead0); b.boxAt(0.2, 0.32, 0.04, 0, 0.98, 0.215, 0, 0.012);
@@ -91,6 +103,19 @@ export function crown(b: Builder, n: number, L: Look): void {
     b.color(0xe2542c); b.ball([0, 1.8, -0.08], 0.15, 0.13, 0.15, 9, 6); for (const s of [1, -1]) b.bar([0, 1.63, 0.21], [s * 0.17, 1.74, 0.24], 0.03, 0.055, 5);
     b.color(0xf0bd3c); for (const s of [1, -1]) for (let i = 0; i < 6; i++) { const [y, z] = ring(6, i, 0.055), [y1, z1] = ring(6, i + 1, 0.055); b.bar([s * 0.262, 1.3 + y, z], [s * 0.262, 1.3 + y1, z1], 0.012, 0.012, 4, false); }
     b.color(0xfff6ea); b.boxAt(0.12, 0.032, 0.02, 0, 1.325, 0.21, 0, 0.004);
+  } else if (n === MARLOW) {
+    // Grey hair in one thick plait over the shoulder, a red watch cap rolled at the brow, and an old scar.
+    b.ball([0, 1.44, -0.045], 0.25, 0.235, 0.215, 10, 6);
+    const plait: V[] = [[0.17, 1.33, -0.12], [0.25, 1.2, 0.05], [0.24, 1.05, 0.2], [0.21, 0.9, 0.29], [0.2, 0.76, 0.33]]; for (let i = 0; i < 4; i++) { b.color(L.hair, i % 2 ? 0.88 : 1); b.bar(plait[i], plait[i + 1], 0.066 - i * 0.006, 0.05 - i * 0.006, 6); }
+    b.color(0xc0392b); b.bar([0.2, 0.79, 0.325], [0.2, 0.73, 0.335], 0.046, 0.046, 6);
+    b.color(0xb8382a); b.ball([0, 1.54, -0.03], 0.262, 0.26, 0.255, 12, 6, 0, 0.52); b.color(0x8f281e); b.bar([0, 1.53, -0.02], [0, 1.61, -0.03], 0.272, 0.268, 12, false);
+    b.color(0xf0c8a8); b.bar([0.09, 1.5, 0.225], [0.17, 1.35, 0.2], 0.012, 0.009, 4);
+  } else if (n > MARLOW) {
+    // Ginger side whiskers under a flat-crowned hat, with a stub of candle burning on its brim.
+    b.ball([0, 1.43, -0.05], 0.246, 0.225, 0.21, 10, 6); for (const s of [1, -1]) { b.ball([s * 0.215, 1.33, 0.06], 0.075, 0.13, 0.1, 7, 5); b.ball([s * 0.23, 1.23, 0.1], 0.05, 0.07, 0.06, 6, 4); }
+    b.color(0x23202b); b.bar([0, 1.555, -0.01], [0, 1.585, -0.01], 0.36, 0.35, 14); b.bar([0, 1.58, -0.01], [0, 1.77, -0.015], 0.232, 0.215, 12); b.color(0xb5432e); b.bar([0, 1.59, -0.01], [0, 1.64, -0.012], 0.238, 0.235, 12, false);
+    b.color(0xf7efdc); b.bar([0.03, 1.58, 0.28], [0.03, 1.73, 0.28], 0.042, 0.036, 7); b.ball([0.03, 1.585, 0.28], 0.075, 0.02, 0.06, 7, 3);
+    b.color(0xffb038, 1.9); b.ball([0.03, 1.785, 0.28], 0.024, 0.055, 0.024, 6, 5); b.color(0xfff0b0, 2); b.ball([0.03, 1.77, 0.284], 0.013, 0.028, 0.014, 5, 4);
   } else {
     // Two great buns with a band between them, and freckles.
     b.ball([0, 1.45, -0.045], 0.25, 0.25, 0.225, 10, 6);
@@ -127,6 +152,26 @@ export function pack(b: Builder, n: number, L: Look): void {
     b.color(0x4b4b53); for (const s of [1, -1]) b.bar([s * 0.46, 1.0, -0.42], [s * 0.6, 1.0, -0.42], 0.045, 0.045, 6);
     b.color(0xc9ccd0); b.bar([0.36, 0.7, -0.68], [-0.32, 1.62, -0.5], 0.022, 0.026, 6); b.ball([-0.38, 1.71, -0.48], 0.12, 0.1, 0.12, 9, 6);
     b.color(0xc9ab72); b.bar([0.3, 0.8, 0.12], [0.36, 0.5, 0.16], 0.012, 0.012, 4); for (let i = 0; i < 3; i++) { b.color(i & 1 ? 0xc98aa8 : 0xe0b060); b.ball([0.34 + (i & 1) * 0.03, 0.72 - i * 0.1, 0.16], 0.055, 0.05, 0.055, 6, 4); }
+  } else if (n === MARLOW) {
+    // The lower jaw of a whale, worn like a yoke: two long bones with teeth in them, rising past her head. And three irons slung across her back.
+    for (const s of [1, -1]) {
+      const bone: V[] = [[s * 0.09, 0.98, -0.27], [s * 0.36, 1.16, -0.25], [s * 0.55, 1.42, -0.17], [s * 0.55, 1.72, -0.06], [s * 0.4, 1.96, 0.02]];
+      for (let i = 0; i < 4; i++) { b.color(L.trim, 1 - i * 0.02); b.bar(bone[i], bone[i + 1], 0.075 - i * 0.012, 0.063 - i * 0.012, 7); }
+      b.color(0xfffaec); for (let i = 1; i < 4; i++) for (const k of [0.2, 0.7]) { const p = bone[i], q = bone[i + 1], at: V = [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k]; b.bar(at, [at[0] - s * 0.1, at[1] + 0.045, at[2] + 0.02], 0.026, 0.004, 5); }
+    }
+    b.color(0x6b4a30); b.boxAt(0.3, 0.16, 0.07, 0, 0.96, -0.29, 0, 0.02); b.bar([-0.26, 1.18, 0.12], [0.24, 0.8, 0.27], 0.028, 0.028, 4);
+    for (const [x, lean] of [[-0.1, -0.2], [0, -0.03], [0.1, 0.14]] as const) {
+      b.color(0x9a6c3e); b.bar([x - lean, 0.42, -0.37], [x + lean * 1.4, 1.84, -0.39], 0.02, 0.02, 5); b.color(0xc9d2d6); b.bar([x + lean * 1.4, 1.84, -0.39], [x + lean * 1.65, 2.02, -0.39], 0.014, 0.012, 5);
+      b.spin([x + lean * 1.65, 2.0, -0.39], [lean * 0.9, 1, 0], [[0, 0.004], [0.02, 0.058], [0.17, 0.002]], 4);
+    }
+  } else if (n > MARLOW) {
+    // The ladder, taller than he is, and the pole with a lit lantern swinging from the crook of it.
+    b.color(0xb07c44); for (const s of [1, -1]) b.bar([s * 0.17 - 0.06, 0.3, -0.33], [s * 0.14 + 0.1, 2.0, -0.36], 0.026, 0.024, 5);
+    b.color(0xc99358); for (let i = 0; i < 6; i++) { const k = (i + 0.5) / 6, x = -0.06 + 0.16 * k, y = 0.3 + 1.7 * k; b.bar([x - 0.175, y, -0.345], [x + 0.175, y, -0.345], 0.017, 0.017, 5); }
+    b.color(0x5a3d28); b.bar([0.2, 1.2, 0.14], [0.24, 0.82, 0.2], 0.026, 0.026, 4); b.bar([-0.2, 1.2, 0.14], [-0.24, 0.82, 0.2], 0.026, 0.026, 4);
+    b.color(0x3a3036); const crook: V[] = [[-0.28, 0.5, -0.25], [-0.44, 1.9, -0.2], [-0.52, 2.12, -0.17], [-0.68, 2.17, -0.13], [-0.78, 2.06, -0.11]]; for (let i = 0; i < 4; i++) b.bar(crook[i], crook[i + 1], 0.02, 0.018, 5);
+    const x = -0.78, z = -0.11; b.color(0x2a262c); b.bar([x, 1.97, z], [x, 2.05, z], 0.1, 0.03, 6); b.bar([x, 1.66, z], [x, 1.7, z], 0.1, 0.1, 6); for (let i = 0; i < 6; i++) { const [a, c] = ring(6, i, 0.088); b.bar([x + a, 1.69, z + c], [x + a, 1.97, z + c], 0.01, 0.01, 4, false); }
+    b.color(0xffb84a, 1.7); b.bar([x, 1.7, z], [x, 1.97, z], 0.07, 0.07, 6);
   } else {
     // A pack nearly as big as she is, stuffed with other people's things, and a perch for Figs on the shoulder.
     b.color(0x8a6038); b.ball([0, 0.98, -0.34], 0.3, 0.31, 0.21, 10, 7); b.color(0x6d4727); b.boxAt(0.4, 0.09, 0.32, 0, 1.23, -0.34, 0, 0.03);
@@ -171,6 +216,22 @@ export function manner(v: CrewView, w: Float32Array, stride: number): number {
     add(B.armR, 0.42 * still * (1 - taste) - taste * 1.15, taste * 0.5, -0.62 * still * (1 - taste) - 0.2 * walk); add(B.handR, -1.2 * still - taste * 0.55, 0, 0.75 * still * (1 - taste));
     add(B.legL, 0, 0, 0.09); add(B.legR, 0, 0, -0.09);
     return 0;
+  }
+  if (v.hero === HERO.MARLOW) {
+    // Heavy, wide and slow. At rest she looks out from under her hand for a blow on the water.
+    const look = now(10, 3.4) * still, roll = s * 0.07 * walk;
+    add(B.torso, 0.05 + 0.06 * walk, 0, roll); add(B.head, -0.05 - look * 0.06, look * 0.7 * Math.sin(t * 0.9), -roll);
+    add(B.armL, 0.05, 0, 0.26); add(B.handL, -0.35); add(B.armR, 0.05 - look * 1.5, look * 0.7, -0.26 - look * 0.5); add(B.handR, -0.35 - look * 1.55);
+    add(B.legL, 0, 0, 0.11); add(B.legR, 0, 0, -0.11);
+    return -0.015 * walk * Math.abs(s);
+  }
+  if (v.hero === HERO.WICK) {
+    // Neat quick steps, chin up. At rest he goes up on his toes and blows out something nobody else can see.
+    const puff = now(7, 2) * still;
+    add(B.torso, -0.05 + puff * 0.22, 0, 0.03 * Math.sin(t * 1.9) * still); add(B.head, -0.1 - puff * 0.12, 0.25 * still * Math.sin(t * 0.8) * (1 - puff));
+    add(B.armL, -0.1 * walk, 0, 0.1 + puff * 0.2); add(B.armR, -0.35 * still - puff * 1.2, puff * 0.3, -0.08); add(B.handR, -1.1 * still - puff * 0.4); add(B.handL, -0.25);
+    add(B.legL, s * 0.12 * walk); add(B.legR, -s * 0.12 * walk); add(B.footL, puff * 0.5); add(B.footR, puff * 0.5);
+    return puff * 0.045 + Math.abs(s) * 0.03 * walk;
   }
   // Juno: never still. Bounces at rest, skips when walking, and looks round at whoever sits on the shoulder.
   const look = now(6, 2.2) * still, hop = Math.abs(Math.sin(t * 3.1)) * 0.035 * still;

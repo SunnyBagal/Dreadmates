@@ -81,6 +81,22 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
       line: 'A dozen monkeys swarm a raider: no gun fires, her sail drops, her wheel spins, and they bring back her goods.',
       cost: 'Our own cannon frightens them off her.', answer: 'Every man still standing drives them out sooner.' },
   },
+  [HERO.MARLOW]: {
+    q: { name: 'Harpoon', wait: s(24), charges: 1, lasts: 4,
+      line: 'Throws an iron that nails a man where he stands. In a raider\'s side it tows a cask, and she can hardly turn or run.',
+      cost: 'One iron, and it is heavy: it drops as it flies.', answer: 'A friend beside him pulls it out. Her men chop the line.' },
+    ult: { name: 'There She Blows!', shout: 'There she blows!', warn: 2.2, lasts: 5,
+      line: 'A whale comes up under a raider, throws her out of the sea, and brings down its tail on her deck.',
+      cost: 'Too near it, we are soaked and thrown about as well.', answer: 'It rises where she is heading. Whoever turns hard in time feels only the tail.' },
+  },
+  [HERO.WICK]: {
+    q: { name: 'Flare', wait: s(26), charges: 1, lasts: 7,
+      line: 'Throws a light that bursts and hangs over them. Whoever looks at it is blind, and whoever is under it shows through wood, dark and smoke.',
+      cost: 'It dazzles us as well if we stare at it.', answer: 'Whoever has his back to it sees as well as ever.' },
+    ult: { name: 'False Beacon', shout: 'This way home!', warn: 1.4, lasts: 13,
+      line: 'A lighthouse that is not there burns on the sea where you look. Raiders steer for it and fire at it, and its rocks are real.',
+      cost: 'Each gun of ours breaks the spell for 2 seconds.', answer: 'Three balls put the lamp out.' },
+  },
 };
 
 /** Two heroes who do more together than apart. `word` shows on screen when it comes off. */
@@ -100,12 +116,16 @@ export const PAIRS: readonly Pair[] = [
   { id: 'landing', heroes: [HERO.SAFFRON, HERO.ROOK], word: 'Hot landing!', line: 'Fed at the pot, Rook lands in a ring of fire.' },
   { id: 'done', heroes: [HERO.SAFFRON, HERO.EMBER], word: 'Well done!', line: 'A burning hand on the keg makes twice the blaze.' },
   { id: 'delivery', heroes: [HERO.JUNO, HERO.NIX], word: 'Special delivery!', line: "Loot Figs drops in Nix's current swims home by itself." },
+  { id: 'nailed', heroes: [HERO.MARLOW, HERO.ROOK], word: 'Nailed it!', line: 'Rook lands boots first on a man Marlow has nailed down, and he does not get up.' },
+  { id: 'hotiron', heroes: [HERO.MARLOW, HERO.SAFFRON], word: 'Strike while it is hot!', line: "Fed at the pot, Marlow's iron sets fire to whatever it bites." },
+  { id: 'fuse', heroes: [HERO.WICK, HERO.EMBER], word: 'Short fuse!', line: "A flare over Ember's keg sets it off at once." },
+  { id: 'flash', heroes: [HERO.WICK, HERO.SILK], word: 'Flash powder!', line: 'A double that bursts under the flare goes up in a white flash that hurts.' },
 ];
 
 /** What stands in the world by somebody's ability. See `Work`. */
 export const WORK = {
   NONE: 0, KEG: 1, /** Rook's lines. `n` has a bit for each that still holds. */ LINES: 2, CHOIR: 3, CHAIN: 4, /** `n` is how many balls it can still take, `yaw` which side: 1 or -1. */ BULWARK: 5, /** The ship held up. */ SPARED: 6,
-  WIND: 7, WAVE: 8, STRAW: 9, FLEET: 10, POT: 11, SUPPER: 12, FIGS: 13, FAMILY: 14,
+  WIND: 7, WAVE: 8, STRAW: 9, FLEET: 10, POT: 11, SUPPER: 12, FIGS: 13, FAMILY: 14, /** Marlow's iron: in a man, or in a raider with a cask on its line. */ IRON: 15, WHALE: 16, FLARE: 17, BEACON: 18,
 } as const;
 /** How many can stand at once. */
 export const WORKS = 12;

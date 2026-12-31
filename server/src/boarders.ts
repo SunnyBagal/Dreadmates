@@ -4,7 +4,7 @@ import type { Fencers } from './fencers.ts';
 import type { Foe } from './foe.ts';
 
 /** How they come over: metres of water between the rails that they will leap, seconds lying there with steel drawn before the first of them does, seconds between one and the next, and how long with nobody to fight before they go home. */
-export const BOARD = { gap: 3.4, ready: 2.5, next: 1.1, bored: 9, /** metres off at which those left behind are lost to her */ left: 45 } as const;
+export const BOARD = { /** Two come over. The third minds her guns, and her captain her wheel. */ most: 2, gap: 3.4, ready: 2.5, next: 1.1, bored: 9, /** metres off at which those left behind are lost to her */ left: 45 } as const;
 
 /** Her gunners coming over our rail, and going home again. The captain stays at his wheel. */
 export class Boarders {
@@ -32,7 +32,7 @@ export class Boarders {
     for (let i = 1; i < men.length; i++) {
       const m = men[i];
       if (!up(i) || m.leap || m.reel || m.errand || !m.over && this.men.busy(i)) continue;
-      if (m.over ? !home : !come || home || this.near < BOARD.ready || !this.men.here.length) continue;
+      if (m.over ? !home : over >= BOARD.most || !come || home || this.near < BOARD.ready || !this.men.here.length) continue;
       if (!over && !m.over) this.send('news', 'boarders');
       this.leap(i, ours);
       this.wait = BOARD.next;

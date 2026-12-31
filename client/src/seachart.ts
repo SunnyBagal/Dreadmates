@@ -83,7 +83,7 @@ export class SeaChart {
     const chest = v.loot[0], buried = !!chest && chest.kind === LOOT.CHEST && chest.deep && chest.frame === FRAME.LAND;
     if (this.shown !== v.voyage) for (let i = 0; i < BODIES; i++) if (T[S.crew + i * C.size + C.on] === 1 && islandAt(feet(i).x, feet(i).z, 20) === TREASURE) this.shown = v.voyage;
     if (buried && this.shown === v.voyage) { const s = digSite(v.site); ink(g, RED, 3.4 * u); cross(g, X(s.x), Y(s.z), 7 * u); }
-    else if (goal.title) { ink(g, GOLD, 2.4 * u); g.setLineDash([5 * u, 4 * u]); ring(g, X(goal.x), Y(goal.z), 27 * u); g.setLineDash([]); }
+    else if (goal.title) { ink(g, GOLD, 2.4 * u); g.setLineDash([5 * u, 4 * u]); ring(g, X(goal.x), Y(goal.z), 33 * u); g.setLineDash([]); }
 
     // Where Bo is taking her.
     const sx = X(ship.x), sy = Y(ship.z), isle = v.bound ? ISLANDS[v.bound - 1] : undefined;

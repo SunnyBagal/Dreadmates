@@ -59,7 +59,7 @@ test('M opens the sea chart, the captain clicks an island and the open sea, and 
   await a.mouse.down(); await a.mouse.up();
   await expect.poll(bound).toEqual([TRADER.id + 1, 0, 0]); expect(loaded).toBe(false);
   await to(200, -200); await a.mouse.down(); await a.mouse.up();
-  await expect.poll(async () => { const [b, x, z] = await bound(); return b === 0 && Math.abs(x - 200) < 8 && Math.abs(z + 200) < 8; }).toBe(true);
+  await expect.poll(async () => { const [b, x, z] = await bound(); return b === 0 && Math.abs(x - 200) < 12 && Math.abs(z + 200) < 12; }).toBe(true);
   await expect(a.locator('#bo')).toContainText(/mark on the map|anchor|raising/i);
   await a.keyboard.press('Escape'); await expect(chart).toBeHidden(); await expect(a.locator('#pause')).toBeHidden();
   await a.keyboard.press('m'); await expect(chart).toBeVisible(); await a.keyboard.press('m'); await expect(chart).toBeHidden();

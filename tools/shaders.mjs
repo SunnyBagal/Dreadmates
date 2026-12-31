@@ -11,7 +11,7 @@ await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 120000 });
 const r = await p.evaluate(() => {
   const { renderer } = window.__dm, g = renderer.getContext();
   // Which hero's pictures ask for it, and whether anything else does.
-  const whose = new Map(), views = window.__dm.abilities.views, HEROES = ['', 'Rook', 'Ember', 'Nix', 'Tully', 'Gale', 'Silk', 'Saffron', 'Juno'];
+  const whose = new Map(), views = window.__dm.abilities.views, HEROES = ['', 'Rook', 'Ember', 'Nix', 'Tully', 'Gale', 'Silk', 'Saffron', 'Juno', 'Marlow', 'Wick'];
   let scene = window.__dm.parts().sky; while (scene.parent) scene = scene.parent;
   scene.traverse((o) => { if (!o.material) return; let by = 'others'; for (let a = o; a; a = a.parent) for (const k in views) if (views[k].group === a) by = HEROES[k];
     for (const m of [o.material].flat()) for (const q of renderer.properties.get(m).programs?.values() ?? []) { let n = whose.get(q); if (!n) whose.set(q, (n = {})); n[by] = (n[by] ?? 0) + 1; } });

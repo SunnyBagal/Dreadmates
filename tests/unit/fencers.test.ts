@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CUT, FENCE, FRAME, HAND, HANDS, HP, ITEM, LOOT, MEN, RAIDER, RAIDERS, RAIDER_POSTS, STATION, STROKES, hullHalfWidth, strokeOf } from '@dreadmates/shared';
+import { CUT, FENCE, FOE_MEN, FRAME, HAND, HANDS, HP, ITEM, LOOT, MEN, RAIDER, RAIDERS, RAIDER_POSTS, STATION, STROKES, hullHalfWidth, strokeOf } from '@dreadmates/shared';
 import { board, type Skill } from './boarders.ts';
 import { TestRoom, idle } from './room.ts';
 
@@ -16,7 +16,8 @@ const wins = (crew: Skill[], n: number) => { let won = 0; for (let i = 0; i < n;
 
 describe("the raider's crew with steel in hand", () => {
   it('a boarder who fences well usually takes her alone, one who only hacks away has a fight of it, and two together are safe', () => {
-    expect(wins(['careful'], 30)).toBeGreaterThan(0.8);
+    // Four of them now, where there were three.
+    expect(wins(['careful'], 30)).toBeGreaterThan(0.7);
     const alone = wins(['newcomer'], 30); expect(alone).toBeGreaterThan(0.5); expect(alone).toBeLessThan(0.97);
     expect(wins(['newcomer', 'newcomer'], 12)).toBeGreaterThan(0.9);
   });
@@ -55,7 +56,7 @@ describe("the raider's crew with steel in hand", () => {
     w.room.cheat('a', { place: [0, w.r.ship.deck, 0.6] });
     // Soon, and before Bo has fired twice: two holes send one of them off again to mend her.
     w.room.run(10, { a: idle() });
-    expect(w.men.map((m) => m.loose)).toEqual([false, false, false]); expect(w.r.battle.foes[0].boarded).toBe(false);
+    expect(w.men.map((m) => m.loose)).toEqual([false, false, false, false]); expect(w.r.battle.foes[0].boarded).toBe(false);
     w.men.forEach((m, i) => { expect(Math.abs(m.p.x)).toBeCloseTo(Math.abs(POSTS[i].x), 1); expect(m.p.z).toBeCloseTo(POSTS[i].z, 1); });
   });
   it('draws steel when one of us comes close, aboard or not', () => {
@@ -73,7 +74,7 @@ describe('taking her', () => {
     const w = aboard();
     if (!near) Object.assign(w.r.battle.foes[0], { x: 300, z: 300 });
     w.room.step();
-    for (let i = 0; i < 3; i++) w.r.battle.foes[0].crew.strike(i, RAIDERS.health);
+    for (let i = 0; i < FOE_MEN; i++) w.r.battle.foes[0].crew.strike(i, RAIDERS.health);
     expect(w.r.state.foes[0].men & MEN.all).toBe(0);
     w.room.step();
     return w;
@@ -103,7 +104,7 @@ describe('taking her', () => {
   it('is not done with muskets alone: with nobody of ours aboard she fights on', () => {
     const w = aboard();
     w.room.cheat('a', { place: [0, w.r.ship.deck, 0.6] }); w.room.step();
-    for (let i = 0; i < 3; i++) w.r.battle.foes[0].crew.strike(i, RAIDERS.health);
+    for (let i = 0; i < FOE_MEN; i++) w.r.battle.foes[0].crew.strike(i, RAIDERS.health);
     w.room.run(2);
     expect(w.r.state.foes[0].is).toBe(1);
   });
