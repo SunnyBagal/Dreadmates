@@ -150,8 +150,10 @@ export class Duel {
     }
     if (beside) {
       if (!still || Math.abs(ex) < 0.6) this.creep = 0; else if (Math.abs(ex) > 1.2 && !this.creep) this.creep = ez < 0 ? -1 : 1;
-      if (Math.abs(ez) > 4) this.creep = this.creep && Math.sign(ez);
-      const go = this.creep ? this.creep * 1.2 : clamp(speed + (Math.abs(ez) < 1.5 ? 0 : ez * 0.3), -1.5, 3);
+      // Still a good way out, he makes longer and quicker strokes: a heavy ship comes no nearer by short ones.
+      const wide = Math.abs(ex) > 2.5 && !war.aboard;
+      if (Math.abs(ez) > (wide ? 10 : 4)) this.creep = this.creep && Math.sign(ez);
+      const go = this.creep ? this.creep * (wide ? 2.4 : 1.2) : clamp(speed + (Math.abs(ez) < 1.5 ? 0 : ez * 0.3), -1.5, 3);
       out.want = way + clamp(ex * 0.15, -0.5, 0.5) * (s.speed < 0 ? -1 : 1);
       out.pace = clamp((go - s.speed) * 0.6, -1, 1);
       return;
