@@ -47,7 +47,7 @@ Everything heavy goes through `tools/turn.sh`. New this round:
 
 - **Worktrees take turns.** Five waiting jobs of one thread no longer hold up one job of another.
 - **`model` is a new kind,** for the voice model: about 6 GB, beside one unit run at most and no browser.
-- **Every turn ends by itself:** `share` and `alone` after 8 minutes, `unit` 12, `model` 15. `DM_LONG=<minutes>` asks for more; only *Test* and the lead should need it.
+- **Every turn ends by itself:** `share` and `alone` after 8 minutes, `unit` 12, `model` 6. `DM_LONG=<minutes>` asks for more; only *Test* and the lead should need it.
 - **Nothing new starts beside other work with under 12% of memory free.**
 - `tools/turn.sh stats` shows where the time went. *Test* reads it and tells the lead who is starved.
 
