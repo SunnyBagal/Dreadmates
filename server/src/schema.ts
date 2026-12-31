@@ -156,6 +156,8 @@ export const VoyageState = schema({
   works: t.array(WorkSchema),
   /** By crew slot: what the server has laid on them for a while (bits of BOON), and how full their ultimate is, 0 to 100. */
   boons: t.array('uint8'), ults: t.array('uint8'),
+  /** By slot, for the mates: the order each still stands under (one of ORDER), and what each is about (one of HELM). */
+  told: t.array('uint8'), doing: t.array('uint8'),
   calling: CallingSchema,
   /** The crew's shared purse and larder, how many chests they have sold, and which spot this map marks. */
   gold: t.uint32(), food: t.uint8(), voyage: t.uint8(), site: t.uint8(),

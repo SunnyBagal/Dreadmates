@@ -3,7 +3,7 @@ import { BRIG, BTN, GALLEON, maySail, shipOfLevel, COUNTER_AT, CUTTER, FOOD, FRA
 import { TestRoom, idle } from './room.ts';
 
 let t: TestRoom, st: any;
-const F = idle({ buttons: BTN.USE, yaw: TRADER_AT.yaw + Math.PI }), E = idle({ buttons: BTN.EAT });
+const F = idle({ buttons: BTN.USE, yaw: TRADER_AT.yaw + Math.PI }), EAT = idle({ buttons: BTN.EAT });
 /** Everything there is: what a purchase must move, and never make or lose. */
 const books = () => ({ gold: st.gold, food: st.food, planks: st.planks, stock: [...st.stock], loot: st.loot.filter((a: any) => a.kind).length });
 const buy = (id: string, ware: unknown) => t.room.till.buy(t.player(id), ware, t.room.pose as Pose);
@@ -113,9 +113,8 @@ describe('what F and E do at the counter', () => {
     expect(act()).toBe('lift'); t.step({ a: F }); t.step(); expect(act()).toBe('drop');
   });
   it('planks you found can be sold by hand', () => { st.gold = 0; t.room.haul.give(t.player('a'), LOOT.PLANKS); expect(act()).toBe('sell'); t.step({ a: F }); expect(st.gold).toBe(worth(LOOT.PLANKS, 0)); });
-  it('E does not eat there, and does a step away', () => {
-    st.hp[0] = 50; t.run(2, { a: E }); expect(st.food).toBe(FOOD.start); expect(st.hp[0]).toBe(50);
-    t.player('a').x += 5; t.step(); t.run(2, { a: E }); expect(st.food).toBe(FOOD.start - 1); expect(st.hp[0]).toBe(50 + FOOD.heal);
+  it('eating is as good there as anywhere: G has nothing to do with his list', () => {
+    st.hp[0] = 50; t.run(2, { a: EAT }); expect(st.food).toBe(FOOD.start - 1); expect(st.hp[0]).toBe(50 + FOOD.heal);
   });
 });
 

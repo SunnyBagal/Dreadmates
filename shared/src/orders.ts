@@ -1,18 +1,38 @@
-/** What a mate can be told to do, in the order they stand round the wheel under G. */
-export const ORDER = { NONE: 0, BAIL: 1, MEND: 2, GUNS: 3, LOOT: 4, FOLLOW: 5, FIGHT: 6, FETCH: 7, HOLD: 8, FREE: 9, /** Not a job but a thing to do now: their own Q, or their ultimate. */ ABILITY: 10, ULTIMATE: 11 } as const;
-export const ORDERS: readonly { id: number; name: string; hint: string }[] = [
-  { id: ORDER.BAIL, name: 'Bail', hint: 'empty the hold' },
-  { id: ORDER.MEND, name: 'Mend', hint: 'patch every hole' },
+/** What a mate can be told to do, by one or all of us. BAIL, MEND and FETCH are not on the ring: SAVE is the first two as needed, and T calls the ship. */
+export const ORDER = { NONE: 0, BAIL: 1, MEND: 2, GUNS: 3, LOOT: 4, FOLLOW: 5, FIGHT: 6, FETCH: 7, HOLD: 8, FREE: 9, /** Not a job but a thing to do now: their own Q, or their ultimate. */ ABILITY: 10, ULTIMATE: 11, /** Mend and bail, whichever is worse. */ SAVE: 12 } as const;
+/** The ring under E, clockwise from the top. `FOLLOW` turns into `HOLD` for whoever goes with us already. */
+export const RING: readonly { id: number; name: string; hint: string }[] = [
   { id: ORDER.GUNS, name: 'Guns', hint: 'stand to the cannons' },
+  { id: ORDER.FIGHT, name: 'Board her', hint: 'lay us alongside and cross over' },
+  { id: ORDER.SAVE, name: 'Save the ship', hint: 'mend and bail, whatever is worst' },
   { id: ORDER.LOOT, name: 'Loot', hint: 'gather, dig and sell' },
-  { id: ORDER.FOLLOW, name: 'Follow me', hint: 'stay at my side' },
-  { id: ORDER.FIGHT, name: 'Fight', hint: 'lay her alongside and board' },
-  { id: ORDER.FETCH, name: 'Fetch me', hint: 'bring the ship to me' },
-  { id: ORDER.HOLD, name: 'Hold here', hint: 'stay where you are' },
+  { id: ORDER.FOLLOW, name: 'With me', hint: 'stay at my side' },
   { id: ORDER.FREE, name: 'As you see fit', hint: 'use your own heads' },
-  { id: ORDER.ABILITY, name: 'Ability', hint: 'use yours where I look' },
-  { id: ORDER.ULTIMATE, name: 'Ultimate', hint: 'call yours now' },
 ];
+export const STAY = { id: ORDER.HOLD, name: 'Stay here', hint: 'wait where you are' } as const;
+/** An order in a word or two. */
+export const orderName = (id: number): string => (id === ORDER.HOLD ? STAY.name : id === ORDER.FETCH ? 'Fetch me' : RING.find((o) => o.id === id)?.name ?? '');
+
+/** How things stand for whoever presses E, as they can see it themselves. */
+export interface Plight {
+  /** In the water, away from the ship. */ overboard: boolean; ashore: boolean; /** On a raider's deck. */ boarding: boolean;
+  /** Metres to the nearest raider in sight, or Infinity, and whether she is ready to be boarded: badly hurt or short of men. */ foe: number; weak: boolean;
+  holes: number; /** 0 dry, 1 lost. */ flood: number;
+  /** Something afloat close by, or a full hold at the trader's pier. */ loot: boolean;
+  /** What every mate has been told already, or NONE. */ told: number;
+}
+const NEAR = { foe: 180, board: 45 }, WET = { bad: 0.5, some: 0.08 };
+/** The one order that makes most sense now: what a tap on E gives. The worst danger comes first, and nothing is asked for twice when there is something else to say. */
+export function wise(p: Plight): number {
+  if (p.overboard) return ORDER.FETCH;
+  if (p.boarding) return ORDER.FIGHT;
+  if (p.flood > WET.bad) return ORDER.SAVE;
+  if (p.ashore) return p.told === ORDER.FOLLOW ? ORDER.HOLD : ORDER.FOLLOW;
+  if (p.foe < NEAR.foe) return p.weak && p.foe < NEAR.board ? ORDER.FIGHT : ORDER.GUNS;
+  if (p.holes > 0 || p.flood > WET.some) return ORDER.SAVE;
+  if (p.loot) return ORDER.LOOT;
+  return p.told === ORDER.NONE ? ORDER.FOLLOW : ORDER.FREE;
+}
 /** What the helm is about. The first six are older than the rest and keep their numbers. */
 export const HELM = {
   WAITING: 0, SAILING: 1, FIGHTING: 2, STOPPING: 3, MOORING: 4, GUNNING: 5,

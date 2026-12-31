@@ -122,7 +122,7 @@ test('the Brig is free to all, and the Galleon is locked until the crew have bou
   await send(p, { at: [berth.x, berth.z, 0], anchor: 1, speed: 0, gold: WARES[WARE.SHIP].gold, land: [COUNTER_AT.x, COUNTER_AT.z] });
   await face(p, TRADER_AT.yaw + Math.PI);
   await p.waitForFunction(() => window.__dm.handy().act === 'trade');
-  await p.keyboard.press('e');
+  await p.keyboard.press('f');
   await expect(p.locator('#stall')).toBeVisible();
   await p.keyboard.press(String(WARE.SHIP + 1));
   await expect.poll(() => p.evaluate(() => window.__dm.net().voyage.level)).toBe(3);
