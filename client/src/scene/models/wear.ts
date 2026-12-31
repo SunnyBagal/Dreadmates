@@ -236,12 +236,12 @@ const SETS: Record<number, (h: Hand, skin: number, coat: number, trim: number, l
     for (let k = 0; k < 3; k++) for (const e of [1, -1]) o.stud(0.036 + k * 0.018, Math.PI + e * 0.26, 0.0425 + k * 0.0018, [0.0038, 0.003, 0.0038], 0xf0bd3c);
     o.sleeve(run(0.092, 0.044, skin, 0.0006), { seed: 2 }); void trim; return o;
   },
-  // The keeper of apes: string and beads from every harbour, a plaster over a bite, and a patch on the elbow side.
+  // The keeper of apes: a long rose glove with no fingers on one arm, a buckled bracer on the other, jade on her nails.
   [HERO.JUNO]: (h, skin, coat, trim, left) => {
-    const o = new Outfit(h, skin, (p, n, _a, _o, out) => { if (n.x < -0.3) for (const [y, z] of [[-0.02, 0.004], [-0.012, -0.004], [-0.027, -0.007], [0.001, 0.012], [-0.016, 0.014]]) if (Math.hypot(p.y - y, p.z - z) < 0.0026) stain(out, 0xa4623c, 0.5); });
-    if (left) o.band(0, 0.008, 0.021, 0.0011, 0xf0dcb8); o.band(1, 0.01, 0.0135, 0.0019, trim);
-    [0x5ec0a5, 0xf4c84a, 0xb5304a, 0xf6ead0].forEach((hex, k) => { const a = 0.018 + k * 0.0088; o.sleeve(Array.from({ length: 7 }, (_, i): Ring => { const g = i / 6 * Math.PI; return { at: a - Math.cos(g) * 0.0044, r: 0.0365 + Math.sin(g) * 0.0045, hex, k: 0.5 + 0.6 * Math.sin(g) }; }), { seg: 20 }); });
-    turned(o, 0.066, 0.046, 0.036, trim, 0xf4c84a, 5); o.sleeve(run(0.09, 0.05, coat, 0.0046), { seed: 4 }); return o;
+    const o = new Outfit(h, skin); o.nails(trim); o.band(1, 0.01, 0.0145, 0.0021, 0xf4c84a, 1);
+    if (left) { o.glove(coat, 0.013, 0.01, 0.03, 0.0014, (p, _, out) => { out.multiplyScalar(0.86 + blot(p.x * 120, p.y * 120, p.z * 120) * 0.1); }); o.sleeve([{ at: 0.02, r: 0.034, hex: coat, k: 0.6 }, ...Array.from({ length: 9 }, (_, i): Ring => ({ at: 0.024 + i * 0.0105, r: 0.0385 + i * 0.0009, hex: coat, fold: 0.0012, k: 0.86 })), { at: 0.113, r: 0.047, hex: 0xf4c84a }, { at: 0.12, r: 0.047, hex: 0xf4c84a }, { at: 0.121, r: 0.04, hex: 0xf4c84a, k: 0.6 }], { seed: 3 }); for (let k = 0; k < 4; k++) o.stud(0.036 + k * 0.02, Math.PI, 0.0405 + k * 0.0016, [0.0045, 0.0035, 0.0045], 0xf4c84a); }
+    else { o.sleeve([{ at: 0.016, r: 0.033, hex: 0x39221a, k: 0.6 }, ...Array.from({ length: 6 }, (_, i): Ring => ({ at: 0.018 + i * 0.0125, r: 0.0385 + i * 0.0013, hex: 0x5b3826, fold: 0.0008, k: 0.9 })), { at: 0.082, r: 0.039, hex: 0x39221a, k: 0.6 }], { seed: 6 }); for (const a of [0.034, 0.062]) { o.sleeve([{ at: a - 0.006, r: 0.038, hex: 0x39221a }, { at: a - 0.005, r: 0.0425 + a * 0.05, hex: 0x39221a }, { at: a + 0.005, r: 0.0425 + a * 0.05, hex: 0x39221a }, { at: a + 0.006, r: 0.038, hex: 0x39221a }], { seg: 20 }); o.stud(a, Math.PI, 0.0445 + a * 0.05, [0.0065, 0.0035, 0.0065], 0xf4c84a); } }
+    o.sleeve(run(left ? 0.115 : 0.078, left ? 0.043 : 0.0405, skin, 0.0005), { seed: 4 }); return o;
   },
   // The whaler: rope burns and old white scars, tarred twine on two fingers, whale line wound to the elbow.
   [HERO.MARLOW]: (h, skin, coat, trim, left) => {
