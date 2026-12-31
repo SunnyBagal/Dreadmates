@@ -36,7 +36,8 @@ const paint = (c: THREE.Color, r: number, g: number, b: number, k: number, out: 
 const fires = (i: Island): Lamp[] => shoreLamps(i).concat(i.props.filter((o) => o.kind === 'spire').map((o) => {
   const x = i.x + o.x + Math.sin(o.yaw) * SEAM.z * o.size, z = i.z + o.z + Math.cos(o.yaw) * SEAM.z * o.size;
   return { x, y: groundHeight(i.x + o.x, i.z + o.z) + SEAM.y * o.size, z, size: 0.75 };
-}));
+  // And what falls back from the lit smoke over a crater, on the rim and down the slopes about it.
+}), i.fire ? [{ x: i.x + i.fire.x, y: groundHeight(i.x + i.fire.x, i.z + i.fire.z) + 16, z: i.z + i.fire.z, size: 6 }] : []);
 
 /** Everything that never moves and takes long to work out: the islands, and what grows under the sea. In the order of `ISLANDS`. */
 export function raise(kit: Kit): Land {

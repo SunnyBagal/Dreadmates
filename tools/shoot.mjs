@@ -433,7 +433,8 @@ Object.assign(SHOTS, {
   tornadoheld: { storm: 1, wait: 500, test: { tornado: 60, anchor: 0 }, until: '__dm.net().voyage.tornado.held === 1', still: 4200, cam: ship([-46, -2, -40], [4, 6, 0]) },
   tornadodeck: { storm: 1, wait: 500, test: { tornado: 60, anchor: 0 }, until: '__dm.net().voyage.tornado.held === 1', still: 5600, place: [1.2, 1.5, -1], eye: true },
   tornadorain: { storm: 1, wait: 500, test: { tornado: 60, anchor: 0, stow: [1, 3, 3, 3, 4, 1] }, until: '__dm.net().self.frame === 1000', still: 1700, place: [1.2, 1.5, -1], yaw: 1.4, pitch: 0.3 },
-  mastflash: { storm: 1, wait: 1000, test: { bolt: 1 }, bolt: true, cam: ship([-16, 5, -20], [0, 9, 2]) },
+  boltsea: { storm: 1, wait: 800, bolt: 'sea', station: 1, yaw: 0, pitch: 0.16 }, boltside: { storm: 1, wait: 800, bolt: 'sea', cam: ship([-12, 6, 14], [0, 13, 70]) },
+  mastflash: { storm: 1, wait: 1000, test: { bolt: 1 }, bolt: 'mast', cam: ship([-16, 5, -20], [0, 9, 2]) },
 });
 const want = process.argv.slice(2);
 // No defaults: 5173 and 2567 are the game people play on.
@@ -506,8 +507,8 @@ async function one(name) {
   if (s.struck) { await p.evaluate(() => { const d = window.__dm; dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }); await p.waitForFunction(() => window.__dm.fight().sight.home, null, { polling: 'raf', timeout: 9000 }); }
   // Look at the tornado from the deck, whichever way she is turned.
   if (s.eye) await p.evaluate(() => { setInterval(() => { const d = window.__dm, w = d.net().voyage.tornado, m = d.memory[d.net().slot].feet; d.controls.yaw = Math.atan2(w.x - m.x, w.z - m.z) - d.pose.heading; d.controls.pitch = 0.25; }, 8); });
-  // Hold the bolt down the mast at its brightest: it is gone in a twentieth of a second.
-  if (s.bolt) { await p.evaluate(() => { const w = window.__dm.weather, was = w.update.bind(w); w.update = (t, ...a) => { const b = w.bolts.find((b) => b.mast && t >= b.t); if (b) window.__held = true; return was(b ? b.t + 0.03 : t, ...a); }; }); await p.waitForFunction(() => window.__held, null, { timeout: 15000 }); await p.waitForTimeout(150); }
+  // Hold a bolt at its brightest, one down the mast or one out at sea: it is gone in a twentieth of a second.
+  if (s.bolt) { await p.evaluate((mast) => { const d = window.__dm, w = d.weather, was = w.update.bind(w); w.update = (t, ...a) => { const b = w.bolts.find((b) => t >= b.t && (mast ? b.mast : !b.mast)); if (b) { if (!mast && !window.__held) { const e = d.pose, g = e.heading + 0.15; b.x = e.x + Math.sin(g) * 420; b.z = e.z + Math.cos(g) * 420; } window.__held = true; b.t = Math.min(b.t, t); } return was(b ? b.t + 0.03 : t, ...a); }; }, s.bolt === 'mast'); await p.waitForFunction(() => window.__held, null, { timeout: 40000 }); await p.waitForTimeout(150); }
   // Wait for something to happen, and then a moment more.
   if (s.until) { await p.waitForFunction(s.until, null, { polling: 'raf', timeout: 15000 }); await p.waitForTimeout(s.still ?? 0); }
   if (s.flash) await p.waitForFunction(() => window.__dm.env.u.uFlash.value > 0.45, null, { polling: 'raf', timeout: 60000 });
@@ -537,7 +538,7 @@ async function one(name) {
   if (process.env.BARE) await p.evaluate(() => { document.querySelectorAll('body > *:not(canvas)').forEach((e) => { e.style.visibility = 'hidden'; }); });
   if (s.cam && name.startsWith('sea')) await p.evaluate(() => { document.getElementById('hud').hidden = true; });
   await p.screenshot({ path: `${OUT}${process.env.TAG ?? ''}${name}.png` });
-  const info = await p.evaluate(() => { const d = window.__dm; return `calls ${d.stats.calls} tris ${d.stats.triangles} load ${Math.round(d.loadMs())} ms speed ${d.net().timeline.now[5].toFixed(1)} err ${d.renderer.getContext().getError()}`; });
+  const info = await p.evaluate(() => { const d = window.__dm; return `calls ${d.stats.calls} tris ${d.stats.triangles} load ${Math.round(d.loadMs())} ms ebb ${d.env.u.uTide?.value?.toFixed(2) ?? '-'} t ${Math.round(d.net().timeline.now[0])} speed ${d.net().timeline.now[5].toFixed(1)} err ${d.renderer.getContext().getError()}`; });
   console.log(name, info);
   for (const q of pages) await q.context().close();
 }
