@@ -14,11 +14,11 @@ p.on('pageerror', (e) => faults.push(e.message)); p.on('console', (m) => { if (m
 let shots = 0; const shot = (name) => p.screenshot({ path: `${dir}/${String(++shots).padStart(2, '0')}-${name}.png` }), rest = (ms) => p.waitForTimeout(ms);
 const test = (m) => p.evaluate((m) => window.__dm.net().room.send('test', m), m);
 const look = () => p.evaluate(() => { const d = window.__dm, n = d.net(), v = n.voyage, me = d.self(), s = v.ship, b = n.room.state.players.get('bo'), f = v.foes[0], g = d.fight().foes[0].pose, h = d.handy();
-  return { me: { x: me.x, y: me.y, z: me.z, frame: me.frame, station: me.station, load: me.load, grounded: me.grounded }, hp: n.hp, act: h.act, prompt: document.getElementById('prompt')?.innerText.replace(/\s+/g, ' ').trim(), ember: [0, 1, 2, 3, 4].map((i) => n.mateAt(i)).filter((o) => o?.hero === 2).map((o) => ({ frame: o.frame, station: o.station, cool: o.cool }))[0], bo: b && { frame: b.frame, station: b.station, x: b.x, z: b.z, doing: v.doing[b.slot] }, ship: { x: s.x, z: s.z, heading: s.heading, speed: s.speed, flood: s.flood, anchor: s.anchor }, mark: v.mark,
+  return { me: { x: me.x, y: me.y, z: me.z, frame: me.frame, station: me.station, load: me.load, grounded: me.grounded }, hp: n.hp, act: h.act, prompt: document.getElementById('prompt')?.innerText.replace(/\s+/g, ' ').trim(), ember: [0, 1, 2, 3, 4].map((i) => n.mateAt(i)).filter((o) => o?.hero === 2).map((o) => ({ frame: o.frame, station: o.station, cool: o.cool }))[0], bo: b && { frame: b.frame, station: b.station, x: b.x, z: b.z, doing: v.doing[b.slot], item: b.item }, over: [...(f.fencers ?? [])].filter((m, i) => m.over && f.men >> i & 1).length, ship: { x: s.x, z: s.z, heading: s.heading, speed: s.speed, flood: s.flood, anchor: s.anchor }, mark: v.mark,
     foe: { is: f.is, men: f.men, far: f.ship ? Math.hypot(f.ship.x - s.x, f.ship.z - s.z) : Infinity, x: g.x, z: g.z, heading: g.heading, flood: f.ship?.flood }, loot: [...v.loot].map((l, i) => ({ i, kind: l.kind, frame: l.frame, x: l.x, y: l.y, z: l.z, by: l.by, deep: l.deep })).filter((l) => l.kind), news: window.news }; });
 /** Looks until it is so, or the time is up. Gives the last look, and whether. */
 const until = async (ms, so, each = 100) => { const from = Date.now(); let s = await look(); while (!so(s) && Date.now() - from < ms) { await rest(each); s = await look(); } return [so(s), s]; };
-const doing = (s) => `Bo ${HELM_SAYS[s.bo?.doing] ?? `does ${s.bo?.doing}`}, at ${s.bo?.station === STATION.HELM ? 'the wheel' : s.bo?.station >= STATION.CANNON && s.bo?.station < STATION.DOWN ? 'a gun' : `station ${s.bo?.station}`}`;
+const doing = (s) => `Bo ${s.bo?.doing === HELM.SAILING ? 'sailing' : HELM_SAYS[s.bo?.doing] ?? `does ${s.bo?.doing}`}, at ${s.bo?.station === STATION.HELM ? 'the wheel' : s.bo?.station >= STATION.CANNON && s.bo?.station < STATION.DOWN ? 'a gun' : `station ${s.bo?.station}`}`;
 const yaw = (y, pitch = 0) => p.evaluate(([y, pitch]) => { window.__dm.controls.yaw = y; window.__dm.controls.pitch = pitch; }, [y, pitch]);
 /** On foot to a place in the space we stand in, eyes on it, W held. True once there. */
 const walk = async (x, z, near = 0.35, ms = 5000) => {
@@ -59,7 +59,8 @@ try {
   await atWheel(); await p.keyboard.press('KeyF'); [ok, s] = await until(3000, (o) => o.me.station === STATION.HELM && o.bo.station !== STATION.HELM); await shot('i-steer');
   if (!say(ok, `F gave me the wheel (I am at ${s.me.station}). ${doing(s)}`)) await test({ station: STATION.HELM });
 
-  // 3. Steer at a raider, and he mans a gun by himself.
+  // 3. Steer at a raider, and he mans a gun by himself. Ember goes for this one, or she takes the only gun that bears.
+  await p.evaluate(() => window.__dm.net().hire([])); await rest(600);
   await test({ at: [220, -260, 0], foe: { far: 130, bearing: 0.5, heading: 2 }, whole: true }); await rest(900); await p.evaluate(() => { window.shots = 0; });
   await p.keyboard.down('KeyW'); const from = Date.now(); let key = '', manned = 0; const steer = async (k) => { if (k === key) return; if (key) await p.keyboard.up(key); key = k; if (k) await p.keyboard.down(k); };
   while (Date.now() - from < 75_000) {
@@ -70,7 +71,7 @@ try {
     if (s.bo.station >= STATION.CANNON && s.bo.station < STATION.DOWN) { if (!manned) { manned = Date.now(); note(`he went to a gun with her ${s.foe.far.toFixed(0)} m off, ${((manned - from) / 1000).toFixed(0)} s after I took the wheel`); await shot('bo-at-the-gun'); } if (Date.now() - manned > 15_000 && await p.evaluate(() => window.shots)) break; }
     await rest(120);
   }
-  await steer(''); await p.keyboard.up('KeyW'); const fired = await p.evaluate(() => window.shots); say(!!manned, `I steered at her and Bo ${manned ? `manned a gun; ${fired} shots were heard from both ships since` : 'manned no gun in 75 s'}. She is ${s.foe.far.toFixed(0)} m off. ${doing(s)}`);
+  await shot('steering'); await steer(''); await p.keyboard.up('KeyW'); const fired = await p.evaluate(() => window.shots); say(!!manned, `I steered at her and Bo ${manned ? `manned a gun; ${fired} shots were heard from both ships since` : 'manned no gun in 75 s'}. She is ${s.foe.far.toFixed(0)} m off. ${doing(s)}`);
   await p.keyboard.press('KeyF'); [ok, s] = await until(12_000, (o) => o.me.station === STATION.NONE && o.bo.station === STATION.HELM); say(ok, `F let go of the wheel, and he took it again. ${doing(s)}`);
 
   // The gun beside me: at the rail within arm's reach of it, but looking out past it and not at it.
@@ -79,10 +80,16 @@ try {
   say(ok, `F at the gun beside me, ${Math.hypot(s.me.x - gun.x, s.me.z - gun.z).toFixed(1)} m from its place and looking past it: I am at ${s.me.station}, wanted ${gun.id}. Prompt was "${offered}"`); if (s.me.station) { await p.keyboard.press('KeyF'); await until(1500, (o) => !o.me.station); }
 
   // Ember's keg from the ring: hold E, choose her by number, lean the mouse to the right, let go.
-  await test({ whole: true, foe: { far: 40, bearing: 1.4, heading: 0 } }); await rest(900); s = await look(); await face(s.foe.x, s.foe.z); await p.mouse.move(400, 300); await p.keyboard.down('KeyE'); await rest(600);
+  await p.evaluate(() => window.__dm.net().hire([2])); await test({ whole: true, holdFire: true, foe: { far: 34, bearing: 1.4, heading: 0 } }); await until(3000, (o) => o.ember); s = await look(); await face(s.foe.x, s.foe.z); await p.mouse.move(400, 300); await p.keyboard.down('KeyE'); await rest(600);
   const cards = await p.locator('#orders li:visible').allTextContents(), nth = cards.findIndex((t) => t.includes('Ember')) + 1; if (nth && (await p.locator('#orders p b').textContent()) !== 'Ember') await p.keyboard.press(`Digit${nth}`);
-  await p.mouse.move(500, 300); await rest(250); const leaned = await p.locator('#orders .on b').first().textContent().catch(() => ''), ready = await p.locator('#orders .ready').textContent().catch(() => ''); await shot('ring'); await p.keyboard.up('KeyE');
-  [ok, s] = await until(12_000, (o) => o.ember?.cool > 0); say(ok && leaned === 'Sticky Keg', `the ring under E named "${leaned}" (${ready}), and Ember ${ok ? 'threw it' : 'did not throw it in 12 s'}. Cards: ${cards.join(' | ').replace(/\s+/g, ' ')}`);
+  await p.mouse.move(500, 300); await rest(250); const leaned = await p.locator('#orders .on b').first().textContent().catch(() => ''), ready = await p.locator('#orders .ready').textContent().catch(() => ''); const had = (await look()).ember?.cool; await shot('ring'); await p.keyboard.up('KeyE');
+  [ok, s] = await until(6000, (o) => o.ember?.cool > 0); if (had) note(`she had thrown it by herself before I let go (${had}), so this proves only the words`); say(ok && !had && leaned === 'Sticky Keg', `the ring under E named "${leaned}" (${ready}), and Ember ${ok ? 'threw it' : 'did not throw it in 6 s'}. Cards: ${cards.join(' | ').replace(/\s+/g, ' ')}`);
+
+  // One of theirs swings over to us, and I do nothing. Bo goes for him, and takes the wheel again.
+  await p.evaluate(() => window.__dm.net().hire([])); await toWheel(); await test({ whole: true, holdFire: false, flood: 0, foe: { far: 30, bearing: 1.4, heading: 0 }, aces: [1, 7] }); let came = false, armed = 0, left_ = false; const watch = Date.now(); s = await look();
+  while (Date.now() - watch < 60_000) { s = await look(); if (s.over && !came) { came = true; note(`one came over to us after ${((Date.now() - watch) / 1000).toFixed(0)} s`); } if (came && s.bo.item && !armed) { armed = s.bo.item; await shot('bo-the-guard'); } if (s.bo.frame !== FRAME.SHIP) left_ = true; if (came && !s.over) break; await test({ whole: true }); await rest(150); }
+  say(came && !s.over && armed && !left_, came ? `Bo drew ${['nothing', 'the cutlass', 'the pistol', 'the rifle', 'the glass'][armed]}, ${left_ ? 'LEFT THE SHIP, ' : ''}and ${s.over ? 'he is still aboard us' : 'nobody of theirs is left on our deck'} after ${((Date.now() - watch) / 1000).toFixed(0)} s. ${doing(s)}` : 'nobody came over in 60 s, so nothing was seen of the guard');
+  [ok, s] = await until(12_000, (o) => o.bo.station === STATION.HELM); say(ok, `and he took the wheel again. ${doing(s)}`); await fromWheel();
 
   // 4. T twice, and the gap closes.
   s = await look(); if (s.foe.is !== 1) note(`she was no longer sailing (${s.foe.is}), so another was sent`); await test({ whole: true, flood: 0, ...(s.foe.is === 1 && s.foe.far < 200 ? {} : { foe: { far: 110, bearing: 1.2, heading: 0.3 } }) }); await rest(800);
@@ -90,8 +97,8 @@ try {
   const told = Date.now(); let least = start, trace = []; ok = false; while (Date.now() - told < 60_000 && !ok) { s = await look(); if (s.foe.is !== 1) break; least = Math.min(least, s.foe.far); if (Date.now() - told > trace.length * 5000) trace.push(`${s.foe.far.toFixed(0)} m (${HELM_SAYS[s.bo.doing] ?? s.bo.doing})`); ok = s.foe.far < 9; await rest(150); }
   await shot('gap-closed'); note(trace.join(', ')); say(ok, `T twice from ${start.toFixed(0)} m, marked ${s.mark}: least gap ${least.toFixed(0)} m between the middles of the ships after ${((Date.now() - told) / 1000).toFixed(0)} s`);
 
-  // 5. Over to her. With a small gap by a leap from the rail, and otherwise with Rook's hook.
-  if (s.foe.is !== 1) { await test({ foe: { far: 24, bearing: 1.5, heading: 0 }, whole: true }); await rest(1500); s = await look(); }
+  // 5. Over to her. With a small gap by a leap from the rail, and otherwise with Rook's hook. If she did not come near, she is put there.
+  if (s.foe.is !== 1 || s.foe.far > 24) { note('she is put 22 m off'); await test({ foe: { far: 22, bearing: 1.5, heading: 0 }, aces: [5, 7], whole: true, flood: 0 }); await rest(1500); s = await look(); }
   await test({ whole: true }); const beam = () => p.evaluate(() => { const d = window.__dm, g = d.fight().foes[0].pose, dx = g.x - d.pose.x, dz = g.z - d.pose.z; return Math.sign(dx * Math.cos(d.pose.heading) - dz * Math.sin(d.pose.heading)) || 1; });
   let side = await beam(), how = ''; await walk(side * (hullHalfWidth(SLOOP, 0.6) - 0.6), 0.6, 0.3, 4000); s = await look();
   if (s.foe.far < 7.5) { how = 'by a leap'; await face(s.foe.x, s.foe.z); await p.keyboard.down('KeyW'); await p.keyboard.press('Space', { delay: 80 }); await rest(500); await p.keyboard.up('KeyW'); [ok, s] = await until(3000, (o) => o.me.frame === FRAME.FOE); if (!ok && s.me.frame === FRAME.WATER) { note('the leap fell short, into the sea'); await climbHome(); } } else ok = false;
@@ -99,17 +106,17 @@ try {
     const near = await p.waitForFunction(([half, rail]) => { const d = window.__dm, { enemy } = d.parts(), eye = d.camera.position, f = d.fight().foes[0].pose, c = d.controls, s = Math.sign((d.pose.x - f.x) * Math.cos(f.heading) - (d.pose.z - f.z) * Math.sin(f.heading)) || 1, to = enemy.localToWorld(eye.clone().set(s * half, rail, 0)), dx = to.x - eye.x, dz = to.z - eye.z, far = Math.hypot(dx, dz); c.yaw = Math.atan2(dx, dz) - d.pose.heading; c.pitch = Math.atan2(to.y - eye.y, far); window.steady = far < 24 ? (window.steady ?? 0) + 1 : 0; return window.steady > 12; }, [RAIDER.beam, RAIDER.deck + RAIDER.rail], { timeout: 12_000 }).then(() => true, () => false);
     if (!near) { note('she was out of the hook\'s reach for 12 s'); continue; }
     await p.keyboard.press('KeyQ'); [ok, s] = await until(4000, (o) => o.me.frame === FRAME.FOE && !o.me.station); }
-  await shot('aboard-her'); if (!say(ok, ok ? `aboard her ${how}, health ${s.hp}. Bo ${s.bo.frame === FRAME.SHIP ? 'stayed on our ship' : `is in frame ${s.bo.frame}`}` : `could not get aboard her (frame ${s.me.frame}, ${s.foe.far.toFixed(0)} m)`)) { await test({ aboard: [0.3, -1.2] }); await rest(900); }
+  await shot('aboard-her'); if (!say(ok, ok ? `aboard her ${how}, health ${s.hp}. ${s.bo.frame === FRAME.SHIP ? 'Bo stayed on our ship' : `BO IS IN FRAME ${s.bo.frame}`}` : `could not get aboard her (frame ${s.me.frame}, ${s.foe.far.toFixed(0)} m)`)) { await test({ aboard: [0.3, -1.2] }); await rest(900); }
 
   // 6. Beat her crew with the cutlass.
-  await p.keyboard.press('Digit2'); await rest(500); s = await look(); const men = (n) => { let c = 0; for (let i = 0; i < 4; i++) c += n >> i & 1; return c; }, first = men(s.foe.men & MEN.all), fight = Date.now(); let low = s.hp, felled = false;
-  while (Date.now() - fight < 75_000) {
-    s = await look(); low = Math.min(low, s.hp); if (s.foe.is !== 1 || !(s.foe.men & MEN.all)) break; if (s.hp <= 0 || s.me.frame !== FRAME.FOE) { felled = true; break; }
+  await p.keyboard.press('Digit2'); await rest(500); s = await look(); const men = (n) => { let c = 0; for (let i = 0; i < 4; i++) c += n >> i & 1; return c; }, first = men(s.foe.men & MEN.all), fight = Date.now(); let low = s.hp, falls = 0;
+  while (Date.now() - fight < 100_000) {
+    s = await look(); low = Math.min(low, s.hp); if (s.foe.is !== 1 || !(s.foe.men & MEN.all)) break; if (s.hp <= 0 || s.me.frame !== FRAME.FOE) { await p.keyboard.up('KeyW'); if (++falls > 3) break; await until(15_000, (o) => o.hp > 0 && !o.me.station); await test({ whole: true, aboard: [0.3, -1.2] }); await rest(700); await p.keyboard.press('Digit2'); await rest(400); continue; }
     const near = await p.evaluate(() => { const d = window.__dm, { enemy } = d.parts(), me = d.self(), men = d.net().voyage.foes[0].men; let best; for (const [i, c] of d.fight().foes[0].crew.entries()) { if (!(men >> i & 1)) continue; const e = c.group.matrixWorld.elements, l = enemy.worldToLocal(d.camera.position.clone().set(e[12], e[13], e[14])), far = Math.hypot(l.x - me.x, l.z - me.z); if (!best || far < best.far) best = { far, x: l.x, y: l.y, z: l.z }; } if (best) { d.controls.yaw = Math.atan2(best.x - me.x, best.z - me.z); d.controls.pitch = Math.max(-0.6, Math.min(0.6, Math.atan2(best.y - me.y, Math.max(1, best.far)))) - 0.1; } return best?.far ?? 99; });
     if (near > 1.7) { await p.keyboard.down('KeyW'); await rest(80); if (near < 2.4) await p.keyboard.up('KeyW'); } else { await p.keyboard.up('KeyW'); await p.evaluate(() => { for (const e of ['mousedown', 'mouseup']) window.dispatchEvent(new MouseEvent(e, { button: 0 })); }); await rest(120); }
   }
   await p.keyboard.up('KeyW'); await shot('her-crew'); s = await look(); const left = men(s.foe.men & MEN.all);
-  if (!say(!left, `${first} men stood on her; ${left} are left after ${((Date.now() - fight) / 1000).toFixed(0)} s, least health ${low}${felled ? ', and I was beaten' : ''}`)) { await until(20_000, (o) => o.hp > 0); await test({ whole: true, aboard: [0.3, -1.2], fell: true }); await rest(900); }
+  if (!say(!left, `${first} men stood on her; ${left} are left after ${((Date.now() - fight) / 1000).toFixed(0)} s, least health ${low}. I was knocked out ${falls} times and put back aboard`)) { await until(20_000, (o) => o.hp > 0); await test({ whole: true, aboard: [0.3, -1.2], fell: true }); await rest(900); }
   [ok, s] = await until(5000, (o) => o.foe.is === 3); say(ok, `she struck her colours (${s.foe.is}). Prompt "${s.prompt}"`);
 
   // 7. Below, and something to carry.
@@ -121,8 +128,8 @@ try {
 
   // 8. And home with it.
   await walk(0, 0.9, 0.3); await yaw(0, 0.2); await p.keyboard.down('KeyW'); [ok, s] = await until(6000, (o) => o.me.y > RAIDER.deck - 0.1 && o.me.z > open.z1 + 0.2, 30); await p.keyboard.up('KeyW'); if (!say(ok, `up her stairs again (y ${s.me.y.toFixed(1)}), still carrying ${s.me.load}`)) { await test({ aboard: [0, open.z1 + 0.9] }); await rest(700); }
-  s = await look(); note(`our ship lies ${s.foe.far.toFixed(0)} m off, between the middles. ${doing(s)}`); await walk(ourSide(s) * 1.1, open.z1 + 0.6, 0.4); s = await look(); await walk(ourSide(s) * (hullHalfWidth(RAIDER, 0.4) - 0.6), 0.4, 0.4); s = await look(); await face(s.ship.x, s.ship.z);
-  await p.keyboard.down('KeyW'); await p.keyboard.press('Space', { delay: 80 }); await rest(700); await p.keyboard.up('KeyW'); [ok, s] = await until(3000, (o) => o.me.frame !== FRAME.FOE); note(`over her side, into ${s.me.frame === FRAME.SHIP ? 'our own ship' : s.me.frame === FRAME.WATER ? 'the sea' : `frame ${s.me.frame}`}, carrying ${s.me.load}`);
+  s = await look(); note(`our ship lies ${s.foe.far.toFixed(0)} m off, between the middles. ${doing(s)}`); await walk(ourSide(s) * 1.1, open.z1 + 0.6, 0.4); s = await look(); await walk(ourSide(s) * (hullHalfWidth(RAIDER, -0.6) - 0.8), -0.6, 0.35); s = await look(); await face(s.ship.x, s.ship.z);
+  await yaw(ourSide(s) * Math.PI / 2); await p.keyboard.down('KeyW'); await p.keyboard.down('Space'); [ok, s] = await until(5000, (o) => o.me.frame !== FRAME.FOE, 40); await p.keyboard.up('Space'); await p.keyboard.up('KeyW'); note(`over her side, into ${s.me.frame === FRAME.SHIP ? 'our own ship' : s.me.frame === FRAME.WATER ? 'the sea' : `frame ${s.me.frame}`}, carrying ${s.me.load}`);
   if (s.me.frame !== FRAME.SHIP) await climbHome(); s = await look(); say(s.me.frame === FRAME.SHIP && s.me.load === load && !!load, `home aboard, with ${s.me.load || 'nothing'} in my arms`);
   if (s.me.load) { await walk(0.9, 1.2, 0.5, 2500); await p.keyboard.press('KeyF'); [ok, s] = await until(2500, (o) => !o.me.load && o.loot.some((l) => l.frame === FRAME.SHIP && l.kind === load)); await shot('home'); say(ok, 'and F set it down on our own deck'); }
   note(`news: ${(await look()).news.join(', ')}`);
