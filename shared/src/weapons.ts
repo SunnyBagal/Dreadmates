@@ -160,7 +160,7 @@ export const RAIDERS = { /** A rifle ball to the body leaves any of them on his 
 /** Where they stand on her deck: the captain at his wheel, and three who cross to whichever side you are on. */
 export const RAIDER_POSTS = (d: ShipDef): { x: number; y: number; z: number; crosses: boolean }[] => {
   const helm = d.stations[0];
-  return [{ x: helm.x, y: helm.y, z: helm.z, crosses: false }, { x: 1.35, y: d.deck, z: -2.35, crosses: true }, { x: 1.05, y: d.deck, z: 4.25, crosses: true }, { x: 1.3, y: d.deck, z: 5.6, crosses: true }];
+  return [{ x: helm.x, y: helm.y, z: helm.z, crosses: false }, { x: 1.35, y: d.deck, z: -2.35, crosses: true }, { x: 1.05, y: d.deck, z: 4.25, crosses: true }, { x: 0.7, y: d.deck, z: 5.4, crosses: true }];
 };
 /**
  * How they fight with cutlasses. `near`: metres at which they put up their muskets for steel. `pace`: how they close, as a share of a run. `at`: from how
