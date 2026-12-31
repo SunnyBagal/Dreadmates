@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ACE, FOES, HERO, PLAY, aceAt, aceGrand, aceOf, acePlay, RAIDER, TRICK, clamp, deckHeight, hullHalfWidth, playOf, railSpot, shipToWorld, spotOf, trickMan, trickOf, worldToShip, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import { ACE, FOES, HERO, PLAY, aceAt, aceGrand, aceOf, acePlay, RAIDER, TRICK, clamp, deckHeight, hullHalfWidth, nearSpot, playOf, smoothstep, railSpot, shipToWorld, spotOf, trickMan, trickOf, worldToShip, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
 import type { FoeView } from './foe.ts';
 import type { BattleFx } from './scene/battle.ts';
@@ -13,7 +13,9 @@ const GONE = new THREE.Matrix4().makeScale(0, 0, 0);
 /** What a man's hands are at while he does it. See `busy` in the crew's mesh. */
 const LULL = 4, TOOLS = 5, DIVE = 6;
 /** What a hero's power looks like while he is about it: a captain's trick, or one of its own. */
-const LOOKS: Record<number, number> = { [HERO.ROOK]: TRICK.HOOK, [HERO.EMBER]: TRICK.HOT, [HERO.SILK]: TRICK.SMOKE, [HERO.SAFFRON]: TRICK.SMOKE, [HERO.GALE]: LULL, [HERO.TULLY]: TOOLS, [HERO.NIX]: DIVE, [HERO.JUNO]: LULL };
+const LOOKS: Record<number, number> = { [HERO.ROOK]: TRICK.HOOK, [HERO.EMBER]: TRICK.HOT, [HERO.SILK]: TRICK.SMOKE, [HERO.SAFFRON]: TRICK.SMOKE, [HERO.GALE]: LULL, [HERO.TULLY]: TOOLS, [HERO.NIX]: DIVE, [HERO.JUNO]: LULL, [HERO.MARLOW]: TRICK.HOOK, [HERO.SMOKE]: TRICK.SMOKE };
+/** Those whose doing goes on being seen after the warning: Silk's smoke and Smoke's, Gale's lull, and Harrow's line. */
+const STAYS: readonly number[] = [HERO.SILK, HERO.SMOKE, HERO.GALE, HERO.MARLOW];
 /** They stand up to it, in plain sight over the rail: whoever is told to shoot him must be able to see him. Saffron stirs. */
 const heroHands = (h: number): number => (h === HERO.SAFFRON ? 3 : 4);
 const SEATS = FOES * 2;
@@ -46,9 +48,16 @@ export class TrickView {
     if (f.seen) for (let i = 0; i < f.men.over.length; i++) this.bubbles(f, i, ours, fx, dt);
     this.one(f, f.id, f.seen ? trickOf(byte) : 0, playOf(byte), trickMan(byte), HANDS_AT[trickOf(byte)], spotOf(byte), def, ours, fx, audio, ear, speed, t, dt);
     const which = aceAt(aces), h = aceOf(aces, which), p = acePlay(aces), look = LOOKS[h] ?? 0;
-    // Only Silk's smoke and Gale's lull go on being seen after the warning.
-    this.one(f, FOES + f.id, f.seen && p && (p === PLAY.WARNING || !aceGrand(aces) && (h === HERO.SILK || h === HERO.GALE)) ? look : 0, p, ACE.men[which], heroHands(h), 0, def, ours, fx, audio, ear, speed, t, dt);
+    this.one(f, FOES + f.id, f.seen && p && (p === PLAY.WARNING || !aceGrand(aces) && STAYS.includes(h)) ? look : 0, p, ACE.men[which], heroHands(h), this.spots[f.id], def, ours, fx, audio, ear, speed, t, dt);
+    // The line holds where it struck: on our rail, at the place nearest to him who threw it.
+    if (h === HERO.MARLOW && p === PLAY.WARNING) { const at = f.men.place(ACE.men[which]), w = shipToWorld(f.pose, at.x, at.y, at.z, this.p); worldToShip(ours, w.x, w.y, w.z, w); this.spots[f.id] = nearSpot(def, w.x, w.z); }
+    // Smoke takes a second to stand about her and another to blow away.
+    const smoked = f.seen && (trickOf(byte) === TRICK.SMOKE && playOf(byte) === PLAY.ON || p === PLAY.ON && !aceGrand(aces) && (h === HERO.SILK || h === HERO.SMOKE));
+    this.veils[f.id] = clamp(this.veils[f.id] + (smoked ? dt : -dt), 0, 1);
   }
+  private spots = Array.from({ length: FOES }, () => 0); private veils = Array.from({ length: FOES }, () => 0);
+  /** How much of a man of hers her own smoke hides from an eye so many metres away, 0 to 1. Close by he is still an outline one knows. */
+  hides(id: number, far: number): number { return this.veils[id] * smoothstep(6, 14, far); }
   private one(f: FoeView, seat: number, kind: number, now: number, man: number, hands: number, spot: number, def: ShipDef, ours: Pose, fx: BattleFx, audio: Audio, ear: THREE.Vector3, speed: number, t: number, dt: number): void {
     const e = this.each[seat], play = kind ? now : 0, at = f.men.place(man), far = Math.hypot(f.pose.x - ear.x, f.pose.z - ear.z);
     if (kind !== e.kind || play !== e.play) { if (e.kind === TRICK.HOOK && e.play === PLAY.ON && f.seen) e.cut = 0; this.heard(kind, play, far, audio); e.kind = kind; e.play = play; e.age = 0; }

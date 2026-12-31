@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Vec3 } from '@dreadmates/shared';
 import type { Env } from '../scene/env.ts';
+import { CLOSES, hides, type Veil } from './veiled.ts';
 
 /**
  * One great soft shape of smoke or fog, billowing slowly. From outside smoke is a skin that nothing shows through, and fog a bank that thins away at its edges. From inside it is a veil before the eye, thicker the further
@@ -38,7 +39,7 @@ void main() {
     vec2 q = vec2(atan(v.x, v.z) * 0.32, v.y * 0.7);
     float m = texture2D(uNoise, q + vec2(uTime * 0.008, -uTime * 0.005)).g * 0.6 + texture2D(uNoise, q * 2.3 - vec2(uTime * 0.013, 0.0)).a * 0.4;
     lit = 0.45 + 0.4 * v.y + (m - 0.5) * 0.9;
-    alpha = uVeil * (1.0 - exp(-far / size * 2.2)) * (0.72 + 0.9 * (m - 0.35)) * uThick;
+    alpha = uVeil * (1.0 - exp(-far / size * ${CLOSES.toFixed(1)})) * (0.72 + 0.9 * (m - 0.35)) * uThick;
   } else if (uSoot < 0.5) {
     // A bank of fog: walked through in a few strides, from where the look enters it to where it leaves it or meets the sea.
     vec3 o = (cameraPosition - uAt) / uSize, d = v / uSize; float a = dot(d, d), b = dot(o, d), c = dot(o, o) - 1.0, root = sqrt(max(0.0, b * b - a * c));
@@ -81,10 +82,11 @@ export class Cloud {
   private out: THREE.Mesh; private veil: THREE.Mesh;
   private own: { uAt: { value: THREE.Vector3 }; uSize: { value: THREE.Vector3 }; uTint: { value: THREE.Color }; uThick: { value: number }; uSoot: { value: number }; uVeil: { value: number }; uLump: { value: number }; uGlow: { value: number }; uGlowAt: { value: THREE.Vector3 } };
   private under: { value: number };
+  private now: Veil = { x: 0, y: 0, z: 0, wide: 1, high: 1, thick: 0, veil: 0 };
 
   /** `soot` is 1 for black smoke and 0 for fog, `veil` how much it hides from somebody inside, and `lump` how many heaps it has. */
   constructor(env: Env, soot: number, veil: number, lump: number) {
-    this.under = env.u.uUnder;
+    this.under = env.u.uUnder; this.now.veil = veil;
     this.own = { uAt: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector3(1, 1, 1) }, uTint: { value: new THREE.Color(1, 1, 1) }, uThick: { value: 0 }, uSoot: { value: soot }, uVeil: { value: veil }, uLump: { value: lump }, uGlow: { value: 0 }, uGlowAt: { value: new THREE.Vector3() } };
     const make = (g: THREE.BufferGeometry, inside: number): THREE.Mesh => {
       const o = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...env.u, ...this.own, uInside: { value: inside } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, depthTest: !inside, fog: false }));
@@ -100,10 +102,13 @@ export class Cloud {
     // The thin edge draws in before an eye that comes near, which must be outside it to see it.
     const by = Math.max(1, Math.min(skirt, skirt * 0.95 * Math.hypot((eye.x - x) / (wide * skirt), (eye.y - y) / high, (eye.z - z) / (wide * skirt))));
     own.uAt.value.set(x, y, z); own.uSize.value.set(wide * by, high * (1 + (by - 1) * 0.2), wide * by); own.uThick.value = thick;
+    Object.assign(this.now, { x, y, z, wide, high, thick: on ? thick : 0 });
     this.out.visible = on && far > 0.8; this.veil.visible = on && far < 1;
     return on ? Math.max(0, Math.min(1, (1.05 - far) * 4)) : 0;
   }
   /** A gun has gone off in it, so bright now. */
   glow(x: number, y: number, z: number, bright: number): void { this.own.uGlowAt.value.set(x, y, z); this.own.uGlow.value = bright; }
-  hide(): void { this.out.visible = this.veil.visible = false; }
+  /** How much of whoever is there it hides from this eye, 0 to 1. */
+  hides(eye: Vec3, at: Vec3): number { return hides(this.now, eye, at); }
+  hide(): void { this.now.thick = 0; this.out.visible = this.veil.visible = false; }
 }

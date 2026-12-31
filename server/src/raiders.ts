@@ -4,7 +4,7 @@ import {
 } from '@dreadmates/shared';
 import { Past, type ShotNews } from './arsenal.ts';
 import type { Blow } from './blows.ts';
-import { Boarders } from './boarders.ts';
+import { BOARD, Boarders } from './boarders.ts';
 import { Menders } from './menders.ts';
 import type { Foe } from './foe.ts';
 import { Fencers } from './fencers.ts';
@@ -65,17 +65,21 @@ export class Raiders implements Targets {
   muster(): void {
     this.hp.fill(RAIDERS.health); this.hp[0] = RAIDERS.captain;
     this.wait = POSTS.map((_, i) => 3 + i * 1.7 + this.random() * 2);
-    this.past.clear(); this.plights.clear(); this.swims.fill(0);
+    this.sore = 0; this.past.clear(); this.plights.clear(); this.swims.fill(0);
     this.low.fill(0); this.bold.fill(0); this.felt.fill(0); this.armed = false; this.fetching = 0; this.helm = this.vacant = 0; this.reached = false; this.fencers.gun(0);
     this.fencers.muster(); this.menders.reset(); this.boarders.reset();
     this.foe.men = MEN.all;
   }
+  /** Seconds for which a gunner of hers who has just been hit spoils the aim of her guns. */
+  sore = 0;
   /** Gunners at their places, 0 to 3: her guns are only as quick as the hands that serve them. */
   get hands(): number { let n = 0; for (let i = 1; i < POSTS.length; i++) if (this.hp[i] > 0 && this.fencers.posted(i)) n++; return n; }
   /** Something stands between their muskets and us: how far along the way a ball meets it, or 2. */
   cover: (a: Vec3, b: Vec3) => number = () => 2;
   /** How much of this one is left, 0 to 1. */
   health(i: number): number { return Math.max(0, this.hp[i]) / (i ? RAIDERS.health : RAIDERS.captain); }
+  /** Is he fit to come over to us? */
+  game(i: number): boolean { return this.fencers.keeper !== i && !this.boarders.beaten(i) && this.health(i) >= BOARD.enough; }
   /** What everyone may see of it, in hundredths. A man on his feet has at least one. */
   private tell(): void { const all = this.st.foes[this.foe.id].fencers; for (let i = 0; i < POSTS.length; i++) { const n = Math.ceil(this.health(i) * 100); if (all[i].hp !== n) all[i].hp = n; } }
   /** So much back for each who still stands. */
@@ -89,7 +93,7 @@ export class Raiders implements Targets {
 
   /** Once a step. `there` is false when she is not about, and `quiet` holds their fire. */
   step(there: boolean, quiet: boolean, ours: Pose, sea: Sea, dt: number): void {
-    const foe = this.foe.pose;
+    const foe = this.foe.pose; this.sore = Math.max(0, this.sore - dt);
     this.sea = sea; this.wood[0].pose = ours;
     if (there) {
       worldToShip(foe, ours.x, ours.y, ours.z, this.a);
@@ -100,7 +104,7 @@ export class Raiders implements Targets {
       for (let i = 0; i < POSTS.length; i++) { const burn = this.plights.on(i, VERB.BURN); if (burn && this.hp[i] > 0) this.wound(i, burn * dt); }
       this.relieve(dt);
       this.menders.step(this.spare, side);
-      this.boarders.step(this.up, this.wood[0], this.st.tornado?.held === this.foe.id + 2);
+      this.boarders.step(this.up, this.wood[0], (n) => this.health(n), this.st.tornado?.held === this.foe.id + 2);
       this.fencers.step(this.up, side); this.tell();
       this.fetch(dt);
       POSTS.forEach((post, i) => {
@@ -246,6 +250,7 @@ export class Raiders implements Targets {
     const was = damage;
     if (head === undefined) damage *= RAIDERS.blow;
     if (this.hp[id] <= 0) return;
+    if (id > 0) this.sore = RAIDERS.sore;
     if (this.wound(id, was >= RAIDERS.felled ? 1e4 : damage * this.fencers.struck(id, x, z, shot, was))) {
       // Any wound spoils his aim, and he must begin it again.
       this.wait[id] = Math.max(this.wait[id], RAIDERS.aim + RAIDERS.flinch);

@@ -22,6 +22,8 @@ const BREAKS = 10.5;
 const sinks = (kind: number): boolean => kind === LOOT.CHEST || kind === LOOT.COFFER || kind === LOOT.HOARD || kind === LOOT.SILVER || kind === LOOT.PEARLS || kind === LOOT.RELIC || kind === LOOT.OPAL;
 /** Metres in front of you at which something is set down, and from which a mate can put it in the place he means it for. */
 const AHEAD = 0.85, ARM = 1.5;
+/** What raiders take from us: goods, and no treasure. */
+const COMMON: readonly number[] = [LOOT.BARREL, LOOT.POWDER, LOOT.PLANKS, LOOT.FRUIT, LOOT.RUM, LOOT.SPICE];
 /** Places where something is always found again after a while. */
 const PLOTS = [...BASKETS.map((b) => ({ ...b, kind: LOOT.FRUIT, again: FOOD.again })), ...TIMBER.map((b) => ({ ...b, kind: LOOT.PLANKS, again: PLANKS.again }))];
 /** The pit comes first, with the chest on top, then the plots, then everything else. */
@@ -227,6 +229,11 @@ export class Haul {
       this.lay(a, a.kind, FRAME.WATER, pose.x + Math.sin(g) * far, 0, pose.z + Math.cos(g) * far, a.yaw); this.timer[i] = AFLOAT; up = true;
     });
     if (up) this.send('news', 'cargo');
+  }
+  /** Raiders have beaten us, and take half of the common goods in our ship, the odd one left to us. Nothing that somebody holds, and no treasure. Gives what they took. */
+  robbed(): number[] {
+    const { loot } = this.st, all = [...loot.keys()].filter((i) => { const a = loot[i]; return COMMON.includes(a.kind) && !a.by && a.frame === FRAME.SHIP; });
+    return all.slice(0, Math.floor(all.length / 2)).map((i) => { const { kind } = loot[i]; loot[i].kind = LOOT.NONE; this.stowed[i] = 0; return kind; });
   }
   /** She has got away with all that was in her, or is on her way down. What we have set down on her goes over the side, also what we let go of while she sinks. */
   forget(id: number, pose: Pose): void {

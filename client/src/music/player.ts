@@ -161,6 +161,8 @@ export class Player {
     if (!p || p.song === 'here' || p.sources.length) return;
     const b = this.c.createBuffer(2, m.l.length, RATE);
     b.copyToChannel(m.l, 0); b.copyToChannel(m.r, 1);
+    // Copied, so let go of them now: 11 MB for each part, which would lie about until the collector came by. An older browser waits for it.
+    for (const x of [m.l, m.r]) (x.buffer as { transfer?: (size: number) => ArrayBuffer }).transfer?.(0);
     p.layers[m.layer] = b;
     if (m.layer === m.layers - 1) { p.ready = true; this.tally.made++; }
   }

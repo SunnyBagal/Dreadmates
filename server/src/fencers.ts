@@ -95,11 +95,12 @@ export class Fencers {
     }
     for (const d of foe.ruses.dolls) if (d.frame === foe.frame) this.aboard.push(d); else if (d.frame === FRAME.SHIP) this.here.push(d);
     this.boarded = ours > 0 || this.aboard.length > 0;
+    this.keeper = -1; if (!foe.raw && !foe.last) for (let i = 1; i < this.men.length; i++) if (up(i) && !this.men[i].over && !this.men[i].leap) this.keeper = i;
     this.turns(up);
     if (this.chores.length) this.share(up);
     this.men.forEach((m, i) => {
       if (!up(i)) { if (m.armed || m.act || m.guard) { m.armed = m.act = m.guard = 0; this.show(m, i); } return; }
-      m.armed = this.boarded || near || m.over ? WARY : Math.max(0, m.armed - DT);
+      m.armed = this.boarded || near && i !== this.keeper || m.over ? WARY : Math.max(0, m.armed - DT);
       m.rest = Math.max(0, m.rest - 1); m.firm = Math.max(0, m.firm - 1); m.reel = Math.max(0, m.reel - 1); m.guard = Math.max(0, m.guard - 1);
       if (m.armed || m.errand) m.loose = true;
       if (m.leap) this.fly(m); else if (m.loose) this.live(m, i, side);
@@ -109,6 +110,8 @@ export class Fencers {
   /** A player's feet, in her space. */
   private in(p: PlayerSchema): Vec3 { const w = this.o.feet(p, this.a); return worldToShip(this.o.foe.pose, w.x, w.y, w.z, this.b); }
 
+  /** Who stays at the guns while others come over: the last of her gunners on his feet aboard her. Nobody does once she has thrown everything in, nor where the hands are new to it. */
+  keeper = -1;
   private attack = new Set<Man>();
   /** Whom each goes for, and whose turn it is. The nearest go first, and whoever has begun is let finish. */
   private turns(up: (i: number) => boolean): void {

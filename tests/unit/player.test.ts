@@ -6,7 +6,7 @@ import { Player } from '../../client/src/music/player.ts';
 
 /** Just enough of a sound card to see what the player sets going, when, and from where. */
 interface Laid { sung: boolean; at: number; from: number }
-let laid: Laid[] = [], orders: { part: number }[] = [], n = 0;
+let given: Float32Array[] = [], laid: Laid[] = [], orders: { part: number }[] = [], n = 0;
 const param = () => ({ value: 0, setTargetAtTime() {}, cancelScheduledValues() {}, cancelAndHoldAtTime() {}, setValueAtTime() {}, linearRampToValueAtTime() {} });
 const node = () => ({ gain: param(), connect(x: unknown) { return x; }, disconnect() {} });
 class Card {
@@ -16,7 +16,7 @@ class Card {
   decodeAudioData = async () => ({ sung: true });
   createBufferSource() { const s = { buffer: { sung: false }, playbackRate: param(), connect: (x: unknown) => x, stop() {}, start(at: number, from: number) { laid.push({ sung: s.buffer.sung, at, from }); } }; return s; }
 }
-class Bench { onmessage: ((e: unknown) => void) | undefined; postMessage(o: { id: number; part: number }) { orders.push(o); queueMicrotask(() => this.onmessage?.({ data: { id: o.id, layer: 0, layers: 1, l: new Float32Array(2), r: new Float32Array(2) } })); } }
+class Bench { onmessage: ((e: unknown) => void) | undefined; postMessage(o: { id: number; part: number }) { orders.push(o); const l = new Float32Array(2), r = new Float32Array(2); given.push(l, r); queueMicrotask(() => this.onmessage?.({ data: { id: o.id, layer: 0, layers: 1, l, r } })); } }
 const song = TUNES[TUNE.DRUNKEN] as TuneDef, was = song.sung, long = partOf(TUNE.DRUNKEN);
 /** Files come `after` seconds after they are asked for, by the sound card's clock, or never. */
 let card: Card, after = 0, there = true;
@@ -26,7 +26,7 @@ async function play(seconds: number, from: number, tuneAt: number, take = 0): Pr
   return p;
 }
 beforeEach(() => {
-  card = new Card(); laid = []; orders = []; after = 0; there = true; song.sung = [`a-song-${++n}`, `another-${n}`];
+  card = new Card(); given = []; laid = []; orders = []; after = 0; there = true; song.sung = [`a-song-${++n}`, `another-${n}`];
   vi.stubGlobal('Worker', Bench);
   vi.stubGlobal('fetch', async () => { const due = card.currentTime + after; while (card.currentTime < due) await new Promise((r) => setImmediate(r)); if (!there) throw new Error('gone'); return { ok: true, headers: new Headers({ 'content-type': 'audio/mpeg' }), arrayBuffer: async () => new ArrayBuffer(8) }; });
 });
@@ -47,6 +47,11 @@ describe('sung songs', () => {
   it('lets the band play alone when there are no files', async () => {
     there = false; const p = await play(long + 2, 50, 51);
     expect(laid.map((x) => x.sung)).toEqual([false, false]); expect(laid[0].at).toBeCloseTo(101 - LEAD, 3); expect(p.tally.sung).toBe(0);
+  });
+  it('lets go of what the band sent as soon as it has a copy', async () => {
+    there = false; let copied = 0; card.createBuffer = () => ({ sung: false, copyToChannel(x?: Float32Array) { copied += x!.length; } });
+    await play(2, 50, 51);
+    expect(given.length).toBeGreaterThan(0); expect(copied).toBe(given.length * 2); expect(given.map((x) => x.length)).toEqual(given.map(() => 0));
   });
   it('lets the band begin when a file is late, and the singers come in with the next part', async () => {
     after = 4; await play(long + 2, 50, 51);

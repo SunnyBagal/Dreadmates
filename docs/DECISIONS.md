@@ -308,7 +308,11 @@
 
 **A haven counts only once we have put in:** at anchor, at a berth, or lying still for 4 s. Sailing past an island saves nobody.
 
-**No raid goes on for ever.** After about three minutes she comes in to board, after four and a half she runs and throws her cargo over, and a ship with nobody left alive strikes after 20 s.
+**No raid goes on for ever.** At 270 s hull, water and men are compared: the raider who is worse off runs and throws her cargo over, the one who is better off comes in for good. By 340 s it is over for everybody, also with people aboard the other ship, and nobody vanishes with a ship. A ship with nobody left alive strikes after 20 s. A raider who beats us takes common goods only, at most half, and names them.
+
+**A raider's guns can be dodged.** Her first broadside mostly misses. After it about 85% hit under 30 m, 58% at 30 to 50 m and a third beyond; a hard helm, big seas, smoke and a hurt gunner spoil her aim. She loads in 6.8 s at first and in 1.55 s after 150 s. No crew that fights back loses its ship before 75 s, and Bo alone keeps her afloat for 120 s.
+
+**A hurt boarder goes home** and does not board again in that fight, and one man of hers stays at the guns.
 
 **Raiders' men have a red outline,** drawn in the shader of their bodies. It must never shine through smoke or fog.
 
