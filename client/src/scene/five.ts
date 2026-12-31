@@ -12,7 +12,7 @@ const skirt = (stiff = 0.35, from = 0.72, to = 0.25) => (p: V): Hang => { const 
 const cape = (k = 0.4) => (p: V): Hang => { const a = k * step(0.2, 0.42, Math.abs(p[0])); return [[B.torso, 1 - a], [p[0] > 0 ? B.armL : B.armR, a]]; };
 /** Hands as the others have them, on the ends of the arms. */
 function hands(c: Clay, skin: number, size = 1.4): void {
-  for (const s of [1, -1] as const) { const b = new Builder(); b.color(0xffffff); mitt(b, s, [s * 0.385, 0.6, 0.012], size, size * 0.0116); c.on = s > 0 ? B.handL : B.handR; c.color(skin); c.lay(b.build()); }
+  for (const s of [1, -1] as const) { const b = new Builder(); b.color(0xffffff); mitt(b, s, [s * 0.385, 0.6, 0.012], size, size * 0.0128); c.on = s > 0 ? B.handL : B.handR; c.color(skin); c.lay(b.build()); }
 }
 /** An arm from the shoulder to the wrist, bending softly at the elbow. `r` is its thickness at the shoulder, above the elbow, below it and at the wrist. */
 function arm(c: Clay, s: 1 | -1, r: [number, number, number, number], seg = 9): void {
@@ -127,49 +127,67 @@ function mouth(c: Clay, on: Skin, x0: number, x1: number, top: (t: number) => nu
 const rope = (c: Clay, path: V[], r: number, hex = 0xc9a466, seg = 6): void => { c.color(hex); c.tube(path, path.map(() => r), seg, { shade: (k, i) => ((k + i) % 2 ? 1.18 : 0.72) }); };
 const arc = (n: number, f: (t: number) => V): V[] => Array.from({ length: n + 1 }, (_, i) => f(i / n));
 
+/** A bright cord along an edge, so the colour stops where the cloth does. */
+const edge = (c: Clay, path: V[], hex: number, r = 0.0095): void => { c.color(hex); c.shine = 0.7; c.tube(path, path.map(() => r), 4); c.shine = 0; };
+/** A long flat leaf, for feathers and fins: from its root to its tip, `w` wide, facing `up`, with a spine down the middle. */
+const leaf = (c: Clay, a: V, b: V, w: number, up: V, bow = 0.02): void => {
+  const d: V = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], x: V = [d[1] * up[2] - d[2] * up[1], d[2] * up[0] - d[0] * up[2], d[0] * up[1] - d[1] * up[0]], l = Math.hypot(...x) || 1;
+  c.loft([[0, 0.45], [0.35, 1], [0.75, 0.8], [1, 0.03]].map(([t, k]) => [-1, 0, 1].map((e): V => { const q = e * k * w / l, m = (e ? 0 : bow * k) + Math.sin(t * Math.PI) * bow; return [a[0] + d[0] * t + x[0] * q + up[0] * m, a[1] + d[1] * t + x[1] * q + up[1] * m, a[2] + d[2] * t + x[2] * q + up[2] * m]; })), { open: true, lining: 0x100e14, shade: (r, i) => (i === 1 ? 1.5 : 0.9) * (0.75 + r * 0.16) });
+};
+
 /**
- * Rook, the Boarder. He has never once used the gangplank. All of him is coiled: a lean man in a harness of his own rope,
- * an iron talon as long as his arm over the shoulder, hair laid back like feathers and coat tails like a crow's.
+ * Rook, the Boarder. He has never once used the gangplank. Half gallant and half crow: a black hat with a beak to it, a mantle of
+ * feathers over the arm he throws with, a crimson coat that flies out behind him, and an iron talon on a rope.
  */
 function rook(c: Clay, K: Look): void {
-  const coat = K.coat, dark = 0x1f1c24, brass = K.trim, N = 16;
-  c.both((s) => { c.color(K.legs); leg(c, s, [0.112, 0.088, 0.075]); boot(c, s, 0x2c1d17, 0.36, { r: 0.09, cuff: 0x4a2c1d, toe: 0.012 }); c.color(brass); c.shine = 1; c.box([s * 0.13, 0.13, 0.145], 0.06, 0.045, 0.02, [-0.7, 0, 0], 0.006); c.shine = 0; });
-  // Shirt, and over it a short coat, narrow at the waist and open to the belt.
-  c.on = B.torso; c.color(0xeadfc8); c.loft([ring([0, 1.23, 0.0], 0.085, 0.085, N), ring([0, 1.16, 0.005], 0.16, 0.13, N), ring([0, 1.0, 0.01], 0.205, 0.162, N), ring([0, 0.82, 0.01], 0.17, 0.145, N), ring([0, 0.72, 0], 0.175, 0.15, N)]);
-  const gap = (g: number): number => Math.max(0, Math.sin(g)) ** 3, front = (p: V[], wide: number): V[] => { const from = Math.PI / 2 + wide, n = 14; const o: V = [0, p[0][1], p[0][2]], rx = p[1][0], rz = p[1][2]; return Array.from({ length: n + 1 }, (_, i): V => { const g = from + (Math.PI * 2 - wide * 2) * i / n; return [Math.cos(g) * rx, o[1], o[2] + Math.sin(g) * rz]; }); };
-  c.color(coat); c.loft([front([[0, 1.215, -0.005], [0.12, 0, 0.115]], 0.55), front([[0, 1.165, 0], [0.24, 0, 0.165]], 0.4), front([[0, 1.02, 0], [0.245, 0, 0.196]], 0.42), front([[0, 0.86, 0], [0.198, 0, 0.176]], 0.5), front([[0, 0.76, 0], [0.205, 0, 0.18]], 0.62)], { open: true, lining: brass, shade: (r, i) => (i === 0 || i === 14 ? 1.25 : 1) * (1 - r * 0.02) }); void gap;
-  // A collar that stands up like wings.
-  c.color(coat, 1.15); c.loft([front([[0, 1.18, -0.01], [0.165, 0, 0.14]], 0.62), front([[0, 1.27, -0.035], [0.225, 0, 0.17]], 0.85), front([[0, 1.36, -0.06], [0.275, 0, 0.2]], 1.15)], { open: true, lining: brass });
-  // Belt.
-  c.color(dark); c.loft([ring([0, 0.795, 0], 0.2, 0.172, N), ring([0, 0.79, 0], 0.214, 0.188, N), ring([0, 0.73, 0], 0.216, 0.19, N), ring([0, 0.725, 0], 0.2, 0.172, N)]); c.color(brass); c.shine = 1; c.box([0, 0.76, 0.192], 0.085, 0.07, 0.025); c.shine = 0;
-  // The two tails, long and pointed, thrown out behind him.
-  c.both((s) => { c.on = (p) => { const k = step(0.75, 0.3, p[1]) * 0.45; return [[B.hips, 1 - k], [s > 0 ? L : R, k]]; }; c.sway = (p) => step(0.7, 0.15, p[1]) * 0.035; c.color(coat);
-    const row = (y: number, x0: number, x1: number, z: number, out: number): V[] => arc(4, (t) => [s * mix(x0, x1, t), y + (t > 0.5 ? (t - 0.5) * 0.05 : 0), z + t * t * out]); c.loft([row(0.78, 0.0, 0.21, -0.185, 0.17), row(0.62, 0.01, 0.27, -0.25, 0.17), row(0.44, 0.035, 0.33, -0.34, 0.15), row(0.26, 0.1, 0.36, -0.44, 0.09), row(0.1, 0.27, 0.32, -0.52, 0.02)], { open: true, lining: brass, shade: (_, i) => [0.8, 1.12, 0.86, 1.1, 1.25][i] }); c.sway = 0;
+  const coat = K.coat, dark = 0x1c1920, brass = K.trim, black = 0x25222c, N = 16;
+  c.both((s) => { c.color(0x24232c); leg(c, s, [0.108, 0.084, 0.072]); boot(c, s, 0x2a1b16, 0.44, { r: 0.088, toe: 0.016 }); const x = s * 0.13; c.color(0x3e2419); c.on = s > 0 ? B.footL : B.footR; c.loft([ring([x, 0.35, 0], 0.09, 0.09, 12), ring([x, 0.42, 0], 0.142, 0.142, 12, { lift: (g) => Math.sin(g) * 0.035 }), ring([x, 0.425, 0], 0.128, 0.128, 12, { lift: (g) => Math.sin(g) * 0.035 }), ring([x, 0.36, 0], 0.085, 0.085, 12)]); });
+  // Black waistcoat with two rows of brass, and a white cravat.
+  c.on = B.torso; c.color(0x2c2833); c.loft([ring([0, 1.2, 0], 0.14, 0.12, N), ring([0, 1.15, 0.005], 0.2, 0.145, N), ring([0, 1.02, 0.012], 0.222, 0.178, N), ring([0, 0.84, 0.01], 0.172, 0.148, N), ring([0, 0.72, 0], 0.18, 0.152, N)]);
+  c.color(brass); c.shine = 1; c.both((s) => { for (let k = 0; k < 4; k++) c.ball([s * (0.062 - k * 0.006), 1.045 - k * 0.062, 0.181 - k * 0.009], 0.0145, 0.0145, 0.009, 6, 3); }); c.shine = 0;
+  c.color(0xf4ead4); c.loft([ring([0, 1.25, 0.005], 0.1, 0.1, 12), ring([0, 1.205, 0.01], 0.135, 0.13, 12), ring([0, 1.17, 0.01], 0.12, 0.115, 12)]); for (const [y, w, z] of [[1.165, 0.062, 0.178], [1.115, 0.05, 0.198]]) c.loft([[[-0.02, y + 0.03, z - 0.03], [0, y + 0.03, z - 0.022], [0.02, y + 0.03, z - 0.03]], [[-w, y - 0.035, z - 0.012], [0, y - 0.05, z + 0.018], [w, y - 0.035, z - 0.012]]], { open: true, lining: 0xc9bfa8 });
+  // The coat: broad in the shoulder, hard in at the waist, turned back in brass-edged lapels.
+  const M = 12, open = (y: number, rx: number, rz: number, wide: number, z = 0): V[] => arc(M, (t) => { const g = Math.PI / 2 + wide + (Math.PI * 2 - wide * 2) * t; return [Math.cos(g) * rx, y, z + Math.sin(g) * rz]; });
+  c.color(coat); c.loft([open(1.22, 0.13, 0.12, 0.7), open(1.175, 0.27, 0.17, 0.6), open(1.06, 0.268, 0.205, 0.62), open(0.86, 0.196, 0.176, 0.78), open(0.77, 0.21, 0.186, 0.86)], { open: true, lining: 0x5a1a18 });
+  c.both((s) => { c.color(coat, 1.25); c.loft([[[s * 0.1, 1.215, 0.1], [s * 0.17, 1.2, 0.09]], [[s * 0.125, 1.13, 0.183], [s * 0.238, 1.12, 0.135]], [[s * 0.13, 1.03, 0.2], [s * 0.2, 1.05, 0.178]], [[s * 0.135, 0.93, 0.176], [s * 0.145, 0.94, 0.176]]], { open: true, lining: coat }); edge(c, [[s * 0.17, 1.2, 0.094], [s * 0.238, 1.12, 0.139], [s * 0.2, 1.05, 0.183], [s * 0.145, 0.935, 0.181], [s * 0.138, 0.85, 0.135]], brass); });
+  c.color(coat, 1.1); c.loft([open(1.19, 0.165, 0.145, 0.75, -0.01), open(1.28, 0.21, 0.17, 0.95, -0.03), open(1.35, 0.25, 0.19, 1.25, -0.055)], { open: true, lining: 0x7a2320 }); edge(c, open(1.35, 0.25, 0.19, 1.25, -0.055).filter((_, i) => i % 2 === 0), brass);
+  // Its skirts, slit up the back and thrown wide, long and pointed.
+  c.both((s) => { c.on = (p) => { const k = step(0.75, 0.3, p[1]) * 0.5; return [[B.hips, 1 - k], [s > 0 ? L : R, k]]; }; c.sway = (p) => step(0.7, 0.15, p[1]) * 0.04; c.color(coat);
+    // From the slit behind (0) round to the open front (1).
+    const fall = (y: number, r0: number, r1: number, from: number, to: number, drop = 0): V[] => arc(6, (t) => { const g = -Math.PI / 2 + mix(from, to, t), r = mix(r1, r0, t); return [s * Math.cos(g) * r, y + drop * t * t + (t > 0.05 && t < 0.95 ? 0 : 0.01), Math.sin(g) * r * 1.02 - 0.01]; });
+    c.loft([fall(0.79, 0.205, 0.185, 0.02, 2.35), fall(0.6, 0.265, 0.27, 0.06, 2.2, 0.02), fall(0.42, 0.305, 0.37, 0.1, 2.0, 0.07), fall(0.18, 0.345, 0.496, 0.16, 1.74, 0.21)], { open: true, lining: 0x7a2320, shade: (_, i) => (i % 2 ? 1.12 : 0.82) }); edge(c, [...fall(0.18, 0.345, 0.496, 0.16, 1.74, 0.21), fall(0.42, 0.305, 0.37, 0.1, 2.0, 0.07)[6], fall(0.6, 0.265, 0.27, 0.06, 2.2, 0.02)[6], fall(0.79, 0.205, 0.185, 0.02, 2.35)[6]], brass, 0.011); c.sway = 0;
   });
-  // Sleeves pushed up over wrapped forearms.
-  c.both((s) => { c.color(coat); arm(c, s, [0.1, 0.082, 0.062, 0.055]); c.on = s > 0 ? B.handL : B.handR; c.color(coat, 0.85); c.tube([[s * 0.362, 0.885, 0], [s * 0.366, 0.84, 0]], [0.094, 0.09], 9); c.color(0xeadfc8); c.tube([[s * 0.367, 0.84, 0], [s * 0.381, 0.68, 0]], [0.07, 0.062], 8, { shade: (k, i) => ((k + i) % 2 ? 0.86 : 1) }); c.color(0xc9a466); c.tube(arc(8, (t) => [s * mix(0.373, 0.381, t), 0.765 - t * 0.09, 0]), Array.from({ length: 9 }, (_, k) => (k % 2 ? 0.08 : 0.069)), 8, { shade: (k) => (k % 2 ? 1.05 : 0.6) }); });
+  c.on = B.torso; c.color(dark); c.loft([ring([0, 0.8, 0], 0.2, 0.175, N), ring([0, 0.795, 0], 0.22, 0.194, N), ring([0, 0.735, 0], 0.224, 0.196, N), ring([0, 0.73, 0], 0.205, 0.175, N)]); c.color(brass); c.shine = 1; c.box([0, 0.765, 0.198], 0.095, 0.08, 0.026); c.color(dark); c.box([0, 0.765, 0.206], 0.05, 0.04, 0.02); c.shine = 0;
+  // Sleeves with deep brass-edged cuffs, rope wound at the wrist, dark gloves.
+  c.both((s) => { c.color(coat); arm(c, s, [0.108, 0.086, 0.074, 0.062], 8); c.on = s > 0 ? B.handL : B.handR; c.color(coat, 0.8); c.loft([ring([s * 0.374, 0.755, 0], 0.09, 0.09, 10), ring([s * 0.373, 0.76, 0], 0.112, 0.112, 10), ring([s * 0.366, 0.865, 0], 0.122, 0.122, 10), ring([s * 0.366, 0.87, 0], 0.09, 0.09, 10)]); c.color(brass); c.shine = 0.7; for (const [y, w] of [[0.765, 0.114], [0.858, 0.123]]) c.loft([ring([s * 0.37, y + 0.009, 0], w - 0.003, w - 0.003, 10), ring([s * 0.37, y, 0], w + 0.007, w + 0.007, 10), ring([s * 0.37, y - 0.009, 0], w - 0.003, w - 0.003, 10)]); c.shine = 0; c.color(0xc9a466); c.tube(arc(6, (t) => [s * mix(0.377, 0.382, t), 0.755 - t * 0.07, 0]), Array.from({ length: 7 }, (_, k) => (k % 2 ? 0.078 : 0.068)), 8, { shade: (k) => (k % 2 ? 1.05 : 0.6) }); });
   hands(c, 0x4a2c1c);
-  // The harness: rope crossed on the breast, through a ring, and round each shoulder.
-  c.on = B.torso; c.both((s) => rope(c, [[s * 0.17, 1.17, -0.15], [s * 0.2, 1.215, 0.0], [s * 0.165, 1.13, 0.165], [s * 0.08, 1.04, 0.2], [0, 0.985, 0.205]], 0.028)); c.both((s) => rope(c, [[0, 0.985, 0.205], [s * 0.1, 0.9, 0.195], [s * 0.2, 0.83, 0.1]], 0.025));
-  c.color(0x8d929c); c.shine = 1; c.tube(arc(10, (t) => [Math.cos(t * 6.283) * 0.042, 0.985 + Math.sin(t * 6.283) * 0.042, 0.232]), Array(11).fill(0.011), 5, { caps: [false, false] }); c.shine = 0;
-  // A coil at the hip.
-  c.on = B.hips; for (let k = 0; k < 3; k++) rope(c, arc(11, (t) => [-0.225 - k * 0.026, 0.62 + Math.cos(t * 6.283) * (0.125 - k * 0.008), 0.03 + Math.sin(t * 6.283) * (0.11 - k * 0.008)]), 0.019, 0xc9a466, 5);
-  // The talon: four hooked claws of black iron over the right shoulder, its shank down his back.
-  c.on = B.torso; c.color(0x4d515b); c.shine = 1; const top: V = [-0.35, 1.56, -0.28], foot: V = [0.16, 0.86, -0.24]; c.tube([foot, [-0.07, 1.18, -0.26], top], [0.022, 0.026, 0.036], 7); c.ball(top, 0.055, 0.055, 0.055, 7, 5);
-  for (let i = 0; i < 4; i++) { const g = i * Math.PI / 2 + 0.5, u: V = [-0.58, 0.81, -0.04], a: V = [Math.cos(g) * 0.81, Math.cos(g) * 0.58, Math.sin(g)]; const at = (h: number, r: number): V => [top[0] + u[0] * h + a[0] * r, top[1] + u[1] * h + a[1] * r, top[2] + u[2] * h + a[2] * r]; c.tube([at(0.01, 0.02), at(0.12, 0.15), at(0.08, 0.27), at(-0.05, 0.32), at(-0.17, 0.27)], [0.035, 0.036, 0.032, 0.025, 0.003], 6); }
-  c.shine = 0; rope(c, [foot, [0.24, 0.78, -0.24], [0.2, 0.66, -0.25], [0.05, 0.66, -0.26], [-0.12, 0.7, -0.22], [-0.22, 0.72, -0.08]], 0.018, 0xc9a466, 5);
-  // A lean, long face with one brow up and half a smile.
-  const on = face(c, { skin: K.skin, jaw: 0.94, long: 1.04, iris: 0x8a5a1e, lid: 0.62, slant: 0.2, brow: [1.513, 1.552], browHex: K.hair, browThick: 0.015, nose: [0.026, 0.02], paint: (p) => 1 - 0.3 * step(1.27, 1.2, p[1]) });
-  mouth(c, on, -0.05, 0.1, (t) => 1.272 + t * t * 0.042, (t) => 1.268 + t * t * 0.042 - Math.sin(t * Math.PI) * 0.026 * (0.4 + t), 0.55); c.color(0xffc84a); c.shine = 1; c.box(on(0.066, 1.281, 0.008), 0.014, 0.017, 0.006, [0, 0.3, 0], 0.002); c.shine = 0;
-  c.color(0xf2c3a0); c.tube([on(-0.12, 1.585, 0.003), on(-0.105, 1.53, 0.006), on(-0.1, 1.38, 0.004), on(-0.085, 1.34, 0.002)], [0.003, 0.006, 0.006, 0.002], 4);
-  // Beard on the chin, cut to a point.
-  c.color(K.hair); c.tube([on(0, 1.232, -0.012), on(0, 1.2, 0.008), [0, 1.12, 0.17]], [[0.045, 0.02], [0.036, 0.03], 0.004], 6);
-  // A red cloth round the brow, its ends in the wind, and hair like feathers laid back over it.
-  const dome = (y: number, k: number, slope: number): V[] => ring([0, y, -0.012], 0.24 * k, 0.228 * k, 16, { lift: (g) => Math.sin(g) * slope });
-  c.color(K.hair); c.loft([dome(1.395, 0.97, 0.19), dome(1.46, 1.02, 0.13), dome(1.555, 0.99, 0.045), dome(1.63, 0.74, 0.02), dome(1.68, 0.2, 0)]); c.color(coat, 1.1); c.loft([dome(1.558, 0.97, 0.045), dome(1.563, 1.055, 0.045), dome(1.625, 0.92, 0.04), dome(1.628, 0.78, 0.04)], { shade: (_, i) => (i % 2 ? 1.06 : 0.9) });
-  c.sway = (p) => Math.max(0, -0.2 - p[2]) * 0.16; c.ball([0.02, 1.54, -0.245], 0.036, 0.036, 0.03, 6, 4); for (const [x, y, z, w] of [[0.16, 1.38, -0.44, 0.034], [0.05, 1.28, -0.47, 0.03]]) c.tube([[0.02, 1.54, -0.25], [mix(0.02, x, 0.5), mix(1.55, y, 0.35), mix(-0.25, z, 0.6)], [x, y, z]], [[0.012, 0.006], [w, 0.007], [w * 1.2, 0.005]], 5, { up: [1, 0, 0] });
-  c.color(K.hair); for (const [x, y, z, ox, oy, oz, w] of [[0, 1.65, 0.12, 0, 0.17, -0.42, 0.055], [0.075, 1.645, 0.1, 0.07, 0.13, -0.42, 0.052], [-0.075, 1.645, 0.1, -0.07, 0.13, -0.42, 0.052], [0.14, 1.61, 0.05, 0.1, 0.07, -0.42, 0.05], [-0.14, 1.61, 0.05, -0.1, 0.07, -0.42, 0.05], [0.04, 1.66, 0.0, 0.03, 0.1, -0.44, 0.055], [-0.04, 1.65, 0.0, -0.03, 0.1, -0.44, 0.055], [0.09, 1.6, -0.08, 0.08, -0.04, -0.38, 0.055], [-0.09, 1.6, -0.08, -0.08, -0.04, -0.38, 0.055]] as const) c.tube([[x, y - 0.02, z], [x + ox * 0.2, y + oy * 0.62, z + oz * 0.22], [x + ox * 0.6, y + oy * 0.95, z + oz * 0.62], [x + ox, y + oy * 0.8, z + oz]], [[w * 0.8, w * 0.5], [w, w * 0.62], [w * 0.72, w * 0.42], 0.002], 5, { up: [0, 1, 0], shade: (k) => 0.9 + k * 0.3 }); c.sway = 0;
-  c.color(brass); c.shine = 1; c.tube(arc(8, (t) => [0.262, 1.36 + Math.cos(t * 6.283) * 0.03, -0.01 + Math.sin(t * 6.283) * 0.03]), Array(9).fill(0.007), 4, { caps: [false, false] }); c.shine = 0;
+  // The mantle: three rows of feathers from his neck down over the right arm, the longest behind.
+  for (const [n, reach, y, long, w] of [[7, 0.2, 1.205, 0.33, 0.07], [6, 0.12, 1.255, 0.27, 0.066], [5, 0.05, 1.285, 0.2, 0.056]] as const) for (let i = 0; i < n; i++) {
+    const g = mix(1.0, -1.35, i / (n - 1)), out: V = [-Math.cos(g), 0, Math.sin(g)], a: V = [-0.19 + out[0] * reach, y, out[2] * reach * 0.85 - 0.01], far = long * (1 + 0.5 * step(0, -1.2, g)); c.on = (p) => { const k = 0.8 * step(0.2, 0.36, -p[0]) * step(-0.3, -0.12, p[2]); return [[B.torso, 1 - k], [B.armR, k]]; }; c.sway = (p) => Math.max(0, a[1] - p[1] - 0.05) * 0.05; c.shine = 0.1;
+    c.color([0x2d2a3a, 0x3b3854, 0x262331][(i + n) % 3]); leaf(c, a, [a[0] + out[0] * far * 1.0, a[1] - far * 0.62, a[2] + out[2] * far * 0.75], w, [out[0] * 0.62, 0.78, out[2] * 0.62], 0.03);
+  } c.sway = 0; c.shine = 0;
+  c.on = B.torso; c.color(brass); c.shine = 1; c.ball([-0.14, 1.185, 0.13], 0.034, 0.034, 0.018, 8, 4); c.shine = 0;
+  // Rope across the breast to a coil at the hip.
+  rope(c, [[0.2, 1.2, -0.02], [0.175, 1.13, 0.17], [0.05, 0.98, 0.226], [-0.12, 0.83, 0.2], [-0.215, 0.77, 0.06]], 0.024, 0xc9a466, 5); rope(c, [[0.2, 1.2, -0.02], [0.13, 1.08, -0.215], [-0.05, 0.88, -0.22], [-0.2, 0.77, -0.06]], 0.024, 0xc9a466, 5);
+  c.on = B.hips; for (let k = 0; k < 2; k++) rope(c, arc(8, (t) => [-0.305 - k * 0.03, 0.62 + Math.cos(t * 6.283) * 0.12, 0.05 + Math.sin(t * 6.283) * 0.105]), 0.02, 0xc9a466, 5);
+  // The talon over his left shoulder: three claws and a spur.
+  c.on = B.torso; c.color(0x59606c); c.shine = 1; const top: V = [0.34, 1.5, -0.29], foot: V = [-0.08, 0.84, -0.25]; c.tube([foot, [0.13, 1.17, -0.27], top], [0.021, 0.025, 0.036], 6);
+  for (let i = 0; i < 4; i++) { const g = i * Math.PI / 2 + 0.5, a: V = [Math.cos(g) * 0.85, -Math.cos(g) * 0.53, Math.sin(g)], at = (h: number, r: number): V => [top[0] + 0.53 * h + a[0] * r, top[1] + 0.85 * h + a[1] * r, top[2] - 0.04 * h + a[2] * r]; c.tube([at(0.0, 0.02), at(0.1, 0.13), at(0.05, 0.235), at(-0.07, 0.27), at(-0.17, 0.21)], [0.033, 0.034, 0.03, 0.023, 0.003], 5); } c.shine = 0;
+  // Lean and sharp: high cheeks, a hard jaw blue with stubble, one brow up, and half a smile.
+  const on = face(c, { skin: K.skin, jaw: 0.97, long: 1.02, iris: 0xb8792a, lid: 0.62, slant: 0.2, brow: [1.512, 1.548], browHex: 0x17121a, browThick: 0.016, nose: [0.026, 0.022], paint: (p) => (1 - 0.34 * step(1.335, 1.25, p[1]) * step(-0.02, 0.06, p[2])) * (1 - 0.14 * step(0.07, 0.02, Math.abs(p[1] - 1.345)) * step(0.13, 0.18, Math.abs(p[0]))) });
+  mouth(c, on, -0.05, 0.09, (t) => 1.278 + t * t * 0.036, (t) => 1.274 + t * t * 0.036 - Math.sin(t * Math.PI) * 0.024 * (0.4 + t), 0.55, 0x8a4a38); c.color(0xffc84a); c.shine = 1; c.box(on(0.058, 1.284, 0.008), 0.013, 0.016, 0.006, [0, 0.3, 0], 0.002); c.shine = 0;
+  c.color(0xf2c3a0); c.tube([on(-0.12, 1.575, 0.003), on(-0.105, 1.53, 0.006), on(-0.1, 1.38, 0.004), on(-0.085, 1.34, 0.002)], [0.003, 0.006, 0.006, 0.002], 4);
+  c.color(0x17121a); c.tube([on(0, 1.235, -0.01), on(0, 1.2, 0.01), [0, 1.135, 0.175]], [[0.034, 0.016], [0.028, 0.024], 0.003], 6); c.both((s) => c.tube([on(s * 0.006, 1.325, 0.004), on(s * 0.05, 1.322, 0.008), on(s * 0.085, 1.305, 0.004)], [[0.008, 0.007], [0.01, 0.008], 0.002], 4));
+  // Black hair to the collar, in locks.
+  c.color(0x1d1822); c.loft([ring([0, 1.6, -0.03], 0.236, 0.22, 14), ring([0, 1.5, -0.045], 0.254, 0.225, 14, { lift: (g) => Math.max(0, Math.sin(g)) * 0.1 }), ring([0, 1.36, -0.06], 0.25, 0.215, 14, { lift: (g) => Math.max(0, Math.sin(g)) * 0.22 }), ring([0, 1.24, -0.08], 0.215, 0.18, 14, { lift: (g, i) => Math.max(0, Math.sin(g)) * 0.33 - (i % 2) * 0.05 })], { shade: (_, i) => (i % 2 ? 1.35 : 0.75) });
+  c.both((s) => { c.tube([[s * 0.2, 1.55, 0.13], [s * 0.232, 1.44, 0.115], [s * 0.228, 1.33, 0.09], [s * 0.25, 1.24, 0.1]], [0.03, 0.036, 0.026, 0.002], 5); }); c.tube([on(0.06, 1.6, 0.0), on(0.02, 1.565, 0.03), on(-0.03, 1.525, 0.022)], [0.03, 0.02, 0.002], 5);
+  c.color(brass); c.shine = 1; c.tube(arc(7, (t) => [0.265, 1.345 + Math.cos(t * 6.283) * 0.03, 0.02 + Math.sin(t * 6.283) * 0.03]), Array(8).fill(0.007), 4, { caps: [false, false] }); c.shine = 0;
+  // The hat. Three-cornered, but the front corner runs out and down like a beak, and the sides are swept up like wings.
+  const H = 20, brim = (k: number, y: number): V[] => Array.from({ length: H }, (_, i): V => { const g = i / H * Math.PI * 2, u = Math.sin(g), q = Math.cos(g), beak = Math.max(0, u) ** 5, wing = Math.abs(q) ** 2.2, back = Math.max(0, -u) ** 3; const r = mix(0.24, 0.36 + beak * 0.2 + back * 0.05, k); return [q * r * (1 - 0.1 * k * wing), y + k * (wing * 0.17 - beak * 0.055 + back * 0.06) + 0.012 * Math.cos(g * 4) * k, -0.02 + u * r]; });
+  c.color(black); c.loft([brim(0, 1.585), brim(0.5, 1.588), brim(1, 1.592)], { lining: 0x15131a }); c.color(brass); c.loft([brim(0.95, 1.6), brim(1.02, 1.604), brim(1.03, 1.586), brim(0.95, 1.584)]);
+  c.color(black, 1.15); c.loft([ring([0, 1.575, -0.02], 0.24, 0.235, 16), ring([0, 1.67, -0.03], 0.222, 0.215, 16), ring([0, 1.745, -0.04], 0.175, 0.17, 16), ring([0, 1.775, -0.045], 0.08, 0.08, 16), ring([0, 1.778, -0.045], 0.005, 0.005, 16)]); c.color(coat); c.loft([ring([0, 1.59, -0.02], 0.246, 0.24, 16), ring([0, 1.595, -0.02], 0.252, 0.246, 16), ring([0, 1.64, -0.025], 0.24, 0.234, 16), ring([0, 1.645, -0.025], 0.225, 0.22, 16)]);
+  // Three long feathers off the side of it.
+  c.sway = (p) => Math.max(0, -0.1 - p[2]) * 0.09; for (const [x, y, z, h] of [[-0.6, 1.95, -0.46, black], [-0.47, 2.1, -0.4, coat], [-0.68, 1.79, -0.44, black]]) { c.color(h); leaf(c, [-0.235, 1.63, -0.02], [x, y, z], 0.056, [-0.6, 0.55, 0.35], 0.06); } c.sway = 0; c.color(brass); c.shine = 1; c.ball([-0.25, 1.625, 0.0], 0.034, 0.034, 0.034, 7, 5); c.shine = 0;
 }
 
 /**
