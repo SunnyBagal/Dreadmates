@@ -222,9 +222,9 @@ const SETS: Record<number, (h: Hand, skin: number, coat: number, trim: number, l
   [HERO.SILK]: (h, skin, coat, trim, left) => {
     const o = new Outfit(h, skin); o.glove(0xf1ece2, 1, 1, 0.02, 0.0012);
     for (const y of [-0.023, -0.008, 0.007]) o.line([[y, 0.02], [y * 0.75 - 0.001, -0.004], [y * 0.5 - 0.003, -0.03]], 0.0032, 0.0022, 0xb9b0c4);
-    if (!left) o.band(1, 0.012, 0.0175, 0.0032, 0xe2b04a, 1); if (!left) o.stone(1, 0.0148, [0.0068, 0.0062, 0.0068], 0x8a2fc4);
+    if (!left) o.band(1, 0.012, 0.0175, 0.0032, 0xe2b04a, 1); if (!left) o.stone(1, 0.0148, [0.0068, 0.0062, 0.0068], 0x9dff5a);
     for (let k = 0; k < 3; k++) { const rim = (i: number, inner: number): Ring => ({ at: 0.03 + k * 0.011 + i * 0.006, r: 0.0515 - k * 0.001 - i * 0.0042 - inner, hex: 0xf8f3e8, fold: 0.0036 * (1 - i / 5), k: (inner ? 0.6 : 1.05) - i * 0.12 }); o.sleeve([3, 2, 1, 0].map((i) => rim(i, 0.0016)).concat([0, 1, 2, 3, 4].map((i) => rim(i, 0))), { seed: k * 3, seg: 34 }); }
-    turned(o, 0.06, 0.0475, 0.05, 0x3c1f4c, trim, 3); o.sleeve(run(0.1, 0.051, coat, 0.0032), { seed: 6 }); return o;
+    turned(o, 0.06, 0.0475, 0.05, 0xa3203f, trim, 3); o.sleeve(run(0.1, 0.051, coat, 0.0032), { seed: 6 }); return o;
   },
   // The cook: flour to the wrists, three gold bangles and two rings.
   [HERO.SAFFRON]: (h, skin, coat) => {
