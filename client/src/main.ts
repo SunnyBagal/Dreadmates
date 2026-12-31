@@ -42,6 +42,7 @@ import { Constellations } from './scene/constellations.ts';
 import { HoldDamage } from './scene/hold.ts';
 import { Islands } from './scene/islands.ts';
 import { loadKit } from './scene/kit.ts';
+import { loadLand } from './scene/parcel.ts';
 import { Lamps } from './scene/lamps.ts';
 import { Names } from './scene/names.ts';
 import { LootView, type Holder } from './scene/loot.ts';
@@ -80,9 +81,10 @@ const sky = createSky(env), constellations = new Constellations(env), rocks = ne
 scene.add(camera, sky, constellations.mesh, rocks.group, lamps.group, spray.group, ...crew.map((c) => c.group));
 /** The islands and everything on them. Their models arrive while we are connecting. */
 let islands: Islands, loot: LootView, tools: Tools;
-const kitReady = loadKit().then((kit) => {
+const kitting = loadKit();
+const kitReady = Promise.all([kitting, loadLand(() => kitting)]).then(([kit, land]) => {
   mark('files');
-  islands = new Islands(env, kit); loot = new LootView(env, kit); tools = new Tools(kit, camera, crew);
+  islands = new Islands(env, land.isles); depths.plant(land.gardens); loot = new LootView(env, kit); tools = new Tools(kit, camera, crew);
   scene.add(islands.group, loot.group);
   // A lit fuse spits.
   loot.onSpark = (x, y, z) => { if (Math.random() < 0.6) fight.fx.puffAt(x, y, z, (Math.random() - 0.5) * 2, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.05, 0.3, 1, 1); };
