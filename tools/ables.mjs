@@ -53,9 +53,13 @@ const S = {
     await p.evaluate(() => { const d = window.__dm, f = d.fight().foes[0], o = d.camera.position.clone(), e = d.camera.position; const on = () => { let best = 99, at; for (const c of f.crew) { c.group.getWorldPosition(o); const far = o.distanceTo(e); if (c.group.visible && far < best) { best = far; at = o.clone(); } } if (at) { const x = at.x - e.x, z = at.z - e.z; d.controls.yaw = Math.atan2(x, z) - d.pose.heading; d.controls.pitch = Math.atan2(at.y + 0.9 - e.y, Math.hypot(x, z)); } requestAnimationFrame(on); }; on(); });
     await wait(p, 150); await shot(p, 'gaff-mark'); await p.keyboard.press('q'); await wait(p, 450); await shot(p, 'gaff-pull');
   },
-  async chain() {
-    const p = await sea(3, 45); await send(p, { place: [1, 1.5, 0.6], ult: 100 }); await aim(p); await wait(p, 500); await p.keyboard.press('x'); await wait(p, 1900); await shot(p, 'chain-rise'); await wait(p, 900); await shot(p, 'chain-eyes');
-    await her(p, -13, 5, 6); await wait(p, 700); await shot(p, 'chain-low'); await her(p, 11, 8, -8); await wait(p, 300); await shot(p, 'chain-high'); log('chain', await works(p));
+  /** The whirlpool under a raider under way: from Nix's eyes, from beside, from high up, and as it is from inside the hole. Start the server with COLYSEUS_LATENCY=150 to see it from far off. */
+  async maw() {
+    const p = await sea(3, 45), tell = (n) => p.evaluate((n) => { const d = window.__dm, s = d.net().voyage, f = d.fight().foes[0].pose; return [n, 'age', +(s.t - s.maw.from).toFixed(1), 'off', +Math.hypot(f.x - s.maw.x, f.z - s.maw.z).toFixed(1), 'y', +f.y.toFixed(1), 'roll', +f.roll.toFixed(2), 'water', +s.foes[0].ship.flood.toFixed(2), 'corr', +d.net().correction.toFixed(3)].join(' '); }, n);
+    const eye = async (side, up, back, n) => { const m = await p.evaluate(() => { const m = window.__dm.net().voyage.maw; return [m.x, m.z]; }); await cam(p, [m[0] + side, up, m[1] + back], [m[0], -4, m[1]], false); await wait(p, 250); await shot(p, n); log(await tell(n)); };
+    await send(p, { place: [1, 1.5, 0.6], ult: 100 }); await aim(p); await wait(p, 500); await p.keyboard.press('x'); await wait(p, 2600); await shot(p, 'maw-opens'); log(await tell('opens')); await wait(p, 1800); await shot(p, 'maw-eyes'); log(await tell('eyes'));
+    await eye(-30, 16, -22, 'maw-side'); await eye(-10, 55, -30, 'maw-high'); await eye(-9, 3, -12, 'maw-low'); await cam(p); await wait(p, 1800); await shot(p, 'maw-late'); log(await tell('late'));
+    await eye(-34, 14, 10, 'maw-end'); for (let i = 0; i < 6; i++) { await wait(p, 600); await shot(p, `maw-end-${i}`); log(await tell(`end ${i}`)); }
   },
   async leap() {
     const p = await sea(3, 40); const at = await p.evaluate(() => { const o = window.__dm.fight().foes[0].pose; return [o.x + Math.sin(o.heading) * 3, o.z + Math.cos(o.heading) * 3]; }); await send(p, { water: [at[0] - 7, -9, at[1]] }); await wait(p, 300); await look(p, 1.57, 1.05); await p.keyboard.down('w'); await p.keyboard.press('q'); await wait(p, 700); await shot(p, 'leap-deep'); await her(p, -9, 6, -10);
