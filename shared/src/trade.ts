@@ -15,6 +15,10 @@ export const PLANKS = { start: 2, most: 6, bundle: 2, again: 420 } as const;
 export const DRIFT: readonly [kind: number, share: number][] = [[LOAD.BARREL, 72], [LOAD.PLANKS, 8], [LOAD.FRUIT, 12], [LOAD.POWDER, 8]];
 /** What bobs up when a raider goes down: how likely each thing is. */
 export const CARGO: readonly [kind: number, chance: number][] = [[LOAD.BARREL, 1], [LOAD.BARREL, 0.3], [LOAD.PLANKS, 0.3], [LOAD.FRUIT, 0.4], [LOAD.COFFER, 0.15], [LOAD.POWDER, 0.04]];
+/** A raider who has struck: seconds before she begins to fill, and how fast she then does. Her old leaks no longer count, so everyone knows how long there is to carry things home. */
+export const PRIZE = { rest: 60, fill: 0.025 } as const;
+/** Seconds until she goes down, from when she strikes with this much water in her. */
+export const floatsFor = (flood: number): number => PRIZE.rest + (1 - flood) / PRIZE.fill;
 /** How likely each thing still in her hold is to float up when she goes down. */
 export const LEFT_BELOW = 0.5;
 /** What lies in a raider's hold, for whoever beats her crew and carries it home: about twice as much. */

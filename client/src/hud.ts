@@ -85,16 +85,16 @@ const TOLD = 4;
 /** With a raider this near, in metres, nobody wants to hear where to sail next. */
 const CLOSE = 250;
 
-/** Short prompts, gauges and the compass. The DOM is only touched when something changes. */
-/** What to do aboard a raider who has struck: fetch what is below while there is time, and then get off her. */
-function plunder(net: Net): string {
-  const { frame, y } = net.self, wet = (net.voyage.foes[foeOf(frame)]?.ship?.flood ?? 0) > 0.6;
-  let left = 0;
-  for (let i = 0; i < net.voyage.loot.length; i++) { const l = net.voyage.loot[i]; if (l.kind && !l.by && l.frame === frame) left++; }
-  if (wet || !left) return wet ? 'She is going down. Jump for your own deck' : 'She has nothing left. Jump for your own deck before she goes down';
-  return `She is ours. ${left === 1 ? 'One thing is' : `${left} things are`} left aboard${y > RAIDER.deck - 0.5 ? '. Take the stairs down to her hold' : ', to carry to our ship'}`;
+/** What to do aboard a raider who has struck. Below, nothing stands in the middle of the view until it is time to go. */
+function plunder(net: Net, filling: boolean): string {
+  const { frame, y } = net.self;
+  if (filling) return 'She is filling! Jump for your own deck';
+  if (y < RAIDER.deck - 0.5) return '';
+  for (let i = 0; i < net.voyage.loot.length; i++) { const l = net.voyage.loot[i]; if (l.kind && !l.by && l.frame === frame && l.y < RAIDER.deck - 0.5) return 'Take the stairs down to her hold'; }
+  return '';
 }
 
+/** Short prompts, gauges and the compass. The DOM is only touched when something changes. */
 export class Hud {
   private prompt = $('prompt');
   private one = new Meter('gauge');
@@ -352,7 +352,7 @@ export class Hud {
     if (her) {
       this.quiet();
       if (this.offer(net, handy, ours, me)) return;
-      return this.say('', her.is === 3 ? plunder(net) : her.men & MEN.all ? 'Cut down her crew and she strikes her colours' : '');
+      return this.say('', her.is === 3 ? plunder(net, fight.foes[foeOf(p.frame)].filling) : her.men & MEN.all ? 'Cut down her crew and she strikes her colours' : '');
     }
     if (p.frame === FRAME.LAND) {
       this.quiet();

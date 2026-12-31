@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BTN, FOE_MEN, FRAME, GOODS, LOAD, LOOT, RAIDER, RAIDERS, STATION, STORES, floorAt, holdHalfWidth } from '@dreadmates/shared';
+import { BTN, FOE_MEN, FRAME, GOODS, LOAD, LOOT, RAIDER, RAIDERS, STATION, STORES, floatsFor, floorAt, holdHalfWidth } from '@dreadmates/shared';
 import { TestRoom, idle } from './room.ts';
 
 const { hold, deck } = RAIDER, FORE = hold.open.z1 + 0.6;
@@ -91,6 +91,15 @@ describe('her goods', () => {
     expect((r.state.loot as any[]).some((l) => l.kind && l.frame === FRAME.FOE)).toBe(false);
     r.battle.foes[0].flood = 1; room.run(0.2);
     expect((r.state.loot as any[]).some((l) => l.kind === LOOT.BARREL && l.frame === FRAME.WATER)).toBe(true);
+  });
+  it('can be fetched for just as long as we were told, however badly she was holed', () => {
+    const w = aboard(false); w.foe.flood = 0.3; for (let i = 0; i < 8; i++) w.foe.hurts.strike(RAIDER.beam, i - 4, 1);
+    for (let i = 0; i < FOE_MEN; i++) w.foe.crew.strike(i, RAIDERS.health);
+    w.room.step(); expect(w.r.state.foes[0].is).toBe(3);
+    const long = floatsFor(w.foe.flood); expect(long).toBeGreaterThan(80); expect(long).toBeLessThan(90);
+    w.room.run(55); expect(w.foe.flood).toBeLessThan(0.32);
+    w.room.run(long - 57); expect(w.foe.flood).toBeLessThan(1);
+    w.room.run(4); expect(w.foe.flood).toBeGreaterThanOrEqual(1);
   });
   it('are gone with her when she gets away, but the chest we set down on her is not', () => {
     const w = aboard(), { chest } = w.r.haul;

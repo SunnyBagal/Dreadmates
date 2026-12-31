@@ -27,6 +27,8 @@ export class FoeView {
   /** Add this to `S.foe`, `S.fx` and the rest to read her fields. */
   readonly o: number;
   readonly ship: ShipMesh;
+  /** She has struck, and the sea has begun to come in: time to be off her. */
+  filling = false; private wet = -1;
   /** The water in her hold. */
   private readonly bilge: HoldDamage;
   readonly crew: CrewMesh[];
@@ -120,6 +122,9 @@ export class FoeView {
     if (!this.is(T)) this.ship.fly(RAIDER_FLAGS[(voyage + this.id) % RAIDER_FLAGS.length]);
     const on = this.is(T) > 0 && T[S.fflood + o] < 1.97, d = RAIDER;
     this.ship.group.visible = on;
+    // How wet she was when she struck. Anything over that is the end of her.
+    if (this.is(T) === 3) { if (this.wet < 0) this.wet = T[S.fflood + o]; } else this.wet = -1;
+    this.filling = this.wet >= 0 && T[S.fflood + o] > this.wet + 0.01;
     if (!on) return;
     const r = this.rig;
     r.wheel = T[S.fwheel + o]; r.sail = T[S.fsail + o]; r.trim = T[S.ftrim + o]; r.heading = T[S.fheading + o]; r.wind = windDirection(t);

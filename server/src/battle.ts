@@ -1,5 +1,5 @@
 import {
-  CHOIR, GUN, HAVEN, HOTSHOT, MEN, ISLANDS, PLAY, RAIDER, ROCKS, SKIP, TRICK, VERB, WORLD_RADIUS, ballAt, clamp, dealAces, heelOver, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip, worldToShip,
+  CHOIR, GUN, HAVEN, HOTSHOT, MEN, ISLANDS, PLAY, PRIZE, RAIDER, ROCKS, SKIP, TRICK, VERB, WORLD_RADIUS, ballAt, clamp, dealAces, heelOver, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip, worldToShip,
   FOES, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import { FOE, Foe, berthFoes, freshShip, type Sim } from './foe.ts';
@@ -20,9 +20,6 @@ export const RAID = { reload: 4.8, hands: [0.2, 0.45, 0.75, 1], alone: 2.2, side
 
 /** A click this many seconds before a gun is loaded still counts, and the wait is added to the next. The crew's own clocks run a little apart from ours. */
 const EARLY = 0.12;
-
-/** A ship that has struck: seconds before the water in her begins to gain, and how fast it does. Time to carry what is below across to ours. */
-const PRIZE = { rest: 60, fill: 0.025 } as const;
 
 /** What a cannonball does to anything in `targets`, and how near it must pass. */
 const BALL = { harm: 100, radius: 0.3 } as const;
@@ -176,7 +173,7 @@ export class Battle {
     f.aces.step(ours, this.def, pose, this.spared || ours.flood >= 1 || this.holdFire, this.send, dt);
     this.withdraw(f, ours, dt);
     this.suffer(f, dt);
-    f.flood = f.flood < 1 ? Math.min(1, f.flood + f.hurts.leaking * RAID.leak * dt) : stepFlood(f.flood, 1, dt);
+    f.flood = f.flood < 1 ? Math.min(1, f.flood + (f.is === FOE.TAKEN ? 0 : f.hurts.leaking * RAID.leak * dt)) : stepFlood(f.flood, 1, dt);
     stepShip(RAIDER, f, st.t, st.storm, dt);
     if (f.flood < 1 && ours.flood < 1) shipsApart(this.def, ours, RAIDER, f);
     this.tug(f, dt);
