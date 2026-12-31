@@ -300,8 +300,10 @@ describe('The Maw', () => {
       const w = sea([HERO.ROOK, HERO.NIX], 13, 1), d = w.r.room.ship; w.r.cheat('a', { place: [d.beam - 0.9, d.deck, 0.4] }); w.r.run(0.3);
       if (caught) { w.ult('b'); for (let i = 0; i < 300 && !w.f.spun; i++) w.r.step(); } else w.r.run(1.75);
       expect(w.f.spun).toBe(caught);
-      const z = w.crew.fencers.men[1].p.z - 1.8, to = shipToWorld(w.f.pose, -hullHalfWidth(RAIDER, z), railTop(RAIDER, z), z, { x: 0, y: 0, z: 0 });
-      Object.assign(w.p, { frame: FRAME.FOE, station: STATION.ROPE, hook: HOOK.HAUL, knack: 0, x: -RAIDER.beam - 9, y: 0.6, z, ax: -RAIDER.beam, az: z }); void to;
+      // Her men have seen Rook and drawn, before she comes up the side on her line.
+      const one = w.crew.fencers.men[1]; Object.assign(one, { armed: 600, reel: 0 });
+      const z = one.p.z - 1.2;
+      Object.assign(w.p, { frame: FRAME.FOE, station: STATION.ROPE, hook: HOOK.HAUL, knack: 0, x: -RAIDER.beam - 9, y: 0.6, z, ax: one.p.x - 0.8, az: z });
       w.r.run(2);
       expect(w.told('cut')).toHaveLength(caught ? 0 : 1);
     }
