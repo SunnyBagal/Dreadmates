@@ -60,7 +60,7 @@ interface Plan {
   holes: number;
   /** Top speed, how fast it gathers and loses way, braking (m/s²), turning (rad/s) when stopped and under way, and how soon it answers the wheel. */
   handling: { top: number; gather: number; coast: number; brake: number; slow: number; fast: number; answer: number };
-  paint: { hull: number; band: number; inside: number; trim: number; cloth?: number };
+  paint: { hull: number; band: number; inside: number; trim: number };
 }
 export interface ShipDef extends Plan { stations: Station[]; cannons: CannonSpot[]; solids: Solid[]; ladders: Ladder[] }
 
@@ -264,7 +264,7 @@ export const GALLEON = design({
 export const RAIDER = design({
   ...CUTTER, name: 'Raider', level: 9,
   handling: { ...CUTTER.handling, top: 10.5, fast: 0.44 },
-  paint: { hull: 0x3d3230, band: 0x8f1f1c, inside: 0x4a3a34, trim: 0x2a2220, cloth: 0x6d2a2c },
+  paint: { hull: 0x3d3230, band: 0x8f1f1c, inside: 0x4a3a34, trim: 0x2a2220 },
 });
 
 /** In the order of their `level`, which is only a number they are known by. */
