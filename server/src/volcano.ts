@@ -21,6 +21,8 @@ export class Volcano {
   /** Seconds since anybody was ashore, and until fire and heat next bite: they do it twice a second. */
   private empty = 0; private bite = 0;
   private held = 0; private told = false;
+  /** Whose hands it was in last, plus one. */
+  private last = 0;
   /** Somebody has had the opal. It is not laid again before another map is bought. */
   private taken = false;
 
@@ -88,7 +90,7 @@ export class Volcano {
   private mind(near: number, dt: number): void {
     const a = this.opal();
     if (!a) {
-      this.held = 0;
+      this.held = this.last = 0;
       if (!this.taken && near < ASHORE) this.haul.lodge(LOOT.OPAL, OPAL_AT.x, OPAL_AT.z, 0);
       return;
     }
@@ -97,6 +99,8 @@ export class Volcano {
       this.taken = true; this.rage = this.next = this.st.t; this.rage += FIRE.warn + FIRE.rage; this.next += FIRE.warn; this.left = 0;
       this.send('news', 'fire-wakes');
     }
+    // Other hands are cool ones. Whoever picks up again what they set down themselves has only what it has cooled.
+    if (a.by && a.by !== this.last) { this.last = a.by; this.held = Math.min(this.held, FIRE.hold - FIRE.fresh); this.told = false; }
     let p: PlayerSchema | undefined;
     if (a.by) for (const q of this.st.players.values()) if (q.slot === a.by - 1) p = q;
     if (!p || p.frame !== FRAME.LAND || Math.hypot(p.x - CINDERHORN.x, p.z - CINDERHORN.z) > CINDERHORN.r * 1.3) {

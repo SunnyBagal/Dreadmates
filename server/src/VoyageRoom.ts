@@ -45,6 +45,8 @@ const finite = (v: unknown, lo: number, hi: number, or: number): number =>
 const HEAD = 1.5;
 /** Seconds before raiders find a ship that has left harbour with a chest aboard. */
 const GREED = 9;
+/** Metres from which something can be pointed out to a mate. A little further than the page allows, for everybody moves. */
+const POINTS = 60;
 /** How far to one side of a raider T still means her, in radians. */
 const NEARLY = 0.25;
 
@@ -129,7 +131,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.stormTarget = finite(options.storm, 0, 1, 0);
     this.state.storm = this.stormTarget;
     this.state.front = Object.assign(new FrontSchema(), { from: 0, dir: 0, holds: 0 });
-    this.state.mark = 0;
+    this.state.mark = this.state.nigh = 0;
     this.state.swell = this.sea.swell = this.bo.swell = Object.assign(new SwellSchema(), { from: 0, x: 0, z: 0, dir: 0 });
     this.state.maw = this.sea.maw = this.bo.maw = Object.assign(new MawSchema(), { from: 0, x: 0, z: 0 });
     this.state.mate = MATE.WAITING;
@@ -198,6 +200,13 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.onMessage('crew', (c, m: unknown) => {
       const p = this.state.players.get(c.sessionId), o = (m ?? {}) as Record<string, unknown>;
       if (p) this.brains.order(p, Math.floor(finite(o.order, 0, ORDER.SAVE, 0)), Math.floor(finite(o.who, -1, BO, -1)), finite(o.yaw, -10, 10, p.yaw), finite(o.pitch, -1.6, 1.6, 0));
+    });
+    // T on something lying about, near enough to have been looked at.
+    this.onMessage('bring', (c, item: unknown) => {
+      const p = this.state.players.get(c.sessionId), a = typeof item === 'number' ? this.state.loot[item] : undefined;
+      if (!p || !a || this.state.hp[p.slot] <= 0) return;
+      const at = this.brains.at(a, { x: 0, y: 0, z: 0 }), me = this.brains.at(p, { x: 0, y: 0, z: 0 });
+      if (Math.hypot(at.x - me.x, at.z - me.z) < POINTS) this.brains.bring(p, item as number);
     });
     this.onMessage('mark', (c, id: unknown) => {
       const p = this.state.players.get(c.sessionId);

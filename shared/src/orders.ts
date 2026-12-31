@@ -1,5 +1,7 @@
 /** What a mate can be told to do, by one or all of us. BAIL, MEND and FETCH are not on the ring: SAVE is the first two as needed, and T calls the ship. */
-export const ORDER = { NONE: 0, BAIL: 1, MEND: 2, GUNS: 3, LOOT: 4, FOLLOW: 5, FIGHT: 6, FETCH: 7, HOLD: 8, FREE: 9, /** Not a job but a thing to do now: their own Q, or their ultimate. */ ABILITY: 10, ULTIMATE: 11, /** Mend and bail, whichever is worse. */ SAVE: 12 } as const;
+export const ORDER = { NONE: 0, BAIL: 1, MEND: 2, GUNS: 3, LOOT: 4, FOLLOW: 5, FIGHT: 6, FETCH: 7, HOLD: 8, FREE: 9, /** Not a job but a thing to do now: their own Q, or their ultimate. */ ABILITY: 10, ULTIMATE: 11, /** Mend and bail, whichever is worse. */ SAVE: 12, /** Go with us, and carry whatever lies near our feet. */ CARRY: 13 } as const;
+/** Told to go with somebody, with their hands free or full? */
+export const goesWith = (order: number): boolean => order === ORDER.FOLLOW || order === ORDER.CARRY;
 /** The ring under E, clockwise from the top. `FOLLOW` turns into `HOLD` for whoever goes with us already. */
 export const RING: readonly { id: number; name: string; hint: string }[] = [
   { id: ORDER.GUNS, name: 'Guns', hint: 'stand to the cannons' },
@@ -9,6 +11,7 @@ export const RING: readonly { id: number; name: string; hint: string }[] = [
   { id: ORDER.SAVE, name: 'Save the ship', hint: 'mend and bail, whatever is worst' },
   { id: ORDER.LOOT, name: 'Loot', hint: 'gather, dig and sell' },
   { id: ORDER.FOLLOW, name: 'With me', hint: 'stay at my side' },
+  { id: ORDER.CARRY, name: 'Carry and follow', hint: 'pick up what lies near me and bring it along' },
   { id: ORDER.FREE, name: 'As you see fit', hint: 'use your own heads' },
 ];
 export const STAY = { id: ORDER.HOLD, name: 'Stay here', hint: 'wait where you are' } as const;
@@ -29,13 +32,17 @@ export function wise(p: Plight): number {
   if (p.overboard) return ORDER.FETCH;
   if (p.boarding) return ORDER.FIGHT;
   if (p.flood > WET.bad) return ORDER.SAVE;
-  if (p.ashore) return p.told === ORDER.FOLLOW ? ORDER.HOLD : ORDER.FOLLOW;
+  if (p.ashore) return goesWith(p.told) ? ORDER.HOLD : ORDER.FOLLOW;
   if (p.foe < NEAR.foe) return p.weak && p.foe < NEAR.board ? ORDER.FIGHT : ORDER.GUNS;
   if (p.holes > 0 || p.flood > WET.some) return ORDER.SAVE;
   if (p.loot) return ORDER.LOOT;
   // Nothing to be done: no order at all. "With me", tapped here by the way, would take them off the ship at the next island.
   return p.told === ORDER.NONE ? ORDER.NONE : ORDER.FREE;
 }
+/** How near T has asked Bo to bring us to the raider it marked: once, twice, three times. A fourth press is the first again. */
+export const NIGH = { NONE: 0, GUNS: 1, BESIDE: 2, RAIL: 3 } as const;
+/** What stands beside the mark over her. */
+export const NIGH_SAYS: readonly string[] = ['', 'Gun range', 'Side by side', 'Rail to rail'];
 /** What the helm is about. The first six are older than the rest and keep their numbers. */
 export const HELM = {
   WAITING: 0, SAILING: 1, FIGHTING: 2, STOPPING: 3, MOORING: 4, GUNNING: 5,
@@ -46,12 +53,14 @@ export const HELM = {
   BOARDING: 23,
   /** Keeping her stern to Gale's great wave. */
   WAVE: 24,
+  /** Side by side with a raider, near enough for every power to reach her. */
+  BESIDE: 25,
 } as const;
 /** How the display says it. */
 export const HELM_SAYS: Record<number, string> = {
   [HELM.WAITING]: 'waiting for orders', [HELM.FIGHTING]: 'bringing the guns to bear', [HELM.STOPPING]: 'stopping the ship', [HELM.MOORING]: 'coming alongside',
   [HELM.CLOSING]: 'closing on her', [HELM.BROADSIDE]: 'holding her broadside on', [HELM.STERN]: 'crossing her stern', [HELM.EASING]: 'easing off to bail and patch',
   [HELM.RUNNING]: 'running from her', [HELM.FINISHING]: 'turning in to finish her', [HELM.FETCHING]: 'going back for a swimmer', [HELM.SALVAGE]: 'making for the loot', [HELM.CASTING]: 'casting off', [HELM.GUNNING]: 'at the guns',
-  [HELM.BOARDING]: 'laying her alongside', [HELM.WAVE]: 'meeting the great wave',
+  [HELM.BOARDING]: 'laying her alongside', [HELM.WAVE]: 'meeting the great wave', [HELM.BESIDE]: 'keeping her side by side',
   [HELM.PATCHING]: 'patching below', [HELM.BAILING]: 'bailing', [HELM.HANDLING]: 'seeing to the loot', [HELM.DIGGING]: 'digging', [HELM.ON_FOOT]: 'fighting', [HELM.FOLLOWING]: 'going with you', [HELM.POSTED]: 'staying where he was told', [HELM.RESCUING]: 'fetching a swimmer',
 };

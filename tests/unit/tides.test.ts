@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BTN, DT, FRAME, HOME, ISLANDS, PLAYER, SHIPS, Sea, TIDE, TIDEWATER, TIDE_ROUND, aground, berthOf, digSite, ebb, groundHeight, rng, seaBed, shipPose, siteCount, standAt, stepPlayer, stepShip, strokeAt, tideAt, tideTurns, worldY,
+  BTN, DT, FRAME, HOME, ISLANDS, PLAYER, SHIPS, Sea, TIDE, TIDEWATER, TIDE_ROUND, aground, berthOf, digSite, ebb, groundHeight, rng, sandAt, seaBed, shipPose, siteCount, standAt, stepPlayer, stepShip, strokeAt, tideAt, tideTurns, worldY,
   type PlayerInput, type PlayerState,
 } from '@dreadmates/shared';
 import { TestRoom, idle } from './room.ts';
@@ -27,6 +27,22 @@ describe('the tide', () => {
   });
   it('bares the way to the wreck and the cave, and drowns it again', () => {
     for (const p of [bank, cave, { x: I.x + 5, z: I.z + 46 }, { x: I.x + 42, z: I.z + 4 }]) { const y = groundHeight(p.x, p.z); expect(y).toBeGreaterThan(-TIDE.drop + 0.6); expect(y).toBeLessThan(-1.4); }
+  });
+});
+
+describe('what is said of the tide', () => {
+  it('calls the sand bare only once it stands clear of the waves, and for two minutes', () => {
+    const way = I.shoals!.flatMap((b) => [0.5, 1].map((k) => ({ x: I.x + b.x0 + (b.x1 - b.x0) * k, z: I.z + b.z0 + (b.z1 - b.z0) * k }))), sea = new Sea();
+    let bare = 0, was = 0; const order: number[] = [];
+    for (let t = 0; t < TIDE_ROUND; t += 0.25) {
+      const s = sandAt(t); if (s !== was) order.push(was = s);
+      // At high water every part of the way is covered.
+      sea.set(t, 0); const dry = way.map((p) => groundHeight(p.x, p.z) > sea.height(p.x, p.z));
+      if (s === 2) { expect(dry.every(Boolean), `at ${t}`).toBe(true); }
+      if (s === 0) expect(dry.some(Boolean), `at ${t}`).toBe(false);
+      if (dry.every(Boolean)) bare += 0.25;
+    }
+    expect(order).toEqual([1, 2, 3]); expect(bare).toBeGreaterThan(110); expect(bare).toBeLessThan(140);
   });
 });
 

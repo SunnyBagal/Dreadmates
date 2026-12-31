@@ -6,7 +6,7 @@
   radial-gradient(closest-side, #1209046b 0 45.6%, #f3b95c99 45.9% 46.3%, transparent 46.6%),
   radial-gradient(closest-side, transparent 46%, #12090433 47%, #12090480 78%, #1209045c 100%); }
 /* The part of the band the mouse leans to. */
-#orders::after { opacity: 0; transform: rotate(var(--turn, 0deg)); background: conic-gradient(from -22.5deg, #ffab3d 45deg, transparent 0); -webkit-mask: radial-gradient(closest-side, transparent 46.4%, #0003 47%, #0007 97%, #000 97.6%); mask: radial-gradient(closest-side, transparent 46.4%, #0003 47%, #0007 97%, #000 97.6%); }
+#orders::after { opacity: 0; transform: rotate(var(--turn, 0deg)); background: conic-gradient(from -20deg, #ffab3d 40deg, transparent 0); -webkit-mask: radial-gradient(closest-side, transparent 46.4%, #0003 47%, #0007 97%, #000 97.6%); mask: radial-gradient(closest-side, transparent 46.4%, #0003 47%, #0007 97%, #000 97.6%); }
 #orders.leaning::after { opacity: 1; }
 #orders[hidden] { display: none; }
 #hud.ordering #prompt, #hud.ordering .speech, #hud.ordering #news { visibility: hidden; }
@@ -14,9 +14,9 @@
 #orders > span b { font-weight: 600; }
 #orders > span .ico { transition: transform .12s ease-out; }
 #orders > span .ico { --s: 58px; display: block; margin: 0 auto 3px; }
-/* The three below have their names above the picture, where the ring is wide enough for them. */
-#orders > span:nth-of-type(n+4):nth-of-type(-n+6) { display: flex; flex-direction: column-reverse; align-items: center; }
-#orders > span:nth-of-type(n+4):nth-of-type(-n+6) .ico { margin: 3px 0 0; }
+/* The four below have their names above the picture, where the ring is wide enough for them. */
+#orders > span:nth-of-type(n+4):nth-of-type(-n+7) { display: flex; flex-direction: column-reverse; align-items: center; }
+#orders > span:nth-of-type(n+4):nth-of-type(-n+7) .ico { margin: 3px 0 0; }
 /* Scaling the translated order would also push it out across the rim. */
 #orders > span.spent .ico, #orders > span.spent b { opacity: .5; } #orders > span.on { color: #ffe3ad; } #orders > span.on.spent b { opacity: 1; }
 /* How far a power has filled runs round its picture. */

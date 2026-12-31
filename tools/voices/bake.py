@@ -1,5 +1,5 @@
 """Cuts the chosen takes, gives them their loudness and grit, and packs them for the game.
-   ~/dreadmates-speech/.venv/bin/python -I tools/voices/bake.py <takes folder> [<folder for the owner's page>]
+   ~/dreadmates-speech/.venv/bin/python -I tools/voices/bake.py <takes folder,another> [<folder for the owner's page>]
    Reads tools/voices/cast.json (the words) and chosen.json (which take of each line, in the order they may be heard). Writes client/public/voices/*.mp3 and client/src/voicebook.ts.
    All the ultimates lie in shouts.mp3, which is fetched first. The rest is one file for each pirate, fetched only when that pirate is about."""
 import json, os, re, subprocess, sys, tempfile
@@ -7,8 +7,10 @@ import numpy as np, soundfile as sf
 from scipy.signal import butter, sosfilt, resample_poly
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, "..", "..")
-RATE, GAP, KBIT = 24000, 0.12, 56
-takes, page = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None
+RATE, GAP = 24000, 0.1
+# Kilobits a second: the screams carry through everything and get more. All together must stay under 3 MB.
+SCREAM, TALK = 56, 40
+takes, page = sys.argv[1].split(","), sys.argv[2] if len(sys.argv) > 2 else None
 cast = json.load(open(f"{HERE}/cast.json")); chosen = json.load(open(f"{HERE}/chosen.json"))
 CALLS = ["left", "right", "ahead", "behind", "two", "monster", "storm", "tornado", "land", "treasure"]
 
@@ -49,13 +51,13 @@ def dress(y, line):
     return level(squeeze(y, -18, 2.5), -17)
 
 def load(name):
-    y, sr = sf.read(f"{takes}/{name}.wav", dtype="float32"); y = y if y.ndim == 1 else y.mean(1)
+    y, sr = sf.read(next(p for t in takes if os.path.exists(p := f"{t}/{name}.wav")), dtype="float32"); y = y if y.ndim == 1 else y.mean(1)
     return y if sr == RATE else resample_poly(y, RATE, sr)
-def pack(name, parts):
+def pack(name, parts, kbit):
     """Lays the parts end to end with a little silence between them, and writes one small file."""
     out = f"{ROOT}/client/public/voices/{name}.mp3"
     with tempfile.NamedTemporaryFile(suffix=".wav") as t:
-        sf.write(t.name, np.concatenate(parts), RATE); subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", t.name, "-ac", "1", "-ar", str(RATE), "-b:a", f"{KBIT}k", "-map_metadata", "-1", out], check=True)
+        sf.write(t.name, np.concatenate(parts), RATE); subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", t.name, "-ac", "1", "-ar", str(RATE), "-b:a", f"{kbit}k", "-map_metadata", "-1", out], check=True)
     return os.path.getsize(out)
 
 os.makedirs(f"{ROOT}/client/public/voices", exist_ok=True)
@@ -70,9 +72,9 @@ for who, c in cast.items():
             if line in ("ult", "foe"): shouts += [y, gap]; begin, at_s = at_s, at_s + long + GAP
             else: mine += [y, gap]; begin, at = at, at + long + GAP
             lines.setdefault(line, []).append([round(begin, 3), round(begin + long, 3)])
-    if len(mine) > 1: total += pack(who, mine)
+    if len(mine) > 1: total += pack(who, mine, TALK)
     if lines: book[c["hero"]] = (who, lines)
-if len(shouts) > 1: total += pack("shouts", shouts)
+if len(shouts) > 1: total += pack("shouts", shouts, SCREAM)
 ts = open(f"{ROOT}/client/src/voicebook.ts").read()
 rows = "\n".join(f"  {h}: {{ file: '{w}', lines: {{ " + ", ".join(f"{k}: {json.dumps(v)}" for k, v in l.items()) + " } }," for h, (w, l) in sorted(book.items()))
 words = "\n".join(f"  {c['hero']}: {{ " + ", ".join(f"{k}: {json.dumps(c['lines'][k][0])}" for k in CALLS if k in c["lines"]) + " }," for c in cast.values())

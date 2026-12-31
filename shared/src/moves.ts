@@ -1,6 +1,6 @@
 import { MAW } from './funnel.ts';
 import { BOMB, FOG } from './heroes/smoke.ts';
-import { HERO } from './heroes.ts';
+import { HERO, called } from './heroes.ts';
 
 /** What each hero can do, in words and in the numbers everybody reads: the shared step, the server, the display and the choosing screen. How it is done lies in a file for each hero. */
 export interface Move {
@@ -33,7 +33,7 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
       cost: 'It burns for 6 seconds and hurts friends as well.', answer: 'Run from it. A raider who reaches it in time heaves it over the side.' },
     ult: { name: "Hell's Choir", shout: 'Sing, my beauties!', warn: 1.4, lasts: 9,
       line: 'Every gun on one side fires by itself, on the beat: red-hot balls that skip over the sea to where Ember looks.',
-      cost: 'One side only, and it stops if Ember is felled or leaves the ship.', answer: 'Get out of the broadside, or put her down.' },
+      cost: 'One side only, and it stops if Ember is felled or leaves the ship.', answer: 'Get out of the broadside, or put him down.' },
   },
   [HERO.NIX]: {
     q: { name: 'Slipstream', wait: s(20), charges: 1, lasts: 14,
@@ -62,7 +62,7 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
   [HERO.SILK]: {
     q: { name: 'Spitting Image', wait: s(22), charges: 2, lasts: 14,
       line: 'Leaves an exact double of whoever you point at, or of you, and you slip off unseen. With both used, press again to change places.',
-      cost: 'Two doubles at most. A shot or a cut shows Silk at once.', answer: 'Any one hit bursts a double, in a cloud of soot.' },
+      cost: `Two doubles at most. A shot or a cut shows ${called(HERO.SILK)} at once.`, answer: 'Any one hit bursts a double, in a cloud of soot.' },
     ult: { name: "Dead Men's Fleet", shout: 'Count us now!', warn: 1.2, lasts: 16,
       line: 'Two false ships sail beside us. Raiders fire at the wrong one, none of them mends, and a surprise shot strikes double.',
       cost: 'Each gun of ours gives us away for 2.5 seconds.', answer: 'One ball ends a false ship. Only the real one leaves a full wake.' },
@@ -118,8 +118,8 @@ export const PAIRS: readonly Pair[] = [
   { id: 'landing', heroes: [HERO.SAFFRON, HERO.ROOK], word: 'Hot landing!', line: 'Fed at the pot, Rook lands in a ring of fire.' },
   { id: 'done', heroes: [HERO.SAFFRON, HERO.EMBER], word: 'Well done!', line: 'A burning hand on the keg makes twice the blaze.' },
   { id: 'delivery', heroes: [HERO.JUNO, HERO.NIX], word: 'Special delivery!', line: "Loot Figs drops in Nix's current swims home by itself." },
-  { id: 'nailed', heroes: [HERO.MARLOW, HERO.ROOK], word: 'Nailed it!', line: 'Rook lands boots first on a man Marlow has nailed down, and he does not get up.' },
-  { id: 'hotiron', heroes: [HERO.MARLOW, HERO.SAFFRON], word: 'Strike while it is hot!', line: "Fed at the pot, Marlow's iron sets fire to whatever it bites." },
+  { id: 'nailed', heroes: [HERO.MARLOW, HERO.ROOK], word: 'Nailed it!', line: `Rook lands boots first on a man ${called(HERO.MARLOW)} has nailed down, and he does not get up.` },
+  { id: 'hotiron', heroes: [HERO.MARLOW, HERO.SAFFRON], word: 'Strike while it is hot!', line: `Fed at the pot, ${called(HERO.MARLOW)}'s iron sets fire to whatever it bites.` },
   { id: 'fuse', heroes: [HERO.SMOKE, HERO.EMBER], word: 'Short fuse!', line: "A smoke bomb that bursts by Ember's keg sets it off at once." },
   { id: 'flash', heroes: [HERO.SMOKE, HERO.SILK], word: 'Flash powder!', line: 'The soot of a double that bursts in the smoke catches fire: a white flash that hurts.' },
 ];
