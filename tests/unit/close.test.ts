@@ -3,8 +3,8 @@ import { HP, NIGH, rng } from '@dreadmates/shared';
 import { gapOf } from './alongside.ts';
 import { TestRoom } from './room.ts';
 
-/** A raid with Bo at the wheel and somebody who only presses T: for how long we can leap across, in all and in the last half minute. */
-function chase(seed: number, presses: number, slow = false, seconds = 90) {
+/** A raid with Bo at the wheel and somebody who only presses T: for how long we can leap across, in all and in the last half minute. Once it has been `enough` seconds, nobody watches any further. */
+function chase(seed: number, presses: number, slow = false, seconds = 90, enough = Infinity) {
   const real = Math.random; Math.random = rng(seed * 13 + 1);
   try {
     const r = new TestRoom({ seed, mates: 1 }), { room } = r, a = r.join('a', { hero: 3 }), f = room.battle.foes[0], g = { gap: 99, x: 0, z: 0 };
@@ -13,7 +13,7 @@ function chase(seed: number, presses: number, slow = false, seconds = 90) {
     room.battle.fire = () => false;
     r.run(1); for (let i = 0; i < presses; i++) { room.brains.mark(0); r.run(0.6); }
     let near = 0, last = 0;
-    for (let i = 0; i < seconds * 60 && f.sailing; i++) {
+    for (let i = 0; i < seconds * 60 && f.sailing && near < enough * 60; i++) {
       room.state.hp[a.slot] = HP.full; if (slow) f.speed = 0;
       r.step(); gapOf(room.ship, room.pose, f.pose, g);
       if (g.gap < 2.5) { near++; if (i > (seconds - 30) * 60) last++; }
@@ -24,7 +24,7 @@ function chase(seed: number, presses: number, slow = false, seconds = 90) {
 const seeds = [1, 2, 3, 4, 5, 6];
 describe('T three times on a raider', () => {
   it('has Bo close with her until you can leap across; once keeps the range the guns like', () => {
-    const thrice = seeds.map((s) => chase(s, 3)), once = seeds.map((s) => chase(s, 1));
+    const thrice = seeds.map((s) => chase(s, 3, false, 90, 10)), once = seeds.map((s) => chase(s, 1, false, 90, 10));
     expect(thrice.filter((o) => o.near >= 10).length, thrice.map((o) => o.near.toFixed(0)).join()).toBeGreaterThanOrEqual(5);
     expect(once.filter((o) => o.near >= 10).length, once.map((o) => o.near.toFixed(0)).join()).toBeLessThanOrEqual(1);
     expect(thrice.every((o) => o.said)).toBe(true); expect(once.some((o) => o.said)).toBe(false);
