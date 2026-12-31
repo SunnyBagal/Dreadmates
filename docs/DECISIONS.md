@@ -259,3 +259,5 @@
 **A chest that is carried is shut,** so whoever bears it sees over it. It is open where it stands.
 
 **The server alone decides where a thing comes to lie:** the nearest clear spot, so that no two overlap. Cargo goes below, from the foot of the stairs outward; chests and the hoard stay on deck, where they can be seen. A change of ships stows loose cargo the same way. There is room for 36 things in the state.
+
+**The rifle does 30, double to the head, and loads in 2 s.** Four to the body or two to the head fell anybody of 91 to 120 health. The pistol is the better gun within 8 m, the rifle beyond 25 m. What a rifle ball does to guardians (82) was set by whole fights, so the black island is as hard as it was.
