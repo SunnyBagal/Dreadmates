@@ -10,5 +10,6 @@ const lan = (): string => Object.entries(networkInterfaces())
 export default defineConfig(({ command }) => ({
   define: { __LAN__: JSON.stringify(command === 'serve' ? lan() : '') },
   server: { port: 5173, strictPort: true },
+  worker: { format: 'es' },
   build: { target: 'es2022', chunkSizeWarningLimit: 1500 },
 }));

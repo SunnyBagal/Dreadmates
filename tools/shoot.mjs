@@ -339,12 +339,14 @@ for (const [n, level, k] of [['sloop', 4, 0.8], ['cutter', 1, 1], ['brig', 2, 1.
     [`helm_${n}`]: { level, storm: 0, hour: 11, sail: 1, wait: 4000, station: 1, yaw: 0, pitch: 0.05 }, [`chase_${n}`]: { level, storm: 0, hour: 11, sail: 1, wait: 4000, station: 1, third: true, yaw: 0, pitch: -0.1 },
     [`up_${n}`]: { level, storm: 0, hour: 11, sail: 1, wait: 3000, place: [d.beam * 0.42, d.deck, d.mast.z - 2.6 * k], yaw: -0.25, pitch: 0.8 },
     [`nest_${n}`]: { level, storm: 0, hour: 11, sail: 1, wait: 3000, place: [0.2, d.nest.y, d.mast.z - 0.7], yaw: 0, pitch: -0.05 },
-    [`full_${n}`]: side, [`dusk_${n}`]: { ...side, hour: 19.6 }, [`night_${n}`]: { ...side, hour: 23 }, [`storm_${n}`]: { ...side, storm: 1, sail: 0.7 }, [`furled_${n}`]: { ...side, sail: 0 },
+    [`full_${n}`]: side, [`dusk_${n}`]: { ...side, hour: 19.6 }, [`night_${n}`]: { ...side, hour: 23 }, [`storm_${n}`]: { ...side, storm: 1, sail: 0.7 }, [`furled_${n}`]: { ...side, sail: 0, test: { anchor: 1, sail: 0, speed: 0 } },
     [`bowon_${n}`]: { ...side, cam: ship([8 * k, 3 * k, 19 * k], [0, 5.2 * k, 0]) }, [`aft_${n}`]: { ...side, cam: ship([8 * k, 3.4 * k, -19 * k], [0, 4.6 * k, 0]) }, [`sun_${n}`]: { ...side, hour: 18.4, cam: ship([13 * k, 3 * k, -13 * k], [0, 6 * k, 2]) },
     [`sternclose_${n}`]: { ...side, cam: ship([3 * k, 2.6 * k, d.stern - 5 * k], [0, d.deck * 0.9, d.stern]) }, [`bowclose_${n}`]: { ...side, cam: ship([4.4 * k, 2.4 * k, d.bow + 3.4 * k], [0, d.deck * 0.9, d.bow - 1]) },
     [`far_${n}`]: { ...side, cam: ship([-195, 6, 44], [0, 8, 0]) },
   });
 }
+// Either side of where a raider changes to her plain far shape. See `peek` in shipmesh.ts.
+for (const far of [70, 90]) SHOTS[`foeswap${far}`] = { storm: 0, hour: 11, wait: 3000, foe: { far, bearing: 1.5, heading: 0.4 }, test: { holdFire: true }, cam: ship([3, 6, 0], [60, 5, 4]) };
 // The raider beside ours, near, and at 200 metres by day, at dusk and at night.
 for (const [n, hour, storm] of [['', 11, 0], ['dusk', 19.6, 0], ['night', 23, 0], ['storm', 11, 1]]) Object.assign(SHOTS, {
   [`foenear${n}`]: { storm, hour, sail: 1, wait: 3500, foe: { far: 30, bearing: 1.5, heading: 0 }, test: { holdFire: true }, cam: ship([-14, 5, -12], [16, 6, 2]) },
