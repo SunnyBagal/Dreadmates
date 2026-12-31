@@ -88,6 +88,7 @@ test('a tornado is called once, by one voice, with the side it stands on', async
   await expect(box).toBeHidden({ timeout: 8000 });
   await p.waitForTimeout(3000);
   await expect(box).toBeHidden();
-  expect(await p.evaluate(() => window.asked)).toEqual(['tornado']);
+  // Something may drift by meanwhile, and is called too.
+  expect(await p.evaluate(() => window.asked.filter((l: string) => l !== 'treasure'))).toEqual(['tornado']);
   expect(faults).toEqual([]);
 });

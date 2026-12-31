@@ -40,7 +40,7 @@ const near = (i) => Math.hypot(s.sx - i.x, s.sz - i.z) < i.r + 45 && Math.abs(s.
 const sail = async (i) => {
   await still(); to(`T to ${i.name}`); if (target === i.name && Date.now() < ordered + 45_000) return;
   if (s.station !== STATION.NONE) await press('KeyF'); await aim({ x: i.x, z: i.z }); await wait(250); await press('KeyT'); target = i.name; ordered = Date.now(); await wait(300); s = { ...await look(a), said: [] }; log(`Bo: ${s.bo}`);
-  if (!s.foe && !near(i)) { await wait(900); s = { ...await look(a), said: [] }; if (!s.bo.includes(i.name)) say(false, `T at ${i.name} from ${f0(s.sx)} ${f0(s.sz)}: Bo says "${s.bo}"`); }
+  if (!s.foe && !near(i)) { await wait(900); s = { ...await look(a), said: [] }; /* Already mooring there, or fetching what the look fell upon on the way: both are his to do first. */ if (!s.bo.includes(i.name) && !/alongside|loot/.test(s.bo)) say(false, `T at ${i.name} from ${f0(s.sx)} ${f0(s.sz)}: Bo says "${s.bo}"`); }
 };
 const isle = () => { const d = digSite(s.site), i = ISLANDS.reduce((p, q) => (Math.hypot(q.x - d.x, q.z - d.z) < Math.hypot(p.x - d.x, p.z - d.z) ? q : p)); return { d, i }; };
 const stop = Date.now() + Number(most) * 60_000; let end = 'time is up'; log(`begins at ${f0(s.sx)} ${f0(s.sz)}; the chest lies on ${isle().i.name}`); await c.shot(a, `${tag}-start`);

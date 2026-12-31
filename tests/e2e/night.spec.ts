@@ -30,7 +30,8 @@ test('night falls for everyone at once, hides what is far, and shows it again by
   expect(hourAt(ta)).toBeGreaterThan(22.9);
   // She is out there, but nobody can see her, and nothing of her is drawn.
   await expect.poll(() => drawn(a, 'enemy')).toBe(0);
-  expect(await drawn(a, 'islands')).toBe(0);
+  // Of all the islands only the burning mountain's smoke, lit from below: it is steered by at night.
+  expect(await drawn(a, 'islands')).toBe(1);
   await expect.poll(() => drawn(a, 'loot')).toBe(0);
   // Only the two inner rings of sea: the rest lies beyond the dark.
   expect(sea).toBe(4);
