@@ -39,6 +39,8 @@ export class Powder implements Targets {
       for (const p of st.players.values()) if (p.slot === a.by - 1) { this.stand(p, out); const yaw = p.yaw + this.heading(p); out.x += Math.sin(yaw) * 0.5; out.z += Math.cos(yaw) * 0.5; out.y += 1; return out; }
     }
     if (a.frame === FRAME.SHIP) return shipToWorld(pose, a.x, a.y + 0.4, a.z, out);
+    const hers = onFoe(a.frame) ? this.room.foe(foeOf(a.frame))?.pose : undefined;
+    if (hers) return shipToWorld(hers, a.x, a.y + 0.4, a.z, out);
     out.x = a.x; out.z = a.z; out.y = a.frame === FRAME.WATER ? sea.height(a.x, a.z) + 0.15 : a.y + 0.4;
     return out;
   }

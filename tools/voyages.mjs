@@ -58,7 +58,7 @@ export function crew(kind, seed, voyages = 10) {
       for (const a of st.loot) if (a.frame === FRAME.WATER && a !== haul.chest) a.kind = LOOT.NONE;
       return !chest || r() < k.raise;
     }
-    for (let n = st.voyage >= RAID.pair && r() < RAID.two[1] ? 2 : 1; n > 0; n--) if (r() < k.win) { if (r() < k.take) haul.prize(true, 0, 0); else haul.spill(0, 0); gather(); }
+    for (let n = st.voyage >= RAID.pair && r() < RAID.two[1] ? 2 : 1; n > 0; n--) if (r() < k.win) { if (r() < k.take) { haul.lade(0); haul.yield(0); for (const a of st.loot) if (a.kind && a.frame === FRAME.FOE) a.frame = FRAME.SHIP; haul.forget(0, sea); } else haul.spill(0, 0); gather(); }
     return true;
   };
   for (let v = 1; v <= voyages; v++) {

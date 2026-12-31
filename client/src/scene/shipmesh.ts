@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HOUSE_DOOR, captainsRoom, roomHalfWidth, GUN, MAST_LADDER, TRIM_MAX, cabinFurniture, clamp, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth as halfWidth, hullProfile, keelLine as keelAt, lerp, overOpening, railTop as railAt, rng, smoothstep, type CannonSpot, type ShipDef } from '@dreadmates/shared';
+import { STORES, HOUSE_DOOR, captainsRoom, roomHalfWidth, GUN, MAST_LADDER, TRIM_MAX, cabinFurniture, clamp, deckHeight, holdCeiling, holdHalfWidth, hullHalfWidth as halfWidth, hullProfile, keelLine as keelAt, lerp, overOpening, railTop as railAt, rng, smoothstep, type CannonSpot, type ShipDef } from '@dreadmates/shared';
 import { Builder, type V } from './build.ts';
 import { CARD, cardTexture, compassCard, helmCompass, itemMaterial } from './models/index.ts';
 import type { Env } from './env.ts';
@@ -66,6 +66,8 @@ export class ShipMesh {
   lit = 1;
   /** The hold and all that stands in it. */
   private below: THREE.Mesh | undefined;
+  /** The dark of a raider's hatch, in place of her hold while nobody can see down it. */
+  private dark: THREE.Mesh | undefined;
 
   private env: Env;
   private def: ShipDef;
@@ -80,7 +82,7 @@ export class ShipMesh {
   /** The mortar's turning bed, and the barrel on it. */
   private bed: THREE.Mesh | undefined; private pot: THREE.Mesh | undefined;
 
-  /** The enemy is only seen from outside, so her hold is left out and her hatch is covered. */
+  /** `enemy` is a raider: nobody works her, so what only a hand at work would look at is left out. */
   constructor(env: Env, def: ShipDef, enemy = false, /** Colour of the lamplight painted on her, for a ship without real lights. */ painted?: THREE.IUniform, /** How far the flash of her guns shows her through the dark. */ fired?: THREE.IUniform) {
     this.env = env;
     this.def = D = def; R = rigOf(def);
@@ -96,13 +98,14 @@ export class ShipMesh {
     const w = new Builder(), m = new Builder(), glow = new Builder(), out = new Builder(), below = new Builder();
     hull(out, w); transom(out, w, m, glow); ladders(out);
     decks(w); rails(w); wheelStand(w); if (!enemy) compassPost(w); if (def.house) cabin(w, glow); stairs(w); mast(w, m); if (R.masts[1]) foreMast(w, m, R.masts[1]); gaffSpars(w); if (!enemy) anchorPost(w, m);
-    if (enemy) { const o = def.hold.open; w.color(OAK_DARK); w.boxAt(o.x * 2 + 0.2, 0.12, o.z1 - o.z0 + 0.2, 0, def.deck + 0.04, (o.z0 + o.z1) / 2); }
-    else { hold(below, m, glow); if (def.house) house(below, m, glow); }
+    // A raider's hold is one piece, lamps' brackets and all, so that it can be left out whole.
+    hold(below, enemy ? below : m, glow); if (def.house) house(below, m, glow); if (enemy) stores(below);
     for (const c of def.cannons) gunport(w, m, c);
     for (const [x, y, z] of lanternsOf(D)) lantern(m, glow, x, y - 0.36, z);
     this.add(w, wood).name = 'deck'; this.add(out, wetWood).name = 'hull'; this.add(m, metal).name = 'iron'; this.add(glow, this.lamp, false).name = 'lamps';
-    if (!enemy) { this.below = this.add(below, this.warm(wood, env)); this.below.name = 'hold'; }
-    if (painted) for (const o of this.group.children) if (o instanceof THREE.Mesh) bakeLamps(o.geometry, lanternsOf(D).map(([x, y, z]) => ({ x, y, z, size: 1.25 })), 9);
+    this.below = this.add(below, this.warm(wood, env)); this.below.name = 'hold';
+    if (enemy) { const o = def.hold.open, y = def.deck - 0.16, lid = new Builder(); lid.color(0x0a0705).quad([-o.x, y, o.z0], [o.x, y, o.z0], [o.x, y, o.z1], [-o.x, y, o.z1], [0, 1, 0]); this.dark = this.add(lid, wood, false); this.dark.name = 'hatch'; }
+    if (painted) for (const o of this.group.children) if (o instanceof THREE.Mesh && o !== this.below && o !== this.dark) bakeLamps(o.geometry, lanternsOf(D).map(([x, y, z]) => ({ x, y, z, size: 1.25 })), 9);
 
     const wh = new Builder(); wheelParts(wh);
     this.wheel = this.add(wh, wood);
@@ -172,7 +175,7 @@ export class ShipMesh {
     this.wounds = new Wounds(def, wetWood, (z, y) => here(() => sideAt(z, y)), (z) => here(() => sheer(z)));
     this.group.add(this.wounds.group);
     const aloft: (THREE.Object3D | undefined)[] = [this.rig, this.foreRig, this.flag.group, this.sails.mesh, this.ropes.mesh, ...this.ghosts, ...this.group.children.filter((o) => o.name === 'lamps' || !o.visible)];
-    this.near = this.group.children.filter((o) => !aloft.includes(o));
+    this.near = this.group.children.filter((o) => !aloft.includes(o) && !(enemy && (o === this.below || o === this.dark)));
     this.far = new THREE.Mesh(farShip(def), wetWood); this.far.name = 'far'; this.far.visible = false;
     if (painted) bakeLamps(this.far.geometry, lanternsOf(def).map(([x, y, z]) => ({ x, y, z, size: 1.25 })), 9);
     this.group.add(this.far);
@@ -254,6 +257,16 @@ export class ShipMesh {
     if (this.below) this.below.castShadow = off < 13;
     const away = off * lens > (this.far.visible ? 74 : 82);
     if (away !== this.far.visible) { this.far.visible = away; for (const o of this.near) o.visible = !away; }
+    if (this.dark) { this.open = !away && this.sees(eye); this.below!.visible = this.open; this.dark.visible = !away && !this.open; }
+  }
+  /** Is a raider's hold being drawn? Then somebody may be looking into it, or standing in it. */
+  open = false;
+  private inward = new THREE.Vector3();
+  /** Can this eye see down her hatch? From off the ship only steeply, over her rail; from her own deck always; and from below, of course. */
+  private sees(eye: THREE.Vector3): boolean {
+    const d = this.def, o = d.hold.open, e = this.inward.copy(eye).applyMatrix4(gunM.copy(this.group.matrix).invert());
+    if (e.z > d.stern - 0.5 && e.z < d.bow + 0.5 && Math.abs(e.x) < halfWidth(d, e.z) + 0.4) return true;
+    return e.y > d.deck && Math.hypot(e.x, e.z - (o.z0 + o.z1) / 2) < (e.y - d.deck) * 3 + 2;
   }
   /** Let the gun we aim fade until it is nearly clear, so it hides nothing. -1 for none. */
   fade(gun: number, dt: number): void {
@@ -294,6 +307,12 @@ export class ShipMesh {
 export function lanternsOf(d: ShipDef): [number, number, number][] {
   const x = halfWidth(d, d.stern + 0.35) * 0.62, y = d.quarterdeck + d.rail + 0.46;
   return [[-x, y, d.stern + 0.35], [x, y, d.stern + 0.35], [0, d.deck + 2.71, d.mast.z + d.mast.r + 0.28]];
+}
+
+/** The lanterns below, where a ship has no house: in the hold, and in the cabin aft. As `hold` hangs them. */
+export function lampsBelow(d: ShipDef): [number, number, number][] {
+  const y = d.deck - 0.5, z = lerp(d.cabin.z, d.hold.open.z0, 0.5);
+  return [[holdHalfWidth(d, z, y) * 0.62, y - 0.2, z], [0, d.cabin.ceiling - 0.75, lerp(d.hold.z0, d.cabin.z, 0.45)]];
 }
 
 export const WHEEL_TURNS = Math.PI * 3;
@@ -607,6 +626,40 @@ function hold(b: Builder, m: Builder, glow: Builder): void {
   m.color(0x3b3126); m.bar([0, C.ceiling, cabZ], [0, cabY + 0.2, cabZ], 0.014, 0.014, 4, false); lantern(m, glow, 0, cabY - 0.55, cabZ);
   m.color(0x3b3126); m.bar([lampX, y1, lampZ], [lampX, lampY + 0.2, lampZ], 0.014, 0.014, 4, false);
   lantern(m, glow, lampX, lampY - 0.55, lampZ);
+  b.light = undefined;
+}
+
+/** What her crew keep below: crates lashed down beside the stairs, a hammock slung along the side, and a spare black flag on the cabin wall. */
+function stores(b: Builder): void {
+  const y0 = D.hold.floor, C = D.cabin, r = rng(77), up = (y: number, x: number) => { const a = Math.max(0, 1 - Math.hypot(x - 1, y - 1) * 0.16); return a; };
+  b.light = (x, y, z) => { const d = Math.hypot(x - 1, y - 1, z + 0.2), a = 1.5 / (1 + d * d * 0.32); return [0.5 + a * 1.2 + up(y, x) * 0.1, 0.46 + a * 0.95, 0.42 + a * 0.58]; };
+  for (const s of STORES) {
+    // Boarded boxes: a dark core, four slats a side, and corner posts.
+    const n = Math.max(1, Math.round(s.high / s.size)), h = s.high / n;
+    for (let i = 0; i < n; i++) {
+      const w = s.size - i * 0.05, y = y0 + i * h, turn = (r() - 0.5) * 0.12;
+      b.color(0x3d2a1a); b.boxAt(w - 0.05, h - 0.04, w - 0.05, s.x, y + h / 2, s.z, turn);
+      b.color([0x8a6539, 0x75532f, 0x94703f][Math.floor(r() * 3)]);
+      for (const t of [0.17, 0.5, 0.83]) b.boxAt(w, h * 0.27, w, s.x, y + h * t, s.z, turn);
+      b.color(BELOW.dark); for (const g of [-1, 1]) for (const k of [-1, 1]) b.boxAt(0.07, h, 0.07, s.x + g * (w / 2 - 0.02), y + h / 2, s.z + k * (w / 2 - 0.02), turn);
+    }
+    b.color(ROPE); for (const k of [-0.14, 0.14]) b.path([[s.x - s.size / 2 - 0.02, y0 + 0.02, s.z + k], [s.x - s.size / 2 - 0.01, y0 + s.high + 0.01, s.z + k], [s.x + s.size / 2 + 0.01, y0 + s.high + 0.01, s.z + k], [s.x + s.size / 2 + 0.02, y0 + 0.02, s.z + k]], 0.014, 4);
+  }
+  // The hammock: a sagging strip of sailcloth with a blanket in it, on cords from the ribs.
+  const x = -(holdHalfWidth(D, -0.7, y0 + 1.1) - 0.42), z0 = -1.55, z1 = 0.35, hang = (t: number): number => y0 + 1.5 - Math.sin(Math.PI * t) * 0.5, N = 9, wide = (t: number) => 0.06 + 0.3 * Math.pow(Math.sin(Math.PI * t), 0.6);
+  for (let i = 0; i < N; i++) {
+    const a = i / N, c = (i + 1) / N, za = lerp(z0, z1, a), zc = lerp(z0, z1, c), lip = (t: number) => hang(t) + wide(t) * 0.62;
+    for (const [hex, drop, side] of [[0xb9a888, 0, 1], [i > 2 ? 0x6b1f1c : 0xc7b592, 0.03, 0.8]] as const) {
+      b.color(hex, 0.9 + (i % 2) * 0.08);
+      for (const s of [1, -1]) for (const face of drop ? [1] : [1, -1]) b.quad([x, hang(a) + drop, za], [x + s * wide(a) * side, lip(a) + drop * 0.5 - (1 - side) * 0.12, za], [x + s * wide(c) * side, lip(c) + drop * 0.5 - (1 - side) * 0.12, zc], [x, hang(c) + drop, zc], [-s * 0.5 * face, 0.86 * face, 0]);
+    }
+  }
+  b.color(ROPE); for (const [z, e] of [[z0, -0.32], [z1, 0.32]]) for (const g of [-0.05, 0, 0.05]) b.bar([x + g, y0 + 1.5, z], [x, holdCeiling(D, z) - 0.08, z + e], 0.012, 0.012, 4, false);
+  b.color(0xd8c9a4); b.ball([x, hang(0.14) + 0.12, lerp(z0, z1, 0.14)], 0.17, 0.08, 0.12, 8, 5);
+  // Black cloth with a slash of red, nailed to the wall that shuts off the cabin.
+  const wall = C.z + 0.055, fx = C.door + 0.62;
+  b.color(0x1c1716); b.quad([fx - 0.4, y0 + 0.75, wall], [fx + 0.4, y0 + 0.7, wall], [fx + 0.42, y0 + 1.45, wall], [fx - 0.42, y0 + 1.45, wall], [0, 0, 1]);
+  b.color(0x8c211b); for (const g of [0.5, -0.5]) b.bar([fx - 0.24, y0 + 1.08 + g * 0.4, wall + 0.012], [fx + 0.24, y0 + 1.08 - g * 0.4, wall + 0.012], 0.03, 0.03, 4);
   b.light = undefined;
 }
 
