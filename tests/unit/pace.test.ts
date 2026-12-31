@@ -27,6 +27,18 @@ describe('keeping pace on a weak machine', () => {
     expect(beat(26 * p.sharp ** 2)).toBeCloseTo(16.67);
     expect(p.shadows).toBe(1);
   });
+  it('takes a machine that is far off there at once, and not further than it needs', () => {
+    const p = new Pace(), cost = (q: Pace): [number, number] => [beat(48 * q.sharp ** 2), 4];
+    run(p, 5, cost);
+    expect(beat(48 * p.sharp ** 2)).toBeLessThan(34);
+    expect(p.sharp).toBeGreaterThanOrEqual(0.6);
+  });
+  it('begins where it ended last time, and takes no nonsense', () => {
+    const p = new Pace();
+    run(p, 30, (q) => [beat(26 * q.sharp ** 2), 4]);
+    expect(new Pace(p.kept).sharp).toBe(p.sharp);
+    for (const odd of ['', '9', '73', 'xx', '000']) expect(new Pace(odd).sharp).toBe(1);
+  });
   it('draws shadows less often when our own code is the brake', () => {
     const p = new Pace();
     run(p, 30, (q) => { const s = 15 + 6 / q.shadows; return [beat(s), s]; });
