@@ -281,3 +281,5 @@
 **T on a raider steps through three distances:** gun range, side by side, rail to rail, then from the start. A raider we lie beside holds her own course and does not try our stern while we match her. Rubbing hulls lose only the difference in their speeds.
 
 **Raiders' men have 110 health and their captain 120,** and still fall to four rifle balls in the body or two in the head.
+
+**A pirate's shown name is written once, in `shared/src/heroes.ts`;** other texts ask for it with `called(HERO.X)`. The ids stay: `HERO.GALE` is Tempest, `HERO.SILK` Nightshade and `HERO.MARLOW` Harrow.
