@@ -109,7 +109,10 @@ test('left behind in the water, F has to be held, and a gauge shows how long', a
 test('a change of sharpness never shows an empty picture', async ({ browser }) => {
   const faults: string[] = [], a = await open(browser, 'seed=5&port=2568', faults);
   // `dpr` fixes the size of the picture, and then nothing is ever wiped.
-  await a.goto(a.url().replace('dpr=0.5&', '')); await a.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 }); await a.evaluate(() => window.__dm.board());
+  await a.goto(a.url().replace('dpr=0.5&', ''));
+  // Leaving the first page drops whatever was still on its way to it. That is the browser's doing, not a fault.
+  faults.splice(0, faults.length, ...faults.filter((f) => !f.endsWith('net::ERR_ABORTED')));
+  await a.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 }); await a.evaluate(() => window.__dm.board());
   await a.waitForTimeout(1000);
   // Every frame is looked at after the game has drawn it and before it is shown, on a machine whose graphics chip is slow. The game waits for the chip by reading a dot
   // of the picture, so that is where the time goes: time lost outside the drawing looks like a browser holding the page back, and then the picture rightly stays sharp.
