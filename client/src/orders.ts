@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BODIES, CHARGE, FRAME, HELM, HELM_SAYS, HERO, LOOT, MEN, MOVES, ORDER, RAIDER_SIZE, RING, STAY, atPier, charges, clamp, haulage, heroOf, onFoe, onShip, orderName, waiting, wise, wrapAngle, type Plight, type Pose } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
 import { ABLE } from './choose.ts';
+import { clearOf } from './clear.ts';
 import type { Controls } from './controls.ts';
 import type { Fight } from './fight.ts';
 import { icon, type Icon } from './look.ts';
@@ -20,11 +21,13 @@ const DEAD = 34, REACH = 110;
 const HOLD = 0.2;
 /** Seconds a few words stay up, and how far off they can be read over a head. */
 const SPOKEN = 3.4, EARSHOT = 32;
+/** Dots a bubble stands over a head, and under the middle of the screen when its speaker is out of sight. The same as the margins in orders.css. */
+const LIFT = 26, ASIDE = 30;
 
 /** What stands under Bo's line while a tap would give no order. */
 const IDLE = 'Hold: orders and powers';
 
-interface Bubble { box: HTMLElement; left: number; aside: boolean; text: string; x: number; y: number }
+interface Bubble { box: HTMLElement; left: number; aside: boolean; text: string; x: number; y: number; wide: number; tall: number }
 
 interface Card { box: HTMLElement; face: HTMLCanvasElement; name: HTMLElement; doing: HTMLElement; hp: HTMLElement; powers: [HTMLElement, HTMLElement]; said: string }
 
@@ -37,6 +40,8 @@ export class Orders {
   private says: HTMLElement; private name: HTMLElement; private ready: HTMLElement;
   private spots: HTMLElement[] = [];
   private bubbles: Bubble[] = [];
+  /** The compass with the wind and all the lines under it: no bubble covers those. */
+  private compass = new DOMRect();
   private x = 0; private y = 0;
   private at = -1;
   private open = false;
@@ -77,7 +82,7 @@ export class Orders {
     hud.append(this.box);
     for (let i = 0; i < BODIES; i++) {
       const b = document.createElement('div'); b.className = 'speech'; b.hidden = true; b.setAttribute('role', 'status');
-      hud.append(b); this.bubbles.push({ box: b, left: 0, aside: false, text: '', x: 0, y: 0 });
+      hud.append(b); this.bubbles.push({ box: b, left: 0, aside: false, text: '', x: 0, y: 0, wide: 0, tall: 0 });
     }
     addEventListener('keyup', (e) => { if (e.code === 'KeyE') this.letGo(); });
     addEventListener('blur', () => { this.down = -1; this.close(false); });
@@ -268,7 +273,11 @@ export class Orders {
       const seen = far < EARSHOT && p.z < 1 && Math.abs(p.x) < 0.94 && p.y > -0.85 && p.y < 0.93;
       if (seen === b.aside) this.write(net, i, b, !seen);
       const x = Math.round(seen ? (p.x + 1) / 2 * innerWidth : innerWidth / 2), y = Math.round(seen ? (1 - p.y) / 2 * innerHeight : innerHeight * 0.27 + row++ * 38);
-      if (x !== b.x || y !== b.y) { b.x = x; b.y = y; b.box.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`; }
+      if (x !== b.x || y !== b.y) {
+        b.x = x; b.y = y;
+        const low = y + (seen ? -LIFT : ASIDE), move = clearOf({ left: x - b.wide / 2, right: x + b.wide / 2, top: low - b.tall, bottom: low }, this.compass);
+        b.box.style.transform = `translate(${x + move.x}px, ${y + move.y}px) translate(-50%, -100%)`;
+      }
       const fade = Math.round(clamp(b.left * 4, 0, 1) * 10) / 10;
       if (fade < 1) b.box.style.opacity = `${fade}`;
     }
@@ -277,5 +286,7 @@ export class Orders {
     b.aside = aside;
     b.box.textContent = aside ? `${net.nameOf(slot) || 'Mate'}: ${b.text}` : b.text;
     b.box.classList.toggle('aside', aside); b.box.style.opacity = '1'; b.box.hidden = false;
+    // Measured when words go up, not every frame.
+    b.wide = b.box.offsetWidth; b.tall = b.box.offsetHeight; b.x = NaN; this.compass = document.getElementById('compass')!.getBoundingClientRect();
   }
 }
