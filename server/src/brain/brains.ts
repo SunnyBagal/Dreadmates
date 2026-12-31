@@ -282,6 +282,8 @@ export class Brains {
     m.order = ORDER.NONE; m.named = false; m.told = this.now; m.think = 0;
     if (!m.down) this.answers.push({ m, at: this.now + 0.25, what });
   }
+  /** May he go ashore? Only somebody who was told something that takes him there. Whoever is ashore already may do what there is to do. */
+  leave(m: Mind): boolean { return !onShip(m.p.frame) || m.order === ORDER.FOLLOW || m.order === ORDER.FIGHT || m.order === ORDER.LOOT; }
   /** Has he been told to be ashore? Then nobody waits for him. */
   staying(m: Mind): boolean { const p = m.order === ORDER.FOLLOW ? this.person(m.by) : undefined; return m.order === ORDER.HOLD || (!!p && !onShip(p.frame)); }
   /** Who should mind her. Nobody need, at anchor or with a person at the wheel. */

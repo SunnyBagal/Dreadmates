@@ -33,12 +33,12 @@ describe('Orders to the mates', () => {
     v.tell(ORDER.GUNS);
     expect(v.until(15, () => v.bo.station >= STATION.CANNON && v.bo.station < STATION.CLIMB_PORT)).toBeLessThan(15);
   });
-  it('follows, and holds where told', () => {
+  it('follows nobody about the deck, told or not, and holds where told', () => {
     const v = sea();
     Object.assign(v.a, { x: 0, y: v.room.ship.deck, z: 3.4, station: 0 });
     v.tell(ORDER.FOLLOW);
     v.until(12, () => false);
-    expect(Math.hypot(v.bo.x - v.a.x, v.bo.z - v.a.z)).toBeLessThan(5);
+    expect(Math.hypot(v.bo.x - v.a.x, v.bo.z - v.a.z)).toBeGreaterThan(5);
     v.tell(ORDER.HOLD);
     const { x, z } = v.bo;
     Object.assign(v.a, { x: 0, z: -2.6 });
@@ -93,20 +93,18 @@ describe('A crew with some sense', () => {
     expect(took).toBeLessThan(150); expect(swam).toBe(0); expect(alone).toBe(0);
     expect(v.room.sim.anchor).toBe(1); expect(v.said().some((s) => /ringing her round|Coming in/.test(s))).toBe(true);
   });
-  it('told to follow on deck, leave one at the wheel, and T calls Bo off it at once', () => {
+  it('told to follow on deck, go about their work, with Bo at the wheel, though he is told by name', () => {
     const v = crew(); Object.assign(v.a, { x: 0, y: v.room.ship.deck, z: 3.4, station: 0 });
-    v.tell(ORDER.FOLLOW); v.until(12, () => false);
-    expect(v.steers()?.slot).toBe(v.bo.slot); expect(v.bots().filter((p) => v.job(p) === 'go along')).toHaveLength(3);
-    // Bo by name: somebody else has the wheel then.
-    v.tell(ORDER.FOLLOW, v.bo.slot);
-    expect(v.until(15, () => v.job(v.bo) === 'go along' && !!v.steers() && v.steers() !== v.bo)).toBeLessThan(15);
-    // And the newest word counts.
+    v.tell(ORDER.FOLLOW); let along = 0; const look = () => { if (v.bots().some((p) => v.job(p) === 'go along')) along++; };
+    v.until(12, () => false, look); expect(v.steers()?.slot).toBe(v.bo.slot);
+    v.tell(ORDER.FOLLOW, v.bo.slot); v.until(8, () => false, look);
+    expect(along).toBe(0); expect(v.bo.station).toBe(STATION.HELM);
     v.room.order(v.a, 0.5);
     expect(v.until(12, () => v.bo.station === STATION.HELM)).toBeLessThan(12); expect(v.room.bo.told).toBe('sail');
   });
-  it('with only Bo aboard, T after follow me sends him to the wheel', () => {
+  it('with only Bo aboard, follow me leaves him at the wheel, and T is obeyed', () => {
     const v = sea({ sail: 1, speed: 6 }); Object.assign(v.a, { x: 0, y: v.room.ship.deck, z: 3.4, station: 0 });
-    v.tell(ORDER.FOLLOW); v.until(8, () => false); expect(v.bo.station).not.toBe(STATION.HELM);
+    v.tell(ORDER.FOLLOW); v.until(8, () => false); expect(v.bo.station).toBe(STATION.HELM);
     v.room.order(v.a, 1); expect(v.until(10, () => v.bo.station === STATION.HELM)).toBeLessThan(10);
   });
   it('told to follow on deck, still man the guns and patch when a raider comes', () => {

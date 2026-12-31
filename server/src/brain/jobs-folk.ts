@@ -10,30 +10,23 @@ import { go } from './travel.ts';
 /** How little health sends a mate running from a guardian. */
 const BEATEN = 34;
 const w = vec(), o = vec();
-/** Whom a mate should be with: whoever told him to follow, or somebody who has gone ashore from a ship lying still. */
+/** Whom a mate should be with: whoever told him to follow, and nobody else. Aboard our own ship he goes about his work, whatever he was told. */
 function leader(b: Brains, m: Mind): PlayerSchema | undefined {
-  if (m.order === ORDER.FOLLOW) { const p = b.person(m.by); if (p && b.world.st.hp[p.slot] > 0) return p; }
-  if (b.world.sim.speed > 1.5) return undefined;
-  let best: PlayerSchema | undefined, near = 130;
-  for (const p of b.folk) { if (p.bot || p.frame !== FRAME.LAND || b.world.st.hp[p.slot] <= 0) continue; const far = flat(b.at(m.p, o), p); if (far < near) { near = far; best = p; } }
-  return best;
+  const p = m.order === ORDER.FOLLOW ? b.person(m.by) : undefined;
+  return p && b.world.st.hp[p.slot] > 0 && !(onShip(p.frame) && onShip(m.p.frame)) ? p : undefined;
 }
 const FOLLOW: Job = {
   id: JOB.FOLLOW, name: 'go along', shared: true, laden: true,
   seek(b, m, offer) {
     const p = leader(b, m);
     if (!p || m === b.keeper || (b.spent(m) && !onShip(p.frame)) || (onShip(m.p.frame) && !within(b, p))) return;
-    // On our own deck nobody stands behind you while she is shot at or holed: there is work, and you are never far.
-    if (m.order === ORDER.FOLLOW) return offer(p.slot, onShip(p.frame) && onShip(m.p.frame) && (b.foe || b.holes) ? -16 : 30);
-    // At anchor there is nothing to mind her for, and nobody goes ashore alone.
-    if (b.world.sim.anchor > 0.6 && !b.world.helm.bent) offer(p.slot, 33);
+    offer(p.slot, 30);
   },
   act(b, m, dt) {
     const p = leader(b, m);
     if (!p || p.slot !== m.at || (onShip(m.p.frame) && !within(b, p))) return DONE;
     if (m.p.frame !== p.frame) {
       if (!m.step) { m.step = 1; if (p.frame === FRAME.LAND) b.say(m, 'ashore', 40); }
-      if (p.frame === FRAME.WATER && m.p.frame === FRAME.SHIP && m.order !== ORDER.FOLLOW) return GOING;
       b.at(p, w);
       if (onShip(p.frame)) go(b, m, FRAME.SHIP, p.x, p.y, p.z, 2, dt); else go(b, m, p.frame, w.x, p.y, w.z, 2.4, dt);
       return GOING;
