@@ -309,6 +309,6 @@ export class Ocean {
     this.inverse.copy(ship).invert();
     this.u.uHers.value = hers ? 1 : 0; if (hers) this.within.copy(hers).invert();
     // The same haze as on everything else, in the form this shader has it.
-    this.u.uFog.value = env.hours.haze * (0.79 + 0.33 * env.dark);
+    this.u.uFog.value = env.haze * (0.79 + 0.33 * env.dark);
   }
 }

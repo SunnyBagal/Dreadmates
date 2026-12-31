@@ -126,10 +126,10 @@ export class Nix implements HeroPart {
 
   /** The raider she means it for. */
   private quarry(p: PlayerSchema): Foe | undefined { const at = this.kit.where(p, this.w); return this.kit.battle.nearest(at, (f) => f.boardable && Math.hypot(f.x - at.x, f.z - at.z) < DEVIL.reach); }
-  /** Beside her, on the side away from us, and a little ahead of where she is going. She can still get clear of it from there, if she is quick. */
+  /** Off her own beam, on the side away from us, and a little ahead of where she is going: whichever way she heads, a quick helm can still get her clear of it, and nobody simply leaves it astern. */
   private spot(f: Foe): { x: number; z: number } {
-    const { sim } = this.kit, dx = f.x - sim.x, dz = f.z - sim.z, far = Math.hypot(dx, dz) || 1, on = f.speed * DEVIL.lead;
-    return { x: Math.fround(f.x + dx / far * DEVIL.off + Math.sin(f.heading) * on), z: Math.fround(f.z + dz / far * DEVIL.off + Math.cos(f.heading) * on) };
+    const { sim } = this.kit, on = f.speed * DEVIL.lead, ax = Math.cos(f.heading), az = -Math.sin(f.heading), way = (f.x - sim.x) * ax + (f.z - sim.z) * az < 0 ? -1 : 1, side = way * (DEVIL.off + way * DEVIL.skew);
+    return { x: Math.fround(f.x + ax * side + Math.sin(f.heading) * on), z: Math.fround(f.z + az * side + Math.cos(f.heading) * on) };
   }
   may(p: PlayerSchema): string | undefined {
     const f = this.quarry(p);
