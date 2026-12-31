@@ -122,7 +122,7 @@ function launch(d: ShipDef, slot: number): void {
   fight.onAble = (type, m) => abilities.told(type, m);
   weapons = new Weapons(camera, slot, d, pose, crew, fight, spray, wake, audio);
   scene.add(weapons.view.streaks, weapons.view.trails.mesh);
-  weapons.steel.guards = guards; abilities.guards = guards; abilities.arms = weapons.view; weapons.steel.sharks = sharks; audio.forge(); audio.brew();
+  weapons.steel.guards = guards; abilities.guards = guards; abilities.arms = weapons.view; weapons.steel.sharks = sharks; audio.brew();
   glass = new Spyglass(memory, sharks.meshes, audio);
 }
 
