@@ -609,8 +609,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       if (p.load) this.haul.drop(p);
       // The mates wake on the next ship, as they do whenever ours is lost. So does whoever was knocked out already.
       if (!f && (p.bot || st.hp[p.slot] <= 0)) continue;
-      const w = shipToWorld(pose, p.x, p.y, p.z, this.w), g = this.dice() * 0.5 + 1.571 * n++ + pose.heading, d = 6 + this.dice() * 4;
-      this.goSwimming(p, from, { x: x + Math.sin(g) * d, y: w.y, z: z + Math.cos(g) * d }, w.y - this.sea.height(x, z));
+      const w = shipToWorld(pose, p.x, p.y, p.z, this.w), m = tornadoAt(st.tornado, st.t, this.ring), g = Math.atan2(w.x - m.x, w.z - m.z) + (n++ % 2 ? 1 : -1) * (0.15 + this.dice() * 0.35);
+      this.goSwimming(p, from, w, w.y - this.sea.height(w.x, w.z));
       p.vx = Math.sin(g) * 9; p.vz = Math.cos(g) * 9; p.vy = 3.5;
       this.ables.moved(p); this.castaways.fresh(p.slot);
       const hp = st.hp[p.slot], by = Math.min(TORNADO.harm, hp - TORNADO.leaves);

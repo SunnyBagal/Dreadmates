@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FRAME, ISLANDS, LIFT, LOOT, ROCKS, SHIPS, WORLD_RADIUS, inRock, Sea, TORNADO, drawn, holdAt, noTornado, shipPose, tornadoAt, tornadoForce } from '@dreadmates/shared';
+import { FRAME, ISLANDS, LIFT, LOOT, ROCKS, SHIPS, WORLD_RADIUS, inRock, shipToWorld, Sea, TORNADO, drawn, holdAt, noTornado, shipPose, tornadoAt, tornadoForce } from '@dreadmates/shared';
 import { astray, nearestAfloat, type Goal } from '../../client/src/goal.ts';
 import { Whirler } from '../../server/src/tornado.ts';
 import { TestRoom, idle } from './room.ts';
@@ -83,16 +83,22 @@ describe('the tornado', () => {
     const b = r.join('b', { hero: 1 }); r.cheat('b', { place: [0, r.room.ship.deck, 2] }); r.cheat('a', { place: [0, r.room.ship.deck, -2] });
     r.room.haul.stow([LOOT.CHEST, LOOT.COFFER, LOOT.BARREL, LOOT.BARREL, LOOT.SILVER]);
     r.room.whirler.set(w.x, w.z, 300); st.tornado.from = st.t - TORNADO.falls; st.tornado.vx = st.tornado.vz = 0;
-    let i = 0; for (; i < 60 * 12 && a.frame === FRAME.SHIP; i++) r.step({ a: idle(), b: idle() });
+    // From one step to the next nobody is anywhere else than they were: they are thrown from just where they stood.
+    const eye = (p: any): any => (p.frame === FRAME.SHIP ? shipToWorld(r.room.pose, p.x, p.y, p.z, { x: 0, y: 0, z: 0 }) : { x: p.x, y: p.y + r.room.sea.height(p.x, p.z), z: p.z });
+    let i = 0, from: any[] = [], leap = 0; for (; i < 60 * 12 && a.frame === FRAME.SHIP; i++) { from = [a, b].map(eye); r.step({ a: idle(), b: idle() }); if (a.frame === FRAME.WATER) for (const [k, p] of [a, b].entries()) { const e = eye(p); leap = Math.max(leap, Math.hypot(e.x - from[k].x, e.y - from[k].y, e.z - from[k].z)); } }
+    expect(leap).toBeLessThan(0.75);
     expect(a.frame).toBe(FRAME.WATER); expect(b.frame).toBe(FRAME.WATER);
     const was = [a, b].map((p) => ({ x: p.x, z: p.z }));
-    for (i = 0; i < 60 * 5; i++) {
+    let deep = 0;
+    for (i = 0; i < 60 * 12; i++) {
       r.step({ a: idle(), b: idle() });
       for (const [k, p] of [a, b].entries()) {
         expect(p.frame).toBe(FRAME.WATER); expect(inRock({ x: p.x, y: 0, z: p.z })).toBe(false); expect(Math.hypot(p.x, p.z)).toBeLessThan(WORLD_RADIUS);
-        expect(Math.hypot(p.x - was[k].x, p.z - was[k].z)).toBeLessThan(0.3); was[k] = { x: p.x, z: p.z };
+        expect(Math.hypot(p.x - was[k].x, p.z - was[k].z)).toBeLessThan(0.3); was[k] = { x: p.x, z: p.z }; deep = Math.min(deep, p.y);
       }
     }
+    // They go under, and are up again before their breath is short, without a key touched.
+    expect(deep).toBeGreaterThan(-4.5); expect(a.y).toBeGreaterThan(-1.6); expect(b.y).toBeGreaterThan(-1.6);
     for (const l of st.loot) if (l.kind && l.frame === FRAME.WATER) { expect(inRock({ x: l.x, y: 0, z: l.z })).toBe(false); expect(Math.hypot(l.x, l.z)).toBeLessThan(WORLD_RADIUS); }
     expect(st.hp[a.slot]).toBeGreaterThan(0); expect(st.hp[b.slot]).toBeGreaterThan(0);
   });

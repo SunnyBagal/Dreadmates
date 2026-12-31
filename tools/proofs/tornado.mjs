@@ -19,10 +19,11 @@ for (const line of lines) {
   await b.keyboard.down('KeyW'); await b.waitForTimeout(700); await b.keyboard.up('KeyW');
   await a.waitForTimeout(3500); await c.shot(a, `tornado-${line}-1-held`);
   await a.waitForFunction(() => window.__dm.self().frame === 1000, null, { timeout: 15000 });
-  await a.waitForTimeout(2600); await c.shot(a, `tornado-${line}-2-falling`);
-  await a.waitForTimeout(5000); await c.shot(a, `tornado-${line}-3-after`);
+  await a.waitForTimeout(700); await c.shot(a, `tornado-${line}-2-thrown`); const panel = await a.evaluate(() => document.body.textContent.replace(/\s+/g, ' '));
+  await a.waitForTimeout(2300); await c.shot(a, `tornado-${line}-3-falling`);
+  await a.waitForTimeout(5000); await c.shot(a, `tornado-${line}-4-after`);
   const words = await a.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
-  say(/next ship is here/i.test(words), `${line}: the panel speaks of the next ship`); say(/(Sunken|Floating) (small )?(chest|silver)/i.test(words), `${line}: the compass leads to a chest: ${words.match(/(Sunken|Floating) [a-z ]+\d+ m/i)?.[0]}`);
+  say(/next ship is here/i.test(panel), `${line}: the panel speaks of the next ship`); say(/(Sunken|Floating) (small )?(chest|silver)/i.test(words), `${line}: the compass leads to a chest: ${words.match(/(Sunken|Floating) [a-z ]+\d+ m/i)?.[0]}`);
   for (const [i, p] of c.ps.entries()) {
     const r = await p.evaluate(() => {
       const l = window.log, s = l.findIndex((f) => f.held === 1), out = l.findIndex((f, k) => k > s && f.frame === 1000);

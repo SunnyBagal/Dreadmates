@@ -78,14 +78,18 @@ export function heldUp(w: Tornado | undefined, t: number, x: number, z: number):
 const spot = { x: 0, z: 0, up: 0, yaw: 0 };
 
 /** Carry a swimmer round it, for one step of theirs: round and gently out, for it wants ships, not people. The same on their own page and on the server. */
-export function eddy(w: Tornado | undefined, p: { frame: number; station: number; x: number; y: number; z: number; vx: number; vz: number }, t: number, dt: number): void {
-  if (!w || !(w.from > 0) || p.frame !== FRAME.WATER || p.station !== STATION.NONE || p.y > 1.5) return;
+export function eddy(w: Tornado | undefined, p: { frame: number; station: number; x: number; y: number; z: number; vx: number; vy: number; vz: number }, t: number, dt: number): void {
+  if (!w || !(w.from > 0) || p.frame !== FRAME.WATER || p.station !== STATION.NONE) return;
   const force = tornadoForce(w, t);
   if (force <= 0) return;
   tornadoAt(w, t, mid);
+  // Whoever it has thrown it bears up as they fall, or they would go down so deep that it takes half a minute to come up again.
+  if (p.y > 1.5) { if (p.vy < -BORNE && Math.hypot(p.x - mid.x, p.z - mid.z) < TORNADO.reach) p.vy = -BORNE; return; }
   const dx = p.x - mid.x, dz = p.z - mid.z, r = Math.hypot(dx, dz), near = 1 - r / 30;
   if (near <= 0 || r < 0.01) return;
   const k = (1 - Math.exp(-3 * dt)) * Math.min(1, near * 2) * force, round = 7 * near, away = 2.5 * near;
   p.vx += (dz / r * round + dx / r * away - p.vx) * k; p.vz += (-dx / r * round + dz / r * away - p.vz) * k;
 }
 const mid = { x: 0, z: 0 };
+/** The fastest anybody falls beside it, in metres a second. */
+const BORNE = 9;
