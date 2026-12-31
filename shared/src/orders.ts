@@ -4,6 +4,8 @@ export const ORDER = { NONE: 0, BAIL: 1, MEND: 2, GUNS: 3, LOOT: 4, FOLLOW: 5, F
 export const RING: readonly { id: number; name: string; hint: string }[] = [
   { id: ORDER.GUNS, name: 'Guns', hint: 'stand to the cannons' },
   { id: ORDER.FIGHT, name: 'Board her', hint: 'lay us alongside and cross over' },
+  { id: ORDER.ABILITY, name: 'Ability', hint: 'use it where I look' },
+  { id: ORDER.ULTIMATE, name: 'Ultimate', hint: 'call it now' },
   { id: ORDER.SAVE, name: 'Save the ship', hint: 'mend and bail, whatever is worst' },
   { id: ORDER.LOOT, name: 'Loot', hint: 'gather, dig and sell' },
   { id: ORDER.FOLLOW, name: 'With me', hint: 'stay at my side' },

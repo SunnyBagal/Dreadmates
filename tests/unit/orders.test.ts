@@ -148,5 +148,5 @@ describe('the one order a tap gives', () => {
     ['us on her deck', { foe: 5, boarding: true }, ORDER.FIGHT], ['holes in peace', { holes: 1 }, ORDER.SAVE], ['water in the hold', { flood: 0.2, loot: true }, ORDER.SAVE], ['barrels afloat', { loot: true }, ORDER.LOOT],
     ['us in the water', { overboard: true, foe: 50, flood: 0.7 }, ORDER.FETCH], ['us ashore', { ashore: true }, ORDER.FOLLOW], ['us ashore with them', { ashore: true, told: ORDER.FOLLOW }, ORDER.HOLD],
   ] as [string, Partial<Plight>, number][])('with %s', (_n, p, order) => { expect(wise({ ...calm, ...p })).toBe(order); expect(orderName(order)).not.toBe(''); });
-  it('leaves six on the ring', () => expect(RING).toHaveLength(6));
+  it('has six orders and both powers on the ring', () => { expect(RING).toHaveLength(8); expect(RING.map((o) => o.id)).toEqual(expect.arrayContaining([ORDER.ABILITY, ORDER.ULTIMATE])); });
 });

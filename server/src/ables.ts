@@ -113,17 +113,17 @@ export class Ables {
     });
     return got;
   };
-  private near: Kit['near'] = (at, r, fn, kinds = KIND.foes) => {
-    for (const list of this.world.targets) if ((list.kind ?? 0) & kinds) this.reach(list, at, r, fn);
+  private near: Kit['near'] = (at, r, fn, kinds = KIND.foes, ago = 0) => {
+    for (const list of this.world.targets) if ((list.kind ?? 0) & kinds) this.reach(list, at, r, fn, ago);
   };
-  private reach(list: Targets, at: Vec3, r: number, fn: (f: Found) => void): void {
+  private reach(list: Targets, at: Vec3, r: number, fn: (f: Found) => void, ago = 0): void {
     const f = this.found;
     list.each?.((id, o, radius) => {
       const d = Math.max(0, Math.hypot(o.x - at.x, o.y - at.y, o.z - at.z) - radius);
       if (d > r) return;
       f.list = list; f.id = id; f.far = d; f.at.x = o.x; f.at.y = o.y; f.at.z = o.z;
       fn(f);
-    });
+    }, ago);
   }
 
   private thump: Kit['thump'] = (at, reach, harm, out) => {

@@ -153,7 +153,7 @@ test('the light behind the pirate is painted anew when the window changes size',
 });
 
 test('a friend joins by typing the code, and is told plainly when a code will not do', async ({ browser }) => {
-  const faults: string[] = [], a = await open(browser, 'seed=5&port=2568', faults), b = await open(browser, 'seed=5&port=2568', faults);
+  const faults: string[] = [], leaver: string[] = [], a = await open(browser, 'seed=5&port=2568', faults), b = await open(browser, 'seed=5&port=2568', leaver);
   const code = new URL(a.url()).searchParams.get('room')!, own = new URL(b.url()).searchParams.get('room')!;
   expect(code).toMatch(/^[B-Z]{5}$/); expect(own).not.toBe(code);
   await expect(a.locator('#extras .code b')).toHaveText(code);
@@ -174,5 +174,7 @@ test('a friend joins by typing the code, and is told plainly when a code will no
   // The ship they left is no more. The browser itself notes the refused request.
   const c = await open(browser, `room=${own}&port=2568`, []);
   await expect(c.locator('#status')).toContainText(`The voyage of ship ${own} is over`);
+  // Going over to the other ship leaves the page, and the browser cuts off a song it was still fetching.
+  expect(leaver.filter((f) => !/^failed: .*\/songs\/\S+ net::ERR_ABORTED$/.test(f))).toEqual([]);
   expect(faults).toEqual([]);
 });
