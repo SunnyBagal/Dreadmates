@@ -40,6 +40,8 @@ export class Battle {
   holdFire = false;
   /** Our ship is close to an island. No raider turns up there. Those about already leave us only once we have put in: see `berthed`. */
   haven = false; private lain = 0;
+  /** The whirlpool has our ship, so for this step her pumps throw nothing out. */
+  swamped = false;
   /** At anchor, at a berth or lying still in an island's water. Sailing past one saves nobody. */
   get berthed(): boolean { return this.haven && this.lain >= RAID.berth; }
   /** One of them throws her cargo over. The room knows what she carries. */
@@ -156,7 +158,8 @@ export class Battle {
 
   step(ours: Sim, pose: Pose, sea: Sea, dt: number): void {
     for (let i = 0; i < this.loaded.length; i++) this.loaded[i] = Math.max(0, this.loaded[i] - dt);
-    ours.flood = stepFlood(ours.flood + (ours.flood < 1 ? this.timbers.gush : 0), this.timbers.leaking, dt, this.def.roomy);
+    const wet = ours.flood + (ours.flood < 1 ? this.timbers.gush : 0), next = stepFlood(wet, this.timbers.leaking, dt, this.def.roomy);
+    ours.flood = this.swamped ? Math.max(wet, next) : next; this.swamped = false;
     this.timbers.gush = 0;
     this.lain = !this.haven ? 0 : ours.anchor > 0.6 ? RAID.berth : ours.speed < 1.5 ? this.lain + dt : 0;
 
