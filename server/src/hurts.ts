@@ -8,9 +8,9 @@ export const HURTS = {
   /** Hull a hole of size 1 costs her. */
   hole: 0.036,
   /** Seconds of one man's work on a hole, and good planks aboard. */
-  patch: 4, planks: 8,
+  patch: 2.8, planks: 12,
   /** Water one man at the pump throws out in a second. */
-  pump: 0.035,
+  pump: 0.05,
   /** The same where the hands are new to it. */
   raw: { patch: 6, planks: 4, pump: 0.025 },
   /** Holes she can have at once. Past that a ball only lets more sea in. */

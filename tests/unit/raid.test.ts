@@ -7,15 +7,18 @@ import { raid } from './raid.ts';
 // Now he holds a course, and keeps her off. But a raid is a crew's work: by himself he keeps the wheel, fires nothing, and is knocked about. The guns are for whoever is with him.
 it('Bo alone holds a raider off without waltzing round her, and a crew beats her far sooner', () => {
   const all = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => raid(s, 'idle', 1, 0, 420, { mates: 1, voyage: 2 })), mean = (f: (r: (typeof all)[number]) => number) => all.reduce((n, r) => n + f(r), 0) / all.length;
-  // Seven minutes with nobody at the guns: over 48 raids he loses one in four, which can be three of these eight.
-  expect(all.filter((r) => r.lostUs).length).toBeLessThanOrEqual(3);
+  // Up to seven minutes with nobody at the guns. She may well sink him, but never soon: he gives a crew two minutes at the very least to come to their senses.
+  const kept = all.map((r) => (r.lostUs ? r.seconds : Infinity)).sort((a, b) => a - b);
+  expect(kept[0]).toBeGreaterThanOrEqual(120); expect(kept[3]).toBeGreaterThanOrEqual(150);
   expect(all.map((r) => r.shots)).toEqual(all.map(() => 0));
   expect(mean((r) => r.hurt)).toBeGreaterThan(3);
   expect(mean((r) => r.circles) / mean((r) => r.seconds) * 60).toBeLessThan(1);
   expect(mean((r) => r.turning)).toBeLessThan(0.35);
   const crew = [1, 2, 3, 4].map((s) => raid(s, 'idle', 1, 0, 200, { mates: 1, voyage: 2, team: [1, 4] }));
   expect(crew.filter((r) => r.sunkHer).length).toBeGreaterThanOrEqual(3);
-  expect(crew.reduce((n, r) => n + r.seconds, 0) / 4).toBeLessThan(mean((r) => r.seconds) * 0.6);
+  // Together they win the race: they have done with her, on average, before she sinks Bo alone in the quickest of his eight. It used to say in 0.6 of the time his raids last,
+  // from when those ran on for minutes with nobody winning. Now she sinks him, and every raid has an end, so that share measured something else.
+  expect(crew.reduce((n, r) => n + r.seconds, 0) / 4).toBeLessThan(kept[0]);
 });
 
 it('Bo shows her to the gun a player has manned', () => {

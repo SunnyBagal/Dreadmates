@@ -61,7 +61,7 @@ const SCENES = {
   // Four of the remade pirates on our deck in a fight, all four in the picture.
   remade: { hour: 18, storm: 1, ...fight, holdFire: true, third: true, acts: [[1, '', 1], [2, '', 5], [3, '', 6], [4, '', 9]] },
   // Two raiders with four men each, one on either side, and then the same with the sea chart open over it. In `pair` two of each four are heroes, and we look until all four have been at it. Ember goes last, for her turn is the longest.
-  pair: { hour: 18, storm: 1, ...fight, place: DECK, foe2: { far: 38, bearing: -1.5, heading: 0 }, holdFire: false, whole: true, aces: [6, 2], aces2: [5, 1], settle: 6000, look: 14000, plays: 4 },
+  pair: { hour: 18, storm: 1, ...fight, place: DECK, foe2: { far: 38, bearing: -1.5, heading: 0 }, holdFire: false, whole: true, afloat: true, aces: [6, 2], aces2: [5, 1], settle: 6000, look: 20000, plays: 4 },
   chart: { hour: 18, storm: 1, ...fight, place: DECK, foe2: { far: 45, bearing: -1.5, heading: 0 }, holdFire: true, key: 'm' },
   // Nix's ultimate with Smoke's and Marlow's Q, seen by Rook. Then Smoke's ultimate instead: a crew has one at a time, and a fog may hide the rest.
   feared: { ...feared, acts: [[1, '', 1], [2, 'q', 10], [4, 'q', 9], [3, 'x', 3]] },
@@ -117,7 +117,7 @@ for (const name of names) {
     let frames = 0, made = 0, leap = 0, rocks = 0, last = 0, long = 0, at = 0, was = performance.memory.usedJSHeapSize; const began = performance.now(), from = d.controls.yaw;
     await new Promise((done) => { const tick = () => {
       const k = (performance.now() - began) / ms, now = performance.memory.usedJSHeapSize;
-      for (const [i, f] of [...d.net().voyage.foes].entries()) if (f.aces >> 8 & 3) aces.add(`${i}:${f.aces >> (f.aces >> 10 & 1) * 4 & 15}`);
+      for (const [i, f] of [...d.net().voyage.foes].entries()) aces.add(`${i}:${f.aces}`);
       if (d.volcano.marks.visible) rocks = Math.max(rocks, d.volcano.marks.count);
       for (const w of d.net().voyage.works) if (w.kind) seen.add(w.kind);
       const t = performance.now(); if (last && t - last > long) { long = t - last; at = t - began; } last = t; frames++; if (now > was) { made += now - was; leap = Math.max(leap, now - was); } was = now;
@@ -125,8 +125,10 @@ for (const name of names) {
       d.controls.yaw = from + k * Math.PI * 2; d.controls.pitch = -0.08;
       if (k < 1) requestAnimationFrame(tick); else done(); }; requestAnimationFrame(tick); });
     const t = d.stats.summary(), a = (n) => +n.toFixed(1);
-    return { ...out, works: [...seen].sort().join(' '), heroes: [...aces].join(' '), rocks, garbage_KB: a(made / frames / 1024), leap_KB: Math.round(leap / 1024), lookups: a(window.lookups / frames), script_ms: a(d.stats.cpu), p95_ms: a(t.p95), p99_ms: a(t.p99), worst_ms: a(t.max), worst_at_s: a(at / 1000) };
+    return { ...out, works: [...seen].sort().join(' '), aces: [...aces], rocks, garbage_KB: a(made / frames / 1024), leap_KB: Math.round(leap / 1024), lookups: a(window.lookups / frames), script_ms: a(d.stats.cpu), p95_ms: a(t.p95), p99_ms: a(t.p99), worst_ms: a(t.max), worst_at_s: a(at / 1000) };
   }, s.look ?? 4000);
+  // Read by the rules' own readers: the page only hands over the numbers, so this cannot go stale when they are packed another way.
+  r.heroes = [...new Set(r.aces.map((k) => k.split(':').map(Number)).filter(([, n]) => rules.acePlay(n)).map(([i, n]) => `${i}:${rules.aceOf(n, rules.aceAt(n))}`))].join(' '); delete r.aces;
   if (s.plays && r.heroes.split(' ').filter(Boolean).length < s.plays) bad.push(`${name}: only ${r.heroes || 'none'} of the raiders' heroes were at it, so this was not the full scene`);
   if (s.volcano && !r.rocks) bad.push(`${name}: no rock was in the air, so this was not the full scene`);
   await page.evaluate(() => clearInterval(window.keep));

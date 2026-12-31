@@ -5,6 +5,7 @@ import { surface } from '../scene/water.ts';
 import { Cloud } from './cloud.ts';
 import type { HeroView, View } from './part.ts';
 import { inWorld, workOf } from './place.ts';
+import { GREAT, both, hazed } from './veiled.ts';
 import { bodies } from './woes.ts';
 
 const r = Math.random, off = (by: number): number => (r() - 0.5) * by, vec = (): Vec3 => ({ x: 0, y: 0, z: 0 });
@@ -34,8 +35,9 @@ export class SmokeView implements HeroView {
     for (const o of [this.marks, this.shells]) { o.frustumCulled = false; o.visible = false; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < o.count; i++) o.setMatrixAt(i, GONE); this.group.add(o); }
   }
   make(env: Env): void {
+    this.env = env;
     surface(this.shells.material as THREE.MeshStandardMaterial, env);
-    this.ball = new Cloud(env, 1, 0.74, 1.5); this.fog = new Cloud(env, 0, 0.4, 3.2); this.group.add(this.fog.group, this.ball.group);
+    this.ball = new Cloud(env, 1, 0.74, 1.5); this.fog = new Cloud(env, 0, GREAT.veil, 3.2); this.group.add(this.fog.group, this.ball.group);
   }
 
   told(k: string, m: any, v: View): void {
@@ -59,6 +61,9 @@ export class SmokeView implements HeroView {
   private strike(v: View, far: number): void { v.audio.play(far, 18, (g, a) => { a.hiss(0.4 * g, 3000, 6400, 0.16, 0, 'highpass'); a.hiss(0.3 * g, 600, 2200, 0.2, 0.06, 'bandpass'); }); }
   private cast(slot: number, t: number): Flight { const f = this.flights.find((o) => !o.on) ?? this.flights[0]; f.on = true; f.slot = slot; f.sure = false; f.born = t; f.late = 0; return f; }
 
+  /** How much of whoever is there the bomb's smoke and the great fog hide from this eye, 0 to 1. */
+  hides(eye: Vec3, at: Vec3): number { return both(both(this.ball.hides(eye, at), this.fog.hides(eye, at)), hazed(this.env?.mist ?? 0, Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z))); }
+  private env: Env | undefined;
   draw(v: View): void { this.throwing(v); this.smoke(v); this.great(v); }
 
   private throwing(v: View): void {

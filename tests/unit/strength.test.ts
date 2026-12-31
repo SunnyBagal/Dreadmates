@@ -46,6 +46,14 @@ describe('how hard the raiders are', () => {
     for (let i = 0; i < 100 && f.is; i++) w.room.run(1); expect(f.is).toBe(0);
     expect(told('foe-flees')).toBe(1); expect(w.room.sent.filter((m) => m.type === 'fire' && m.m.ship).length).toBe(shots);
   });
+  it('not even two cripples who have drifted out of reach of each other, and then her cargo goes with her', () => {
+    const w = at(2); w.meet(); const { battle } = w.r, f = battle.foes[0], afloat = () => w.r.state.loot.filter((l: any) => l.kind).length, before = afloat();
+    battle.holdFire = true; f.fought = RAID.weary - 30; let n = 0;
+    // Too far for a fight, and too near for her to give us up.
+    for (; n < 60 && f.is; n++) { Object.assign(f, { x: w.r.sim.x + RAID.lost + 50, z: w.r.sim.z }); w.room.run(1); }
+    expect(f.is).toBe(0); expect(n).toBeGreaterThan(25); expect(n).toBeLessThan(35);
+    expect(w.room.sent.filter((m) => m.m?.id === 'foe-slips')).toHaveLength(1); expect(w.room.sent.filter((m) => m.m?.id === 'foe-flees')).toHaveLength(0); expect(afloat()).toBe(before);
+  });
   it('a crew who have never sold a chest are let go when they are all but done for, and nobody else is', () => {
     for (const [voyage, spared] of [[0, true], [1, false]] as const) {
       const w = at(voyage); w.meet(); expect(w.r.battle.spared).toBe(false);

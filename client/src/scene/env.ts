@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { hourAt, lerp, smoothstep, windDirection } from '@dreadmates/shared';
 import { Hours, film } from './hours.ts';
+import { GREAT } from '../heroes/veiled.ts';
 import { noiseTexture, rippleNormals } from './textures.ts';
 import { DEPTHS_GLSL } from './water.ts';
 
@@ -113,7 +114,9 @@ export class Env {
   /** How much of the great fog stands about the eye, 0 to 1. Whoever draws the fog says so, for the next frame. */
   shroud = 0;
   /** How thick the haze is where we are. In the great fog a ship at 45 metres is a shape, and at 70 there is nothing. */
-  get haze(): number { return lerp(this.hours.haze, 0.029, this.shroud); }
+  get haze(): number { return lerp(this.hours.haze, GREAT.haze, this.shroud); }
+  /** How much of that is the great fog's, and not the day's. */
+  get mist(): number { return Math.max(0, this.haze - this.hours.haze); }
   /** The eye is under water, this deep. Sets what `drown` in water.ts reads, and the plain fog of whatever is not drawn through it, to match. */
   dive(deep: number): void {
     const u = this.u, d = u.uSunDir.value, k = smoothstep(0.1, 0.8, u.uStorm.value), side = 0.75;

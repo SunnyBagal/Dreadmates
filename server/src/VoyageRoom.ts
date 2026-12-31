@@ -143,7 +143,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.tune = this.state.tuneAt = this.state.take = this.state.danger = 0;
     this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at), this.dice);
     this.haul = new Haul(this.state, this.ship, (type, m) => this.tell(type, m));
-    this.battle.drops = (f) => { this.haul.lose(f.id, f.pose); };
+    this.battle.drops = (f) => { this.haul.lose(f.id, f.pose); }; this.battle.robs = (f) => { this.putOff(f); return this.haul.robbed(); };
     this.ours = { frame: FRAME.SHIP, def: this.ship, pose: this.pose, sim: this.sim }; this.hers = this.battle.foes.map((f) => ({ frame: f.frame, def: RAIDER, pose: f.pose, sim: f }));
     this.haul.hers = this.hers;
     this.till = new Till(this.state, this.haul, { send: (type, m) => this.tell(type, m), refit: () => { if (this.sim.anchor > 0.6 && berthNear(this.ship, this.sim)) this.refit(FOR_SALE, true); } });
@@ -682,6 +682,12 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     p.vx = p.vz = 0; p.vy = 1; p.grounded = false;
     if (isBucket(p.load)) p.load = LOAD.NONE;
     this.diving.fresh(p.slot); this.ables.moved(p);
+  }
+  /** She sails off with nobody of ours: over her rail with them, on the side where our ship lies, and clear of her planks. */
+  private putOff(f: Foe): void {
+    const hers = this.hullOf(f.frame); if (!hers) return;
+    const side = Math.sign(worldToShip(f.pose, this.pose.x, 0, this.pose.z, this.v).x) || 1;
+    for (const p of this.state.players.values()) if (p.frame === f.frame) { const w = shipToWorld(f.pose, side * (hullHalfWidth(hers.def, p.z) + 1.5), 0, p.z, this.w); this.goSwimming(p, hers, w, waterY(0, 0)); }
   }
   private leftBehind(p: PlayerSchema): boolean { return leftBehind(p.frame, Math.hypot(p.x - this.pose.x, p.z - this.pose.z), this.sim.flood); }
   private lost = false;
