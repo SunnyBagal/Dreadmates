@@ -3,15 +3,17 @@ import type { Vec3 } from '@dreadmates/shared';
 import type { Env } from '../scene/env.ts';
 
 /**
- * One great soft shape of smoke or fog, billowing slowly. From outside it is a skin that nothing shows through. From inside it is a veil before the eye, thicker the further
+ * One great soft shape of smoke or fog, billowing slowly. From outside smoke is a skin that nothing shows through, and fog a bank that thins away at its edges. From inside it is a veil before the eye, thicker the further
  * one looks through it. Whichever it is, it is one draw call, however big.
  */
 const VERTEX = /* glsl */ `
-uniform vec3 uAt, uSize; uniform float uInside, uTime, uLump; varying vec3 vDir, vPos; varying float vHeap;
+uniform vec3 uAt, uSize; uniform float uInside, uTime, uLump, uSoot; varying vec3 vDir, vPos; varying float vHeap;
 void main() {
   vDir = normalize(position); vHeap = 0.5;
   // Seen from inside it only carries the picture, so it goes with the eye.
   if (uInside > 0.5) { vPos = cameraPosition + position; gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0); return; }
+  // Fog has no skin. This is only the space its smoke is looked for in.
+  if (uSoot < 0.5) { vPos = uAt + vDir * uSize; gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0); return; }
   // Billows: rounded heaps with creases between them, that swell and sink.
   vec3 p = vDir * uLump; float t = uTime * 0.35;
   float a = abs(sin(p.x * 1.7 + sin(p.z * 1.3 + t) + t * 0.4)) * abs(sin(p.z * 1.9 - t * 0.5 + sin(p.y * 1.6))), b = abs(sin(p.x * 3.7 - t * 0.6 + p.y * 2.0)) * abs(sin(p.z * 3.3 + t * 0.7 + p.y * 2.9));
@@ -20,7 +22,10 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
 }`;
 const FRAGMENT = /* glsl */ `
+#define STRIDES 10.0
 uniform vec3 uAt, uSize, uTint, uSunDir, uCloud, uCloudShade, uHorizon, uAir, uGlowAt; uniform vec4 uShroud; uniform float uInside, uTime, uThick, uSoot, uVeil, uGlow, uDark; uniform sampler2D uNoise; varying vec3 vDir, vPos; varying float vHeap;
+// The noise is flat, so depth is made of leaves of it, each from another part, and between two leaves a little of both.
+vec2 heap(vec3 p) { float n = floor(p.y), k = p.y - n; k = k * k * (3.0 - 2.0 * k); vec2 step1 = vec2(0.37, 0.71); return mix(textureLod(uNoise, p.xz + n * step1, 0.0).ga, textureLod(uNoise, p.xz + (n + 1.0) * step1, 0.0).ga, k); }
 void main() {
   vec3 v = normalize(vPos - cameraPosition), n = normalize(vDir / uSize); float alpha, lit;
   float size = min(uSize.x, uSize.y);
@@ -34,6 +39,23 @@ void main() {
     float m = texture2D(uNoise, q + vec2(uTime * 0.008, -uTime * 0.005)).g * 0.6 + texture2D(uNoise, q * 2.3 - vec2(uTime * 0.013, 0.0)).a * 0.4;
     lit = 0.45 + 0.4 * v.y + (m - 0.5) * 0.9;
     alpha = uVeil * (1.0 - exp(-far / size * 2.2)) * (0.72 + 0.9 * (m - 0.35)) * uThick;
+  } else if (uSoot < 0.5) {
+    // A bank of fog: walked through in a few strides, from where the look enters it to where it leaves it or meets the sea.
+    vec3 o = (cameraPosition - uAt) / uSize, d = v / uSize; float a = dot(d, d), b = dot(o, d), c = dot(o, o) - 1.0, root = sqrt(max(0.0, b * b - a * c));
+    float from = max(0.0, (-b - root) / a), end = (-b + root) / a; if (v.y < -0.001) end = min(end, (uAt.y - 1.0 - cameraPosition.y) / v.y);
+    float stride = max(0.0, end - from) / STRIDES, left = 1.0, light = 0.0;
+    // Each point begins a little further in or out than its neighbours, or the strides would be seen as rings.
+    float at = from + stride * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    for (float i = 0.0; i < STRIDES && left > 0.02; i++, at += stride) {
+      vec3 q = cameraPosition + v * at - uAt, e = q / uSize; float in1 = 1.0 - length(e);
+      // It rolls up and over, slowly.
+      float m = heap(vec3(q.x, q.y - uTime * 0.7, q.z) * vec3(0.0095, 0.1, 0.0095) + vec3(uTime * 0.0015, 0.0, 0.0)).x, f = heap(vec3(q.x, q.y - uTime * 1.1, q.z) * vec3(0.03, 0.3, 0.03) + 7.0).y;
+      float thick = smoothstep(0.04, 0.5, in1 + (m - 0.5) * 0.75 * smoothstep(0.0, 0.25, in1) + (f - 0.5) * 0.3 * smoothstep(0.0, 0.2, in1));
+      float took = left * (1.0 - exp(-thick * stride * 0.16));
+      // Pale where it is thin and high and toward the sun, dark toward its middle and near the water.
+      light += took * (0.5 + 0.28 * e.y + 0.2 * dot(e, uSunDir) - 0.62 * smoothstep(0.1, 0.65, in1) + (m - 0.5) * 0.9 + (f - 0.5) * 0.55); left -= took;
+    }
+    alpha = (1.0 - left) * uThick; lit = light / max(0.001, 1.0 - left); glow *= alpha;
   } else {
     // Laid on from three sides, so that it is nowhere drawn out.
     vec3 w = abs(n); w /= w.x + w.y + w.z; vec3 p = vDir * uSize / size * 0.42; float t = uTime * 0.01;
@@ -71,10 +93,12 @@ export class Cloud {
     };
     this.out = make(new THREE.IcosahedronGeometry(1, 20), 0); this.veil = make(new THREE.IcosahedronGeometry(0.6, 2), 1);
   }
-  /** `x y z` is its middle, `wide` and `high` from there to its edge, and `thick` 0 to 1. Says how far the eye is inside, 0 to 1. */
-  show(eye: Vec3, x: number, y: number, z: number, wide: number, high: number, thick: number): number {
+  /** `x y z` is its middle, `wide` and `high` from there to its edge, `thick` 0 to 1, and `skirt` how many times as wide it looks from outside. Says how far the eye is inside, 0 to 1. */
+  show(eye: Vec3, x: number, y: number, z: number, wide: number, high: number, thick: number, skirt = 1): number {
     const { own } = this, far = Math.hypot((eye.x - x) / wide, (eye.y - y) / high, (eye.z - z) / wide), on = thick > 0.004 && this.under.value < 0.5;
-    own.uAt.value.set(x, y, z); own.uSize.value.set(wide, high, wide); own.uThick.value = thick;
+    // The thin edge draws in before an eye that comes near, which must be outside it to see it.
+    const by = Math.max(1, Math.min(skirt, skirt * 0.95 * Math.hypot((eye.x - x) / (wide * skirt), (eye.y - y) / high, (eye.z - z) / (wide * skirt))));
+    own.uAt.value.set(x, y, z); own.uSize.value.set(wide * by, high * (1 + (by - 1) * 0.2), wide * by); own.uThick.value = thick;
     this.out.visible = on && far > 0.8; this.veil.visible = on && far < 1;
     return on ? Math.max(0, Math.min(1, (1.05 - far) * 4)) : 0;
   }
