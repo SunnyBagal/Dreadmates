@@ -531,7 +531,9 @@ export class Brains {
   /** Are any of a raider's men on our deck, or is she hauling on a line to it? */
   get trespass(): boolean { return this.world.battle.foes.some((f) => f.sailing && (f.tricks.hooked || f.crew!.fencers.men.some((o, i) => o.over && (f.men >> i & 1) === 1))); }
   /** Bo has the wheel of a ship under way. He keeps it: only an order takes him off, boarders, a friend's life, the anchor, or a ship that leaks with no raider near or is about to go down. */
-  private wedded(m: Mind): boolean { return m.p.slot === BO && m.p.station === STATION.HELM && m.job?.id === JOB.STEER && m.order === ORDER.NONE && this.world.sim.anchor <= 0.6; }
+  private wedded(m: Mind): boolean { return m.p.slot === BO && m.p.station === STATION.HELM && m.job?.id === JOB.STEER && (m.order === ORDER.NONE || m.order === ORDER.HOLD || m.order === ORDER.FOLLOW) && this.world.sim.anchor <= 0.6; }
+  /** Was Bo told to stay where he is when that was the wheel? Then he stays at it, and steers. */
+  posted(m: Mind): boolean { const s = stationById(this.world.def, STATION.HELM); return m.p.slot === BO && m.order === ORDER.HOLD && onShip(m.post.frame) && !!s && Math.hypot(m.post.x - s.x, m.post.z - s.z) < 1; }
   /** Is there a hired mate aboard and on their feet, to do what Bo would have to leave the wheel for? */
   private get others(): boolean { return this.minds.some((m) => m.p.slot !== BO && !m.down && !m.kept && onShip(m.p.frame)); }
   /** Did she lie still when he first saw the thing he is beside now? Then he may see to it himself, for no ship under way loses her helmsman by it. */
@@ -539,7 +541,7 @@ export class Brains {
   private worth(job: Job): boolean {
     const { helm, sim, def } = this.world;
     switch (job.id) {
-      case JOB.STEER: case JOB.WEIGH: case JOB.MOOR: case JOB.RESCUE: case JOB.REVIVE: return true;
+      case JOB.STEER: case JOB.WEIGH: case JOB.MOOR: case JOB.RESCUE: case JOB.REVIVE: case JOB.FOLLOW: return true;
       case JOB.FIGHT: return this.trespass;
       case JOB.MEND: case JOB.BAIL: return this.doom < DROWNING || (!this.foe && !this.others);
       // Lying still beside what she was brought to, with nobody else to do it.

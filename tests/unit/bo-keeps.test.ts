@@ -19,6 +19,8 @@ function off(order: number, barrels: boolean): number {
 }
 describe('Bo keeps the wheel of a ship under way', () => {
   it('and does not leave it for a barrel nobody sent him for', () => expect(off(ORDER.NONE, true)).toBe(0));
+  it('and does not let go of it when he is told to stay where he is', () => expect(off(ORDER.HOLD, false)).toBe(0));
+  it('and not for being told to come along, while we are both aboard', () => expect(off(ORDER.FOLLOW, true)).toBe(0));
   it('and does go for one lying close by when she lies still and nobody is about', () => {
     const real = Math.random; Math.random = rng(2);
     try {
