@@ -203,9 +203,9 @@ export class Battle {
   private withdraw(f: Foe, ours: Sim, dt: number): void {
     if (!f.sailing) return;
     const far = Math.hypot(f.x - ours.x, f.z - ours.z);
-    // Nobody fights for ever, and nobody hunts what is out of sight.
-    if (far < RAID.lost) f.fought += dt;
-    if (!f.fled && !this.spared && !f.boarded && !f.crew?.aboard && f.fought > RAID.weary) { f.fled = true; this.send('news', 'foe-flees'); this.drops(f); }
+    // Nobody fights for ever. Once it has begun the time runs on, however far apart two crippled ships have drifted.
+    if (far < RAID.lost || f.fought > 0) f.fought += dt;
+    if (!f.fled && !this.spared && !f.boarded && !f.crew?.aboard && f.fought > RAID.weary) { f.fled = true; /* Whom she has already lost gets nothing for keeping away from her. */ if (far < RAID.lost) { this.send('news', 'foe-flees'); this.drops(f); } }
     f.away = this.spared || f.fled || far > RAID.lost * 1.6 ? f.away + dt : 0;
     // Not with some of us still aboard.
     if (f.away && !f.boarded && (f.away > RAID.linger || far > RAID.lost && (this.spared || f.fled))) this.gone(f, RAID.again);
