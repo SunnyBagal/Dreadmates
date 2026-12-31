@@ -8,19 +8,20 @@ import { settle } from './settle.ts';
 import { ShipMesh, type ShipPose } from './shipmesh.ts';
 
 /**
- * How each hero, in the order of HEROES, sits for a portrait: which way they turn, how close we stand and where we look.
+ * How each hero, in the order of HEROES, sits for a portrait: which way they turn, how close we stand and where we look. Then how they stand on
+ * the stage: the way they face, and a step aside where a cape or a carpet would reach under the cards.
  */
-const POSE: { turn: number; zoom: number; x: number; y: number }[] = [
-  { turn: 0.32, zoom: 1.08, x: 0.02, y: 1.43 }, // Rook
-  { turn: -0.32, zoom: 1.08, x: 0.0, y: 1.45 }, // Ember
-  { turn: 0.32, zoom: 0.92, x: 0.03, y: 1.52 }, // Nix
-  { turn: -0.32, zoom: 1.2, x: 0.03, y: 1.27 }, // Tully
-  { turn: -0.3, zoom: 1.08, x: 0.06, y: 1.46 }, // Gale
-  { turn: -0.32, zoom: 1.08, x: 0, y: 1.43 }, // Silk
-  { turn: 0.3, zoom: 1.16, x: 0, y: 1.39 }, // Saffron
-  { turn: 0.3, zoom: 1.14, x: -0.04, y: 1.38 }, // Juno
-  { turn: 0.28, zoom: 1.0, x: 0, y: 1.5 }, // Marlow
-  { turn: -0.3, zoom: 1.08, x: 0.0, y: 1.45 }, // Smoke
+const POSE: { turn: number; zoom: number; x: number; y: number; stand: number; shift: number }[] = [
+  { turn: 0.32, zoom: 1.08, x: 0.02, y: 1.43, stand: -0.18, shift: 0 }, // Rook
+  { turn: -0.32, zoom: 1.08, x: 0.0, y: 1.45, stand: -0.18, shift: 0 }, // Ember
+  { turn: 0.32, zoom: 0.92, x: 0.03, y: 1.52, stand: -0.18, shift: 0 }, // Nix
+  { turn: -0.32, zoom: 1.2, x: 0.03, y: 1.27, stand: -0.18, shift: 0 }, // Tully
+  { turn: -0.3, zoom: 1.08, x: 0.06, y: 1.46, stand: 0.3, shift: -0.12 }, // Gale
+  { turn: -0.32, zoom: 1.08, x: 0, y: 1.43, stand: -0.18, shift: 0 }, // Silk
+  { turn: 0.3, zoom: 1.16, x: 0, y: 1.39, stand: -0.18, shift: 0 }, // Saffron
+  { turn: 0.3, zoom: 1.14, x: -0.04, y: 1.38, stand: -0.18, shift: 0 }, // Juno
+  { turn: 0.28, zoom: 1.0, x: 0, y: 1.5, stand: -0.18, shift: 0 }, // Marlow
+  { turn: -0.3, zoom: 1.08, x: 0.0, y: 1.45, stand: -0.18, shift: 0 }, // Smoke
 ];
 
 /** The stage stands high above the real sea, whose colour fades whatever lies below it. */
@@ -85,7 +86,7 @@ export class Stage {
       const p = POSE[i];
       camera.position.set(p.x, HIGH + p.y, 4);
       camera.zoom = p.zoom; camera.updateProjectionMatrix();
-      model.group.rotation.y = p.turn;
+      model.group.position.x = 0; model.group.rotation.y = p.turn;
       this.scene.background = new THREE.Color(colours[i]);
       renderer.render(this.scene, camera);
       const face = faces[i];
@@ -130,7 +131,7 @@ export class Stage {
       const c = this.crew[this.hero];
       for (const model of this.crew) model.group.visible = model === c;
       this.turn = this.still.matches ? 0 : this.turn * Math.exp(-dt * 16);
-      c.group.rotation.y = -0.18 - this.turn + Math.sin(this.time * .6) * .12;
+      c.group.position.x = POSE[this.hero].shift; c.group.rotation.y = POSE[this.hero].stand - this.turn + Math.sin(this.time * .6) * .12;
       this.view.hero = HEROES[this.hero].id; this.view.time = this.time;
       c.animate(this.view, dt);
       if (this.view.hero === HERO.JUNO) this.figs.animate(FIGS.RIDE, this.time, 0, 0, false, dt);
