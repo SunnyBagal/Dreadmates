@@ -167,6 +167,8 @@ export const VoyageState = schema({
   mate: t.uint8(),
   /** The island he is bound for, plus one. 0 for none. */
   bound: t.uint8(),
+  /** The place on the open sea he is bound for instead, as shown on the chart. Both 0 for none. */
+  toX: t.int16(), toZ: t.int16(),
   /** Only sent to those near enough to the black island. */
   guards: t.array(GuardSchema).view(SEEN.GUARDS),
   sharks: t.array(SharkSchema),

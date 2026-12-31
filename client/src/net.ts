@@ -9,7 +9,7 @@ interface Fencer { loose: boolean; x: number; y: number; z: number; yaw: number;
 export interface Hole { x: number; y: number; z: number; open: boolean; mend: number; size: number }
 /** `ship` and `fencers` are missing while she is too far off, or too well hidden by the dark, for us to be told of her. */
 interface Raider { is: number; ship?: ShipState; hull?: number; men: number; trick?: number; fencers?: ArrayLike<Fencer> }
-interface Voyage { t: number; storm: number; swell?: Swell; level: number; /** The ship waiting at the next pier, or 0. */ next?: number; captain: number; ship: ShipState; foes: ArrayLike<Raider>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; fleet: number; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
+interface Voyage { t: number; storm: number; swell?: Swell; level: number; /** The ship waiting at the next pier, or 0. */ next?: number; captain: number; ship: ShipState; foes: ArrayLike<Raider>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; /** Or the place on the chart he is bound for; both 0 for none. */ toX: number; toZ: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; fleet: number; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
 /** The enemy marked for the guns, plus one. */
 interface Voyage { mark?: number }
 /** What the band plays. See `server/src/conductor.ts`. */
@@ -194,6 +194,8 @@ export class Net {
   value(f: 'x' | 'y' | 'z' | 'ctl' | 'ctl2'): number { return this.me.value(f); }
   get ping(): number { return this.room.clock.smoothedRtt(); }
   /** Tell the helmsman where to go, or to stop. */
+  /** The captain points at a place on the chart. */
+  plot(x: number, z: number): void { this.room.send('sail', { x, z }); }
   order(o: number | 'stop'): void { this.room.send('order', o); }
   /** Mark an enemy for every gun the mates have. */
   markFoe(id: number): void { this.room.send('mark', id); }

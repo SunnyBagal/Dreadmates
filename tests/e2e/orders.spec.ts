@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { ORDER } from '@dreadmates/shared';
+import { CHART, ORDER, TRADER } from '@dreadmates/shared';
 import { open, outToSea, send, test } from './helpers.ts';
 
 declare const window: any;
@@ -44,5 +44,24 @@ test('a tap on E gives the order that stands in small letters, a lean gives anot
   const food = await a.evaluate(() => window.__dm.net().voyage.food);
   await a.keyboard.press('g');
   await expect.poll(() => a.evaluate(() => window.__dm.net().voyage.food)).toBe(food - 1);
+  expect(faults).toEqual([]);
+});
+
+test('M opens the sea chart, the captain clicks an island and the open sea, and Esc or M folds it up', async ({ browser }) => {
+  const faults: string[] = [], a = await open(browser, 'seed=5&port=2569&mates=2', faults), chart = a.locator('#chart');
+  await outToSea(a); await send(a, { anchor: 1, foe: { far: 60, bearing: 1.5, heading: 0 }, holdFire: true });
+  const bound = () => a.evaluate(() => { const v = window.__dm.net().voyage; return [v.bound, v.toX, v.toZ]; });
+  await a.keyboard.press('m'); await expect(chart).toBeVisible();
+  const box = (await chart.boundingBox())!, to = (x: number, z: number) => a.mouse.move(box.x + box.width * (0.5 - (x - CHART.x) / CHART.wide / 2), box.y + box.height * (0.5 - (z - CHART.z) / CHART.tall / 2));
+  await to(TRADER.x, TRADER.z); await expect(chart.locator('p')).toContainText('Bo sails to Penny Cay');
+  if (process.env.SHOT) await a.screenshot({ path: process.env.SHOT });
+  const loaded = await a.evaluate(() => window.__dm.controls.firing);
+  await a.mouse.down(); await a.mouse.up();
+  await expect.poll(bound).toEqual([TRADER.id + 1, 0, 0]); expect(loaded).toBe(false);
+  await to(200, -200); await a.mouse.down(); await a.mouse.up();
+  await expect.poll(async () => { const [b, x, z] = await bound(); return b === 0 && Math.abs(x - 200) < 8 && Math.abs(z + 200) < 8; }).toBe(true);
+  await expect(a.locator('#bo')).toContainText(/mark on the map|anchor|raising/i);
+  await a.keyboard.press('Escape'); await expect(chart).toBeHidden(); await expect(a.locator('#pause')).toBeHidden();
+  await a.keyboard.press('m'); await expect(chart).toBeVisible(); await a.keyboard.press('m'); await expect(chart).toBeHidden();
   expect(faults).toEqual([]);
 });
