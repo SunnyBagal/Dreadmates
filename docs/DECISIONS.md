@@ -305,3 +305,7 @@
 **No raid goes on for ever.** After about three minutes she comes in to board, after four and a half she runs and throws her cargo over, and a ship with nobody left alive strikes after 20 s.
 
 **Raiders' men have a red outline,** drawn in the shader of their bodies. It must never shine through smoke or fog.
+
+**A tornado comes only in a storm,** one at a time, in 0.55 of storms. It pulls within 80 m and takes a ship within 25 m; outside 50 m full sail beats it. It costs the crew 35 and never kills. The cargo lies in a ring 40 to 90 m out. It keeps 52 m from the side of every rock, and clear of islands, havens and the edge.
+
+**Whoever is thrown falls no faster than 9 m/s,** so they come up in about 7 s. A page pushes swimmers only from ships the server says are still there.
