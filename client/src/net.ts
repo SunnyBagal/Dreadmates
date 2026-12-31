@@ -1,5 +1,5 @@
 import { Client, CloseCode, Predict, type Reconciler, type Room } from '@colyseus/sdk';
-import { FOES, FOE_MEN, FRAME, BODIES, drag, ride, PORT, ROOM, shipOfLevel, stepPlayer, type Arms, type Calling, type Drawing, type Flow, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState, type Swell, type Work } from '@dreadmates/shared';
+import { FOES, FOE_MEN, FRAME, BODIES, drag, ride, PORT, ROOM, shipOfLevel, stepPlayer, type Afloat, type Arms, type Calling, type Drawing, type Flow, type Loot, type PlayerInput, type PlayerState, type ShipDef, type ShipState, type Swell, type Work } from '@dreadmates/shared';
 import { Pull } from './pull.ts';
 import { C, M, RAID, S, Timeline } from './timeline.ts';
 
@@ -111,9 +111,16 @@ export class Net {
   private left = false;
   private keepSeat(): Seat { this.hold = { room: this.room.roomId, token: this.room.reconnectionToken }; seat.keep(this.hold); return this.hold; }
 
+  /** Where the server is, for a page served from here. */
+  private static at(port?: number): string { return `${location.protocol === 'https:' ? 'https' : 'http'}://${location.hostname}:${port ?? PORT}`; }
+  /** How the ship with this code stands. Throws when the server does not answer. */
+  static async ask(code: string, port?: number): Promise<Afloat> {
+    const r = await fetch(`${Net.at(port)}/ship/${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(6000) });
+    return (await r.json() as { is: Afloat }).is;
+  }
+
   static async join(o: JoinOptions): Promise<Net> {
-    const secure = location.protocol === 'https:';
-    const client = new Client(`${secure ? 'https' : 'http'}://${location.hostname}:${o.port ?? PORT}`);
+    const client = new Client(Net.at(o.port));
     const options = { seed: o.seed, storm: o.storm, level: o.level, foe: o.foe, hour: o.hour, mates: o.mates, hero: o.hero, name: o.name, team: o.team, fleet: o.fleet, flag: o.flag };
     const held = o.roomId ? seat.read(o.roomId) : undefined;
     const old = held && await client.reconnect(held.token).catch(() => undefined);
