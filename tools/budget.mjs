@@ -1,10 +1,11 @@
-// Is the game still within its budget? One minute, four players, twelve scenes, looking all the way round in each. Exits with 1 if not.
+// Is the game still within its budget? One minute, four players, a scene for each heavy thing, looking all the way round in each. Exits with 1 if not.
 //   lockf -k /tmp/dreadmates.lock env URL=http://localhost:<client> PORT=<server> node tools/budget.mjs [scene ...]
 // Counts are the same however busy the Mac is, so they are always judged. Times are only judged in a visible window (the default; HEADLESS=1 hides it) and when the load is below 12.
 // SHIP=2 sails the Brig. SHOTS=<folder> keeps a picture of each scene. Build first (`pnpm build`, then `vite preview`): the dev server's pages are slower to start.
 import { chromium } from '@playwright/test';
 import { loadavg } from 'node:os';
-import { ISLANDS, SHIPS, berthOf } from '../shared/src/index.ts';
+import * as rules from '../shared/src/index.ts';
+const { ISLANDS, SHIPS, berthOf } = rules;
 const URL_ = process.env.URL, PORT = process.env.PORT, SHIP = Number(process.env.SHIP ?? 1), QUIET = 12;
 if (!URL_ || !PORT) { console.error('Say which game: URL=http://localhost:<client port> PORT=<server port>. 5173 and 2567 are the game people play on.'); process.exit(1); }
 /** The most each may be. `judge` marks those that only mean something on a quiet machine. */
@@ -20,6 +21,13 @@ const TIMES = { script_ms: 7, p95_ms: 17.5, p99_ms: 33.4 };
 const VISIT = { costly: 24, programs: 60, download_MB: 15, late_shaders: 0 };
 
 const berth = (i) => { const b = berthOf(ISLANDS[i], SHIPS[SHIP - 1].beam); return [b.x, b.z, b.heading]; }, land = (i) => [ISLANDS[i].x + ISLANDS[i].side * 25, ISLANDS[i].z], fight = { at: [0, 0, 0], sail: 1, anchor: 0, speed: 8, pace: 1, foe: { far: 38, bearing: 1.5, heading: 0 }, flood: 0.3 }, DECK = [1, SHIPS[SHIP - 1].deck, 2];
+/** Open sea between the newest island and the one nearest to it, with both ashore in sight if the weather lets us, and far enough off that raiders do not turn away. */
+const between = () => { const a = ISLANDS.at(-1), [b] = ISLANDS.slice(0, -1).sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z)), way = Math.atan2(b.x - a.x, b.z - a.z), far = a.r + 130; return [a.x + Math.sin(way) * far, a.z + Math.cos(way) * far, way]; };
+/**
+ * Everything round 7 adds, all at once. Pirates go by number and the storm by the test commands, so the scene grows by itself as the pieces land: whatever Nix's or Smoke's ultimate is by then, this calls it.
+ * `tornado` is so many metres off our bow; the server passes over what it does not know. `afloat` keeps our ship from sinking under it. What is not in the game yet is listed under the table.
+ */
+const feared = { hour: 19, storm: 1, ...fight, at: between(), sail: 0.6, place: DECK, foe2: { far: 38, bearing: -1.5, heading: 0 }, holdFire: false, whole: true, afloat: true, aces: [1, 2, 4], aces2: [5, 6, 7], tornado: 120, settle: 2500, look: 14000 };
 const SCENES = {
   harbour: { hour: 18, storm: 0, at: berth(0), anchor: 1 },
   fight: { hour: 18, storm: 1, ...fight },
@@ -47,6 +55,9 @@ const SCENES = {
   // Two raiders with four men each, one on either side, and then the same with the sea chart open over it. In `pair` two of each four are heroes, and we look until all four have been at it. Ember goes last, for her turn is the longest.
   pair: { hour: 18, storm: 1, ...fight, place: DECK, foe2: { far: 38, bearing: -1.5, heading: 0 }, holdFire: false, whole: true, aces: [6, 2], aces2: [5, 1], settle: 6000, look: 14000, plays: 4 },
   chart: { hour: 18, storm: 1, ...fight, place: DECK, foe2: { far: 45, bearing: -1.5, heading: 0 }, holdFire: true, key: 'm' },
+  // Nix's ultimate with Smoke's and Marlow's Q, seen by Rook. Then Smoke's ultimate instead: a crew has one at a time, and a fog may hide the rest.
+  feared: { ...feared, acts: [[1, '', 1], [2, 'q', 10], [4, 'q', 9], [3, 'x', 3]] },
+  shrouded: { ...feared, acts: [[1, '', 1], [4, 'q', 9], [2, 'x', 10]] },
   sinking: { hour: 18, storm: 1, ...fight, foe: undefined, place: DECK, flood: 0.985 },
 };
 const HIDDEN = !!process.env.HEADLESS, names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(SCENES);
@@ -78,7 +89,7 @@ const links = await page.evaluate(() => window.links), rows = {}, bad = [];
 for (const name of names) {
   const s = SCENES[name], load = loadavg()[0];
   await page.waitForFunction(() => window.__dm.net().hp > 0, null, { timeout: 30000 });
-  await page.evaluate((s) => { const d = window.__dm, { third, hands, then, mauled, acts, again, key, whole, settle, look, plays, ...m } = s; d.net().room.send('test', { foe: undefined, ...m }); d.thirdPerson(!!third);
+  await page.evaluate((s) => { const d = window.__dm, { third, hands, then, mauled, acts, again, key, whole, afloat, settle, look, plays, ...m } = s; d.net().room.send('test', { foe: undefined, ...m }); d.thirdPerson(!!third);
     d.controls.zoomed = 0; d.controls.item = hands?.item ?? 0;
     setTimeout(() => { if (then) d.net().room.send('test', then); if (hands?.zoom) { const up = setInterval(() => { if (d.controls.zooming) { d.controls.zoomed = hands.zoom; clearInterval(up); } }, 50); } }, 900); }, s);
   // Out from behind the guns, eyes on the raider, and each calls their own.
@@ -86,26 +97,26 @@ for (const name of names) {
     for (const [who, , hero] of s.acts) if (hero) await crew[who - 1].evaluate((hero) => window.__dm.net().room.send('test', { hero }), hero);
     await Promise.all(crew.map((p, n) => p.evaluate(([n, y]) => { const d = window.__dm; d.net().room.send('test', { ult: 100, place: [0.6, y, 2.4 - n * 1.3] }); d.controls.yaw = 1.5; d.controls.pitch = 0.12; }, [n, DECK[1]])));
     await page.waitForTimeout(700);
-    for (const [who, key] of s.acts) await crew[who - 1].keyboard.press(key);
+    for (const [who, key] of s.acts) if (key) await crew[who - 1].keyboard.press(key);
     if (s.again) { await page.waitForTimeout(700); await crew[s.again[0] - 1].keyboard.press(s.again[1]); await page.waitForTimeout(300); await page.evaluate((m) => window.__dm.net().room.send('test', m), { place: [0.6, DECK[1], -3] }); }
   }
-  if (s.whole) await page.evaluate(() => { window.keep = setInterval(() => window.__dm.net().room.send('test', { whole: true }), 200); });
+  if (s.whole) await page.evaluate((flood) => { window.keep = setInterval(() => window.__dm.net().room.send('test', { whole: true, ...flood }), 200); }, s.afloat ? { flood: 0.3, hull: 1 } : {});
   if (s.key) await page.keyboard.press(s.key);
   await page.waitForTimeout(s.settle ?? 2200);
   const r = await page.evaluate(async (ms) => {
     const d = window.__dm, out = { calls: 0, triangles_k: 0 }; window.watch(); window.lookups = 0; d.stats.reset();
     const seen = new Set(), aces = new Set();
-    let frames = 0, made = 0, was = performance.memory.usedJSHeapSize; const began = performance.now(), from = d.controls.yaw;
+    let frames = 0, made = 0, last = 0, long = 0, at = 0, was = performance.memory.usedJSHeapSize; const began = performance.now(), from = d.controls.yaw;
     await new Promise((done) => { const tick = () => {
       const k = (performance.now() - began) / ms, now = performance.memory.usedJSHeapSize;
       for (const [i, f] of [...d.net().voyage.foes].entries()) if (f.aces >> 8 & 3) aces.add(`${i}:${f.aces >> (f.aces >> 10 & 1) * 4 & 15}`);
       for (const w of d.net().voyage.works) if (w.kind) seen.add(w.kind);
-      frames++; if (now > was) made += now - was; was = now;
+      const t = performance.now(); if (last && t - last > long) { long = t - last; at = t - began; } last = t; frames++; if (now > was) made += now - was; was = now;
       out.calls = Math.max(out.calls, d.stats.calls); out.triangles_k = Math.max(out.triangles_k, Math.round(d.stats.triangles / 1000));
       d.controls.yaw = from + k * Math.PI * 2; d.controls.pitch = -0.08;
       if (k < 1) requestAnimationFrame(tick); else done(); }; requestAnimationFrame(tick); });
     const t = d.stats.summary(), a = (n) => +n.toFixed(1);
-    return { ...out, works: [...seen].sort().join(' '), heroes: [...aces].join(' '), garbage_KB: a(made / frames / 1024), lookups: a(window.lookups / frames), script_ms: a(d.stats.cpu), p95_ms: a(t.p95), p99_ms: a(t.p99), worst_ms: a(t.max) };
+    return { ...out, works: [...seen].sort().join(' '), heroes: [...aces].join(' '), garbage_KB: a(made / frames / 1024), lookups: a(window.lookups / frames), script_ms: a(d.stats.cpu), p95_ms: a(t.p95), p99_ms: a(t.p99), worst_ms: a(t.max), worst_at_s: a(at / 1000) };
   }, s.look ?? 4000);
   if (s.plays && r.heroes.split(' ').filter(Boolean).length < s.plays) bad.push(`${name}: only ${r.heroes || 'none'} of the raiders' heroes were at it, so this was not the full scene`);
   await page.evaluate(() => clearInterval(window.keep));
@@ -119,6 +130,11 @@ for (const name of names) {
 start.late_shaders = await page.evaluate((n) => window.links - n, links);
 for (const [k, most] of Object.entries(VISIT)) if (start[k] > most) bad.push(`${k} is ${start[k]}, and may be ${most}${k === 'late_shaders' ? ' (made during play, which halts a frame)' : ''}`);
 console.table(rows); console.log(start); for (const f of new Set(faults)) bad.push(`the page complained: ${f}`);
+// A feared scene without all its parts proves nothing about them, so it says which it had to do without.
+if (names.some((n) => SCENES[n].tornado)) {
+  const has = { 'six islands': ISLANDS.length >= 6, 'the whirlpool': !rules.WORK.CHAIN, 'Smoke': !!rules.HERO.SMOKE, 'all ten heroes among the raiders': Object.keys(rules.ACES).length >= 10, 'a tornado': await page.evaluate(() => 'tornado' in window.__dm.net().voyage) }, not = Object.keys(has).filter((k) => !has[k]);
+  if (not.length) console.log(`Not in the game yet, so not in the feared scene either: ${not.join(', ')}.`);
+}
 console.log(bad.length ? `OVER BUDGET\n  ${bad.join('\n  ')}` : 'Within budget.');
 await browser.close(); await extra.close();
 process.exit(bad.length ? 1 : 0);
