@@ -4,7 +4,7 @@ import { B, type Look } from './bones.ts';
 import { Builder } from './build.ts';
 import type { Env } from './env.ts';
 import { mitt } from './models/hand.ts';
-import { sculpt, sculpted } from './five.ts';
+import { sculpt, sculpted } from './sculpted.ts';
 import { Fencer, layBlade, reachTo } from './fencer.ts';
 import { BUILDS, LOOKS as NEW, NEWCOMERS, chest, crown, manner, pack } from './newcomers.ts';
 import { submerge, surface } from './water.ts';

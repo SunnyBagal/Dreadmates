@@ -210,12 +210,13 @@ const SETS: Record<number, (h: Hand, skin: number, coat: number, trim: number, l
     o.sleeve([{ at: 0.028, r: 0.03, hex: 0x6a4327, k: 0.4 }, { at: 0.0275, r: 0.0375, hex: 0x6a4327, k: 1.3 }, { at: 0.03, r: 0.039, hex: 0x6a4327 }, { at: 0.075, r: 0.0425, hex: 0x6a4327 }, { at: 0.078, r: 0.0415, hex: 0x6a4327, k: 1.3 }, { at: 0.078, r: 0.036, hex: 0x6a4327, k: 0.4 }]); for (const a of [0.041, 0.064]) o.stud(a, Math.PI * 0.92, 0.0408, [0.006, 0.004, 0.006], 0xc79a45);
     rolled(o, 0.115, 0.0515, coat, 3, 3); o.sleeve(run(0.155, 0.0565, coat, 0.004), { seed: 5 }); return o;
   },
-  // The navigator: a neat blue coat, a white shirt beneath it, and a small compass strapped to her wrist.
+  // The navigator: black gloves the lightning went out through, a braided cuff, and a small compass strapped to her wrist.
   [HERO.GALE]: (h, skin, coat, trim, left) => {
-    const o = new Outfit(h, skin); o.wrap(0.006, 0.013, 0.0022, 0x5c3a24);
-    if (left) { o.stud(-0.006, Math.PI, 0.0265, [0.0135, 0.0065, 0.0135], 0xd9a441); o.stud(-0.006, Math.PI, 0.0305, [0.0105, 0.0045, 0.0105], 0xf4efe0, 0); }
-    o.sleeve([...hollow(0.036, 0.0415, trim), { at: 0.036, r: 0.0415, hex: trim }, { at: 0.037, r: 0.0435, hex: trim, k: 1.1 }, { at: 0.044, r: 0.044, hex: trim, fold: 0.0012 }, { at: 0.056, r: 0.045, hex: trim, fold: 0.0016 }, { at: 0.075, r: 0.044, hex: trim, k: 0.5 }], { seed: 4 });
-    turned(o, 0.056, 0.0485, 0.062, 0x2f4d86, 0xe0b04a, 1); for (const g of [2.5, 3.14, 3.78]) o.stud(0.094, g, 0.0565, [0.0065, 0.0045, 0.0065], 0xe8b84c); o.sleeve(run(0.108, 0.053, coat, 0.0036), { seed: 2 }); return o;
+    const o = new Outfit(h, skin); o.glove(0x1d2029, 1, 1, 0.03, 0.0013, (p, _, out) => { out.multiplyScalar(0.95 + blot(p.x * 120, p.y * 120, p.z * 120) * 0.2); });
+    for (const [path, w] of [[[[-0.004, -0.03], [0.006, -0.008], [-0.006, 0.006], [0.01, 0.03], [0.004, 0.05]], 0.0046], [[[-0.006, 0.006], [-0.02, 0.018], [-0.018, 0.036]], 0.0034], [[[0.006, -0.008], [0.024, 0.004], [0.022, 0.022]], 0.0034]] as [[number, number][], number][]) { o.line(path, w * 2, 0.0018, 0x3f8fc4); o.line(path, w, 0.0024, 0xe6fbff); }
+    if (left) { o.wrap(0.006, 0.013, 0.0026, 0x5c3a24); o.stud(-0.006, Math.PI, 0.0272, [0.0135, 0.0065, 0.0135], trim); o.stud(-0.006, Math.PI, 0.0312, [0.0105, 0.0045, 0.0105], 0xf4efe0, 0); }
+    turned(o, 0.046, 0.0475, 0.072, coat, trim, 1); for (const [a, hex] of [[0.066, 0xc27a45], [0.08, 0xdff6ff], [0.094, 0xc27a45]] as const) o.sleeve(Array.from({ length: 6 }, (_, i): Ring => { const g = i / 5 * Math.PI; return { at: a - Math.cos(g) * 0.0032, r: 0.0535 + (a - 0.066) * 0.1 + Math.sin(g) * 0.0028, hex, k: 0.7 + 0.45 * Math.sin(g) }; }), { shine: 0.6 });
+    o.sleeve(run(0.108, 0.053, coat, 0.0036), { seed: 2 }); return o;
   },
   // The trickster: white gloves with three dark seams, a stone too large to be honest, and lace.
   [HERO.SILK]: (h, skin, coat, trim, left) => {

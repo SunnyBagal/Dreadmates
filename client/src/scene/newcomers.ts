@@ -14,7 +14,7 @@ export const lookOf = (hero: number): number => (hero < HERO.GALE ? Math.max(0, 
 export const wearerOf = (look: number): number => (look < 4 ? look + 1 : look < NEWCOMERS ? 0 : look - NEWCOMERS + HERO.GALE);
 
 export const LOOKS: readonly Look[] = [
-  { skin: 0xb87a55, coat: 0x3d5f9e, trim: 0xf2ead6, legs: 0x2a3350, hair: 0xeef1f2, belly: 0.88 }, // Gale: storm cloak, sou'wester, a great brass ring
+  { skin: 0xa36c49, coat: 0x20385a, trim: 0xe0a63c, legs: 0x1a2136, hair: 0xe9eef2, belly: 0.88 }, // Gale: hair and cloak blown to one side, the star of a compass behind her, lightning
   { skin: 0xf0cfae, coat: 0x5a2f6e, trim: 0xd9c25a, legs: 0x211a28, hair: 0x1a141c, belly: 0.84 }, // Silk: stovepipe hat, half a white mask, swallow tails
   { skin: 0x6f4630, coat: 0xe9b32c, trim: 0xf6efe0, legs: 0x7a3f2a, hair: 0x1d1412, belly: 1.3 }, // Saffron: apron, head wrap, a cauldron on the back
   { skin: 0xd8996c, coat: 0xc93f7c, trim: 0x5ec0a5, legs: 0x4a3b63, hair: 0x5a2c17, belly: 0.9 }, // Juno: two great buns, short waistcoat, a pack to steal into

@@ -7,25 +7,25 @@ import { mitt } from './models/hand.ts';
 
 const L = B.legL, R = B.legR;
 /** Cloth below the belt goes with whichever leg is nearer, more the lower it hangs. `stiff` is how much of it stays with the hips. */
-const skirt = (stiff = 0.35, from = 0.72, to = 0.25) => (p: V): Hang => { const k = (1 - stiff) * step(from, to, p[1]), l = step(-0.16, 0.16, p[0]); return [[B.hips, 1 - k], [L, k * l], [R, k * (1 - l)]]; };
+export const skirt = (stiff = 0.35, from = 0.72, to = 0.25) => (p: V): Hang => { const k = (1 - stiff) * step(from, to, p[1]), l = step(-0.16, 0.16, p[0]); return [[B.hips, 1 - k], [L, k * l], [R, k * (1 - l)]]; };
 /** Cloth over the shoulders goes a little with the arms. */
-const cape = (k = 0.4) => (p: V): Hang => { const a = k * step(0.2, 0.42, Math.abs(p[0])); return [[B.torso, 1 - a], [p[0] > 0 ? B.armL : B.armR, a]]; };
+export const cape = (k = 0.4) => (p: V): Hang => { const a = k * step(0.2, 0.42, Math.abs(p[0])); return [[B.torso, 1 - a], [p[0] > 0 ? B.armL : B.armR, a]]; };
 /** Hands as the others have them, on the ends of the arms. */
-function hands(c: Clay, skin: number, size = 1.4): void {
+export function hands(c: Clay, skin: number, size = 1.4): void {
   for (const s of [1, -1] as const) { const b = new Builder(); b.color(0xffffff); mitt(b, s, [s * 0.385, 0.6, 0.012], size, size * 0.0128); c.on = s > 0 ? B.handL : B.handR; c.color(skin); c.lay(b.build()); }
 }
 /** An arm from the shoulder to the wrist, bending softly at the elbow. `r` is its thickness at the shoulder, above the elbow, below it and at the wrist. */
-function arm(c: Clay, s: 1 | -1, r: [number, number, number, number], seg = 9): void {
+export function arm(c: Clay, s: 1 | -1, r: [number, number, number, number], seg = 9): void {
   const up = s > 0 ? B.armL : B.armR, low = s > 0 ? B.handL : B.handR; c.on = (p) => { const k = step(0.92, 0.82, p[1]); return [[up, 1 - k], [low, k]]; };
   c.tube([[s * 0.27, 1.17, 0], [s * 0.315, 1.12, 0], [s * 0.34, 1.0, 0], [s * 0.36, 0.89, 0], [s * 0.37, 0.8, 0], [s * 0.38, 0.69, 0]], [r[0] * 0.75, r[0], (r[0] + r[1]) / 2, r[1], r[2], r[3]], seg, { up: [0, 0, 1] });
 }
 /** A leg in trousers, bending at the knee. */
-function leg(c: Clay, s: 1 | -1, r: [number, number, number], foot = 0.1, seg = 9): void {
+export function leg(c: Clay, s: 1 | -1, r: [number, number, number], foot = 0.1, seg = 9): void {
   const up = s > 0 ? L : R, low = s > 0 ? B.footL : B.footR; c.on = (p) => { const k = step(0.44, 0.33, p[1]); return [[up, 1 - k], [low, k]]; };
   c.tube([[s * 0.12, 0.76, 0], [s * 0.13, 0.6, 0], [s * 0.13, 0.42, 0.005], [s * 0.13, 0.34, 0], [s * 0.13, foot, -0.005]], [r[0], r[0], r[1], r[1], r[2]], seg, { caps: [false, true] });
 }
 /** A boot with a heel and a turned-over top. */
-function boot(c: Clay, s: 1 | -1, hex: number, top: number, o: { r?: number; cuff?: number; toe?: number } = {}): void {
+export function boot(c: Clay, s: 1 | -1, hex: number, top: number, o: { r?: number; cuff?: number; toe?: number } = {}): void {
   const r = o.r ?? 0.098; c.on = s > 0 ? B.footL : B.footR; const x = s * 0.13;
   c.color(hex); c.tube([[x, top, -0.005], [x, 0.2, -0.008], [x, 0.1, 0]], [r * 1.18, r, r * 0.98], 10, { caps: [false, false] });
   c.loft([ring([x, 0.13, 0.01], r * 0.95, r * 1.02, 12), ring([x + s * 0.004, 0.085, 0.05], r * 1.08, r * 1.65, 12, { square: 2.4 }), ring([x + s * 0.004, 0.035, 0.062], r * 1.14, r * 1.84 + (o.toe ?? 0), 12, { square: 2.4 })]);
@@ -109,7 +109,7 @@ interface Face { skin: number; /** How wide the jaw is against the cheeks, and h
 const FACE: [y: number, rx: number, rz: number, z: number][] = [[1.18, 0.05, 0.05, 0.07], [1.2, 0.12, 0.115, 0.055], [1.25, 0.18, 0.165, 0.035], [1.31, 0.212, 0.2, 0.015], [1.38, 0.23, 0.219, 0.005], [1.46, 0.236, 0.222, 0], [1.55, 0.218, 0.208, -0.008], [1.62, 0.165, 0.16, -0.015], [1.665, 0.02, 0.02, -0.02]];
 type Skin = (x: number, y: number, lift?: number) => V;
 /** The head, with eyes, brows, nose and ears. Gives back the way to lay things on its skin. */
-function face(c: Clay, f: Face): Skin {
+export function face(c: Clay, f: Face): Skin {
   c.on = B.head; const far = f.long ?? 1, rows = FACE.map(([y, rx, rz, z]): [number, number, number, number] => [y < 1.4 ? 1.4 + (y - 1.4) * far : y, rx * (y < 1.38 ? mix(1, f.jaw, step(1.4, 1.24, y)) : 1), rz, z]);
   const on: Skin = (x, y, lift = 0) => { let k = 0; while (k < rows.length - 2 && rows[k + 1][0] < y) k++; const [a, b] = [rows[k], rows[k + 1]], t = Math.min(1, Math.max(0, (y - a[0]) / (b[0] - a[0]))), rx = mix(a[1], b[1], t), u = Math.min(0.98, Math.abs(x) / rx); return [x, y, mix(a[3], b[3], t) + mix(a[2], b[2], t) * Math.sqrt(1 - u * u) + lift]; };
   c.color(f.skin); const rings = rows.map(([y, rx, rz, z]) => ring([0, y, z], rx, rz, 14)); c.loft(rings, { shade: f.paint ? (r, i) => f.paint!(rings[r][i]) : undefined });
@@ -128,19 +128,19 @@ function face(c: Clay, f: Face): Skin {
   return on;
 }
 /** A mouth: from corner to corner, how high its two lips run there, dark within, and teeth if they show. */
-function mouth(c: Clay, on: Skin, x0: number, x1: number, top: (t: number) => number, low: (t: number) => number, teeth = 0, lip = 0x7a3526): void {
+export function mouth(c: Clay, on: Skin, x0: number, x1: number, top: (t: number) => number, low: (t: number) => number, teeth = 0, lip = 0x7a3526): void {
   const strip = (a: (t: number) => number, b: (t: number) => number, lift: number, from = 0, to = 1): void => c.loft([a, b].map((f) => Array.from({ length: 7 }, (_, i): V => { const t = mix(from, to, i / 6); return on(mix(x0, x1, t), f(t), lift); })), { open: true });
   c.color(0x3a1210); strip(top, low, 0.004); if (teeth) { c.color(0xfff4dc); strip((t) => top(t) - 0.002, (t) => mix(top(t), low(t), teeth), 0.0075, 0.06, 0.94); }
   c.color(lip); c.tube(Array.from({ length: 7 }, (_, i): V => on(mix(x0, x1, i / 6), low(i / 6) - 0.002, 0.003)), [0.002, 0.005, 0.0075, 0.0085, 0.0075, 0.005, 0.002], 5);
 }
 /** Rope: a tube with its lay painted on. */
-const rope = (c: Clay, path: V[], r: number, hex = 0xc9a466, seg = 6): void => { c.color(hex); c.tube(path, path.map(() => r), seg, { shade: (k, i) => ((k + i) % 2 ? 1.18 : 0.72) }); };
-const arc = (n: number, f: (t: number) => V): V[] => Array.from({ length: n + 1 }, (_, i) => f(i / n));
+export const rope = (c: Clay, path: V[], r: number, hex = 0xc9a466, seg = 6): void => { c.color(hex); c.tube(path, path.map(() => r), seg, { shade: (k, i) => ((k + i) % 2 ? 1.18 : 0.72) }); };
+export const arc = (n: number, f: (t: number) => V): V[] => Array.from({ length: n + 1 }, (_, i) => f(i / n));
 
 /** A bright cord along an edge, so the colour stops where the cloth does. */
-const edge = (c: Clay, path: V[], hex: number, r = 0.0095): void => { c.color(hex); c.shine = 0.7; c.tube(path, path.map(() => r), 4); c.shine = 0; };
+export const edge = (c: Clay, path: V[], hex: number, r = 0.0095): void => { c.color(hex); c.shine = 0.7; c.tube(path, path.map(() => r), 4); c.shine = 0; };
 /** A long flat leaf, for feathers and fins: from its root to its tip, `w` wide, facing `up`, with a spine down the middle. */
-const leaf = (c: Clay, a: V, b: V, w: number, up: V, bow = 0.02): void => {
+export const leaf = (c: Clay, a: V, b: V, w: number, up: V, bow = 0.02): void => {
   const d: V = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], x: V = [d[1] * up[2] - d[2] * up[1], d[2] * up[0] - d[0] * up[2], d[0] * up[1] - d[1] * up[0]], l = Math.hypot(...x) || 1;
   c.loft([[0, 0.45], [0.35, 1], [0.75, 0.8], [1, 0.03]].map(([t, k]) => [-1, 0, 1].map((e): V => { const q = e * k * w / l, m = (e ? 0 : bow * k) + Math.sin(t * Math.PI) * bow; return [a[0] + d[0] * t + x[0] * q + up[0] * m, a[1] + d[1] * t + x[1] * q + up[1] * m, a[2] + d[2] * t + x[2] * q + up[2] * m]; })), { open: true, lining: 0x100e14, shade: (r, i) => (i === 1 ? 1.5 : 0.9) * (0.75 + r * 0.16) });
 };
@@ -336,7 +336,5 @@ function tully(c: Clay, K: Look): void {
   c.color(0xf0c23a); c.tube([[0.262, 1.49, -0.09], [0.258, 1.52, 0.12]], [0.012, 0.012], 6); c.color(0x2a1a14); c.tube([[0.258, 1.52, 0.12], [0.257, 1.524, 0.148]], [0.011, 0.001], 5);
 }
 
-/** What each hero of the five looks like, by look. */
-const MAKERS: Record<number, (c: Clay, K: Look) => void> = { 0: rook, 1: ember, 2: nix, 3: tully, 13: smoke };
-export const sculpted = (who: number): boolean => who in MAKERS;
-export function sculpt(who: number, K: Look): ReturnType<Clay['build']> { const c = new Clay(); MAKERS[who](c, K); return c.build(); }
+/** What each of the five looks like, by look. */
+export const FIVE: Record<number, (c: Clay, K: Look) => void> = { 0: rook, 1: ember, 2: nix, 3: tully, 13: smoke };
