@@ -15,7 +15,7 @@ export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let browser;
 export const close = async () => { await browser?.close(); };
 
-export async function crew(heroes, { line = 'far', seed = 5, mates = 0, query = '', view = '', width = 960, height = 540, dpr = 0.5 } = {}) {
+export async function crew(heroes, { line = 'far', seed = 5, mates = 0, hour = 11, query = '', view = '', width = 960, height = 540, dpr = 0.5 } = {}) {
   browser ??= await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
   const ps = [], lines = [], faults = [], kinds = [line].flat(), ctxs = [];
   let room = '';
@@ -24,7 +24,7 @@ export async function crew(heroes, { line = 'far', seed = 5, mates = 0, query = 
     lines.push(l); ctxs.push(ctx);
     p.on('pageerror', (e) => faults.push(`${i}: ${e.message}`)); p.on('console', (m) => { if (m.type() === 'error') faults.push(`${i}: ${m.text().slice(0, 300)}`); });
     const t = Date.now();
-    await p.goto(`${URL_}/?test=1&dpr=${dpr}&seed=${seed}&storm=0&hour=11&mates=${mates}&hero=${hero}&port=${l.port}${room && `&room=${room}`}${query}`);
+    await p.goto(`${URL_}/?test=1&dpr=${dpr}&seed=${seed}&storm=0&hour=${hour}&mates=${mates}&hero=${hero}&port=${l.port}${room && `&room=${room}`}${query}`);
     await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 45000 });
     p.took = Date.now() - t;
     await p.evaluate(() => {
