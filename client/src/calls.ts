@@ -1,4 +1,4 @@
-import { CHARGE, MOVES, PAIRS, charges, heroOf, waiting } from '@dreadmates/shared';
+import { CHARGE, GRANDS, MOVES, PAIRS, charges, heroOf, shipToWorld, waiting, type Vec3 } from '@dreadmates/shared';
 import { ABLE } from './choose.ts';
 import type { View } from './heroes/part.ts';
 import { port } from './look.ts';
@@ -21,7 +21,8 @@ export class Calls {
   /** When we called ours, by the page's clock: the server's word of it is then no news. */
   private mine = -9;
   /** Whoever is calling now, for the light over them. */
-  private flare = { slot: -1, left: 0 };
+  private flare = { slot: -1, left: 0, /** which of a raider's men it is, if it is one of theirs */ foe: -1, man: 0 };
+  private spot: Vec3 = { x: 0, y: 0, z: 0 };
 
   constructor() {
     const hud = document.getElementById('hud')!;
@@ -96,9 +97,9 @@ export class Calls {
     const u = MOVES[hero]?.ult, p = slot === v.net.slot ? v.net.self : v.net.mateAt(slot);
     if (!u) return;
     this.who.textContent = slot === v.net.slot ? u.name : `${p?.name || heroOf(hero)?.name}: ${u.name}`; this.cry.textContent = u.shout;
-    this.shout.classList.remove('lost', 'on'); void this.shout.offsetWidth; this.shout.classList.add('on'); this.bar.hidden = false;
+    this.shout.classList.remove('lost', 'on', 'foe'); void this.shout.offsetWidth; this.shout.classList.add('on'); this.bar.hidden = false;
     this.from = t; this.at = t + u.warn; this.shows.shout = u.warn + STAYS;
-    this.flare.slot = slot; this.flare.left = u.warn;
+    this.flare.slot = slot; this.flare.foe = -1; this.flare.left = u.warn;
     const g = v.crew[slot]?.group.position;
     v.audio.roar(slot === v.net.slot || !g ? 0 : g.distanceTo(v.camera.position), hero);
   }
@@ -112,6 +113,28 @@ export class Calls {
     this.flare.left = 0; this.shout.classList.add('lost'); this.bar.hidden = true; this.cry.textContent = 'Stopped short!'; this.shows.shout = 1.6;
     v.audio.dull();
   }
+  /** One of a raider's heroes calls theirs: in the enemy's colour, with a flare from whoever is to be shot. */
+  theirs(m: { k: string; foe: number; man: number; hero: number; t: number }, v: View): void {
+    const u = MOVES[m.hero]?.ult, g = GRANDS[m.hero], from = this.place(m.foe, m.man, v);
+    if (!u || !g) return;
+    const mine = this.flare.foe === m.foe;
+    if (m.k === 'on') return;
+    if (m.k === 'lost') {
+      if (!mine) return;
+      this.flare.left = 0; this.shout.classList.add('lost'); this.bar.hidden = true; this.cry.textContent = 'Shouted down!'; this.shows.shout = 1.6;
+      return v.audio.met();
+    }
+    const name = v.net.voyage.foes[m.foe]?.called?.split(' ')[m.man];
+    this.who.textContent = `${name || heroOf(m.hero)?.name}: ${u.name}`; this.cry.textContent = u.shout;
+    this.shout.classList.remove('lost', 'on'); void this.shout.offsetWidth; this.shout.classList.add('on', 'foe'); this.bar.hidden = false;
+    this.from = m.t; this.at = m.t + g.warn; this.shows.shout = g.warn + STAYS;
+    Object.assign(this.flare, { slot: -1, foe: m.foe, man: m.man, left: g.warn });
+    v.audio.roar(Math.hypot(from.x - v.camera.position.x, from.z - v.camera.position.z) * 0.6, m.hero);
+  }
+  private place(foe: number, man: number, v: View): Vec3 {
+    const f = v.fight.foes[foe], at = f.men.place(man);
+    return shipToWorld(f.pose, at.x, at.y, at.z, this.spot);
+  }
   pair(m: { id: string; a: number; b: number }, v: View): void {
     const p = PAIRS.find((o) => o.id === m.id);
     if (!p) return;
@@ -124,9 +147,9 @@ export class Calls {
   /** Sparks going up from whoever is calling, like a signal rocket: seen from the masthead and from the raider's deck. */
   private burn(v: View, slot: number): void {
     const f = this.flare;
-    if (f.left <= 0) { if (slot < 0) f.slot = -1; return; }
+    if (f.left <= 0) { if (slot < 0) f.slot = -1; f.foe = -1; return; }
     f.left -= v.dt;
-    const g = v.crew[f.slot]?.group.position, at = f.slot === v.net.slot ? v.feet : g, r = Math.random;
+    const g = v.crew[f.slot]?.group.position, at = f.foe >= 0 ? this.place(f.foe, f.man, v) : f.slot === v.net.slot ? v.feet : g, r = Math.random;
     if (!at) return;
     for (let n = r() < v.dt * 70 ? 1 : 0; n > 0; n--) v.fight.fx.puffAt(at.x + (r() - 0.5) * 0.7, at.y + 2.1 + r() * 0.5, at.z + (r() - 0.5) * 0.7, (r() - 0.5) * 2.4, 7 + r() * 7, (r() - 0.5) * 2.4, 0.16 + r() * 0.16, 0.7 + r() * 0.5, 1, 0.9);
   }

@@ -76,6 +76,11 @@ export class Raiders implements Targets {
   private tell(): void { const all = this.st.foes[this.foe.id].fencers; for (let i = 0; i < POSTS.length; i++) { const n = Math.ceil(this.health(i) * 100); if (all[i].hp !== n) all[i].hp = n; } }
   /** So much back for each who still stands. */
   feed(by: number): void { for (let i = 0; i < POSTS.length; i++) if (this.hp[i] > 0) this.hp[i] = Math.min(i ? RAIDERS.health : RAIDERS.captain, this.hp[i] + by); }
+  /** Everybody fed, and whoever has been felled on his feet again with this share of himself. Not those who went over the side of ours. */
+  rouse(share: number): void {
+    this.feed(1e3);
+    for (let i = 0; i < POSTS.length; i++) if (this.hp[i] <= 0 && !this.fencers.men[i].over) { this.hp[i] = share * (i ? RAIDERS.health : RAIDERS.captain); this.wait[i] = RAIDERS.every; this.bit(1 << i, true); }
+  }
   private bit(b: number, on: boolean): void { const { foe } = this, m = on ? foe.men | b : foe.men & ~b; if (m !== foe.men) foe.men = m; }
 
   /** Once a step. `there` is false when she is not about, and `quiet` holds their fire. */

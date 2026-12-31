@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACE, ACES, FRAME, HERO, HP, PLAY, RAIDERS, STATION, aceAt, aceOf, acePlay, dealAces, rng } from '@dreadmates/shared';
+import { ACE, ACES, GRAND, GRANDS, FRAME, HERO, HP, PLAY, RAIDERS, STATION, aceAt, aceGrand, aceOf, acePlay, dealAces, rng } from '@dreadmates/shared';
 import { veiled } from '../../server/src/tricks.ts';
 import { TestRoom } from './room.ts';
 
@@ -54,5 +54,34 @@ describe('heroes who sail with the raiders', () => {
     const w = meet([HERO.SILK, HERO.GALE]); Object.assign(w.a, { frame: FRAME.FOE, x: 0.3, y: 1.5, z: 0.2, station: STATION.NONE, grounded: true });
     let any = false; w.until(() => (any ||= w.play() !== PLAY.READY), 12); expect(any).toBe(false);
     const v = meet([HERO.SILK, HERO.GALE]); v.f.crew.strike(2, 999); v.f.crew.strike(3, 999); v.until(() => (any ||= v.play() !== PLAY.READY), 14); expect(any).toBe(false);
+  });
+});
+
+describe('the one ultimate each raider has', () => {
+  const ALL = [HERO.ROOK, HERO.EMBER, HERO.TULLY, HERO.GALE, HERO.SAFFRON];
+  /** Something for each of them to be called over. */
+  const cause = (w: ReturnType<typeof meet>, h: number) => { if (h === HERO.TULLY) { w.f.alarm = true; for (const z of [-2, 0, 2, 4]) w.f.hurts.strike(2, z, 1); } if (h === HERO.SAFFRON) { w.f.crew.strike(1, 999, 0, 0, 0, true, false); w.f.crew.strike(3, 60, 0, 0, 0, true, false); } };
+  const big = (w: ReturnType<typeof meet>) => aceGrand(w.r.state.foes[0].aces), cries = (w: ReturnType<typeof meet>) => w.room.sent.filter((m) => m.type === 'ult' && m.m.foe !== undefined).map((m) => m.m.k);
+  const call = (h: number, far = h === HERO.GALE ? 80 : 20) => { const w = meet([h], far); cause(w, h); w.f.aces.hasten(); w.until(() => big(w), 40); return w; };
+  it.each(ALL)('hero %i screams it with a warning, and one hit in that time stops it for good', (h) => {
+    const w = call(h);
+    expect(big(w)).toBe(true); expect(cries(w)).toEqual(['call']); expect(GRANDS[h].warn).toBeGreaterThanOrEqual(2);
+    w.f.crew.strike(ACE.man, 5, 0, 0, 0, true, false); w.step();
+    expect(big(w)).toBe(false); expect(cries(w)).toEqual(['call', 'lost']);
+    let again = false; w.until(() => (again ||= big(w)), 40); expect(again).toBe(false);
+  });
+  it('does what the hero is known for, once', () => {
+    const done = (h: number) => { const w = call(h); w.until(() => cries(w).includes('on'), 6); return w; };
+    const rook = done(HERO.ROOK); rook.until(() => false, 2); expect(rook.men.filter((m) => m.over)).toHaveLength(3); expect(rook.men[0].over).toBe(false);
+    expect(done(HERO.EMBER).f.tricks.hot).toBe(GRAND.balls);
+    expect(done(HERO.TULLY).f.hurts.open).toBe(0);
+    const supper = done(HERO.SAFFRON); expect(supper.f.crew.up(1)).toBe(true); expect(supper.f.crew.health(1)).toBeCloseTo(GRAND.up, 1); expect(supper.f.crew.health(3)).toBe(1);
+    const gale = done(HERO.GALE); let high = 0; const s = gale.r.state; expect(s.swell.from).toBeGreaterThan(0);
+    const { x, z, dir } = s.swell; expect(Math.sin(dir) * (gale.r.sim.x - x) + Math.cos(dir) * (gale.r.sim.z - z)).toBeLessThan(0); gale.until(() => { high = Math.max(high, gale.r.pose.y); return false; }, 6); expect(high).toBeGreaterThan(2);
+  });
+  it('never comes together with another of theirs, and leaves two seconds between', () => {
+    const w = meet([HERO.EMBER, HERO.GALE, HERO.SILK, HERO.ROOK]), begun: number[] = []; let was: number = PLAY.READY;
+    for (let n = 0; n < 60 * 90; n++) { w.step(); const p = w.play(); if (p === PLAY.WARNING && was !== PLAY.WARNING) begun.push(w.r.state.t); was = p; }
+    expect(begun.length).toBeGreaterThan(4); for (let i = 1; i < begun.length; i++) expect(begun[i] - begun[i - 1]).toBeGreaterThan(2);
   });
 });

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ACE, FOES, HERO, PLAY, aceAt, aceOf, acePlay, RAIDER, TRICK, clamp, deckHeight, hullHalfWidth, playOf, railSpot, shipToWorld, spotOf, trickMan, trickOf, worldToShip, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import { ACE, FOES, HERO, PLAY, aceAt, aceGrand, aceOf, acePlay, RAIDER, TRICK, clamp, deckHeight, hullHalfWidth, playOf, railSpot, shipToWorld, spotOf, trickMan, trickOf, worldToShip, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
 import type { FoeView } from './foe.ts';
 import type { BattleFx } from './scene/battle.ts';
@@ -46,7 +46,7 @@ export class TrickView {
     this.one(f, f.id, f.seen ? trickOf(byte) : 0, playOf(byte), trickMan(byte), HANDS_AT[trickOf(byte)], spotOf(byte), def, ours, fx, audio, ear, speed, t, dt);
     const which = aceAt(aces), h = aceOf(aces, which), p = acePlay(aces), look = LOOKS[h] ?? 0;
     // Only Silk's smoke and Gale's lull go on being seen after the warning.
-    this.one(f, FOES + f.id, f.seen && p && (p === PLAY.WARNING || h === HERO.SILK || h === HERO.GALE) ? look : 0, p, ACE.men[which], heroHands(h), 0, def, ours, fx, audio, ear, speed, t, dt);
+    this.one(f, FOES + f.id, f.seen && p && (p === PLAY.WARNING || !aceGrand(aces) && (h === HERO.SILK || h === HERO.GALE)) ? look : 0, p, ACE.men[which], heroHands(h), 0, def, ours, fx, audio, ear, speed, t, dt);
   }
   private one(f: FoeView, seat: number, kind: number, now: number, man: number, hands: number, spot: number, def: ShipDef, ours: Pose, fx: BattleFx, audio: Audio, ear: THREE.Vector3, speed: number, t: number, dt: number): void {
     const e = this.each[seat], play = kind ? now : 0, at = f.men.place(man), far = Math.hypot(f.pose.x - ear.x, f.pose.z - ear.z);

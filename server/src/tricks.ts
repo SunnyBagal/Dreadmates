@@ -1,5 +1,6 @@
-import { FOE_MEN, GRAPNEL, HOTSHOT, PLAY, RAIDER, SMOKE, TRICK, TRICKS, WORK, nearSpot, onFoe, packTrick, passes, railSpot, shipToWorld, worldToShip, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import { FOE_MEN, GRAND, GRAPNEL, HOTSHOT, PLAY, RAIDER, SMOKE, TRICK, TRICKS, WORK, nearSpot, onFoe, packTrick, passes, railSpot, shipToWorld, worldToShip, type Pose, type ShipDef, type Vec3 } from '@dreadmates/shared';
 import { MOOD } from './captain.ts';
+import type { Stage } from './aces.ts';
 import type { Foe, Sim } from './foe.ts';
 import type { VoyageState } from './schema.ts';
 import type { Hit, Targets } from './targets.ts';
@@ -20,6 +21,8 @@ export class Tricks {
   hot = 0;
   /** What the line can still take, and where on our rail it holds, in our ship's space. */
   tough = 0; private spot = 0; readonly holds: Vec3 = { x: 0, y: 0, z: 0 };
+  /** Shared with the heroes of both raiders: one big thing at a time. */
+  stage: Stage = { free: 0 };
   private w: Vec3 = { x: 0, y: 0, z: 0 };
   private foe: Foe; private st: VoyageState;
   constructor(st: VoyageState, foe: Foe) { this.st = st; this.foe = foe; }
@@ -52,11 +55,11 @@ export class Tricks {
     const { foe } = this, far = Math.hypot(foe.x - ours.x, foe.z - ours.z), k = TRICKS[this.kind as 1], { crew } = foe;
     if (!foe.sailing || foe.boarded || !crew || foe.adrift || quiet) { if (this.play) this.end(); return; }
     if (this.play === PLAY.READY) {
-      if (!this.now && ((this.rest -= dt) > 0 || !this.wants(far))) return;
+      if (!this.now && ((this.rest -= dt) > 0 || this.st.t < this.stage.free || !this.wants(far))) return;
       this.now = false;
       this.man = this.hand();
       if (this.man < 0) return;
-      this.play = PLAY.WARNING; this.left = k.warn; this.show();
+      this.play = PLAY.WARNING; this.left = k.warn; this.stage.free = this.st.t + k.warn + GRAND.apart; this.show();
       send('news', this.kind === TRICK.SMOKE ? 'trick-smoke' : this.kind === TRICK.HOT ? 'trick-hot' : 'trick-hook');
       return;
     }
