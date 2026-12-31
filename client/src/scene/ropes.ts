@@ -4,6 +4,8 @@ import type { V } from './build.ts';
 
 /** Tarred standing rigging, and paler hemp for what is hauled on. */
 export const TARRED = 0x1f1915, HEMP = 0x6f5c42, BLOCK = 0x3a281a;
+/** What hangs within arm's length of your eye is not drawn, or a rope or a sail you walk past would shut out the view. */
+const OFF_THE_EYE = 'if (dot(vViewPosition, vViewPosition) < 0.8) discard;';
 /** An end that goes with a yard: how much of the yard's swing it takes, and how far it rises when the sail comes in. One that is `loose` is taken in with its sail, to its other end. */
 export interface End { swing?: number; lift?: number; loose?: boolean }
 
@@ -73,7 +75,7 @@ export class RopesMesh {
         mvPosition.xyz += vSide * wide;
         gl_Position = projectionMatrix * mvPosition;`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin; varying vec3 vSide;')
-        .replace('#include <map_fragment>', '#include <map_fragment>\nif (vThin < 0.08) discard; diffuseColor.a = vThin;')
+        .replace('#include <map_fragment>', `#include <map_fragment>\n${OFF_THE_EYE} if (vThin < 0.08) discard; diffuseColor.a = vThin;`)
         // Lit as a round thing: outwards at its edges, towards you in the middle.
         .replace('#include <normal_fragment_maps>', 'normal = normalize(vSide * 0.9 + normalize(vViewPosition) * 0.5);');
     };

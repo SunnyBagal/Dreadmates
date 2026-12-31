@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BASKETS, BTN, COUNTER_AT, CUTTER, LOAD, DT, FRAME, HOARD_AT, ISLANDS, PIER, PLAYER, SHIPS, STATION, Sea, TRADER, TRADER_AT, ashoreFrom, berthOf, deckHeight, digSite, groundHeight, hopAshore, hullHalfWidth, inland, islandAt, islandInSight, keepAfloat, landFloor, rng, shelter, shipPose, siteCount, stepPlayer, stepShip,
+  BASKETS, BTN, COUNTER_AT, CUTTER, LOAD, DT, FRAME, HOARD_AT, ISLANDS, PIER, PLACES_ON, PLAYER, SHIPS, STATION, Sea, TRADER, TRADER_AT, ashoreFrom, berthOf, deckHeight, digSite, groundHeight, hopAshore, hullHalfWidth, inland, islandAt, islandInSight, keepAfloat, landFloor, rng, shelter, shipPose, siteCount, stepPlayer, stepShip,
   SHOP, atTrader, shopWalls, walledAt,
   type PlayerInput, type PlayerState,
 } from '@dreadmates/shared';
@@ -66,7 +66,7 @@ describe.each(ISLANDS)('$name', (isle) => {
         stack.push([X, Z]);
       }
     }
-    const goals = [...BASKETS.filter((b) => islandAt(b.x, b.z) === isle), ...(isle.sites.length ? Array.from({ length: siteCount }, (_, i) => digSite(i)) : []), ...(isle.trader ? [COUNTER_AT] : []), ...(isle.lair ? [HOARD_AT, ...isle.lair.guards.map((g) => ({ x: isle.x + g.x, z: isle.z + g.z }))] : [])];
+    const goals = [...BASKETS.filter((b) => islandAt(b.x, b.z) === isle), ...Array.from({ length: siteCount }, (_, i) => digSite(i)).filter((o) => o.isle === isle), ...PLACES_ON[isle.id], ...(isle.trader ? [COUNTER_AT] : []), ...(isle.lair ? [HOARD_AT, ...isle.lair.guards.map((g) => ({ x: isle.x + g.x, z: isle.z + g.z }))] : [])];
     expect(goals.length).toBeGreaterThan(0);
     for (const g of goals) { expect(blocked(g.x, g.z), JSON.stringify(g)).toBe(false); expect(seen[key(g.x, g.z)], JSON.stringify(g)).toBe(1); }
   });

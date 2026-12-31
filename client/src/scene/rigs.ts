@@ -1,4 +1,4 @@
-import { deckHeight, lerp, type ShipDef } from '@dreadmates/shared';
+import { deckHeight, lerp, overSprit, spritRoot, spritTip, spritTop, type ShipDef } from '@dreadmates/shared';
 import type { V } from './build.ts';
 
 /** One sail as the sailmaker cuts it, in the ship's own space. */
@@ -28,27 +28,32 @@ export interface Stay { from: V; to: V; clew?: V }
 export interface Rig { masts: Pole[]; /** The tip of her bowsprit. */ tip: V; stays: Stay[]; gaff?: { tack: V; clew: V; throat: V; peak: V }; sails: Cut[] }
 
 /** How each is rigged above and beside the one yard that `ShipDef` knows. The main yard and the foot of its sail never move, so the helmsman sees under it what he always saw. */
-interface Plan { top: number; upper: Yard[]; out: number; up: number; fore?: { z: number; r: number; top: number; stand?: number; yards: Yard[] }; /** Along the bowsprit where each headsail starts, how high up the foremost mast it goes, and its free corner. */ heads: [number, number, number, number][]; between?: [number, number, number]; gaff?: { tack: [number, number]; clew: [number, number]; throat: number; peak: [number, number] } }
+interface Plan { top: number; upper: Yard[]; fore?: { z: number; r: number; top: number; stand?: number; yards: Yard[] }; /** Along the bowsprit where each headsail starts, how high up the foremost mast it goes, and its free corner. */ heads: [number, number, number, number][]; between?: [number, number, number]; gaff?: { tack: [number, number]; clew: [number, number]; throat: number; peak: [number, number] } }
 const PLANS: Record<number, Plan> = {
   // The Sloop: small and quick, with a great sail along the ship behind the mast.
-  4: { top: 13.8, upper: [{ yard: 12.9, half: 1.9, clew: 8.1, wide: 2.5, arch: 2.9 }], out: 3.9, up: 1.15,
+  4: { top: 13.8, upper: [{ yard: 12.9, half: 1.9, clew: 8.1, wide: 2.5, arch: 2.9 }],
     heads: [[0.97, 12.2, 3.1, 5], [0.12, 7.6, 2.5, 4.1]], gaff: { tack: [4.6, -0.25], clew: [4.75, -4.7], throat: 7.5, peak: [9.6, -3.7] } },
-  1: { top: 17, upper: [{ yard: 15.8, half: 2.4, clew: 9.85, wide: 3.15, arch: 3.1 }], out: 4.9, up: 1.4,
+  1: { top: 17, upper: [{ yard: 15.8, half: 2.4, clew: 9.85, wide: 3.15, arch: 3.1 }],
     heads: [[0.97, 15.2, 4.6, 5.5], [0.5, 10.3, 4, 4.8], [0.1, 8.4, 3, 4.8]] },
-  // The Brig: a foremast right up in her bows, where nobody can walk.
-  2: { top: 29.2, upper: [{ yard: 23.4, half: 4, clew: 16.6, wide: 5.1, arch: 3.4 }, { yard: 27.8, half: 2.8, clew: 23.7, wide: 3.7, arch: 0.8 }], out: 7, up: 2.2,
-    fore: { z: 12.05, r: 0.25, top: 25.2, stand: 15.9, yards: [{ yard: 15.2, half: 3.4, clew: 10.3, wide: 3.7, arch: 0.8 }, { yard: 20.4, half: 2.6, clew: 15.5, wide: 3.2, arch: 1 }, { yard: 24.1, half: 1.8, clew: 20.7, wide: 2.4, arch: 0.6 }] },
+  // The Brig: a foremast on her raised bow, with room to pass it on either side.
+  2: { top: 29.2, upper: [{ yard: 23.4, half: 4, clew: 16.6, wide: 5.1, arch: 3.4 }, { yard: 27.8, half: 2.8, clew: 23.7, wide: 3.7, arch: 0.8 }],
+    fore: { z: 10, r: 0.25, top: 25.2, stand: 15.9, yards: [{ yard: 15.2, half: 3.4, clew: 10.3, wide: 3.7, arch: 0.8 }, { yard: 20.4, half: 2.6, clew: 15.5, wide: 3.2, arch: 1 }, { yard: 24.1, half: 1.8, clew: 20.7, wide: 2.4, arch: 0.6 }] },
     heads: [[0.98, 23.4, 14.6, 9], [0.6, 18.6, 13.6, 7]], between: [22.4, 11, 0.3], gaff: { tack: [8, 0.7], clew: [8.2, -7.6], throat: 14.6, peak: [17.4, -6] } },
-  3: { top: 34.4, upper: [{ yard: 27.6, half: 5, clew: 20.05, wide: 6.3, arch: 3.6 }, { yard: 32.8, half: 3.5, clew: 27.9, wide: 4.7, arch: 1 }], out: 8.6, up: 2.8,
+  3: { top: 34.4, upper: [{ yard: 27.6, half: 5, clew: 20.05, wide: 6.3, arch: 3.6 }, { yard: 32.8, half: 3.5, clew: 27.9, wide: 4.7, arch: 1 }],
     fore: { z: 10.4, r: 0.28, top: 28, stand: 17, yards: [{ yard: 16.2, half: 4.5, clew: 8.5, wide: 4.7, arch: 1 }, { yard: 22.4, half: 3.1, clew: 16.4, wide: 4.2, arch: 1.1 }, { yard: 26.7, half: 2.1, clew: 22.7, wide: 2.8, arch: 0.7 }] },
     heads: [[0.98, 26.2, 15.4, 10], [0.62, 21.4, 14, 8], [0.2, 15.6, 12.6, 6.6]], between: [26.4, 11, 0.3], gaff: { tack: [8.4, 0.2], clew: [8.8, -9], throat: 17.4, peak: [20.6, -7] } },
   // The raider: the Cutter's hull under a lower, raggeder rig, with a sail aft that ours has not.
-  9: { top: 15.4, upper: [{ yard: 14.3, half: 1.8, clew: 9.85, wide: 2.8, arch: 2.7 }], out: 4.2, up: 1.7,
+  9: { top: 15.4, upper: [{ yard: 14.3, half: 1.8, clew: 9.85, wide: 2.8, arch: 2.7 }],
     heads: [[0.95, 13.4, 3.6, 4.8]], gaff: { tack: [5.1, -0.5], clew: [5.3, -6.4], throat: 8.8, peak: [11.2, -5.2] } },
 };
 
-/** The top of her stem, where the bowsprit starts. */
-export const stemHead = (d: ShipDef): number => deckHeight(d, d.bow) + d.rail + 0.55 * d.fit;
+/** Metres kept clear over the heads of those who walk out on the bowsprit, and on the deck behind it. */
+const HEADROOM = 2.2;
+/** How far up its stay a headsail must start to leave that room under it. */
+function clearOf(d: ShipDef, s: Stay, lo: number): number {
+  for (; lo < 0.6; lo += 0.01) { const [, y, z] = on(s, lo); if (y > (overSprit(d, 0, z) ? spritTop(d, z) : deckHeight(d, z)) + HEADROOM) break; }
+  return lo;
+}
 
 /** A sail hung from a yard. */
 function square(d: ShipDef, z: number, r: number, y: Yard, seed: number, reefs: boolean): Cut {
@@ -64,15 +69,15 @@ function headsail(s: Stay, lo: number, hi: number, seed: number): Cut {
 }
 
 export function rigOf(d: ShipDef): Rig {
-  const p = PLANS[d.level], M = d.mast, S = d.sail, B = d.bow, H = stemHead(d), tip: V = [0, H + p.up, B + p.out];
+  const p = PLANS[d.level], M = d.mast, S = d.sail, root = spritRoot(d), end = spritTip(d), tip: V = [0, end.y, end.z];
   const main: Pole = { z: M.z, y: d.deck, r: M.r, top: p.top, yards: [{ yard: S.yard, half: S.half, clew: S.yard - 0.1 - S.drop, wide: S.half, arch: S.drop * 0.13 }, ...p.upper] };
   const masts = [main]; if (p.fore) masts.push({ ...p.fore, y: deckHeight(d, p.fore.z) });
-  const first = masts[masts.length - 1], at = (t: number): V => [0, lerp(H, tip[1], t), lerp(B, tip[2], t)];
+  const first = masts[masts.length - 1], at = (t: number): V => [0, lerp(root.y, end.y, t), lerp(root.z, end.z, t)];
   const stays: Stay[] = p.heads.map(([t, high, z, y]) => ({ from: at(t), to: [0, high, first.z + 0.12], clew: [0, y, z] }));
   if (p.between) stays.push({ from: [0, deckHeight(d, 9) + 3.4 * d.fit, first.z - 0.6], to: [0, p.between[0], M.z + 0.15], clew: undefined });
   const sails: Cut[] = [];
   masts.forEach((m, k) => m.yards.forEach((y, i) => sails.push(square(d, m.z, i ? 0.13 : m.r, y, (0.21 + k * 0.46 + i * 0.29) % 1, i < 2 && y.half > 2))));
-  stays.forEach((s, i) => { if (s.clew) sails.push(headsail(s, 0.07, 0.9, (0.43 + i * 0.37) % 1)); });
+  stays.forEach((s, i) => { if (s.clew) sails.push(headsail(s, clearOf(d, s, 0.07), 0.9, (0.43 + i * 0.37) % 1)); });
   if (p.between) { const s = stays[stays.length - 1], hi = on(s, 0.74), lo = on(s, 0.42); sails.push(headsail({ ...s, clew: [0, lo[1] - 0.6, lerp(lo[2], hi[2], 0.95)] }, 0.36, 0.74, 0.88)); }
   let gaff: Rig['gaff'];
   if (p.gaff) {

@@ -2,7 +2,7 @@ import { LOOT, floorAt, holdHalfWidth, hullHalfWidth, onDeck, solidTop, type Loo
 import { deckOf } from './brain/way.ts';
 
 /** How much floor each thing takes, in metres across. No two lie nearer to one another than half of both. */
-const GIRTH: Record<number, number> = { [LOOT.CHEST]: 0.96, [LOOT.COFFER]: 0.68, [LOOT.HOARD]: 1.3, [LOOT.PLANKS]: 0.9, [LOOT.FRUIT]: 0.7 };
+const GIRTH: Record<number, number> = { [LOOT.CHEST]: 0.96, [LOOT.COFFER]: 0.68, [LOOT.HOARD]: 1.3, [LOOT.PLANKS]: 0.9, [LOOT.FRUIT]: 0.7, [LOOT.SILVER]: 0.7, [LOOT.PEARLS]: 0.84 };
 export const girth = (kind: number): number => GIRTH[kind] ?? 0.64;
 export const between = (a: number, b: number): number => (girth(a) + girth(b)) / 2;
 

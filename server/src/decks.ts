@@ -1,4 +1,4 @@
-import { STATION, deckHeight, grabsHull, hullHalfWidth, worldToShip, type Pose, type ShipDef, type ShipState, type Vec3 } from '@dreadmates/shared';
+import { STATION, deckHeight, grabsHull, hullHalfWidth, onSprit, worldToShip, type Pose, type ShipDef, type ShipState, type Vec3 } from '@dreadmates/shared';
 import type { PlayerSchema } from './schema.ts';
 
 /** A ship somebody can stand on, ours or hers. */
@@ -16,9 +16,9 @@ function turn(p: PlayerSchema, sim: ShipState, way: 1 | -1): void {
   p.vx = cos * vx + way * sin * vz; p.vz = -way * sin * vx + cos * vz;
   if (way > 0) { p.vx += sin * v; p.vz += cos * v; }
 }
-/** Past the rail, or let go of her side down where she is narrow. */
+/** Past the rail, or let go of her side down where she is narrow. Out on her bowsprit is still aboard. */
 export const overside = (d: ShipDef, p: { x: number; y: number; z: number }): boolean =>
-  Math.abs(p.x) > hullHalfWidth(d, p.z) + 0.15 || p.z < d.stern || p.z > d.bow || p.y < d.hold.floor - 0.4;
+  (Math.abs(p.x) > hullHalfWidth(d, p.z) + 0.15 || p.z < d.stern || p.z > d.bow || p.y < d.hold.floor - 0.4) && !onSprit(d, p);
 
 const at: Vec3 = { x: 0, y: 0, z: 0 }, way = { vx: 0, vz: 0 };
 /**
