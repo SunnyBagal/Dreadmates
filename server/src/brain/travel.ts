@@ -1,4 +1,4 @@
-import { STATION, BTN, FRAME, LOAD, bucketHook, deckHeight, hullHalfWidth, foeOf, isBucket, islandAt, landFloor, onDeck, onFoe, onShip, RAIDER, shipToWorld, stationById, worldToShip, type Pose, type ShipDef } from '@dreadmates/shared';
+import { STATION, BTN, FRAME, LOAD, bucketHook, deckHeight, hullHalfWidth, foeOf, isBucket, islandAt, onDeck, standAt, onFoe, onShip, RAIDER, shipToWorld, stationById, worldToShip, type Pose, type ShipDef } from '@dreadmates/shared';
 import { VAULT, dash, vault } from './quick.ts';
 import type { Brains } from './brains.ts';
 import { flat, vec, type Mind } from './mind.ts';
@@ -41,7 +41,7 @@ export function go(b: Brains, m: Mind, frame: number, x: number, y: number, z: n
   const far = Math.hypot(x - p.x, z - p.z);
   if (far < near) return true;
   if (p.frame === FRAME.LAND) {
-    const net = shoreAt(p.x, p.z), to = net ? net.near(x, landFloor(x, z, 9, 9), z, 2.4) : -1;
+    const net = shoreAt(p.x, p.z), to = net ? net.near(x, standAt(x, z), z, 2.4) : -1;
     if (net && to >= 0) return body.walk(d, b.ways, x, net.y[to], z, near, pace, dt);
     // Out on the water: down to the beach nearest to it, and in.
     const s = net && beach(m, net, x, z);
@@ -142,4 +142,4 @@ export function hang(b: Brains, m: Mind, dt: number): boolean {
   return true;
 }
 /** Is there land under a point, dry enough to stand on? */
-export const dry = (x: number, z: number): boolean => !!islandAt(x, z) && landFloor(x, z, 9, 9) > -1;
+export const dry = (x: number, z: number): boolean => !!islandAt(x, z) && standAt(x, z) > -1;

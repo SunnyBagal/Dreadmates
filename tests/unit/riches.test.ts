@@ -18,7 +18,8 @@ describe('a voyage drawn afresh', () => {
       expect(troves(t)[LAIR.id]).toBeUndefined();
       const kinds = troves(t).filter(Boolean).map((o) => o.which);
       expect(new Set(kinds).size).toBe(Math.min(kinds.length, RICHES.length));
-      for (const o of troves(t)) if (o) { const r = RICHES[o.which]; expect(o.pieces.length).toBeGreaterThanOrEqual(r.least); expect(o.pieces.length).toBeLessThanOrEqual(r.most); }
+      // The tide island holds two more than others, for the trouble.
+      for (const [n, o] of troves(t).entries()) if (o) { const r = RICHES[o.which], more = ISLANDS[n].bounty ?? 0; expect(o.pieces.length).toBeGreaterThanOrEqual(r.least + more); expect(o.pieces.length).toBeLessThanOrEqual(r.most + more); }
       // The map never leads to where we already are.
       const start = startsFor(t.room.ship.beam).find((o) => Math.hypot(o.x - t.room.sim.x, o.z - t.room.sim.z) < 1)!;
       expect(digSite(s.site).isle.id).not.toBe(start.isle);
@@ -39,7 +40,7 @@ describe('a voyage drawn afresh', () => {
     const most = Math.max(...RICHES.map((r) => r.most));
     for (const i of ISLANDS) if (i !== LAIR) {
       expect(PLACES_ON[i.id].length).toBeGreaterThanOrEqual(most); expect(PLACES_OFF[i.id].length).toBeGreaterThanOrEqual(most);
-      for (const p of PLACES_ON[i.id]) expect(groundHeight(p.x, p.z)).toBeGreaterThan(0.4);
+      for (const p of PLACES_ON[i.id]) expect(groundHeight(p.x, p.z)).toBeGreaterThan(i.shoals ? -1.8 : 0.4);
       for (const p of PLACES_OFF[i.id]) { const y = groundHeight(p.x, p.z); expect(y).toBeLessThan(-6); expect(y).toBeGreaterThan(-13); }
     }
   });

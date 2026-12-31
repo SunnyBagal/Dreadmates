@@ -268,6 +268,34 @@ export class Audio {
   clack(far: number): void { const v = this.near(far, 14); if (v < 0.02) return; this.tone(0.5 * v, 420, 160, 0.07, 0, 'triangle'); this.hiss(0.6 * v, 4200, 1200, 0.07, 0, 'bandpass'); }
   /** A cracked ship's bell, slow and low. */
   toll(far: number, loud: number): void { const v = this.near(far, 45) * loud; if (v < 0.01) return; for (const [f, g, s] of [[196, 0.42, 3.2], [233, 0.2, 2.6], [392, 0.18, 1.9], [571, 0.12, 1.2], [1090, 0.06, 0.5]]) this.tone(g * v, f, f * 0.985, s); this.hiss(0.2 * v, 3000, 900, 0.05); }
+  /** Near, it cracks before it rolls. Far off there is only the roll, low and long. */
+  thunder(far: number): void {
+    const v = this.near(far, 420); if (v < 0.02) return;
+    const close = Math.max(0, 1 - far / 260);
+    this.music?.give(v);
+    if (close > 0) { this.hiss(1.1 * close, 7000, 900, 0.12); this.hiss(0.9 * close, 3800, 300, 0.4, 0.05); this.tone(1 * close, 140, 28, 0.9, 0.03); }
+    this.hiss(0.9 * v, 260 + close * 500, 60, 2.6, 0.06);
+    for (let i = 0; i < 5; i++) { const at = 0.35 + i * 0.5 + Math.random() * 0.35; this.hiss((0.65 - i * 0.1) * v, 170 + Math.random() * 120, 50, 1.4, at); this.tone((0.4 - i * 0.06) * v, 52 + Math.random() * 16, 30, 1.2, at, 'triangle'); }
+  }
+  /** The masthead before it is struck: a dry crackle that quickens. */
+  hum(k: number): void { if (!this.near(0, 1)) return; this.hiss(0.1 + 0.14 * k, 6500, 5200, 0.03, 0, 'highpass'); this.tone(0.05 + 0.06 * k, 940 + k * 500, 930 + k * 520, 0.09, 0, 'sawtooth'); }
+  private blow: { rain: GainNode; wind: GainNode; pitch: BiquadFilterNode } | undefined;
+  /** Rain and wind, for as long as they last. Two loops of the one noise, made the first time there is any. */
+  weather(rain: number, wind: number): void {
+    const c = this.ctx;
+    if (c?.state !== 'running' || (!this.blow && rain + wind < 0.15)) return;
+    if (!this.blow) {
+      const loop = (type: BiquadFilterType, f: number, q: number, rate: number): [GainNode, BiquadFilterNode] => {
+        const n = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain();
+        n.buffer = this.noise; n.loop = true; n.playbackRate.value = rate; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0;
+        n.connect(b).connect(g).connect(this.groups.effects!); n.start();
+        return [g, b];
+      }, [r] = loop('bandpass', 2600, 0.35, 1), [w, pitch] = loop('bandpass', 320, 1.6, 0.62);
+      this.blow = { rain: r, wind: w, pitch };
+    }
+    const { blow } = this, t = c.currentTime;
+    blow.rain.gain.setTargetAtTime(rain * 0.075, t, 0.4); blow.wind.gain.setTargetAtTime(Math.max(0, wind - 0.12) * 0.3, t, 0.35); blow.pitch.frequency.setTargetAtTime(240 + wind * 330, t, 0.5);
+  }
   /** Timbers under strain. */
   groan(far: number, loud: number): void { const v = this.near(far, 20) * loud; if (v < 0.02) return; this.tone(0.3 * v, 62, 108, 0.75, 0, 'sawtooth'); this.tone(0.2 * v, 91, 57, 0.9, 0.1, 'sawtooth'); this.hiss(0.3 * v, 700, 220, 0.8, 0, 'bandpass'); }
   chain(far: number): void { const v = this.near(far, 18); if (v < 0.02) return; for (let i = 0; i < 14; i++) this.tone(0.07 * v, 1500 + Math.random() * 1300, 1200, 0.06, i * 0.075, 'triangle'); this.groan(far, 0.5); }

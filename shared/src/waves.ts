@@ -1,5 +1,6 @@
 import { clamp } from './constants.ts';
 import { shelter, shelterGLSL } from './islands.ts';
+import { ebb, ebbGLSL } from './tides.ts';
 import { crestAt, noCrest, swellGLSL, swellShape, type Swell } from './swell.ts';
 
 /**
@@ -33,7 +34,7 @@ export const wavePhase = (i: number, t: number): number => (WAVES[i].omega * t) 
 /**
  * GLSL for the summed displacement, unrolled to plain scalar maths. Keeping it scalar lets the
  * unit test run this exact text as JavaScript and compare it with `displace`.
- * Inputs: px, pz, uAmp[], uPhase[], and the great wave's (see `swellGLSL`). Outputs: ox, oy, oz, the great wave's, and lee, how much of the waves the islands let through here.
+ * Inputs: px, pz, uAmp[], uPhase[], uTide, and the great wave's (see `swellGLSL`). Outputs: ox, oy, oz, the great wave's, and lee, how much of the waves the islands let through here.
  */
 export function waveBodyGLSL(): string {
   const f = (n: number) => { const s = n.toPrecision(9); return /[.e]/.test(s) ? s : `${s}.0`; };
@@ -43,7 +44,7 @@ export function waveBodyGLSL(): string {
     s += `float c${i} = cos(a${i}) * uAmp[${i}] * lee;\n`;
     s += `ox -= ${f(w.dx)} * sin(a${i}) * uAmp[${i}] * lee; oz -= ${f(w.dz)} * sin(a${i}) * uAmp[${i}] * lee; oy += c${i};\n`;
   });
-  return s + swellGLSL() + 'oy += swell * lee;\n';
+  return s + swellGLSL() + 'oy += swell * lee;\n' + ebbGLSL() + 'oy -= ebb;\n';
 }
 
 /** Weather and time folded into the numbers every wave sample needs. */
@@ -81,7 +82,7 @@ export class Sea {
     }
     if (this.crest.high > 0) y += this.crest.high * swellShape(this.crest, px, pz);
     const lee = shelter(px, pz);
-    out.x = x * lee; out.y = y * lee; out.z = z * lee;
+    out.x = x * lee; out.y = y * lee - ebb(px, pz, this.t); out.z = z * lee;
   }
 
   /** Surface height directly above a world position (particles move sideways, so solve for it). */

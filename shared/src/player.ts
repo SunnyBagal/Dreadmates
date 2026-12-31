@@ -2,7 +2,7 @@ import { BTN, FRAME, GRAVITY, approach, clamp, onFoe, smoothstep } from './const
 import { RAIDER, STATION, deckHeight, holdCeiling, houseCeiling, inHouse, holdHalfWidth, hullHalfWidth, mastLadder, onSprit, overOpening, overSprit, railLift, railTop, solidTop, spritTop, stationById, type Ladder, type ShipDef, type Station } from './ship.ts';
 import { PIER, islandAt, landFloor, type Island } from './islands.ts';
 import { ROCKS } from './sailing.ts';
-import { BODY, offWrecks, seaBed, stackWidth } from './deep.ts';
+import { BODY, offWrecks, seaBed, stackWidth, swell } from './deep.ts';
 import { layOf, traverseOf } from './combat.ts';
 import { DASH, WARD, lunging } from './blade.ts';
 import { stepArms, type Arms } from './weapons.ts';
@@ -48,8 +48,8 @@ export const PLAYER = {
 const WHEEL_RATE = 1.9, SPRING_RATE = 2.6, SAIL_RATE = 0.42, TRIM_RATE = 0.7, HAUL_RATE = 0.24, DROP_RATE = 0.9, CLIMB_RATE = 3.3, PEDAL_RATE = 4;
 
 /** What can be in someone's arms, and how much of their speed it leaves them. */
-export const LOAD = { NONE: 0, CHEST: 1, CRATE: 2, /** Never in the arms: it goes straight to the larder. */ FRUIT: 3, /** Goods to sell. */ BARREL: 4, /** Gunpowder: worth a lot, and it goes up. */ POWDER: 5, /** The bailing bucket, empty and full. Never sold. */ BUCKET: 6, BUCKET_FULL: 7, /** A small chest. */ COFFER: 8, /** The guarded hoard of the black island. */ HOARD: 9, /** A bundle of repair planks. */ PLANKS: 10, /** What the islands hide: see `riches.ts`. A cask that floats, a sack the sea spoils, bars that weigh you down, a shell of pearls, and an idol that breaks if you fall with it. */ RUM: 11, SPICE: 12, SILVER: 13, PEARLS: 14, RELIC: 15 } as const;
-const PACE: Record<number, number> = { [LOAD.CHEST]: 0.9, [LOAD.CRATE]: 0.9, [LOAD.BARREL]: 0.9, [LOAD.POWDER]: 0.9, [LOAD.COFFER]: 0.95, [LOAD.HOARD]: 0.75, [LOAD.PLANKS]: 0.9, [LOAD.BUCKET_FULL]: 0.95, [LOAD.RUM]: 0.9, [LOAD.SPICE]: 0.97, [LOAD.SILVER]: 0.72, [LOAD.RELIC]: 0.85 };
+export const LOAD = { NONE: 0, CHEST: 1, CRATE: 2, /** Never in the arms: it goes straight to the larder. */ FRUIT: 3, /** Goods to sell. */ BARREL: 4, /** Gunpowder: worth a lot, and it goes up. */ POWDER: 5, /** The bailing bucket, empty and full. Never sold. */ BUCKET: 6, BUCKET_FULL: 7, /** A small chest. */ COFFER: 8, /** The guarded hoard of the black island. */ HOARD: 9, /** A bundle of repair planks. */ PLANKS: 10, /** What the islands hide: see `riches.ts`. A cask that floats, a sack the sea spoils, bars that weigh you down, a shell of pearls, and an idol that breaks if you fall with it. */ RUM: 11, SPICE: 12, SILVER: 13, PEARLS: 14, RELIC: 15, /** The fire opal of Cinderhorn: worth more than a chest, and too hot to hold for long. */ OPAL: 16 } as const;
+const PACE: Record<number, number> = { [LOAD.CHEST]: 0.9, [LOAD.CRATE]: 0.9, [LOAD.BARREL]: 0.9, [LOAD.POWDER]: 0.9, [LOAD.COFFER]: 0.95, [LOAD.HOARD]: 0.75, [LOAD.PLANKS]: 0.9, [LOAD.BUCKET_FULL]: 0.95, [LOAD.RUM]: 0.9, [LOAD.SPICE]: 0.97, [LOAD.SILVER]: 0.72, [LOAD.RELIC]: 0.85, [LOAD.OPAL]: 0.92 };
 const ease = (p: PlayerState): number => (PACE[p.load] ?? 1) * (p.guard ? WARD.pace : 1);
 
 export const isClimbing = (station: number): boolean => station >= STATION.CLIMB_PORT;
@@ -60,8 +60,9 @@ const limp = (i: PlayerInput): PlayerInput => { LIMP.yaw = i.yaw; LIMP.pitch = i
 /**
  * One fixed step for one player. Depends only on the player's own state and input, and the shape of
  * their ship, or the raider's while they are aboard her: never on where the ship is, so the client can replay it and always reach the server's answer.
+ * `low` is how far the tide has fallen where they are, in metres: nothing at all anywhere but round one island (see `tides.ts`).
  */
-export function stepPlayer(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number): void {
+export function stepPlayer(d: ShipDef, p: PlayerState, i: PlayerInput, dt: number, low = 0): void {
   const pressed = i.buttons & ~p.held;
   p.held = i.buttons;
   p.yaw = i.yaw;
@@ -69,9 +70,9 @@ export function stepPlayer(d: ShipDef, p: PlayerState, i: PlayerInput, dt: numbe
   stepArms(p, i, pressed);
   stepAble(p, i, pressed);
   if (p.station === STATION.ROPE) return stepRope(onFoe(p.frame) ? RAIDER : d, p, i, pressed, dt);
-  if (p.frame === FRAME.WATER) return stepSwimmer(p, i, pressed, dt);
+  if (p.frame === FRAME.WATER) return stepSwimmer(p, i, pressed, dt, low);
   if (onFoe(p.frame)) d = RAIDER;
-  if (p.frame === FRAME.LAND) return stepLand(p, p.station === STATION.DOWN ? limp(i) : i, dt);
+  if (p.frame === FRAME.LAND) return stepLand(p, p.station === STATION.DOWN ? limp(i) : i, dt, low);
   if (p.station === STATION.DOWN) return stepDeck(d, p, limp(i), dt);
   if (p.station === STATION.CLIMB_MAST) {
     if (pressed & (BTN.USE | BTN.JUMP)) p.station = STATION.NONE;
@@ -365,7 +366,7 @@ const BUOY = { lift: 0.6, from: 2.4, to: 7 } as const;
 const LIFELESS: Heft = { up: 0, down: 0, idle: 0.6 };
 
 /** Swimming, on the surface and under it. Nothing here needs the waves or the ship, so it replays exactly. */
-function stepSwimmer(p: PlayerState, i: PlayerInput, pressed: number, dt: number): void {
+function stepSwimmer(p: PlayerState, i: PlayerInput, pressed: number, dt: number, low: number): void {
   const out = p.station === STATION.DOWN;
   if (out) { i = limp(i); pressed = 0; } else p.station = STATION.NONE;
   p.grounded = false;
@@ -392,6 +393,9 @@ function stepSwimmer(p: PlayerState, i: PlayerInput, pressed: number, dt: number
   p.x += p.vx * dt;
   p.y += p.vy * dt;
   p.z += p.vz * dt;
+  // A swimmer's height is told from the surface. What stands on the bottom does not go down with the tide, so against that it is told from the resting sea.
+  const sag = low && low * swell(p.y);
+  p.y -= sag;
   const { x, y, z } = p;
   for (const r of ROCKS) {
     const dx = p.x - r.x, dz = p.z - r.z, lim = stackWidth(r, p.y);
@@ -413,6 +417,7 @@ function stepSwimmer(p: PlayerState, i: PlayerInput, pressed: number, dt: number
   // Pressed from several sides at once, you are still only eased.
   const by = Math.hypot(p.x - x, p.y - y, p.z - z);
   if (by > EASE) { const k = EASE / by; p.x = x + (p.x - x) * k; p.y = y + (p.y - y) * k; p.z = z + (p.z - z) * k; }
+  p.y += sag;
 }
 /** Nix at full speed, straight the way they look. Along the surface the waves hold them; looking up they leap clear of it. */
 function burst(p: PlayerState, i: PlayerInput, dt: number): void {
@@ -427,8 +432,23 @@ function alongside(p: PlayerState, isle: Island): void {
   for (const b of isle.boxes) if (p.x > b.x0 - r && p.x < b.x1 + r && p.z > b.z0 - r && p.z < b.z1 + r && p.y < b.bot && p.y > b.bot - BODY.high) {
     p.y = Math.max(b.bot - BODY.high, p.y - EASE); p.vy = Math.min(0, p.vy);
   }
-  let spare = off(p, isle.posts, EASE);
+  let spare = off(p, isle.posts, isle.cave ? offWalls(p, isle.solids, EASE) : EASE);
   if (p.y < PIER.top) for (const o of isle.piers.posts) spare = round(p, o.x, o.z, 0.18 + r, spare);
+}
+/** Out of anything square, by the shortest way, and no further than `spare`; gives what is left of it. */
+function offWalls(p: PlayerState, solids: Island['solids'], spare: number): number {
+  const r = PLAYER.radius;
+  for (const b of solids) {
+    if (p.x <= b.x0 - r || p.x >= b.x1 + r || p.z <= b.z0 - r || p.z >= b.z1 + r) continue;
+    if (p.y + PLAYER.height <= b.bot || p.y >= b.top - PLAYER.step) continue;
+    const l = p.x - (b.x0 - r), rt = b.x1 + r - p.x, k = p.z - (b.z0 - r), f = b.z1 + r - p.z, min = Math.min(l, rt, k, f), by = Math.min(min, spare);
+    spare -= by;
+    if (min === l) { p.x -= by; p.vx = Math.min(0, p.vx); }
+    else if (min === rt) { p.x += by; p.vx = Math.max(0, p.vx); }
+    else if (min === k) { p.z -= by; p.vz = Math.min(0, p.vz); }
+    else { p.z += by; p.vz = Math.max(0, p.vz); }
+  }
+  return spare;
 }
 /** Off anything round and upright. Together they move you no further than `spare`; gives what is left of it. */
 function off(p: PlayerState, posts: Island['posts'], spare: number): number {
@@ -450,39 +470,29 @@ function round(p: PlayerState, x: number, z: number, lim: number, spare: number)
 export const WADE = { float: -1.3, stand: -1.1 } as const;
 
 /** Ashore: the ground, the piers, and whatever stands on them. Islands never move, so this replays exactly too. */
-function stepLand(p: PlayerState, i: PlayerInput, dt: number): void {
+function stepLand(p: PlayerState, i: PlayerInput, dt: number, low: number): void {
   if (p.station !== STATION.DOWN) p.station = STATION.NONE;
-  if (p.y < -0.9 && landFloor(p.x, p.z, p.y) < WADE.float) {
+  if (p.y < -0.9 - low && landFloor(p.x, p.z, p.y) < WADE.float - low) {
     // Out of our depth, but the server has not moved us to the water frame yet. Float and wait.
     p.vx *= 0.9; p.vz *= 0.9; p.vy = 0;
-    p.y = p.y < PLAYER.float ? Math.min(PLAYER.float, p.y + EASE) : approach(p.y, PLAYER.float, 2 * dt);
+    const float = PLAYER.float - low;
+    p.y = p.y < float ? Math.min(float, p.y + EASE) : approach(p.y, float, 2 * dt);
     p.grounded = false;
     return;
   }
-  const still = i.mx === 0 && i.mz === 0, wet = clamp((-p.y - 0.2) / 0.9, 0, 1);
+  const still = i.mx === 0 && i.mz === 0, wet = clamp((-p.y - low - 0.2) / 0.9, 0, 1);
   // A jump carries: only steering in the air takes your way off.
   wish(p, i, PLAYER.walk * ease(p) * (1 - wet * 0.4), p.grounded ? 16 : still || flying(p) ? 0.3 : 3.5, dt);
   if (p.grounded && i.buttons & BTN.JUMP) { p.vy = PLAYER.jump * (1 - wet * 0.35); p.grounded = false; }
-  const y = p.y, r = PLAYER.radius;
+  const { y } = p;
   p.vy -= GRAVITY * dt;
   p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.vy * dt;
   const isle = islandAt(p.x, p.z);
   if (isle) {
     // However many things press on you at once, together they only move you so far.
-    let spare = EASE;
     // A pier is a wall to anyone lower than its planks and too tall to go under. So is a wall.
     // These come first, so that something loose standing against a wall can never squeeze you through it.
-    for (const b of isle.solids) {
-      if (p.x <= b.x0 - r || p.x >= b.x1 + r || p.z <= b.z0 - r || p.z >= b.z1 + r) continue;
-      if (p.y + PLAYER.height <= b.bot || p.y >= b.top - PLAYER.step) continue;
-      const l = p.x - (b.x0 - r), rt = b.x1 + r - p.x, k = p.z - (b.z0 - r), f = b.z1 + r - p.z, min = Math.min(l, rt, k, f), by = Math.min(min, spare);
-      spare -= by;
-      if (min === l) { p.x -= by; p.vx = Math.min(0, p.vx); }
-      else if (min === rt) { p.x += by; p.vx = Math.max(0, p.vx); }
-      else if (min === k) { p.z -= by; p.vz = Math.min(0, p.vz); }
-      else { p.z += by; p.vz = Math.max(0, p.vz); }
-    }
-    off(p, isle.posts, spare);
+    off(p, isle.posts, offWalls(p, isle.solids, EASE));
   }
   settle(p, y, landFloor(p.x, p.z, p.y));
 }

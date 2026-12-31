@@ -10,7 +10,7 @@ import { worth } from './trade.ts';
 import { hullHalfWidth, type Ladder, type ShipDef, type Station } from './ship.ts';
 
 /** Kinds of loot. All but fruit match LOAD, because they are carried in the arms. */
-export const LOOT = { NONE: 0, CHEST: LOAD.CHEST, FRUIT: LOAD.FRUIT, BARREL: LOAD.BARREL, POWDER: LOAD.POWDER, COFFER: LOAD.COFFER, HOARD: LOAD.HOARD, PLANKS: LOAD.PLANKS, RUM: LOAD.RUM, SPICE: LOAD.SPICE, SILVER: LOAD.SILVER, PEARLS: LOAD.PEARLS, RELIC: LOAD.RELIC } as const;
+export const LOOT = { NONE: 0, CHEST: LOAD.CHEST, FRUIT: LOAD.FRUIT, BARREL: LOAD.BARREL, POWDER: LOAD.POWDER, COFFER: LOAD.COFFER, HOARD: LOAD.HOARD, PLANKS: LOAD.PLANKS, RUM: LOAD.RUM, SPICE: LOAD.SPICE, SILVER: LOAD.SILVER, PEARLS: LOAD.PEARLS, RELIC: LOAD.RELIC, OPAL: LOAD.OPAL } as const;
 /** Room for a voyage's finds, a raider's cargo and whatever is already aboard. */
 export const LOOT_SLOTS = 40;
 export interface Loot extends Vec3 {
@@ -155,6 +155,8 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
       if (dig < 0 && a.frame === FRAME.LAND && p.frame === FRAME.LAND && far < REACH.dig) { dig = i; hole = far < 0.6 ? 0.8 : (Math.sin(yaw) * (o.x - wx) + Math.cos(yaw) * (o.z - wz)) / far; }
       // Down beside it you simply pick it up, looking or not. From above it takes a rope, and nothing comes out of a wreck that way.
       if (a.frame === FRAME.WATER && dives) { if (Math.hypot(far, a.y - wy - 0.6) < REACH.swim && far < near) { near = far; out.item = i; } }
+      // Where the sea has fallen it lies at your feet.
+      else if (a.frame === FRAME.WATER && p.frame === FRAME.LAND) { if (far < REACH.lift && Math.abs(a.y - wy) < 1.2 && far < near) { near = far; out.item = i; } }
       else if (a.frame === FRAME.WATER && p.frame !== FRAME.LAND && !inWreck(a.x, a.z) && far < (aboard ? REACH.haul : REACH.haul / 2)) haul = i;
       continue;
     }
