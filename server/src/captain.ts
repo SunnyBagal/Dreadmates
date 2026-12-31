@@ -9,8 +9,10 @@ export const MOOD = { /** Broadside to broadside. */ BEAM: 0, /** Across our ste
 /** How he sails: metres off he likes to lie, and closes to on a ship in trouble; when he thinks us in trouble; and when he has had enough himself. */
 export const CAPTAIN = {
   range: 38, close: 23, weak: 0.4, wet: 0.45,
+  /** How sharply he turns in or out to keep his distance: under way beside us, and going round us within `near` metres. Gently, so his guns stay on us. */
+  swing: 0.45, turn: 0.4, near: 60,
   /** Hull and water at which he turns away to mend, how often he will, for how long at most, and how far he runs. */
-  worn: 0.6, awash: 0.42, runs: 2, away: 34, off: 102,
+  worn: 0.6, awash: 0.42, runs: 1, away: 34, off: 102,
   /** Seconds broadside to broadside before he tries our stern, how long he gives it, and how far behind us he crosses. */
   bored: 26, rake: 30, astern: 27,
   /** Metres behind which a chaser has kept up: no use running from him. */
@@ -94,11 +96,12 @@ export class Captain {
       // Mending, she keeps us company from just out of reach.
       const range = this.mood === MOOD.AWAY ? CAPTAIN.off : this.mood === MOOD.CLOSE ? CAPTAIN.close : CAPTAIN.range;
       ({ want, side: f.side } = alongside(f, ours, range, f.side));
+      if (far < Math.min(CAPTAIN.near, range + 34)) want = to + f.side * (Math.PI / 2 - clamp((far - range) / 30, -1, 1) * CAPTAIN.turn);
       // Match our speed, so she stays with us instead of shooting past.
       if (far < range + 34) f.pace = clamp(ours.speed / 9 + (far - range) * 0.02, 0, 1);
       if (ours.speed > 3 && far < range + 34 && Math.abs(ahead) < 45) {
         // We have way on, so she keeps her station on our beam: our course, a little in or out, a little faster or slower. Round and round is for a ship that lies still.
-        want = ours.heading - side * clamp((Math.abs(abreast(f, ours)) - range) / 22, -1, 1);
+        want = ours.heading - side * clamp((Math.abs(abreast(f, ours)) - range) / 22, -1, 1) * CAPTAIN.swing;
         f.pace = clamp(ours.speed / 10.5 - (ahead + 2) * 0.03, 0.05, 1);
       }
     }
