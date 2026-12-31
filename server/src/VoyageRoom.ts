@@ -533,6 +533,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     else if (type === 'sold') this.journal.note('sold', { kind: m.kind, n: m.n ?? 1, gold: m.gold });
     else if (type === 'bought') this.journal.note('bought', { ware: m.ware });
   }
+  /** News for one player only. */
+  private whisper(to: PlayerSchema, news: string): void { for (const [id, p] of this.state.players) if (p === to) this.clients.find((c) => c.sessionId === id)?.send('news', { t: this.state.t, id: news }); }
   /** News carries its moment, so it is never told before what it is about can be seen. */
   private tell(type: string, m: unknown): void {
     this.log(type, m);
@@ -657,7 +659,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     // Let go of it, and with F still held they give up altogether.
     if (h.act === 'drop' && this.leftBehind(p)) this.castaways.arm(p.slot);
     if (h.act === 'bucket' || h.act === 'fill' || h.act === 'throw' || h.act === 'hang') return this.bail(p, h.act);
-    if (h.act !== 'station') return this.haul.use(p, h, this.pose);
+    if (h.act !== 'station') { const no = this.haul.use(p, h, this.pose); if (no) this.whisper(p, no); return; }
     const s = h.station!;
     // The anchor is one press, up or down, and nobody stays at it.
     if (s.id === STATION.CAPSTAN) {
