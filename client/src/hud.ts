@@ -211,8 +211,8 @@ export class Hud {
       this.telling = TOLD;
       box.firstElementChild!.textContent = g.title; box.lastElementChild!.textContent = g.text;
     }
-    // It says its piece and goes. The gold mark on the compass stays.
-    if (this.telling > 0) {
+    // It says its piece and goes. The gold mark on the compass stays. Behind the title and the choosing of heroes nobody can read it, so that time does not count.
+    if (this.telling > 0 && !$('hud').hidden) {
       this.telling -= dt;
       if (this.telling <= 0) $('task').hidden = true; else if (this.telling < 0.4) $('task').classList.add('off');
     }
