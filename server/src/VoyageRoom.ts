@@ -11,7 +11,7 @@ import { Arsenal } from './arsenal.ts';
 import { codes } from './codes.ts';
 import { Colours } from './colours.ts';
 import { Castaways, nextBerth } from './castaway.ts';
-import { Battle } from './battle.ts';
+import { RAID, Battle } from './battle.ts';
 import { FOE, copyShip, freshShip, type Foe, type Sim } from './foe.ts';
 import { Conductor } from './conductor.ts';
 import { Crew, type Wants } from './crew.ts';
@@ -141,6 +141,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.state.tune = this.state.tuneAt = this.state.take = this.state.danger = 0;
     this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at), this.dice);
     this.haul = new Haul(this.state, this.ship, (type, m) => this.tell(type, m));
+    this.battle.drops = (f) => { this.haul.lose(f.id, f.pose); };
     this.ours = { frame: FRAME.SHIP, def: this.ship, pose: this.pose, sim: this.sim }; this.hers = this.battle.foes.map((f) => ({ frame: f.frame, def: RAIDER, pose: f.pose, sim: f }));
     this.haul.hers = this.hers;
     this.till = new Till(this.state, this.haul, { send: (type, m) => this.tell(type, m), refit: () => { if (this.sim.anchor > 0.6 && berthNear(this.ship, this.sim)) this.refit(FOR_SALE, true); } });
@@ -470,9 +471,9 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     else if (!this.tempted && !haven) { this.tempted = true; if (this.raids) this.battle.next = Math.min(this.battle.next, GREED); }
     this.battle.step(this.sim, this.pose, this.sea, dt);
     for (const f of foes) {
-      if (f.is === FOE.SINKING && was[f.id] !== FOE.SINKING) this.haul.lose(f.id, f.pose); else if (f.is === FOE.NONE || f.is === FOE.SINKING) this.haul.forget(f.id, f.pose);
-      f.crew!.step(f.is !== FOE.NONE, !f.sailing || this.battle.spared || this.battle.holdFire || this.sim.flood >= 1, this.pose, this.sea, dt);
-      this.board(f);
+      if (f.is === FOE.SINKING && was[f.id] !== FOE.SINKING) { if (!f.fled) this.haul.lose(f.id, f.pose); else this.haul.forget(f.id, f.pose); } else if (f.is === FOE.NONE || f.is === FOE.SINKING) this.haul.forget(f.id, f.pose);
+      f.crew!.step(f.is !== FOE.NONE, !f.sailing || f.fled || this.battle.spared || this.battle.holdFire || this.sim.flood >= 1, this.pose, this.sea, dt);
+      this.board(f, dt);
     }
     this.arsenal.record(this.pose);
     this.haul.step(this.sim, this.pose, dt); this.riches?.step(dt); this.volcano.step(dt);
@@ -492,12 +493,14 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   }
 
   /** Is anybody of ours on this one's deck? Once none of hers is left standing to dispute it, she strikes. */
-  private board(f: Foe): void {
+  private board(f: Foe, dt: number): void {
     const { fencers } = f.crew!;
     f.boarded = f.is !== FOE.NONE && fencers.boarded;
     if (f.boarded && f.sailing) this.haul.lade(f.id);
-    if (!f.sailing || !fencers.landed || f.men & MEN.all) return;
-    this.battle.strike(f);
+    f.empty = f.sailing && f.crew!.deserted ? f.empty + dt : 0;
+    // Nobody left alive in her: she is ours, at once if one of us is there to see it, and before long if not.
+    if (!f.sailing || f.men & MEN.all || !fencers.landed && f.empty < RAID.empty) return;
+    this.battle.strike(f, !fencers.landed);
     this.haul.yield(f.id);
   }
 

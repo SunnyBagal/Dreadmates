@@ -8,9 +8,11 @@ export const HURTS = {
   /** Hull a hole of size 1 costs her. */
   hole: 0.036,
   /** Seconds of one man's work on a hole, and good planks aboard. */
-  patch: 6, planks: 4,
+  patch: 4, planks: 8,
   /** Water one man at the pump throws out in a second. */
-  pump: 0.025,
+  pump: 0.035,
+  /** The same where the hands are new to it. */
+  raw: { patch: 6, planks: 4, pump: 0.025 },
   /** Holes she can have at once. Past that a ball only lets more sea in. */
   most: 10, gush: 0.03,
 } as const;
@@ -18,10 +20,13 @@ export const HURTS = {
 export interface Wound { x: number; z: number; size: number; mend: number; open: boolean }
 
 export class Hurts {
+  /** Mended by new hands. */
+  raw = false;
+  get trade(): { patch: number; planks: number; pump: number } { return this.raw ? HURTS.raw : HURTS; }
   hull = 1; planks: number = HURTS.planks;
   readonly holes: Wound[] = Array.from({ length: HURTS.most }, () => ({ x: 0, z: 0, size: 0, mend: 0, open: false }));
 
-  renew(): void { this.hull = 1; this.planks = HURTS.planks; for (const h of this.holes) h.open = false; }
+  renew(): void { this.hull = 1; this.planks = this.trade.planks; for (const h of this.holes) h.open = false; }
   get open(): number { let n = 0; for (const h of this.holes) if (h.open) n++; return n; }
   get leaking(): number { return leakage(this.holes, this.hull); }
   /** Hole her here, in her own space. Gives the water that comes in at once because there is nowhere left to hole. */
@@ -40,7 +45,7 @@ export class Hurts {
   }
   /** One step of a man's work on it. True when that has closed it. */
   patch(h: Wound, dt: number): boolean {
-    h.mend += dt / (HURTS.patch * (this.planks > 0 ? 1 : HULL.scrap));
+    h.mend += dt / (this.trade.patch * (this.planks > 0 ? 1 : HULL.scrap));
     if (h.mend < 1) return false;
     h.open = false; h.mend = 0;
     if (this.planks > 0) { this.planks--; this.hull = Math.min(1, this.hull + HURTS.hole * h.size * HULL.patched); }
