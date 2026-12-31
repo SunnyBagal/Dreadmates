@@ -219,7 +219,7 @@ export class Helmsman {
     if (!foe) return false;
     const far = Math.hypot(foe.x - s.x, foe.z - s.z);
     // After her at any distance, but once clear of her a ship in no state to fight is put to rights first.
-    return this.hunt ? this.reck || far < 150 || !this.duel.worn(s, this.war) : !this.leave && far < (this.chase || this.press ? PRESS : 150);
+    return this.hunt ? this.reck || far < 150 || !this.duel.worn(s, this.war) : !this.leave && far < (this.chase || this.press || this.war.aboard ? PRESS : 150);
   }
   get told(): 'keep' | 'sail' | 'stop' | 'go' { return this.order; }
   /** The island she lies at, anchored or nearly there. */
