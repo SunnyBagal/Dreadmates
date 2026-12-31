@@ -492,6 +492,18 @@ export class Haul {
     this.float((DRIFT.find(([, share]) => (roll -= share) < 0) ?? DRIFT[0])[0], x, z);
   }
 
+  /** She is in pieces in the air: all that was in her comes down wherever `to` says, what floats on the water and what sinks on the bed under it. `id` is a raider's number, or undefined for our ship. Gives the slots. */
+  scatter(id: number | undefined, pose: Pose, to: () => { x: number; z: number }): number[] {
+    const { loot } = this.st, was = loot.map((a) => a.kind > 0 && a.frame === FRAME.WATER), fell: number[] = [];
+    if (id === undefined) this.founder(pose); else { this.lose(id, pose); this.forget(id, pose); }
+    loot.forEach((a, i) => {
+      if (!a.kind || a.by || a.frame !== FRAME.WATER || was[i]) return;
+      const p = to(), at = this.room(FRAME.WATER, a.kind, p.x, p.z, a, a.deep);
+      a.x = at.x; a.z = at.z; if (a.deep) a.y = seaBed(a.x, a.z);
+      fell.push(i);
+    });
+    return fell;
+  }
   /** The ship is going under. Barrels float off her; chests go down with her. Of the planks in her store, one bundle is saved. Called for as long as she sinks. */
   founder(pose: Pose): void {
     if (this.st.planks >= PLANKS.bundle) this.float(LOOT.PLANKS, pose.x + Math.cos(pose.heading) * 5, pose.z - Math.sin(pose.heading) * 5);

@@ -22,7 +22,10 @@ test('every pirate and Bo have their small lines, and each file is fetched only 
   const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults), got = new Set<string>();
   p.on('response', (r) => { const m = /voices\/(\w+)\.mp3/.exec(r.url()); if (m) got.add(m[1]); });
   // Somebody clicks all the while the page loads, which opens the sound early. Not a word is fetched before the first picture stands all the same.
+  expect(faults).toEqual([]);
   await p.reload({ waitUntil: 'commit' });
+  // Whatever the page we left was still fetching is broken off by leaving it. That much, and nothing else, is our own doing.
+  for (const f of faults.splice(0)) expect(f).toMatch(/voices\/\w+\.mp3 net::ERR_ABORTED$/);
   for (let i = 0; i < 100 && !(await p.evaluate(() => performance.getEntriesByName('dm:shown').length).catch(() => 0)); i++) { await p.mouse.click(5, 5); await p.waitForTimeout(100); }
   await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 25000 });
   await p.evaluate(() => window.__dm.board());
@@ -69,5 +72,22 @@ test('a raider on the left is called once, with a face and a name for those who 
     await apart(`three lines at ${width}`);
     await expect(box).toBeHidden({ timeout: 8000 });
   }
+  expect(faults).toEqual([]);
+});
+
+test('a tornado is called once, by one voice, with the side it stands on', async ({ browser }) => {
+  const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults);
+  await outToSea(p); await send(p, { anchor: 1 });
+  // Everything anybody is asked to say from now on.
+  await p.evaluate(() => { const v = window.__dm.audio.voices, say = v.say.bind(v); window.asked = []; v.say = (who: number, line: string, ...more: unknown[]) => { window.asked.push(line); return say(who, line, ...more); }; });
+  await send(p, { tornado: 160 });
+  const box = p.locator('#lookout');
+  await expect(box).toBeVisible();
+  await expect(box).toHaveAttribute('data-side', 'ahead'); await expect(box).toContainText(/tornado/i);
+  await expect(p.locator('#news')).toHaveText(/^A tornado!/);
+  await expect(box).toBeHidden({ timeout: 8000 });
+  await p.waitForTimeout(3000);
+  await expect(box).toBeHidden();
+  expect(await p.evaluate(() => window.asked)).toEqual(['tornado']);
   expect(faults).toEqual([]);
 });

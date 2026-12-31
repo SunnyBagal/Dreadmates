@@ -1,12 +1,12 @@
 import { DT, RAIDER, clamp, hullHalfWidth } from '@dreadmates/shared';
 import type { Fencers } from './fencers.ts';
 import type { Foe } from './foe.ts';
-import { HURTS, type Wound } from './hurts.ts';
+import type { Wound } from './hurts.ts';
 
 /** What a man is seen to be at. `ManSchema.work`. */
 export const WORK = { NONE: 0, HAMMER: 1, PUMP: 2 } as const;
 /** She sees to her side with this many holes open or this much water in her, and the pump is left once she is this dry. Seconds before another takes up a fallen man's hammer, and before one works where he stands because he cannot get nearer. */
-const WHEN = { holes: 3, water: 0.2, dry: 0.04, wits: 3, enough: 6 } as const;
+const WHEN = { holes: 2, water: 0.12, dry: 0.04, wits: 1.5, enough: 6, /** and for those new to it */ raw: { holes: 3, water: 0.2, wits: 3 } } as const;
 /** By the mast, on our side of it, where we can see him and the water going over. */
 const PUMP = { x: 0.95, z: RAIDER.mast.z + 0.9 };
 
@@ -21,12 +21,12 @@ export class Menders {
   reset(): void { this.hand = -1; this.hole = undefined; this.wait = 0; this.at = false; }
   /** Once a step. `up` says who still stands, `side` which side we lie on. */
   step(up: (i: number) => boolean, side: number): void {
-    const { foe, men } = this, { hurts } = foe;
+    const { foe, men } = this, { hurts } = foe, when = foe.raw ? WHEN.raw : WHEN;
     this.wait = Math.max(0, this.wait - DT);
-    if (this.hand >= 0 && (!up(this.hand) || foe.boarded || !foe.sailing || men.men[this.hand].armed > 0)) { this.wait = WHEN.wits; this.leave(); }
+    if (this.hand >= 0 && (!up(this.hand) || foe.boarded || !foe.sailing || men.men[this.hand].armed > 0)) { this.wait = when.wits; this.leave(); }
     // Nor can anybody keep his feet below while she goes round in a whirlpool.
     const open = hurts.open, going = this.hand >= 0;
-    if (!foe.sailing || foe.boarded || foe.adrift || foe.alarm || foe.spun || !(going ? open > 0 || foe.flood > WHEN.dry : open >= WHEN.holes || foe.flood > WHEN.water)) { if (going) this.leave(); return; }
+    if (!foe.sailing || foe.boarded || foe.adrift || foe.alarm || foe.spun || !(going ? open > 0 || foe.flood > WHEN.dry : open >= when.holes || foe.flood > when.water)) { if (going) this.leave(); return; }
     if (!going) {
       if (this.wait > 0 || !this.pick(up)) return;
       this.walked = 0;
@@ -39,7 +39,7 @@ export class Menders {
     if (!this.at) this.at = far < 0.45 || this.walked > WHEN.enough;
     men.send(this.hand, x, z, s * Math.PI / 2, this.at ? (h ? WORK.HAMMER : WORK.PUMP) : WORK.NONE);
     if (!this.at) return;
-    if (h) { if (hurts.patch(h, DT)) { this.hole = undefined; this.at = false; this.walked = 0; } } else foe.flood = Math.max(0, foe.flood - HURTS.pump * DT);
+    if (h) { if (hurts.patch(h, DT)) { this.hole = undefined; this.at = false; this.walked = 0; } } else foe.flood = Math.max(0, foe.flood - hurts.trade.pump * DT);
   }
   /** The gunner with the shortest way to go. */
   private pick(up: (i: number) => boolean): boolean {

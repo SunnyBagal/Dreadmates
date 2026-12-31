@@ -23,19 +23,22 @@ function shoot(d: ShipDef, range: number, storm: number, speed: number, lag: num
   }, () => {}, rng(1));
   b.next = Infinity; g.lag = lag;
   Object.assign(ours, { heading: 0.4, speed, flood });
-  for (let i = 0; falls.length < n; i++) {
+  for (let i = 0, flies = false; falls.length < n; i++) {
     st.t += DT; ours.flood = flood; ours.x += Math.sin(0.4) * speed * DT; ours.z += Math.cos(0.4) * speed * DT;
     // Round and round in clear water.
     if (Math.hypot(ours.x, ours.z) > 60 && i % 180 === 100) ours.x = ours.z = 0;
-    sea.set(st.t, storm); shipPose(d, ours, 0, sea, pose);
+    // From the fall of one ball to the next look along the barrel, nobody asks how the sea or the ship lies.
+    if (flies || i % 180 === 0 || i % 180 === late) { sea.set(st.t, storm); shipPose(d, ours, 0, sea, pose); }
     const gun = falls.length % Math.min(4, d.cannons.length);
     if (i % 180 === 0) { g.solve(d, gun, pose, speed, 0.2, lay, sea); now = { fell: 0, said: g.range, off: [] }; }
     if (i % 180 === late) {
-      expect(b.fire(gun, 0.2, lay, pose, ours)).toBe(true);
+      expect(b.fire(gun, 0.2, lay, pose, ours)).toBe(true); flies = true;
       const flat = Math.hypot(g.aim.vx, g.aim.vz);
       for (let r = 25; r < now!.said; r += 25) now!.off.push(Math.abs(ballAt(shot, r / flat, p).y - ballAt(g.aim, r / flat, q).y));
     }
+    const down = falls.length;
     b.step(ours, pose, sea, DT);
+    if (falls.length > down) flies = false;
   }
   return falls;
 }

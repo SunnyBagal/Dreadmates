@@ -31,6 +31,18 @@ describe('heroes who sail with the raiders', () => {
     const w = meet([]); w.r.battle.gone(w.f, 0); w.r.battle.raid(w.r.sim); w.room.step();
     const n = w.r.state.foes[0].aces; const four = [0, 1, 2, 3].map((k) => aceOf(n, k)); for (const h of four.slice(0, 3)) expect(ACES[h]).toBeDefined(); expect(new Set(four).size).toBe(4); expect(four[3]).toBeGreaterThan(0);
   });
+  it('show a new crew their faces first: one power and no ultimate in the very first raid, and all of it from the second on', () => {
+    const w = meet([]), /* Of these only Ember has an ultimate, and she calls it from as near as this. */ all = [HERO.EMBER, HERO.JUNO, HERO.SILK, HERO.NIX], used = (gentle: boolean): { powers: Set<number>; grand: boolean } => {
+      const powers = new Set<number>(); let grand = false; w.f.aces.deal(all, gentle);
+      for (let i = 0; i < 70 * 60; i++) { w.step(); const n = w.r.state.foes[0].aces; if (acePlay(n) === PLAY.WARNING) { if (aceGrand(n)) grand = true; else powers.add(aceAt(n)); } }
+      return { powers, grand };
+    };
+    const first = used(true); expect([...first.powers]).toEqual([0]); expect(first.grand).toBe(false);
+    const next = used(false); expect(next.powers.size).toBeGreaterThan(1); expect(next.grand).toBe(true);
+    // And that is how the game deals them.
+    const { battle } = w.r, gentle: boolean[] = []; battle.foes[0].aces.deal = (_: number[], g = false) => { gentle.push(g); };
+    battle.voyage = -1; for (let i = 0; i < 2; i++) { battle.gone(w.f, 0); gentle.length = 0; battle.random = () => 0.99; battle.raid(w.r.sim); expect(gentle.at(-1)).toBe(i === 0); }
+  });
   it.each([HERO.ROOK, HERO.EMBER, HERO.NIX, HERO.TULLY, HERO.GALE, HERO.SILK, HERO.SAFFRON, HERO.JUNO])('hero %i warns first, and one hit in that time stops it', (h) => {
     const w = meet([h]), hurt = () => { if (h === HERO.TULLY && !w.f.hurts.open) w.f.hurts.strike(2, 0, 1); if (h === HERO.SAFFRON) w.f.crew.strike(1, 40, 0, 0, 0, true, false); };
     hurt(); w.until(() => w.play() === PLAY.WARNING);
@@ -46,7 +58,7 @@ describe('heroes who sail with the raiders', () => {
     expect(go(HERO.EMBER).f.tricks.hot).toBe(ACE.hot);
     const silk = go(HERO.SILK); expect(veiled(silk.f)).toBeGreaterThan(1); silk.until(() => silk.play() === PLAY.READY, 8); expect(veiled(silk.f)).toBe(1);
     const gale = go(HERO.GALE); for (let n = 0; n < 200; n++) gale.step(); expect(gale.r.sim.speed).toBeLessThan(5);
-    const holes = (w: ReturnType<typeof meet>) => { for (const z of [-1, 1, 3]) w.f.hurts.strike(2, z, 1); w.f.alarm = true; };
+    const holes = (w: ReturnType<typeof meet>) => { for (let i = 0; i <= ACE.shut; i++) w.f.hurts.strike(2, i * 1.5 - 2, 1); w.f.alarm = true; };
     const tully = go(HERO.TULLY, holes); expect(tully.f.hurts.open).toBe(1);
     const soup = go(HERO.SAFFRON, (w) => w.f.crew.strike(1, 60, 0, 0, 0, true, false)); expect(soup.f.crew.health(1)).toBeGreaterThan(1 - 60 / RAIDERS.health + 0.3);
   });

@@ -39,9 +39,11 @@ const NEWS: Record<string, string> = {
   'trick-cut': 'The line is cut!', 'trick-spoilt': 'That put a stop to it!',
   boarders: 'Boarders! Swords out!', surprise: 'They never saw it coming! Twice the harm.',
   'foe-spares': 'They have had their sport, and let you go. Mend her, and try the next one.',
+  'foe-flees': 'She has had enough, and runs! Her cargo is overboard: go and get it.',
   'foe-leaves': 'The raiders turn away. They keep clear of the islands.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
   'lair-found': 'Widowmaw. The charts say nothing of it, and sailors will not speak of it.', 'lair-quiet': 'The island is quiet. For now.', 'hoard-sunk': 'The hoard has gone to the bottom!',
-  'coffer-sunk': 'A small chest has gone to the bottom.', fruit: 'Fruit for the larder.', 'storm-seen': 'Dark cloud on the horizon. A storm is on its way.', 'storm-here': 'The storm is on us!', 'storm-gone': 'The storm has blown itself out.', 'mast-hums': 'The masthead is humming! Get away from the mast!', 'mast-struck': 'Lightning, right down the mast!', 'fire-rumbles': 'Cinderhorn rumbles. Watch the ground, and keep off the marks!', 'fire-wakes': 'The mountain wakes! Run for the ship!', 'opal-burns': 'It burns! Set the opal down to cool, or hand it on.', 'spice-wet': 'The spice is getting wet. Out of the sea with it!', 'spice-gone': 'The sea has spoiled the spice.', 'relic-broken': 'The idol lies in pieces.', 'larder-full': 'The larder is full.', stowed: 'Planks for the store.',
+  'coffer-sunk': 'A small chest has gone to the bottom.', fruit: 'Fruit for the larder.', 'storm-seen': 'Dark cloud on the horizon. A storm is on its way.', 'storm-here': 'The storm is on us!', 'tornado-seen': 'A tornado! Look for the column under the cloud, and keep well away.', 'tornado-near': 'Bo: Tornado! Hold on, I am taking her round it! Give me all the sail there is!',
+  'tornado-has': 'It has us! Hold on!', 'tornado-foe': 'The tornado has the raider!', 'tornado-broke': 'She has come apart in the air! Swim for it. The next ship is on her way, and the cargo is all about you.', 'tornado-broke-foe': 'There goes the raider! Her cargo is raining down.', 'storm-gone': 'The storm has blown itself out.', 'mast-hums': 'The masthead is humming! Get away from the mast!', 'mast-struck': 'Lightning, right down the mast!', 'fire-rumbles': 'Cinderhorn rumbles. Watch the ground, and keep off the marks!', 'fire-wakes': 'The mountain wakes! Run for the ship!', 'opal-burns': 'It burns! Set the opal down to cool, or hand it on.', 'spice-wet': 'The spice is getting wet. Out of the sea with it!', 'spice-gone': 'The sea has spoiled the spice.', 'relic-broken': 'The idol lies in pieces.', 'larder-full': 'The larder is full.', stowed: 'Planks for the store.',
   'no-room': 'No room to set it down here.', 'ship-full': 'The ship is full. Sell something, or let it go over the side.',
 };
 
@@ -59,12 +61,17 @@ export class Fight {
   /** Seconds until each of our guns is loaded. */
   readonly loading: number[];
   news = '';
-  private newsFor = 0;
+  private newsFor = 0; private newsId = '';
+  /** Seconds for which a ship that has just come is still called the next one. */
+  renewed = 0;
+  /** The best of what the tornado has thrown about, as places in the loot, and for how long the compass leads there. */
+  prizes: readonly number[] = []; private prized = 0;
+  prize(slots: readonly number[]): void { this.prizes = slots; this.prized = 150; }
   /** Something was sold. The trader's counter is not ours to draw. */
   onSold: (m: { kind: number; gold: number }) => void = () => {};
   /** Somebody in the crew has bought something. */
   /** The server's news, as it is told: for whoever has a word to say about it. */
-  onNews: (m: { id: string; to?: number; n?: number }) => void = () => {};
+  onNews: (m: { id: string; to?: number; n?: number; x?: number; z?: number }) => void = () => {};
   onBought: (m: { ware: number }) => void = () => {};
   /** Somebody's ability has done something. */
   onAble: (type: string, m: any) => void = () => {};
@@ -132,6 +139,7 @@ export class Fight {
   update(net: Net, controls: Controls, sea: Sea, ours: Pose, shipMesh: ShipMesh, tilt: THREE.Quaternion, lens: THREE.PerspectiveCamera, playing: boolean, dt: number): void {
     this.ear.copy(lens.position);
     const camera = lens.position, T = net.timeline.now, t = T[S.t], me = net.self, gun = me.station - STATION.CANNON, manned = this.def.cannons[gun] !== undefined;
+    this.renewed -= dt; if ((this.prized -= dt) <= 0 && this.prizes.length) this.prizes = [];
     this.newsFor -= dt; if (this.newsFor <= 0) this.news = '';
     this.shake *= Math.exp(-dt * 5);
     this.sloshed = Math.max(0, this.sloshed - dt);
@@ -289,14 +297,17 @@ export class Fight {
         const [, kind, left] = m.id.split(':').map(Number);
         this.tell(dugUp(kind, left));
         this.audio.find(kind === LOOT.CHEST, kind === LOOT.CHEST || kind === LOOT.COFFER);
-      } else if (m.id === 'foe-taken') {
+      } else if (m.id === 'foe-taken' || m.id === 'foe-empty') {
         // Whichever of them has nobody left standing.
         let wet = 0; for (let i = 0; i < FOES; i++) { const f = net.voyage.foes[i]; if (f?.is && !(f.men & MEN.all)) wet = Math.max(wet, f.ship?.flood ?? 0); }
-        this.tell(`She strikes her colours! Her cargo is below, and she floats for ${Math.floor(floatsFor(wet) / 5) * 5} seconds.`);
+        this.tell(`${m.id === 'foe-empty' ? 'Nobody is left aboard her: she is ours!' : 'She strikes her colours!'} Her cargo is below, and she floats for ${Math.floor(floatsFor(wet) / 5) * 5} seconds.`);
+      // After a tornado the next ship is there at once, and what has just happened matters more.
+      } else if (m.id === 'new-ship' && this.newsId === 'tornado-broke') { this.newsFor = 8;
       } else { this.tell(NEWS[m.id] ?? ''); if (m.id === 'sunk') this.audio.bell(5); }
       if (m.id === 'raised') this.audio.coins(false);
-      if (m.id === 'new-ship') this.loading.fill(0);
+      if (m.id === 'new-ship') { this.loading.fill(0); this.renewed = 90; }
       if (m.id === 'figs') for (let i = 0; i < this.loading.length; i++) this.loading[i] = Math.max(this.loading[i], ACE.wet);
+      this.newsId = m.id;
       return;
     }
     if (type === 'blast') { this.shake = Math.max(this.shake, explode(m, this.fx, this.spray, this.wake, this.audio, sea, camera)); return; }

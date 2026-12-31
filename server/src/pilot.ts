@@ -1,4 +1,4 @@
-import { PLACE, HELM, NIGH, ISLANDS, MAW, RIDE, ROCKS, SHOALS, SWELL, TRIM_MAX, WORLD_RADIUS, approach, berthOf, clamp, windDirection, wrapAngle, type Island, type Maw, type ShipDef, type Swell } from '@dreadmates/shared';
+import { PLACE, HELM, NIGH, ISLANDS, MAW, RIDE, ROCKS, SHOALS, SWELL, TRIM_MAX, WORLD_RADIUS, approach, berthOf, clamp, windDirection, wrapAngle, tornadoAt, type Tornado, type Island, type Maw, type ShipDef, type Swell } from '@dreadmates/shared';
 import type { Sim } from './foe.ts';
 import { Duel, type War } from './brain/duel.ts';
 
@@ -58,6 +58,8 @@ export function alongside(s: Sim, other: Sim, range: number, side: number): { wa
 
 export const MATE = HELM;
 /** Meeting the great wave: metres further than usual he looks for rocks, how far off its way she can be held while it carries her, and seconds before he is at the wheel and she begins to answer it. */
+/** Metres from the tornado inside which he runs straight from it, at which he begins to go round it, and at which he thinks no more of it; and how far round from straight away he then steers. */
+const SHY = { near: 115, from: 165, till: 190, round: 1.4 } as const;
 const WAVE = { look: 150, lean: 0.5, answer: 2.2 } as const;
 
 /** Haul a slow ship gently into her berth beside an island. True once she lies there. */
@@ -98,10 +100,12 @@ export class Helmsman {
   swell: Swell | undefined;
   /** Nix's whirlpool, the state's own. */
   maw: Maw | undefined;
+  /** The tornado, the state's own, and where it is now. */
+  tornado: Tornado | undefined; private eye = { x: 0, z: 0 };
   /** And the great wave she is still shouting for. */
   readonly due: Swell = { from: 0, x: 0, z: 0, dir: 0 };
   /** The wave he last made up his mind about, by when it was called, and whether he takes it on the bow. */
-  private met = 0; private bows = false;
+  private shy = false; private met = 0; private bows = false;
   /** It carried us off from a raider he was fighting: he goes back to her. Or she lay still with her sail in, and is to lie still again. */
   private chase = false; private lay = false;
   /** T on a raider: after her, however far off she is and wherever he was bound. The crew's brain says when that is over. */
@@ -203,6 +207,19 @@ export class Helmsman {
     // A hole in the sea beside us: away from it, whoever called it.
     const m = this.maw;
     if (m?.from && t - m.from < MAW.lasts - 1 && s.anchor <= 0.6 && s.flood < 1 && !this.war.aboard && Math.hypot(s.x - m.x, s.z - m.z) < MAW.wide + 12) { this.bows = false; return Math.atan2(s.x - m.x, s.z - m.z); }
+    // The tornado: he gives it as wide a berth as there is, and runs from it with everything set.
+    const o = this.tornado;
+    if (o?.from && !o.held && s.anchor <= 0.6 && s.flood < 1 && !this.war.aboard) {
+      const { x, z } = tornadoAt(o, t + 6, this.eye), far = Math.hypot(s.x - x, s.z - z);
+      if (far < (this.shy ? SHY.till : SHY.from)) {
+        this.shy = true; this.bows = false;
+        const away = Math.atan2(s.x - x, s.z - z), to = this.bound ?? this.place, goal = to ? Math.atan2(to.x - s.x, to.z - s.z) : this.course;
+        // Near, straight away from it. Further off he goes round it, by whichever side lies nearer to where he was bound.
+        const off = wrapAngle(goal - away);
+        return far < SHY.near || Math.abs(off) < SHY.round ? (far < SHY.near ? away : goal) : wrapAngle(away + Math.sign(off) * SHY.round);
+      }
+    }
+    this.shy = false;
     const w = this.due.from ? this.due : this.swell;
     if (!w?.from || s.anchor > 0.6 || s.flood >= 1 || this.war.aboard) return undefined;
     const { dir } = w, sin = Math.sin(dir), cos = Math.cos(dir), age = t - w.from, ahead = (s.x - w.x) * sin + (s.z - w.z) * cos - SWELL.speed * age + SWELL.off, left = SWELL.lasts - SWELL.sink / 2 - age;
