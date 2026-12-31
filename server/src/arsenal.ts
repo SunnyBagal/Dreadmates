@@ -1,5 +1,5 @@
 import {
-  BLADE, EDGE, EYE, FRAME, HEADSHOT, ITEM, RAIDER, REACH, SIGHT, foeOf, onFoe, aimAt, flyBall, grip, gripAt, gunOf, outward, shipToWorld, strokeOf, wields, worldY,
+  BLADE, EDGE, EYE, FRAME, HEADSHOT, ITEM, RAIDER, REACH, SIGHT, foeOf, onFoe, aimAt, ballHarm, flyBall, grip, gripAt, gunOf, outward, shipToWorld, strokeOf, wields, worldY,
   type PlayerInput, type PlayerState, type Pose, type Sea, type ShipDef, type Struck, type Timber, type Vec3,
 } from '@dreadmates/shared';
 import { KIND, type Targets } from './targets.ts';
@@ -69,9 +69,10 @@ export class Arsenal {
     if (best) {
       to.x = from.x + (to.x - from.x) * along; to.y = from.y + (to.y - from.y) * along; to.z = from.z + (to.z - from.z) * along;
       k = 'flesh';
-      best.strike(id, gun.damage * (head ? HEADSHOT.times : 1), dir.x * gun.push, dir.z * gun.push, p.slot, true, head);
+      const beast = ((best.kind ?? 0) & (KIND.GUARDS | KIND.BEASTS | KIND.SHARKS)) !== 0, harm = ballHarm(gun, Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z), beast) * (head ? HEADSHOT.times : 1);
+      best.strike(id, harm, dir.x * gun.push, dir.z * gun.push, p.slot, true, head);
       if (best.kind !== KIND.POWDER) for (const fn of this.found) fn(p.slot, best, id);
-      if (best.kind !== KIND.POWDER) this.hit(p.slot, gun.damage * (head ? HEADSHOT.times : 1));
+      if (best.kind !== KIND.POWDER) this.hit(p.slot, harm);
     }
     this.send('shot', { t, slot: p.slot, item, a: [from.x, from.y, from.z], b: [to.x, to.y, to.z], k, ...(head ? { head } : {}) } satisfies ShotNews);
   }

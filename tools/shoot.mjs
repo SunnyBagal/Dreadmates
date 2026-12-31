@@ -1,7 +1,7 @@
 // Takes screenshots of a running dev game: node tools/shoot.mjs [shot ...]
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { ACT, COUNTER_AT, GUARD_POSTS, HOARD_AT, ISLANDS, LAIR, SHIPS, groundHeight, TRADER, TREASURE, TRADER_AT, WRECKS, berthOf, digSite, inland, seaBed, wreckToWorld } from '../shared/src/index.ts';
+import { ACT, COUNTER_AT, GUARD_POSTS, HOARD_AT, ISLANDS, LAIR, SHIPS, groundHeight, TRADER, TREASURE, TRADER_AT, WRECKS, anchorLever, berthOf, digSite, inland, seaBed, spritRoot, spritTip, spritTop, wreckToWorld } from '../shared/src/index.ts';
 const OUT = process.env.OUT ?? new URL('../.shots/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 const ship = (from, to) => ({ ship: true, from: { x: from[0], y: from[1], z: from[2] }, to: { x: to[0], y: to[1], z: to[2] } });
@@ -344,6 +344,13 @@ for (const [n, level, k] of [['sloop', 4, 0.8], ['cutter', 1, 1], ['brig', 2, 1.
     [`sternclose_${n}`]: { ...side, cam: ship([3 * k, 2.6 * k, d.stern - 5 * k], [0, d.deck * 0.9, d.stern]) }, [`bowclose_${n}`]: { ...side, cam: ship([4.4 * k, 2.4 * k, d.bow + 3.4 * k], [0, d.deck * 0.9, d.bow - 1]) },
     [`far_${n}`]: { ...side, cam: ship([-195, 6, 44], [0, 8, 0]) },
   });
+  // The anchor's lever from the wheel, and the bowsprit: from the bow rail, half way out, at its end looking home, and from beside it.
+  const h = d.helmZ - 1.25, lever = anchorLever(d), root = spritRoot(d), tip = spritTip(d), out = (f) => [0, spritTop(d, root.z + (tip.z - root.z) * f) + 0.05, root.z + (tip.z - root.z) * f], calm = { level, storm: 0, hour: Number(process.env.HOUR ?? 11), wait: 2500 };
+  Object.assign(SHOTS, {
+    [`lever_${n}`]: { ...calm, place: [0, d.quarterdeck, h], yaw: Math.atan2(lever.x, lever.z - h), pitch: -0.45 }, [`leverfrom_${n}`]: { ...calm, station: 1, cam: ship([-1.6, d.quarterdeck + 2.6, h + 2.6], [0.3, d.quarterdeck + 0.7, h - 1]) },
+    [`bowrail_${n}`]: { ...calm, place: [0.1, d.deck, d.bow - 1.7], yaw: 0, pitch: 0.1 }, [`spar_${n}`]: { ...calm, place: out(0.45), yaw: 0, pitch: -0.2 }, [`sparend_${n}`]: { ...calm, place: out(0.93), yaw: 3.14, pitch: -0.05 },
+    [`sparthird_${n}`]: { ...calm, place: out(0.6), yaw: 0, pitch: -0.15, third: true }, [`sparside_${n}`]: { ...calm, place: out(0.7), yaw: 0.6, pitch: 0, cam: ship([-7 * k, 3.6 * k, d.bow + 5 * k], [0, d.deck + 1.5, d.bow]) },
+  });
 }
 // Down in a raider: from her deck, from ours, at the foot of her stairs, aft from there, and her captain's cabin, by day and by night.
 const below = (at, yaw, pitch, more = {}) => ({ ...boarded, yaw, pitch, item: 0, after2: { aboard: at, fell: true }, then: 1800, ...more });
@@ -351,6 +358,10 @@ for (const [k, hour] of [['', 11], ['night', 23]]) Object.assign(SHOTS, {
   [`rhatch${k}`]: { ...below([0, 4.6], 3.14, -0.62), hour }, [`rhold${k}`]: { ...below([0, 0.9, 0, -0.45], 3.14, -0.12), hour }, [`rholdfore${k}`]: { ...below([0.2, -1.6, 0, -0.45], 0.05, -0.1), hour },
   [`rholdthird${k}`]: { ...below([0, -1.2, 0, -0.45], 0.5, -0.1, { third: true }), hour }, [`rcabin${k}`]: { ...below([0.1, -2.3, 0, -0.45], 3.2, -0.2), hour },
   [`rholdfrom${k}`]: { ...below([0.3, -1.2], 0, 0), hour, cam: ship([4, 12, 2], [26, 1, 2]) },
+});
+// Each thing in the arms, from the eyes of whoever carries it and as the others see it. `LOAD` in shared has the numbers.
+for (const [k, hands] of [['chest', 1], ['barrel', 4], ['keg', 5], ['coffer', 8], ['hoard', 9], ['planks', 10]]) Object.assign(SHOTS, {
+  [`arms_${k}`]: { storm: 0, hour: 11, wait: 2500, place: [0.3, 1.5, 3.4], yaw: 1.2, pitch: 0, test: { hands, holdFire: true, anchor: 1 } }, [`arms_${k}third`]: { storm: 0, hour: 11, wait: 2500, place: [0.3, 1.5, 3.4], yaw: 1.2, pitch: -0.1, test: { hands, holdFire: true, anchor: 1 }, third: true },
 });
 // Told to go once she fills.
 SHOTS.rfilling = below([0, 0.9, 0, -0.45], 3.14, -0.12, { then: 1500, foe: { far: 26, bearing: 1.57, heading: 0, flood: 0.3 }, away: 62000 });

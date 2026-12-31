@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BTN, CUTTER, DT, FRAME, PLAYER, SHIPS, STATION, Sea, WAVES, WAVE_COUNT, floorAt, holdHalfWidth, houseCeiling, HOUSE_DOOR, hullHalfWidth, inHouse, isClimbing, rng,
+  BTN, overSprit, CUTTER, DT, FRAME, PLAYER, SHIPS, STATION, Sea, WAVES, WAVE_COUNT, floorAt, holdHalfWidth, houseCeiling, HOUSE_DOOR, hullHalfWidth, inHouse, isClimbing, rng,
   shipPose, shipToWorld, stepPlayer, stepShip, waveAmplitude, waveBodyGLSL, worldToShip, type PlayerInput, type PlayerState,
 } from '@dreadmates/shared';
 
@@ -252,7 +252,8 @@ describe.each(SHIPS)('player step: $name', (D) => {
     for (let k = 0; k < 24; k++) {
       const yaw = (k / 24) * Math.PI * 2, p = player({ x: Math.sin(yaw) * 0.7, y: D.nest.y, z: D.mast.z + Math.cos(yaw) * 0.7 });
       for (let i = 0; i < 400; i++) stepPlayer(D, p, input({ mz: i < 90 ? 1 : 0, yaw, buttons: i < 10 ? BTN.JUMP : 0 }), DT);
-      const onBoard = Math.abs(p.x) < hullHalfWidth(D, p.z);
+      // The bowsprit holds you up as well as the deck does.
+      const onBoard = Math.abs(p.x) < hullHalfWidth(D, p.z) || overSprit(D, p.x, p.z);
       expect(p.y).toBeLessThan(D.nest.y - 2);
       if (onBoard) expect(p.y).toBeCloseTo(floorAt(D, p.x, p.z, p.y), 4); else expect(p.y).toBeLessThan(0);
     }

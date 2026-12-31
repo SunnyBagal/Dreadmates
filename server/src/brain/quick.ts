@@ -173,9 +173,9 @@ export function spears(b: Brains, m: Mind, f: Foe): Vec3 | undefined {
   dir.x = Math.sin(yaw) * Math.cos(pitch); dir.y = Math.sin(pitch); dir.z = Math.cos(yaw) * Math.cos(pitch);
   return dir;
 }
-/** How far off Wick's light still gets over a raider's deck, and how near a guardian must be to a friend. */
+/** How far off Smoke's light still gets over a raider's deck, and how near a guardian must be to a friend. */
 const FLASH = { far: 27, near: 14, by: 5 } as const;
-/** Wick lights up a raider whose gunners are on us, or a guardian who is on one of us. It bursts by itself over their heads. */
+/** Smoke lights up a raider whose gunners are on us, or a guardian who is on one of us. It bursts by itself over their heads. */
 function flash(b: Brains, m: Mind): boolean {
   const { p, body } = m, { st, battle, sim } = b.world;
   if (p.frame === FRAME.WATER || p.load) return false;
@@ -205,7 +205,7 @@ function harpoon(b: Brains, m: Mind): boolean {
 /** Metres off at which it is worth working out whether a keg would reach. */
 const LOB = 48;
 
-const QUICK: Readonly<Partial<Record<number, (b: Brains, m: Mind) => boolean>>> = { [HERO.EMBER]: keg, [HERO.TULLY]: shut, [HERO.GALE]: wall, [HERO.SILK]: straw, [HERO.SAFFRON]: pot, [HERO.JUNO]: figs, [HERO.MARLOW]: harpoon, [HERO.WICK]: flash };
+const QUICK: Readonly<Partial<Record<number, (b: Brains, m: Mind) => boolean>>> = { [HERO.EMBER]: keg, [HERO.TULLY]: shut, [HERO.GALE]: wall, [HERO.SILK]: straw, [HERO.SAFFRON]: pot, [HERO.JUNO]: figs, [HERO.MARLOW]: harpoon, [HERO.SMOKE]: flash };
 
 /** Could Rook's hook fetch something this far off, by the look of it? Not with a raider near: it might take hold of her instead. */
 export const throws = (b: Brains, m: Mind, a: { x: number; z: number }): boolean =>

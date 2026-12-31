@@ -8,7 +8,7 @@ const DIR = process.env.DM_QUEUE ?? '/tmp/dreadmates-queue', LOCK = `${DIR}/lock
 /** What fits at once: two browsers, or a browser and two unit runs, or three unit runs, or a voice model (about 6 GB of memory) and one unit run. `alone` takes the whole Mac. */
 const ROOM = 10, WEIGHT = { share: 4, unit: 3, model: 7, alone: ROOM };
 /** Minutes before a turn is taken away, so one stuck browser cannot hold up everybody. DM_LONG=<minutes> asks for more. */
-const LIMIT = { share: 8, unit: 12, model: 15, alone: 8 };
+const LIMIT = { share: 8, unit: 12, model: 6, alone: 8 };
 /** Beside other work nothing new starts with less of the memory free than this, in hundredths: a Mac that swaps slows everybody. */
 const SPARE = 12;
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -29,10 +29,12 @@ const read = () => readdirSync(DIR).filter((f) => f.endsWith('.json')).sort().fl
 });
 /** A landing: its place is named to come before all others. */
 const lands = (t) => t.id.startsWith('0');
-/** Who is next: landings, then the first job of each worktree, then the second of each, and so on. So one with five jobs waiting does not hold up one with a single job. */
+/** Whose job it is. A thread with several worktrees (r7-world, r7-world-stage, one in its scratch folder) still counts as one. */
+const whose = (t) => (t.at ? /\br\d+-(?!merge)[a-z]+/.exec(t.at)?.[0] ?? t.at : t.id);
+/** Who is next: landings, then the first job of each thread, then the second of each, and so on. So one with five jobs waiting does not hold up one with a single job. */
 function fair(list) {
   const seen = new Map(), rank = new Map();
-  for (const t of [...list].sort((a, b) => Number(b.running) - Number(a.running) || (a.id < b.id ? -1 : 1))) { const at = t.at ?? t.id, n = seen.get(at) ?? 0; seen.set(at, n + 1); rank.set(t, lands(t) ? -1 : n); }
+  for (const t of [...list].sort((a, b) => Number(b.running) - Number(a.running) || (a.id < b.id ? -1 : 1))) { const at = whose(t), n = seen.get(at) ?? 0; seen.set(at, n + 1); rank.set(t, lands(t) ? -1 : n); }
   return [...list].sort((a, b) => rank.get(a) - rank.get(b) || (a.id < b.id ? -1 : 1));
 }
 /** Hundredths of the memory still free, as the Mac itself counts it, or all of it where nobody can say. */

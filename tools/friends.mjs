@@ -64,11 +64,11 @@ try {
   await face(a, 0, 0); await a.keyboard.press('KeyT');
   const from = s; await a.waitForTimeout(12_000); s = await look(a);
   say(Math.hypot(s.x - from.x, s.z - from.z) > 15, `T sent Bo to sea: ${Math.hypot(s.x - from.x, s.z - from.z).toFixed(0)} m in 12 s`);
-  const b = await page('Wick');
+  const b = await page('Smoke');
   await b.fill('#join-code', ` ${s.code.toLowerCase().split('').join(' ')} `); await b.press('#join-code', 'Enter');
   await b.waitForFunction((c) => window.__dm?.ready() && window.__dm.net()?.room.roomId === c && !document.getElementById('board').disabled, s.code, { timeout: 30_000 });
-  await choose(b, 'Wick'); await aboard(b);
-  const t = await look(b); say(t.code === s.code && t.crew === 2 && t.hero === 10, `Wick came by the code ${s.code}, typed small and with spaces (crew ${t.crew}, pirate ${t.hero})`);
+  await choose(b, 'Smoke'); await aboard(b);
+  const t = await look(b); say(t.code === s.code && t.crew === 2 && t.hero === 10, `Smoke came by the code ${s.code}, typed small and with spaces (crew ${t.crew}, pirate ${t.hero})`);
   await b.keyboard.down('KeyW'); await b.waitForTimeout(700); await b.keyboard.up('KeyW');
   await a.keyboard.down('KeyE'); await a.waitForTimeout(700); await shot(a, 'orders'); await a.keyboard.up('KeyE');
   let foe; const wait = Date.now();
@@ -81,14 +81,14 @@ try {
     const start = s.foe?.far; let least = start;
     for (let i = 0; i < 30 && least > 45; i++) { await a.waitForTimeout(1000); s = await look(a); if (!s.foe) break; least = Math.min(least, s.foe.far); }
     say(least < 60 || least < start * 0.6, `Bo closed from ${start?.toFixed(0)} to ${least?.toFixed(0)} m`);
-    s = await look(a); if (s.foe) { await face(a, s.foe.x, s.foe.z); await face(b, s.foe.x, s.foe.z); await a.waitForTimeout(200); await q(a, 'Marlow'); await q(b, 'Wick'); await shot(a, 'fight');
+    s = await look(a); if (s.foe) { await face(a, s.foe.x, s.foe.z); await face(b, s.foe.x, s.foe.z); await a.waitForTimeout(200); await q(a, 'Marlow'); await q(b, 'Smoke'); await shot(a, 'fight');
       // To the guns, one on each side, and Bo steers. It ends when she is gone, or we are.
       const news = await b.evaluateHandle(() => { const l = []; const was = window.__dm.net().onBattle; window.__dm.net().onBattle = (t, m) => { if (t === 'news') l.push(m.id); if (t === 'hit' && m.k === 'ship') l.push(m.ship ? 'hit-her' : 'hit-us'); was(t, m); }; return l; });
-      const [left, right] = [await man(a, 1), await man(b, -1)]; say(left && right, `Marlow walked to the left gun and Wick to the right (${left}, ${right})`);
+      const [left, right] = [await man(a, 1), await man(b, -1)]; say(left && right, `Marlow walked to the left gun and Smoke to the right (${left}, ${right})`);
       await gunner(a); await gunner(b); await shot(a, 'gun');
       const ENDS = ['foe-sunk', 'foe-taken', 'foe-leaves', 'foe-spares', 'sunk'], from = Date.now(); let end, jump = 0, low = 100;
       while (!end && Date.now() - from < 150_000) { await a.waitForTimeout(500); end = (await news.jsonValue()).find((n) => ENDS.includes(n)); for (const p of [a, b]) { const l = await look(p); jump = Math.max(jump, l.correction); low = Math.min(low, l.hp); } }
-      await a.waitForTimeout(700); await shot(a, 'end-Marlow'); await shot(b, 'end-Wick');
+      await a.waitForTimeout(700); await shot(a, 'end-Marlow'); await shot(b, 'end-Smoke');
       const all = await news.jsonValue(), n = (k) => all.filter((o) => o === k).length;
       say(!!end, `the fight ${end ? `ended in ${((Date.now() - from) / 1000).toFixed(0)} s: ${end}` : 'had no end in 150 s'}. We hit her ${n('hit-her')} times, she hit us ${n('hit-us')}, least health ${low}, largest correction ${(jump * 100).toFixed(1)} cm`);
       console.log(`        news: ${all.filter((o) => !o.startsWith('hit')).join(', ')}`); }

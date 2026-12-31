@@ -17,7 +17,7 @@ import { FoeView } from './foe.ts';
 import { kick } from './kick.ts';
 import { TrickView } from './tricks.ts';
 import { islandName } from './goal.ts';
-import { dugUp } from './goods.ts';
+import { dugUp, foundOut, goods } from './goods.ts';
 import { Sight } from './sight.ts';
 import { boughtNews } from './stall.ts';
 import { C, S } from './timeline.ts';
@@ -40,7 +40,7 @@ const NEWS: Record<string, string> = {
   'foe-spares': 'They have had their sport, and let you go. Mend her, and try the next one.',
   'foe-leaves': 'The raiders turn away. They keep clear of the islands.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
   'lair-found': 'Widowmaw. The charts say nothing of it, and sailors will not speak of it.', 'lair-quiet': 'The island is quiet. For now.', 'hoard-sunk': 'The hoard has gone to the bottom!',
-  'coffer-sunk': 'A small chest has gone to the bottom.', fruit: 'Fruit for the larder.', 'larder-full': 'The larder is full.', stowed: 'Planks for the store.',
+  'coffer-sunk': 'A small chest has gone to the bottom.', fruit: 'Fruit for the larder.', 'spice-wet': 'The spice is getting wet. Out of the sea with it!', 'spice-gone': 'The sea has spoiled the spice.', 'relic-broken': 'The idol lies in pieces.', 'larder-full': 'The larder is full.', stowed: 'Planks for the store.',
   'no-room': 'No room to set it down here.', 'ship-full': 'The ship is full. Sell something, or let it go over the side.',
 };
 const POINTS = ['ahead', 'off the left bow', 'to the left', 'off the left quarter', 'astern', 'off the right quarter', 'to the right', 'off the right bow'];
@@ -266,7 +266,7 @@ export class Fight {
     const T = net.timeline.now;
     if (type === 'sold') {
       const next = m.kind === LOOT.CHEST;
-      this.tell(`${m.n ? `His lads fetch ${m.n === 1 ? 'it' : `all ${m.n}`} from the ship. ` : ''}Sold for ${m.gold} gold!${next ? ` Here is another map to ${islandName(1)}.` : ''}`);
+      this.tell(`${m.n ? `His lads fetch ${m.n === 1 ? 'it' : `all ${m.n}`} from the ship. ` : ''}Sold for ${m.gold} gold!${next ? ` Here is another map to ${islandName(m.to ?? 1)}.` : ''}`);
       if (next) this.newsFor = 7;
       this.audio.coins(next);
       this.onSold(m);
@@ -277,6 +277,10 @@ export class Fight {
       if (m.id === 'foe-sighted') {
         this.tell(`${m.n > 1 ? 'Two raiders' : 'Raiders'} ${POINTS[m.to]}! Man the cannons.`);
         this.audio.bell(3);
+      } else if (m.id.startsWith('riches:')) {
+        const [, isle, which, left] = m.id.split(':').map(Number);
+        this.tell(foundOut(islandName(isle), which, left)); this.newsFor = 8;
+      } else if (m.id.startsWith('sunk:')) { this.tell(`${goods(Number(m.id.slice(5))).some} ${Number(m.id.slice(5)) === LOOT.SILVER ? 'have' : 'has'} gone to the bottom.`);
       } else if (m.id.startsWith('dug:')) {
         const [, kind, left] = m.id.split(':').map(Number);
         this.tell(dugUp(kind, left));

@@ -47,7 +47,7 @@ Everything heavy goes through `tools/turn.sh`. New this round:
 
 - **Worktrees take turns.** Five waiting jobs of one thread no longer hold up one job of another.
 - **`model` is a new kind,** for the voice model: about 6 GB, beside one unit run at most and no browser.
-- **Every turn ends by itself:** `share` and `alone` after 8 minutes, `unit` 12, `model` 15. `DM_LONG=<minutes>` asks for more; only *Test* and the lead should need it.
+- **Every turn ends by itself:** `share` and `alone` after 8 minutes, `unit` 12, `model` 6. `DM_LONG=<minutes>` asks for more; only *Test* and the lead should need it.
 - **Nothing new starts beside other work with under 12% of memory free.**
 - `tools/turn.sh stats` shows where the time went. *Test* reads it and tells the lead who is starved.
 
@@ -119,7 +119,7 @@ Ports 5173 and 2567 are the owner's game. Only the lead touches them, and never 
 
 **Everything that lifts, throws or drags a person** goes through the shared step or the server's word, as DECISIONS says. Nothing else moves a player more than 10 cm a step.
 
-**Budget,** at 1080p with four players: p95 ≤ 17.5 ms, ≤ 150 draw calls, ≤ 500k triangles, ≤ 15 MB before play. The round starts at about 9.2 ms, 119 calls, 381k triangles. Voices are fetched after play begins and count apart: 3 MB at most.
+**Budget,** at 1080p with four players: p95 ≤ 17.5 ms, ≤ 150 draw calls, ≤ 500k triangles, ≤ 15 MB before play. The round starts at about 9.2 ms, 119 calls, 381k triangles. Measured by *Test* on the Galleon, that leaves 26 draw calls and 100k triangles for everything new, shared so: weather and tornado 6 calls and 15k, two islands 4 and 20k (only one near at a time), fog, bomb and whirlpool 5 and 10k, raiders' heroes and names 5 and 30k, new bodies and hands 0 and 15k, 6 calls and 10k kept back. Whoever needs more asks the lead or saves it elsewhere. Voices are fetched after play begins and count apart: 3 MB at most.
 
 ---
 
