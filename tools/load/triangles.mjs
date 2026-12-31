@@ -17,5 +17,6 @@ const count = (group) => {
   });
   return n;
 };
-for (const d of SHIPS) for (const enemy of [false, true]) console.log(d.name, enemy ? '(seen from outside)' : '(your own)', count(new ShipMesh(env, d, enemy).group));
+const parts = (group) => { const o = {}; group.traverse((x) => { if (!x.isMesh) return; const g = x.geometry, k = x.name || 'other'; o[k] = (o[k] ?? 0) + (g.index ? g.index.count : g.attributes.position.count) / 3 * (x.isInstancedMesh ? x.count : 1); }); return Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '); };
+for (const d of SHIPS) for (const enemy of [false, true]) { const m = new ShipMesh(env, d, enemy).group; console.log(d.name, enemy ? '(seen from outside)' : '(your own)', JSON.stringify(count(m))); if (process.env.FULL) console.log('   ', parts(m)); }
 console.log('One pirate', count(new CrewMesh(0, env).group));
