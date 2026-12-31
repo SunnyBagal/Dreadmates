@@ -87,6 +87,8 @@ while (Date.now() < stop) {
   }
   if (s.chest.by) { await still(); to('a mate has the chest'); continue; }
   if (!near(i)) { if (s.frame === FRAME.SHIP) await sail(i); else { await hold('KeyF', false); to('back to the ship'); await go(s.sx, s.sz, s.frame === FRAME.WATER); } continue; }
+  // With a barrel in our arms no spade is offered, nor the chest: F on the way takes up whatever lies about.
+  if (s.load && !mine && s.act === 'drop') { await still(); to('putting down what is not the chest'); await press('KeyF'); await wait(600); continue; }
   if (s.chest.deep) { if (s.act === 'dig') { await hold('KeyW', false); await hold('Space', false); to('digging'); await hold('KeyF', true); await wait(500); continue; } await hold('KeyF', false); to(`ashore on ${i.name}, to the X`); if (s.act === 'ashore') { await press('KeyF'); continue; } await go(d.x, d.z, s.frame !== FRAME.LAND); continue; }
   await hold('KeyF', false); if (s.act === 'lift' && s.item === 0) { await still(); await press('KeyF'); await c.shot(a, `${tag}-chest`); continue; } to('to the chest'); await go(s.chest.x, s.chest.z, s.frame === FRAME.WATER);
 }
