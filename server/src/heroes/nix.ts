@@ -128,7 +128,7 @@ export class Nix implements HeroPart {
   private quarry(p: PlayerSchema): Foe | undefined { const at = this.kit.where(p, this.w); return this.kit.battle.nearest(at, (f) => f.boardable && Math.hypot(f.x - at.x, f.z - at.z) < DEVIL.reach); }
   /** Off her own beam, on the side away from us, and a little ahead of where she is going: whichever way she heads, a quick helm can still get her clear of it, and nobody simply leaves it astern. */
   private spot(f: Foe): { x: number; z: number } {
-    const { sim } = this.kit, on = f.speed * DEVIL.lead, ax = Math.cos(f.heading), az = -Math.sin(f.heading), side = ((f.x - sim.x) * ax + (f.z - sim.z) * az < 0 ? -1 : 1) * DEVIL.off;
+    const { sim } = this.kit, on = f.speed * DEVIL.lead, ax = Math.cos(f.heading), az = -Math.sin(f.heading), way = (f.x - sim.x) * ax + (f.z - sim.z) * az < 0 ? -1 : 1, side = way * (DEVIL.off + way * DEVIL.skew);
     return { x: Math.fround(f.x + ax * side + Math.sin(f.heading) * on), z: Math.fround(f.z + az * side + Math.cos(f.heading) * on) };
   }
   may(p: PlayerSchema): string | undefined {

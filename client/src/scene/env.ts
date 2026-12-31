@@ -102,7 +102,7 @@ export class Env {
     if (dark > 0) this.fog.color.lerp(film(this.night.copy(u.uHorizon.value).lerp(u.uBand.value, 0.25).addScalar(flash * 0.05), EXPOSURE), dark);
     this.fog.density = this.haze;
     // Dark, and as grey as it is cold. Things, sea and sky all go into the one colour.
-    const g = this.gloom.copy(u.uCloudShade.value).lerp(u.uCloud.value, 0.45), grey = (g.r + g.g + g.b) / 3 * GLOOM;
+    const g = this.gloom.copy(u.uCloudShade.value).lerp(u.uCloud.value, 0.45), grey = (g.r + g.g + g.b) / 3 * GLOOM + 0.007 * dark;
     g.setRGB(grey * 0.93, grey, grey * 1.1);
     u.uShroud.value.set(g.r, g.g, g.b, this.shroud);
     if (this.shroud > 0) this.fog.color.lerp(film(g, EXPOSURE), this.shroud);

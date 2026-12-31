@@ -47,7 +47,7 @@ void main() {
   }
   lit = clamp(lit, 0.0, 1.0);
   // The colour it has about the eye as well, darker in the creases and paler where the light falls on it.
-  vec3 fog = uShroud.rgb * mix(0.55, 1.75, lit) * uTint, soot = mix(vec3(0.018, 0.017, 0.022), vec3(0.17, 0.165, 0.185), lit) * mix(vec3(1.0), uAir, uDark);
+  vec3 fog = uShroud.rgb * mix(0.45, 1.45, lit) * uTint, soot = mix(vec3(0.018, 0.017, 0.022), vec3(0.17, 0.165, 0.185), lit) * mix(vec3(1.0), uAir, uDark);
   vec3 c = mix(fog, soot, uSoot) + vec3(2.6, 1.15, 0.32) * glow;
   gl_FragColor = vec4(c, clamp(alpha + glow * 0.3 * uThick, 0.0, 1.0));
   #include <tonemapping_fragment>
