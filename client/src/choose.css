@@ -36,7 +36,7 @@
 .called span { display: block; }
 /* As wide as the name, so that the plate ends where the cards below it do. */
 .choose .called input { width: 9em; padding: 0; border-bottom: 1px solid transparent; text-overflow: ellipsis; outline: 0; }
-@supports (field-sizing: content) { .choose .called input { width: auto; field-sizing: content; min-width: 5em; max-width: 11em; } }
+@supports (field-sizing: content) { .choose .called input { width: auto; field-sizing: content; min-width: 1em; max-width: 11em; } }
 .called:hover input { border-color: var(--rule); }
 .choose .called input:focus { border-color: var(--accent); }
 .choose .called input::placeholder { color: #c3ced8; }
