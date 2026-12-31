@@ -4,7 +4,7 @@ declare const window: any;
 // Not a test but a camera: PICTURES=1 npx playwright test portraits. Every hero who sails with the raiders, close by: in the light, at the warning, and at the thing itself.
 test('portraits of the heroes among the raiders', async ({ browser }, info) => {
   test.skip(!process.env.PICTURES, 'only when asked for'); test.setTimeout(175_000);
-  const p = await open(browser, 'seed=5&hour=11&port=2568', []);
+  const p = await open(browser, 'seed=5&hour=11&port=2568&hero=3', []);
   await p.setViewportSize({ width: 1280, height: 720 });
   const sharp = () => p.evaluate(() => { const r = window.__dm.renderer; r.setPixelRatio(1); r.setSize(1280, 720); });
   await outToSea(p);
