@@ -1,9 +1,9 @@
 // A whole raid over a far line, in which our two friends shoot at nobody but her boarders, so that it lasts: does a hurt boarder go home and is he drawn doing so without a jump, is one of hers always at her guns, how does it end, and is the line about her booty true?
-//   PORT=3106 CLIENT=5706 OUT=<folder> DM_LONG=12 tools/turn.sh share tools/with.sh node tools/proofs/ending.mjs [good|far] [chests sold before: 0 is the first raid of all] [T presses] [seed] [hull: hold ours at this much until 345 s, 0 to 1; without it nothing is helped]
+//   PORT=3106 CLIENT=5706 OUT=<folder> DM_LONG=12 tools/turn.sh share tools/with.sh node tools/proofs/ending.mjs [good|far] [chests sold before: 0 is the first raid of all] [T presses] [seed] [hull: hold ours at this much until 345 s, 0 to 1; without it nothing is helped] [apart: metres to which our ship is put off from hers, by a test command, each time one of them stands on our deck, so that he goes home from there]
 import { FRAME, HERO, LINEUP, LOOT, RAIDER, RAIDER_POSTS } from '../../shared/src/index.ts';
 import { robbed } from '../../client/src/goods.ts';
 import { crew, wait } from '../crewplay.mjs';
-const line = process.argv[2] ?? 'far', sold = Number(process.argv[3] ?? 1), presses = Number(process.argv[4] ?? 3), seed = Number(process.argv[5] ?? 5), keep = process.argv[6] === undefined ? undefined : Number(process.argv[6]), first = !sold, tag = `${first ? 'first' : `raid-${sold}`}-T${presses}-${seed}${keep === undefined ? '' : `-held-${keep}`}`; let bad = 0;
+const line = process.argv[2] ?? 'far', sold = Number(process.argv[3] ?? 1), presses = Number(process.argv[4] ?? 3), seed = Number(process.argv[5] ?? 5), keep = process.argv[6] === undefined ? undefined : Number(process.argv[6]), apart = Number(process.argv[7] ?? 0), first = !sold, tag = `${first ? 'first' : `raid-${sold}`}-T${presses}-${seed}${keep === undefined ? '' : `-held-${keep}`}${apart ? `-apart-${apart}` : ''}`; let bad = 0;
 const say = (ok, t) => { if (!ok) bad++; console.log(`${ok ? 'yes' : 'NO '}  ${tag}: ${t}`); return ok; }, f1 = (n) => (n ?? NaN).toFixed(1), pc = (n) => `${((n ?? NaN) * 100).toFixed(0)}%`;
 const c = await crew([HERO.ROOK, HERO.JUNO], { line, seed, query: '&ship=2', width: 1120, height: 630 }), [a, b] = c.ps, d = LINEUP.find((s) => s.level === 2);
 // Every frame the first page draws: where each man of hers is seen, and by how much he moved since the frame before, over and above what his ship did.
@@ -18,7 +18,7 @@ await a.evaluate((posts) => {
     for (let i = 1; i < 4; i++) {
       const g = view.crew[i].group, e = g.matrixWorld.elements, up = !!(foe.men >> i & 1), over = view.men.over[i], p = view.men.place(i), w = was[i], o = { x: e[12], y: e[13], z: e[14], lx: p.x, ly: p.y, lz: p.z, over, up, seen: g.visible, hp: foe.fencers[i].hp, t: v.t };
       if (up) { alive++; if (!over) { aboard++; if (Math.abs(p.z - posts[i].z) < 1.6) post++; } }
-      if (w && w.up && up && dt < 60 && v.t - since > 1.5) {
+      if (w && w.up && up && dt < 60 && v.t - since > 1.5 && now - (window.moved ?? -1e9) > 1500) {
         const far = Math.hypot(o.x - w.x, o.y - w.y, o.z - w.z); if (far > 1.1) window.jumps.push({ i, t: v.t, far, dt, over, was: w.over, hp: o.hp, from: [w.lx, w.ly, w.lz], to: [o.lx, o.ly, o.lz], world: [o.x - w.x, o.y - w.y, o.z - w.z], ours: [S.speed, D.pose.x - S.x, D.pose.z - S.z], hers: [F.speed, D.fight().foes[0].ship.group.position.x - F.x, D.fight().foes[0].ship.group.position.z - F.z], heading: S.heading });
         if (w.seen && !o.seen) window.jumps.push({ i, t: v.t, far: 0, gone: true, dt, over, was: w.over, hp: o.hp });
       }
@@ -32,7 +32,7 @@ await a.evaluate((posts) => {
 // Both keep their sights on a boarder who is still whole enough to stay.
 for (const p of c.ps) await p.evaluate(() => { const D = window.__dm, n = D.net(); D.sway(0); setInterval(() => { const f = n.voyage.foes[0], view = D.fight().foes[0]; window.target = -1; if (!f?.fencers || D.self().frame !== 0) return; const e = D.memory[n.slot].feet; let best = 99;
   for (let i = 1; i < 4; i++) { if (!(f.men >> i & 1) || !view.men.over[i] || f.fencers[i].hp < 50) continue; const g = view.crew[i].group.matrixWorld.elements, far = Math.hypot(g[12] - e.x, g[14] - e.z); if (far < best) { best = far; window.target = i; D.controls.yaw = Math.atan2(g[12] - e.x, g[14] - e.z) - D.pose.heading; D.controls.pitch = Math.atan2(g[13] + 1.05 - e.y - 1.54, far); } } }, 8); });
-const look = () => a.evaluate(() => { const D = window.__dm, n = D.net(), v = n.voyage, f = v.foes[0], s = v.ship, view = D.fight().foes[0]; return { t: v.t, is: f.is, men: f.men, two: v.foes[1]?.is ?? 0, foe: f.ship && { flood: f.ship.flood, speed: f.ship.speed }, far: f.ship ? Math.hypot(f.ship.x - s.x, f.ship.z - s.z) : NaN, hers: f.hull, over: [1, 2, 3].filter((i) => f.men >> i & 1 && view.men.over[i]), at: [1, 2, 3].map((i) => f.fencers?.[i]?.hp ?? -1), hull: v.hull, flood: s.flood, hp: [...v.hp], hold: [...v.loot].filter((l) => l.kind && l.frame === 0).map((l) => l.kind), trips: window.trips.length, news: window.news.filter((e) => performance.now() - e.at > 700).map((e) => { window.news.splice(window.news.indexOf(e), 1); const t = window.said.find((w) => w.at >= e.at - 5 && w.at < e.at + 700); return { id: e.id, said: t?.text ?? '(nothing new on the screen)' }; }) }; });
+const look = () => a.evaluate(() => { const D = window.__dm, n = D.net(), v = n.voyage, f = v.foes[0], s = v.ship, view = D.fight().foes[0]; return { t: v.t, is: f.is, men: f.men, two: v.foes[1]?.is ?? 0, foe: f.ship && { flood: f.ship.flood, speed: f.ship.speed }, x: s.x, z: s.z, heading: s.heading, hx: f.ship?.x, hz: f.ship?.z, far: f.ship ? Math.hypot(f.ship.x - s.x, f.ship.z - s.z) : NaN, hers: f.hull, over: [1, 2, 3].filter((i) => f.men >> i & 1 && view.men.over[i]), at: [1, 2, 3].map((i) => f.fencers?.[i]?.hp ?? -1), hull: v.hull, flood: s.flood, hp: [...v.hp], hold: [...v.loot].filter((l) => l.kind && l.frame === 0).map((l) => l.kind), trips: window.trips.length, news: window.news.filter((e) => performance.now() - e.at > 700).map((e) => { window.news.splice(window.news.indexOf(e), 1); const t = window.said.find((w) => w.at >= e.at - 5 && w.at < e.at + 700); return { id: e.id, said: t?.text ?? '(nothing new on the screen)' }; }) }; });
 const goods = [LOOT.BARREL, LOOT.BARREL, LOOT.RUM, LOOT.SPICE, LOOT.CHEST];
 await c.send(a, { at: [-120, 480, 0], anchor: 0, sail: 1, speed: 6, voyage: sold, stow: goods, place: [1, d.deck, 0], loaded: true }); await c.send(b, { place: [-1, d.deck, 0], loaded: true }); await wait(800); await c.send(a, { next: 1 });
 let s = await look(); const start = Date.now(); while (!s.is && Date.now() - start < 60_000) { await wait(300); s = await look(); }
@@ -41,7 +41,7 @@ const t0 = s.t, log = (t) => console.log(`     ${(s.t - t0).toFixed(0).padStart(
 for (const p of c.ps) await p.keyboard.press('Digit4');
 for (let i = 0; i < presses; i++) { await c.track(a, [0, 4, 0], 300); await a.keyboard.press('KeyT', { delay: 60 }); await wait(600); }
 const fire = async (p) => { const me = await p.evaluate(() => ({ r: window.__dm.self().rifle, f: window.__dm.self().frame, i: window.target })); if (me.f !== FRAME.SHIP) return; if (me.r > 0) { if (me.i > 0) { await p.mouse.down(); await p.mouse.up(); } } else await p.keyboard.press('KeyR'); };
-let next = 0, hold = s.hold, end = '', shots = 0, tick = 0, pics = 0;
+let moves = 0, calm = 0, next = 0, hold = s.hold, end = '', shots = 0, tick = 0, pics = 0;
 while (Date.now() - start < 560_000) {
   await wait(120); hold = s.hold; s = await look();
   for (const n of s.news) { all.push(n.id); if (n.id === 'foe-sighted' && keep === undefined) { await b.keyboard.press('KeyE', { delay: 60 }); await wait(500); log(`told by E: ${(await c.heard(b)).at(-1) ?? 'nothing'}`); } log(`"${n.said}"  (${n.id}; ${state()})`);
@@ -49,6 +49,10 @@ while (Date.now() - start < 560_000) {
   const gone = hold.filter((k) => { const i = s.hold.indexOf(k); if (i >= 0) s.hold.splice(i, 1); return i < 0; }); if (gone.length) log(`out of our hold: ${gone.join(' ')}`);
   if (hold.length !== gone.length) s.hold = (await look()).hold;
   if (keep !== undefined && s.t - t0 < 345 && (s.flood > 0.3 || Math.abs(s.hull - keep) > 0.05)) await c.send(a, { hull: keep, flood: 0 });
+  if (apart && s.over.length && s.far < 15 && moves < 6 && Date.now() > calm) {
+    moves++; calm = Date.now() + 12_000; next = Date.now() + 2000; const k = (apart + (moves % 3 - 1) * 8) / s.far; await a.evaluate(() => { window.moved = performance.now(); });
+    await c.send(a, { at: [s.hx + (s.x - s.hx) * k, s.hz + (s.z - s.hz) * k, s.heading] }); log(`our ship is put ${f1(k * s.far)} m from hers, with man ${s.over.join(' and ')} of hers on our deck`);
+  }
   if (s.trips > shots) { shots = s.trips; if (pics++ < 8) for (let k = 0; k < 4; k++) { await c.shot(a, `${tag}-trip${pics}-${k}`); await wait(250); } }
   if (Date.now() > tick) { tick = Date.now() + 30_000; log(state()); }
   if (!s.is) { end = 'she is gone'; break; } if (all.includes('new-ship')) { end = 'we lost our ship'; break; }
