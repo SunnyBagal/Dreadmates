@@ -7,7 +7,7 @@ import { FOE, type Foe } from '../foe.ts';
 import { PRESS } from '../pilot.ts';
 import { choose } from './foes.ts';
 import type { LootSchema, PlayerSchema } from '../schema.ts';
-import { GUNNER, PRIZED } from './kinds.ts';
+import { GUNNER, PRIZED, TOLD } from './kinds.ts';
 import { JOB, JOBS, ORDERED, SHOWN, needs } from './jobs.ts';
 import { DONE, FAIL, Mind, flat, vec, type Job, type World } from './mind.ts';
 import { Trail, apart, within } from './company.ts';
@@ -21,8 +21,6 @@ import { Ways, chart } from './way.ts';
 const THINK = 0.3, STICK = 9;
 /** Seconds he leaves alone what he could not manage. */
 const SULK = 14;
-/** How much an order weighs. More than a fight, less than a ship going down. */
-const TOLD = 40;
 /** Seconds after a person's last blow on the black island in which the mates still take it that they are fighting: long enough to get clear, load and eat. */
 const LED = 20;
 /** Seconds a mate who was knocked down on the black island stays aboard after he wakes. The Bellwarden is not to be worn down by mates who never stop coming. */
@@ -551,11 +549,11 @@ export class Brains {
     if (m.saving && (m.order === ORDER.MEND || m.order === ORDER.BAIL) && this.settled(m) && (needs(this) || st.ship.flood > 0.03)) m.order = m.order === ORDER.MEND ? ORDER.BAIL : ORDER.MEND;
     else if (m.order && this.settled(m)) { const was = m.order; m.order = ORDER.NONE; if (was !== ORDER.FIGHT || this.beaten) this.say(m, `did${was}` as Line, 1); }
     let best: Job | undefined, at = -1, top = -Infinity;
-    const wanted = ORDERED[m.order], wedded = this.wedded(m);
+    const wanted = ORDERED[m.order], wedded = this.wedded(m), trespass = this.trespass;
     for (const job of JOBS) {
       if (wedded && !this.worth(job)) continue;
       if (!this.free && !job.old) continue;
-      if (m === this.gunner && !ON_GUNS.includes(job.id)) continue;
+      if (m === this.gunner && !ON_GUNS.includes(job.id) && !(trespass && job.id === JOB.FIGHT)) continue;
       if (m.kept && (!SAFE.includes(job.id) || (p.load && !job.laden && job.id !== JOB.IDLE))) continue;
       job.seek(this, m, (to, score) => {
         const mine = m.job === job && m.at === to;
