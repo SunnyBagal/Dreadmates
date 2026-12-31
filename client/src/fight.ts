@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  FOES, MEN, floatsFor, GUN, LOOT, BODIES, MORTAR, RAIDER, STATION, ballAt, barrel, clamp, groundHeight, hullHalfWidth, launch, layOf, muzzle, reloadOf, shipToWorld, sweepShip, traverseOf, WARE,
+  FOES, HERO, MEN, floatsFor, GUN, LOOT, BODIES, MORTAR, RAIDER, STATION, ballAt, barrel, called, clamp, groundHeight, hullHalfWidth, launch, layOf, muzzle, reloadOf, shipToWorld, sweepShip, traverseOf, WARE,
   type PlayerInput, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import type { Audio } from './audio.ts';
@@ -33,8 +33,8 @@ const NEWS: Record<string, string> = {
   'trick-smoke': 'Her captain is lighting a smoke pot! Shoot him before she is hidden.', 'trick-hot': 'They are heating shot! Hit the man at the brazier, or keep clear of that rail.',
   'trick-hook': 'He is swinging a boarding hook! Shoot him before he throws.', 'trick-hooked': 'A hook on our rail! Cut the line with your sword.',
   'ace-1': 'Rook is with them, and swings a hook! Shoot before that lands on our deck.', 'ace-2': 'Ember is with them, heating shot! Shoot at the brazier.',
-  'ace-4': 'Tully is with them, mending her side! One hit stops the hammer.', 'ace-5': 'Gale is with them, and after our wind! Shoot now, or lose our way.',
-  'ace-6': 'Silk is with them, about to hide the ship! Shoot now.', 'ace-7': 'Saffron is with them, dishing out soup! Spill it, or they all heal.',
+  'ace-4': 'Tully is with them, mending her side! One hit stops the hammer.', 'ace-5': `${called(HERO.GALE)} is with them, and after our wind! Shoot now, or lose our way.`,
+  'ace-6': `${called(HERO.SILK)} is with them, about to hide the ship! Shoot now.`, 'ace-7': `${called(HERO.SAFFRON)} is with them, dishing out soup! Spill it, or they all heal.`,
   'trick-cut': 'The line is cut!', 'trick-spoilt': 'That put a stop to it!',
   boarders: 'Boarders! Swords out!', surprise: 'They never saw it coming! Twice the harm.',
   'foe-spares': 'They have had their sport, and let you go. Mend her, and try the next one.',

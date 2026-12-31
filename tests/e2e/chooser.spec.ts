@@ -99,9 +99,9 @@ test('crew seats fill separately from playing a pirate and stay put when a mate 
   await add('Nix').focus();
   await p.keyboard.press('Enter');
   await expect(remove('Nix')).toBeVisible();
-  await button('Play as Gale').click();
-  await expect(button('Play as Gale')).toHaveAttribute('aria-pressed', 'true');
-  await expect(p.locator('.lineup')).toContainText('Gale');
+  await button('Play as Tempest').click();
+  await expect(button('Play as Tempest')).toHaveAttribute('aria-pressed', 'true');
+  await expect(p.locator('.lineup')).toContainText('Tempest');
   await expect(p.locator('.lineup .remove')).toHaveCount(3);
   // A person's seat bears their own name, a mate's that of the pirate. The plate ends where the cards do, whatever the name.
   for (const name of ['Jo', 'John Wick', 'Wilhelmina Straw']) {

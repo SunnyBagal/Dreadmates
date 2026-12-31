@@ -55,7 +55,7 @@ const aboard = async (p) => { await p.getByRole('button', { name: 'Go aboard' })
 const q = async (p, who) => { const was = (await look(p)).cool; await p.keyboard.press('KeyQ'); await p.waitForTimeout(600); say((await look(p)).cool > was, `${who}'s Q came to something`); await shot(p, `${who}-q`); };
 try {
   const a = await page('Marlow');
-  await shot(a, 'title'); await choose(a, 'Marlow'); await shot(a, 'choosing');
+  await shot(a, 'title'); await choose(a, 'Harrow'); await shot(a, 'choosing');
   await a.getByRole('button', { name: 'Ships', exact: true }).click(); await a.waitForTimeout(400); await shot(a, 'ships');
   await aboard(a);
   let s = await look(a); say(s.level === 4, `a new crew sails the Sloop (ship ${s.level})`); say(s.hero === 9, `Marlow is aboard (pirate ${s.hero})`);
