@@ -24,7 +24,7 @@ export interface Plight {
   /** What every mate has been told already, or NONE. */ told: number;
 }
 const NEAR = { foe: 180, board: 45 }, WET = { bad: 0.5, some: 0.08 };
-/** The one order that makes most sense now: what a tap on E gives. The worst danger comes first, and nothing is asked for twice when there is something else to say. */
+/** The one order that makes most sense now, or NONE: what a tap on E gives. The worst danger comes first, and nothing is asked for twice when there is something else to say. */
 export function wise(p: Plight): number {
   if (p.overboard) return ORDER.FETCH;
   if (p.boarding) return ORDER.FIGHT;
@@ -33,7 +33,8 @@ export function wise(p: Plight): number {
   if (p.foe < NEAR.foe) return p.weak && p.foe < NEAR.board ? ORDER.FIGHT : ORDER.GUNS;
   if (p.holes > 0 || p.flood > WET.some) return ORDER.SAVE;
   if (p.loot) return ORDER.LOOT;
-  return p.told === ORDER.NONE ? ORDER.FOLLOW : ORDER.FREE;
+  // Nothing to be done: no order at all. "With me", tapped here by the way, would take them off the ship at the next island.
+  return p.told === ORDER.NONE ? ORDER.NONE : ORDER.FREE;
 }
 /** What the helm is about. The first six are older than the rest and keep their numbers. */
 export const HELM = {
