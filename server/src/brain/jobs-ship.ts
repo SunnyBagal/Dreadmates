@@ -77,6 +77,8 @@ const STEER: Job = {
   },
 };
 
+/** Seconds Bo waits before he weighs for a fight on his own account. */
+const PONDERS = 2;
 const WEIGH: Job = {
   id: JOB.WEIGH, name: 'weigh anchor', old: true, station: () => STATION.CAPSTAN,
   seek(b, m, offer) {
@@ -89,7 +91,10 @@ const WEIGH: Job = {
     offer(0, helm.reck ? 98 : helm.errand?.doing === HELM.FETCHING ? 76 : b.asked || helm.hunt ? 78 : 62);
   },
   act(b, m, dt) {
-    if (b.world.sim.anchor < 0.02) return DONE;
+    const { helm, sim } = b.world;
+    if (sim.anchor < 0.02) return DONE;
+    // For a raider nobody has told him to go after he gives the crew a moment: the lever is right beside him, and they may want to lie still.
+    if (!helm.bent && !helm.errand && ++m.step < PONDERS * 60) return GOING;
     if (take(b, m, STATION.CAPSTAN, dt)) b.doing = HELM.CASTING;
     return GOING;
   },

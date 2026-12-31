@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { RAIDER, SHIPS } from '../../shared/src/index.ts';
+import { RAIDER, SHIPS, overSprit, spritTop } from '../../shared/src/index.ts';
 import { rigOf, type Cut } from '../../client/src/scene/rigs.ts';
 import { filled, flat } from '../../client/src/scene/sails.ts';
 
@@ -19,6 +19,8 @@ it.each([...SHIPS, RAIDER].map((d) => [d.name, d] as const))('the %s carries mor
     if (!c.lee && c.foot[0][2] > helm) expect((y - eye) / (z - helm)).toBeGreaterThan(lowest - 0.03);
     // Nothing hangs where the lookout stands, up to the top of a hat. The yards swing right round, so ask by distance from the mast.
     if (Math.hypot(x, z - M.z) < d.nest.r) expect(y < d.nest.y || y > d.nest.y + 1.9, `${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}`).toBe(true);
+    // Nor in the face of whoever walks out on the bowsprit.
+    if (c.lee && overSprit(d, 0, z)) expect(y).toBeGreaterThan(spritTop(d, z) + 1.9);
     // Nor at head height over the decks.
     if (z < d.bow - 1) expect(y).toBeGreaterThan((z < d.quarterZ ? d.quarterdeck : d.deck) + 1.9);
   }

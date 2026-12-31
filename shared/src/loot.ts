@@ -10,9 +10,9 @@ import { worth } from './trade.ts';
 import { hullHalfWidth, type Ladder, type ShipDef, type Station } from './ship.ts';
 
 /** Kinds of loot. All but fruit match LOAD, because they are carried in the arms. */
-export const LOOT = { NONE: 0, CHEST: LOAD.CHEST, FRUIT: LOAD.FRUIT, BARREL: LOAD.BARREL, POWDER: LOAD.POWDER, COFFER: LOAD.COFFER, HOARD: LOAD.HOARD, PLANKS: LOAD.PLANKS } as const;
+export const LOOT = { NONE: 0, CHEST: LOAD.CHEST, FRUIT: LOAD.FRUIT, BARREL: LOAD.BARREL, POWDER: LOAD.POWDER, COFFER: LOAD.COFFER, HOARD: LOAD.HOARD, PLANKS: LOAD.PLANKS, RUM: LOAD.RUM, SPICE: LOAD.SPICE, SILVER: LOAD.SILVER, PEARLS: LOAD.PEARLS, RELIC: LOAD.RELIC } as const;
 /** Room for a voyage's finds, a raider's cargo and whatever is already aboard. */
-export const LOOT_SLOTS = 36;
+export const LOOT_SLOTS = 40;
 export interface Loot extends Vec3 {
   kind: number;
   /** The space x, y and z are measured in, as for players. Afloat, y is measured from the wave surface. */
@@ -204,8 +204,10 @@ export const TRADER_AT = { x: TRADER.x + T.x, z: TRADER.z + T.z, yaw: T.yaw } as
 export const COUNTER_AT = { x: TRADER.x + SHOP.stand, z: TRADER_AT.z } as const;
 /** In front of the stall, or up against the counter between its walls. */
 export const atTrader = (x: number, z: number): boolean => x > TRADER.x + (Math.abs(z - TRADER.z) < SHOP.z1 ? SHOP.counter.x1 : SHOP.x1) && Math.hypot(x - TRADER_AT.x, z - TRADER_AT.z) < REACH.trader;
-export const digSite = (n: number): { x: number; z: number; clue: string } => { const s = TREASURE.sites[n % TREASURE.sites.length]; return { x: TREASURE.x + s.x, z: TREASURE.z + s.z, clue: s.clue }; };
-export const siteCount = TREASURE.sites.length;
+/** Everywhere the great chest may lie, and on which island. Those on Gullbone Isle come first: rooms that are not drawn afresh keep to them. */
+const SITES = [TREASURE, ...ISLANDS.filter((i) => i !== TREASURE)].flatMap((isle) => isle.sites.map((s) => ({ x: isle.x + s.x, z: isle.z + s.z, clue: s.clue, isle })));
+export const digSite = (n: number): (typeof SITES)[number] => SITES[n % SITES.length];
+export const siteCount = SITES.length, gullbone = TREASURE.sites.length;
 /** Open fires, in the world. */
 export const FIRES = ISLANDS.flatMap((i) => i.props.filter((o) => o.kind === 'fire').map((o) => ({ x: i.x + o.x, z: i.z + o.z })));
 /** Baskets of fruit: where they stand, in the world. */

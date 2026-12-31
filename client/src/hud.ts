@@ -1,6 +1,6 @@
 import { FOR_SALE, maySail, BREATH, isUnder, WRECKS, BAIL, throwsLeft, canPlank, leakage, shutSide, leftBehind, LOST, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, MEN, TRADER_AT, atTrader, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, worth, reachOf, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
-import { goods } from './goods.ts';
+import { goods, sinks } from './goods.ts';
 import { glimpse, islandLabel, astray, nearestAfloat, nextGoal, type Goal } from './goal.ts';
 import { Bar, bar } from './look.ts';
 import type { Net } from './net.ts';
@@ -246,7 +246,7 @@ export class Hud {
     if (!h.act && net.self.load === LOAD.BUCKET && now[S.flood] > 0.02) { this.say('', `Fill the bucket below, in the hold      ${throws(now[S.flood], net.ship.roomy)} to go`); return true; }
     if (net.self.load === LOAD.BUCKET_FULL && h.act !== 'throw') { this.say('', net.self.y > net.ship.deck - 0.6 ? 'Face the side of the ship to throw it over' : 'Take it up on deck and throw it over the side'); return true; }
     if (this.giving > 0) this.one.show('Give up', 0, Math.min(1, this.giving / LOST.give), 'keep holding');
-    const v = net.voyage, a = v.loot[h.item], load = net.self.load, thing = goods(load).the, sinks = load === LOOT.CHEST || load === LOOT.COFFER || load === LOOT.HOARD;
+    const v = net.voyage, a = v.loot[h.item], load = net.self.load, thing = goods(load).the, down = sinks(load);
     const list = this.trading ? 'Close his list' : 'See what he sells';
     switch (h.act) {
       case 'bucket': this.say('F', now[S.flood] > 0.02 && now[S.flood] < 1 ? `Take a bucket      ${throws(now[S.flood], net.ship.roomy)} to empty her` : 'Take a bucket'); return true;
@@ -261,7 +261,7 @@ export class Hud {
         return true;
       case 'ashore': this.say('F', load ? `Carry ${thing} ashore` : 'Step ashore'); return true;
       case 'stow': this.say('F', `Stow the planks below      ${v.planks} of ${PLANKS.most} in the store`); return true;
-      case 'drop': if (leftBehind(net.self.frame, Math.hypot(ours.x - at.x, ours.z - at.z), now[S.flood])) { this.say('F', `Let go of ${thing}${sinks && net.self.frame === FRAME.WATER ? '. It will sink' : ''}. Keep holding to wake aboard the ${now[S.flood] >= 1 ? 'next ship' : 'ship'}`); return true; } this.say('F', net.self.frame === FRAME.WATER ? `Let go of ${thing}${sinks ? '. It will sink' : ''}` : `Put ${thing} down`); return true;
+      case 'drop': if (leftBehind(net.self.frame, Math.hypot(ours.x - at.x, ours.z - at.z), now[S.flood])) { this.say('F', `Let go of ${thing}${down && net.self.frame === FRAME.WATER ? '. It will sink' : ''}. Keep holding to wake aboard the ${now[S.flood] >= 1 ? 'next ship' : 'ship'}`); return true; } this.say('F', net.self.frame === FRAME.WATER ? `Let go of ${thing}${down ? '. It will sink' : ''}` : `Put ${thing} down`); return true;
       case 'trade': if (this.trading) this.say(maySail(v.fleet, FOR_SALE) ? '1 2 3' : '1 2 3 4', 'Buy', 'F', 'Close'); else this.say('F', 'See what he sells'); return true;
       case 'sell': this.say('F', `Sell for ${worth(load, v.voyage)} gold`, 'Tab', list); return true;
       case 'sellall': {
@@ -386,7 +386,10 @@ export class Hud {
       // At a gun the words would lie right across the target, so they soon go.
       // At the wheel they come to rest under the ship's own compass, and go once they have been read.
       this.gunned += dt; this.manning(true);
-      if (this.gunned > (s.id >= STATION.CANNON ? 2.5 : s.id === STATION.HELM ? 8 : 1e9)) this.say('', ''); else this.say('F', `Let go      ${s.hint}`);
+      const down = now[S.anchor] > 0.5, lever: [string, string] = s.id === STATION.HELM ? ['C', down ? 'Raise the anchor' : 'Drop the anchor'] : ['', ''];
+      // The anchor is a matter for a ship lying still, or about to.
+      if (this.gunned > 8 && s.id === STATION.HELM && (down || Math.abs(now[S.speed]) < 1.5)) this.say(...lever);
+      else if (this.gunned > (s.id >= STATION.CANNON ? 2.5 : s.id === STATION.HELM ? 8 : 1e9)) this.say('', ''); else this.say('F', `Let go      ${s.hint}`, ...lever);
       return;
     }
     this.gunned = 0;
@@ -414,7 +417,7 @@ export class Hud {
     else if (there) this.say('T', there);
     // Not when she lies at the island the mark is on: the task says what to do there. Nor at the lair, in the middle of that fight, nor with a raider close.
     else if (now[S.anchor] > 0.6 && this.started > 2 && !fight.foes.some((f) => f.is(now) === 1 && Math.hypot(now[S.fx + f.o] - me.x, now[S.fz + f.o] - me.z) < CLOSE) && !(this.goal.title && islandAt(this.goal.x, this.goal.z, 0) === islandAt(now[S.x], now[S.z], 20)) && islandAt(now[S.x], now[S.z], 20) !== LAIR) this.say('', 'Find the gold mark on the compass, look that way and press T. Bo will take her there.');
-    else if (now[S.anchor] < 0.6 && now[S.sail] < 0.05 && now[S.speed] < 0.5) this.say('', 'Anchor is up. Take the wheel and hold W.');
+    else if (now[S.anchor] < 0.6 && now[S.sail] < 0.05 && now[S.speed] < 0.5) this.say('', 'The anchor is up. Take the wheel and hold W.');
     else this.say('', '');
   }
 }

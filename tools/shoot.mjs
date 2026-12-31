@@ -1,7 +1,7 @@
 // Takes screenshots of a running dev game: node tools/shoot.mjs [shot ...]
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { ACT, COUNTER_AT, GUARD_POSTS, HOARD_AT, ISLANDS, LAIR, SHIPS, groundHeight, TRADER, TREASURE, TRADER_AT, WRECKS, berthOf, digSite, inland, seaBed, wreckToWorld } from '../shared/src/index.ts';
+import { ACT, COUNTER_AT, GUARD_POSTS, HOARD_AT, ISLANDS, LAIR, SHIPS, groundHeight, TRADER, TREASURE, TRADER_AT, WRECKS, anchorLever, berthOf, digSite, inland, seaBed, spritRoot, spritTip, spritTop, wreckToWorld } from '../shared/src/index.ts';
 const OUT = process.env.OUT ?? new URL('../.shots/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 const ship = (from, to) => ({ ship: true, from: { x: from[0], y: from[1], z: from[2] }, to: { x: to[0], y: to[1], z: to[2] } });
@@ -343,6 +343,13 @@ for (const [n, level, k] of [['sloop', 4, 0.8], ['cutter', 1, 1], ['brig', 2, 1.
     [`bowon_${n}`]: { ...side, cam: ship([8 * k, 3 * k, 19 * k], [0, 5.2 * k, 0]) }, [`aft_${n}`]: { ...side, cam: ship([8 * k, 3.4 * k, -19 * k], [0, 4.6 * k, 0]) }, [`sun_${n}`]: { ...side, hour: 18.4, cam: ship([13 * k, 3 * k, -13 * k], [0, 6 * k, 2]) },
     [`sternclose_${n}`]: { ...side, cam: ship([3 * k, 2.6 * k, d.stern - 5 * k], [0, d.deck * 0.9, d.stern]) }, [`bowclose_${n}`]: { ...side, cam: ship([4.4 * k, 2.4 * k, d.bow + 3.4 * k], [0, d.deck * 0.9, d.bow - 1]) },
     [`far_${n}`]: { ...side, cam: ship([-195, 6, 44], [0, 8, 0]) },
+  });
+  // The anchor's lever from the wheel, and the bowsprit: from the bow rail, half way out, at its end looking home, and from beside it.
+  const h = d.helmZ - 1.25, lever = anchorLever(d), root = spritRoot(d), tip = spritTip(d), out = (f) => [0, spritTop(d, root.z + (tip.z - root.z) * f) + 0.05, root.z + (tip.z - root.z) * f], calm = { level, storm: 0, hour: Number(process.env.HOUR ?? 11), wait: 2500 };
+  Object.assign(SHOTS, {
+    [`lever_${n}`]: { ...calm, place: [0, d.quarterdeck, h], yaw: Math.atan2(lever.x, lever.z - h), pitch: -0.45 }, [`leverfrom_${n}`]: { ...calm, station: 1, cam: ship([-1.6, d.quarterdeck + 2.6, h + 2.6], [0.3, d.quarterdeck + 0.7, h - 1]) },
+    [`bowrail_${n}`]: { ...calm, place: [0.1, d.deck, d.bow - 1.7], yaw: 0, pitch: 0.1 }, [`spar_${n}`]: { ...calm, place: out(0.45), yaw: 0, pitch: -0.2 }, [`sparend_${n}`]: { ...calm, place: out(0.93), yaw: 3.14, pitch: -0.05 },
+    [`sparthird_${n}`]: { ...calm, place: out(0.6), yaw: 0, pitch: -0.15, third: true }, [`sparside_${n}`]: { ...calm, place: out(0.7), yaw: 0.6, pitch: 0, cam: ship([-7 * k, 3.6 * k, d.bow + 5 * k], [0, d.deck + 1.5, d.bow]) },
   });
 }
 // Down in a raider: from her deck, from ours, at the foot of her stairs, aft from there, and her captain's cabin, by day and by night.
