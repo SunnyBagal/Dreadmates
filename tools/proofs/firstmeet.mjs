@@ -29,7 +29,8 @@ for (const how of process.argv[2] ? [process.argv[2]] : ['hurry', 'leisure']) {
   await meet('storm', async () => { await wait(12_000); await look(0, 0.1); }, () => send({ storm: 1 }), 7000);
   await meet('lightning', async () => {}, () => send({ bolt: 1 }), 11_000);
   await meet('tornado', async () => {}, () => send({ tornado: 130 }), 8000);
-  await meet('volcano', async () => { await send({ storm: 0, at: [FIREISLE.x - FIREISLE.r - 45, FIREISLE.z, Math.PI / 2], anchor: 1, sail: 0, speed: 0 }); await look(0, 0.2); }, () => send({ volcano: 1 }), 14_000);
+  await meet('volcano', async () => { await send({ storm: 0, at: [FIREISLE.x - FIREISLE.r - 16, FIREISLE.z, Math.PI / 2], anchor: 1, sail: 0, speed: 0 }); await look(0, 0.2); await p.evaluate(() => { const n = window.__dm.net(), f = n.onBattle; window.rocks = 0; n.onBattle = (k, m) => { if (k === 'rock') window.rocks++; return f(k, m); }; }); }, () => send({ volcano: 1 }), 14_000);
+  const rocks = await p.evaluate(() => window.rocks); if (!rocks) bad++; console.log(`${rocks ? 'yes' : 'NO '}  ${how}: ${rocks} rocks thrown by the volcano meanwhile`);
   if (faults.length) { bad++; console.log(`NO   ${how}: ${faults.join(' | ')}`); } await b.close();
 }
 console.log(bad ? `${bad} faults` : 'Nothing wrong but what the pictures show.'); process.exit(bad ? 1 : 0);

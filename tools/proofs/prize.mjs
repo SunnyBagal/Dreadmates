@@ -24,3 +24,4 @@ for (const level of levels) for (const presses of [0, 1, 2, 3]) {
   console.log(`\nship ${level}, T ${presses} times: at the end within 40 m of her ${good} of ${rows.length}`);
   for (const o of rows) console.log(o.note ? `  seed ${o.seed}: ${o.note}` : `  seed ${o.seed}: struck at ${o.from.toFixed(0)} m, sank at ${o.end.toFixed(0)} m after ${o.floats.toFixed(0)} s (within ${REACH} m for ${(o.near * 100).toFixed(0)}%, nearest ${o.least.toFixed(0)}); every 10 s: ${o.trail.join(' ')}; hull ${(o.hull * 100).toFixed(0)}%, water ${(o.water * 100).toFixed(0)}%, second raider ${o.second}; Bo: ${o.says}`);
 }
+process.exit(0); // The room keeps a clock of its own running, and would hold the turn.
