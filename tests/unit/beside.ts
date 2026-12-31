@@ -14,7 +14,8 @@ export function beside(way: Way, seed: number, presses: number, trace = false): 
   const real = Math.random; Math.random = rng(seed * 13 + 1);
   try {
     const level = [4, 1, 2, 3][seed % 4], r = new TestRoom({ seed, mates: 1, level, storm: way === 'storm' ? 1 : 0 }), { room } = r, a = r.join('a', { hero: 3, level }), f = room.battle.foes[0], other = room.battle.foes[1], g = { gap: 99, x: 0, z: 0 };
-    const rock = ROCKS[seed % ROCKS.length], at = way === 'rocks' ? [rock.x + Math.sin(seed) * (rock.r + 60), rock.z + Math.cos(seed) * (rock.r + 60), seed + Math.PI] : [0, 0, seed];
+    // Past the rock and on over the middle of the map, where the others are: outward, both would come to the edge of the world and have to turn. Round and round needs open water.
+    const rock = ROCKS[seed % ROCKS.length], out = Math.atan2(rock.x, rock.z) + (seed % 5 - 2) * 0.3, at = way === 'rocks' ? [rock.x + Math.sin(out) * (rock.r + 60), rock.z + Math.cos(out) * (rock.r + 60), out + Math.PI] : way === 'circling' ? [520, -380, seed] : [0, 0, seed];
     r.cheat('a', { at, anchor: 0, sail: 1, speed: 6, holdFire: true, foe: { far: way === 'running' ? 60 : 110, bearing: (seed % 7 - 3) * 0.6, heading: seed * 1.7 }, ...(way === 'two raiders' ? { foe2: { far: 130, bearing: (seed % 5 - 2) * 0.9 + 1, heading: seed } } : {}) });
     Object.assign(a, { x: 0, y: room.ship.deck, z: 0, station: STATION.NONE });
     room.battle.fire = () => false;
