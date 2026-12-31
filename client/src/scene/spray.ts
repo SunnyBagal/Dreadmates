@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Env } from './env.ts';
 
-const COUNT = 700, RAIN = 1400;
+const COUNT = 700, RAIN = 2600;
 
 /** Pooled droplets, and rain that lives entirely in the vertex shader. Two draw calls, nothing created while playing. */
 export class Spray {
@@ -43,13 +43,15 @@ export class Spray {
     rg.setAttribute('tip', new THREE.BufferAttribute(Float32Array.from({ length: RAIN * 2 }, (_, i) => i % 2), 1));
     this.rain = new THREE.LineSegments(rg, new THREE.ShaderMaterial({
       uniforms: env.u, transparent: true, depthWrite: false,
-      vertexShader: /* glsl */ `attribute float tip; uniform float uTime, uStorm; uniform vec2 uWind; varying float vA;
+      vertexShader: /* glsl */ `attribute float tip; uniform float uTime, uStorm; uniform vec2 uWind; uniform sampler2D uNoise; varying float vA;
         void main() {
           vec3 box = vec3(34.0, 22.0, 34.0), fall = vec3(uWind.x * 9.0, -24.0, uWind.y * 9.0);
           vec3 p = position * box + fall * uTime * (0.85 + position.x * 0.3);
           p = mod(p - cameraPosition, box) - box * 0.5 + cameraPosition;
           p -= fall * tip * 0.028;
-          vA = smoothstep(0.35, 0.95, uStorm) * (1.0 - tip) * step(position.z, smoothstep(0.3, 0.9, uStorm));
+          // It comes in sheets that sweep by on the wind.
+          float sheet = textureLod(uNoise, (p.xz - uWind * uTime * 13.0) * 0.011, 0.0).g;
+          vA = smoothstep(0.35, 0.95, uStorm) * (1.0 - tip) * step(position.z, smoothstep(0.3, 0.9, uStorm)) * (0.45 + 1.1 * smoothstep(0.35, 0.62, sheet));
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
       fragmentShader: 'varying float vA; uniform vec3 uAir; uniform float uFlash, uDark; void main() { gl_FragColor = vec4(vec3(0.72, 0.82, 0.86) * mix(vec3(1.0), uAir + uFlash * 0.6, uDark), vA * 0.34); }',

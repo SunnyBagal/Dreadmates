@@ -40,7 +40,7 @@ const NEWS: Record<string, string> = {
   'foe-spares': 'They have had their sport, and let you go. Mend her, and try the next one.',
   'foe-leaves': 'The raiders turn away. They keep clear of the islands.', raised: 'Got it! Now hold on tight.', 'chest-sunk': 'The chest has gone to the bottom!',
   'lair-found': 'Widowmaw. The charts say nothing of it, and sailors will not speak of it.', 'lair-quiet': 'The island is quiet. For now.', 'hoard-sunk': 'The hoard has gone to the bottom!',
-  'coffer-sunk': 'A small chest has gone to the bottom.', fruit: 'Fruit for the larder.', 'spice-wet': 'The spice is getting wet. Out of the sea with it!', 'spice-gone': 'The sea has spoiled the spice.', 'relic-broken': 'The idol lies in pieces.', 'larder-full': 'The larder is full.', stowed: 'Planks for the store.',
+  'coffer-sunk': 'A small chest has gone to the bottom.', fruit: 'Fruit for the larder.', 'storm-seen': 'Dark cloud on the horizon. A storm is on its way.', 'storm-here': 'The storm is on us!', 'storm-gone': 'The storm has blown itself out.', 'mast-hums': 'The masthead is humming! Get away from the mast!', 'mast-struck': 'Lightning, right down the mast!', 'fire-rumbles': 'Cinderhorn rumbles. Watch the ground, and keep off the marks!', 'fire-wakes': 'The mountain wakes! Run for the ship!', 'opal-burns': 'It burns! Set the opal down to cool, or hand it on.', 'spice-wet': 'The spice is getting wet. Out of the sea with it!', 'spice-gone': 'The sea has spoiled the spice.', 'relic-broken': 'The idol lies in pieces.', 'larder-full': 'The larder is full.', stowed: 'Planks for the store.',
   'no-room': 'No room to set it down here.', 'ship-full': 'The ship is full. Sell something, or let it go over the side.',
 };
 

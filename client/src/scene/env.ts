@@ -41,6 +41,8 @@ export class Env {
     /** Turns the stars from where they stand at one in the morning to where they are now. */
     uTurn: { value: new THREE.Matrix3() },
     uWind: { value: new THREE.Vector2() }, uFlash: { value: 0 },
+    /** The bank of cloud a storm is seen by: which way it lies, and how much of the sky it has taken. And which way the last bolt fell, and how bright it still is. */
+    uFront: { value: new THREE.Vector3(0, 1, 0) }, uBolt: { value: new THREE.Vector3(0, 1, 0) },
     /** Sea level near the ship, and whether the camera is under water. */
     uSeaY: { value: 0 }, uUnder: { value: 0 },
     /** For looking about under water: how deep the eye is, the way sunlight falls there once the surface has bent it, its colour, and how murky it is (1 is a clear day). */
@@ -91,7 +93,7 @@ export class Env {
     this.fill.color.copy(u.uZenith.value).lerp(u.uHorizon.value, 0.45).lerp(STARLIGHT, dark);
     this.fill.groundColor.copy(u.uDeep.value).lerp(u.uHorizon.value, 0.35).lerp(DECKLIGHT, dark);
     // Lightning lights the whole deck for a blink.
-    this.fill.intensity = lerp(2.9 + k * 2.6, 0.5 + k * 0.1, dark) + flash * dark * 3.2;
+    this.fill.intensity = lerp(2.9 + k * 2.6, 0.5 + k * 0.1, dark) + flash * lerp(1.5, 3.4, dark);
     this.fog.color.copy(u.uHorizon.value).lerp(u.uZenith.value, 0.25);
     if (dark > 0) this.fog.color.lerp(film(this.night.copy(u.uHorizon.value).lerp(u.uBand.value, 0.25).addScalar(flash * 0.05), EXPOSURE), dark);
     this.fog.density = h.haze;
@@ -141,6 +143,17 @@ uniform vec3 uZenith, uHorizon, uBand, uAir, uSun, uSunDir, uCloud, uCloudShade;
 uniform float uStorm, uTime, uFlash, uLit, uRose, uDark;
 uniform vec2 uWind;
 uniform sampler2D uNoise;
+uniform vec3 uFront, uBolt;
+/** How much of this direction the storm's bank of cloud hides. rag tears its edge. */
+float bankOf(vec3 d, float rag) {
+  float to = dot(d.xz, uFront.xy) / (length(d.xz) + 1e-4), k = uFront.z;
+  float top = mix(0.02, 0.5, k * k) * smoothstep(mix(0.97, -0.1, k), 1.0, to + rag * 0.12) + rag * 0.05 * k;
+  // Where there is none its edge lies on the horizon, never below it, or the sky above would count as inside.
+  top = max(top, 0.0);
+  return smoothstep(top, top * 0.55 - 0.004, d.y) * smoothstep(0.0, 0.12, k);
+}
+/** Its colour: slate at any hour. A little of the evening's warmth, or it would look cut out, and no more, or it would look like dust. */
+vec3 slateOf() { return mix(vec3(dot(uCloudShade, vec3(0.3, 0.55, 0.15))) * vec3(0.84, 0.98, 1.16), uCloudShade, 0.16); }
 vec3 skyBase(vec3 d) {
   float h = max(d.y, 0.0);
   float s = max(dot(d, uSunDir), 0.0);
@@ -152,7 +165,11 @@ vec3 skyBase(vec3 d) {
   // Away from the sun the horizon turns rosy and cooler.
   c = mix(c, vec3(0.93, 0.50, 0.42), clear * uRose * exp(-h * 9.0) * 0.6 * smoothstep(0.5, -0.8, dot(normalize(d.xz + 1e-5), normalize(uSunDir.xz))));
   c += uSun * mix(1.0, 0.16, uDark) * (pow(s, 6.0) * 0.2 + pow(s, 48.0) * 0.5 + pow(s, 400.0) * 0.9) * (0.12 + 0.88 * clear);
-  c += vec3(0.5, 0.62, 0.85) * uFlash * uDark * 0.09;
+  // The storm's bank: slate, darkest at the foot, where its rain hides the horizon.
+  c = mix(c, slateOf() * mix(vec3(0.42, 0.46, 0.56), vec3(0.3, 0.34, 0.42), smoothstep(0.3, 0.0, h)), bankOf(d, 0.0) * 0.9);
+  // Lightning lights the sky it falls from most, and all of it a little.
+  float toward = 0.25 + 0.75 * pow(max(0.0, dot(d.xz, uBolt.xy)), 6.0);
+  c += vec3(0.5, 0.62, 0.85) * uBolt.z * toward * mix(0.3, 0.2, uDark);
   return c;
 }`;
 
@@ -223,6 +240,14 @@ export function createSky(env: Env): THREE.Mesh {
           cc += uSun * (pow(s, 10.0) * mix(0.55, 0.05, uDark) + pow(s, 90.0) * 0.35 * uDark) * (1.0 - a * 0.5) * clear;
           cc += vec3(0.75, 0.85, 1.0) * uFlash * n * mix(1.6, 0.75, uDark);
           c = mix(c, cc, a * smoothstep(0.015, 0.16, d.y) * 0.94);
+          if (uFront.z > 0.01) {
+            // Torn along the top, with rain hanging under it in slanting veils, and lit from inside by its own lightning.
+            float rag = texture2D(uNoise, vec2(atan(d.x, d.z) * 1.3, d.y * 1.5) + uTime * 0.0012).g - 0.5 + (texture2D(uNoise, vec2(atan(d.x, d.z) * 4.0, d.y * 5.0)).b - 0.5) * 0.5,
+              veil = texture2D(uNoise, vec2(atan(d.x, d.z) * 7.0 + d.y * 2.0, d.y * 0.4 - uTime * 0.01)).g, m = bankOf(d, rag * 2.0);
+            vec3 slate = slateOf() * mix(0.3, 0.62, smoothstep(0.02, 0.4, d.y) + rag * 0.5) * mix(vec3(0.85, 0.95, 1.12), vec3(1.0), 0.4) * (0.82 + 0.36 * veil * smoothstep(0.16, 0.0, d.y));
+            slate += vec3(0.7, 0.8, 1.0) * uBolt.z * pow(max(0.0, dot(d.xz, uBolt.xy)), 10.0) * (0.5 + rag) * mix(1.2, 0.6, uDark);
+            c = mix(c, slate, m * 0.93);
+          }
           c += uSun * smoothstep(0.99915, 0.9994, s) * 5.0 * (1.0 - a * 0.85) * clear * (1.0 - uDark);
         }
         gl_FragColor = vec4(c, 1.0);
