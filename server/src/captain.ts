@@ -102,6 +102,9 @@ export class Captain {
         f.pace = clamp(ours.speed / 10.5 - (ahead + 2) * 0.03, 0.05, 1);
       }
     }
+    // A light where there is none.
+    const lure = f.ruses.lure?.(f);
+    if (lure) { want = Math.atan2(lure.x - f.x, lure.z - f.z); f.pace = 1; f.sail = Math.min(1, f.sail + dt * 0.3); }
     // The great wave: bow into it, whatever else there was to do.
     const c = crestAt(st.swell, st.t, this.crest);
     if (c.high > 1) { const a = aheadOf(c, f.x, f.z); if (a > -SWELL.back * 0.4 && a < 95) { want = Math.atan2(-c.dx, -c.dz); f.pace = 0.7; } }

@@ -6,11 +6,13 @@ import { Gale } from './heroes/gale.ts';
 import { Saffron } from './heroes/saffron.ts';
 import { Ember } from './heroes/ember.ts';
 import type { AbleWorld, Found, HeroPart, Kit } from './heroes/kit.ts';
+import { Marlow } from './heroes/marlow.ts';
 import { Juno } from './heroes/juno.ts';
 import { Nix } from './heroes/nix.ts';
 import { Rook } from './heroes/rook.ts';
 import { Silk } from './heroes/silk.ts';
 import { Tully } from './heroes/tully.ts';
+import { Wick } from './heroes/wick.ts';
 import { WorkSchema, type PlayerSchema } from './schema.ts';
 import { KIND, type Targets } from './targets.ts';
 import { Ultimates } from './ultimates.ts';
@@ -45,11 +47,12 @@ export class Ables {
       ...world, put: this.put, clear: this.clear, work: this.work, boon: this.boon, has: (s, bit) => (st.boons[s] & bit) !== 0, who: this.who, where: this.where, sight: this.sight,
       aim: this.aim, near: this.near, pair: this.pair, charge: (s, n) => this.ults.charge(s, n), harm: (s, n) => this.ults.charge(s, n / CHARGE.harm), thump: this.thump, end: (s, kept) => this.ults.end(s, kept),
     };
-    this.tully = new Tully(this.kit); this.nix = new Nix(this.kit);
-    this.parts = { [HERO.ROOK]: new Rook(this.kit), [HERO.EMBER]: new Ember(this.kit), [HERO.NIX]: this.nix, [HERO.TULLY]: this.tully, [HERO.SILK]: new Silk(this.kit), [HERO.JUNO]: new Juno(this.kit), [HERO.GALE]: new Gale(this.kit), [HERO.SAFFRON]: new Saffron(this.kit) };
+    this.tully = new Tully(this.kit); this.nix = new Nix(this.kit); this.marlow = new Marlow(this.kit);
+    world.battle.toss = (f) => this.marlow.lift(f);
+    this.parts = { [HERO.ROOK]: new Rook(this.kit), [HERO.EMBER]: new Ember(this.kit), [HERO.NIX]: this.nix, [HERO.TULLY]: this.tully, [HERO.SILK]: new Silk(this.kit), [HERO.JUNO]: new Juno(this.kit), [HERO.GALE]: new Gale(this.kit), [HERO.SAFFRON]: new Saffron(this.kit), [HERO.MARLOW]: this.marlow, [HERO.WICK]: new Wick(this.kit) };
   }
 
-  private tully: Tully; private nix: Nix;
+  private tully: Tully; private nix: Nix; private marlow: Marlow;
   /** Has a spout thrown them, and are they still in the air? */
   flung(slot: number): boolean { return this.nix.flung(slot); }
   /** What of a blow is left for them to bear. */

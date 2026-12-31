@@ -8,6 +8,7 @@ import type { Foe } from '../foe.ts';
 import type { LootSchema, PlayerSchema, WorkSchema } from '../schema.ts';
 import { KIND } from '../targets.ts';
 import type { HeroPart, Kit } from './kit.ts';
+import { nailed } from './marlow.ts';
 
 /** Rook's hook: what it catches and what it brings in, and the three lines that bring in a whole ship. */
 export class Rook implements HeroPart {
@@ -102,6 +103,8 @@ export class Rook implements HeroPart {
       const d = Math.hypot(f.at.x - at.x, f.at.z - at.z) || 1;
       f.list.feel?.(f.id, VERB.PUSH, BOOTS.shove, 0.35, p.slot, at);
       if (sunk && f.list.kind === KIND.MEN) { this.overboard(p, f.list as unknown as { strike(i: number, by: number): void }, f.id, f.at, (f.at.x - at.x) / d, (f.at.z - at.z) / d); return; }
+      const iron = nailed(this.kit, f.list, f.id);
+      if (iron) { this.kit.pair('nailed', iron.slot, p.slot, at); f.list.strike(f.id, 1e3, 0, 0, p.slot, true); return; }
       f.list.strike(f.id, BOOTS.harm, (f.at.x - at.x) / d * 3, (f.at.z - at.z) / d * 3, p.slot, true);
       this.kit.harm(p.slot, BOOTS.harm);
     }, KIND.MEN | KIND.GUARDS | KIND.BEASTS);

@@ -238,4 +238,34 @@ export const ICONS = {
     const at = (f) => f && ((x, y, z) => f((x - a) / k, (y - b) / k, ((z ?? 0) - c) / k));
     return { ...p, d: (x, y, z) => at(p.d)(x, y, z) * k, lines: at(p.lines) && ((x, y, z) => at(p.lines)(x, y, z) * k * 1.4), mark: at(p.mark), tint: at(p.tint) };
   })),
+  harpoon: () => [ // A whaling iron with its line made fast to the shaft.
+    ...pose([
+      { d: (x, y, z) => cap(x, y, z, [-1.05, 0, 0], [0.34, 0, 0], 0.085, 0.075), col: WOOD, lines: (x, y) => (y + 0.03 * sin(x * 6)) * 22 },
+      { d: (x, y, z) => cap(x, y, z, [0.26, 0, 0], [0.74, 0, 0], 0.075, 0.05), col: STEEL, lines: along(15), dark: 0.05 },
+      { d: (x, y, z) => { const t = clamp((1.12 - x) / 0.52); return Math.max(Math.abs(y) - 0.34 * t, Math.abs(z) - 0.075, x - 1.12, 0.6 + 0.42 * Math.abs(y) - x) * 0.7; }, col: STEEL, lines: (x, y) => (x + Math.abs(y) * 0.7) * 13, dark: -0.05 },
+      ...[0.18, 0.28, 0.38].map((a) => ({ d: (x, y, z) => Math.max(len(y, z) - 0.115, Math.abs(x - a) - 0.036), col: ROPE, lines: (x, y) => (x + y) * 18 })),
+    ], -0.02, 0.08, 0, 0.72),
+    { d: (x, y, z) => { let d = 9; for (let i = 0; i < 7; i++) { const at = (k) => { const t = k / 7; return [0.16 + 0.5 * sin(t * 5.4) + t * 0.25, 0.1 - t * 0.95, 0.24]; }; d = Math.min(d, cap(x, y, z, at(i), at(i + 1), 0.062)); } return d; }, col: ROPE, lines: (x, y) => (x - y) * 15, dark: -0.04 },
+  ],
+  whale: () => [ // The whale, all the way out of the sea.
+    ...pose([
+      { d: (x, y, z) => smin(ell(x - 0.3, y, z, 0.62, 0.4, 0.42), cap(x, y, z, [0, -0.02, 0], [-0.86, 0.1, 0], 0.34, 0.09), 0.2), col: [0.3, 0.44, 0.5], tint: (x, y) => (y < -0.1 - 0.12 * (x - 0.2) && x > -0.4 ? [0.86, 0.84, 0.72] : [0.3, 0.44, 0.5]), lines: (x, y) => (y + 0.16 * x * x) * 14, mark: (x, y) => Math.max(step(0.055, 0.035, len(x - 0.36, y - 0.03)), x > 0.1 ? step(0.03, 0.014, Math.abs(y + 0.1 + 0.12 * (x - 0.2))) : 0) },
+      { d: (x, y, z) => Math.min(cap(x, y, z, [-0.84, 0.1, 0], [-1.06, 0.42, 0.12], 0.09, 0.05), cap(x, y, z, [-0.84, 0.1, 0], [-1.16, -0.1, 0.12], 0.09, 0.05)), col: [0.26, 0.38, 0.44], lines: (x) => x * 14 },
+      { d: (x, y, z) => cap(x, y, z, [0.1, -0.24, 0.3], [-0.14, -0.6, 0.42], 0.12, 0.04), col: [0.26, 0.38, 0.44], lines: along(14) },
+    ], -0.06, 0.16, 0, 0.92),
+    { d: (x, y, z) => box(x, y + 0.9 - 0.06 * sin(x * 7 + 1), z - 0.2, 1.05, 0.14, 0.24, 0.06) * 0.8, col: SEA, lines: (x, y) => (y - 0.06 * sin(x * 7 + 1)) * 13 },
+    ...[[-0.72, -0.52, 0.13], [-0.5, -0.66, 0.17], [0.06, -0.68, 0.17], [0.34, -0.54, 0.13], [-0.86, -0.7, 0.1], [0.56, -0.7, 0.12]].map(([a, b, r]) => ({ d: (x, y, z) => len(x - a, y - b, z - 0.34) - r, col: [0.95, 0.96, 0.9], lines: (x, y) => (x + y) * 9, dark: -0.18 })),
+  ],
+  flare: () => [ // A light hanging in the air, too bright to look at.
+    { d: (x, y, z) => { const r = len(x, y), t = Math.atan2(y, x); return Math.max(r - mix(0.44, 1.02, Math.pow(Math.abs(cos(t * 4)), 7)) * (Math.abs(cos(t * 2)) > 0.7 ? 1 : 0.8), Math.abs(z) - 0.05) * 0.45; }, col: [1, 0.62, 0.14], tint: (x, y) => { const g = step(0.9, 0.35, len(x, y)); return [1, mix(0.5, 0.86, g), mix(0.08, 0.4, g)]; }, lines: (x, y) => Math.atan2(y, x) * 9, dark: -0.2 },
+    { d: (x, y, z) => len(x, y, z - 0.1) - 0.36, col: [1, 0.96, 0.78], lines: (x, y) => len(x + 0.1, y - 0.1) * 9, dark: -0.4 },
+  ],
+  beacon: () => [ // A lighthouse on its rock, with the lamp turning.
+    { d: (x, y, z) => Math.max(len(x, z) - 0.25 + 0.1 * (y + 0.1), Math.abs(y + 0.12) - 0.56) * 0.9, col: BONE, tint: (x, y) => (sin((y + x * 0.35) * 9) > 0.1 ? [0.75, 0.16, 0.1] : [0.93, 0.87, 0.74]), lines: (x, y) => x * 16 },
+    { d: (x, y, z) => drum(x, y - 0.46, z, 0.27, 0.045), col: IRON, dark: 0.1 }, { d: (x, y, z) => len(x, y - 0.63, z) - 0.16, col: [1, 0.86, 0.42], dark: -0.3 },
+    { d: (x, y, z) => Math.max(len(x, z) - 0.25 + 0.95 * (y - 0.78), 0.78 - y, y - 1.02) * 0.7, col: IRON, lines: up(16), dark: 0.08 },
+    ...[1, -1].map((s) => ({ d: (x, y, z) => { const t = x * s - 0.2; return Math.max(Math.abs(y - 0.63 - t * 0.16 * s) - 0.05 - t * 0.24, -t, t - 0.86, Math.abs(z + 0.12) - 0.04) * 0.7; }, col: [1, 0.76, 0.3], lines: (x, y) => (y - 0.63) / (0.2 + Math.abs(x)) * 9, dark: -0.2 })),
+    { d: (x, y, z) => Math.max(ell(x, y + 0.95, z, 0.72, 0.42, 0.45) + 0.05 * Math.abs(noise(x * 3, y * 3, z * 3) - 0.5), -y - 1.02), col: [0.4, 0.38, 0.38], lines: (x, y) => (x * 0.8 + y) * 11, dark: 0.12 },
+    { d: (x, y, z) => box(x, y + 0.95 - 0.05 * sin(x * 7 + 1), z - 0.4, 1.05, 0.1, 0.12, 0.05) * 0.8, col: SEA, lines: (x, y) => (y - 0.05 * sin(x * 7 + 1)) * 13 },
+  ],
 };

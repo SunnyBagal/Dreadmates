@@ -31,6 +31,7 @@ import { Stall } from './stall.ts';
 import { SharksView } from './sharks.ts';
 import { Spyglass } from './spyglass.ts';
 import { Stats } from './stats.ts';
+import { Feel } from './feel.ts';
 import { C, S } from './timeline.ts';
 import { Warm } from './warm.ts';
 import { Weapons } from './weapons.ts';
@@ -155,6 +156,7 @@ const warm = new Warm(renderer, scene, camera, env);
 warm.onShown = () => mark('shown');
 
 /** Eases off by itself on a slow machine. `?pace=0` holds full quality. */
+const feel = new Feel();
 const easing = params.get('pace') !== '0', paceKept = (): string => { try { return localStorage.getItem('dm-pace') ?? ''; } catch { return ''; } };
 const pace = new Pace(easing ? paceKept() : '');
 let picture = 1, baseFov = 74;
@@ -323,7 +325,7 @@ function frame(now: number): void {
     holders[i].within = within;
     if (i !== net.slot && (within || hidden(f.x, f.z, 1))) crew[i].mesh.visible = false;
   }
-  ship.peek(camera.position);
+  { const lens = camera.fov / 70; ship.peek(camera.position, lens); for (const f of fight.foes) f.ship.peek(camera.position, lens); }
   drawNames(dt);
 
   renderer.info.reset();
@@ -335,6 +337,7 @@ function frame(now: number): void {
   stats.triangles = renderer.info.render.triangles;
   const script = performance.now() - start;
   stats.frame(raw, script);
+  if (mode === 'playing') feel.frame(raw, net, easing ? pace.sharp : 1, storm);
   if (pace.frame(raw, script) && easing) { resize(); save('pace', pace.kept); }
   stats.show(now, net, renderer.info, `${canvas.width}x${canvas.height}`);
 }
@@ -639,6 +642,7 @@ function setMode(to: typeof mode): void {
   mode = to;
   const on = to === 'playing';
   controls.active = on;
+  if (on) feel.deck();
   if (!on) { controls.release(); lent = false; }
   $('menu').hidden = to !== 'title';
   if (to === 'choosing') chooser.open(net!); else chooser.close();
