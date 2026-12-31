@@ -155,6 +155,22 @@ export function prize(b: Brains): Foe | undefined {
   if (!b.minds.some((m) => m.order === ORDER.LOOT && !m.down && m.told >= b.sailedAt)) return undefined;
   return battle.foes.find((f) => beaten(f) && flat(f, sim) < 150 && left(f) > BELOW.trip + 6 && (f.sailing || st.loot.some((a) => a.kind && !a.by && a.frame === f.frame)));
 }
+/** Metres from one that has struck within which Bo brings us to her, and how much further off than she has been a person at the wheel takes us before he sees that they mean to leave her. */
+const BY = { sees: 230, left: 60 } as const;
+/** One that has struck: beside her Bo lies until she sinks, told to loot or not, so that her goods are not lost to us. Not once somebody has given the ship another order, nor when those told to loot have emptied her. */
+export function struck(b: Brains, was: Foe | undefined, least: number, steered: boolean): Foe | undefined {
+  const { battle, st, sim } = b.world, looting = b.minds.some((m) => m.order === ORDER.LOOT && !m.down);
+  let best: Foe | undefined, near: number = BY.sees;
+  for (const f of battle.foes) {
+    if (f.is !== FOE.TAKEN || !f.boardable || b.sailedAt > st.t - f.held || (looting && !st.loot.some((a) => a.kind && !a.by && a.frame === f.frame))) continue;
+    const far = flat(f, sim);
+    // Somebody sailed us away from her.
+    if (steered && f === was && far > least + BY.left) { b.passed.add(f.id); continue; }
+    if (b.passed.has(f.id)) continue;
+    if (far < near) { near = far; best = f; }
+  }
+  return best;
+}
 /** May he go over to her, or stay aboard her for one thing more? Only if he was told to loot, and while there is time. */
 function crosses(b: Brains, m: Mind, f: Foe): boolean {
   const { sim, st } = b.world, { p } = m;

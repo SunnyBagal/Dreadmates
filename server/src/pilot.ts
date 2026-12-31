@@ -91,7 +91,7 @@ export class Helmsman {
   private readonly duel = new Duel();
   private readonly plan = { want: 0, pace: 0 };
   /** How we stand, for a fight. The crew's brain keeps it up to date. */
-  readonly war: War = { holes: 0, hull: 1, guns: true, side: 0, board: false, beside: false, aboard: false, sent: 0 };
+  readonly war: War = { holes: 0, hull: 1, guns: true, side: 0, board: false, beside: false, aboard: false, won: false, sent: 0 };
   /** Somewhere to go before anything else: a swimmer to pick up, or loot to lie beside. He stops there. */
   errand: { x: number; z: number; doing: number } | undefined;
   /** How fast she was going before the errand, and whether this one has been begun. */
@@ -253,7 +253,7 @@ export class Helmsman {
     if (!foe) return false;
     const far = Math.hypot(foe.x - s.x, foe.z - s.z);
     // After her at any distance, but once clear of her a ship in no state to fight is put to rights first.
-    return this.hunt ? this.reck || far < 150 || !this.duel.worn(s, this.war) : !this.leave && far < (this.chase || this.press || this.war.aboard ? PRESS : 150);
+    return this.hunt ? this.reck || far < 150 || !this.duel.worn(s, this.war) : !this.leave && far < (this.chase || this.press || this.war.aboard || this.war.won ? PRESS : 150);
   }
   get told(): 'keep' | 'sail' | 'stop' | 'go' { return this.order; }
   /** The island she lies at, anchored or nearly there. */
