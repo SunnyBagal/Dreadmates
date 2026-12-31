@@ -93,7 +93,7 @@ export class Silk implements HeroPart {
     kit.near(at, STRAW.soot * (blown ? 7 : 1), (f) => { f.list.feel?.(f.id, VERB.BLIND, 1, STRAW.blind, at.slot, at); }, KIND.MEN | KIND.GUARDS | KIND.BEASTS | (blown ? KIND.SHIPS : 0));
     kit.tell('able', { t: kit.st.t, hero: HERO.SILK, k: 'soot', slot: at.slot, x: at.x, y: at.y, z: at.z, wide: blown ? 3 : 1 });
   }
-  /** One of Wick's flares, burning over this place. */
+  /** One of Smoke's flares, burning over this place. */
   private under(at: Vec3): WorkSchema | undefined {
     const w = this.kit.work(WORK.FLARE);
     if (!w) return undefined;

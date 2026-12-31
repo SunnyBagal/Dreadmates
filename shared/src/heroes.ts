@@ -1,5 +1,5 @@
 /** The pirates a player can be. One of each to a crew. */
-export const HERO = { NONE: 0, ROOK: 1, EMBER: 2, NIX: 3, TULLY: 4, GALE: 5, SILK: 6, SAFFRON: 7, JUNO: 8, MARLOW: 9, WICK: 10 } as const;
+export const HERO = { NONE: 0, ROOK: 1, EMBER: 2, NIX: 3, TULLY: 4, GALE: 5, SILK: 6, SAFFRON: 7, JUNO: 8, MARLOW: 9, SMOKE: 10 } as const;
 
 /** What they do is in `MOVES`. */
 export interface Hero { id: number; name: string; trade: string }
@@ -14,7 +14,7 @@ export const HEROES: readonly Hero[] = [
   { id: HERO.SAFFRON, name: 'Saffron', trade: 'the Cook' },
   { id: HERO.JUNO, name: 'Juno', trade: 'and Figs' },
   { id: HERO.MARLOW, name: 'Marlow', trade: 'the Harpooner' },
-  { id: HERO.WICK, name: 'Wick', trade: 'the Lamplighter' },
+  { id: HERO.SMOKE, name: 'Smoke', trade: 'the Shadow' },
 ];
 export const heroOf = (id: number): Hero | undefined => HEROES.find((h) => h.id === id);
 
