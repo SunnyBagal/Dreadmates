@@ -242,7 +242,7 @@ function frame(now: number): void {
 
   if (stale) { stale = false; refit(); }
   const T = net.timeline.now, t = T[S.t], storm = T[S.storm];
-  sea.swell = net.voyage.swell;
+  sea.swell = net.voyage.swell; sea.maw = net.voyage.maw;
   sea.set(t, storm);
   env.update(t, storm);
   const swing = wrapAngle(T[S.heading] - lastHeading) / dt;
