@@ -38,6 +38,7 @@ Written as it happens, newest at the bottom of each table. "Checked" says how we
 | new | A raider has a lower deck | Done | Her hold is built like ours: a hatch, stairs, crates, a hammock and the captain's cabin, lit by lanterns. Her goods lie down there: beat her crew, go below and carry them home before she sinks (up to 100 seconds), or sink her and hook what floats up | `shared/src/ship.ts`, `server/src/haul.ts`, `client/src/scene/shipmesh.ts` |
 | 6 | The words in the middle keep clear of the health bars | Done | Also with four hurt mates and in small windows | `client/src` |
 | 8 | T twice closes the gap | Done | T once on a raider and Bo keeps her at gun range. T again and he closes until you can leap across, says "Stand by to board!", and holds there if she lies still. He used to circle a raider that lay still; now he comes in from either end | `server/src/pilot.ts` |
+| 9 | Ember's keg goes off about half the time | Done | Before, a raider's crew threw every one of them overboard (163 of 163 measured). Her men first shrink back for 1 to 4.5 s, then one goes in and needs 1.6 s to lift it (was 1.1). Hit him while he lifts and he must start again. Now 55% are thrown out | `shared/src/heroes/ember.ts` |
 
 ## Frame budget, loop 1
 
