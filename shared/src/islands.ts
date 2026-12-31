@@ -35,6 +35,8 @@ interface Plan {
   /** Black rock and ash instead of sand and grass. */
   bleak?: boolean;
   lair?: Lair;
+  /** A crater with fire in it, and what lies at its brink. See `volcano.ts`. */
+  fire?: { x: number; z: number; prize: { x: number; z: number } };
   /** Sand that lies under water, and bare when the sea falls: a bar from one point to another, so wide and so high. Only on the tide island, which stands on a shelf. */
   shoals?: Shoal[];
   /** A cave in the rock: its walls, and last its roof. */
@@ -222,7 +224,21 @@ export const TIDEWATER = design({
     at('boat-row-large', -27, 13, 2.2, 1.5), at('rocks-sand-a', 27, -17, 0.9, 1.2), at('rocks-sand-c', -4, 29, 0.3, 1.1), at('rocks-sand-b', 24, 22, 1.7, 0.9),
   ],
 });
-export const ISLANDS: Island[] = [HOME, TREASURE, TRADER, LAIR, TIDEWATER];
+/** A burning mountain, black at the foot and red at the top. Its treasure lies up the slopes, and the best of it at the very brink. */
+export const CINDERHORN = design({
+  id: 5, name: 'Cinderhorn', x: 430, z: -110, r: 48, wobble: [[2, 0.05, 4.1], [3, 0.07, 0.1], [5, 0.045, 2.9], [7, 0.02, 1.9]],
+  hills: [{ x: 2, z: 0, r: 41, h: 14 }, { x: -20, z: 24, r: 14, h: 3 }], flats: [{ x: 2, z: 0, r: 5.5, h: 11.4 }],
+  side: -1, pier: false, palms: 0, seed: 71, fruit: [], bleak: true, bounty: 1,
+  fire: { x: 2, z: 0, prize: { x: 6.4, z: 0.6 } },
+  sites: [{ x: -14.5, z: -25, clue: 'among the black rocks under the smoking hill' }, { x: 22, z: 31, clue: 'behind the smoking hill, by the ribs' }],
+  stash: [{ x: -9, z: -8 }, { x: -7, z: 10 }, { x: 4, z: 17 }, { x: 17, z: 15 }, { x: 24, z: -5 }, { x: 14, z: -16 }, { x: -2, z: -18 }, { x: 30, z: 11 }, { x: -20, z: 9 }, { x: 25, z: -21 }],
+  props: [
+    at('spire', -24, -24, 0.9, 1), at('spire', -8, -35, 0.3, 1.25), at('spire', 24, -34, 5.6, 1.1), at('spire', 41, -12, 4.7, 1.35), at('spire', 38, 19, 4.2, 0.95), at('spire', 6, 39, 3.2, 1.2), at('spire', -26, 27, 2.3, 0.85),
+    at('ribs', 27, 34, 2.5, 0.8), at('dead-tree', -30, 10, 0.4, 1.5), at('dead-tree', -22, -14, 2.6, 1.3), at('dead-tree', -17, 32, 4.4, 1.6), at('dead-tree', 32, -26, 1.7, 1.4),
+    at('rocks-sand-a', -36, 14, 0.8, 1.1), at('rocks-sand-c', 16, 41, 1.1, 1.2), at('boat-row-small', -38, -13, 2.1, 1.3), at('fire', -34, -8, 0, 1),
+  ],
+});
+export const ISLANDS: Island[] = [HOME, TREASURE, TRADER, LAIR, TIDEWATER, CINDERHORN];
 /** The outer ends of the sand bars, for whoever steers by circles. */
 export const SHOALS = ISLANDS.flatMap((i) => (i.shoals ?? []).map((b) => ({ x: i.x + b.x1, z: i.z + b.z1, r: b.r + 5 })));
 export const HOARD_AT = { x: LAIR.x + LAIR.lair!.hoard.x, z: LAIR.z + LAIR.lair!.hoard.z, yaw: LAIR.lair!.hoard.yaw } as const;

@@ -10,7 +10,7 @@ import { worth } from './trade.ts';
 import { hullHalfWidth, type Ladder, type ShipDef, type Station } from './ship.ts';
 
 /** Kinds of loot. All but fruit match LOAD, because they are carried in the arms. */
-export const LOOT = { NONE: 0, CHEST: LOAD.CHEST, FRUIT: LOAD.FRUIT, BARREL: LOAD.BARREL, POWDER: LOAD.POWDER, COFFER: LOAD.COFFER, HOARD: LOAD.HOARD, PLANKS: LOAD.PLANKS, RUM: LOAD.RUM, SPICE: LOAD.SPICE, SILVER: LOAD.SILVER, PEARLS: LOAD.PEARLS, RELIC: LOAD.RELIC } as const;
+export const LOOT = { NONE: 0, CHEST: LOAD.CHEST, FRUIT: LOAD.FRUIT, BARREL: LOAD.BARREL, POWDER: LOAD.POWDER, COFFER: LOAD.COFFER, HOARD: LOAD.HOARD, PLANKS: LOAD.PLANKS, RUM: LOAD.RUM, SPICE: LOAD.SPICE, SILVER: LOAD.SILVER, PEARLS: LOAD.PEARLS, RELIC: LOAD.RELIC, OPAL: LOAD.OPAL } as const;
 /** Room for a voyage's finds, a raider's cargo and whatever is already aboard. */
 export const LOOT_SLOTS = 40;
 export interface Loot extends Vec3 {

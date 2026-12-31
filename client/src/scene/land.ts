@@ -6,6 +6,7 @@ import { gardens, type Patch } from './garden.ts';
 import { Heap, type Kit } from './kit.ts';
 import { SEAM, embers, lairPiece } from './lair.ts';
 import { grotto, tidePiece } from './tollwater.ts';
+import { lava } from './volcano.ts';
 import { shoreLamps, type Lamp } from './lamps.ts';
 import { lantern } from './shipmesh.ts';
 import { lattice } from './textures.ts';
@@ -32,10 +33,10 @@ function spokes(i: Island): number[] {
 const paint = (c: THREE.Color, r: number, g: number, b: number, k: number, out: number[]): void => { out[0] = lerp(r, c.r, k); out[1] = lerp(g, c.g, k); out[2] = lerp(b, c.b, k); };
 
 /** The burning cracks of the black island light the ground at their feet. They are no lanterns: nothing shows of them from afar. */
-const fires = (i: Island): Lamp[] => i.props.filter((o) => o.kind === 'spire').map((o) => {
+const fires = (i: Island): Lamp[] => shoreLamps(i).concat(i.props.filter((o) => o.kind === 'spire').map((o) => {
   const x = i.x + o.x + Math.sin(o.yaw) * SEAM.z * o.size, z = i.z + o.z + Math.cos(o.yaw) * SEAM.z * o.size;
   return { x, y: groundHeight(i.x + o.x, i.z + o.z) + SEAM.y * o.size, z, size: 0.75 };
-});
+}));
 
 /** Everything that never moves and takes long to work out: the islands, and what grows under the sea. In the order of `ISLANDS`. */
 export function raise(kit: Kit): Land {
@@ -44,6 +45,7 @@ export function raise(kit: Kit): Land {
     if (lamps.length) far.setAttribute('lamp', lit(near).getAttribute('lamp'));
     const big = new Heap(), little = new Heap();
     props(isle, kit, big, little);
+    if (isle.fire) big.add(lava(isle), new THREE.Matrix4(), (r, g, b, _y, out) => { out[0] = r; out[1] = g; out[2] = b; });
     if (isle.cave) big.add(grotto(isle), new THREE.Matrix4(), (r, g, b, _y, out) => { out[0] = r; out[1] = g; out[2] = b; });
     return { near, far, props: isle.bleak ? embers(lit(big.build())) : lit(big.build()), small: lit(little.build()), pier: isle.pier ? lit(pier(isle, lamps)) : undefined };
   }) };

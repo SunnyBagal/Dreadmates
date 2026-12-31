@@ -210,6 +210,8 @@ const LIFT: Job = {
       if (a.kind === LOOT.FRUIT) { if (!b.full && !b.foe) offer(i, 30 - Math.hypot(m.p.x - a.x, m.p.z - a.z) * 0.1); continue; }
       // Laying hands on the hoard wakes the island. That is for a person to decide, or for when nothing there is left alive.
       if (a.kind === LOOT.HOARD && st.guards.some((g) => g.act !== ACT.DEAD)) continue;
+      // The fire opal is too hot for a mate, and lifting it wakes a mountain.
+      if (a.kind === LOOT.OPAL) continue;
       // Digging comes before carrying, while there are others to carry.
       offer(i, (BIG(a.kind) ? 49 : 45) - Math.hypot(b.at(m.p, w).x - a.x, b.at(m.p, w).z - a.z) * 0.05);
     }

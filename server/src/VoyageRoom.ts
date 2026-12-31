@@ -21,6 +21,7 @@ import { Guards } from './guards.ts';
 import { Hands, sound } from './hands.ts';
 import { Haul } from './haul.ts';
 import { Riches } from './riches.ts';
+import { Volcano } from './volcano.ts';
 import { Lookout } from './lookout.ts';
 import { Journal, type Entry } from './journal.ts';
 import { Veil } from './veil.ts';
@@ -109,6 +110,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private testPace = 0;
   /** What lies about the islands, on a voyage that is drawn afresh. */
   private riches: Riches | undefined;
+  private volcano!: Volcano;
   private v: Vec3 = { x: 0, y: 0, z: 0 };
   private w: Vec3 = { x: 0, y: 0, z: 0 };
 
@@ -160,8 +162,10 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.haul.onTreasure = (slot) => this.ables.ults.charge(slot, CHARGE.treasure);
     this.battle.homes.push((slot) => this.ables.ults.charge(slot, CHARGE.ball));
     this.state.bound = 0;
+    this.volcano = new Volcano(this.state, this.haul, (p, by) => this.hurt(p, by), (type, m) => this.tell(type, m), this.dice);
+    this.haul.onMap = () => { this.volcano.renew(); this.riches?.deal(); };
     this.brains = new Brains({
-      st: this.state, def: this.ship, sim: this.sim, pose: this.pose, sea: this.sea, battle: this.battle, haul: this.haul, helm: this.bo, targets: this.targets,
+      st: this.state, def: this.ship, sim: this.sim, pose: this.pose, sea: this.sea, battle: this.battle, haul: this.haul, helm: this.bo, targets: this.targets, rocks: this.volcano.air,
       tell: (type, m) => this.tell(type, m), line: (p) => { this.lines[p.slot] = 0.4; }, raise: (p) => this.raise(p), why: (p, i) => this.ables.ults.why(p, i),
     });
     this.ables = new Ables({ due: this.bo.due,
@@ -178,7 +182,6 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       Object.assign(this.sim, at);
       this.haul.redraw(isle, luck);
       this.riches = new Riches(this.state, this.haul, (type, m) => this.tell(type, m), luck);
-      this.haul.onMap = () => this.riches!.deal();
     }
     // Tests call the enemy when they want her.
     if (process.env.DM_TEST === '1' || options.foe === 0) { this.raids = false; this.battle.next = Infinity; }
@@ -354,6 +357,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (m.bucket !== undefined) p.load = m.bucket === 2 ? LOAD.BUCKET_FULL : m.bucket === 1 ? LOAD.BUCKET : LOAD.NONE;
     if (Array.isArray(m.afloat)) this.haul.float(Number(m.afloat[0]), Number(m.afloat[1]), Number(m.afloat[2]));
     if (Array.isArray(m.land)) { p.station = STATION.NONE; p.frame = FRAME.LAND; p.x = Number(m.land[0]); p.z = Number(m.land[1]); p.y = standAt(p.x, p.z); p.vx = p.vy = p.vz = 0; p.grounded = true; }
+    if (m.volcano) this.volcano.rouse();
     if (m.guards === 'wake') this.guards.rouse();
     if (m.shark !== undefined) { this.sharks.calm = m.shark === false; if (m.shark) this.sharks.come(p, Number(m.shark)); }
     if (m.guards && typeof m.guards === 'object') this.guards.demand(p, m.guards);
@@ -447,7 +451,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       this.board(f);
     }
     this.arsenal.record(this.pose);
-    this.haul.step(this.sim, this.pose, dt); this.riches?.step(dt);
+    this.haul.step(this.sim, this.pose, dt); this.riches?.step(dt); this.volcano.step(dt);
     this.till.step(dt); this.exchange(true);
     this.diving.step(dt);
     this.sharks.step(dt);

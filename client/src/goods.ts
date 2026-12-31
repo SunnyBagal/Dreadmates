@@ -13,10 +13,11 @@ const GOODS: Record<number, { the: string; lift: string; afloat: string; some: s
   [LOOT.SILVER]: { the: 'the silver', lift: 'Lift the silver. It is heavy', afloat: 'silver', some: 'Silver bars' },
   [LOOT.PEARLS]: { the: 'the pearls', lift: 'Take the shell of pearls', afloat: 'pearls', some: 'A shell full of pearls' },
   [LOOT.RELIC]: { the: 'the idol', lift: 'Lift the idol. It breaks if you fall', afloat: 'idol', some: 'An old idol' },
+  [LOOT.OPAL]: { the: 'the fire opal', lift: 'Lift the fire opal. The mountain will wake', afloat: 'fire opal', some: 'The fire opal of Cinderhorn' },
   [LOOT.FRUIT]: { the: 'the fruit', lift: 'Take the fruit', afloat: 'fruit', some: 'Fruit' },
 };
 /** Things that go straight to the bottom. */
-export const sinks = (kind: number): boolean => kind === LOOT.CHEST || kind === LOOT.COFFER || kind === LOOT.HOARD || kind === LOOT.SILVER || kind === LOOT.PEARLS || kind === LOOT.RELIC;
+export const sinks = (kind: number): boolean => kind === LOOT.CHEST || kind === LOOT.COFFER || kind === LOOT.HOARD || kind === LOOT.SILVER || kind === LOOT.PEARLS || kind === LOOT.RELIC || kind === LOOT.OPAL;
 /** What to say when the crew find out what an island holds. */
 export function foundOut(isle: string, which: number, left: number): string {
   const how = ['It floats, so throw it over the side if you must.', 'The sea spoils it, so do not swim far with it.', 'It is heavy, and it sinks.', 'It lies on the sea bed off the beach. Look for bubbles, and dive.', 'Carry it gently: it breaks if you fall.'][which];

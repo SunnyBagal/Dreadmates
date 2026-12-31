@@ -18,7 +18,7 @@ const RAIDER_CLEAR = 5;
 const ASIDE = 1.1;
 /** Metres a second at which an idol's bearer lands hard enough to break it: a drop of about 2.8 metres, further than from any deck to its pier. */
 const BREAKS = 10.5;
-const sinks = (kind: number): boolean => kind === LOOT.CHEST || kind === LOOT.COFFER || kind === LOOT.HOARD || kind === LOOT.SILVER || kind === LOOT.PEARLS || kind === LOOT.RELIC;
+const sinks = (kind: number): boolean => kind === LOOT.CHEST || kind === LOOT.COFFER || kind === LOOT.HOARD || kind === LOOT.SILVER || kind === LOOT.PEARLS || kind === LOOT.RELIC || kind === LOOT.OPAL;
 /** Places where something is always found again after a while. */
 const PLOTS = [...BASKETS.map((b) => ({ ...b, kind: LOOT.FRUIT, again: FOOD.again })), ...TIMBER.map((b) => ({ ...b, kind: LOOT.PLANKS, again: PLANKS.again }))];
 /** The pit comes first, with the chest on top, then the plots, then everything else. */
@@ -305,7 +305,7 @@ export class Haul {
       const x = Math.max(-wide(at.z), Math.min(wide(at.z), at.x));
       this.rest(a, p.frame, x, Math.max(d.hold.floor, floorAt(d, x, at.z, p.y)), at.z, yaw);
       const n = lying.indexOf(a);
-      if (p.frame === FRAME.SHIP && (a.kind === LOOT.CHEST || a.kind === LOOT.COFFER || a.kind === LOOT.HOARD) && !this.counted[n]) { this.counted[n] = 1; this.onTreasure(p.slot); }
+      if (p.frame === FRAME.SHIP && (a.kind === LOOT.CHEST || a.kind === LOOT.COFFER || a.kind === LOOT.HOARD || a.kind === LOOT.OPAL) && !this.counted[n]) { this.counted[n] = 1; this.onTreasure(p.slot); }
       return;
     }
     const at = setDown(p, yaw, (x, z) => { const f = landFloor(x, z, p.y); return p.frame === FRAME.LAND && f > WADE.float - ebb(x, z, this.st.t) && Math.abs(f - p.y) < 0.6; });

@@ -23,6 +23,8 @@ export function shoreLamps(i: Island): Lamp[] {
     else if (o.kind === 'tower-watch') out.push({ x, y: y + 3.3 * o.size, z, size: 1.5 });
     else if (o.kind === 'structure-roof') out.push({ x, y: y + 1.75 * o.size, z, size: 1.1 });
   }
+  // The fire in a crater: seen on the clouds of its own smoke long before the island is.
+  if (i.fire) out.push({ x: i.x + i.fire.x, y: groundHeight(i.x + i.fire.x, i.z + i.fire.z) + 2.4, z: i.z + i.fire.z, size: 3.4, hung: true });
   // The stall's own two, already hung there.
   if (i.trader) for (const [x, y, z] of shopLamps()) out.push({ x, y, z, size: 1.2, hung: true });
   return out;

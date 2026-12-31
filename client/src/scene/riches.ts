@@ -67,3 +67,16 @@ export function relic(b: Builder): void {
   b.boxAt(0.26, 0.035, 0.2, 0, 0.527, 0, 0, 0.006); for (let i = 0; i < 5; i++) { const x = (i - 2) * 0.052, h = 0.11 - Math.abs(i - 2) * 0.022; b.bar([x, 0.54, 0.03], [x * 1.25, 0.54 + h, 0.01], 0.022, 0.008, 5); }
   b.color(0xd3352c); b.ball([0, 0.55, 0.095], 0.02, 0.02, 0.012, 6, 4);
 }
+/** The fire opal, in the claw of black rock it grew in: a stone the size of a head with a fire that never went out. */
+export function opal(b: Builder): void {
+  const n = 7, rows: [number, number][] = [[0.1, 0.02], [0.17, 0.13], [0.3, 0.19], [0.43, 0.15], [0.52, 0.03]], hues = [0xff3d0a, 0xff8a1f, 0xffc84a, 0xff5a5a, 0x5fe0c0];
+  const at = (j: number, i: number): V => { const g = (i + j * 0.5) / n * 6.283; return [Math.sin(g) * rows[j][1], rows[j][0], Math.cos(g) * rows[j][1]]; };
+  for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < n; i++) {
+    const p = at(j, i), q = at(j, i + 1), u = at(j + 1, i + 1), v = at(j + 1, i), out: V = [p[0] + u[0], (j - 1.5) * 0.12, p[2] + u[2]];
+    b.color(hues[(i * 3 + j * 2) % 5], 1.5); b.quad(p, q, u, v, out);
+  }
+  for (let i = 0; i < 5; i++) {
+    const g = i / 5 * 6.283 + 0.3, s = Math.sin(g), c = Math.cos(g);
+    b.color(0x2c2226, 1 + (i % 2) * 0.3); b.bar([s * 0.08, 0, c * 0.08], [s * 0.23, 0.12, c * 0.23], 0.07, 0.055, 5); b.bar([s * 0.23, 0.11, c * 0.23], [s * 0.21, 0.31 + (i % 3) * 0.05, c * 0.21], 0.055, 0.008, 5);
+  }
+}
