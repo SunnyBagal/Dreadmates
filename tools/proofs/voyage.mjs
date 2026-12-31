@@ -1,0 +1,80 @@
+// A whole voyage as a crew plays it, from wherever it begins to the chest sold: T to the island on the map, ashore, dig, carry, T to the trader, sell, and whatever comes in between, raiders and weather too. Real keys. Nothing is cheated: the script reads where things are and turns the head.
+//   PORT=3106 CLIENT=5706 OUT=<folder> DM_LONG=28 tools/turn.sh share tools/with.sh node tools/proofs/voyage.mjs [good|far] [people: 1 to 4] [ship level] [seed] [mates of a lone player: 0 to 3] [minutes at most]
+import { CHART, FRAME, HEROES, HERO, ISLANDS, LINEUP, STATION, TRADER, TRADER_AT, digSite, islandInSight } from '../../shared/src/index.ts';
+import { FOE } from '../../server/src/foe.ts';
+import { crew, wait } from '../crewplay.mjs';
+const [line = 'far', people = '1', level = '4', seed = '1', hired = '0', most = '24'] = process.argv.slice(2), n = Number(people), tag = `${line}-${n}p-ship${level}-${seed}`; let bad = 0;
+const say = (ok, t) => { if (!ok) bad++; console.log(`${ok ? 'yes' : 'NO '}  ${tag}: ${t}`); return ok; }, f0 = (x) => (x ?? NaN).toFixed(0), who = [HERO.ROOK, HERO.JUNO, HERO.TULLY, HERO.EMBER].slice(0, n);
+const c = await crew(who, { line, seed: Number(seed), query: `&ship=${level}&drawn=1`, width: 1120, height: 630 }), [a, ...rest] = c.ps, began = Date.now(), log = (t) => console.log(`     ${f0((Date.now() - began) / 1000).padStart(5)} s  ${t}`);
+if (n === 1 && Number(hired)) await a.evaluate((t) => window.__dm.net().hire(t), [HERO.JUNO, HERO.TULLY, HERO.EMBER].slice(0, Number(hired)));
+for (const p of c.ps) await p.evaluate(() => {
+  const D = window.__dm, n = D.net(); window.frames = []; window.aim = undefined; window.jerk = 0; let last = 0; const f = (t) => { if (last && document.hasFocus) window.frames.push(t - last); last = t; window.jerk = Math.max(window.jerk, n.correction ?? 0); requestAnimationFrame(f); }; requestAnimationFrame(f);
+  window.said = []; const box = document.getElementById('news'); new MutationObserver(() => { const t = box.textContent; if (t && t !== window.said.at(-1)) window.said.push(t); }).observe(box, { childList: true, characterData: true, subtree: true });
+  // The head turns to a place in the world, or to a man of hers, before every step of ours.
+  setInterval(() => { const me = D.self(), e = D.memory[n.slot].feet, foe = n.voyage.foes[0]; let to = window.aim, low = 0;
+    if (window.shoots && me.frame === 0 && foe?.fencers) for (let i = 0; i < 4; i++) if (foe.men >> i & 1) { const g = D.fight().foes[0].crew[i].group.matrixWorld.elements; to = { x: g[12], z: g[14] }; low = Math.atan2(g[13] + 1.05 - e.y - 1.54, Math.hypot(g[12] - e.x, g[14] - e.z)); break; }
+    if (to) { D.controls.yaw = Math.atan2(to.x - e.x, to.z - e.z) - (me.frame === 0 ? D.pose.heading : 0); D.controls.pitch = low; } }, 16);
+});
+const look = (p) => p.evaluate(() => { const D = window.__dm, n = D.net(), v = n.voyage, me = D.self(), e = D.memory[n.slot].feet, o = v.loot[0], f = v.foes[0], h = D.handy(); return { frame: me.frame, load: me.load, station: me.station, act: h.act, item: h.item, x: e.x, y: e.y, z: e.z, lx: me.x, lz: me.z, rifle: me.rifle, hp: v.hp[n.slot] ?? 100, slot: n.slot, site: v.site, chest: { by: o.by, frame: o.frame, deep: o.deep, x: o.x, z: o.z, kind: o.kind }, foe: f?.is ? { is: f.is, men: f.men & 15, hull: f.hull, far: f.ship ? Math.hypot(f.ship.x - v.ship.x, f.ship.z - v.ship.z) : NaN } : undefined, gold: v.gold, trip: v.voyage, sx: D.pose.x, sz: D.pose.z, speed: v.ship.speed, anchor: v.ship.anchor, flood: v.ship.flood, hull: v.hull, storm: v.storm, bo: document.getElementById('bo')?.textContent ?? '', said: window.said.splice(0) }; });
+let keys = new Set(); const hold = async (k, on) => { if (on === keys.has(k)) return; on ? keys.add(k) : keys.delete(k); await a.keyboard[on ? 'down' : 'up'](k); }, still = async () => { for (const k of [...keys]) await hold(k, false); }, aim = (to) => a.evaluate((t) => { window.aim = t; }, to), press = async (k) => { await a.keyboard.press(k, { delay: 60 }); await wait(line === 'far' ? 450 : 250); };
+let s = await look(a), ordered = 0, target = '', mark = { x: s.x, z: s.z, t: Date.now() }, dodge = 0, told = 0, phase = '', raids = 0, lost = 0, foe = false, storm = false, stuck = 0, tries = new Map();
+const to = (t) => { if (t !== phase) { phase = t; log(t); } }, gold = s.gold, trip = s.trip;
+/** On foot or swimming towards a place. One who gets nowhere tries a jump and a step aside, as anybody would. */
+const go = async (x, z, swim = false) => {
+  await aim({ x, z }); const now = Date.now(); if (now > dodge) { await hold('KeyA', false); await hold('KeyD', false); if (!swim) await hold('Space', false); }
+  await hold('KeyW', true); if (swim) await hold('Space', true);
+  if (Math.hypot(s.x - mark.x, s.z - mark.z) > 0.8) mark = { x: s.x, z: s.z, t: now }; else if (now - mark.t > 1800 && now > dodge) { stuck++; dodge = now + 900 + stuck % 3 * 400; await hold(stuck % 2 ? 'KeyA' : 'KeyD', true); await hold('Space', true); mark.t = now; if (stuck % 15 === 0) { log(`held up ${stuck} times by now, at ${f0(s.x)} ${f0(s.z)}, frame ${s.frame}, "${s.act}"`); await c.shot(a, `${tag}-stuck-${stuck}`); } }
+};
+const near = (i) => Math.hypot(s.sx - i.x, s.sz - i.z) < i.r + 45 && Math.abs(s.speed) < 0.7;
+/** From our deck: look at the island, T, and wait for Bo. Where T would take her elsewhere we put a finger on the chart, as the task tells a captain. */
+const sail = async (i) => {
+  await still(); to(`T to ${i.name}`); if (target === i.name && Date.now() < ordered + 45_000) return;
+  if (s.station !== STATION.NONE) await press('KeyF'); await aim({ x: i.x, z: i.z }); await wait(250);
+  if (islandInSight(s.x, s.z, Math.atan2(i.x - s.x, i.z - s.z)) === i) await press('KeyT'); else {
+    log(`T cannot name ${i.name} from here; by the chart`); await a.keyboard.press('KeyM'); const chart = a.locator('#chart'); await wait(900); const b = await chart.boundingBox();
+    if (b) await a.mouse.click(b.x + b.width * (0.5 - (i.x - CHART.x) / CHART.wide / 2), b.y + b.height * (0.5 - (i.z - CHART.z) / CHART.tall / 2)); await wait(400); if (await chart.isVisible()) await a.keyboard.press('KeyM');
+  }
+  target = i.name; ordered = Date.now(); await wait(300); s = { ...await look(a), said: [] }; log(`Bo: ${s.bo}`);
+};
+const isle = () => { const d = digSite(s.site), i = ISLANDS.reduce((p, q) => (Math.hypot(q.x - d.x, q.z - d.z) < Math.hypot(p.x - d.x, p.z - d.z) ? q : p)); return { d, i }; };
+const stop = Date.now() + Number(most) * 60_000; let end = 'time is up'; log(`begins at ${f0(s.sx)} ${f0(s.sz)}; the chest lies on ${isle().i.name}`); await c.shot(a, `${tag}-start`);
+for (const p of c.ps) await p.keyboard.press('Digit4');
+while (Date.now() < stop) {
+  await wait(140); s = await look(a); for (const t of s.said) log(`"${t}"  (hull ${f0(s.hull * 100)}%, water ${f0(s.flood * 100)}%${s.foe ? `, she ${f0(s.foe.far)} m, hull ${f0(s.foe.hull * 100)}%, men ${s.foe.men.toString(2).replace(/0/g, '').length}` : ''})`);
+  if (s.said.some((t) => t.startsWith('A new ship'))) { lost++; target = ''; }
+  if (s.trip > trip) { end = 'sold'; break; }
+  if (s.storm > 0.6 && !storm) { storm = true; log('a storm came by itself'); await c.shot(a, `${tag}-storm`); } if (s.storm < 0.1) storm = false;
+  if (!!s.foe !== foe) { foe = !!s.foe; if (foe) { raids++; log(`raid ${raids}`); } else { log(`she is gone, our hull ${f0(s.hull * 100)}%, water ${f0(s.flood * 100)}%`); target = ''; } }
+  if (s.hp <= 0 || s.station === STATION.DOWN) { await still(); if (s.act && Date.now() > told) { told = Date.now() + 5000; } continue; }
+  const fighting = s.foe?.is === FOE.SAILING && s.foe.far < 160;
+  for (const p of c.ps) { const m = p === a ? s : undefined; await p.evaluate((on) => { window.shoots = on; }, fighting && (!m || m.frame === FRAME.SHIP) && !(m?.load)); }
+  if (fighting && s.frame === FRAME.SHIP) {
+    await still(); to('fighting'); if (s.load) { await press('KeyF'); continue; } if (Date.now() > told) { told = Date.now() + 15_000; await press('KeyE'); }
+    if (s.foe.far < 50) await Promise.all(c.ps.map(async (p) => { const m = await p.evaluate(() => window.__dm.self()); if (m.frame !== FRAME.SHIP) return; if (m.rifle > 0) { await p.mouse.down(); await p.mouse.up(); } else await p.keyboard.press('KeyR'); })); await wait(250); continue;
+  }
+  const mine = s.chest.by === s.slot + 1, aboard = s.chest.frame === FRAME.SHIP && !s.chest.by, { d, i } = isle();
+  // Up her side only when the deck is where we mean to be: the end of a pier offers it too.
+  if (s.act === 'climb' && (aboard ? !near(TRADER) || s.frame === FRAME.WATER : mine ? !near(TRADER) : !near(i))) { await still(); await press('KeyF'); await wait(600); continue; }
+  if (s.frame === FRAME.WATER && !(s.chest.by === s.slot + 1) && !near(isle().i)) { to('swimming to the ship'); await go(s.sx, s.sz, true); continue; }
+  if (aboard) {
+    if (!near(TRADER)) { if (s.frame !== FRAME.SHIP) { to('back to the ship'); await go(s.sx, s.sz, s.frame === FRAME.WATER); continue; } await sail(TRADER); continue; }
+    to('lifting the chest on deck'); if (s.act === 'lift' && s.item === 0) { await still(); await press('KeyF'); continue; }
+    const w = await a.evaluate(([x, z]) => { const q = window.__dm.pose, k = Math.sin(q.heading), o = Math.cos(q.heading); return { x: q.x + x * o + z * k, z: q.z - x * k + z * o }; }, [s.chest.x, s.chest.z]); await go(w.x, w.z); continue;
+  }
+  if (mine && near(TRADER)) {
+    if (s.act === 'sell') { await still(); await press('KeyF'); await wait(700); continue; } if (s.act === 'ashore') { await press('KeyF'); await wait(500); continue; }
+    to('carrying the chest to the stall'); await go(TRADER_AT.x, s.frame === FRAME.SHIP ? s.z : TRADER_AT.z, s.frame === FRAME.WATER); continue;
+  }
+  if (mine) {
+    if (s.frame === FRAME.SHIP) { await still(); to('setting it down on deck'); if (s.act === 'drop') { await press('KeyF'); await c.shot(a, `${tag}-aboard`); } else await go(s.sx, s.sz); continue; }
+    to('carrying the chest to the ship'); await go(s.sx, s.sz, s.frame === FRAME.WATER); continue;
+  }
+  if (s.chest.by) { await still(); to('a mate has the chest'); continue; }
+  if (!near(i) && s.frame === FRAME.SHIP) { await sail(i); continue; }
+  if (s.chest.deep) { if (s.act === 'dig') { await hold('KeyW', false); await hold('Space', false); to('digging'); await hold('KeyF', true); await wait(500); continue; } await hold('KeyF', false); to(`ashore on ${i.name}, to the X`); if (s.act === 'ashore') { await press('KeyF'); continue; } await go(d.x, d.z, s.frame !== FRAME.LAND); continue; }
+  await hold('KeyF', false); if (s.act === 'lift' && s.item === 0) { await still(); await press('KeyF'); await c.shot(a, `${tag}-chest`); continue; } to('to the chest'); await go(s.chest.x, s.chest.z, s.frame === FRAME.WATER);
+}
+await still(); s = await look(a); await c.shot(a, `${tag}-end`); const took = (Date.now() - began) / 60_000;
+say(end === 'sold', `the voyage ends: ${end} after ${took.toFixed(1)} min, ${s.gold - gold} gold, ${raids} raids, ${lost} ships lost, last at "${phase}"`);
+for (const [k, p] of c.ps.entries()) { const w = await p.evaluate(() => ({ f: window.frames.sort((x, y) => x - y), jerk: window.jerk, slot: window.__dm.net().slot })), q = (x) => w.f[Math.floor(w.f.length * x)].toFixed(1); console.log(`     page ${k + 1} (${HEROES.find((h) => h.id === who[k]).name}): ${w.f.length} frames, 95% under ${q(0.95)} ms, 99% under ${q(0.99)}, longest ${w.f.at(-1).toFixed(0)}; largest correction ${w.jerk.toFixed(2)} m`); }
+say(!c.faults.length, `no complaint from the pages ${c.faults.join(' | ')}`); await c.done(); console.log(bad ? `${bad} faults` : 'Nothing wrong but what the pictures show.'); process.exit(bad ? 1 : 0);
