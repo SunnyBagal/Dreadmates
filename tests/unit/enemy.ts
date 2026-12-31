@@ -10,6 +10,7 @@ export const fights = (...cases: [storm: number, pace: number, sail: number][]) 
   // Even with nobody at the pumps there is time to notice, run below and start patching.
   const sunk = runs.map((r) => r.sunkAt).filter(Boolean).sort((a, b) => a - b);
   for (const at of sunk) expect(at).toBeGreaterThan(40);
-  if (sunk.length) expect(sunk[sunk.length >> 1]).toBeGreaterThan(55);
+  // It was 55 before the raiders learned to shoot faster and straighter. Nobody aboard lifts a hand here.
+  if (sunk.length) expect(sunk[sunk.length >> 1]).toBeGreaterThan(50);
   for (const r of runs) { expect(r.near).toBeLessThan(60); expect(r.rocks).toBe(0); }
 });

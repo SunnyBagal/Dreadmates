@@ -197,11 +197,14 @@ export class Haul {
     });
     if (up) this.send('news', 'cargo');
   }
-  /** She has got away, with all that was in her. */
+  /** She has got away with all that was in her, or is on her way down. What we have set down on her goes over the side, also what we let go of while she sinks. */
   forget(id: number, pose: Pose): void {
-    if (!this.laid[id]) return;
-    this.st.loot.forEach((a, i) => { if (a.kind && !a.by && a.frame === foeFrame(id) && this.stowed[i]) { a.kind = LOOT.NONE; this.stowed[i] = 0; } });
-    this.lose(id, pose);
+    this.laid[id] = false;
+    this.st.loot.forEach((a, i) => {
+      if (!a.kind || a.by || a.frame !== foeFrame(id)) return;
+      if (this.stowed[i]) { a.kind = LOOT.NONE; this.stowed[i] = 0; return; }
+      const w = shipToWorld(pose, a.x, a.y, a.z, this.w); this.into(a, w.x, w.z, 0, a.yaw + pose.heading);
+    });
   }
 
   /** For tests: something to carry. */

@@ -1,7 +1,7 @@
 import type { Vec3 } from '../sailing.ts';
 
-/** The keg: how hard it is lobbed and how much above the crosshair, how it falls, how near it must pass to stick, how far its blast reaches, and what that does. `shake` is how long a man has it on him before he tears it off. `holes` is a share of what a whole keg of powder does to a ship. */
-export const STICKY = { speed: 25, up: 0.16, gravity: 15, near: 0.45, reach: 5.6, harm: 85, crew: 45, throw: 6.5, holes: 0.5, heave: 1.1, shun: 6, shake: 1.4 } as const;
+/** The keg: how hard it is lobbed and how much above the crosshair, how it falls, how near it must pass to stick, how far its blast reaches, and what that does. `heave` is how long a man needs to lift it, and nobody dares for `dares` seconds and up to `wavers` more. `shake` is how long a man has it on him before he tears it off. `holes` is a share of what a whole keg of powder does to a ship. */
+export const STICKY = { speed: 25, up: 0.16, gravity: 15, near: 0.45, reach: 5.6, harm: 85, crew: 45, throw: 6.5, holes: 0.5, heave: 1.6, dares: 1, wavers: 3.5, shun: 6, shake: 1.4 } as const;
 /** The choir: seconds between guns, how often a ball skips, how low the guns lie, how wide they stray, and seconds each hit burns and how fast, and how big a hole such a ball makes. */
 export const CHOIR = { beat: 0.85, skips: 3, spread: 0.018, burns: 3, heat: 9, bite: 0.4 } as const;
 

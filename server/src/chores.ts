@@ -5,9 +5,11 @@ export interface Chore {
   need: number; left: number;
   /** Everybody else keeps this far from it, in metres. 0 if it does nobody harm. */
   shun: number;
+  /** Seconds before any of them dares to go near it. */
+  nerve: number;
   /** Which of them is at it, or -1. */
   man: number;
   /** He has done it. */
   done(man: number): void;
 }
-export const chore = (x: number, y: number, z: number, need: number, done: (man: number) => void, shun = 0): Chore => ({ x, y, z, need, left: need, shun, man: -1, done });
+export const chore = (x: number, y: number, z: number, need: number, done: (man: number) => void, shun = 0, nerve = 0): Chore => ({ x, y, z, need, left: need, shun, nerve, man: -1, done });

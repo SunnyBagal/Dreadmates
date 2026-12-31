@@ -21,6 +21,9 @@ const HOLD = 0.2;
 /** Seconds a few words stay up, and how far off they can be read over a head. */
 const SPOKEN = 3.4, EARSHOT = 32;
 
+/** What stands under Bo's line while a tap would give no order. */
+const IDLE = 'Hold: orders and powers';
+
 interface Bubble { box: HTMLElement; left: number; aside: boolean; text: string; x: number; y: number }
 
 interface Card { box: HTMLElement; face: HTMLCanvasElement; name: HTMLElement; doing: HTMLElement; hp: HTMLElement; powers: [HTMLElement, HTMLElement]; said: string }
@@ -56,6 +59,7 @@ export class Orders {
 
   constructor(controls: Controls, hud: HTMLElement, portrait: (hero: number) => HTMLCanvasElement | undefined) {
     this.controls = controls; this.portrait = portrait;
+    this.word.textContent = IDLE;
     this.tap.append(Object.assign(document.createElement('kbd'), { textContent: 'E' }), this.word);
     this.box = document.createElement('div');
     this.box.id = 'orders'; this.box.hidden = true;
@@ -238,7 +242,7 @@ export class Orders {
     this.who = -1; p.told = this.under(-1);
     const order = wise(p);
     if (order === this.tapped) return;
-    this.tapped = order; this.word.textContent = `${orderName(order)}. Hold: powers`;
+    this.tapped = order; this.word.textContent = order ? `${orderName(order)}. Hold: powers` : IDLE;
   }
 
   /** Once a frame: words over heads. Someone out of sight is heard all the same, with their name. */

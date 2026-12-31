@@ -37,7 +37,7 @@ export class Duel {
   private side = 1;
   /** The course he is holding for the gunners, if he is holding one. */
   get held(): number | undefined { return this.course; }
-  reset(): void { this.course = undefined; this.since = 0; this.berth = 0; this.doing = HELM.CLOSING; }
+  reset(): void { this.course = undefined; this.since = 0; this.berth = this.end = 0; this.doing = HELM.CLOSING; }
 
   /** Is she in no state to fight anybody? Then he runs. */
   worn(s: Sim, war: War): boolean { return war.hull < 0.18 || s.flood > (this.doing === HELM.RUNNING ? 0.5 : 0.82) || (war.holes >= 4 && s.flood > 0.5); }
@@ -111,28 +111,36 @@ export class Duel {
    * and he steers by how that place moves, and not only by where it is.
    */
   private lay(d: ShipDef, s: Sim, f: Sim, off: number, war: War, out: { want: number; pace: number }): void {
-    const sin = Math.sin(f.heading), cos = Math.cos(f.heading), dx = s.x - f.x, dz = s.z - f.z;
-    // Where we are as she sees it: out from her side, and ahead.
+    // Beside one that lies still he need not go her way: he comes in from whichever end he is at, and lies bow to her stern if that is how he comes.
+    const was = this.end < 0, still = Math.abs(f.speed) < (this.end ? 2.2 : 1.5), on = (s.x - f.x) * Math.sin(f.heading) + (s.z - f.z) * Math.cos(f.heading);
+    if (!still) this.end = 0; else if (this.end === 0 || Math.abs(on) > 25) this.end = Math.abs(on) > 12 ? (on > 0 ? -1 : 1) : Math.cos(s.heading - f.heading) < 0 ? -1 : 1;
+    // Her port side is her starboard from the other end.
+    if (this.end < 0 !== was) this.berth = -this.berth;
+    const back = this.end < 0, way = back ? f.heading + Math.PI : f.heading, speed = back ? -f.speed : f.speed;
+    const sin = Math.sin(way), cos = Math.cos(way), dx = s.x - f.x, dz = s.z - f.z;
+    // Where we are as she sees it, or as she would if she lay the other way about: out from her side, and ahead.
     const x = cos * dx - sin * dz, z = sin * dx + cos * dz, far = Math.hypot(x, z), beam = d.beam + RAIDER.beam + LEAP;
     if (this.berth === 0 || Math.abs(x) > beam) this.berth = x < 0 ? -1 : 1;
     const ex = this.berth * beam - x, ez = -z, swing = f.turn * this.berth * beam;
-    // She lies still, with some of ours on her: he stops beside her, and backs down again if he has run past.
-    if (war.aboard && far < 22 && Math.abs(ex) < 8) {
-      const go = clamp(f.speed + (Math.abs(ez) < 1.5 ? 0 : ez * 0.3), -1.5, 3);
-      out.want = f.heading + clamp(ex * 0.15, -0.5, 0.5) * (s.speed < 0 ? -1 : 1);
+    // She lies still, or all but, or has some of ours on her: he stops beside her, and backs down again if he has run past.
+    if ((war.aboard || still) && far < 22 && Math.abs(ex) < 8) {
+      const go = clamp(speed + (Math.abs(ez) < 1.5 ? 0 : ez * 0.3), -1.5, 3);
+      out.want = way + clamp(ex * 0.15, -0.5, 0.5) * (s.speed < 0 ? -1 : 1);
       out.pace = clamp((go - s.speed) * 0.6, -1, 1);
       return;
     }
     // In fast from far off, and gently at the last.
-    const vx = clamp(ex * 0.4, -1, 1) * Math.min(3 + far * 0.12, 9), vz = Math.max(0.6, f.speed - swing + clamp(ez * 0.35, -5, 6)), fast = Math.hypot(vx, vz);
-    out.want = f.heading + Math.atan2(vx, vz) + f.turn * 0.8;
+    const vx = clamp(ex * 0.4, -1, 1) * Math.min(3 + far * 0.12, 9), vz = Math.max(0.6, speed - swing + clamp(ez * 0.35, -5, 6)), fast = Math.hypot(vx, vz);
+    out.want = way + Math.atan2(vx, vz) + f.turn * 0.8;
     // Bow on to her and close, he comes in slowly: he means to lie beside her, not to ram her.
-    const most = Math.abs(off) < 0.6 && far < 30 ? Math.max(3.5, f.speed + 1.5) : d.handling.top;
+    const most = Math.abs(off) < 0.6 && far < 30 ? Math.max(3.5, speed + 1.5) : d.handling.top;
     // A ship turns tightest at half speed. Flat out, two of them can chase each other's sterns in a ring for ever.
     const round = Math.abs(wrapAngle(out.want - s.heading)) > 0.9 ? d.handling.top * 0.45 : Infinity, like = Math.min(fast, most, round);
     out.pace = clamp(like / d.handling.top + (like - s.speed) * 0.45, -1, 1);
   }
   private berth = 0;
+  /** Beside one lying still: 1 to lie as she does, -1 the other way about, 0 while she is under way. */
+  private end = 0;
   private turn(to: number): void { if (this.doing === to) return; this.doing = to; this.since = 0; this.course = undefined; }
   /** Straight away from her, bending toward a harbour if one lies that way: raiders keep out of those. */
   private away(s: Sim, to: number): number {

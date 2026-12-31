@@ -251,8 +251,10 @@ describe('Chain the Devil', () => {
   test('nobody can mend a side that is held under', () => {
     const dry = (chained: boolean) => {
       const w = sea([HERO.NIX], 60); for (const z of [-3, 0, 3]) w.f.hurts.strike(-RAIDER.beam, z, 1);
-      w.f.flood = 0.3; if (chained) w.ult('a'); w.r.run(DEVIL.hack - 1);
-      return { flood: w.f.flood, at: w.crew.fencers.men.some((m: any) => m.work) };
+      w.f.flood = 0.3; if (chained) w.ult('a'); w.r.run(DEVIL.hack - 3);
+      // For two seconds, since between one hole and the next a man only walks.
+      let at = false; for (let i = 0; i < 120; i++) { w.r.step(); at ||= w.crew.fencers.men.some((m: any) => m.work); }
+      return { flood: w.f.flood, at };
     };
     const free = dry(false), held = dry(true);
     expect(free.at).toBe(true); expect(held.at).toBe(false); expect(held.flood).toBeGreaterThan(free.flood + 0.1);

@@ -23,11 +23,21 @@ const read = () => readdirSync(DIR).filter((f) => f.endsWith('.json')).sort().fl
   try { const t = JSON.parse(readFileSync(`${DIR}/${f}`, 'utf8')); if (alive(t.pid)) return [t]; } catch { /* Half gone. */ }
   rmSync(`${DIR}/${f}`, { force: true }); return [];
 });
-/** Who may start: in order, and nobody passes the first that does not fit, so a long wait for the whole Mac does end. */
+/** A landing: its place is named to come before all others. */
+const lands = (t) => t.id.startsWith('0');
+/**
+ * Who may start, in order. A unit run may use room that is too small for the browser waiting before it, for that one gets its room when the next browser ends.
+ * Nobody passes one who waits for the whole Mac, or that would never end; and a landing is passed only by its own other half.
+ */
 export function next(list) {
-  let left = ROOM - list.reduce((n, t) => n + (t.running ? WEIGHT[t.how] : 0), 0);
+  let left = ROOM - list.reduce((n, t) => n + (t.running ? WEIGHT[t.how] : 0), 0), landing = false;
   const go = [];
-  for (const t of list) { if (t.running) continue; if (WEIGHT[t.how] > left) break; left -= WEIGHT[t.how]; go.push(t.id); }
+  for (const t of list) {
+    if (t.running || (landing && !lands(t))) continue;
+    if (WEIGHT[t.how] <= left) { left -= WEIGHT[t.how]; go.push(t.id); continue; }
+    if (t.how !== 'share') break;
+    landing ||= lands(t);
+  }
   return go;
 }
 /** Waits for a place. `slot` keeps the ports of two browser runs apart. `free` gives the place back; so does dying. */
