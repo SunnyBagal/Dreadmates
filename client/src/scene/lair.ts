@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LAIR, LAIR_AT, groundHeight, rng } from '@dreadmates/shared';
+import { LAIR, LAIR_AT, MOUTH, groundHeight, rng } from '@dreadmates/shared';
 import { Builder, type V } from './build.ts';
 import type { Env } from './env.ts';
 import type { Piece } from './kit.ts';
@@ -72,7 +72,7 @@ export function lairPiece(kind: string): Piece | undefined {
   return p;
 }
 
-/** Smoke that never stops, seen long before the island is, and sparks over the hollow. Both move in the shader: nothing to do each frame. */
+/** Smoke that never stops, seen long before the island is, over Widowmaw and over Cinderhorn: two plumes in one draw call. And sparks over the hollow. Both move in the shader: nothing to do each frame. */
 export class LairSmoke {
   readonly group = new THREE.Group();
   private sparks: THREE.Mesh;
@@ -90,13 +90,15 @@ export class LairSmoke {
       return g;
     };
     const vent = new THREE.Vector3(LAIR.x + 31, groundHeight(LAIR.x + 31, LAIR.z + 4) - 0.5, LAIR.z + 4);
-    const uniforms = { ...env.u, uVent: { value: vent }, uFog: { value: env.fog.color }, uSight: this.sight };
-    const smoke = new THREE.Mesh(quads(30), new THREE.ShaderMaterial({
+    const uniforms = { ...env.u, uVent: { value: [vent, new THREE.Vector3(MOUTH.x, MOUTH.y - 0.5, MOUTH.z)] }, uFog: { value: env.fog.color }, uSight: this.sight };
+    const smoke = new THREE.Mesh(quads(60), new THREE.ShaderMaterial({
       uniforms, transparent: true, depthWrite: false,
-      vertexShader: /* glsl */ `attribute vec4 a; uniform float uTime, uStorm; uniform vec2 uWind; uniform vec3 uVent; varying vec2 vP; varying vec3 vK; varying float vFar;
+      vertexShader: /* glsl */ `attribute vec4 a; uniform float uTime, uStorm; uniform vec2 uWind; uniform vec3 uVent[2]; varying vec2 vP; varying vec3 vK; varying float vFar, vFire;
         void main() {
-          float k = fract(a.x + uTime * 0.021), up = k * 60.0 * (1.0 - uStorm * 0.45), w = 1.6 + k * 11.0;
-          vec3 p = uVent + vec3((a.y - 0.5) * w * 0.7, up, (a.z - 0.5) * w * 0.7);
+          // Every other puff is the mountain's: paler, higher and wider.
+          float f = mod(floor(a.x * 60.0 + 0.5), 2.0); vFire = f;
+          float k = fract(a.x + uTime * mix(0.021, 0.026, f)), up = k * mix(60.0, 84.0, f) * (1.0 - uStorm * 0.45), w = mix(1.6 + k * 11.0, 2.2 + k * 16.0, f);
+          vec3 p = (f > 0.5 ? uVent[1] : uVent[0]) + vec3((a.y - 0.5) * w * 0.7, up, (a.z - 0.5) * w * 0.7);
           p.xz += uWind * k * k * (34.0 + uStorm * 40.0);
           float g = a.w * 6.28 + uTime * (a.y - 0.5) * 0.25, c = cos(g), s = sin(g);
           vec4 m = viewMatrix * vec4(p, 1.0); vFar = -m.z;
@@ -104,11 +106,11 @@ export class LairSmoke {
           vP = position.xy; vK = vec3(k, a.y, a.z);
           gl_Position = projectionMatrix * m;
         }`,
-      fragmentShader: /* glsl */ `uniform sampler2D uNoise; uniform vec3 uHorizon, uFog; uniform float uTime, uDark, uSight; varying vec2 vP; varying vec3 vK; varying float vFar;
+      fragmentShader: /* glsl */ `uniform sampler2D uNoise; uniform vec3 uHorizon, uFog; uniform float uTime, uDark, uSight; varying vec2 vP; varying vec3 vK; varying float vFar, vFire;
         void main() {
           float d = length(vP), n = texture2D(uNoise, vP * 0.16 + vK.yz).g;
           float a = smoothstep(1.0, 0.25, d + (n - 0.5) * 0.9) * smoothstep(0.0, 0.06, vK.x) * (1.0 - smoothstep(0.45, 1.0, vK.x)) * 0.62;
-          vec3 c = mix(vec3(0.045, 0.035, 0.045), vec3(dot(uHorizon, vec3(0.3, 0.5, 0.2))) * vec3(0.17, 0.15, 0.19), 0.25 + n * 0.5 + vK.x * 0.2);
+          vec3 c = mix(vec3(0.045, 0.035, 0.045), vec3(dot(uHorizon, vec3(0.3, 0.5, 0.2))) * mix(vec3(0.17, 0.15, 0.19), vec3(0.4, 0.36, 0.36), vFire), 0.25 + n * 0.5 + vK.x * 0.2);
           c += vec3(1.0, 0.22, 0.04) * exp(-vK.x * 16.0) * (0.6 + 0.4 * sin(uTime * 3.0 + vK.y * 6.0));
           c = mix(uFog, c, exp(-vFar * vFar * 0.0000009));
           // By day it towers over the haze. By night the dark takes it, like everything else.
@@ -133,15 +135,15 @@ export class LairSmoke {
       fragmentShader: /* glsl */ `varying vec2 vP; varying float vK; void main() { gl_FragColor = vec4(vec3(1.0, 0.42, 0.1) * 2.2, smoothstep(1.0, 0.1, length(vP)) * vK); }`,
     }));
     // The shader moves them, so say where they can get to: otherwise they are dropped as if they lay at the middle of the world.
-    smoke.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(vent.x, vent.y + 30, vent.z), 115);
+    smoke.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3((vent.x + MOUTH.x) / 2, 30, (vent.z + MOUTH.z) / 2), Math.hypot(vent.x - MOUTH.x, vent.z - MOUTH.z) / 2 + 150);
     this.sparks.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(LAIR_AT.x, groundHeight(LAIR_AT.x, LAIR_AT.z) + 4, LAIR_AT.z), 22);
     for (const o of [smoke, this.sparks]) { o.matrixAutoUpdate = false; this.group.add(o); }
     smoke.renderOrder = 6; this.sparks.renderOrder = 7;
   }
   update(eye: THREE.Vector3, sight: number): void {
-    const far = Math.hypot(eye.x - LAIR.x, eye.z - LAIR.z);
+    const far = Math.hypot(eye.x - LAIR.x, eye.z - LAIR.z), near = Math.min(far, Math.hypot(eye.x - MOUTH.x, eye.z - MOUTH.z));
     this.sight.value = sight;
-    this.group.visible = far < (this.env.dark === 1 ? Math.min(1300, sight + 140) : 1300);
+    this.group.visible = near < (this.env.dark === 1 ? Math.min(1300, sight + 140) : 1300);
     this.sparks.visible = far < 140;
   }
 }
