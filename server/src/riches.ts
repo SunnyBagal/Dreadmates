@@ -70,6 +70,8 @@ export class Riches {
             if (q.frame !== FRAME.LAND && q.frame !== FRAME.WATER || Math.hypot(q.x - p.x, q.z - p.z) > SHOWS) continue;
             const { kind, sunk } = RICHES[t.which];
             p.slot = sunk ? this.haul.sink(kind, p.x, p.z, p.yaw) : this.haul.lodge(kind, p.x, p.z, p.yaw);
+            // Whatever lay there already has pushed it a step aside, and that is its place from now on.
+            if (p.slot >= 0) { const { x, z } = st.loot[p.slot]; p.x = x; p.z = z; }
             break;
           }
         }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BTN, FRAME, LINEUP, spritTop, LOOT, LOOT_SLOTS, RAIDER, TRADER, berthOf, foeFrame, rng, type Loot } from '@dreadmates/shared';
+import { BTN, FRAME, LINEUP, spritTop, LOOT, LOOT_SLOTS, RAIDER, TRADER, WADE, berthOf, foeFrame, landFloor, rng, type Loot } from '@dreadmates/shared';
 import { berths, rowsOf } from '../../server/src/stowage.ts';
 import { TestRoom, idle } from './room.ts';
 import { closest, stowing } from './stowing.ts';
@@ -65,13 +65,23 @@ describe('nothing is ever put down in anything else', () => {
       expect(closest(loot), d.name).toBeGreaterThan(TOUCH);
     }
   });
-  it('when the islands are dealt their treasure', () => {
-    for (let seed = 1; seed <= 12; seed++) {
-      const r = new TestRoom({ seed, mates: 0, drawn: 1 }); r.join('a', { hero: 3 }); r.step();
-      const loot = [...r.room.state.loot];
-      expect(loot.filter((l) => l.kind >= LOOT.RUM).length).toBeGreaterThan(5);
-      expect(closest(loot), `seed ${seed}`).toBeGreaterThan(TOUCH);
+  it('when an island deals its treasure where something lies already, and that still counts as untouched', () => {
+    let met = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const r = new TestRoom({ seed, mates: 0, drawn: 1 }), a = r.join('a', { hero: 3 }), { haul, riches, state } = r.room; r.step();
+      for (const t of (riches as any).troves) {
+        if (!t?.pieces.length) continue;
+        const n = t.pieces.length, p = t.pieces[0], { x, z } = p, sunk = t.pieces.every((q: any) => landFloor(q.x, q.z, 9, 9) <= WADE.float);
+        const i = sunk ? haul.sink(LOOT.CHEST, x, z, 0) : haul.lodge(LOOT.CHEST, x, z, 0);
+        Object.assign(a, sunk ? { frame: FRAME.WATER, x: x + 6, y: 0, z } : { frame: FRAME.LAND, x, y: landFloor(x, z, 9, 9), z });
+        for (let k = 0; k < 90; k++) riches!.step(1 / 60);
+        expect(t.pieces.length, `seed ${seed}`).toBe(n);
+        expect(closest([...state.loot]), `seed ${seed}`).toBeGreaterThan(TOUCH);
+        if (Math.hypot(p.x - x, p.z - z) > 0.3) met++;
+        state.loot[i].kind = LOOT.NONE;
+      }
     }
+    expect(met).toBeGreaterThan(8);
   });
   it('on a raider', () => {
     const { r, a, loot } = crew();
