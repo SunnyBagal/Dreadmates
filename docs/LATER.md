@@ -35,3 +35,5 @@
 - The second pistol shot at 150 ms missed in 4 of 17 runs on the builds of 31 December before Bo kept the wheel, and in none of 16 after. The cause was never found.
 - Raiders' strength for a crew of three was not measured, nor the four new pairs of heroes.
 - Bo lying alongside in a storm was not measured.
+
+- **T twice among rocks** holds the place in only 13 of 24 simulated cases (round 7): she swerves round a rock and Bo loses his place beside her.
