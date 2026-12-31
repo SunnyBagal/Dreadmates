@@ -10,15 +10,16 @@ test('E held shows each mate and what they have ready, a number chooses one, and
   await outToSea(a);
   await send(a, { anchor: 1, sail: 0, speed: 0, holdFire: true, foe: { far: 45, bearing: 1.5, heading: 0 } });
   await a.evaluate(() => window.__dm.net().hire([2, 1]));
-  const head = a.locator('#orders p b'), ready = a.locator('#orders .ready'), mates = a.locator('#orders li:visible');
+  const head = a.locator('#orders p b'), mates = a.locator('#orders li:visible');
   await expect.poll(() => a.evaluate(() => { const n = window.__dm.net(); return [0, 1, 2, 3, 4].filter((i) => n.isBot(i)).length; })).toBe(3);
   await a.keyboard.down('e');
   await expect(a.locator('#orders')).toBeVisible();
-  await expect(a.locator('#orders > span')).toHaveCount(6); await expect(mates).toHaveCount(3);
+  await expect(a.locator('#orders > span')).toHaveCount(8); await expect(mates).toHaveCount(3);
   const ember = (await mates.allTextContents()).findIndex((t) => t.includes('Ember')) + 1;
   if ((await head.textContent()) !== 'Ember') await a.keyboard.press(String(ember));
   await expect(head).toHaveText('Ember');
-  await expect(ready).toContainText('Sticky Keg'); await expect(ready).toContainText("Hell's Choir");
+  const card = mates.nth(ember - 1), ring = a.locator('#orders .power');
+  await expect(card).toContainText('Sticky Keg'); await expect(card).toContainText("Hell's Choir"); await expect(ring).toHaveText([/Sticky Keg/, /Hell's Choir/]);
   if (process.env.SHOT) await a.screenshot({ path: process.env.SHOT });
   await a.keyboard.press('q');
   await a.keyboard.up('e');
@@ -27,6 +28,26 @@ test('E held shows each mate and what they have ready, a number chooses one, and
   await expect.poll(() => a.evaluate(() => { const n = window.__dm.net(); return [0, 1, 2, 3, 4].map((i) => n.mateAt(i)).find((p: any) => p?.hero === 2)?.cool ?? 0; }), { timeout: 9000 }).toBeGreaterThan(0);
   // Our own Q was not pressed by it.
   expect(await a.evaluate(() => { const n = window.__dm.net(); return n.mateAt(n.slot).cool; })).toBe(0);
+  expect(faults).toEqual([]);
+});
+
+test('a lean on the ring calls a mate\'s ability, and with Bo alone the ring says he has none', async ({ browser }) => {
+  const faults: string[] = [], a = await open(browser, 'seed=5&port=2568&hero=4&mates=1', faults), on = a.locator('#orders .on b').first();
+  await outToSea(a); await send(a, { anchor: 1, sail: 0, speed: 0, holdFire: true, foe: { far: 45, bearing: 1.5, heading: 0 } });
+  await a.keyboard.down('e'); await expect(a.locator('#orders .ready')).toContainText('No powers here');
+  await expect(a.locator('#orders .spent')).toHaveCount(2); await a.keyboard.up('e'); await expect(a.locator('#orders')).toBeHidden();
+  await a.evaluate(() => window.__dm.net().hire([2]));
+  await expect.poll(() => a.evaluate(() => { const n = window.__dm.net(); return [0, 1, 2, 3, 4].filter((i) => n.isBot(i)).length; })).toBe(2);
+  await a.keyboard.down('e'); const mates = a.locator('#orders li:visible'), head = a.locator('#orders p b'); await expect(mates).toHaveCount(2);
+  const ember = (await mates.allTextContents()).findIndex((t) => t.includes('Ember')) + 1;
+  await expect(mates.nth(ember - 1)).toContainText('Sticky Keg: ready');
+  if ((await head.textContent()) !== 'Ember') await a.keyboard.press(String(ember));
+  await expect(head).toHaveText('Ember');
+  // Her keg is ready and lit, and her ultimate is not. The mouse goes right, to the ability.
+  await expect(a.locator('#orders .spent')).toHaveText(/Hell's Choir/);
+  await a.mouse.move(400, 300); await a.mouse.move(500, 300); await expect(on).toHaveText('Sticky Keg'); await expect(a.locator('#orders .ready')).toHaveText('Sticky Keg: ready');
+  await a.keyboard.up('e');
+  await expect.poll(() => a.evaluate(() => { const n = window.__dm.net(); return [0, 1, 2, 3, 4].map((i) => n.mateAt(i)).find((p: any) => p?.hero === 2)?.cool ?? 0; }), { timeout: 9000 }).toBeGreaterThan(0);
   expect(faults).toEqual([]);
 });
 

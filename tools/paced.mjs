@@ -40,7 +40,7 @@ for (const [name, c] of Object.entries(CASES)) {
     }, { gap: c.gap, kept: c.kept });
     if (c.throttle) await (await p.context().newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: c.throttle });
     const opened = Date.now();
-    await p.goto(`${at}/?test=1&seed=5`);
+    await p.goto(`${at}/?test=1&seed=5${process.env.PORT ? `&port=${process.env.PORT}` : ''}`);
     await p.waitForFunction(() => window.__dm?.ready(), null, { timeout: 150_000 });
     const ready = (Date.now() - opened) / 1000;
     await p.evaluate(() => { window.__dm.board(); seen.on = true; seen.from = performance.now(); });

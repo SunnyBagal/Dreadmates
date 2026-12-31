@@ -80,6 +80,7 @@ describe('mates in trouble', () => {
     at(r, LAIR, { land: [LAIR.x - 14, LAIR.z] }); r.step(); guards.rouse();
     const p = [...state.players.values()].find((o: any) => o.bot) as any;
     Object.assign(p, { frame: FRAME.LAND, station: 0, x: LAIR.x - 16, z: LAIR.z + 3 }); p.y = landFloor(p.x, p.z, 9, 9);
+    r.room.brains.order(a, ORDER.FOLLOW, -1);
     r.room.hurt(p, HP.full); r.run(HP.down + 1); expect(p.frame).toBe(FRAME.SHIP);
     let left = -1;
     for (let i = 0; i < 60 * 40 && left < 0; i++) { state.hp[a.slot] = HP.full; r.step({ a: idle({ item: ITEM.PISTOL, buttons: i % 60 === 30 ? BTN.FIRE : 0 }) }); if (p.frame !== FRAME.SHIP) left = i / 60; }

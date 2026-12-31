@@ -1,4 +1,4 @@
-import { ACT, BTN, COUNTER_AT, FRAME, HERO, LOOT, ORDER, PIT, TRADER, TREASURE, atTrader, digSite, inWreck, PLAYER, SHARK, worth, isBucket, landFloor, onShip } from '@dreadmates/shared';
+import { BO, ACT, BTN, COUNTER_AT, FRAME, HERO, LOOT, ORDER, PIT, TRADER, TREASURE, atTrader, digSite, inWreck, PLAYER, SHARK, worth, isBucket, landFloor, onShip } from '@dreadmates/shared';
 import type { Brains } from './brains.ts';
 import { JOB } from './kinds.ts';
 import { DONE, FAIL, GOING, flat, vec, type Job, type Mind } from './mind.ts';
@@ -58,6 +58,8 @@ const SWIM: Job = {
   id: JOB.SWIM, name: 'swim for loot', fills: true,
   seek(b, m, offer) {
     const { st, sim } = b.world, { p } = m;
+    // Bo minds the ship. He goes in after a barrel only if he was sent for loot.
+    if (p.slot === BO && m.order !== ORDER.LOOT) return;
     if (p.load || b.foe || !still(b) || sim.flood > 0.3 || st.hp[p.slot] < 50 || !(onShip(p.frame) || (p.frame === FRAME.WATER && m.job === SWIM))) return;
     if (st.sharks.some((s) => s.act !== SHARK.GONE && s.act !== SHARK.DEAD)) return;
     for (let i = 0; i < st.loot.length; i++) {
@@ -107,7 +109,7 @@ const DIG: Job = {
   id: JOB.DIG, name: 'dig', shared: true,
   seek(b, m, offer) {
     const { st, sim } = b.world, s = digSite(st.site);
-    if (m.p.load || !(m.p.frame === FRAME.LAND || onShip(m.p.frame))) return;
+    if (m.p.load || !(m.p.frame === FRAME.LAND || onShip(m.p.frame)) || !b.leave(m)) return;
     let left = false;
     for (let i = 0; i < PIT; i++) { const a = st.loot[i]; if (a.kind && a.deep && a.frame === FRAME.LAND) left = true; }
     if (!left || sim.speed > 1 || Math.hypot(sim.x - TREASURE.x, sim.z - TREASURE.z) > TREASURE.r + 40) return;
@@ -148,7 +150,7 @@ const LIFT: Job = {
       if (!a.kind || a.by || a.deep) continue;
       if (a.frame === FRAME.SHIP) { if (selling && forSale(a) && !theirs(b, a.x, a.z, FRAME.SHIP)) offer(i, (BIG(a.kind) ? 50 : 47) - (Math.hypot(a.x - m.p.x, a.z - m.p.z) + Math.abs(a.y - m.p.y)) * 0.1); continue; }
       // Nobody goes over the side of a ship that is not lying still.
-      if (a.frame !== FRAME.LAND || (onShip(m.p.frame) && sim.anchor < 0.6) || b.spent(m) || theirs(b, a.x, a.z, FRAME.LAND)) continue;
+      if (a.frame !== FRAME.LAND || !b.leave(m) || (onShip(m.p.frame) && sim.anchor < 0.6) || b.spent(m) || theirs(b, a.x, a.z, FRAME.LAND)) continue;
       const far = flat(a, sim);
       if (far > 110 || !errand(b, m, a.x, a.z, 30)) continue;
       if (a.kind === LOOT.FRUIT) { if (!b.full && !b.foe) offer(i, 30 - Math.hypot(m.p.x - a.x, m.p.z - a.z) * 0.1); continue; }
