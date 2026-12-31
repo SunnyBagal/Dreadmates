@@ -36,6 +36,7 @@ import { Stats } from './stats.ts';
 import { Feel } from './feel.ts';
 import { C, S } from './timeline.ts';
 import { Warm, drawn } from './warm.ts';
+import { Dazed } from './dazed.ts';
 import { Weapons } from './weapons.ts';
 import { BucketView } from './scene/bucket.ts';
 import { lookOf } from './scene/newcomers.ts';
@@ -182,6 +183,7 @@ resize();
 controls.free = loose;
 const hud = new Hud(), advice = new Advice(), orders = new Orders(controls, $('hud'), (hero) => chooser.face(hero)), marked = new Mark($('hud')), stall = new Stall($('hud')), chart = new SeaChart($('hud'), controls);
 const stats = new Stats();
+const dazed = new Dazed();
 const sea = new Sea();
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 };
 const rig: ShipPose = { wheel: 0, sail: 0, trim: 0, anchor: 1, fill: 0.5, heading: 0, wind: 0 };
@@ -247,7 +249,7 @@ function frame(now: number): void {
 
   if (stale) { stale = false; refit(); }
   const T = net.timeline.now, t = T[S.t], storm = T[S.storm];
-  sea.swell = net.voyage.swell;
+  sea.swell = net.voyage.swell; sea.maw = net.voyage.maw;
   sea.set(t, storm);
   env.update(t, storm);
   const swing = wrapAngle(T[S.heading] - lastHeading) / dt;
@@ -352,6 +354,7 @@ function frame(now: number): void {
   const drawing = performance.now(), weigh = easing && warm.done && pace.asks;
   if (warm.shown) wake.render(renderer, camera.position.x, camera.position.z, dt);
   if (mode === 'choosing') chooser.frame(renderer, dt); else warm.render();
+  if (mode === 'playing') dazed.update(net.self, renderer.domElement, sway, performance.now() * 0.001, audio);
   if (!warm.done) return;
   stats.calls = renderer.info.render.calls;
   stats.triangles = renderer.info.render.triangles;

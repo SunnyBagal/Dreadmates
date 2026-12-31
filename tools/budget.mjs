@@ -45,10 +45,11 @@ const SCENES = {
   fleet: { hour: 12, storm: 0, ...fight, holdFire: true, acts: [[1, 'x', 6]] },
   // Two doubles on deck, and Silk a few steps off: from inside one it is not drawn.
   doubles: { hour: 18, storm: 1, ...fight, holdFire: true, acts: [[1, 'q', 6]], again: [1, 'q'] },
-  // Marlow's harpoon and Smoke's flare together, then her whale, then his false beacon.
+  // Marlow's harpoon and Smoke's bomb together, then her whale, then his great fog, from the middle of it. Nix's whirlpool beside a raider.
   newcomers: { hour: 18, storm: 1, ...fight, holdFire: true, acts: [[1, 'q', 9], [2, 'q', 10]] },
   whale: { hour: 18, storm: 1, ...fight, holdFire: true, acts: [[1, 'x', 9]] },
-  beacon: { hour: 23, storm: 0, ...fight, holdFire: true, acts: [[2, 'x', 10]] },
+  fog: { hour: 18, storm: 1, ...fight, holdFire: true, acts: [[2, 'x', 10]] },
+  maw: { hour: 18, storm: 1, ...fight, foe: { far: 45, bearing: 1.5, heading: 0 }, holdFire: true, acts: [[1, 'x', 3]] },
   dive: { hour: 12, storm: 0, ...fight, foe: undefined, sail: 0, speed: 0, anchor: 1, flood: 0, water: [14, -5, 4] },
   // The guardians would knock you out in the middle of it, so you are kept `whole`. The two raiders come late, because once here they stay. Last the sinking, for there is no ship after it.
   lair: { hour: 18, storm: 0, at: berth(3), anchor: 1, land: land(3), guards: 'wake', whole: true },

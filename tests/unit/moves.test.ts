@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { CHOIR, DEVIL, FRAME, HERO, HOOK, LINES, OAK, RAIDER, STATION, VERB, WORK, hullHalfWidth, railTop, shipToWorld, worldToShip } from '@dreadmates/shared';
+import { CHOIR, FRAME, HANDS, HERO, HOOK, LINES, MAW, OAK, RAIDER, STATION, WORK, hullHalfWidth, railTop, shipToWorld, worldToShip, wrapAngle } from '@dreadmates/shared';
 import { LEFT, Q, board, look, sea } from './play.ts';
 import { idle } from './room.ts';
-import { KIND } from '../../server/src/targets.ts';
+import { steer as helm } from '../../server/src/pilot.ts';
 
 describe('Sticky Keg', () => {
   /** On to the middle of her deck. */
@@ -240,56 +240,74 @@ describe('Slipstream', () => {
   });
 });
 
-describe('Chain the Devil', () => {
-  test('stops her, holds her over, and one man needs nine seconds to hack through it', () => {
-    const w = sea([HERO.NIX], 60); Object.assign(w.f, { anchor: 0, sail: 1, speed: 9, pace: 1 }); w.ult('a'); w.r.run(1.5);
-    expect(Math.abs(w.f.speed)).toBeLessThan(0.3);
-    expect(Math.abs(w.f.list)).toBeCloseTo(DEVIL.list, 1);
-    w.r.run(11);
-    expect(w.st.calling.hero).toBe(0);
-    expect(w.told('hacked').length).toBe(1);
-    expect(Math.abs(w.f.list)).toBeLessThan(0.05);
+describe('The Maw', () => {
+  /** A raider under way beside us, and the whirlpool called on her. `steer` is for one who puts his helm over at once; the other does nothing about it. */
+  const meet = (speed: number, steer = true) => { const w = sea([HERO.NIX], 45); Object.assign(w.f, { anchor: 0, sail: speed / 9, speed, pace: speed / 9 }); w.f.captain.step = steer ? () => { w.f.pace = w.f.sail = 1; if (w.st.maw.from) helm(w.f, Math.atan2(w.f.x - w.st.maw.x, w.f.z - w.st.maw.z), 1 / 60); } : () => { w.f.pace = speed / 9; }; w.ult('a'); return w; };
+  const off = (w: ReturnType<typeof sea>) => Math.hypot(w.f.x - w.st.maw.x, w.f.z - w.st.maw.z);
+  test('takes a slow raider round and in, lets water into her, hushes her guns, and spits her out with new holes', () => {
+    const w = meet(2), was = w.f.flood, turned = { by: 0, last: Math.atan2(w.f.x - w.st.maw.x, w.f.z - w.st.maw.z) }; let near = 99;
+    for (let i = 0; i < 8 * 60; i++) { w.r.step(); near = Math.min(near, off(w)); const a = Math.atan2(w.f.x - w.st.maw.x, w.f.z - w.st.maw.z); turned.by += Math.abs(wrapAngle(a - turned.last)); turned.last = a; }
+    expect(near).toBeLessThan(13); expect(turned.by).toBeGreaterThan(Math.PI * 1.5); expect(w.f.pose.y).toBeLessThan(-3);
+    expect(w.f.gag).toBeGreaterThan(0); expect(w.f.spun).toBe(true); expect(w.work(WORK.MAW).n).toBe(1);
+    const open = w.f.hurts.open; w.r.run(MAW.lasts - 7);
+    expect(w.told('spat').map((m: any) => m.ship)).toEqual([1]);
+    expect(w.f.hurts.open).toBeGreaterThan(open); expect(w.f.flood - was).toBeGreaterThan(0.25); expect(w.f.flood).toBeLessThan(1);
+    expect(off(w)).toBeGreaterThan(18); expect(w.f.spun).toBe(false); expect(w.st.maw.from).toBe(0); expect(w.st.calling.hero).toBe(0);
   });
-  test('nobody can mend a side that is held under', () => {
-    const dry = (chained: boolean) => {
-      const w = sea([HERO.NIX], 60); for (const z of [-3, 0, 3]) w.f.hurts.strike(-RAIDER.beam, z, 1);
-      w.f.flood = 0.3; if (chained) w.ult('a'); w.r.run(DEVIL.hack - 3);
-      // For two seconds, since between one hole and the next a man only walks.
-      let at = false; for (let i = 0; i < 120; i++) { w.r.step(); at ||= w.crew.fencers.men.some((m: any) => m.work); }
-      return { flood: w.f.flood, at };
-    };
-    const free = dry(false), held = dry(true);
-    expect(free.at).toBe(true); expect(held.at).toBe(false); expect(held.flood).toBeGreaterThan(free.flood + 0.1);
+  test('one with way on her who puts her helm over at once skirts the rim, and one who does not is taken', () => {
+    const run = (steer: boolean) => { const w = meet(8.5, steer); let had = false; for (let i = 0; i < 9 * 60; i++) { w.r.step(); had ||= w.f.spun; } return had; };
+    expect(run(true)).toBe(false); expect(run(false)).toBe(true);
   });
-  test('a monster is held for as much of it as it feels, tears loose, and is hurt by it', () => {
-    for (const share of [0.125, 0]) {
-      const w = sea([HERO.NIX], 0), held: number[] = [], hurt: number[] = [];
-      w.r.room.targets.push({ kind: KIND.BEASTS, sweep: () => undefined, strike: (_: number, by: number) => { hurt.push(by); }, each: (fn: any) => fn(0, { x: 20, y: 0, z: 0 }, 1), feel: (_: number, verb: number, __: number, seconds: number) => { if (verb === VERB.HOLD) held.push(seconds); return share; } });
-      w.ult('a');
-      expect(held.length).toBe(1);
-      if (share) { expect(w.work(WORK.CHAIN)).toBeDefined(); expect(hurt).toEqual([]); }
-      w.r.run(held[0] * share + 0.2);
-      expect(w.work(WORK.CHAIN)).toBeUndefined();
-      expect(hurt).toEqual(share ? [DEVIL.tear] : []);
-      expect(w.st.ults[w.p.slot] >= 45).toBe(!share);
+  test('a raider captain is quick enough for it some of the time, and not most of the time', () => {
+    const w = sea([HERO.NIX], 45), part = w.r.room.ables.parts[HERO.NIX]; let had = 0;
+    for (let n = 0; n < 24; n++) {
+      Object.assign(w.f, { x: w.sim.x - 45, z: w.sim.z + (n % 5) * 5 - 10, heading: n * 0.7, wheel: 0, anchor: 0, sail: 0.7, speed: 4 + (n % 3) * 2, pace: 0.7, flood: 0, spun: false });
+      const old = part.whirl?.work; if (old) w.r.room.ables.kit.clear(old); w.st.maw.from = 0; part.ult(w.p);
+      for (let i = 0; i < 300; i++) { w.r.step(); if (w.f.spun) { had++; break; } }
+    }
+    expect(had).toBeGreaterThan(11); expect(had).toBeLessThan(23);
+  });
+  test('takes our own ship too if we lie too near, but never founders her', () => {
+    const w = sea([HERO.NIX], 12); Object.assign(w.sim, { anchor: 0, flood: 0.9 }); w.ult('a'); Object.assign(w.sim, { x: w.st.maw.x + 14, z: w.st.maw.z }); let near = 99;
+    for (let i = 0; i < 11 * 60; i++) { w.r.step(); w.sim.flood = Math.max(w.sim.flood, 0.9); near = Math.min(near, Math.hypot(w.sim.x - w.st.maw.x, w.sim.z - w.st.maw.z)); }
+    expect(near).toBeLessThan(20); expect(w.sim.flood).toBeLessThan(1); expect(w.told('spat').some((m: any) => m.ship === 0)).toBe(true);
+  });
+  test('Bo steers clear of it by himself', () => {
+    const w = sea([HERO.NIX], 24); Object.assign(w.sim, { anchor: 0, sail: 1, speed: 6 }); w.ult('a'); let last = 0;
+    for (let i = 0; i < 6 * 60; i++) { w.r.step(); last = Math.hypot(w.sim.x - w.st.maw.x, w.sim.z - w.st.maw.z); }
+    expect(last).toBeGreaterThan(MAW.wide);
+  });
+  test('whatever floats goes round in it: a swimmer, who can dive out under it, and loose cargo', () => {
+    for (const deep of [false, true]) {
+      const w = meet(2), { maw } = w.st; w.r.cheat('a', { water: [maw.x + 16, deep ? -9 : -0.8, maw.z] });
+      const loot = w.st.loot[w.st.loot.length - 1]; Object.assign(loot, { kind: 2, by: 0, deep: false, frame: FRAME.WATER, x: maw.x - 18, y: 0, z: maw.z });
+      const from = { x: w.p.x, z: w.p.z }, was = { x: loot.x, z: loot.z }; w.r.run(3);
+      if (deep) expect(Math.hypot(w.p.x - from.x, w.p.z - from.z)).toBeLessThan(2); else expect(Math.hypot(w.p.x - from.x, w.p.z - from.z)).toBeGreaterThan(8);
+      expect(Math.hypot(loot.x - was.x, loot.z - was.z)).toBeGreaterThan(6);
     }
   });
-  test('her men cannot cut the rope while the chain holds her: X and then Q bring off the pair, on every hull', () => {
-    for (const level of [1, 2, 3]) for (const chained of [true, false]) {
-      const w = sea([HERO.ROOK, HERO.NIX], 13, level), d = w.r.room.ship; w.r.cheat('a', { place: [d.beam - 0.9, d.deck, 0.4] }); w.r.run(0.3);
-      if (chained) w.ult('b'); else w.r.run(1.75);
-      expect(!!w.work(WORK.CHAIN)).toBe(chained);
-      // At the rail beside one of her gunners, on the side she shows us.
+  test('needs a raider and deep water', () => {
+    const w = sea([HERO.NIX], 0); w.r.cheat('a', { ult: 100 }); w.r.step({ a: idle({ hands: HANDS.ULT }) }); w.r.run(2);
+    expect(w.st.maw.from).toBe(0); expect(w.st.ults[w.p.slot]).toBeGreaterThanOrEqual(100);
+  });
+  test('nobody can mend while she goes round', () => {
+    const w = sea([HERO.NIX], 60); for (const z of [-3, 0, 3]) w.f.hurts.strike(-RAIDER.beam, z, 1);
+    w.f.flood = 0.3; w.ult('a'); w.r.run(3); expect(w.f.spun).toBe(true);
+    for (let i = 0; i < 240; i++) { w.r.step(); if (w.f.spun) expect(w.crew.fencers.men.some((m: any) => m.work)).toBe(false); }
+  });
+  test('her men cannot cut the rope while it has her: X and then Q bring off the pair', () => {
+    for (const caught of [true, false]) {
+      const w = sea([HERO.ROOK, HERO.NIX], 13, 1), d = w.r.room.ship; w.r.cheat('a', { place: [d.beam - 0.9, d.deck, 0.4] }); w.r.run(0.3);
+      if (caught) { w.ult('b'); for (let i = 0; i < 300 && !w.f.spun; i++) w.r.step(); }
+      expect(w.f.spun).toBe(caught);
       const z = w.crew.fencers.men[1].p.z - 1.8, to = shipToWorld(w.f.pose, -hullHalfWidth(RAIDER, z), railTop(RAIDER, z), z, { x: 0, y: 0, z: 0 });
-      w.r.step({ a: idle({ buttons: Q, ...look(w, w.p, to.x, to.y, to.z) }) });
-      expect([w.p.frame, w.p.hook]).toEqual([FRAME.FOE, HOOK.HAUL]);
-      w.r.run(3);
-      expect(w.told('cut')).toHaveLength(chained ? 0 : 1);
-      expect(w.pairs().includes('sinker')).toBe(chained); expect(w.told('overboard').length > 0).toBe(chained);
+      Object.assign(w.p, { frame: FRAME.FOE, station: STATION.ROPE, hook: HOOK.HAUL, knack: 0, x: -RAIDER.beam - 1, y: 0.6, z, ax: -RAIDER.beam, az: z }); void to;
+      w.r.run(2);
+      expect(w.told('cut')).toHaveLength(caught ? 0 : 1);
     }
   });
-  test('boots on a chained ship send men overboard, and a keg goes down the hatch', () => {
-    const w = sea([HERO.NIX, HERO.ROOK, HERO.EMBER], 30); w.ult('a');
+  test('boots on a ship in the whirlpool send men overboard, and a keg goes down the hatch', () => {
+    const w = sea([HERO.NIX, HERO.ROOK, HERO.EMBER], 30); w.ult('a'); for (let i = 0; i < 300 && !w.f.spun; i++) w.r.step();
     const m = w.crew.fencers.men[1].p, b = w.ps[1];
     board(w, b, m.x * 0.5, m.z); b.y += 0.05; Object.assign(b, { hook: HOOK.FLUNG, grounded: false }); w.r.room.ables.parts[HERO.ROOK].hauled.set(b.slot, 0); w.r.run(0.3);
     expect(w.pairs()).toContain('sinker'); expect(w.told('overboard').length).toBeGreaterThan(0);

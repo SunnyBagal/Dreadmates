@@ -8,9 +8,27 @@ import { worldToShip, type Pose, type Vec3 } from './sailing.ts';
 import { STATION, type ShipDef } from './ship.ts';
 
 /** Times are in steps of a sixtieth, whole numbers, so both ends always agree on which step a gun was ready. */
-export interface Gun { holds: number; again: number; load: number; range: number; damage: number; push: number; /** How near a ball need pass. */ ball: number }
-export const PISTOL: Gun = { holds: 2, again: 16, load: 75, range: 45, damage: 15, push: 2.5, ball: 0.16 };
-export const RIFLE: Gun = { holds: 1, again: 24, load: 160, range: 120, damage: 95, push: 4, ball: 0.12 };
+export interface Gun {
+  holds: number; again: number; load: number; range: number; push: number;
+  /** What a ball does to anybody on foot. */
+  damage: number;
+  /** What it does to guardians and sharks, at any distance. */
+  beast: number;
+  /** How much more it does close by, and less far off, in shares of `damage`: `most` up to `near` metres, `least` from `far` on. */
+  bite?: { near: number; most: number; far: number; least: number };
+  /** How near a ball need pass. */
+  ball: number;
+}
+/** For close quarters: within 8 m it fells a man sooner than the rifle does, and beyond 25 it hardly stings. */
+export const PISTOL: Gun = { holds: 2, again: 16, load: 75, range: 45, damage: 15, beast: 15, bite: { near: 8, most: 1.6, far: 25, least: 0.8 }, push: 2.5, ball: 0.16 };
+/** Four balls to the body or two to the head fell anybody of 91 to 120 health, at any distance. */
+export const RIFLE: Gun = { holds: 1, again: 24, load: 120, range: 120, damage: 30, beast: 79, push: 4, ball: 0.12 };
+/** What a ball does to a body so many metres off. */
+export function ballHarm(gun: Gun, far: number, beast = false): number {
+  if (beast) return gun.beast;
+  const b = gun.bite;
+  return b ? gun.damage * (b.most + (b.least - b.most) * clamp((far - b.near) / (b.far - b.near), 0, 1)) : gun.damage;
+}
 /** Steps to bring another weapon up. */
 export const DRAW = 10;
 /** Height of the eyes, where every shot begins. */
@@ -156,7 +174,7 @@ export function passes(a: Vec3, b: Vec3, x: number, z: number, y0: number, y1: n
 }
 
 /** Raiders on foot: how tough, how often each musket speaks (seconds, and how much that varies), how long he takes aim, how far he will try, how badly he shoots, and what it costs you. `flinch` is how long a wound keeps him from taking aim again. */
-export const RAIDERS = { /** A rifle ball to the body leaves any of them on his feet, and one to the head none. The captain is a harder man. */ health: 100, captain: 120, /** a blow that is the end of anybody, a cannonball for one */ felled: 100, /** how much more steel, boots and powder do to them than a ball of the same weight */ blow: 1.9, flinch: 1.2, every: 5.5, vary: 4, aim: 1, range: 48, spread: 0.045, damage: 8, walk: 2.4, girth: 0.42, tall: 1.6, /** seconds a rifle must be on him before he sees it, how often he then ducks, for how long, how much shorter that makes him, and how long before he looks again */ sees: 0.45, wary: 0.5, low: 1.5, crouch: 0.85, bold: 3.5 } as const;
+export const RAIDERS = { /** Four rifle balls to the body or two to the head fell any of them, the captain too, though he is a harder man. */ health: 100, captain: 120, /** a blow that is the end of anybody, a cannonball for one */ felled: 100, /** how much more steel, boots and powder do to them than a ball of the same weight */ blow: 1.9, flinch: 1.2, every: 5.5, vary: 4, aim: 1, range: 48, spread: 0.045, damage: 8, walk: 2.4, girth: 0.42, tall: 1.6, /** seconds a rifle must be on him before he sees it, how often he then ducks, for how long, how much shorter that makes him, and how long before he looks again */ sees: 0.45, wary: 0.5, low: 1.5, crouch: 0.85, bold: 3.5 } as const;
 /** Where they stand on her deck: the captain at his wheel, and three who cross to whichever side you are on. */
 export const RAIDER_POSTS = (d: ShipDef): { x: number; y: number; z: number; crosses: boolean }[] => {
   const helm = d.stations[0];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   HEADSHOT, MAN_HEAD, hitsHead,
-  BTN, COUNTER_AT, CUTTER, DRAW, DT, EYE, FRAME, HP, ITEM, KEG, LOAD, MEN, PLAYER, SHOP, TRADER, groundHeight, PISTOL, RAIDER, RAIDERS, RAIDER_POSTS, RIFLE, STATION, STROKES, Sea, flyBall, freshArms, passes, rng, shipToWorld, stepPlayer, wields,
+  BTN, COUNTER_AT, CUTTER, DRAW, DT, EYE, FRAME, HP, ITEM, KEG, LOAD, MEN, PLAYER, SHOP, TRADER, groundHeight, PISTOL, RAIDER, RAIDERS, RAIDER_POSTS, RIFLE, ballHarm, STATION, STROKES, Sea, flyBall, freshArms, passes, rng, shipToWorld, stepPlayer, wields,
   type PlayerInput, type PlayerState, type Pose, type Vec3,
 } from '@dreadmates/shared';
 import { Arsenal, type ShotNews } from '../../server/src/arsenal.ts';
@@ -131,8 +131,8 @@ const aim = (p: PlayerState, ours: Pose, to: Vec3) => {
 const POSTS = RAIDER_POSTS(RAIDER);
 
 describe('what a blow strikes', () => {
-  it('a rifle ball to the body leaves the captain on his feet and the second fells him, and a pistol takes a good many', () => {
-    for (const [item, shots] of [[ITEM.RIFLE, 2], [ITEM.PISTOL, Math.ceil(RAIDERS.captain / PISTOL.damage)]]) {
+  it('three rifle balls to the body leave the captain on his feet and the fourth fells him, and a pistol from here takes a good many', () => {
+    for (const [item, shots] of [[ITEM.RIFLE, 4], [ITEM.PISTOL, Math.ceil(RAIDERS.captain / ballHarm(PISTOL, 20))]]) {
       const w = meet(), p = player({ item });
       w.step(5);
       const to = shipToWorld(w.foe, POSTS[0].x, POSTS[0].y + 1.2, POSTS[0].z, { x: 0, y: 0, z: 0 });
@@ -143,14 +143,32 @@ describe('what a blow strikes', () => {
       expect(Math.hypot(news[0].b[0] - to.x, news[0].b[2] - to.z)).toBeLessThan(0.8);
     }
   });
-  it('one rifle ball to the body fells none of them, and one to the head any of them', () => {
-    for (const id of [0, 1, 2, 3]) for (const [high, up] of [[1.1, true], [MAN_HEAD.y, false]] as const) {
+  it('four rifle balls to the body fell any of them, or two to the head, and not one fewer', () => {
+    for (const id of [0, 1, 2, 3]) for (const [high, balls] of [[1.1, 4], [MAN_HEAD.y, 2]] as const) {
       const w = meet(), p = player({ item: ITEM.RIFLE }), at = { x: 0, y: 0, z: 0 }; w.step(60);
-      const m = w.men.fencers.men[id].p; shipToWorld(w.foe, m.x, m.y + high, m.z, at);
-      w.arsenal.blow(p, input(aim(p, w.ours, at)), w.st.t, w.sea);
-      expect((w.st.foes[0].men >> id & 1) === 1).toBe(up);
+      for (let n = 0; n < balls; n++) {
+        expect(w.st.foes[0].men >> id & 1).toBe(1);
+        const m = w.men.fencers.men[id].p; shipToWorld(w.foe, m.x, m.y + high, m.z, at);
+        w.arsenal.blow(p, input(aim(p, w.ours, at)), w.st.t, w.sea);
+      }
+      expect(w.st.foes[0].men >> id & 1).toBe(0);
     }
-    expect(RIFLE.damage).toBeLessThan(RAIDERS.health); expect(RIFLE.damage * HEADSHOT.times).toBeGreaterThan(RAIDERS.captain);
+    // One number for everybody on foot: ours, and theirs if their health goes up a little.
+    for (const health of [HP.full, RAIDERS.health, 110, RAIDERS.captain]) { expect(Math.ceil(health / RIFLE.damage)).toBe(4); expect(Math.ceil(health / (RIFLE.damage * HEADSHOT.times))).toBe(2); }
+  });
+  it('the rifle is the better gun far off and the pistol close by, and neither has changed for a guardian', () => {
+    /** Seconds from the first ball to the one that fells him, for somebody who never misses. */
+    const fells = (gun: typeof RIFLE, far: number, health: number) => {
+      let left = health, held = gun.holds, steps = 0;
+      for (;;) { left -= ballHarm(gun, far); if (left <= 0) return steps / 60; steps += gun.again; if (!--held) { steps += gun.load * gun.holds; held = gun.holds; } }
+    };
+    for (const health of [RAIDERS.health, 110, RAIDERS.captain]) {
+      expect(fells(PISTOL, 8, health)).toBeLessThan(fells(RIFLE, 8, health) * 0.9);
+      expect(fells(PISTOL, 25, health)).toBeGreaterThan(fells(RIFLE, 25, health) * 1.4);
+    }
+    // In the time a man takes to cross the last 8 metres, too.
+    expect(ballHarm(PISTOL, 8) * PISTOL.holds).toBeGreaterThan(ballHarm(RIFLE, 8) * 1.4);
+    expect([ballHarm(PISTOL, 3, true), ballHarm(PISTOL, 40, true), ballHarm(RIFLE, 40, true)]).toEqual([15, 15, 79]);
   });
   it('a ball to the head does double and says so, and one to the chest beside it does not', () => {
     const face = POSTS[1].y + MAN_HEAD.y, chest = POSTS[1].y + 0.9;
@@ -160,7 +178,7 @@ describe('what a blow strikes', () => {
       for (let n = 0; n < balls; n++) { shipToWorld(w.foe, w.men.fencers.men[1].p.x, y, POSTS[1].z, at); w.arsenal.blow(p, input(aim(p, w.ours, at)), w.st.t, w.sea); }
       return { up: (w.st.foes[0].men & 2) !== 0, news: w.log.filter((l) => l.type === 'shot').map((l) => l.m as ShotNews) };
     };
-    const balls = Math.ceil(RAIDERS.health / (PISTOL.damage * HEADSHOT.times));
+    const balls = Math.ceil(RAIDERS.health / (ballHarm(PISTOL, 9) * HEADSHOT.times));
     expect(shoot(face, balls).up).toBe(false); expect(shoot(face, balls - 1).up).toBe(true); expect(shoot(chest, balls).up).toBe(true);
     expect(shoot(face, 1).news[0]).toMatchObject({ k: 'flesh', head: true }); expect(shoot(chest, 1).news[0].head).toBeUndefined();
   });
@@ -181,9 +199,8 @@ describe('what a blow strikes', () => {
     // From the crow's nest it is the hat that is met first.
     expect(hit({ x: 0.1, y: 12, z: 0 }, { x: 0, y: 0, z: 0 })).toBeGreaterThan(0);
   });
-  it('a pistol does about a third of a cut, and any wound spoils a musketeer\'s aim', () => {
-    expect(PISTOL.damage * PISTOL.holds).toBeLessThanOrEqual(STROKES[0].damage);
-    expect(RIFLE.damage).toBeGreaterThan(PISTOL.damage * 5);
+  it('two pistol balls do no more than one cut, and any wound spoils a musketeer\'s aim', () => {
+    expect(ballHarm(PISTOL, 0) * PISTOL.holds).toBeLessThanOrEqual(STROKES[0].damage * RAIDERS.blow);
     const w = meet(2);
     w.join({ slot: 0 });
     for (let i = 0; i < 60 * 30 && !(w.st.foes[0].men & MEN.aim); i++) w.step(1, false);

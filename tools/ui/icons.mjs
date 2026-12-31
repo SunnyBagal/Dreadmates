@@ -48,6 +48,11 @@ const wheel = () => [
 ];
 
 /** Every picture by name, in the order they lie on the sheet. */
+/** Smoke or fog: soft rounds melted into one, pale on top and dark below, drawn with few lines. */
+const puffs = (list, at, col) => {
+  const d = (x, y, z) => list.reduce((n, [a, b, r]) => smin(n, len(x - a, y - b, (z - at) * 0.9) - r, 0.09), 9);
+  return { d: (x, y, z) => d(x, y, z) * 0.8, col, tint: (x, y) => { let best = 9, up = 0; for (const [a, b, r] of list) { const q = len(x - a, y - b) / r; if (q < best) { best = q; up = (y - b) / r; } } const g = step(-0.7, 0.6, up); return col.map((c) => mix(c * 0.62, Math.min(1, c * 1.2), g)); }, lines: (x, y) => { let best = 9, n = 0; for (const [a, b, r] of list) { const q = len(x - a, y - b) / r; if (q < best) { best = q; n = q; } } return n * 4; }, dark: -0.22 };
+};
 export const ICONS = {
   fruit: () => { // A pineapple: no other fruit is known so surely by its outline.
     const body = (x, y, z) => ell(x, y + 0.36, z, 0.53, 0.68, 0.53), cell = (x, y, z) => { const a = Math.atan2(x, z), v = Math.asin(clamp((y + 0.36) / 0.7, -1, 1)); return [(a * 1.25 + v * 1.35) * 1.65, (a * 1.25 - v * 1.35) * 1.65]; };
@@ -146,12 +151,14 @@ export const ICONS = {
     ], 0.04, 0.26, 0, 0.3, 0.05, 0.2),
     ...[[0, 0.1], [0.3, -0.05]].map(([q, z], i) => ({ d: (x, y, c) => { const e = Math.max(Math.abs(x + i * 0.12) - 0.92 + q * 0.7, 0), h = -0.46 - q + 0.11 * sin(x * 4.2 + q * 7); return (len(e, y - h, (c - z) * 0.5) - 0.095 * (1 - 0.5 * clamp(Math.abs(x)))) * 0.75; }, col: SEA, lines: (x, y) => (y - 0.11 * sin(x * 4.2 + q * 7)) * 16 })),
   ],
-  chain: () => { // Great links rising out of the sea, with a hook at the top.
-    const link = (x0, y0, a, side) => ({ d: put((x, y, z) => { const q = side ? z : x, w = side ? x : z, e = Math.max(Math.abs(y) - 0.13, 0); return len(len(q, e) - 0.19, w) - 0.08; }, x0, y0, 0, a), col: IRON, lines: along(12), dark: 0.05 });
-    return [link(-0.42, -0.52, -0.5, false), link(-0.17, -0.12, -0.55, true), link(0.08, 0.28, -0.5, false),
-      ...pose([{ d: (x, y, z) => smin(cap(x, y, z, [0, 0.3, 0], [0, 0, 0], 0.09), Math.max(len(len(x - 0.24, y + 0.0) - 0.26, z) - 0.09, y - 0.04 - (x > 0.24 ? 0.16 : 0)), 0.06), col: STEEL, lines: along(12), dark: 0.05 }], 0.44, 0.6, 0.1, 2.55),
-      { d: (x, y, z) => box(x, y + 0.84 - 0.06 * sin(x * 7 + 1), z - 0.12, 1.05, 0.15, 0.3, 0.06) * 0.8, col: SEA, lines: (x, y) => (y - 0.06 * sin(x * 7 + 1)) * 13 },
-      ...[-1, -0.3, 0.45, 1].map((s) => ({ d: (a, b, c) => cap(a, b, c, [-0.5 + s * 0.16, -0.7, 0.36], [-0.5 + s * 0.42, -0.36 - Math.abs(s) * 0.12, 0.36], 0.08, 0.02), col: [0.62, 0.84, 0.86], lines: (a) => a * 12 }))]; },
+  maw: () => { // The sea going round and down a hole, and a ship on her side at the rim of it.
+    const arm = (x, y) => { const q = (y + 0.12) * 1.5, r = len(x, q); return sin(Math.atan2(q, x) * 2 + 7.5 * Math.log(0.12 + r)); };
+    return [
+      { d: (x, y, z) => (ell(x, y + 0.12, z, 1.02, 0.7, 0.3) + 0.04 * arm(x, y)) * 0.7, col: SEA, tint: (x, y) => { const r = len(x, (y + 0.12) * 1.5), g = step(0.25, 0.75, arm(x, y)), k = step(0.1, 0.34, r); return [mix(0.03, mix(0.2, 0.93, g), k), mix(0.08, mix(0.5, 0.96, g), k), mix(0.12, mix(0.6, 0.93, g), k)]; }, lines: (x, y) => len(x, (y + 0.12) * 1.5) * 17 + Math.atan2((y + 0.12) * 1.5, x) * 2, dark: 0.02 },
+      { d: put((x, y, z) => Math.max(ell(x, y - 0.1, z, 0.38, 0.32, 0.18), y - 0.06), -0.5, 0.42, 0.42, 0.45), col: WOOD, lines: up(18) },
+      { d: put((x, y, z) => cap(x, y, z, [0, 0, 0], [0, 0.62, 0], 0.035), -0.5, 0.42, 0.42, 0.45), col: DARK },
+      { d: put((x, y, z) => box(x - 0.02, y - 0.36, z - 0.05 + x * x * 0.5, 0.25, 0.18, 0.03), -0.5, 0.42, 0.42, 0.45), col: BONE, lines: up(14), dark: -0.1 },
+    ]; },
   bulwark: () => pose([ // A wall of oak, edge-bound in iron, with balls stopped in it.
     ...[-0.72, -0.36, 0, 0.36, 0.72].map((x, i) => ({ d: (a, b, c) => box(a - x, b - 0.03 * sin(i * 2.4), c, 0.165, 0.84 + 0.05 * sin(i * 2.4), 0.1, 0.03), col: [WOOD, [0.8, 0.54, 0.27], [0.66, 0.4, 0.19], [0.78, 0.5, 0.24], WOOD][i], lines: (a, b) => (a + 0.03 * sin(b * 5)) * 15 })),
     ...[-0.5, 0.46].map((h) => ({ d: (x, y, z) => box(x, y - h, z - 0.1, 0.95, 0.09, 0.05, 0.02), col: IRON, lines: up(14), dark: 0.08, mark: (x) => step(0.93, 0.99, Math.abs(cos(x * 8.7))) * 0.7 })),
@@ -256,16 +263,18 @@ export const ICONS = {
     { d: (x, y, z) => box(x, y + 0.9 - 0.06 * sin(x * 7 + 1), z - 0.2, 1.05, 0.14, 0.24, 0.06) * 0.8, col: SEA, lines: (x, y) => (y - 0.06 * sin(x * 7 + 1)) * 13 },
     ...[[-0.72, -0.52, 0.13], [-0.5, -0.66, 0.17], [0.06, -0.68, 0.17], [0.34, -0.54, 0.13], [-0.86, -0.7, 0.1], [0.56, -0.7, 0.12]].map(([a, b, r]) => ({ d: (x, y, z) => len(x - a, y - b, z - 0.34) - r, col: [0.95, 0.96, 0.9], lines: (x, y) => (x + y) * 9, dark: -0.18 })),
   ],
-  flare: () => [ // A light hanging in the air, too bright to look at.
-    { d: (x, y, z) => { const r = len(x, y), t = Math.atan2(y, x); return Math.max(r - mix(0.44, 1.02, Math.pow(Math.abs(cos(t * 4)), 7)) * (Math.abs(cos(t * 2)) > 0.7 ? 1 : 0.8), Math.abs(z) - 0.05) * 0.45; }, col: [1, 0.62, 0.14], tint: (x, y) => { const g = step(0.9, 0.35, len(x, y)); return [1, mix(0.5, 0.86, g), mix(0.08, 0.4, g)]; }, lines: (x, y) => Math.atan2(y, x) * 9, dark: -0.2 },
-    { d: (x, y, z) => len(x, y, z - 0.1) - 0.36, col: [1, 0.96, 0.78], lines: (x, y) => len(x + 0.1, y - 0.1) * 9, dark: -0.4 },
+  bomb: () => [ // A round pot with a short fuse, sinking into its own smoke.
+    ...pose([
+      { d: (x, y, z) => len(x, y, z) - 0.5, col: [0.2, 0.19, 0.22], lines: (x, y) => len(x + 0.25, y - 0.25) * 12, dark: -0.02 },
+      { d: (x, y, z) => drum(x, y - 0.5, z, 0.17, 0.09), col: IRON, lines: up(18) },
+      { d: (x, y, z) => cap(x, y, z, [0, 0.56, 0], [0.16, 0.84, 0], 0.045), col: BONE, lines: along(16) },
+    ], 0.05, 0.12, 0, -0.35),
+    { d: (x, y, z) => { const t = Math.atan2(y - 0.92, x - 0.5), r = len(x - 0.5, y - 0.92); return Math.max(r - 0.12 - 0.1 * Math.pow(Math.abs(cos(t * 3)), 5), Math.abs(z - 0.3) - 0.03) * 0.5; }, col: [1, 0.66, 0.2], dark: -0.3 },
+    puffs([[-0.72, -0.5, 0.34], [-0.28, -0.72, 0.34], [0.3, -0.7, 0.36], [0.76, -0.48, 0.3], [-0.9, -0.12, 0.17], [0.9, -0.06, 0.15], [0, -0.6, 0.3]], 0.25, [0.5, 0.48, 0.53]),
   ],
-  beacon: () => [ // A lighthouse on its rock, with the lamp turning.
-    { d: (x, y, z) => Math.max(len(x, z) - 0.25 + 0.1 * (y + 0.1), Math.abs(y + 0.12) - 0.56) * 0.9, col: BONE, tint: (x, y) => (sin((y + x * 0.35) * 9) > 0.1 ? [0.75, 0.16, 0.1] : [0.93, 0.87, 0.74]), lines: (x, y) => x * 16 },
-    { d: (x, y, z) => drum(x, y - 0.46, z, 0.27, 0.045), col: IRON, dark: 0.1 }, { d: (x, y, z) => len(x, y - 0.63, z) - 0.16, col: [1, 0.86, 0.42], dark: -0.3 },
-    { d: (x, y, z) => Math.max(len(x, z) - 0.25 + 0.95 * (y - 0.78), 0.78 - y, y - 1.02) * 0.7, col: IRON, lines: up(16), dark: 0.08 },
-    ...[1, -1].map((s) => ({ d: (x, y, z) => { const t = x * s - 0.2; return Math.max(Math.abs(y - 0.63 - t * 0.16 * s) - 0.05 - t * 0.24, -t, t - 0.86, Math.abs(z + 0.12) - 0.04) * 0.7; }, col: [1, 0.76, 0.3], lines: (x, y) => (y - 0.63) / (0.2 + Math.abs(x)) * 9, dark: -0.2 })),
-    { d: (x, y, z) => Math.max(ell(x, y + 0.95, z, 0.72, 0.42, 0.45) + 0.05 * Math.abs(noise(x * 3, y * 3, z * 3) - 0.5), -y - 1.02), col: [0.4, 0.38, 0.38], lines: (x, y) => (x * 0.8 + y) * 11, dark: 0.12 },
-    { d: (x, y, z) => box(x, y + 0.95 - 0.05 * sin(x * 7 + 1), z - 0.4, 1.05, 0.1, 0.12, 0.05) * 0.8, col: SEA, lines: (x, y) => (y - 0.05 * sin(x * 7 + 1)) * 13 },
+  fog: () => [ // A bank of fog on the sea, and only the tops of two masts to say that there is a ship.
+    ...[[-0.1, 0.3], [0.32, 0.36]].flatMap(([x0, h]) => [{ d: (x, y, z) => cap(x, y, z, [x0, -0.4, -0.2], [x0, h + 0.5, -0.2], 0.04), col: DARK }, { d: (x, y, z) => box(x - x0, y - h - 0.1, z + 0.16, 0.22, 0.17, 0.03), col: [0.3, 0.29, 0.33], lines: up(14) }]),
+    puffs([[-0.7, -0.24, 0.3], [-0.3, -0.02, 0.36], [0.2, 0.02, 0.34], [0.68, -0.2, 0.32], [-0.5, -0.5, 0.32], [0.04, -0.44, 0.4], [0.52, -0.5, 0.32]], 0.15, [0.8, 0.82, 0.86]),
+    { d: (x, y, z) => box(x, y + 0.86 - 0.05 * sin(x * 7 + 1), z - 0.3, 1.05, 0.13, 0.15, 0.05) * 0.8, col: SEA, lines: (x, y) => (y - 0.05 * sin(x * 7 + 1)) * 13 },
   ],
 };
