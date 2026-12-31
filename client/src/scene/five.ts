@@ -35,7 +35,8 @@ function boot(c: Clay, s: 1 | -1, hex: number, top: number, o: { r?: number; cuf
 
 /**
  * Smoke, the Shadow. A man the fire left behind and never quite let go of: he stands still, and it is the stillness that frightens.
- * A tall hood like a spearhead, a coat burnt to rags that hides his feet, and smoke that climbs off his back. Soot, bone, and an ember.
+ * A tall hood like a spearhead, a coat burnt to rags that hides his feet, and smoke that climbs off his back. Where a face
+ * would be there hangs the lantern he went back for. Soot, old brass, and an ember.
  */
 function smoke(c: Clay, K: Look): void {
   const soot = K.coat, dark = 0x131116;
@@ -69,19 +70,28 @@ function smoke(c: Clay, K: Look): void {
   c.color(0x08070a); c.ball([0, 1.44, 0.06], 0.22, 0.24, 0.05, 12, 4);
   // A seam over the crown, and the tail of the hood falling behind.
   c.color(soot, 0.95); c.sway = (p) => step(1.5, 1.05, p[1]) * 0.03; c.tube([[0, 1.6, -0.2], [0, 1.5, -0.33], [0, 1.34, -0.39], [0.02, 1.12, -0.41]], [0.13, 0.1, 0.06, 0.012], 7); c.sway = 0;
-  // The mask: bone, long and calm, without a mouth. Two coals set aslant, soot run down from each like tears, one crack.
-  const F = 16, bow = (x: number, y: number): number => 0.232 - x * x * 1.9 - Math.max(0, 1.42 - y) * 0.12, plate = (k: number, z: number): V[] => Array.from({ length: F }, (_, i): V => { const g = i / F * Math.PI * 2, u = Math.sin(g), q = Math.cos(g), x = q * k * (u > 0 ? 0.182 : 0.182 * (1 - u * u * 0.48)), y = 1.45 + u * k * (u > 0 ? 0.185 : 0.225); return [x, y, bow(x, y) + z]; });
-  c.color(0xe6d9bd); c.loft([plate(0.97, -0.05), plate(1, -0.012), plate(0.95, 0), plate(0.7, 0.004), plate(0.35, 0.004), plate(0.01, 0.004)], { shade: (r, i) => (r < 2 ? 0.7 : i > F / 2 ? mix(0.8, 1, r / 5) : 1) });
-  const on = (x: number, y: number, z: number): V => [x, y, bow(x, y) + z];
-  c.color(0xf0e5cb); c.loft([[on(-0.01, 1.52, 0), on(0, 1.52, 0.008), on(0.01, 1.52, 0)], [on(-0.02, 1.4, 0), on(0, 1.395, 0.04), on(0.02, 1.4, 0)], [on(-0.016, 1.378, 0), on(0, 1.375, 0.004), on(0.016, 1.378, 0)]], { open: true });
+  // No face: a ship's lantern, its brass gone brown and its glass sooted black, with the fire that should have died in it still awake.
+  const GLASS: [y: number, r: number][] = [[1.255, 0.1], [1.29, 0.138], [1.35, 0.171], [1.43, 0.186], [1.51, 0.178], [1.58, 0.15], [1.63, 0.11]], mid = 0.088;
+  const wide = (y: number): number => { let k = 0; while (k < GLASS.length - 2 && y > GLASS[k + 1][0]) k++; const [y0, r0] = GLASS[k], [y1, r1] = GLASS[k + 1]; return mix(r0, r1, step(y0, y1, y)); };
+  /** A place on the glass: `g` round from the middle of the front, toward his left. */
+  const on = (g: number, y: number, z = 0): V => { const r = wide(y) + z; return [Math.sin(g) * r, y, mid + Math.cos(g) * r]; };
+  c.glow = (p) => 0.85 * step(1.47, 1.27, p[1]); c.shine = 0.7; c.loft(GLASS.map(([y, r]) => ring([0, y, mid], r, r, 16)), { hex: (r) => [0xff9a30, 0xf0681a, 0xa8370e, 0x451a10, 0x1f1416, 0x1c171d, 0x2a242c][r], shade: (r, i) => (i % 2 ? 1.12 : 0.86) }); c.shine = 0;
+  // Embers heaped in the foot of it.
+  for (const [g, y, r] of [[-0.86, 1.283, 0.032], [-0.55, 1.292, 0.04], [-0.24, 1.286, 0.036], [0.1, 1.298, 0.042], [0.42, 1.285, 0.034], [0.7, 1.293, 0.036], [-0.4, 1.322, 0.024], [0.26, 1.326, 0.022]]) { c.color(0x2a100b); c.glow = (p) => 0.9 * step(1.3, 1.27, p[1]); c.ball(on(g, y, -0.012), r, r * 0.75, r * 0.6, 5, 4, { hard: true, shade: (k, i) => 0.7 + ((k * 3 + i * 5) % 4) * 0.3 }); }
+  // Two of them have climbed up to look out.
   for (const s of [1, -1]) {
-    // The brow, a hard ridge over each eye: it is the brow that makes him patient and not surprised.
-    c.color(0xefe3c8); c.tube([on(s * 0.022, 1.487, 0.006), on(s * 0.07, 1.505, 0.014), on(s * 0.125, 1.535, 0.008), on(s * 0.15, 1.55, 0)], [0.008, 0.015, 0.013, 0.004], 5);
-    const slit = (k: number, z: number): V[] => ([[0.028, -0.014], [0.07, -0.022], [0.118, 0.004], [0.142, 0.036], [0.1, 0.02], [0.056, 0.0]] as const).map(([x, y]): V => { const X = 0.085 + (x - 0.085) * k, Y = 0.004 + (y - 0.004) * (k > 1 ? k * 1.35 : k); return on(s * X, 1.478 + Y, z); });
-    c.color(0x120907); c.loft([slit(1.22, 0), slit(1.2, 0.007)], { caps: [false, true] }); c.color(0xff4408); c.glow = (p) => 0.7 + 0.6 * step(0.12, 0.05, Math.abs(p[0])); c.loft([slit(0.86, 0.004), slit(0.8, 0.011)], { caps: [false, true] }); c.glow = 0;
-    c.color(0x2a2022); c.loft([[on(s * 0.062, 1.452, 0.007), on(s * 0.1, 1.462, 0.007)], [on(s * 0.066, 1.4, 0.007), on(s * 0.088, 1.4, 0.007)], [on(s * 0.069, 1.335, 0.006), on(s * 0.073, 1.33, 0.006)]], { open: true, lining: 0x2a2022 });
+    const slit = (k: number, z: number): V[] => ([[0.13, 1.447], [0.33, 1.434], [0.6, 1.463], [0.76, 1.51], [0.52, 1.5], [0.3, 1.478]] as const).map(([g, y]) => on(s * (0.44 + (g - 0.44) * k), 1.468 + (y - 1.468) * k, z));
+    c.color(0x8c260a); c.glow = 0.45; c.loft([slit(1.25, -0.004), slit(1.2, 0.003)], { caps: [false, true] }); c.color(0xff5a10); c.glow = 1; c.loft([slit(0.95, 0), slit(0.9, 0.007)], { caps: [false, true] }); c.color(0xffc65a); c.glow = 1.2; c.loft([slit(0.5, 0.004), slit(0.42, 0.01)], { caps: [false, true] });
   }
-  c.color(0x2a1a14); c.tube([on(0.04, 1.628, 0), on(0.055, 1.595, 0.002), on(0.038, 1.575, 0.002), on(0.052, 1.545, 0.002)], [0.003, 0.006, 0.005, 0.002], 4);
+  // The glass is cracked, and light comes through.
+  c.color(0xffa03c); c.glow = 0.9; for (const path of [[[0.5, 1.42], [0.62, 1.395], [0.56, 1.365], [0.74, 1.335]], [[0.62, 1.395], [0.82, 1.4]], [[-0.36, 1.53], [-0.44, 1.56], [-0.36, 1.585]]]) c.tube(path.map(([g, y]) => on(g, y, 0.001)), path.map((_, i) => (i === path.length - 1 ? 0.0012 : 0.0036)), 4);
+  c.glow = 0;
+  // The cage: a foot, a hoop under the eyes, one bar down the middle, one at each side, and two that lean together over the eyes in a scowl.
+  const brass = 0x8d6a35, cage = (path: [number, number][], r: number): void => { c.color(brass); c.shine = 1; c.tube(path.map(([g, y]) => on(g, y, 0.011)), path.map(() => r), 5, { shade: (_, i) => (i % 2 ? 1.12 : 0.85) }); };
+  c.color(brass, 0.85); c.shine = 1; c.loft([ring([0, 1.215, mid], 0.1, 0.1, 16), ring([0, 1.22, mid], 0.145, 0.145, 16), ring([0, 1.252, mid], 0.145, 0.145, 16), ring([0, 1.272, mid], 0.122, 0.122, 16)], { caps: [true, false], shade: (_, i) => (i % 2 ? 1.1 : 0.9) });
+  cage(arc(8, (t): V => [mix(-1.5, 1.5, t), 1.385, 0]).map(([g, y]): [number, number] => [g, y]), 0.008); cage([[0, 1.262], [0, 1.33], [0, 1.4], [0, 1.462]], 0.0095);
+  for (const s of [1, -1]) { cage([[s * 1.02, 1.262], [s * 1.02, 1.34], [s * 1.02, 1.43], [s * 1.02, 1.52], [s * 0.98, 1.6]], 0.0085); cage([[0, 1.462], [s * 0.26, 1.5], [s * 0.6, 1.53], [s * 1.0, 1.552]], 0.0115); }
+  c.ball(on(0, 1.464, 0.014), 0.021, 0.021, 0.013, 8, 4); c.shine = 0;
   // He smoulders. Billows climb off his shoulders and trail from his hem: soot where they leave him, ash as they thin, eaten by holes and gone.
   const billow = (o: V, out: V, high: number, w: number, bend: number, hang: Hang | number): void => {
     const path: V[] = [], r: [number, number][] = [], n = 8, up = (p: V): number => step(0.12, 1, (p[1] - o[1]) / high);

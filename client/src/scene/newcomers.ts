@@ -19,7 +19,7 @@ export const LOOKS: readonly Look[] = [
   { skin: 0x6f4630, coat: 0xe9b32c, trim: 0xf6efe0, legs: 0x7a3f2a, hair: 0x1d1412, belly: 1.3 }, // Saffron: apron, head wrap, a cauldron on the back
   { skin: 0xd8996c, coat: 0xc93f7c, trim: 0x5ec0a5, legs: 0x4a3b63, hair: 0x5a2c17, belly: 0.9 }, // Juno: two great buns, short waistcoat, a pack to steal into
   { skin: 0xe0ab84, coat: 0x4b6b70, trim: 0xece2c8, legs: 0x2c3338, hair: 0x9a9c98, belly: 1.16 }, // Marlow: the jaws of a whale over her shoulders, and irons on her back
-  { skin: 0xc08a62, coat: 0x443f4c, trim: 0xff7a2a, legs: 0x131116, hair: 0x1a171c, belly: 0.86 }, // Smoke: a hood like a spearhead, a mask of bone, a burnt coat with smoke climbing off it
+  { skin: 0xc08a62, coat: 0x443f4c, trim: 0xff7a2a, legs: 0x131116, hair: 0x1a171c, belly: 0.86 }, // Smoke: a hood like a spearhead, a storm lantern for a face, a burnt coat with smoke climbing off it
 ];
 /** How wide and how tall each stands. */
 export const BUILDS: readonly (readonly [number, number])[] = [[0.98, 1.12], [0.93, 1.06], [1.18, 0.95], [0.9, 0.82], [1.12, 1.16], [0.96, 1.08]];
