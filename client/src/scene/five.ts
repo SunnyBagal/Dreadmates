@@ -147,7 +147,7 @@ const leaf = (c: Clay, a: V, b: V, w: number, up: V, bow = 0.02): void => {
 
 /**
  * Rook, the Boarder. He has never once used the gangplank. Half gallant and half crow: a black hat with a beak to it, a mantle of
- * feathers over the arm he throws with, a crimson coat that flies out behind him, and an iron talon on a rope.
+ * feathers over the arm he throws with, a crimson coat that flies out behind him, and his rope at his hip.
  */
 function rook(c: Clay, K: Look): void {
   const coat = K.coat, dark = 0x1c1920, brass = K.trim, black = 0x25222c, N = 16;
@@ -180,14 +180,16 @@ function rook(c: Clay, K: Look): void {
   // Rope across the breast to a coil at the hip.
   rope(c, [[0.2, 1.2, -0.02], [0.175, 1.13, 0.17], [0.05, 0.98, 0.226], [-0.12, 0.83, 0.2], [-0.215, 0.77, 0.06]], 0.024, 0xc9a466, 5); rope(c, [[0.2, 1.2, -0.02], [0.13, 1.08, -0.215], [-0.05, 0.88, -0.22], [-0.2, 0.77, -0.06]], 0.024, 0xc9a466, 5);
   c.on = B.hips; for (let k = 0; k < 2; k++) rope(c, arc(8, (t) => [-0.305 - k * 0.03, 0.62 + Math.cos(t * 6.283) * 0.12, 0.05 + Math.sin(t * 6.283) * 0.105]), 0.02, 0xc9a466, 5);
-  // The talon over his left shoulder: three claws and a spur.
-  c.on = B.torso; c.color(0x59606c); c.shine = 1; const top: V = [0.34, 1.5, -0.29], foot: V = [-0.08, 0.84, -0.25]; c.tube([foot, [0.13, 1.17, -0.27], top], [0.021, 0.025, 0.036], 6);
-  for (let i = 0; i < 4; i++) { const g = i * Math.PI / 2 + 0.5, a: V = [Math.cos(g) * 0.85, -Math.cos(g) * 0.53, Math.sin(g)], at = (h: number, r: number): V => [top[0] + 0.53 * h + a[0] * r, top[1] + 0.85 * h + a[1] * r, top[2] - 0.04 * h + a[2] * r]; c.tube([at(0.0, 0.02), at(0.1, 0.13), at(0.05, 0.235), at(-0.07, 0.27), at(-0.17, 0.21)], [0.033, 0.034, 0.03, 0.023, 0.003], 5); } c.shine = 0;
-  // Lean and sharp: high cheeks, a hard jaw blue with stubble, one brow up, and half a smile.
-  const on = face(c, { skin: K.skin, jaw: 0.97, long: 1.02, iris: 0xb8792a, lid: 0.62, slant: 0.2, brow: [1.512, 1.548], browHex: 0x17121a, browThick: 0.016, nose: [0.026, 0.022], paint: (p) => (1 - 0.34 * step(1.335, 1.25, p[1]) * step(-0.02, 0.06, p[2])) * (1 - 0.14 * step(0.07, 0.02, Math.abs(p[1] - 1.345)) * step(0.13, 0.18, Math.abs(p[0]))) });
-  mouth(c, on, -0.05, 0.09, (t) => 1.278 + t * t * 0.036, (t) => 1.274 + t * t * 0.036 - Math.sin(t * Math.PI) * 0.024 * (0.4 + t), 0.55, 0x8a4a38); c.color(0xffc84a); c.shine = 1; c.box(on(0.058, 1.284, 0.008), 0.013, 0.016, 0.006, [0, 0.3, 0], 0.002); c.shine = 0;
-  c.color(0xf2c3a0); c.tube([on(-0.12, 1.575, 0.003), on(-0.105, 1.53, 0.006), on(-0.1, 1.38, 0.004), on(-0.085, 1.34, 0.002)], [0.003, 0.006, 0.006, 0.002], 4);
-  c.color(0x17121a); c.tube([on(0, 1.235, -0.01), on(0, 1.2, 0.01), [0, 1.135, 0.175]], [[0.034, 0.016], [0.028, 0.024], 0.003], 6); c.both((s) => c.tube([on(s * 0.006, 1.325, 0.004), on(s * 0.05, 1.322, 0.008), on(s * 0.085, 1.305, 0.004)], [[0.008, 0.007], [0.01, 0.008], 0.002], 4));
+  // A hard, handsome face: heavy level brows, a straight nose, a square jaw dark with beard, and a cold eye that has picked its man already.
+  const on = face(c, { skin: K.skin, jaw: 1.1, long: 1.04, iris: 0xc98a2c, lid: 0.6, slant: 0.4, eye: 0.048, brow: [1.488, 1.527], browHex: 0x17121a, browThick: 0.0195, nose: [0.027, 0.012], paint: (p) => (1 - 0.16 * step(0.1, 0.15, Math.abs(p[0])) * step(1.42, 1.36, p[1]) * step(1.28, 1.33, p[1])) });
+  // The beard, close along the jaw and full at the chin, and a moustache that joins it.
+  c.color(0x1d171d); { const rows: [number, number, number][] = [[1.378, 1.3, 0.006], [1.33, 1.262, 0.012], [1.275, 1.232, 0.017], [1.228, 1.205, 0.016], [1.186, 1.176, 0.004]]; c.loft(rows.map(([side, front, out]) => arc(14, (t): V => { const u = Math.abs(t * 2 - 1), x = (t * 2 - 1) * mix(0.2, 0.225, step(1.2, 1.35, side)), y = mix(front, side, step(0.3, 0.75, u)); return on(x * step(1.15, 1.25, y) * 0.96 + x * 0.04, y, out); })), { open: true, lining: 0x1d171d, shade: (k, i) => (i % 2 ? 1.25 : 0.85) * (1 + k * 0.05) }); }
+  c.tube([on(-0.03, 1.235, 0.008), on(0, 1.185, 0.03), [0.0, 1.125, 0.2]], [[0.05, 0.03], [0.044, 0.034], 0.004], 7, { shade: (_, i) => (i % 2 ? 1.25 : 0.85) });
+  c.both((s) => c.tube([on(s * 0.004, 1.333, 0.01), on(s * 0.05, 1.33, 0.016), on(s * 0.092, 1.305, 0.012), on(s * 0.112, 1.262, 0.01)], [[0.013, 0.011], [0.0155, 0.012], [0.012, 0.009], 0.003], 5));
+  // Teeth set in the corner of a smile that is not kind.
+  mouth(c, on, -0.058, 0.066, (t) => 1.298 + Math.max(0, t - 0.4) * 0.03, (t) => 1.29 + Math.max(0, t - 0.4) * 0.03 - Math.sin(t * Math.PI) * 0.02, 0.6, 0x7d4034); c.color(0xffc84a); c.shine = 1; c.box(on(0.034, 1.294, 0.009), 0.013, 0.013, 0.006, [0, 0.2, 0], 0.002); c.shine = 0;
+  // The old cut that crosses his right eye.
+  c.color(0xf0b796); c.tube([on(-0.118, 1.575, 0.002), on(-0.105, 1.53, 0.012), on(-0.098, 1.5, 0.006)], [0.002, 0.006, 0.003], 4); c.tube([on(-0.088, 1.4, 0.004), on(-0.094, 1.365, 0.01), on(-0.082, 1.33, 0.006)], [0.003, 0.0065, 0.002], 4);
   // Black hair to the collar, in locks.
   c.color(0x1d1822); c.loft([ring([0, 1.6, -0.03], 0.236, 0.22, 14), ring([0, 1.5, -0.045], 0.254, 0.225, 14, { lift: (g) => Math.max(0, Math.sin(g)) * 0.1 }), ring([0, 1.36, -0.06], 0.25, 0.215, 14, { lift: (g) => Math.max(0, Math.sin(g)) * 0.22 }), ring([0, 1.24, -0.08], 0.215, 0.18, 14, { lift: (g, i) => Math.max(0, Math.sin(g)) * 0.33 - (i % 2) * 0.05 })], { shade: (_, i) => (i % 2 ? 1.35 : 0.75) });
   c.both((s) => { c.tube([[s * 0.2, 1.55, 0.13], [s * 0.232, 1.44, 0.115], [s * 0.228, 1.33, 0.09], [s * 0.25, 1.24, 0.1]], [0.03, 0.036, 0.026, 0.002], 5); }); c.tube([on(0.06, 1.6, 0.0), on(0.02, 1.565, 0.03), on(-0.03, 1.525, 0.022)], [0.03, 0.02, 0.002], 5);
