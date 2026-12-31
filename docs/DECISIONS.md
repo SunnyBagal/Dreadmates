@@ -252,7 +252,11 @@
 
 **A ship asked for at sea waits at the next pier.**
 
-**One queue for everything heavy on the Mac** (`tools/turn.sh`). A landing goes first, and a unit run may use the room a waiting browser cannot.
+**One queue for everything heavy on the Mac** (`tools/turn.sh`). A landing goes first, and a unit run may use the room a waiting browser cannot. `share` is for browsers and pictures, `unit` for fights and unit tests, `model` for whatever needs several GB, `alone` only for frame times, since everybody waits while the Mac empties. Have one job waiting at a time, see that it ends by itself (a room's timer keeps Node alive: `process.exit`), and while you work run only the test files you touch. The landing runs them all.
+
+**The unit tests are imported by Node itself, not by Vite** (`vitest.config.ts`). `tests/unit/vite.mjs` stands in for the little the client's code wants from Vite. So test helpers may import only what Node can: whole file names, no folders.
+
+**The fights stay on the processor.** They are long chains of small decisions, each resting on the last, which a graphics chip is no good at. To see whether something is faster, compare processor seconds, old and new side by side: the clock moves more with the Mac's load than with most changes.
 
 **Wick is Smoke since round 7,** still number 10, so saved choices hold.
 
@@ -305,3 +309,7 @@
 **No raid goes on for ever.** After about three minutes she comes in to board, after four and a half she runs and throws her cargo over, and a ship with nobody left alive strikes after 20 s.
 
 **Raiders' men have a red outline,** drawn in the shader of their bodies. It must never shine through smoke or fog.
+
+**A tornado comes only in a storm,** one at a time, in 0.55 of storms. It pulls within 80 m and takes a ship within 25 m; outside 50 m full sail beats it. It costs the crew 35 and never kills. The cargo lies in a ring 40 to 90 m out. It keeps 52 m from the side of every rock, and clear of islands, havens and the edge.
+
+**Whoever is thrown falls no faster than 9 m/s,** so they come up in about 7 s. A page pushes swimmers only from ships the server says are still there.
