@@ -296,7 +296,9 @@ function frame(now: number): void {
   marked.update(net, fight, camera, env.sight, dt);
   point.update(net, loot, sea, camera, (id) => fight.foes[id].pose, mode === 'playing' && !glass.eye && !orders.shown, dt);
   orders.update(net, fight, pose, env.sight, mode === 'playing', camera, feetOf, audio, dt);
-  lookout.update(net, fight, pose, env.sight, mode === 'playing', feetOf, audio.voices, dt); chatter.update(net, mode === 'playing', feetOf, audio.voices, dt);
+  lookout.update(net, fight, pose, env.sight, mode === 'playing', feetOf, audio.voices, dt);
+  // Nobody's talk is fetched while the game itself is still on its way.
+  chatter.update(net, mode === 'playing', feetOf, warm.done ? audio.voices : undefined, dt);
   weapons.view.dress(lookOf(net.self.hero));
   advice.update(net, fight, guards, memory[net.slot].feet, mode === 'playing' && !stall.open && !abilities.calls.loud, dt);
   chart.update(net, fight, glass, hud.goal, pose, camera.position, env.sight, feetOf, dt);
@@ -745,7 +747,7 @@ async function grabMouse(say: HTMLElement): Promise<void> {
 }
 // A test goes straight on deck, and so does whoever comes back to a place they already had.
 board.onclick = () => { if ((testing && params.get('choose') !== '1') || net?.returned) void grabMouse(status); else setMode('choosing'); };
-chooser.onPick = (hero) => audio.voices?.greet(hero);
+chooser.onPick = (hero) => { if (warm.shown) audio.voices?.greet(hero); };
 chooser.onReady = () => void grabMouse(status);
 $('crewing').onclick = () => setMode('choosing');
 $('resume').onclick = () => grabMouse(hint);
