@@ -7,8 +7,10 @@ import { focus, seen, turned, type HandRig } from './hands.ts';
  * or with both palms round it, `hug` being how far round toward us, in radians.
  */
 const GRIPS: Record<number, { at: [number, number, number]; hug?: number }> = {
-  [LOAD.CHEST]: { at: [0.575, 0.27, -0.215] }, [LOAD.COFFER]: { at: [0.391, 0.1836, -0.146] }, [LOAD.HOARD]: { at: [0.71, 0.3, 0] },
+  [LOAD.CHEST]: { at: [0.578, 0.36, -0.12] }, [LOAD.COFFER]: { at: [0.393, 0.245, -0.08] }, [LOAD.HOARD]: { at: [0.758, 0.45, -0.16] },
   [LOAD.BARREL]: { at: [0.325, 0.46, 0], hug: 0.75 }, [LOAD.POWDER]: { at: [0.325, 0.46, 0], hug: 0.75 }, [LOAD.PLANKS]: { at: [0.645, 0.06, -0.12], hug: 0 },
+  [LOAD.RUM]: { at: [0.243, 0.38, 0], hug: 0.55 }, [LOAD.SPICE]: { at: [0.262, 0.3, 0], hug: 0.45 }, [LOAD.SILVER]: { at: [0.24, 0.2, -0.02], hug: 0 },
+  [LOAD.PEARLS]: { at: [0.31, 0.17, -0.02], hug: 0.15 }, [LOAD.RELIC]: { at: [0.17, 0.33, 0], hug: 0.3 }, [LOAD.OPAL]: { at: [0.235, 0.3, 0], hug: 0.45 },
 };
 /**
  * The wheel. Each hand is closed on the rim, `RIM` metres out, between two of its spokes, and likes to be `HOME` up from level. It goes
