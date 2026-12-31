@@ -9,7 +9,7 @@ export interface Place { readonly x: number; readonly y: number; readonly z: num
 /** How far each kind of line carries: at this many metres it is half as loud. A scream is made for the whole fight. */
 const CARRIES = { ult: 110, foe: 130, small: 13, call: 34 };
 /** How loud. A scream stands over the guns, whose own sounds step back for it. */
-const LOUD = { ult: 2.1, foe: 2.3, small: 0.85, call: 1.25 };
+const LOUD = { ult: 2.35, foe: 2.6, small: 0.85, call: 1.25 };
 const FILES = `${import.meta.env.BASE_URL}voices/`;
 
 interface Speaking { source: AudioBufferSourceNode; gain: GainNode; dull: BiquadFilterNode; side: StereoPannerNode; at: Place | undefined; half: number; loud: number; mouth: string; until: number }

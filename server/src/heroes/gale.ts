@@ -26,7 +26,7 @@ export class Gale implements HeroPart {
   private facing = 0; private ago = 0;
   private crest: Crest = noCrest();
   /** How she looked when she called, and who has been rolled by this wave: us, then each raider. */
-  private way = 0; private rolled: boolean[] = [];
+  private way = 0; private rolled: boolean[] = []; private last = 0;
   private rammed = -99;
   /** Who of us is on the way over the rail, which way, how fast, and for how much longer it bears them. */
   private borne: { p: PlayerSchema; x: number; z: number; fast: number; left: number }[] = [];
@@ -94,7 +94,7 @@ export class Gale implements HeroPart {
     return ((plight ?? 0) & PLIGHT.BURNING) !== 0;
   }
   /** Name a pair that has come off, if the other of them is aboard. */
-  private with(id: string, slot: number, hero: number, at?: Vec3): void { for (const o of this.kit.st.players.values()) if (o.hero === hero) this.kit.pair(id, slot, o.slot, at); }
+  private with(id: string, slot: number, hero: number, at?: Vec3): void { if (slot >= 0) for (const o of this.kit.st.players.values()) if (o.hero === hero) this.kit.pair(id, slot, o.slot, at); }
 
   /** The wind on this side of our ship, if it is up. */
   private get up(): WorkSchema | undefined { const w = this.kit.work(WORK.WIND); return w?.n === BLOWS_ON.WALL ? w : undefined; }
@@ -136,9 +136,11 @@ export class Gale implements HeroPart {
 
     const c = crestAt(st.swell, st.t, this.crest);
     if (!c.high) { if (st.swell.from && st.t - st.swell.from > SWELL.lasts) st.swell.from = 0; return; }
+    // A raider's Gale can call one too.
+    if (this.last !== st.swell.from) { this.last = st.swell.from; this.rolled = []; }
     if (sim.flood < 1) {
       const how = meetsWave(c, sim);
-      if (how === MEETS.RIDES) { rideWave(sim, c, dt); this.ram(st.calling.slot); }
+      if (how === MEETS.RIDES) { rideWave(sim, c, dt); this.ram(st.calling.hero === HERO.GALE ? st.calling.slot : -1); }
       else if (how === MEETS.ROLLED && !this.rolled[0]) { this.rolled[0] = true; this.rollUs(); }
     }
     for (const f of battle.foes) {
