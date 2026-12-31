@@ -38,6 +38,7 @@ try {
   await choose(b, 'Wick'); await aboard(b);
   const t = await look(b); say(t.code === s.code && t.crew === 2 && t.hero === 10, `Wick came by the code ${s.code}, typed small and with spaces (crew ${t.crew}, pirate ${t.hero})`);
   await b.keyboard.down('KeyW'); await b.waitForTimeout(700); await b.keyboard.up('KeyW');
+  await a.keyboard.down('KeyE'); await a.waitForTimeout(700); await shot(a, 'orders'); await a.keyboard.up('KeyE');
   let foe; const wait = Date.now();
   while (!foe && Date.now() - wait < 130_000) { await a.waitForTimeout(500); foe = (await look(a)).foe; }
   say(!!foe, foe ? `a raider came in sight at ${foe.far.toFixed(0)} m` : 'no raider came in 130 s');
