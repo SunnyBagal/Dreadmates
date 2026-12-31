@@ -11,8 +11,8 @@ export const skirt = (stiff = 0.35, from = 0.72, to = 0.25) => (p: V): Hang => {
 /** Cloth over the shoulders goes a little with the arms. */
 export const cape = (k = 0.4) => (p: V): Hang => { const a = k * step(0.2, 0.42, Math.abs(p[0])); return [[B.torso, 1 - a], [p[0] > 0 ? B.armL : B.armR, a]]; };
 /** Hands as the others have them, on the ends of the arms. */
-export function hands(c: Clay, skin: number, size = 1.4): void {
-  for (const s of [1, -1] as const) { const b = new Builder(); b.color(0xffffff); mitt(b, s, [s * 0.385, 0.6, 0.012], size, size * 0.0128); c.on = s > 0 ? B.handL : B.handR; c.color(skin); c.lay(b.build()); }
+export function hands(c: Clay, skin: number, size = 1.4, cell = 0.0128): void {
+  for (const s of [1, -1] as const) { const b = new Builder(); b.color(0xffffff); mitt(b, s, [s * 0.385, 0.6, 0.012], size, size * cell); c.on = s > 0 ? B.handL : B.handR; c.color(skin); c.lay(b.build()); }
 }
 /** An arm from the shoulder to the wrist, bending softly at the elbow. `r` is its thickness at the shoulder, above the elbow, below it and at the wrist. */
 export function arm(c: Clay, s: 1 | -1, r: [number, number, number, number], seg = 9): void {
@@ -107,7 +107,7 @@ function smoke(c: Clay, K: Look): void {
 interface Face { skin: number; /** How wide the jaw is against the cheeks, and how long the face. */ jaw: number; long?: number; iris: number; /** How far the lids are down, 0 to 1, and how they slant: above 0 inward, which is fierce. */ lid: number; slant: number; /** Height of the brow at its inner and outer end. */ brow: [number, number]; browHex: number; browThick?: number; nose: [wide: number, long: number]; eye?: number; /** Dirt, blush or shadow on the skin. */ paint?: (p: V) => number }
 /** How deep the front of the face lies at each height, and how wide it is there. */
 const FACE: [y: number, rx: number, rz: number, z: number][] = [[1.18, 0.05, 0.05, 0.07], [1.2, 0.12, 0.115, 0.055], [1.25, 0.18, 0.165, 0.035], [1.31, 0.212, 0.2, 0.015], [1.38, 0.23, 0.219, 0.005], [1.46, 0.236, 0.222, 0], [1.55, 0.218, 0.208, -0.008], [1.62, 0.165, 0.16, -0.015], [1.665, 0.02, 0.02, -0.02]];
-type Skin = (x: number, y: number, lift?: number) => V;
+export type Skin = (x: number, y: number, lift?: number) => V;
 /** The head, with eyes, brows, nose and ears. Gives back the way to lay things on its skin. */
 export function face(c: Clay, f: Face): Skin {
   c.on = B.head; const far = f.long ?? 1, rows = FACE.map(([y, rx, rz, z]): [number, number, number, number] => [y < 1.4 ? 1.4 + (y - 1.4) * far : y, rx * (y < 1.38 ? mix(1, f.jaw, step(1.4, 1.24, y)) : 1), rz, z]);

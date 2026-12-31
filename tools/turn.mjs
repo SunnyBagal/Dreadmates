@@ -2,6 +2,7 @@
 //   node tools/turn.mjs share|unit|model|alone <command>     node tools/turn.mjs status|stats
 import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { loadavg } from 'node:os';
 import { pathToFileURL } from 'node:url';
 
 const DIR = process.env.DM_QUEUE ?? '/tmp/dreadmates-queue', LOCK = `${DIR}/lock`;
@@ -11,6 +12,8 @@ const ROOM = 10, WEIGHT = { share: 4, unit: 3, model: 7, alone: ROOM };
 const LIMIT = { share: 8, unit: 12, model: 6, alone: 8 };
 /** Beside other work nothing new starts with less of the memory free than this, in hundredths: a Mac that swaps slows everybody. */
 const SPARE = 12;
+/** While the last minute's load is below this and this much memory is free, one unit run more may work beside a browser or a voice model. */
+const QUIET = { load: 60, spare: 25 };
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
@@ -49,13 +52,16 @@ function family(pid) {
 /**
  * Who may start, in order. A unit run may use room that is too small for the browser waiting before it, for that one gets its room when the next browser ends.
  * Nobody passes one who waits for the whole Mac or for a model's share of it, or that would never end; and a landing is passed only by its own other half.
+ * On a `quiet` Mac one unit run may go over the brim, but only beside a browser or a model: so it never keeps the next browser waiting for long.
  */
-export function next(list) {
-  let left = ROOM - list.reduce((n, t) => n + (t.running ? WEIGHT[t.how] : 0), 0), landing = false;
+export function next(list, quiet = false) {
+  const runs = list.filter((t) => t.running), big = runs.some((t) => t.how === 'share' || t.how === 'model');
+  let left = ROOM - runs.reduce((n, t) => n + WEIGHT[t.how], 0), landing = false, extra = quiet && big && left >= 0;
   const go = [];
   for (const t of fair(list)) {
     if (t.running || (landing && !lands(t))) continue;
     if (WEIGHT[t.how] <= left) { left -= WEIGHT[t.how]; go.push(t.id); continue; }
+    if (extra && t.how === 'unit') { extra = false; left -= WEIGHT.unit; go.push(t.id); continue; }
     if (t.how !== 'share') break;
     landing ||= lands(t);
   }
@@ -69,8 +75,10 @@ export async function take(how, what = '') {
   for (let told = 0; ; ) {
     const ok = await locked(() => {
       const list = read();
-      if (!next(list).includes(id)) return false;
-      if (list.some((o) => o.running) && spare() < SPARE) return false;
+      if (!next(list, true).includes(id)) return false;
+      const free = spare();
+      if (list.some((o) => o.running) && free < SPARE) return false;
+      if (!next(list).includes(id) && (loadavg()[0] > QUIET.load || free < QUIET.spare)) return false;
       const used = new Set(list.filter((o) => o.running && o.how === 'share').map((o) => o.slot));
       while (how === 'share' && used.has(t.slot)) t.slot++;
       t.running = true; t.since = Date.now(); write(t); return true;
