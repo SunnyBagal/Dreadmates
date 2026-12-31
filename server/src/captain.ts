@@ -1,4 +1,4 @@
-import { FRAME, HAVEN, MAW, MEN, RAIDER, SWELL, TRICK, aheadOf, clamp, crestAt, noCrest, shipToWorld, wrapAngle, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import { FRAME, HAVEN, MAW, MEN, RAIDER, SWELL, TRICK, aheadOf, clamp, crestAt, tornadoAt, tornadoForce, noCrest, shipToWorld, wrapAngle, type ShipDef, type Vec3 } from '@dreadmates/shared';
 import { FOE, type Foe, type Sim } from './foe.ts';
 import { alongside, safeHeading, steer } from './pilot.ts';
 import type { VoyageState } from './schema.ts';
@@ -36,6 +36,7 @@ export class Captain {
   private since = 0; private runs = 0; private tries = 0; private still = 0; private across = 1; private way = 1; private lock = 0; private match = 0;
   /** The course she holds beside a ship that has matched her. */
   private course: number | undefined;
+  private eye = { x: 0, z: 0 };
   private crest = noCrest(); private p: Vec3 = { x: 0, y: 0, z: 0 };
   private st: VoyageState;
   constructor(st: VoyageState) { this.st = st; }
@@ -129,6 +130,8 @@ export class Captain {
     // The sea opens beside her: away from it with all she has, as soon as he has grasped what it is. Some take a second and a half over that, some nearly three. Once it holds her that is no use.
     const m = st.maw, out = m?.from ? Math.hypot(f.x - m.x, f.z - m.z) : Infinity;
     if (out < MAW.wide + 14 && st.t - m.from > 1.4 + 1.4 * ((m.from * 7.31) % 1)) { want = Math.atan2(f.x - m.x, f.z - m.z); f.pace = 1; f.sail = Math.min(1, f.sail + dt * 0.5); }
+    // A tornado he sees too late, or he would never be lured into one: only when it already has the wind out of his sails.
+    if (st.tornado?.from && tornadoForce(st.tornado, st.t) > 0.3) { const o = tornadoAt(st.tornado, st.t, this.eye); if (Math.hypot(f.x - o.x, f.z - o.z) < 48) { want = Math.atan2(f.x - o.x, f.z - o.z); f.pace = 1; f.sail = Math.min(1, f.sail + dt * 0.5); } }
     const safe = safeHeading(RAIDER, f, want, HAVEN);
     // Round a rock she goes on from there on the course that took her past it.
     if (this.course !== undefined && Math.abs(wrapAngle(safe - want)) > 0.05) this.course = safe;

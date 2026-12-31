@@ -1,7 +1,8 @@
 import { clamp } from './constants.ts';
 import { shelter, shelterGLSL } from './islands.ts';
-import { PITS, mawAt, noPit, pitGLSL, sunkBy, type Maw, type Pit } from './funnel.ts';
 import { ebb, ebbGLSL } from './tides.ts';
+import { PITS, mawAt, noPit, pitGLSL, sunkBy, type Maw, type Pit } from './funnel.ts';
+import { footAt, type Tornado } from './tornado.ts';
 import { crestAt, noCrest, swellGLSL, swellShape, type Swell } from './swell.ts';
 
 /**
@@ -58,8 +59,9 @@ export class Sea {
   swell: Swell | undefined;
   /** Where that wave is now. */
   readonly crest = noCrest();
-  /** Nix's whirlpool, handed over the same way, and every hole in the sea as it is now: hers is the first. The second is for whoever sets it after `set`. */
+  /** Nix's whirlpool, handed over the same way, and every hole in the sea as it is now: hers is the first, a tornado's foot the second. */
   maw: Maw | undefined;
+  tornado: Tornado | undefined;
   readonly pits: Pit[] = Array.from({ length: PITS }, noPit);
 
   set(t: number, storm: number): this {
@@ -70,7 +72,7 @@ export class Sea {
       this.phase[i] = wavePhase(i, t);
     }
     crestAt(this.swell, t, this.crest);
-    mawAt(this.maw, t, this.pits[0]);
+    mawAt(this.maw, t, this.pits[0]); footAt(this.tornado, t, this.pits[1]);
     return this;
   }
 

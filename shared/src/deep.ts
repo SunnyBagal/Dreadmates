@@ -175,5 +175,8 @@ export function shove(d: ShipDef, pose: Pose, speed: number, p: Mover, level: nu
   return hit;
 }
 
+/** Is the ship we still see, a moment late, yet there by the last word of the server? One that has broken in the air is gone from about her crew before their picture of her is, and must not push them any more. */
+export const stillThere = (seen: { x: number; z: number }, last: { x: number; z: number; flood: number } | undefined): boolean => !last || (last.flood < 1 && Math.hypot(last.x - seen.x, last.z - seen.z) < 25);
+
 /** How wide a sea stack stands for a swimmer at this depth: it spreads towards its foot. */
 export const stackWidth = (r: Rock, y: number): number => r.r + 1 + r.r * 0.28 * clamp((-1.5 - y) / 6, 0, 1);

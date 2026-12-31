@@ -209,10 +209,10 @@ export class Hud {
   private purse = [-1, -1, -1];
   private task = ''; private telling = 0;
   /** The next thing to do, the gold mark on the compass, and what is in the purse and the larder. */
-  private voyage(net: Net, view: number, me: Vec3, ours: Pose, dt: number): void {
+  private voyage(net: Net, view: number, me: Vec3, ours: Pose, renewed: boolean, dt: number): void {
     const v = net.voyage, g = nextGoal(v.loot, v.site, v.bound, net.slot, net.self.frame, me, ours, this.goal, net.captain, net.timeline.now[S.anchor] > 0.6);
     // Ashore with something to do close by, that comes first. And nobody who has been felled can swim after her.
-    if (v.hp[net.slot] > 0 && (net.self.frame !== FRAME.LAND || !g.title || Math.hypot(g.x - me.x, g.z - me.z) > 120)) astray(net.self.frame, me, ours, net.timeline.now[S.flood], g);
+    if (v.hp[net.slot] > 0 && (net.self.frame !== FRAME.LAND || !g.title || Math.hypot(g.x - me.x, g.z - me.z) > 120)) astray(net.self.frame, me, ours, net.timeline.now[S.flood], g, renewed);
     if (this.task !== g.title + g.text) {
       this.task = g.title + g.text;
       const box = $('task');
@@ -287,7 +287,7 @@ export class Hud {
     this.started += dt;
     this.dial.update(view, now);
     this.giving = net.voyage.busy[net.slot] === 4 ? this.giving + dt : 0;
-    this.voyage(net, view, me, ours, dt);
+    this.voyage(net, view, me, ours, fight.renewed > 0, dt);
     const v = net.voyage;
     // The black island is on no chart: it shows once the crew have been there, or while it is close.
     const wide = Math.hypot(LAIR.x - me.x, LAIR.z - me.z), known = v.lair && wide > LAIR.r + 10;
@@ -301,10 +301,10 @@ export class Hud {
       this.dial.mark(mark, view, Math.atan2(dx, dz), hurt >= 1 ? 'Raider sinking' : `Raider ${Math.round(Math.hypot(dx, dz) / 5) * 5} m${hurt > 0.02 ? `, ${Math.round(hurt * 100)}% flooded` : ''}`);
     }
     // What is afloat to be hooked: the nearest in words, and the two after it as smaller diamonds.
-    const near3 = nearestAfloat(v.loot, me, this.afloat);
+    const near3 = nearestAfloat(v.loot, me, this.afloat, fight.prizes);
     for (let k = 0; k < 3; k++) {
       const a = p.frame === FRAME.LAND ? undefined : v.loot[near3[k]], at = a && Math.atan2(a.x - me.x, a.z - me.z);
-      if (k === 0) this.dial.mark('cargo', view, at, a ? `Floating ${goods(a.kind).afloat} ${Math.round(Math.hypot(a.x - me.x, a.z - me.z))} m` : '');
+      if (k === 0) this.dial.mark('cargo', view, at, a ? `${a.deep ? 'Sunken' : 'Floating'} ${goods(a.kind).afloat} ${Math.round(Math.hypot(a.x - me.x, a.z - me.z))} m` : '');
       else this.dial.point(k === 1 ? 'cargo-2' : 'cargo-3', view, at);
     }
     const beast = this.beast;

@@ -74,3 +74,20 @@ test('a raider on the left is called once, with a face and a name for those who 
   }
   expect(faults).toEqual([]);
 });
+
+test('a tornado is called once, by one voice, with the side it stands on', async ({ browser }) => {
+  const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults);
+  await outToSea(p); await send(p, { anchor: 1 });
+  // Everything anybody is asked to say from now on.
+  await p.evaluate(() => { const v = window.__dm.audio.voices, say = v.say.bind(v); window.asked = []; v.say = (who: number, line: string, ...more: unknown[]) => { window.asked.push(line); return say(who, line, ...more); }; });
+  await send(p, { tornado: 160 });
+  const box = p.locator('#lookout');
+  await expect(box).toBeVisible();
+  await expect(box).toHaveAttribute('data-side', 'ahead'); await expect(box).toContainText(/tornado/i);
+  await expect(p.locator('#news')).toHaveText(/^A tornado!/);
+  await expect(box).toBeHidden({ timeout: 8000 });
+  await p.waitForTimeout(3000);
+  await expect(box).toBeHidden();
+  expect(await p.evaluate(() => window.asked)).toEqual(['tornado']);
+  expect(faults).toEqual([]);
+});
