@@ -240,14 +240,15 @@ const SETS: Record<number, (h: Hand, skin: number, coat: number, trim: number, l
     [0x5ec0a5, 0xf4c84a, 0xb5304a, 0xf6ead0].forEach((hex, k) => { const a = 0.018 + k * 0.0088; o.sleeve(Array.from({ length: 7 }, (_, i): Ring => { const g = i / 6 * Math.PI; return { at: a - Math.cos(g) * 0.0044, r: 0.0365 + Math.sin(g) * 0.0045, hex, k: 0.5 + 0.6 * Math.sin(g) }; }), { seg: 20 }); });
     turned(o, 0.066, 0.046, 0.036, trim, 0xf4c84a, 5); o.sleeve(run(0.09, 0.05, coat, 0.0046), { seed: 4 }); return o;
   },
-  // The whaler: rope burns and old white scars, tarred twine on two fingers, oilskin tied shut with cord.
-  [HERO.MARLOW]: (h, skin, coat, trim) => {
+  // The whaler: rope burns and old white scars, tarred twine on two fingers, whale line wound to the elbow.
+  [HERO.MARLOW]: (h, skin, coat, trim, left) => {
     const o = new Outfit(h, skin);
     for (const [q, wide] of [[[[0.008, -0.034], [-0.012, -0.004], [-0.026, 0.022]], 0.0042], [[[0.013, 0.002], [0.002, 0.014], [-0.004, 0.028]], 0.0034], [[[-0.036, -0.03], [-0.026, -0.022], [-0.02, -0.01]], 0.0034]] as [[number, number][], number][]) { o.line(q, wide * 2, 0.0002, 0xb9674b); o.line(q, wide, 0.0009, 0xffdcc6); }
     for (const [y, z] of [[-0.002, -0.021], [-0.012, -0.004], [-0.0195, 0.01]]) o.line([[y - 0.005, z - 0.004], [y + 0.005, z + 0.004]], 0.0018, 0.0011, 0xf0bfa4, true);
     for (let k = 0; k < 4; k++) { o.band(1, 0.008 + k * 0.0042, 0.0118 + k * 0.0042, 0.0017, k % 2 ? 0x4a3524 : 0x5c432c); o.band(3, 0.006 + k * 0.004, 0.0096 + k * 0.004, 0.0015, k % 2 ? 0x4a3524 : 0x5c432c); }
-    o.sleeve([...hollow(0.032, 0.0455, coat), { at: 0.031, r: 0.0465, hex: coat, k: 1.3, fold: 0.002 }, { at: 0.034, r: 0.0485, hex: coat, fold: 0.0026 }, { at: 0.044, r: 0.0445, hex: coat, fold: 0.0022 }, { at: 0.052, r: 0.0425, hex: coat, k: 0.6 }, { at: 0.064, r: 0.0455, hex: coat, fold: 0.0026 }, ...run(0.074, 0.049, coat, 0.0046)], { seed: 3 });
-    for (let k = 0; k < 2; k++) o.sleeve(Array.from({ length: 6 }, (_, i): Ring => { const g = i / 5 * Math.PI; return { at: 0.0505 + k * 0.0062 - Math.cos(g) * 0.0036, r: 0.0425 + Math.sin(g) * 0.0036, hex: trim, k: 0.55 + 0.55 * Math.sin(g) }; }), { seg: 22 }); return o;
+    for (let k = 0; k < 5; k++) { const a = 0.03 + k * 0.0132; o.sleeve(Array.from({ length: 7 }, (_, i): Ring => { const g = i / 6 * Math.PI; return { at: a - Math.cos(g) * 0.0072, r: 0.0395 + k * 0.0011 + Math.sin(g) * 0.0062, hex: k % 2 ? 0xa88a56 : 0xc9aa70, k: 0.5 + 0.6 * Math.sin(g), fold: 0.0006 }; }), { seg: 24, seed: k }); }
+    if (left) o.stud(0.056, Math.PI, 0.047, [0.0075, 0.012, 0.0055], trim, 0);
+    o.sleeve(run(0.088, 0.0475, skin, 0.0009), { seed: 3 }); void coat; return o;
   },
   // The shadow: bound in black to the second joint, ash on what skin there is, and a sleeve burnt to rags whose edge still glows.
   [HERO.SMOKE]: (h, skin, coat, trim) => {
