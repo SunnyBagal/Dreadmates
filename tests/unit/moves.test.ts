@@ -15,8 +15,10 @@ describe('Sticky Keg', () => {
     // Whoever it caught tears it off himself.
     for (let i = 0; i < 100 && !w.crew.fencers.chores.length; i++) w.r.step();
     expect(w.crew.fencers.chores.length).toBe(1);
+    // How long they shrink from it is chance, and tests/unit/keg.test.ts sees to that. This one finds the heart for it at once.
+    w.crew.fencers.chores[0].nerve = 0;
     const was = w.f.flood; w.r.run(5);
-    // Nobody hindered them, so it is over the side.
+    // Nobody hindered him, so it is over the side.
     expect(w.told('heave').length).toBe(1);
     expect(w.f.flood - was).toBeLessThan(0.05);
   });
@@ -251,8 +253,10 @@ describe('Chain the Devil', () => {
   test('nobody can mend a side that is held under', () => {
     const dry = (chained: boolean) => {
       const w = sea([HERO.NIX], 60); for (const z of [-3, 0, 3]) w.f.hurts.strike(-RAIDER.beam, z, 1);
-      w.f.flood = 0.3; if (chained) w.ult('a'); w.r.run(DEVIL.hack - 1);
-      return { flood: w.f.flood, at: w.crew.fencers.men.some((m: any) => m.work) };
+      w.f.flood = 0.3; if (chained) w.ult('a'); w.r.run(DEVIL.hack - 3);
+      // For two seconds, since between one hole and the next a man only walks.
+      let at = false; for (let i = 0; i < 120; i++) { w.r.step(); at ||= w.crew.fencers.men.some((m: any) => m.work); }
+      return { flood: w.f.flood, at };
     };
     const free = dry(false), held = dry(true);
     expect(free.at).toBe(true); expect(held.at).toBe(false); expect(held.flood).toBeGreaterThan(free.flood + 0.1);

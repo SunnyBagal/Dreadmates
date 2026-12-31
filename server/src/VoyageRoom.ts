@@ -181,7 +181,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     });
     this.onMessage('mark', (c, id: unknown) => {
       const p = this.state.players.get(c.sessionId);
-      if (p && this.state.hp[p.slot] > 0 && typeof id === 'number' && this.veil.knows(c, { what: SPY.RAIDER, id })) this.brains.mark(id);
+      if (p && this.state.hp[p.slot] > 0 && typeof id === 'number' && this.veil.knows(c, { what: SPY.RAIDER, id })) this.brains.mark(id, p.slot);
     });
     this.onMessage('order', (c, v: unknown) => {
       const p = this.state.players.get(c.sessionId);
@@ -224,7 +224,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
    * That also comes back as a failed promise, as does someone cut off before they were quite aboard. Left unheard, either would stop the whole server. */
   onDrop(client: Client): void { this.journal.friend('drop', client.sessionId); this.crew.drop(client.sessionId); this.allowReconnection(client, AWAY).catch(() => {}); }
   onReconnect(client: Client): void { this.journal.friend('back', client.sessionId); this.crew.back(client.sessionId); const p = this.state.players.get(client.sessionId); if (p) this.hands.fresh(p.slot); }
-  onLeave(client: Client): void { this.journal.friend('leave', client.sessionId); const p = this.state.players.get(client.sessionId); if (p) this.blows.forget(p); this.crew.leave(client.sessionId); }
+  onLeave(client: Client): void { this.journal.friend('leave', client.sessionId); const p = this.state.players.get(client.sessionId); if (p) this.blows.forget(p); this.crew.leave(client.sessionId); if (p) this.brains.forget(p.slot); }
 
   onDispose(): void { codes.free(this.roomId); this.journal.note('end', { gold: this.state.gold, chests: this.state.voyage }); }
   /** A friend's own doings, for the log. What the mates do is not in it. */
@@ -268,7 +268,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     const isle = p.frame === FRAME.LAND ? islandAt(p.x, p.z) : islandInSight(w.x, w.z, yaw);
     // Nearly at a raider is meant for her. Taken for a course it would send him past her, and off.
     const e = p.frame === FRAME.LAND ? undefined : this.nearly(w, yaw, isle ? NEARLY / 2 : NEARLY);
-    if (e) return this.brains.mark(e.id);
+    if (e) return this.brains.mark(e.id, p.slot);
     if (!isle) { this.brains.sailed('sail'); return this.bo.sail(yaw, raid); }
     // Already there.
     if (this.sim.anchor > 0.6 && berthNear(this.ship, this.sim, 4) === isle) return this.brains.sailed('here');
@@ -429,7 +429,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     else if (!this.tempted && !haven) { this.tempted = true; if (this.raids) this.battle.next = Math.min(this.battle.next, GREED); }
     this.battle.step(this.sim, this.pose, this.sea, dt);
     for (const f of foes) {
-      if (f.is === FOE.SINKING && was[f.id] !== FOE.SINKING) this.haul.lose(f.id, f.pose); else if (f.is === FOE.NONE) this.haul.forget(f.id, f.pose);
+      if (f.is === FOE.SINKING && was[f.id] !== FOE.SINKING) this.haul.lose(f.id, f.pose); else if (f.is === FOE.NONE || f.is === FOE.SINKING) this.haul.forget(f.id, f.pose);
       f.crew!.step(f.is !== FOE.NONE, !f.sailing || this.battle.spared || this.battle.holdFire || this.sim.flood >= 1, this.pose, this.sea, dt);
       this.board(f);
     }

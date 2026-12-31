@@ -173,6 +173,9 @@ export class Fencers {
     for (const c of this.chores) {
       if (c.man >= 0 && free(c.man)) continue;
       let best = 99; c.man = -1;
+      // Whatever may go up in their faces they shrink from, until one of them finds the heart for it. He begins from the beginning.
+      if (c.shun) c.left = c.need;
+      if ((c.nerve -= DT) > 0) continue;
       this.men.forEach((m, i) => {
         if (!free(i) || this.chores.some((o) => o.man === i)) return;
         const far = Math.hypot(m.p.x - c.x, m.p.z - c.z) + (i ? 0 : 40);
@@ -192,7 +195,8 @@ export class Fencers {
     const own = this.chores.findIndex((c) => c.man === i);
     if (own >= 0) {
       const c = this.chores[own];
-      if (m.reel) return false;
+      // Hit with his arms round a keg, he lets go of it and must take hold again.
+      if (m.reel) { if (c.shun) c.left = c.need; return false; }
       m.armed = Math.max(m.armed, 0.5);
       if (!body.walk(RAIDER, this.ways, c.x, c.y, c.z, 1, 1, DT) && Math.hypot(c.x - p.x, c.z - p.z) > 1.4) return true;
       body.face(Math.atan2(c.x - p.x, c.z - p.z));
