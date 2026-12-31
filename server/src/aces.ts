@@ -52,7 +52,7 @@ export class Aces {
       this.play = PLAY.ON; this.left = ACES[h].lasts; this.show();
     }
     if (this.left <= 0) return this.end();
-    if (h === HERO.GALE && ours.speed > ACE.slow) ours.speed += (ACE.slow - ours.speed) * (1 - Math.exp(-0.8 * dt));
+    if (h === HERO.GALE && ours.speed > ACE.slow) ours.speed += (ACE.slow - ours.speed) * (1 - Math.exp(-2.5 * dt));
   }
   /** Is there any point in it now? */
   private wants(h: number): boolean {
