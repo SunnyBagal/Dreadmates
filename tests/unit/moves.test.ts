@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { CHOIR, FRAME, HANDS, HERO, HOOK, LINES, MAW, OAK, RAIDER, STATION, WORK, hullHalfWidth, railTop, shipToWorld, worldToShip, wrapAngle } from '@dreadmates/shared';
+import { CHOIR, FRAME, HANDS, HERO, HOOK, LINES, MAW, OAK, RAIDER, SHIPS, STATION, WORK, hullHalfWidth, railTop, shipToWorld, worldToShip, wrapAngle } from '@dreadmates/shared';
 import { LEFT, Q, board, look, sea } from './play.ts';
 import { idle } from './room.ts';
 import { steer as helm } from '../../server/src/pilot.ts';
@@ -281,6 +281,16 @@ describe('The Maw', () => {
     const w = sea([HERO.NIX], 12); Object.assign(w.sim, { anchor: 0, flood: 0.9 }); w.ult('a'); Object.assign(w.sim, { x: w.st.maw.x + 14, z: w.st.maw.z }); let near = 99;
     for (let i = 0; i < 11 * 60; i++) { w.r.step(); w.sim.flood = Math.max(w.sim.flood, 0.9); near = Math.min(near, Math.hypot(w.sim.x - w.st.maw.x, w.sim.z - w.st.maw.z)); }
     expect(near).toBeLessThan(20); expect(w.sim.flood).toBeLessThan(1); expect(w.told('spat').some((m: any) => m.ship === 0)).toBe(true);
+  });
+  test('a full ride leaves a sound ship of ours a fifth full, pumps and all, the smallest and the largest alike', () => {
+    for (const def of [...SHIPS].sort((a, b) => a.roomy - b.roomy).filter((_, i, all) => i === 0 || i === all.length - 1)) {
+      const w = sea([HERO.NIX], 12, def.level); expect(w.r.room.ship.name).toBe(def.name); Object.assign(w.sim, { anchor: 0, flood: 0 }); w.ult('a'); Object.assign(w.sim, { x: w.st.maw.x + 14, z: w.st.maw.z });
+      let most = 0; for (let i = 0; i < 12 * 60 && !w.told('spat').some((m: any) => m.ship === 0); i++) { w.r.step(); most = Math.max(most, w.sim.flood); }
+      expect(w.told('spat').some((m: any) => m.ship === 0)).toBe(true);
+      expect(most).toBeGreaterThan(0.16); expect(most).toBeLessThan(0.25);
+      // Once it lets her go and somebody has seen to the hole, the pumps have her dry again.
+      w.r.room.battle.patchAll(); w.r.run(2); expect(w.sim.flood).toBeLessThan(most);
+    }
   });
   test('Bo steers clear of it by himself', () => {
     const w = sea([HERO.NIX], 24); Object.assign(w.sim, { anchor: 0, sail: 1, speed: 6 }); w.ult('a'); let last = 0;

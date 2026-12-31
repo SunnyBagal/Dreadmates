@@ -87,11 +87,12 @@ export class Cloud {
     this.under = env.u.uUnder;
     this.own = { uAt: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector3(1, 1, 1) }, uTint: { value: new THREE.Color(1, 1, 1) }, uThick: { value: 0 }, uSoot: { value: soot }, uVeil: { value: veil }, uLump: { value: lump }, uGlow: { value: 0 }, uGlowAt: { value: new THREE.Vector3() } };
     const make = (g: THREE.BufferGeometry, inside: number): THREE.Mesh => {
-      const o = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...env.u, ...this.own, uInside: { value: inside } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, depthTest: !inside, side: inside ? THREE.BackSide : THREE.FrontSide, fog: false }));
+      const o = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...env.u, ...this.own, uInside: { value: inside } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, depthTest: !inside, fog: false }));
       // Over the sea, and over every spray and lamp that is in it.
       o.renderOrder = 10; o.frustumCulled = false; o.visible = false; o.matrixAutoUpdate = false; this.group.add(o); return o;
     };
-    this.out = make(new THREE.IcosahedronGeometry(1, 20), 0); this.veil = make(new THREE.IcosahedronGeometry(0.6, 2), 1);
+    // The veil is turned inside out, so that its front is what the eye in it sees and both share one shader. It is the same shape in a mirror.
+    this.out = make(new THREE.IcosahedronGeometry(1, 20), 0); this.veil = make(new THREE.IcosahedronGeometry(0.6, 2).scale(-1, 1, 1), 1);
   }
   /** `x y z` is its middle, `wide` and `high` from there to its edge, `thick` 0 to 1, and `skirt` how many times as wide it looks from outside. Says how far the eye is inside, 0 to 1. */
   show(eye: Vec3, x: number, y: number, z: number, wide: number, high: number, thick: number, skirt = 1): number {

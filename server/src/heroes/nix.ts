@@ -162,7 +162,7 @@ export class Nix implements HeroPart {
         s.speed *= Math.exp(-2.4 * dt);
         s.heading = wrapAngle(s.heading + clamp(wrapAngle(Math.atan2(this.flow.x, this.flow.z) - s.heading), -1, 1) * (1 - Math.exp(-1.6 * dt)));
         if (f) { battle.flooding(f, DEVIL.water * dt); f.gag = Math.max(f.gag, 0.3); }
-        else { sim.flood = Math.min(DEVIL.most, Math.max(sim.flood, sim.flood + DEVIL.water * 0.5 * dt)); battle.drown(0.3); }
+        else { sim.flood = Math.min(DEVIL.most, Math.max(sim.flood, sim.flood + DEVIL.ours * dt)); battle.swamped = true; battle.drown(0.3); }
       }
       if (f) f.spun = in_;
       if (out && o?.had.delete(id)) this.spit(s, f, o.slot);
