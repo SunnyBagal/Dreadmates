@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FRAME, HELM, ORDER, STATION, TRADER, wrapAngle } from '@dreadmates/shared';
+import { FRAME, HELM, ISLANDS, ORDER, STATION, TRADER, berthOf, digSite, siteCount, wrapAngle } from '@dreadmates/shared';
 import { FIT, UNFIT, sent } from './sent.ts';
 import { TestRoom } from './room.ts';
 
@@ -46,5 +46,16 @@ describe('T a little to one side of a raider', () => {
   it('T somewhere else still calls him off', () => {
     const v = sea(); v.room.brains.mark(0); v.r.run(5); v.room.order(v.a, wrapAngle(v.to() + Math.PI)); v.r.run(25);
     expect(v.room.bo.hunt).toBe(false); expect([HELM.SAILING, HELM.GUNNING]).toContain(v.room.state.mate); expect(v.room.brains.mindOf(v.r.player('bo').slot).order).toBe(ORDER.NONE);
+  });
+});
+describe('T towards the gold mark, from the deck in every harbour', () => {
+  it.each(ISLANDS.flatMap((from) => ISLANDS.filter((to) => to !== from).map((to) => [from.name, to.name, from, to] as const)))('%s to %s: Bo sails there', (_f, _t, from, to) => {
+    const r = new TestRoom({ seed: 4, mates: 1 }), { room } = r, a = r.join('a', { hero: 3 }), at = berthOf(from, room.ship.beam ?? 3);
+    r.cheat('a', { at: [at.x, at.z, 0], anchor: 1, sail: 0, speed: 0 }); Object.assign(a, { frame: FRAME.SHIP, x: 0, y: room.ship.deck, z: 0, station: STATION.NONE });
+    // Penny Cay is where the chest goes once it is aboard. Where none is ever buried, it was left lying.
+    const c = room.state.loot[0], site = Array.from({ length: siteCount }, (_, i) => i).find((i) => digSite(i).isle === to);
+    Object.assign(c, to === TRADER ? { by: 0, frame: FRAME.SHIP, deep: false } : { by: 0, frame: FRAME.LAND, deep: site !== undefined, x: to.x, z: to.z }); room.state.site = site ?? 0;
+    room.order(a, Math.atan2(to.x - room.sim.x, to.z - room.sim.z));
+    expect(room.bo.bound?.name).toBe(to.name);
   });
 });

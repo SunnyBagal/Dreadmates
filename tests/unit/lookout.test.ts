@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { BO } from '@dreadmates/shared';
-import { sideOf, watcher, type Hand } from '../../client/src/lookout.ts';
+import { sideOf, stillNews, watcher, type Hand } from '../../client/src/lookout.ts';
 
 describe('the lookout', () => {
   test('says left and right as the ship points', () => {
@@ -26,5 +26,19 @@ describe('the lookout', () => {
     expect(watcher([at(1, 2, 0), at(BO, -2, 0)], 'right')!.slot).toBe(1);
     expect(watcher([at(BO, 0, -5)], 'left')!.slot).toBe(BO);
     expect(watcher([], 'left')).toBeUndefined();
+  });
+});
+
+describe('word of raiders from the server', () => {
+  test('is called by a page that has not seen them, and not again by one that just has', () => {
+    expect(stillNews([-99, -99], 50, 1)).toEqual({ first: true, two: false });
+    expect(stillNews([49.8, -99], 50, 1)).toEqual({ first: false, two: false });
+    // Told of the last one, who has long gone since, though we were ready to wait for her for a while.
+    expect(stillNews([95, -99], 150, 1)).toEqual({ first: true, two: false });
+  });
+  test('says that there are two, unless both were seen, for then that was said too', () => {
+    expect(stillNews([-99, -99], 50, 2)).toEqual({ first: true, two: true });
+    expect(stillNews([49.8, -99], 50, 2)).toEqual({ first: false, two: true });
+    expect(stillNews([49.8, 49.9], 50, 2)).toEqual({ first: false, two: false });
   });
 });

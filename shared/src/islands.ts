@@ -279,12 +279,19 @@ export const inHaven = (x: number, z: number): boolean => ISLANDS.some((i) => Ma
 /** Where a ship of this width lies beside an island. She may point either way along it. */
 export const berthOf = (i: Island, beam: number): { x: number; z: number } => ({ x: i.quay.x + i.side * (beam + i.quay.gap), z: i.quay.z });
 
-/** The island someone at a point is looking at, if any. */
-export function islandInSight(x: number, z: number, yaw: number): Island | undefined {
+/** How nearly somebody must look at the island the task is on for it to be the one that is meant. */
+const MEANT = 0.05;
+/**
+ * The island someone at a point is looking at, if any. `goal` is where the gold mark points: looked at straight, it is meant at any distance and past any
+ * other. `at` is the island she is moored at, which hides none that lies behind it.
+ */
+export function islandInSight(x: number, z: number, yaw: number, goal?: Island, at?: Island): Island | undefined {
+  const off = (i: Island): number => Math.abs(wrapAngle(Math.atan2(i.x - x, i.z - z) - yaw));
+  if (goal && goal !== at && off(goal) < MEANT) return goal;
   let best: Island | undefined, near = 900;
   for (const i of ISLANDS) {
-    const dx = i.x - x, dz = i.z - z, far = Math.hypot(dx, dz);
-    if (far < near && Math.abs(wrapAngle(Math.atan2(dx, dz) - yaw)) < Math.atan(i.r / Math.max(far, 1)) + 0.05) { near = far; best = i; }
+    const far = Math.hypot(i.x - x, i.z - z);
+    if ((far < near || best === at) && far < 900 && !(i === at && best) && off(i) < Math.atan(i.r / Math.max(far, 1)) + 0.05) { near = far; best = i; }
   }
   return best;
 }
