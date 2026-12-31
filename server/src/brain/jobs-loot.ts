@@ -1,5 +1,6 @@
 import { BO, ACT, BTN, COUNTER_AT, FRAME, HERO, LOOT, LOOT_SLOTS, MEN, ORDER, PIT, PRIZE, RAIDER, TRADER, atTrader, digSite, inWreck, PLAYER, SHARK, worth, isBucket, floatsFor, foeOf, landFloor, onFoe, onShip } from '@dreadmates/shared';
 import { FOE, type Foe } from '../foe.ts';
+import { isBig as BIG } from '../stowage.ts';
 import type { Brains } from './brains.ts';
 import { JOB } from './kinds.ts';
 import { DONE, FAIL, GOING, flat, vec, type Job, type Mind } from './mind.ts';
@@ -7,7 +8,6 @@ import { haulIn, throws } from './quick.ts';
 import { go, railBy } from './travel.ts';
 
 const w = vec(), l = vec();
-const BIG = (kind: number): boolean => kind === LOOT.CHEST || kind === LOOT.HOARD;
 /** Is a person close enough to this to be about to take it themselves? */
 const theirs = (b: Brains, x: number, z: number, frame: number): boolean => b.folk.some((p) => !p.bot && p.frame === frame && !p.load && !b.limp(p) && Math.hypot(p.x - x, p.z - z) < 1.7);
 /** Somebody to go ashore with, or told to go looting. */
@@ -241,16 +241,6 @@ const LIFT: Job = {
   },
 };
 
-/** Where things are stowed: down in the hold along both sides, clear of the stairs and the doorway. */
-function berth(b: Brains, kind: number): { x: number; y: number; z: number } | undefined {
-  const { def: d, st } = b.world, h = d.hold;
-  const free = (x: number, y: number, z: number): boolean => !st.loot.some((a) => a.kind && !a.by && a.frame === FRAME.SHIP && Math.abs(a.y - y) < 0.8 && Math.hypot(a.x - x, a.z - z) < 0.62);
-  // Chests stay on deck, where everyone can see them, and whatever is brought up in a hurry stays there too.
-  if (!BIG(kind) && !b.foe) for (let z = d.house ? h.z0 + 1.6 : d.cabin.z + 0.9; z < h.open.z0 - 0.5; z += 0.75) if (!d.cannons.some((c) => c.y < d.deck && Math.abs(c.z - z) < 1.5)) for (const s of [1, -1]) { const x = s * (d.beam > 3 ? 2.1 : 1.35); if (free(x, h.floor, z)) return Object.assign(l, { x, y: h.floor, z }); }
-  for (let z = d.stairs.z1 + 1; z < d.mast.z - 1.6; z += 0.75) for (const x of [0, 0.75, -0.75]) if (free(x, d.deck, z)) return Object.assign(l, { x, y: d.deck, z });
-  // A full ship: wherever there is a clear patch, below first.
-  return (b.foe ? undefined : b.world.haul.clearing(h.floor)) ?? b.world.haul.clearing(d.deck);
-}
 const STOW: Job = {
   id: JOB.STOW, name: 'stow', shared: true, laden: true,
   seek(b, m, offer) {
@@ -268,7 +258,7 @@ const STOW: Job = {
     if (!onShip(p.frame)) { go(b, m, FRAME.SHIP, 0, 0, 0, 0.5, dt); return GOING; }
     const h = m.handy(b);
     // Looking for room takes in the whole ship, so he looks again four times a second and not at every step.
-    if (m.step-- <= 0) { m.step = 15; const at = berth(b, a.kind); m.berth.any = !!at; if (at) { m.berth.x = at.x; m.berth.y = at.y; m.berth.z = at.z; } }
+    if (m.step-- <= 0) { m.step = 15; const at = b.world.haul.berth(a.kind, BIG(a.kind) || !!b.foe, p.slot); m.berth.any = !!at; if (at) { m.berth.x = at.x; m.berth.y = at.y; m.berth.z = at.z; } }
     const s = m.berth.any ? m.berth : undefined;
     if (!s && h.act === 'stow') { body.press(BTN.USE); return GOING; }
     if (!s) return b.putDown(m) ? GOING : FAIL;
@@ -282,7 +272,8 @@ const STOW: Job = {
       else if ((m.timer += dt) > 3) return b.putDown(m) ? GOING : FAIL;
       return GOING;
     }
-    go(b, m, FRAME.SHIP, x, y, z, 1.1, dt);
+    // On the stairs beside it he is near, and yet not on the same floor.
+    go(b, m, FRAME.SHIP, x, y, z, Math.abs(p.y - y) < 0.4 ? 1.1 : 0.3, dt);
     return GOING;
   },
 };
