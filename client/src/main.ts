@@ -369,7 +369,7 @@ function drawNames(dt: number): void {
   }
   for (const o of abilities.tags(n.slot)) names.put(BODIES + o.i, title ? '' : o.text, o.captain, o.x, o.y, o.z, under);
   names.update(camera, def, pose, dt);
-  names.mesh.visible = !orders.shown;
+  names.mesh.visible = !orders.shown && mode !== 'paused';
 }
 
 /** Too far off to be seen through the haze or the dark. */
