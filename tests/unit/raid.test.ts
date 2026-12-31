@@ -16,7 +16,9 @@ it('Bo alone holds a raider off without waltzing round her, and a crew beats her
   expect(mean((r) => r.turning)).toBeLessThan(0.35);
   const crew = [1, 2, 3, 4].map((s) => raid(s, 'idle', 1, 0, 200, { mates: 1, voyage: 2, team: [1, 4] }));
   expect(crew.filter((r) => r.sunkHer).length).toBeGreaterThanOrEqual(3);
-  expect(crew.reduce((n, r) => n + r.seconds, 0) / 4).toBeLessThan(mean((r) => r.seconds) * 0.6);
+  // Together they win the race: they have done with her, on average, before she sinks Bo alone in the quickest of his eight. It used to say in 0.6 of the time his raids last,
+  // from when those ran on for minutes with nobody winning. Now she sinks him, and every raid has an end, so that share measured something else.
+  expect(crew.reduce((n, r) => n + r.seconds, 0) / 4).toBeLessThan(kept[0]);
 });
 
 it('Bo shows her to the gun a player has manned', () => {
