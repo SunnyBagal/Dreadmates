@@ -96,19 +96,6 @@ function wear(g: CanvasRenderingContext2D, w: number, h: number, far: boolean): 
   for (const y of [0.05, 0.35, 0.65, 0.95]) { g.fillStyle = '#4b3a26'; g.beginPath(); g.arc(x + band / 2, y * h, 2.6 * k, 0, 7); g.fill(); }
 }
 
-/** The strongest colour on a flag, for the mark on the crew's mainsail. */
-export function flagTint(text: string): string {
-  const f = readFlag(text) ?? readFlag(DEFAULT_FLAG)!, o = new THREE.Color(), hsl = { h: 0, s: 0, l: 0 };
-  let best = f.ground, most = -1;
-  for (const c of [f.ground, f.second, f.ink]) {
-    o.setHex(FLAG_COLOURS[c].hex).getHSL(hsl);
-    // It has to show on pale sailcloth.
-    const score = hsl.s * (1 - Math.abs(2 * hsl.l - 1)) + (flagContrast(c, 1) > 2.2 ? 1 : 0) + (c === f.ground ? 0.15 : 0);
-    if (score > most) { most = score; best = c; }
-  }
-  return css(best);
-}
-
 const LONG = 28, HIGH = 16, W = 384, H = 256;
 
 /** A flag on its staff, bending in the wind. One mesh, one small picture with both sides in it. */
