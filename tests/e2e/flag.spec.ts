@@ -60,8 +60,8 @@ test('the skulls are fetched when first needed, reached by keyboard, and seen by
   await a.getByRole('button', { name: 'Your flag' }).click();
   const page = a.getByRole('dialog', { name: 'Your flag' });
   await expect.poll(() => fetched(a)).toBe(1);
-  // From the last of the older badges the arrow key walks on through every skull, and each comes into view.
-  await page.getByRole('radio', { name: 'Badge: Bottle' }).check({ force: true });
+  // From the first skull the arrow key walks on through every other, and each comes into view.
+  await page.getByRole('radio', { name: 'Badge: Skull', exact: true }).focus();
   for (const name of FLAG_BADGES.slice(FLAG_SKULLS)) {
     await a.keyboard.press('ArrowRight');
     const one = page.getByRole('radio', { name: `Badge: ${name}`, exact: true });
@@ -88,8 +88,29 @@ test('Esc closes the flag maker and nothing behind it', async ({ browser }) => {
   await a.keyboard.press('Escape');
   await expect(page).toBeHidden();
   await expect(a.locator('#pause')).toBeVisible();
-  // Nothing was flown.
+  // Nothing was flown, and nothing was lost: we are told so, and the changes are there again.
   expect(await synced(a)).toBe(DEFAULT_FLAG);
+  await expect(a.locator('#flag-note')).toContainText('Your changes are kept');
+  await a.getByRole('button', { name: 'Your flag' }).click();
+  await expect(page.getByRole('status')).toContainText('not flying yet');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  // Back at the flag that flies, there is nothing to keep.
+  await page.getByRole('button', { name: 'Leave the flag maker' }).click();
+  await expect(page).toBeHidden();
+  expect(await a.evaluate(() => localStorage.getItem('dm-flag-draft'))).toBeNull();
+  expect(faults).toEqual([]);
+});
+
+test('the way out and the way to fly it are in sight at every size', async ({ browser }) => {
+  const faults: string[] = [], a = await open(browser, 'seed=5&port=2568', faults);
+  await a.evaluate(() => { window.__dm.pause(); window.__dm.flagMaker.show(); });
+  const page = a.getByRole('dialog', { name: 'Your flag' });
+  for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [960, 540], [700, 900]]) {
+    await a.setViewportSize({ width, height });
+    for (const name of ['Fly it', 'Close', 'Leave the flag maker']) await expect(page.getByRole('button', { name, exact: true }), `${name} at ${width}x${height}`).toBeInViewport({ ratio: 1 });
+    // From 1280 by 720 up nothing has to be scrolled.
+    if (width >= 1280) expect(await page.locator('form').evaluate((f) => f.scrollHeight - f.clientHeight), `${width}x${height}`).toBeLessThanOrEqual(1);
+  }
   expect(faults).toEqual([]);
 });
 

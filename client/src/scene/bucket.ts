@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { BUCKETS, LOAD, BODIES, bucketHook, isBucket, type ShipDef } from '@dreadmates/shared';
 import { BailMarks } from './bailmarks.ts';
-import { bucket, bucketWater, itemMaterial } from './models/index.ts';
+import type { Toil } from './toil.ts';
+import { bucket, bucketWater, heldMaterial, itemMaterial, through } from './models/index.ts';
 
 const m = new THREE.Matrix4(), hung = [new THREE.Matrix4(), new THREE.Matrix4()], inHand = new THREE.Matrix4().makeTranslation(-0.38, 0.7, 0.36);
 
@@ -24,8 +25,8 @@ export class BucketView {
     this.pails = new THREE.InstancedMesh(pail, wood, BODIES + BUCKETS); this.water = new THREE.InstancedMesh(top, wet, BODIES);
     for (const o of [this.pails, this.water]) { o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; this.group.add(o); }
     this.pails.castShadow = true;
-    this.brim = new THREE.Mesh(top, wet);
-    this.mine.add(new THREE.Mesh(pail, wood), this.brim);
+    this.brim = new THREE.Mesh(top, through(wet.clone(), 'wet'));
+    this.mine.add(new THREE.Mesh(pail, heldMaterial()), this.brim); for (const o of this.mine.children) o.frustumCulled = false;
     const h = bucketHook(d);
     // The second hangs a little behind and to the side of the first, and swung round, so it can be seen that there are two.
     hung[0].makeTranslation(h.x, h.y, h.z); hung[1].makeRotationY(0.7).setPosition(h.x + 0.2, h.y - 0.07, h.z - 0.13);
@@ -39,6 +40,8 @@ export class BucketView {
   /** What a crew member has in hand. */
   hold(slot: number, load: number, body: THREE.Object3D): void { this.loads[slot] = load; this.where[slot] = body; }
 
+  /** Our own hand on it, when it is before our eyes. */
+  grip(t: Toil): void { t.bucket(this.mine.position, this.mine.rotation); }
   /** `eyes` is true when we see through our own eyes, and so see only our hands. */
   update(ship: THREE.Object3D, camera: THREE.Camera, me: number, eyes: boolean, dt: number): void {
     this.poured = Math.max(0, this.poured - dt);
@@ -68,7 +71,7 @@ export class BucketView {
     this.sway += dt * 2.4;
     // Scooped down into the water to fill, and swung out and over to throw.
     const out = this.poured > 0 ? Math.sin((1 - this.poured / 0.7) * Math.PI) : 0, down = Math.sin(this.dip * Math.PI) * 0.3;
-    this.mine.position.set(0.34 - out * 0.26, -0.13 - (1 - this.raised) * 0.6 - down + out * 0.08, -0.82 - out * 0.35);
+    this.mine.position.set(0.34 - out * 0.26, -0.17 - (1 - this.raised) * 0.6 - down + out * 0.08, -1.1 - out * 0.35);
     this.mine.rotation.set(-out * 1.5, 0.25, Math.sin(this.sway) * 0.03);
     this.brim.visible = load === LOAD.BUCKET_FULL;
   }

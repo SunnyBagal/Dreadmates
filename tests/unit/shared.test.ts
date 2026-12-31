@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BTN, overSprit, CUTTER, DT, FRAME, PLAYER, SHIPS, STATION, Sea, WAVES, WAVE_COUNT, floorAt, holdHalfWidth, houseCeiling, HOUSE_DOOR, hullHalfWidth, inHouse, isClimbing, rng,
-  shipPose, shipToWorld, stepPlayer, stepShip, waveAmplitude, waveBodyGLSL, worldToShip, type PlayerInput, type PlayerState,
+  TIDE, tideAt, shipPose, shipToWorld, stepPlayer, stepShip, waveAmplitude, waveBodyGLSL, worldToShip, type PlayerInput, type PlayerState,
 } from '@dreadmates/shared';
 
 const player = (o: Partial<PlayerState> = {}): PlayerState => ({
@@ -10,7 +10,7 @@ const player = (o: Partial<PlayerState> = {}): PlayerState => ({
 const input = (o: Partial<PlayerInput> = {}): PlayerInput => ({ mx: 0, mz: 0, yaw: 0, pitch: 0, buttons: 0, ...o });
 
 /** The sea's shader text, run as JavaScript. */
-const shade = (): Function => new Function('px', 'pz', 'uAmp', 'uPhase', 'uSwell', 'uSwellHigh', 'uPit0', 'uPit1', `${waveBodyGLSL().replace(/float /g, 'let ').replace(/\b(sin|cos|sqrt|min|max|abs)\(/g, 'Math.$1(')}; return [ox, oy, oz, swell, swx, swz];`);
+const shade = (): Function => new Function('px', 'pz', 'uAmp', 'uPhase', 'uSwell', 'uSwellHigh', 'uPit0', 'uPit1', 'uTide', `${waveBodyGLSL().replace(/float /g, 'let ').replace(/\b(sin|cos|sqrt|min|max|abs)\(/g, 'Math.$1(')}; return [ox, oy, oz, swell, swx, swz];`);
 
 describe('waves', () => {
   it('the shader text gives the same surface as the game code', () => {
@@ -20,7 +20,7 @@ describe('waves', () => {
       sea.set(r() * 5000, r());
       const x = (r() - 0.5) * 2000, z = (r() - 0.5) * 2000;
       sea.displace(x, z, out);
-      const g = shader(x, z, sea.amp, sea.phase, flat, 0, flat, flat);
+      const g = shader(x, z, sea.amp, sea.phase, flat, 0, flat, flat, TIDE.drop * tideAt(sea.t));
       expect(g.slice(3)).toEqual([0, 0, 0]);
       expect(g[0]).toBeCloseTo(out.x, 4);
       expect(g[1]).toBeCloseTo(out.y, 4);

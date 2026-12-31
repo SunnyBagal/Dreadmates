@@ -1,4 +1,4 @@
-import { FRAME, ORDER, STATION, type Handy, type PlayerInput, type Pose, type Sea, type ShipDef, type Vec3 } from '@dreadmates/shared';
+import { FRAME, ORDER, STATION, type Handy, type PlayerInput, type Pose, type Sea, type ShipDef, type Thrown, type Vec3 } from '@dreadmates/shared';
 import type { Battle, Sim } from '../battle.ts';
 import type { Haul } from '../haul.ts';
 import type { Helmsman } from '../pilot.ts';
@@ -12,6 +12,8 @@ import type { Net } from './way.ts';
 export interface World {
   st: VoyageState; def: ShipDef; sim: Sim; pose: Pose; sea: Sea;
   battle: Battle; haul: Haul; helm: Helmsman; targets: readonly Targets[];
+  /** What the mountain has thrown and is not yet down. */
+  rocks: readonly Thrown[];
   tell(type: string, m: unknown): void;
   /** Hold a line to a swimmer this step: they are drawn to the ship, and up her side. */
   line(p: PlayerSchema): void;

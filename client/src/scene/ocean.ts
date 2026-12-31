@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RAIDER, SWELL, Sea, WAVES, WAVE_COUNT, hullSectionGLSL, surfGLSL, waveBodyGLSL, type ShipDef } from '@dreadmates/shared';
+import { TIDE, tideAt, RAIDER, SWELL, Sea, WAVES, WAVE_COUNT, hullSectionGLSL, surfGLSL, waveBodyGLSL, type ShipDef } from '@dreadmates/shared';
 import { SEA_LAMPS, SKY_GLSL, type Env } from './env.ts';
 import { SLICES, arcOf, fanOf, sliceOf } from './fan.ts';
 import { UNDER_GLSL, underUniforms } from './water.ts';
@@ -72,7 +72,7 @@ export class Ocean {
   constructor(env: Env, wake: Wake, d: ShipDef) {
     this.u = {
       ...env.u, ...underUniforms(env), ...wake.u,
-      uAmpW: { value: new Float32Array(WAVE_COUNT) }, uPhase: { value: new Float32Array(WAVE_COUNT) },
+      uAmpW: { value: new Float32Array(WAVE_COUNT) }, uPhase: { value: new Float32Array(WAVE_COUNT) }, uTide: { value: 0 },
       uLength: { value: WAVES.map((w) => w.length) }, uSwell: { value: new THREE.Vector4() }, uSwellHigh: { value: 0 }, uPit0: { value: new THREE.Vector4() }, uPit1: { value: new THREE.Vector4() },
       uOrigin: { value: new THREE.Vector2() }, uShipInv: { value: this.inverse }, uFog: { value: 0 }, uSunk: { value: 0 }, uHerInv: { value: this.within }, uHers: { value: 0 },
     };
@@ -81,9 +81,9 @@ export class Ocean {
       // See-through, but it still hides what is behind the nearest wave.
       transparent: true, depthWrite: true,
       vertexShader: /* glsl */ `
-        uniform float uAmpW[${WAVE_COUNT}]; uniform float uPhase[${WAVE_COUNT}]; uniform float uLength[${WAVE_COUNT}]; uniform vec4 uSwell, uPit0, uPit1; uniform float uSwellHigh;
+        uniform float uAmpW[${WAVE_COUNT}]; uniform float uPhase[${WAVE_COUNT}]; uniform float uLength[${WAVE_COUNT}]; uniform vec4 uSwell, uPit0, uPit1; uniform float uSwellHigh, uTide;
         uniform vec2 uOrigin;
-        varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold, vSurf; varying vec3 vCurl;
+        varying float vEbb; varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold, vSurf; varying vec3 vCurl;
         void main() {
           float px = position.x + uOrigin.x, pz = position.z + uOrigin.y;
           float dist = length(vec2(px, pz) - cameraPosition.xz);
@@ -100,7 +100,7 @@ export class Ocean {
           vCurl = vec3(0.0);
           if (uSwellHigh > 0.0) { vec2 to = vec2(px, pz) - uSwell.xy; float along = dot(to, vec2(uSwell.w, -uSwell.z)); vCurl = vec3(dot(to, uSwell.zw), along, lee * smoothstep(2.0, 6.0, uSwellHigh) * (1.0 - smoothstep(${(SWELL.wide - 15).toFixed(1)}, ${(SWELL.wide + SWELL.soft * 0.6).toFixed(1)}, abs(along)))); }
           ${surfGLSL()}
-          vSurf = surf;
+          vSurf = surf; vEbb = ebb;
           vRest = vec2(px, pz);
           vWorld = vec3(px + ox, oy, pz + oz);
           gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
@@ -108,7 +108,7 @@ export class Ocean {
       fragmentShader: /* glsl */ `
         ${SKY_GLSL}
         uniform vec3 uDeep, uShallow; uniform sampler2D uRipple, uWake; uniform vec2 uWakeOrigin; uniform mat4 uShipInv; uniform mat4 uHerInv; uniform float uFog, uUnder, uSunk, uHers; uniform vec3 uLamplight; uniform vec4 uLamps[${SEA_LAMPS}];
-        varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold, vSurf; varying vec3 vCurl; uniform vec4 uSwell, uPit0, uPit1; uniform float uSwellHigh;
+        varying vec3 vWorld; varying vec3 vN; varying vec2 vRest; varying float vFold, vSurf; varying vec3 vCurl; varying float vEbb; uniform vec4 uSwell, uPit0, uPit1; uniform float uSwellHigh;
         ${UNDER_GLSL}
         ${hullSectionGLSL(d)}
         ${hullSectionGLSL(RAIDER).replaceAll('hullHalfWidth', 'herHalfWidth').replaceAll('hullSection', 'herSection')}
@@ -191,7 +191,7 @@ export class Ocean {
 
           // Body of the water: deep blue, turning turquoise where light passes through a crest.
           float scale = mix(0.85, 4.2, uStorm);
-          float crest = smoothstep(-0.25, 1.0, vWorld.y / scale);
+          float crest = smoothstep(-0.25, 1.0, (vWorld.y + vEbb) / scale);
           float towardSun = uLit * pow(max(dot(-view, normalize(vec3(uSunDir.x, 0.05, uSunDir.z))), 0.0), 2.5);
           float tilt = pow(clamp(1.0 - vN.y, 0.0, 1.0) * mix(26.0, 6.0, uStorm), 0.8);
           float through = clamp(crest * crest * (0.32 + 1.25 * towardSun) * (0.35 + tilt) + (1.0 - facing) * crest * 0.12, 0.0, 1.0);
@@ -226,7 +226,7 @@ export class Ocean {
           float lace = texture2D(uNoise, vRest * 0.115 + rip * 0.05).r;
           float fine = texture2D(uNoise, vRest * 0.37 - drift * 0.004).r;
           float pattern = lace * 0.66 + fine * 0.34;
-          float breaking = smoothstep(mix(0.90, 0.86, uStorm), mix(0.77, 0.52, uStorm), vFold + (patches - 0.5) * 0.18) * smoothstep(-0.05, 0.5, vWorld.y / scale);
+          float breaking = smoothstep(mix(0.90, 0.86, uStorm), mix(0.77, 0.52, uStorm), vFold + (patches - 0.5) * 0.18) * smoothstep(-0.05, 0.5, (vWorld.y + vEbb) / scale);
           float streak = texture2D(uNoise, vec2(dot(vRest, uWind) * 0.012, dot(vRest, vec2(-uWind.y, uWind.x)) * 0.09)).b;
           // Surf: a line of foam that runs up each beach and slides back, with a thinner one following it in.
           float lull = texture2D(uNoise, vRest * 0.013).a * 9.0;
@@ -298,6 +298,7 @@ export class Ocean {
     this.u.uSunk.value = sunk ? 1 : 0;
     (this.u.uAmpW.value as Float32Array).set(sea.amp);
     (this.u.uPhase.value as Float32Array).set(sea.phase);
+    this.u.uTide.value = TIDE.drop * tideAt(sea.t);
     this.u.uSwellHigh.value = sea.crest.high;
     (this.u.uSwell.value as THREE.Vector4).set(sea.crest.x, sea.crest.z, sea.crest.dx, sea.crest.dz);
     (this.u.uPit0.value as THREE.Vector4).set(sea.pits[0].x, sea.pits[0].z, sea.pits[0].wide, sea.pits[0].deep);

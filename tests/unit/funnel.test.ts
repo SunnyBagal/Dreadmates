@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { FRAME, ISLANDS, MAW, Sea, mawAt, mawFlow, mawForce, momentOf, noPit, rng, sunkBy, waveBodyGLSL, whirl } from '@dreadmates/shared';
+import { FRAME, ISLANDS, MAW, Sea, mawAt, mawFlow, mawForce, momentOf, noPit, rng, TIDE, tideAt, sunkBy, waveBodyGLSL, whirl } from '@dreadmates/shared';
 
-const shader = new Function('px', 'pz', 'uAmp', 'uPhase', 'uSwell', 'uSwellHigh', 'uPit0', 'uPit1', `${waveBodyGLSL().replace(/float /g, 'let ').replace(/\b(sin|cos|sqrt|min|max|abs)\(/g, 'Math.$1(')}; return [ox, oy, oz, pit, pix, piz];`);
+const shader = new Function('px', 'pz', 'uAmp', 'uPhase', 'uSwell', 'uSwellHigh', 'uPit0', 'uPit1', 'uTide', `${waveBodyGLSL().replace(/float /g, 'let ').replace(/\b(sin|cos|sqrt|min|max|abs)\(/g, 'Math.$1(')}; return [ox, oy, oz, pit, pix, piz];`);
 const called = { from: 100, x: 300, z: -260 };
 const vec = (p: { x: number; z: number; wide: number; deep: number }) => ({ x: p.x, y: p.z, z: p.wide, w: p.deep });
 
@@ -11,7 +11,7 @@ describe('a hole in the sea', () => {
     for (let n = 0; n < 1500; n++) {
       const sea = new Sea(); sea.maw = called; sea.set(called.from + r() * MAW.lasts, r()); Object.assign(sea.pits[1], { x: called.x + 25, z: called.z + 10, wide: 18, deep: 5 });
       const x = called.x + (r() - 0.5) * 90, z = called.z + (r() - 0.5) * 90, e = 1e-4; sea.displace(x, z, out);
-      const g = shader(x, z, sea.amp, sea.phase, {}, 0, vec(sea.pits[0]), vec(sea.pits[1]));
+      const g = shader(x, z, sea.amp, sea.phase, {}, 0, vec(sea.pits[0]), vec(sea.pits[1]), TIDE.drop * tideAt(sea.t));
       if (g[3] > 0.1) met++;
       expect(g[1]).toBeCloseTo(out.y, 4); expect(g[3]).toBeCloseTo(sunkBy(sea.pits, x, z), 6);
       expect(g[4]).toBeCloseTo((sunkBy(sea.pits, x + e, z) - sunkBy(sea.pits, x - e, z)) / (2 * e), 2);

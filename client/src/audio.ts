@@ -1,6 +1,7 @@
 import { forge, type BladeSound } from './forge.ts';
 import { Player } from './music/player.ts';
 import { RATE } from './music/synth.ts';
+import { Voices } from './voices.ts';
 import { TOLD, type Told, type Wrath } from './wrath.ts';
 
 /** What each slider in the Esc panel moves. `all` is over the other three. */
@@ -29,6 +30,10 @@ export class Audio {
   private under = false;
   /** The band. See `client/src/music`. */
   music: Player | undefined;
+  /** Everybody's spoken words: `audio.voices?.say(who, line, at)`. There from the moment the sound card is open. */
+  voices: Voices | undefined;
+  /** Effects go through this, and step back while somebody has something to say. */
+  private room!: GainNode;
   private levels: Record<Group, number> = { all: 0.64, music: 0.25, effects: 1, voices: 1 };
 
   /** Browsers only allow sound after a click or key, so this is called from one. */
@@ -50,7 +55,7 @@ export class Audio {
     // Loud effects are squashed together. Music goes round that, or every cannon would make it gasp, and a last limiter keeps the sum clean.
     const squash = c.createDynamicsCompressor(), limit = c.createDynamicsCompressor();
     limit.threshold.value = -2; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.002; limit.release.value = 0.12;
-    effects.connect(squash); voices.connect(squash);
+    this.room = c.createGain(); effects.connect(this.room).connect(squash); voices.connect(squash);
     squash.connect(all); music.connect(all);
     this.water = c.createBiquadFilter(); this.water.type = 'lowpass'; this.water.Q.value = 0.4; this.water.frequency.value = 16000;
     all.connect(this.water).connect(limit).connect(c.destination);
@@ -58,6 +63,12 @@ export class Audio {
     const loose = (g: 'effects' | 'voices') => { const n = c.createGain(); n.gain.value = this.levels[g] * MIGHT; n.connect(all); return n; };
     this.might = { effects: loose('effects'), voices: loose('voices') };
     this.music = new Player(c, music);
+    // Speech goes round the squash as the guardians do: through it, a broadside would swallow the scream that warns of it.
+    this.voices = new Voices(c, this.might.voices, (seconds, deep) => {
+      const g = this.room.gain, t = c.currentTime;
+      g.cancelScheduledValues(t); g.setTargetAtTime(deep, t, 0.03); g.setTargetAtTime(1, t + seconds, 0.25);
+      this.music!.give(1 - deep);
+    });
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -182,9 +193,10 @@ export class Audio {
   /** An ultimate is ready: a rising call on a bosun's pipe, with a bell under it. */
   brim(): void { this.play(0, 1, (_v, a) => { a.tone(0.16, 1180, 1190, 0.16); a.tone(0.2, 1200, 2050, 0.2, 0.14); a.tone(0.15, 2040, 2020, 0.55, 0.32); a.tone(0.2, 660, 655, 1.2, 0.3); a.tone(0.1, 1320, 1310, 0.9, 0.3); }); }
   /** Somebody roars an ultimate, `who` by their hero, with a drum under it. Heard all over the fight. */
-  roar(far: number, who: number): void {
+  roar(far: number, who: number, spoken = false): void {
     const f = [0, 122, 150, 205, 92, 236, 178, 164, 218, 138, 196][who] ?? 130;
-    this.play(far, 90, (v, a) => {
+    // Until their own scream is here, two rough syllables stand in for it.
+    if (!spoken) this.play(far, 90, (v, a) => {
       for (const [at, up, down, long] of [[0, 1.2, 1.7, 0.16], [0.17, 1.75, 1.6, 0.2], [0.38, 2, 0.95, 0.62]]) {
         a.tone(0.24 * v, f * up, f * down, long, at, 'sawtooth'); a.tone(0.1 * v, f * up * 2.02, f * down * 2, long, at, 'square'); a.hiss(0.2 * v, 1100, 1700 * down / 1.6, long, at, 'bandpass');
       }
@@ -268,6 +280,34 @@ export class Audio {
   clack(far: number): void { const v = this.near(far, 14); if (v < 0.02) return; this.tone(0.5 * v, 420, 160, 0.07, 0, 'triangle'); this.hiss(0.6 * v, 4200, 1200, 0.07, 0, 'bandpass'); }
   /** A cracked ship's bell, slow and low. */
   toll(far: number, loud: number): void { const v = this.near(far, 45) * loud; if (v < 0.01) return; for (const [f, g, s] of [[196, 0.42, 3.2], [233, 0.2, 2.6], [392, 0.18, 1.9], [571, 0.12, 1.2], [1090, 0.06, 0.5]]) this.tone(g * v, f, f * 0.985, s); this.hiss(0.2 * v, 3000, 900, 0.05); }
+  /** Near, it cracks before it rolls. Far off there is only the roll, low and long. */
+  thunder(far: number): void {
+    const v = this.near(far, 420); if (v < 0.02) return;
+    const close = Math.max(0, 1 - far / 260);
+    this.music?.give(v);
+    if (close > 0) { this.hiss(1.1 * close, 7000, 900, 0.12); this.hiss(0.9 * close, 3800, 300, 0.4, 0.05); this.tone(1 * close, 140, 28, 0.9, 0.03); }
+    this.hiss(0.9 * v, 260 + close * 500, 60, 2.6, 0.06);
+    for (let i = 0; i < 5; i++) { const at = 0.35 + i * 0.5 + Math.random() * 0.35; this.hiss((0.65 - i * 0.1) * v, 170 + Math.random() * 120, 50, 1.4, at); this.tone((0.4 - i * 0.06) * v, 52 + Math.random() * 16, 30, 1.2, at, 'triangle'); }
+  }
+  /** The masthead before it is struck: a dry crackle that quickens. */
+  hum(k: number): void { if (!this.near(0, 1)) return; this.hiss(0.1 + 0.14 * k, 6500, 5200, 0.03, 0, 'highpass'); this.tone(0.05 + 0.06 * k, 940 + k * 500, 930 + k * 520, 0.09, 0, 'sawtooth'); }
+  private blow: { rain: GainNode; wind: GainNode; pitch: BiquadFilterNode } | undefined;
+  /** Rain and wind, for as long as they last. Two loops of the one noise, made the first time there is any. */
+  weather(rain: number, wind: number): void {
+    const c = this.ctx;
+    if (c?.state !== 'running' || (!this.blow && rain + wind < 0.15)) return;
+    if (!this.blow) {
+      const loop = (type: BiquadFilterType, f: number, q: number, rate: number): [GainNode, BiquadFilterNode] => {
+        const n = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain();
+        n.buffer = this.noise; n.loop = true; n.playbackRate.value = rate; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0;
+        n.connect(b).connect(g).connect(this.groups.effects!); n.start();
+        return [g, b];
+      }, [r] = loop('bandpass', 2600, 0.35, 1), [w, pitch] = loop('bandpass', 320, 1.6, 0.62);
+      this.blow = { rain: r, wind: w, pitch };
+    }
+    const { blow } = this, t = c.currentTime;
+    blow.rain.gain.setTargetAtTime(rain * 0.075, t, 0.4); blow.wind.gain.setTargetAtTime(Math.max(0, wind - 0.12) * 0.3, t, 0.35); blow.pitch.frequency.setTargetAtTime(240 + wind * 330, t, 0.5);
+  }
   /** Timbers under strain. */
   groan(far: number, loud: number): void { const v = this.near(far, 20) * loud; if (v < 0.02) return; this.tone(0.3 * v, 62, 108, 0.75, 0, 'sawtooth'); this.tone(0.2 * v, 91, 57, 0.9, 0.1, 'sawtooth'); this.hiss(0.3 * v, 700, 220, 0.8, 0, 'bandpass'); }
   stomp(far: number, loud: number): void { const v = this.near(far, 18) * loud; if (v < 0.02) return; this.tone(0.8 * v, 92, 32, 0.3); this.hiss(0.45 * v, 900, 120, 0.28); }

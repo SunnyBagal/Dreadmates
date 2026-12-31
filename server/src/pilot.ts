@@ -1,4 +1,4 @@
-import { PLACE, HELM, ISLANDS, MAW, RIDE, ROCKS, SWELL, TRIM_MAX, WORLD_RADIUS, approach, berthOf, clamp, windDirection, wrapAngle, type Island, type Maw, type ShipDef, type Swell } from '@dreadmates/shared';
+import { PLACE, HELM, ISLANDS, MAW, RIDE, ROCKS, SHOALS, SWELL, TRIM_MAX, WORLD_RADIUS, approach, berthOf, clamp, windDirection, wrapAngle, type Island, type Maw, type ShipDef, type Swell } from '@dreadmates/shared';
 import type { Sim } from './foe.ts';
 import { Duel, type War } from './brain/duel.ts';
 
@@ -27,12 +27,14 @@ export function safeHeading(d: ShipDef, s: Sim, want: number, shy = 8, bound?: I
 }
 /** The rocks and islands near enough to matter: which way each lies, how wide a berth it needs to either side of that, and how far off it is. Used again at every call. */
 const ats: number[] = [], clears: number[] = [], gaps: number[] = [];
+/** Everything round to keep off: the rocks, and the sand bars that lie wide of an island. */
+const STANDS = [...ROCKS, ...SHOALS];
 function arcs(d: ShipDef, s: Sim, shy: number, bound: Island | undefined, more: number): number {
   // A bigger ship answers more slowly, so she looks further ahead and passes wider. So does one that wind or wave drives faster than she sails.
   const room = d.beam * 2.5 + 2.9, look = 25 + (d.bow - d.stern) * 2.4 + more + Math.max(0, s.speed - d.handling.top) * 8;
   let count = 0;
-  for (let n = 0; n < ROCKS.length + ISLANDS.length; n++) {
-    const isle = ISLANDS[n - ROCKS.length], r = isle ?? ROCKS[n], wide = isle ? isle.r * 1.1 + shy : r.r;
+  for (let n = 0; n < STANDS.length + ISLANDS.length; n++) {
+    const isle = ISLANDS[n - STANDS.length], r = isle ?? STANDS[n], wide = isle ? isle.r * 1.1 + shy : r.r;
     if (isle && isle === bound) continue;
     const rx = r.x - s.x, rz = r.z - s.z, away = Math.hypot(rx, rz), gap = away - wide;
     if (gap > look) continue;
