@@ -93,7 +93,7 @@ export class Env {
     this.fill.color.copy(u.uZenith.value).lerp(u.uHorizon.value, 0.45).lerp(STARLIGHT, dark);
     this.fill.groundColor.copy(u.uDeep.value).lerp(u.uHorizon.value, 0.35).lerp(DECKLIGHT, dark);
     // Lightning lights the whole deck for a blink.
-    this.fill.intensity = lerp(2.9 + k * 2.6, 0.5 + k * 0.1, dark) + flash * lerp(1.5, 3.4, dark);
+    this.fill.intensity = lerp(2.9 + k * 2.6, 0.5 + k * 0.1, dark) + flash * lerp(2.4, 4.6, dark);
     this.fog.color.copy(u.uHorizon.value).lerp(u.uZenith.value, 0.25);
     if (dark > 0) this.fog.color.lerp(film(this.night.copy(u.uHorizon.value).lerp(u.uBand.value, 0.25).addScalar(flash * 0.05), EXPOSURE), dark);
     this.fog.density = h.haze;
@@ -167,9 +167,9 @@ vec3 skyBase(vec3 d) {
   c += uSun * mix(1.0, 0.16, uDark) * (pow(s, 6.0) * 0.2 + pow(s, 48.0) * 0.5 + pow(s, 400.0) * 0.9) * (0.12 + 0.88 * clear);
   // The storm's bank: slate, darkest at the foot, where its rain hides the horizon.
   c = mix(c, slateOf() * mix(vec3(0.42, 0.46, 0.56), vec3(0.3, 0.34, 0.42), smoothstep(0.3, 0.0, h)), bankOf(d, 0.0) * 0.9);
-  // Lightning lights the sky it falls from most, and all of it a little.
-  float toward = 0.25 + 0.75 * pow(max(0.0, dot(d.xz, uBolt.xy)), 6.0);
-  c += vec3(0.5, 0.62, 0.85) * uBolt.z * toward * mix(0.3, 0.2, uDark);
+  // Lightning lights the whole sky, and most of all where it falls. The sea mirrors it, for this is the sky it looks up.
+  float toward = 0.5 + 0.5 * pow(max(0.0, dot(d.xz, uBolt.xy)), 4.0);
+  c += vec3(0.5, 0.62, 0.85) * uBolt.z * toward * mix(0.46, 0.36, uDark);
   return c;
 }`;
 
