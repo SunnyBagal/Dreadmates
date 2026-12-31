@@ -1,12 +1,12 @@
-// A whole voyage as a crew plays it, from wherever it begins to the chest sold: T to the island on the map, ashore, dig, carry, T to the trader, sell, and whatever comes in between, raiders too. Real keys. Nothing is helped, but a test server has to be told to let raiders come as they do for players. The weather stays fair: storms and tornadoes of their own are not seen here. The script reads where things are and turns the head.
-//   PORT=3106 CLIENT=5706 OUT=<folder> DM_LONG=28 tools/turn.sh share tools/with.sh node tools/proofs/voyage.mjs [good|far] [people: 1 to 4] [ship level] [seed] [mates of a lone player: 0 to 3] [minutes at most] [voyages in a row]
+// A whole voyage as a crew plays it, from wherever it begins to the chest sold: T to the island on the map, ashore, dig, carry, T to the trader, sell, and whatever comes in between, raiders too. Real keys. Nothing is helped, but a test server has to be told to let raiders come as they do for players. The weather stays fair unless the last word is `weather`. The script reads where things are and turns the head.
+//   PORT=3106 CLIENT=5706 OUT=<folder> DM_LONG=28 tools/turn.sh share tools/with.sh node tools/proofs/voyage.mjs [good|far] [people: 1 to 4] [ship level] [seed] [mates of a lone player: 0 to 3] [minutes at most] [voyages in a row] [weather: storms and tornadoes come by themselves too]
 import { FRAME, HEROES, HERO, ISLANDS, LINEUP, STATION, TRADER, TRADER_AT, digSite, inHaven } from '../../shared/src/index.ts';
 import { FOE } from '../../server/src/foe.ts';
 import { RAID } from '../../server/src/battle.ts';
 import { crew, wait } from '../crewplay.mjs';
-const [line = 'far', people = '1', level = '4', seed = '1', hired = '0', most = '24', trips = '1'] = process.argv.slice(2), n = Number(people), tag = `${line}-${n}p-ship${level}-${seed}`; let bad = 0;
+const [line = 'far', people = '1', level = '4', seed = '1', hired = '0', most = '24', trips = '1', sky = ''] = process.argv.slice(2), n = Number(people), tag = `${line}-${n}p-ship${level}-${seed}`; let bad = 0;
 const say = (ok, t) => { if (!ok) bad++; console.log(`${ok ? 'yes' : 'NO '}  ${tag}: ${t}`); return ok; }, f0 = (x) => (x ?? NaN).toFixed(0), who = [HERO.ROOK, HERO.JUNO, HERO.TULLY, HERO.EMBER].slice(0, n);
-const c = await crew(who, { line, seed: Number(seed), query: `&ship=${level}&drawn=1`, width: 1120, height: 630 }), [a, ...rest] = c.ps, began = Date.now(), log = (t) => console.log(`     ${f0((Date.now() - began) / 1000).padStart(5)} s  ${t}`);
+const c = await crew(who, { line, seed: Number(seed), query: `&ship=${level}&drawn=1${sky === 'weather' ? '&tempest=1' : ''}`, width: 1120, height: 630 }), [a, ...rest] = c.ps, began = Date.now(), log = (t) => console.log(`     ${f0((Date.now() - began) / 1000).padStart(5)} s  ${t}`);
 if (n === 1 && Number(hired)) await a.evaluate((t) => window.__dm.net().hire(t), [HERO.JUNO, HERO.TULLY, HERO.EMBER].slice(0, Number(hired)));
 await c.send(a, { next: RAID.wait });
 for (const p of c.ps) await p.evaluate(() => {
@@ -20,9 +20,9 @@ for (const p of c.ps) await p.evaluate(() => {
     if (window.shoots && me.frame === 0 && foe?.fencers) for (let i = 0; i < 4; i++) if (foe.men >> i & 1) { const g = D.fight().foes[0].crew[i].group.matrixWorld.elements; to = { x: g[12], z: g[14] }; low = Math.atan2(g[13] + 1.05 - e.y - 1.54, Math.hypot(g[12] - e.x, g[14] - e.z)); break; }
     if (to) { D.controls.yaw = Math.atan2(to.x - e.x, to.z - e.z) - (me.frame === 0 ? D.pose.heading : 0); D.controls.pitch = low; } }, 16);
 });
-const look = (p) => p.evaluate(() => { const D = window.__dm, n = D.net(), v = n.voyage, me = D.self(), e = D.memory[n.slot].feet, o = v.loot[0], f = v.foes[0], h = D.handy(); return { frame: me.frame, load: me.load, station: me.station, act: h.act, item: h.item, x: e.x, y: e.y, z: e.z, lx: me.x, lz: me.z, rifle: me.rifle, hp: v.hp[n.slot] ?? 100, slot: n.slot, site: v.site, chest: { by: o.by, frame: o.frame, deep: o.deep, x: o.x, z: o.z, kind: o.kind }, foe: f?.is ? { is: f.is, men: f.men & 15, hull: f.hull, far: f.ship ? Math.hypot(f.ship.x - v.ship.x, f.ship.z - v.ship.z) : NaN } : undefined, gold: v.gold, trip: v.voyage, sx: D.pose.x, sz: D.pose.z, speed: v.ship.speed, anchor: v.ship.anchor, flood: v.ship.flood, hull: v.hull, storm: v.storm, bo: document.getElementById('bo')?.textContent ?? '', said: window.said.splice(0) }; });
+const look = (p) => p.evaluate(() => { const D = window.__dm, n = D.net(), v = n.voyage, me = D.self(), e = D.memory[n.slot].feet, o = v.loot[0], f = v.foes[0], h = D.handy(); return { frame: me.frame, load: me.load, station: me.station, act: h.act, item: h.item, x: e.x, y: e.y, z: e.z, lx: me.x, lz: me.z, rifle: me.rifle, hp: v.hp[n.slot] ?? 100, slot: n.slot, site: v.site, chest: { by: o.by, frame: o.frame, deep: o.deep, x: o.x, z: o.z, kind: o.kind }, foe: f?.is ? { is: f.is, men: f.men & 15, hull: f.hull, far: f.ship ? Math.hypot(f.ship.x - v.ship.x, f.ship.z - v.ship.z) : NaN } : undefined, gold: v.gold, trip: v.voyage, sx: D.pose.x, sz: D.pose.z, speed: v.ship.speed, anchor: v.ship.anchor, flood: v.ship.flood, hull: v.hull, storm: v.storm, wind: v.tornado?.from ? Math.hypot(v.tornado.x - v.ship.x, v.tornado.z - v.ship.z) : undefined, bo: document.getElementById('bo')?.textContent ?? '', said: window.said.splice(0) }; });
 let keys = new Set(); const hold = async (k, on) => { if (on === keys.has(k)) return; on ? keys.add(k) : keys.delete(k); await a.keyboard[on ? 'down' : 'up'](k); }, still = async () => { for (const k of [...keys]) await hold(k, false); }, aim = (to) => a.evaluate((t) => { window.aim = t; }, to), press = async (k) => { await a.keyboard.press(k, { delay: 60 }); await wait(line === 'far' ? 450 : 250); };
-let s = await look(a), ordered = 0, target = '', mark = { x: s.x, z: s.z, t: Date.now() }, dodge = 0, told = 0, phase = '', raids = 0, lost = 0, foe = false, storm = false, sold = 0, open = 0, tick = began, stuck = 0, tries = new Map();
+let s = await look(a), ordered = 0, target = '', mark = { x: s.x, z: s.z, t: Date.now() }, dodge = 0, told = 0, phase = '', raids = 0, lost = 0, foe = false, storm = false, twist = false, sold = 0, open = 0, tick = began, stuck = 0, tries = new Map();
 const to = (t) => { if (t !== phase) { phase = t; log(t); } }, gold = s.gold, trip = s.trip;
 /** On foot or swimming towards a place. One who gets nowhere tries a jump and a step aside, as anybody would. */
 const go = async (x, z, swim = false) => {
@@ -51,7 +51,8 @@ while (Date.now() < stop) {
   // Seconds of open sea, which is what brings a raider: 75 of them. Not in a fight, at anchor, or in an island's own waters.
   { const now = Date.now(); if (!s.foe && s.anchor < 0.6 && !inHaven(s.sx, s.sz)) open += (now - tick) / 1000; tick = now; }
   if (s.trip - trip > sold) { sold = s.trip - trip; target = ''; log(`chest ${sold} sold; so far ${raids} raids, ${lost} ships lost, ${f0(open)} s of open sea; the next lies on ${isle().i.name}`); if (sold >= Number(trips)) { end = 'sold'; break; } }
-  if (s.storm > 0.6 && !storm) { storm = true; log('a storm came by itself'); await c.shot(a, `${tag}-storm`); } if (s.storm < 0.1) storm = false;
+  if (s.storm > 0.6 && !storm) { storm = true; log('a storm came by itself'); await c.shot(a, `${tag}-storm`); } if (s.storm < 0.1 && storm) { storm = false; log('the storm is over'); }
+  if ((s.wind !== undefined) !== twist) { twist = !twist; log(twist ? `a tornado came by itself, ${f0(s.wind)} m from her` : 'the tornado is gone'); if (twist) await c.shot(a, `${tag}-tornado`); }
   if (!!s.foe !== foe) { foe = !!s.foe; if (foe) { raids++; log(`raid ${raids}`); } else { log(`she is gone, our hull ${f0(s.hull * 100)}%, water ${f0(s.flood * 100)}%`); target = ''; } }
   if (s.hp <= 0 || s.station === STATION.DOWN) { await still(); if (s.act && Date.now() > told) { told = Date.now() + 5000; } continue; }
   const fighting = s.foe?.is === FOE.SAILING && s.foe.far < 160;
@@ -62,6 +63,7 @@ while (Date.now() < stop) {
   }
   const mine = s.chest.by === s.slot + 1, aboard = s.chest.frame === FRAME.SHIP && !s.chest.by, { d, i } = isle();
   // Up her side only when the deck is where we mean to be: the end of a pier offers it too.
+  if (s.act === 'rescue') { await still(); to('holding F to wake aboard'); await a.keyboard.down('KeyF'); await wait(4000); await a.keyboard.up('KeyF'); await wait(1500); continue; }
   if (s.act === 'climb' && (aboard ? !near(TRADER) || s.frame === FRAME.WATER : mine ? !near(TRADER) : !near(i))) { await still(); await press('KeyF'); await wait(600); continue; }
   if (s.frame === FRAME.WATER && !(s.chest.by === s.slot + 1) && !near(isle().i)) { to('swimming to the ship'); await go(s.sx, s.sz, true); continue; }
   if (aboard) {
