@@ -110,9 +110,9 @@ describe('Saffron', () => {
 });
 
 describe('Juno', () => {
-  it('lets everyone see Figs go, and lands him where he meant to', () => { expect(J.errand(2)).toBe(J.FIGS_DOES.least); expect(J.errand(30)).toBeCloseTo(2); expect(J.hop(20, 0)).toBe(0); expect(J.hop(20, 1)).toBe(0); expect(J.hop(20, 0.5)).toBeGreaterThan(2); });
-  it('drives the family out sooner the more men are left to do it', () => {
-    const stay = (men: number) => { let left: number = J.FAMILY.lasts, t = 0; while (left > 0) { left = J.chasedOut(left, men, DT); t += DT; } return t; };
-    expect(stay(0)).toBeCloseTo(10, 0); expect(stay(3)).toBeLessThan(7); expect(stay(2)).toBeLessThan(stay(1)); expect(stay(9)).toBeCloseTo(stay(3), 1);
+  it('sends her heart dead straight, at one pace, and no further than it says', () => {
+    const o = { x: 1, y: 2, z: 3 }, d = { x: 0.6, y: 0, z: 0.8 }, at = (t: number) => { const a = { x: 0, y: 0, z: 0 }; J.heartAt(o, d, t, a); return Math.hypot(a.x - o.x, a.y - o.y, a.z - o.z); };
+    expect(at(0)).toBe(0); expect(at(0.5)).toBeCloseTo(J.HEART.speed * 0.5); expect(at(1)).toBeCloseTo(at(0.5) * 2); expect(at(99)).toBeCloseTo(J.HEART.reach);
+    const a = J.heartAt(o, d, 1, { x: 0, y: 0, z: 0 }); expect((a.x - o.x) / (a.z - o.z)).toBeCloseTo(0.75); expect(a.y).toBe(2);
   });
 });

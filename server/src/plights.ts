@@ -1,6 +1,6 @@
 import { PLIGHT, VERB, type Vec3 } from '@dreadmates/shared';
 
-const VERBS = 6;
+const VERBS = 7;
 /** What is being done to a number of enemies, and for how much longer. Each enemy asks here, and decides for itself what it means. */
 export class Plights {
   private left: Float32Array; private force: Float32Array; private src: Float32Array;
@@ -31,7 +31,7 @@ export class Plights {
     return out.x !== 0 || out.z !== 0;
   }
   /** Bits of PLIGHT, for all to see. */
-  bits(i: number): number { return (this.on(i, VERB.HOLD) ? PLIGHT.HELD : 0) | (this.on(i, VERB.BLIND) ? PLIGHT.BLIND : 0) | (this.on(i, VERB.BURN) ? PLIGHT.BURNING : 0) | (this.on(i, VERB.DAZE) ? PLIGHT.DAZED : 0); }
+  bits(i: number): number { return (this.on(i, VERB.HOLD) ? PLIGHT.HELD : 0) | (this.on(i, VERB.BLIND) ? PLIGHT.BLIND : 0) | (this.on(i, VERB.BURN) ? PLIGHT.BURNING : 0) | (this.on(i, VERB.DAZE) ? PLIGHT.DAZED : 0) | (this.on(i, VERB.CHARM) ? PLIGHT.CHARMED : 0); }
   lift(i: number, verb: number): void { this.left[i * VERBS + verb] = 0; }
   clear(i?: number): void { if (i === undefined) this.left.fill(0); else this.left.fill(0, i * VERBS, (i + 1) * VERBS); }
 }

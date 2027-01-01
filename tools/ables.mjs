@@ -179,8 +179,9 @@ const S = {
     for (let i = 0; i < 4; i++) { await wait(p, 200); await shot(p, `supper-eyes-${i}`); log('supper', await p.evaluate(() => [...window.__dm.net().voyage.foes[0].fencers].map((m) => m.plight))); }
     await p.evaluate(() => window.__dm.thirdPerson(true)); await wait(p, 300); await shot(p, 'supper-behind'); await her(p, -6, 5, 5); await wait(p, 300); await shot(p, 'supper-beside');
   },
-  async cousins() {
-    const p = await sea(8, 22); await send(p, { place: [1, 1.5, 0.6], ult: 100 }); await aim(p); await wait(p, 500); await p.keyboard.press('x'); await wait(p, 3200); await her(p, -8, 6, -4); await wait(p, 400); await shot(p, 'cousins'); log('cousins', await works(p));
+  /** All her men at each other's throats, and a heart over every head. */
+  async hearts() {
+    const p = await sea(8, 22); await send(p, { place: [1, 1.5, 0.6], ult: 100 }); await aim(p); await wait(p, 500); await p.keyboard.press('q'); await wait(p, 200); await shot(p, 'heart'); await wait(p, 900); await p.keyboard.press('x'); await wait(p, 3200); await her(p, -8, 6, -4); await wait(p, 400); await shot(p, 'hearts'); log('hearts', await p.evaluate(() => [...window.__dm.net().voyage.foes[0].fencers].map((m) => m.plight)));
   },
 };
 await Promise.all((process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(S)).map((n) => S[n]().catch((e) => log(n, 'FAILED', e.message.slice(0, 300)))));

@@ -1,4 +1,4 @@
-import { ACT, BLOWS_ON, BOON, BTN, EYE, FIGS_DOES, FOE_MEN, FRAME, GRAPPLE, HERO, HOOK, HP, BOMB, IRON, PLIGHT, RAIDER, RAIDERS, STATION, STICKY, WORK, aimHook, bursting, flyBall, groundHeight, hullHalfWidth, leakage, lob, lobbed, mayAble, noCatch, onShip, sees, shipToWorld, worldToShip, wrapAngle, type Catch, type Pose, type Vec3 } from '@dreadmates/shared';
+import { ACT, BLOWS_ON, BOON, BTN, EYE, FOE_MEN, FRAME, GRAPPLE, GUARD, HEART, HERO, HOOK, HP, BOMB, IRON, PLIGHT, RAIDER, STATION, STICKY, WORK, aimHook, bursting, flyBall, groundHeight, hullHalfWidth, leakage, lob, lobbed, mayAble, noCatch, onShip, sees, shipToWorld, worldToShip, wrapAngle, type Catch, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Foe } from '../foe.ts';
 import type { Brains } from './brains.ts';
 import { flat, vec, type Mind } from './mind.ts';
@@ -89,22 +89,38 @@ function pot(b: Brains, m: Mind): boolean {
 /** Below what health, and how near. */
 const POTS = { below: 60, near: 4 } as const;
 
-/** How far off Juno sends Figs, a little inside his reach, and how near a friend a guardian must be. */
-const FETCH = { far: FIGS_DOES.reach - 3, by: 4.5 } as const;
-/** Juno sends Figs to the nearest raider with a musket who still has it, or into the face of a guardian that is on one of us. */
-export function figs(b: Brains, m: Mind): boolean {
-  const { p, body } = m, { st, battle } = b.world;
-  if (p.frame === FRAME.WATER) return false;
+/** How far off Juno trusts her arm, and how near a friend a guardian must be. */
+const WOO = { far: 34, by: 5 } as const;
+/** Juno throws her heart at the nearest raider who has a mate beside him to turn on, a little ahead of a ship under way, or at a guardian that is on one of us and has another near. */
+export function woo(b: Brains, m: Mind): boolean {
+  const { p, body } = m, { st, battle, def, pose, sea } = b.world;
+  if (p.frame === FRAME.WATER || p.load) return false;
   Object.assign(eye, b.at(p, eye)); eye.y += EYE;
-  let near: number = FETCH.far;
-  const look = (x: number, y: number, z: number): void => { const far = Math.hypot(x - eye.x, y - eye.y, z - eye.z); if (far < near && sees(eye, x, y, z)) { near = far; at.x = x; at.y = y; at.z = z; } };
-  // The first of her men is the captain, who has no musket.
-  if (p.frame !== FRAME.LAND) for (const f of battle.about()) for (let i = 1; i < FOE_MEN; i++) if (!((st.foes[f.id].fencers[i]?.plight ?? 0) & PLIGHT.BLIND) && f.crew?.stands(i, spot)) look(spot.x, spot.y + RAIDERS.tall * 0.55, spot.z);
-  if (p.frame === FRAME.LAND) for (const g of st.guards) if ((g.act === ACT.HUNTING || g.act >= ACT.SNAP) && g.act !== ACT.COVER && !(g.plight & PLIGHT.BLIND) && b.folk.some((o) => o.frame === FRAME.LAND && st.hp[o.slot] > 0 && Math.hypot(o.x - g.x, o.z - g.z) < FETCH.by)) look(g.x, groundHeight(g.x, g.z) + 1, g.z);
-  if (near >= FETCH.far) return false;
+  let near: number = WOO.far;
+  const look = (x: number, y: number, z: number): void => {
+    const far = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
+    if (far >= near || !sees(eye, x, y, z)) return;
+    dir.x = (x - eye.x) / far; dir.y = (y - eye.y) / far; dir.z = (z - eye.z) / far;
+    if (flyBall(eye, dir, far - 0.5, (u, v) => sea.height(u, v), [{ def, pose }], to) === 'none') { near = far; at.x = x; at.y = y; at.z = z; }
+  };
+  for (const f of battle.about()) {
+    const { crew } = f;
+    for (let i = 0; crew && i < FOE_MEN; i++) {
+      const { men } = crew.fencers;
+      if (crew.charms.on(i) || !crew.stands(i, spot) || !men.some((o, k) => k !== i && crew.up(k) && o.over === men[i].over)) continue;
+      // He is carried along by his ship while it is on its way.
+      const t = men[i].over ? 0 : Math.hypot(spot.x - eye.x, spot.z - eye.z) / HEART.speed;
+      look(spot.x + Math.sin(f.heading) * f.speed * t, spot.y + 1.2, spot.z + Math.cos(f.heading) * f.speed * t);
+    }
+  }
+  if (p.frame === FRAME.LAND) for (const g of st.guards) {
+    if (!(g.act === ACT.HUNTING || g.act >= ACT.SNAP) || g.act === ACT.COVER || g.plight & PLIGHT.CHARMED || g.kind === GUARD.BELLWARDEN || !b.folk.some((o) => o.frame === FRAME.LAND && st.hp[o.slot] > 0 && Math.hypot(o.x - g.x, o.z - g.z) < WOO.by)) continue;
+    look(g.x, groundHeight(g.x, g.z) + 1, g.z);
+  }
+  if (near >= WOO.far) return false;
   const yaw = Math.atan2(at.x - eye.x, at.z - eye.z), heading = b.heading(p);
-  body.aim(yaw, Math.asin((at.y - eye.y) / near), heading);
-  if (body.facing(yaw - heading, 0.4)) body.press(BTN.ABILITY);
+  body.aim(yaw, Math.asin(Math.max(-1, Math.min(1, (at.y - eye.y) / near))), heading);
+  if (body.facing(yaw - heading, 0.3)) body.press(BTN.ABILITY);
   return true;
 }
 
@@ -205,7 +221,7 @@ function harpoon(b: Brains, m: Mind): boolean {
 /** Metres off at which it is worth working out whether a keg would reach. */
 const LOB = 48;
 
-const QUICK: Readonly<Partial<Record<number, (b: Brains, m: Mind) => boolean>>> = { [HERO.EMBER]: keg, [HERO.TULLY]: shut, [HERO.GALE]: wall, [HERO.SILK]: straw, [HERO.SAFFRON]: pot, [HERO.JUNO]: figs, [HERO.MARLOW]: harpoon, [HERO.SMOKE]: flash };
+const QUICK: Readonly<Partial<Record<number, (b: Brains, m: Mind) => boolean>>> = { [HERO.EMBER]: keg, [HERO.TULLY]: shut, [HERO.GALE]: wall, [HERO.SILK]: straw, [HERO.SAFFRON]: pot, [HERO.JUNO]: woo, [HERO.MARLOW]: harpoon, [HERO.SMOKE]: flash };
 
 /** Could Rook's hook fetch something this far off, by the look of it? Not with a raider near: it might take hold of her instead. */
 export const throws = (b: Brains, m: Mind, a: { x: number; z: number }): boolean =>

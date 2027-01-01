@@ -5,6 +5,7 @@ import {
 import { Past, type ShotNews } from './arsenal.ts';
 import type { Blow } from './blows.ts';
 import { BOARD, Boarders } from './boarders.ts';
+import { Charms } from './charm.ts';
 import { Menders } from './menders.ts';
 import type { Foe } from './foe.ts';
 import { Fencers } from './fencers.ts';
@@ -28,6 +29,8 @@ export class Raiders implements Targets {
   /** Where each of them is, and what he does once there is steel to be used. */
   readonly fencers: Fencers;
   private menders: Menders; private boarders: Boarders;
+  /** Whom Juno has turned against the others. */
+  readonly charms: Charms;
   /** Seconds each still keeps his head down behind the rail, before he will think of it again, and how long a rifle has been on him. */
   private low = POSTS.map(() => 0); private bold = POSTS.map(() => 0); private felt = POSTS.map(() => 0);
   /** Her captain has picked up a fallen man's musket, or is on his way to it. */
@@ -37,7 +40,7 @@ export class Raiders implements Targets {
   /** Is nobody left who could sail her? One who is swimming back to her still counts. */
   get deserted(): boolean { return this.hp.every((n, i) => n <= 0 && !(this.swims[i] > 0)); }
   /** Is there a hand on her wheel? */
-  get steered(): boolean { return this.hp[0] > 0 ? !this.fetching : this.helm > 0 && this.hp[this.helm] > 0 && this.reached; }
+  get steered(): boolean { return this.hp[0] > 0 ? !this.fetching && !this.charms.on(0) : this.helm > 0 && this.hp[this.helm] > 0 && this.reached; }
   /** Which gunner has taken a fallen captain's wheel, or 0, whether he is at it yet, and how long nobody has had it. */
   private helm = 0; private reached = false; private vacant = 0;
   /** Does this one still stand? */
@@ -57,7 +60,8 @@ export class Raiders implements Targets {
   constructor(st: VoyageState, def: ShipDef, foe: Foe, foes: readonly Foe[], send: (type: string, m: unknown) => void, hurt: (p: PlayerSchema, by: number) => void, random: () => number = Math.random, cut: (p: PlayerSchema, b: Blow) => void = () => {}) {
     this.st = st; this.foe = foe; this.foes = foes; this.send = send; this.hurt = hurt; this.random = random;
     this.wood = [{ def, pose: { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0 } }];
-    this.fencers = new Fencers({ st, foe, send, random, plights: this.plights, hit: cut, ours: this.wood[0], feet: (p, out) => this.feet(p, this.wood[0].pose, out) });
+    this.charms = new Charms(this, POSTS.length, foes, send, random);
+    this.fencers = new Fencers({ st, foe, send, random, plights: this.plights, charms: this.charms, beset: (i) => { for (const f of foes) { const by = f.crew?.charms.against(this, i); if (by) return by; } return undefined; }, hit: cut, ours: this.wood[0], feet: (p, out) => this.feet(p, this.wood[0].pose, out) });
     this.menders = new Menders(foe, this.fencers);
     this.boarders = new Boarders(foe, this.fencers, send, (i) => { this.wound(i, 1e4); });
   }
@@ -67,7 +71,7 @@ export class Raiders implements Targets {
     this.wait = POSTS.map((_, i) => 3 + i * 1.7 + this.random() * 2);
     this.sore = 0; this.past.clear(); this.plights.clear(); this.swims.fill(0);
     this.low.fill(0); this.bold.fill(0); this.felt.fill(0); this.armed = false; this.fetching = 0; this.helm = this.vacant = 0; this.reached = false; this.fencers.gun(0);
-    this.fencers.muster(); this.menders.reset(); this.boarders.reset();
+    this.fencers.muster(); this.menders.reset(); this.boarders.reset(); this.charms.reset();
     this.foe.men = MEN.all;
   }
   /** Seconds for which a gunner of hers who has just been hit spoils the aim of her guns. */
@@ -76,10 +80,14 @@ export class Raiders implements Targets {
   get hands(): number { let n = 0; for (let i = 1; i < POSTS.length; i++) if (this.hp[i] > 0 && this.fencers.posted(i)) n++; return n; }
   /** Something stands between their muskets and us: how far along the way a ball meets it, or 2. */
   cover: (a: Vec3, b: Vec3) => number = () => 2;
+  /** Has Juno every one of them who still stands? */
+  get besotted(): boolean { return this.hp.some((n, i) => n > 0 && this.charms.on(i)) && this.hp.every((n, i) => n <= 0 || this.charms.on(i)); }
   /** How much of this one is left, 0 to 1. */
   health(i: number): number { return Math.max(0, this.hp[i]) / (i ? RAIDERS.health : RAIDERS.captain); }
+  /** And in points. */
+  left(i: number): number { return this.hp[i]; }
   /** Is he fit to come over to us? */
-  game(i: number): boolean { return this.fencers.keeper !== i && !this.boarders.beaten(i) && this.health(i) >= BOARD.enough; }
+  game(i: number): boolean { return !this.charms.on(i) && this.fencers.keeper !== i && !this.boarders.beaten(i) && this.health(i) >= BOARD.enough; }
   /** What everyone may see of it, in hundredths. A man on his feet has at least one. */
   private tell(): void { const all = this.st.foes[this.foe.id].fencers; for (let i = 0; i < POSTS.length; i++) { const n = Math.ceil(this.health(i) * 100); if (all[i].hp !== n) all[i].hp = n; } }
   /** So much back for each who still stands. */
@@ -105,6 +113,7 @@ export class Raiders implements Targets {
       this.relieve(dt);
       this.menders.step(this.spare, side);
       this.boarders.step(this.up, this.wood[0], (n) => this.health(n), this.st.tornado?.held === this.foe.id + 2);
+      this.charms.step(this.wood[0], sea, dt);
       this.fencers.step(this.up, side); this.tell();
       this.fetch(dt);
       POSTS.forEach((post, i) => {
@@ -114,7 +123,7 @@ export class Raiders implements Targets {
         const mark = quiet || this.foe.adrift || !here || p.x !== to || this.plights.on(i, VERB.BLIND) || low || this.foe.tricks.at(i) || this.foe.aces.at(i) ? undefined : this.mark(ours, i);
         // Nobody to shoot at: he waits with his musket down, ready to take aim.
         this.wait[i] = mark ? this.wait[i] - dt : Math.max(this.wait[i], RAIDERS.aim + 0.5);
-        const levels = mark !== undefined && this.wait[i] < RAIDERS.aim;
+        const levels = mark !== undefined && this.wait[i] < RAIDERS.aim || this.charms.levels(i);
         if (i) this.bit(MEN.aim << (i - 1), levels); else this.fencers.gun(levels ? 4 : 3);
         if (!mark || this.wait[i] > 0) return;
         this.wait[i] = RAIDERS.every + this.random() * RAIDERS.vary;
@@ -161,10 +170,10 @@ export class Raiders implements Targets {
   }
 
   /** On his feet, and not minding the wheel. */
-  private readonly spare = (i: number): boolean => i !== this.helm && this.hp[i] > 0;
+  private readonly spare = (i: number): boolean => i !== this.helm && this.hp[i] > 0 && !this.charms.on(i);
   /** Her captain is down. For a while she drifts, and that is what shooting him is worth. Then one of the gunners takes the wheel, and his gun is the slower for it. */
   private relieve(dt: number): void {
-    const { men } = this.fencers, { helm } = this, fit = (i: number): boolean => { const m = men[i]; return this.hp[i] > 0 && !m.over && !m.leap && !m.reel && !m.armed; };
+    const { men } = this.fencers, { helm } = this, fit = (i: number): boolean => { const m = men[i]; return this.hp[i] > 0 && !m.over && !m.leap && !m.reel && !m.armed && !this.charms.on(i); };
     if (helm && (this.hp[0] > 0 || !fit(helm) || !this.foe.sailing)) { if (this.hp[helm] > 0) this.fencers.recall(helm); this.helm = 0; this.reached = false; this.vacant = 0; return; }
     if (this.hp[0] > 0 || !this.foe.sailing) { this.vacant = 0; return; }
     const wheel = POSTS[0];
@@ -288,8 +297,9 @@ export class Raiders implements Targets {
     const m = ago > 0 ? this.past.at(ago) : undefined;
     if (this.sea && this.foe.boardable) for (let i = 0; i < POSTS.length; i++) if (this.hp[i] > 0) fn(i, m?.on ? shipToWorld(m.over[i] ? m.ours : m.pose, m.at[i].x, m.at[i].y + 0.9, m.at[i].z, this.d) : this.where(i, this.d, 0.9), 0.6);
   }
-  feel(id: number, verb: number, force: number, seconds: number, _slot: number, from: Vec3): number {
+  feel(id: number, verb: number, force: number, seconds: number, slot: number, from: Vec3): number {
     if (!(this.hp[id] > 0)) return 0;
+    if (verb === VERB.CHARM) this.charms.by[id] = slot;
     const share = FEELS[id] ?? 1, moves = verb === VERB.PULL || verb === VERB.PUSH;
     this.plights.lay(id, verb, moves ? force * share : force, moves ? seconds : seconds * share, from);
     if (verb !== VERB.BURN) { this.wait[id] = Math.max(this.wait[id], RAIDERS.aim + seconds * share); if (id > 0) this.bit(MEN.aim << (id - 1), false); }

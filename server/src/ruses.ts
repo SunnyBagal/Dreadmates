@@ -15,8 +15,8 @@ export interface Doll {
   thing?: boolean;
   /** Goes at a touch: a blast that would hurt somebody standing there is enough. */
   frail?: boolean;
-  /** It has been shot, cut or kicked. */
-  hit(): void;
+  /** It has been shot, cut or kicked: so hard, and which way, for whoever cares. */
+  hit(by?: number, x?: number, z?: number): void;
 }
 export const doll = (o: Pick<Doll, 'frame' | 'x' | 'y' | 'z' | 'girth' | 'tall' | 'draws' | 'thing' | 'frail' | 'hit'>): Doll => ({ slot: -1, yaw: 0, item: 0, charge: 0, blows: 0, guard: 0, cut: 0, station: 0, hero: 0, load: 0, ...o });
 

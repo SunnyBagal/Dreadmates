@@ -2,7 +2,7 @@ import { BTN, CHARGE, EYE, FRAME, HANDS, HERO, MOVES, ORDER, aimAt, mayAble, onS
 import type { PlayerSchema } from '../schema.ts';
 import type { Brains } from './brains.ts';
 import { flat, vec, type Mind } from './mind.ts';
-import { catches, figs, lays, sideOf, spears } from './quick.ts';
+import { catches, lays, sideOf, spears, woo } from './quick.ts';
 import { go } from './travel.ts';
 
 /** How far ahead of whoever asks the spot is that they mean, if they look at nothing nearer, and seconds a mate goes on trying. */
@@ -76,7 +76,7 @@ export function calling(b: Brains, m: Mind, dt: number): boolean {
   if (b.now > c.until || (ult ? b.world.st.ults[p.slot] < CHARGE.full : !mayAble(p))) { c.what = 0; return false; }
   const by = b.person(c.by);
   if (p.hero === HERO.SAFFRON && by && by.frame === p.frame && flat(by, p) > BESIDE && flat(by, p) < 25 && b.now < c.until - 1) { go(b, m, p.frame, by.x, by.y, by.z, BESIDE - 0.5, dt); return true; }
-  if (!ult && p.hero === HERO.JUNO && figs(b, m)) return true;
+  if (!ult && p.hero === HERO.JUNO && woo(b, m)) return true;
   const a = aim(b, m), heading = b.heading(p);
   body.aim(a.yaw, a.pitch, heading);
   if (!body.facing(a.yaw - heading, 0.2)) return true;

@@ -3,7 +3,7 @@
 // BO=0, VOYAGE=0, LIMIT=150 and RAW=1 (hands on their first evening) change that. HEROES=1,4 takes only those, and the pairs they are in. TRICK=1, 2 or 3 gives her captain smoke, red-hot shot or the boarding hook.
 // ACES=1 puts two heroes aboard each raider. MET=1 makes it a raid after the first of a voyage, and TWO=1 two raiders at once; both must go down then.
 // Nobody here is clever. They press Q when it is plainly the moment, and call an ultimate once it is full.
-import { ACE, BTN, DT, FRAME, ITEM, PLAY, aceAt, acePlay, dealAces, EYE, BOMB, FLEET, GUN, HANDS, HERO, IRON, RAIDER, STATION, WIND, WORK, heroOf, onShip, rng } from '@dreadmates/shared';
+import { ACE, BTN, DT, FRAME, ITEM, PLAY, aceAt, acePlay, dealAces, EYE, BOMB, FLEET, GUN, HANDS, HERO, IRON, RAIDER, STATION, SWOON, WIND, WORK, heroOf, onShip, rng } from '@dreadmates/shared';
 import { RAID } from '../../server/src/battle.ts';
 import { solve } from '../../server/src/mate.ts';
 import { TestRoom, idle } from './room.ts';
@@ -72,14 +72,14 @@ export function fight(heroes: readonly number[], seed: number, charge = 0, limit
         if (p.cool <= 0 && near && i % 20 === 0) {
           if (hero === HERO.GALE && !works(WORK.WIND) && Math.abs(Math.sin(input.yaw)) > Math.sin(WIND.bow)) { input.buttons |= BTN.ABILITY; o.qs++; }
           if ((hero === HERO.SAFFRON && !works(WORK.POT) || hero === HERO.SILK && room.state.hp[p.slot] < 60 && !works(WORK.STRAW)) && p.station >= STATION.CANNON) { p.station = STATION.NONE; p.grounded = true; at[k] = -1; input.buttons = BTN.ABILITY; o.qs++; }
-          if (hero === HERO.JUNO && far < 32) { input.aimPitch = Math.atan2(f.pose.y + RAIDER.deck + 0.9 - (room.pose.y + p.y + EYE), far); input.buttons |= BTN.ABILITY; o.qs++; }
+          if (hero === HERO.JUNO && far < 42) { input.aimPitch = Math.atan2(f.pose.y + RAIDER.deck + 1.2 - (room.pose.y + p.y + EYE), far); input.buttons |= BTN.ABILITY; o.qs++; }
           // Marlow puts a cask on her, and Smoke a bomb among her gunners, both over the drop.
           if (hero === HERO.MARLOW && far < 40) { input.aimPitch = Math.atan2(f.pose.y + RAIDER.deck - 0.6 - (room.pose.y + p.y + EYE), far) + IRON.gravity * far / (2 * IRON.speed ** 2) - IRON.up; input.buttons |= BTN.ABILITY; o.qs++; }
           if (hero === HERO.SMOKE && far < 27) { input.aimPitch = Math.atan2(f.pose.y + RAIDER.deck + 1 - (room.pose.y + p.y + EYE), far) + BOMB.gravity * far / (2 * BOMB.speed ** 2) - BOMB.up; input.buttons |= BTN.ABILITY; o.qs++; }
         }
         // Gale looks astern for it, so the wave meets us bow on, and she must not be lying the same way. Riding it carries us out of the fight.
         if (hero === HERO.GALE && full) input.aimYaw = s.heading + Math.PI;
-        const when = hero === HERO.TULLY ? s.flood > 0.6 : hero === HERO.ROOK ? far < 60 : hero === HERO.GALE ? near && Math.cos(f.heading - s.heading) < 0.3 : hero === HERO.JUNO ? far < 38 : hero === HERO.SAFFRON ? far < 20 : hero === HERO.SILK || hero === HERO.SMOKE ? far < 85 : hero === HERO.MARLOW ? far < 80 && far > 20 : near && off < 0.8;
+        const when = hero === HERO.TULLY ? s.flood > 0.6 : hero === HERO.ROOK ? far < 60 : hero === HERO.GALE ? near && Math.cos(f.heading - s.heading) < 0.3 : hero === HERO.JUNO ? far < SWOON.reach - 5 : hero === HERO.SAFFRON ? far < 20 : hero === HERO.SILK || hero === HERO.SMOKE ? far < 85 : hero === HERO.MARLOW ? far < 80 && far > 20 : near && off < 0.8;
         if (full && when && f.boardable && i % 20 === 0) { input.hands = HANDS.ULT; o.ults++; }
         go[id] = input;
       });

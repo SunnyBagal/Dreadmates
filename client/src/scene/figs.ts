@@ -115,15 +115,3 @@ export class FigsMesh {
     this.bones[0].position.y = JOINTS[0][1] - this.crouch;
   }
 }
-
-/** One of the family, caught in the middle of a bound, for drawing a dozen at once with a single call. */
-export function cousin(): THREE.BufferGeometry {
-  const m = new FigsMesh(new THREE.MeshStandardMaterial());
-  for (let i = 0; i < 40; i++) m.animate(FIGS.LEAP, i / 60, 4, 0, false, 1 / 60);
-  m.group.updateMatrixWorld(true); m.mesh.skeleton.update();
-  const g = new THREE.BufferGeometry(), from = m.mesh.geometry, at = from.getAttribute('position'), out = new Float32Array(at.count * 3), v = new THREE.Vector3();
-  for (let i = 0; i < at.count; i++) { m.mesh.applyBoneTransform(i, v.fromBufferAttribute(at as THREE.BufferAttribute, i)); v.toArray(out, i * 3); }
-  g.setAttribute('position', new THREE.BufferAttribute(out, 3)); g.setAttribute('color', from.getAttribute('color'));
-  g.computeVertexNormals();
-  return g;
-}

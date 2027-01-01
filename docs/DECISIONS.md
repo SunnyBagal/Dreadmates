@@ -341,3 +341,11 @@
 **With half her men down a raider mends at about a third of the speed,** so that beating her crew helps to sink her.
 
 **About one raid a voyage.** More of them take too much: at 1.7 raids a lone player lost the ship in 70% of voyages, at one in 44%. That was reckoned in round 7, when the fights were even; they are harder since fixes 1, and it has not been reckoned again. Good hands alone afford the Galleon by voyage 6, poor hands in 85% of cases within ten.
+
+**A charmed man is a raider's man with other eyes, nothing more.** Juno's heart and her "Fight Over Me" only change whom he goes for (`server/src/charm.ts`). He uses his own blade or musket, his blows go through the same door as ours, and what he kills counts for Juno's crew: looting, taking the ship and her ultimate all follow from that.
+- He picks the nearest living mate on his own deck. With none there, he shoots at one on another deck. With nobody left, or nothing to shoot with, he stands dazed.
+- The mate he goes for gives ground and raises his guard, but does not strike back, or one heart would do the work of two.
+- Her captain is free again after 0.6 of the time, and nobody has the wheel meanwhile. A charmed man does not board, mend, serve a gun or cut a line. With a whole crew charmed, no gun of hers fires.
+- On the island the two Skullbacks fight each other, and the one struck does fight back. The Bellwarden is only held for a second, and not again for 12. Nobody asleep is woken by it, and sharks do not feel it.
+- The heart does not bend and it costs the wait even when it misses. The words by the key allow for the way of his ship, so they tell the truth about a throw made now.
+- An enemy Juno still sends Figs to wet our powder.

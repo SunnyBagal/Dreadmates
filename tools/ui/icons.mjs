@@ -13,6 +13,8 @@ const put = (f, x = 0, y = 0, z = 0, a = 0, b = 0, c = 0) => { const A = cos(a),
 const pose = (parts, ...m) => parts.map((p) => ({ ...p, d: put(p.d, ...m), lines: p.lines && put(p.lines, ...m), mark: p.mark && put(p.mark, ...m), tint: p.tint && put(p.tint, ...m) }));
 
 const WOOD = [0.72, 0.44, 0.2], DARK = [0.45, 0.26, 0.13], IRON = [0.42, 0.45, 0.47], STEEL = [0.66, 0.73, 0.76], GOLD = [0.94, 0.66, 0.15], LEAF = [0.32, 0.55, 0.2], RED = [0.75, 0.16, 0.1], ROPE = [0.82, 0.65, 0.36], SEA = [0.2, 0.55, 0.62], BONE = [0.9, 0.82, 0.62];
+/** A plump heart, about `k` from its middle to its edge. */
+const love = (X, Y, z, k) => { const x = Math.abs(X) / k / 1.5, y = Y / k / 1.5 + 0.56, e = Math.max(x + y, 0) / 2, d = x + y > 1 ? len(x - 0.25, y - 0.75) - 0.3536 : Math.sqrt(Math.min(x * x + (y - 1) ** 2, (x - e) ** 2 + (y - e) ** 2)) * Math.sign(x - y); return (d + (z / k) ** 2 * 1.5) * k * 0.9; };
 const up = (n) => (x, y) => y * n, along = (n) => (x, y, z) => (y + z * 0.2) * n;
 
 function cask(paint, hoop, extra = []) {
@@ -209,13 +211,10 @@ export const ICONS = {
     ...[[-0.5, 0.35], [0.5, 0.35], [0, -0.5]].map(([a, c]) => ({ d: (x, y, z) => cap(x, y, z, [a * 0.8, -0.66, c * 0.8], [a * 1.1, -0.98, c * 1.1], 0.09, 0.06), col: IRON, dark: 0.25 })),
     ...[[-0.28, 0], [0.24, 1.6]].map(([a, p]) => ({ d: (x, y, z) => { const t = clamp((y - 0.45) / 0.6); return Math.max(len(x - a - 0.12 * sin(y * 8 + p), z) - 0.075 * sin(t * 3.1) - 0.004, -y + 0.45, y - 1.05) * 0.7; }, col: BONE, lines: (x, y) => y * 9, dark: -0.15 })),
   ], 0, 0, 0, 0, 0.34),
-  figs: () => [ // Figs himself, in his fez.
-    ...[-1, 1].map((q) => ({ d: (x, y, z) => ell(x - q * 0.66, y + 0.02, z + 0.1, 0.27, 0.31, 0.1), col: [0.5, 0.31, 0.17], tint: (x, y) => (len((x - q * 0.66) / 0.17, (y + 0.02) / 0.21) < 1 ? [0.92, 0.72, 0.52] : [0.5, 0.31, 0.17]), lines: (x, y) => (x + y) * 10 })),
-    { d: (x, y, z) => smin(ell(x, y - 0.06, z, 0.62, 0.57, 0.5), ell(x, y + 0.42, z - 0.12, 0.46, 0.36, 0.42), 0.15), col: [0.5, 0.31, 0.17], tint: (x, y) => (Math.min(len((Math.abs(x) - 0.2) / 0.27, (y - 0.03) / 0.29), len(x / 0.42, (y + 0.45) / 0.29)) < 1 ? [0.94, 0.75, 0.55] : [0.5, 0.31, 0.17]), lines: (x, y) => (y + 0.2 * x * x) * 11,
-      mark: (x, y) => Math.max(step(0.105, 0.085, len(Math.abs(x) - 0.2, y - 0.04)) * (len(Math.abs(x) - 0.17, y - 0.08) < 0.035 ? 0 : 1), step(0.035, 0.02, len(Math.abs(x) - 0.07, y + 0.29)), Math.abs(x) < 0.3 ? step(0.035, 0.015, Math.abs(y + 0.55 - x * x * 1.1)) : 0) },
-    { d: (x, y, z) => { const X = x - 0.12 - (y - 0.6) * 0.2; return Math.max(len(X, z) - 0.36 + 0.22 * (y - 0.6), Math.abs(y - 0.78) - 0.25) * 0.85; }, col: RED, lines: (x, y) => (x - y * 0.2) * 13 },
-    { d: (x, y, z) => Math.min(cap(x, y, z, [0.2, 1.02, 0.1], [0.58, 0.96, 0.2], 0.03), cap(x, y, z, [0.58, 0.96, 0.2], [0.62, 0.66, 0.2], 0.04, 0.085)), col: GOLD, lines: (x) => x * 16 },
-  ],
+  heart: () => pose([ // A heart on its way, with the wind of it behind.
+    { d: (x, y, z) => love(x - 0.14, y, z, 0.86), col: [0.86, 0.14, 0.3], tint: (x, y) => (len((x + 0.16) / 0.16, (y - 0.3) / 0.1) < 1 ? [1, 0.82, 0.84] : [0.86, 0.14, 0.3]), lines: (x, y) => (y + 0.35 * x * x) * 12 },
+    ...[[0.34, 0.42], [-0.02, 0.6], [-0.38, 0.34]].map(([h, l]) => ({ d: (x, y, z) => cap(x, y, z, [-0.66 - l * 0.55, h, -0.1], [-0.62, h, -0.1], 0.02, 0.06), col: GOLD, lines: (x) => x * 12 })),
+  ], 0, 0, 0, 0.12),
   wave: () => [ // A great wave curling over, and a small ship riding down its face.
     { d: (x, y, z) => { const face = len(x - 0.42, y - 0.12) - 0.62, back = len(x + 0.12, y + 0.42) - 1.02; return Math.max(Math.min(Math.max(back, -face, Math.abs(z) - 0.34), box(x, y + 0.82, z, 1.02, 0.18, 0.34, 0.1)), -y - 1, Math.abs(x) - 1.04) * 0.75; }, col: SEA, lines: (x, y) => len(x - 0.42, y - 0.12) * 14, dark: 0.04 },
     ...[[-0.3, 0.72, 0.19], [-0.02, 0.78, 0.18], [0.24, 0.7, 0.15], [0.42, 0.55, 0.12], [-0.56, 0.52, 0.14]].map(([a, b, r]) => ({ d: (x, y, z) => len(x - a, y - b, z - 0.12) - r, col: [0.95, 0.96, 0.9], lines: (x, y) => (x + y) * 9, dark: -0.18 })),
@@ -241,10 +240,10 @@ export const ICONS = {
       { d: (x, y, z) => { const t = clamp((y - b + 0.1) / h), r = w * Math.sqrt(t) * (1 - t) * 2.1 + 0.005; return Math.max(len(x - a - 0.1 * sin(y * 6 + a * 9) * t, (z + 0.05) * 1.6) - r, -y + b - 0.1, y - b - h) * 0.6; }, col: [1, 0.55, 0.12], tint: (x, y) => (Math.abs(x - a - 0.05 * sin(y * 6)) < w * 0.4 * (1 - clamp((y - b) / h)) ? [1, 0.88, 0.4] : [1, 0.52, 0.1]), lines: (x) => x * 10, dark: -0.22 },
     ]),
   ], -0.1, -0.12),
-  family: () => [[-0.5, 0.3, -0.3, 0.56], [0.52, 0.34, -0.3, 0.56], [0, -0.34, 0.3, 0.68]].flatMap(([a, b, c, k]) => ICONS.figs().map((p) => { // Figs, and more of the same.
-    const at = (f) => f && ((x, y, z) => f((x - a) / k, (y - b) / k, ((z ?? 0) - c) / k));
-    return { ...p, d: (x, y, z) => at(p.d)(x, y, z) * k, lines: at(p.lines) && ((x, y, z) => at(p.lines)(x, y, z) * k * 1.4), mark: at(p.mark), tint: at(p.tint) };
-  })),
+  swoon: () => [ // Two blades crossed over a heart.
+    ...[1, -1].flatMap((q) => pose(cutlass(), q * 0.05, -0.04, -0.22 - q * 0.08, q * 0.78)),
+    { d: (x, y, z) => love(x, y + 0.02, z - 0.2, 0.72), col: [0.86, 0.14, 0.3], tint: (x, y) => (len((x + 0.25) / 0.13, (y - 0.24) / 0.09) < 1 ? [1, 0.82, 0.84] : [0.86, 0.14, 0.3]), lines: (x, y) => (y + 0.35 * x * x) * 13, dark: -0.05 },
+  ],
   harpoon: () => [ // A whaling iron with its line made fast to the shaft.
     ...pose([
       { d: (x, y, z) => cap(x, y, z, [-1.05, 0, 0], [0.34, 0, 0], 0.085, 0.075), col: WOOD, lines: (x, y) => (y + 0.03 * sin(x * 6)) * 22 },

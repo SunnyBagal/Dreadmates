@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GUARD, GUARD_POSTS, PLIGHT, RAIDER, foeFrame } from '@dreadmates/shared';
+import { FOES, FOE_MEN, GUARD, GUARD_POSTS, PLIGHT, RAIDER, foeFrame } from '@dreadmates/shared';
 import type { View } from './part.ts';
 import { inWorld } from './place.ts';
 
@@ -9,8 +9,8 @@ const r = Math.random, off = (by: number): number => (r() - 0.5) * by, at = new 
 export interface Body { x: number; y: number; z: number; round: number; tall: number }
 const body: Body = { x: 0, y: 0, z: 0, round: 0, tall: 0 };
 
-/** Every enemy we can see on their feet, men and guardians, with what is laid on them. The same `Body` is used again for the next. */
-export function bodies(v: View, fn: (b: Body, plight: number) => void): void {
+/** Every enemy we can see on their feet, men and guardians, with what is laid on them and a number of their own. The same `Body` is used again for the next. */
+export function bodies(v: View, fn: (b: Body, plight: number, id: number) => void): void {
   for (const f of v.fight.foes) {
     if (!f.seen) continue;
     const men = v.net.voyage.foes[f.id]?.fencers;
@@ -18,7 +18,7 @@ export function bodies(v: View, fn: (b: Body, plight: number) => void): void {
       if (!(f.men.bits >> i & 1)) continue;
       f.crew[i].group.getWorldPosition(at);
       body.x = at.x; body.y = at.y; body.z = at.z; body.round = 0.38; body.tall = 1.7;
-      fn(body, men[i]?.plight ?? 0);
+      fn(body, men[i]?.plight ?? 0, f.id * FOE_MEN + i);
     }
   }
   const g = v.guards, told = v.net.voyage.guards as ArrayLike<{ plight?: number }> | undefined;
@@ -26,7 +26,7 @@ export function bodies(v: View, fn: (b: Body, plight: number) => void): void {
     if (!m.group.visible || g.dead(i) || !told[i]) return;
     const o = m.group.position, great = GUARD_POSTS[i].kind === GUARD.BELLWARDEN;
     body.x = o.x; body.y = o.y; body.z = o.z; body.round = great ? 0.9 : 0.75; body.tall = great ? 3.7 : 1.9;
-    fn(body, told[i].plight ?? 0);
+    fn(body, told[i].plight ?? 0, FOES * FOE_MEN + i);
   });
 }
 

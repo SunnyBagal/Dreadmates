@@ -22,12 +22,12 @@ describe('the powers of a mate, when somebody calls for them', () => {
     // It takes hold, and it is spent.
     expect(v.until(4, () => v.room.state.ults[v.slot] === 0)).toBeLessThan(4);
   }));
-  it.each(heroes.filter((h) => h !== HERO.NIX && h !== HERO.ROOK && h !== HERO.JUNO))('hero %i uses their ability when told to', (hero) => seeded(() => {
+  it.each(heroes.filter((h) => h !== HERO.NIX && h !== HERO.ROOK))('hero %i uses their ability when told to', (hero) => seeded(() => {
     const v = pair(hero, { foe: undefined }), has = charges(v.p);
     v.p.cool = 0; v.room.brains.order(v.a, ORDER.ABILITY, v.slot, 0.4, 0.05);
     expect(has).toBeGreaterThan(0); expect(v.until(9, () => charges(v.p) < MOVES[hero].q.charges)).toBeLessThan(9);
   }));
-  it('Rook throws his hook at what you look at, and Juno sends Figs to her gunners', () => seeded(() => {
+  it('Rook throws his hook at what you look at, and Juno her heart at one of her gunners', () => seeded(() => {
     const v = pair(HERO.ROOK, { foe: { far: 16, bearing: 1.57, heading: 0 } });
     v.room.brains.order(v.a, ORDER.ABILITY, v.slot, -1.57, 1.2); expect(v.said().at(-1)).toMatch(/Nothing there/);
     v.room.brains.order(v.a, ORDER.ABILITY, v.slot, 1.57, 0);
@@ -35,6 +35,7 @@ describe('the powers of a mate, when somebody calls for them', () => {
     // Off the rope again and back at work by himself.
     expect(v.until(12, () => v.p.station !== STATION.ROPE && v.p.grounded)).toBeLessThan(12);
     const j = pair(HERO.JUNO); j.room.brains.order(j.a, ORDER.ABILITY, j.slot, 1.57, 0); expect(j.until(9, () => charges(j.p) < 1)).toBeLessThan(9);
+    expect(j.until(2, () => [0, 1, 2, 3].some((i) => j.room.battle.foes[0].crew.charms.on(i)))).toBeLessThan(2);
   }));
   it('fill it as people do, say how far they are, and Bo owns that he has none', () => {
     const v = pair(HERO.EMBER); v.room.ables.ults.charge(v.slot, 40); expect(v.room.state.ults[v.slot]).toBeGreaterThanOrEqual(40);

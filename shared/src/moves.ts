@@ -1,4 +1,5 @@
 import { MAW } from './funnel.ts';
+import { HEART, SWOON } from './heroes/juno.ts';
 import { BOMB, FOG } from './heroes/smoke.ts';
 import { HERO, called } from './heroes.ts';
 
@@ -76,12 +77,12 @@ export const MOVES: Readonly<Record<number, { q: Quick; ult: Ultimate }>> = {
       cost: 'It burns 15 health going down, but never fells anyone.', answer: 'Sheer off, throw water, or jump into the sea.' },
   },
   [HERO.JUNO]: {
-    q: { name: 'Fetch!', wait: s(21), charges: 1, lasts: 4,
-      line: 'Figs goes for what she looks at: steals a gun, covers a guardian\'s eyes, or brings back loot.',
-      cost: 'He can do one thing at a time, and runs home if she falls.', answer: 'A friend beside the victim pulls him off in half the time.' },
-    ult: { name: 'The Whole Family', shout: 'Everybody, dinner!', warn: 1.4, lasts: 10,
-      line: 'A dozen monkeys swarm a raider: no gun fires, her sail drops, her wheel spins, and they bring back her goods and some of her planks.',
-      cost: 'Our own cannon frightens them off her.', answer: 'Every man still standing drives them out sooner.' },
+    q: { name: 'Heartbreaker', wait: s(24), charges: 1, lasts: HEART.charms,
+      line: 'Throws a heart, dead straight. The first enemy it meets turns on his nearest shipmate, and every blow he strikes is real.',
+      cost: 'It goes only where you aim it, and a miss costs as much as a hit.', answer: 'Get behind something solid. A charmed man with no mate left just stands there.' },
+    ult: { name: 'Fight Over Me', shout: 'Boys, fight over me!', warn: 1.4, lasts: SWOON.charms,
+      line: 'Every raider near enough loses his heart at once: no gun fires, and they go for one another with blade and musket.',
+      cost: 'One man alone has nobody to fight, and only stands dazed.', answer: 'Her captain shakes it off first. Or put Juno down before she has finished shouting.' },
   },
   [HERO.MARLOW]: {
     q: { name: 'Harpoon', wait: s(24), charges: 1, lasts: 4,
@@ -114,10 +115,10 @@ export const PAIRS: readonly Pair[] = [
   { id: 'flung', heroes: [HERO.GALE, HERO.ROOK], word: 'Flung!', line: 'Swinging with the wind behind him, Rook flies half as far again.' },
   { id: 'ram', heroes: [HERO.GALE, HERO.TULLY], word: 'Battering ram!', line: 'Bulwark up when the wind or the wave drives us into her: the harm is all hers.' },
   { id: 'smoked', heroes: [HERO.GALE, HERO.SILK], word: 'Smoked out!', line: "Wind carries the soot of a double over her whole deck." },
-  { id: 'picked', heroes: [HERO.SILK, HERO.JUNO], word: 'Picked clean!', line: 'While they watch a double, Figs steals twice.' },
+  { id: 'picked', heroes: [HERO.SILK, HERO.JUNO], word: 'Double date!', line: 'While they gape at a double, one heart turns two heads.' },
   { id: 'landing', heroes: [HERO.SAFFRON, HERO.ROOK], word: 'Hot landing!', line: 'Fed at the pot, Rook lands in a ring of fire.' },
   { id: 'done', heroes: [HERO.SAFFRON, HERO.EMBER], word: 'Well done!', line: 'A burning hand on the keg makes twice the blaze.' },
-  { id: 'delivery', heroes: [HERO.JUNO, HERO.NIX], word: 'Special delivery!', line: "Loot Figs drops in Nix's current swims home by itself." },
+  { id: 'delivery', heroes: [HERO.JUNO, HERO.NIX], word: 'Head over heels!', line: "On a ship in the whirlpool they are dizzy already, and a heart holds half as long again." },
   { id: 'nailed', heroes: [HERO.MARLOW, HERO.ROOK], word: 'Nailed it!', line: `Rook lands boots first on a man ${called(HERO.MARLOW)} has nailed down, and he does not get up.` },
   { id: 'hotiron', heroes: [HERO.MARLOW, HERO.SAFFRON], word: 'Strike while it is hot!', line: `Fed at the pot, ${called(HERO.MARLOW)}'s iron sets fire to whatever it bites.` },
   { id: 'fuse', heroes: [HERO.SMOKE, HERO.EMBER], word: 'Short fuse!', line: "A smoke bomb that bursts by Ember's keg sets it off at once." },
@@ -127,7 +128,7 @@ export const PAIRS: readonly Pair[] = [
 /** What stands in the world by somebody's ability. See `Work`. */
 export const WORK = {
   NONE: 0, KEG: 1, /** Rook's lines. `n` has a bit for each that still holds. */ LINES: 2, CHOIR: 3, /** Nix's whirlpool. `n` has a bit for each raider it has caught. */ MAW: 4, /** `n` is how many balls it can still take, `yaw` which side: 1 or -1. */ BULWARK: 5, /** The ship held up. */ SPARED: 6,
-  WIND: 7, WAVE: 8, STRAW: 9, FLEET: 10, POT: 11, SUPPER: 12, FIGS: 13, FAMILY: 14, /** Marlow's iron: in a man, or in a raider with a cask on its line. */ IRON: 15, WHALE: 16, /** Smoke's ball of smoke, and the fog about our ship. */ BOMB: 17, FOG: 18,
+  WIND: 7, WAVE: 8, STRAW: 9, FLEET: 10, POT: 11, SUPPER: 12, /** Marlow's iron: in a man, or in a raider with a cask on its line. */ IRON: 15, WHALE: 16, /** Smoke's ball of smoke, and the fog about our ship. */ BOMB: 17, FOG: 18,
 } as const;
 /** How many can stand at once. */
 export const WORKS = 12;
@@ -141,8 +142,8 @@ export function shutSide(works: ArrayLike<Work>): number { for (let i = 0; i < w
 export const BOON = { /** Blade, pistol and the next cannon burn. */ HOT: 1, UNSEEN: 2, FIRE: 4, /** Cannot be felled. */ SPARED: 8, /** Carries Ember's keg on their back. */ KEG: 16 } as const;
 
 /** What can be done to an enemy besides hurting them, and the marks everyone can see on one it is being done to. */
-export const VERB = { HOLD: 0, BLIND: 1, BURN: 2, PULL: 3, PUSH: 4, /** Struck silly: slow on their feet, and shooting wide. */ DAZE: 5 } as const;
-export const PLIGHT = { HELD: 1, BLIND: 2, BURNING: 4, DAZED: 8 } as const;
+export const VERB = { HOLD: 0, BLIND: 1, BURN: 2, PULL: 3, PUSH: 4, /** Struck silly: slow on their feet, and shooting wide. */ DAZE: 5, /** In love with Juno: he takes his own mates for the enemy. */ CHARM: 6 } as const;
+export const PLIGHT = { HELD: 1, BLIND: 2, BURNING: 4, DAZED: 8, CHARMED: 16 } as const;
 
 /** What an ultimate costs, and what fills it. Points; the slow trickle is by the second. */
 export const CHARGE = {

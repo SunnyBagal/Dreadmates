@@ -16,7 +16,7 @@ export const LOOKS: readonly Look[] = [
   { skin: 0xa36c49, coat: 0x20385a, trim: 0xe0a63c, legs: 0x1a2136, hair: 0xe9eef2, belly: 0.88 }, // Gale: hair and cloak blown to one side, the star of a compass behind her, lightning
   { skin: 0xe3c7ab, coat: 0x47245f, trim: 0xd9b64a, legs: 0x18121e, hair: 0x18121b, belly: 0.84 }, // Silk: a collar like bat's wings, a stovepipe hat, half a cracked mask
   { skin: 0x8a5436, coat: 0xeaa92c, trim: 0xf6ecdb, legs: 0x8f2f2c, hair: 0x2a1512, belly: 1 }, // Saffron: a mane of dark waves under a scarf, a laced bodice, swinging skirts, a copper pot
-  { skin: 0xdba27a, coat: 0xc93f7c, trim: 0x5ec0a5, legs: 0x4a3b63, hair: 0x5f2c17, belly: 0.9 }, // Juno: a long swept ponytail, leather straps, somebody's carpet on her back
+  { skin: 0xdba27a, coat: 0xb0162c, trim: 0x1c171d, legs: 0x1f1a21, hair: 0x20151b, belly: 0.9 }, // Juno: black hair up through a golden clasp, a fringe, red and black, a heart at her throat
   { skin: 0xc48b68, coat: 0x2f4d52, trim: 0xe6dcc3, legs: 0x23282b, hair: 0x8e9092, belly: 1.16 }, // Marlow: the jaw of a whale over her shoulders, his ribs on her chest, irons on her back
   { skin: 0xc08a62, coat: 0x443f4c, trim: 0xff7a2a, legs: 0x131116, hair: 0x1a171c, belly: 0.86 }, // Smoke: a hood like a spearhead, a storm lantern for a face, a burnt coat with smoke climbing off it
 ];
@@ -103,11 +103,11 @@ export function manner(v: CrewView, w: Float32Array, stride: number): number {
     add(B.armL, -0.1 - s * 0.3 * walk, 0, 0.1); add(B.armR, -0.1 + s * 0.3 * walk, 0, -0.1); add(B.handL, -0.22); add(B.handR, -0.22);
     return 0.02 * walk * (1 - Math.abs(s));
   }
-  // Juno: never still. Bounces at rest, skips when walking, and looks round at whoever sits on the shoulder.
-  const look = now(6, 2.2) * still, hop = Math.abs(Math.sin(t * 3.1)) * 0.035 * still;
-  add(B.torso, 0.06 * walk, look * 0.12, -look * 0.05); add(B.head, 0, look * 0.75, look * 0.12);
-  add(B.armL, -s * 0.3 * walk, 0, 0.12); add(B.armR, s * 0.3 * walk - look * 0.7, look * 0.4, -0.12); add(B.handR, -look * 1.3); add(B.handL, -0.3); add(B.handR, -0.3);
-  add(B.legL, s * 0.18 * walk - 0.05); add(B.legR, -s * 0.18 * walk - 0.05); add(B.footL, 0.1); add(B.footR, 0.1);
-  return hop + Math.abs(s) * 0.07 * walk;
+  // Juno: one hand on the hip, her weight on one leg and her chin up. Walking, the hips swing. Now and then she turns to whoever sits on the shoulder.
+  const look = now(8, 2.4) * still, breath = Math.sin(t * 1.7) * 0.02 * still, sway = Math.sin(t * 0.8) * 0.02 * still;
+  add(B.hips, 0, 0.1 * still + s * 0.1 * walk, 0.06 * still + sway + s * 0.05 * walk); add(B.torso, -0.07 * still + breath, -0.12 * still - s * 0.14 * walk, -0.1 * still - sway * 1.6 - s * 0.07 * walk); add(B.head, 0.02 * still - breath, 0.1 * still + look * 0.6, 0.07 * still + look * 0.1);
+  add(B.armR, 0.3 * still + s * 0.3 * walk, 0, -0.62 * still - 0.14 * walk); add(B.handR, -1.05 * still - 0.3 * walk, 0, 0.8 * still); add(B.armL, 0.06 * still - s * 0.3 * walk - look * 0.3, 0, 0.16); add(B.handL, -0.3 - look * 0.4);
+  add(B.legR, 0.02 * still, 0, -0.07 * still); add(B.legL, -0.16 * still, 0.12 * still, 0.05 * still); add(B.footL, 0.24 * still); add(B.footR, 0.03 * still);
+  return -0.012 * still + Math.abs(s) * 0.02 * walk;
 }
 

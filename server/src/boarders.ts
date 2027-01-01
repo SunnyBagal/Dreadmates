@@ -46,7 +46,7 @@ export class Boarders {
     if (!close) return;
     for (let i = 1; i < men.length; i++) {
       const m = men[i];
-      if (!up(i) || m.leap || m.reel || m.errand || !m.over && this.men.busy(i)) continue;
+      if (!up(i) || m.leap || m.reel || m.errand || this.men.charmed(i) || !m.over && this.men.busy(i)) continue;
       if (m.over ? !home : spent(i) || over >= (foe.last ? men.length : BOARD.most) || this.men.keeper === i || !come || home || this.near < BOARD.ready || !this.men.here.length) continue;
       if (!over && !m.over) this.send('news', 'boarders');
       this.leap(i, ours);

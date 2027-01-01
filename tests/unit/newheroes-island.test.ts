@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { ACT, GUARD, GUARD_POSTS, HANDS, HERO, VERB, WORK } from '@dreadmates/shared';
+import { ACT, GUARD, GUARD_POSTS, HANDS, HERO, VERB } from '@dreadmates/shared';
 import { Q, look } from './play.ts';
 import { TestRoom, idle } from './room.ts';
 
@@ -34,10 +34,10 @@ describe.each([['a Skullback', GUARD.SKULLBACK], ['the Bellwarden', GUARD.BELLWA
   test("breath from the Devil's Supper burns it", () => {
     const w = isle(HERO.SAFFRON, kind, 4), was = w.mind.hp; w.ult(); w.run(8); expect(w.mind.hp).toBeLessThan(was - 30);
   });
-  test('Figs covers its eyes, the great one for a moment', () => {
-    const w = isle(HERO.JUNO, kind, 6); let blind = 0; w.press(); w.run(6, () => { if (w.on(VERB.BLIND)) blind += 1 / 60; });
-    expect(w.st.works.some((o: any) => o.kind === WORK.FIGS)).toBe(false);
-    expect(blind).toBeGreaterThan(big ? 0.3 : 2); expect(blind).toBeLessThan(big ? 1 : 4);
+  test("Juno's heart stops it dead with none of its own about, the great one for a moment", () => {
+    const w = isle(HERO.JUNO, kind, 6); let lost = 0, blows = 0; w.press(); w.run(0.4);
+    w.run(8, () => { if (w.on(VERB.CHARM) || w.on(VERB.HOLD)) { lost += 1 / 60; if (w.g.act !== ACT.HUNTING) blows++; } });
+    expect(blows).toBe(0); expect(lost).toBeGreaterThan(big ? 0.3 : 3); expect(lost).toBeLessThan(big ? 1.1 : 5.5);
   });
 });
 test("the Bellwarden pays Saffron's pot no heed, and still falls for the straw man after it", () => {
@@ -50,5 +50,5 @@ test("the Bellwarden pays Saffron's pot no heed, and still falls for the straw m
   w.run(8, look); expect(pot).toBe(0); expect(straw).toBeGreaterThan(0); expect(w.mind.duped).toBe(1);
 });
 test('what only works at sea says so ashore, and keeps its charge', () => {
-  for (const hero of [HERO.GALE, HERO.SILK, HERO.JUNO]) { const w = isle(hero, GUARD.SKULLBACK, 6); w.ult(); expect(w.st.calling.hero).toBe(0); expect(w.st.ults[w.p.slot]).toBe(100); }
+  for (const hero of [HERO.GALE, HERO.SILK]) { const w = isle(hero, GUARD.SKULLBACK, 6); w.ult(); expect(w.st.calling.hero).toBe(0); expect(w.st.ults[w.p.slot]).toBe(100); }
 });

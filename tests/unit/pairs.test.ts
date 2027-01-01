@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { BLOWS_ON, BOON, BTN, FRAME, HERO, HOOK, LOOT, STATION, WORK, shipToWorld } from '@dreadmates/shared';
+import { BLOWS_ON, BOON, BTN, FRAME, HEART, HERO, HOOK, STATION, WORK, shipToWorld } from '@dreadmates/shared';
 import { LEFT, Q, board, look, sea } from './play.ts';
 import { idle } from './room.ts';
 
@@ -65,18 +65,20 @@ describe('pairs', () => {
     }
     expect(ok).toBeGreaterThanOrEqual(all / 2);
   });
-  test("Picked clean: while they gape at Silk's double Figs goes through two pockets", () => {
+  test("Double date: while they gape at Silk's double one heart turns two heads", () => {
     const w = sea([HERO.JUNO, HERO.SILK], 20), at = V(); w.r.cheat('a', { place: [1, 1.5, 0] }); w.r.step({ b: idle({ buttons: Q }) });
-    w.crew.stands(1, at); w.r.step({ a: idle({ buttons: Q, ...look(w, w.p, at.x, at.y + 0.9, at.z) }) }); w.r.run(3);
-    expect(w.pairs()).toEqual(['picked']);
+    w.crew.stands(1, at); w.r.step({ a: idle({ buttons: Q, ...look(w, w.p, at.x, at.y + 1.1, at.z) }) }); w.r.run(2);
+    expect(w.pairs()).toEqual(['picked']); expect([0, 1, 2, 3].filter((i) => w.crew.charms.on(i))).toHaveLength(2);
   });
-  test("Special delivery: what Figs finds swims home on Nix's current", () => {
-    const w = sea([HERO.JUNO, HERO.NIX], 0), part = w.r.room.ables.parts[HERO.NIX];
-    w.r.cheat('a', { place: [1, 1.5, 0], afloat: [LOOT.BARREL, 16, 0] }); w.r.step();
-    for (let i = 0; i < 10; i++) { Object.assign(w.st.flows[i], { on: 1, x: 16 - i, y: -1, z: 0, dx: -1, dy: 0, dz: 0 }); part.life[i] = 14; }
-    const l = w.st.loot.find((o: any) => o.kind === LOOT.BARREL && o.frame === FRAME.WATER && Math.hypot(o.x - 16, o.z) < 3);
-    w.r.step({ a: idle({ buttons: Q, ...look(w, w.p, l.x, 0.2, l.z) }) }); w.r.run(3);
-    expect(w.pairs()).toEqual(['delivery']);
+  test("Head over heels: on a ship in Nix's whirlpool a heart holds half as long again", () => {
+    const holds = (spun: boolean) => {
+      const w = sea([HERO.JUNO, HERO.NIX], 20), at = V(); w.r.cheat('a', { place: [1, 1.5, 0] }); w.r.step();
+      w.crew.stands(1, at); w.r.step({ a: idle({ buttons: Q, ...look(w, w.p, at.x, at.y + 1.1, at.z) }) });
+      let n = 0; for (let i = 0; i < 14 * 60; i++) { w.f.spun = spun; w.r.step(); if (w.crew.charms.on(1)) n++; }
+      return { n: n / 60, pairs: w.pairs() };
+    };
+    const calm = holds(false), dizzy = holds(true);
+    expect(calm.pairs).toEqual([]); expect(dizzy.pairs).toEqual(['delivery']); expect(dizzy.n).toBeCloseTo(calm.n * HEART.spun, 1);
   });
   test('Well done: a hand hot from the pot makes twice the blaze', () => {
     const blaze = (hot: boolean) => {

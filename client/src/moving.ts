@@ -11,7 +11,7 @@ type G = CanvasRenderingContext2D;
 /** `u` runs from 0 to 1 over the loop. */
 type Scene = (g: G, u: number) => void;
 
-const INK = '#2b170c', SEA = '#4f8f96', DEEP = '#2f6b78', OURS = '#f2e3c0', RED = '#b8301f', THEIRS = '#40332c', WOOD = '#93592b', PLANK = '#b98248', FIRE = '#e8761c', GLOW = '#ffc64a', LEAF = '#5c7d3a', BRASS = '#cf9a2f', FUR = '#6b4426';
+const INK = '#2b170c', SEA = '#4f8f96', DEEP = '#2f6b78', OURS = '#f2e3c0', RED = '#b8301f', ROSE = '#d92a55', THEIRS = '#40332c', WOOD = '#93592b', PLANK = '#b98248', FIRE = '#e8761c', GLOW = '#ffc64a', LEAF = '#5c7d3a';
 const TAU = Math.PI * 2;
 const at = (u: number, a: number, b: number): number => Math.min(1, Math.max(0, (u - a) / (b - a)));
 const ease = (k: number): number => k * k * (3 - 2 * k);
@@ -65,19 +65,8 @@ function man(g: G, x: number, y: number, coat: string, o: { left?: boolean; arm?
     if (o.gun) line(g, 2.2, INK, hx, hy, hx + 7, hy - 0.6);
   });
 }
-/** Figs, half a man's size. */
-function monkey(g: G, x: number, y: number, u: number, o: { left?: boolean; load?: 'gun' | 'chest'; size?: number } = {}): void {
-  const k = Math.abs(Math.sin(u * TAU * 7));
-  put(g, x, y - k * 2.5, 0, o.size ?? 1, () => {
-    if (o.left) g.scale(-1, 1);
-    g.lineCap = 'round';
-    g.lineWidth = 1.5; g.strokeStyle = FUR; g.beginPath(); g.moveTo(-3, -3); g.quadraticCurveTo(-10, -2, -8, -10); g.stroke();
-    line(g, 1.7, FUR, -2, -4, -4 + k * 3, 0); line(g, 1.7, FUR, 2, -4, 5 - k * 3, 0);
-    dot(g, 0, -4.5, 3, FUR); dot(g, 3.4, -7.6, 2.7, FUR); dot(g, 4.4, -7.2, 1.7, '#d9a877'); dot(g, 1.6, -9.6, 1.1, FUR); area(g, RED, 0.9, -9.4, 5.4, -9.8, 3.4, -13);
-    if (o.load === 'gun') line(g, 2.2, INK, -4, -11, 8, -13.5);
-    if (o.load === 'chest') { area(g, BRASS, -5, -10.5, 5, -10.5, 5, -16, -5, -16); }
-  });
-}
+/** A heart, its middle at the spot. */
+const heart = (g: G, x: number, y: number, size = 1, lean = 0): void => put(g, x, y, lean, size, () => { g.fillStyle = ROSE; g.beginPath(); g.moveTo(0, 4.6); g.bezierCurveTo(-7.4, -0.8, -4.4, -6, 0, -2.6); g.bezierCurveTo(4.4, -6, 7.4, -0.8, 0, 4.6); g.fill(); });
 const deck = (g: G, y: number, x0 = -2, x1 = 122): void => { area(g, PLANK, x0, y, x1, y, x1, y + 5, x0, y + 5); for (let x = x0 + 12; x < x1; x += 17) line(g, 0.7, INK, x, y, x, y + 5); };
 const ball = (g: G, x: number, y: number, hot = false): void => { if (hot) { dot(g, x, y, 4.4, '#e8761c77'); dot(g, x, y, 2.7, GLOW); } else dot(g, x, y, 2.5, INK); };
 /** Smoke, dust or spray, spreading and thinning as `k` goes from 0 to 1. */
@@ -243,18 +232,24 @@ export const PICTURES: Readonly<Record<number, { q: Scene; ult: Scene }>> = {
   [HERO.JUNO]: {
     q: (g, u) => {
       deck(g, 56);
-      const out = go(u, 0.1, 0.42), back = go(u, 0.52, 0.86), got = u > 0.48, x = mix(mix(24, 88, out), 26, back);
-      man(g, 14, 56, '#8b3f5a', { arm: u > 0.08 && u < 0.4 ? 1.6 : 0.7 });
-      man(g, 100, 56, THEIRS, { left: true, arm: got ? 2.4 : 1.5, other: got ? 2.2 : -0.3, gun: !got });
-      if (got && u < 0.8) { thin(g, 1 - at(u, 0.66, 0.8), () => { line(g, 2.2, RED, 100, 32, 100, 26); dot(g, 100, 23, 1.3, RED); }); }
-      const k = at(u, 0.4, 0.52); monkey(g, x, 56 - hop(k) * 16, u, { left: u > 0.5, load: got ? 'gun' : undefined, size: 1.25 });
+      const k = at(u, 0.12, 0.34), hit = k >= 1, turn = u > 0.42, chop = Math.sin(Math.max(0, u - 0.46) * 34), down = go(u, 0.78, 0.92);
+      man(g, 14, 56, '#9c1f30', { arm: u < 0.1 ? 2.3 : u < 0.4 ? 1.6 : 0.7, hat: false });
+      man(g, 74, 56, THEIRS, { left: !turn, arm: turn && u < 0.8 ? 1.7 + chop * 0.9 : 1.5, other: -0.3, gun: !turn, blade: turn ? '#c9d2d4' : undefined });
+      if (down) felled(g, 97, 56, down); else man(g, 97, 56, THEIRS, { left: true, arm: turn ? 2.4 : 1.5, other: turn ? 2.2 : -0.3, gun: !turn });
+      if (!hit) { heart(g, mix(24, 70, k), 42, 1.15, 0.15); for (let i = 1; i < 4; i++) thin(g, 0.5 - i * 0.12, () => heart(g, mix(24, 70, k) - i * 7, 42, 0.5)); }
+      else heart(g, 74, 27 - Math.sin(u * 30), 0.95 + 0.25 * Math.max(0, Math.sin(u * 42)));
+      if (turn && u < 0.8 && chop > 0.6) { line(g, 1.6, RED, 88, 36, 92, 32); line(g, 1.6, RED, 89, 41, 94, 41); }
     },
     ult: (g, u) => {
-      const drop = go(u, 0.34, 0.56);
-      ship(g, 66, 58, 1.5, { theirs: true, sail: 1 - drop, lean: Math.sin(u * TAU * 2) * 0.05 }); sea(g, u, 59);
-      const spots: readonly (readonly [number, number])[] = [[50, 43], [62, 46], [78, 46], [92, 42], [66, 24], [54, 12], [78, 11]];
-      spots.forEach(([x, y], i) => { const k = go(u, 0.04 + i * 0.03, 0.26 + i * 0.03), away = go(u, 0.8 + i * 0.01, 0.98); if (k <= 0) return; const sx = -8 - i * 3; monkey(g, mix(mix(sx, x, k), -14, away) + Math.sin(u * 30 + i) * 1.5, mix(mix(52, y, k), 50, away) - hop(k) * 18 - hop(away) * 12, u + i * 0.13, { left: away > 0 || i % 2 === 1, load: away > 0 && i % 3 === 0 ? 'chest' : undefined, size: 0.95 }); });
-      if (drop > 0.5 && u < 0.8) put(g, 26, 22, u * 16, 1, () => { g.lineWidth = 2; g.strokeStyle = WOOD; g.beginPath(); g.arc(0, 0, 8, 0, TAU); g.stroke(); for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 4; line(g, 1.5, WOOD, Math.cos(a) * 11, Math.sin(a) * 11, -Math.cos(a) * 11, -Math.sin(a) * 11); } });
+      deck(g, 56);
+      const out = go(u, 0.14, 0.34), mad = u > 0.34 && u < 0.94, chop = Math.sin(u * 50);
+      man(g, 14, 56, '#9c1f30', { arm: 2.5, other: u > 0.1 ? -2.5 : -0.3, hat: false });
+      if (out > 0 && out < 1) for (let i = 0; i < 5; i++) heart(g, mix(18, 62 + i * 14, out), mix(34, 24 + i * 5, out), 0.5 + out * 0.5);
+      for (let i = 0; i < 4; i++) {
+        const x = 46 + i * 19 + (mad ? (i % 2 ? -2.5 : 2.5) : 0), s = i % 2 ? chop : -chop, last = i === 3 ? go(u, 0.74, 0.88) : 0;
+        if (last) felled(g, x, 56, last); else man(g, x, 56, THEIRS, { left: !mad || i % 2 === 1, arm: mad ? 1.7 + s * 0.9 : 1.5, other: -0.3, gun: !mad, blade: mad ? '#c9d2d4' : undefined });
+        if (mad && !last) heart(g, x, 28 - Math.sin(u * 30 + i), 0.75 + 0.2 * Math.max(0, Math.sin(u * 42 + i)));
+      }
     },
   },
   [HERO.MARLOW]: {

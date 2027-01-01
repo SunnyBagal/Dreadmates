@@ -1,6 +1,6 @@
 # Fixes 1
 
-Five fixes on the branch `fixes-1`, from `04ec1d9` (the end of round 7). One commit each. To undo one, run `git log --oneline main..fixes-1`, find it by its title, and `git revert` it.
+Changes on the branch `fixes-1`, from `04ec1d9` (the end of round 7). One commit each. To undo one, run `git log --oneline main..fixes-1`, find it by its title, and `git revert` it.
 
 ## A raider you have beaten is yours to sail
 
@@ -71,3 +71,17 @@ The very first raid of all is still easy: 89% won, against 93%, measured just be
 **How it was checked.** The simulated raids above (`tests/unit/powers.ts` runs them again), unit tests, and the raider and battle browser tests. About two minutes of one raid were played in a browser.
 
 **Undo.** Revert `Raiders choose the moment for their powers, and win a little more often than they lose`.
+
+## Juno breaks hearts
+
+**What you will notice.** Juno looks different: black hair with a straight fringe, drawn up through a golden clasp into a high ponytail, a new face, deep red and black clothes with leather straps, a small heart at her throat, and one hand on her hip. Figs still sits on her shoulder. Her hands in first person match.
+
+Both her powers are new. They replace "Fetch!" and "The Whole Family".
+- **Q, Heartbreaker.** A heart flies dead straight where you aim, up to 46 metres, and everybody sees it. The first enemy it meets turns pink, gets a heart over his head, and for 7 seconds fights his nearest shipmate. His blows are real and can kill. It can miss, and it stops at wood, rock and water. Aim a little ahead of a moving ship: the words **Turn his head** by the key show when it would hit. The wait is 24 seconds.
+- **X, Fight Over Me.** Every man of every raider within 80 metres does the same for 8 seconds, and none of their guns fire.
+
+While it lasts they leave you alone. What they kill counts as yours, so you can loot or take the ship as usual. Mates who play Juno use both. Three of her lines and her shout are new, and so are her two pairs: with Nightshade's straw man one heart turns two heads, and in Nix's whirlpool it holds half as long again.
+
+**How it was checked.** Sixteen unit tests in `tests/unit/juno.test.ts`. Played in Chrome by two friends with real keys, on a good line and at 150 ms (`tools/proofs/hearts.mjs`). In 16 simulated fights with one player alone, Juno won 44%. The six others measured the same way won between 38% and 63%. A machine heard every new line word for word. Nobody has listened to them yet.
+
+**Undo.** Revert `Juno breaks hearts`.

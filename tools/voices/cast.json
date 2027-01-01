@@ -223,10 +223,10 @@
     "voice": "A girlish young woman of nineteen with a very high, bright, squeaky voice and an Australian accent. Bouncy, breathless, talks to her monkey all the time.",
     "says": "Figs! Figs, give it back! No, not the hat, the other thing! Oh, you clever little monster, who's a good boy, then?",
     "lines": {
-      "ult": ["Everybody, dinner!"],
+      "ult": ["Boys, fight over me!"],
       "foe": ["Get them, boys!"],
-      "q": ["Figs! Fetch!", "Go get it, Figs!"],
-      "pick": ["He does what I look at!", "Juno and Figs! Hi!"],
+      "q": ["Catch, handsome!", "This one's for you!"],
+      "pick": ["They all fall for me!", "Juno and Figs! Hi!"],
       "hurt": ["Ow, ow, ow!", "Hey! That really hurt!"],
       "felled": ["I'm down! Figs, get help!", "Help! Somebody help me!"],
       "thanks": ["Thank you, thank you, thank you!", "Figs says thanks!"],
@@ -244,7 +244,7 @@
       "treasure": ["Ooh! Captain, something's floating!"]
     },
     "cry": "a very high, shrill, ear-splitting shriek of excitement",
-    "held": ["EVERYBODY, DINNEEER!", "GET THEM, BOOOYS!"]
+    "held": ["BOOOYS, FIGHT OVER MEEE!", "GET THEM, BOOOYS!"]
   },
   "marlow": {
     "hero": 9,

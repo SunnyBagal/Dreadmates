@@ -1,10 +1,10 @@
 import {
-  ACT, BODIES, FRAME, GUARD, GUARDS, GUARD_POSTS, HASTE, HP, LAIR, MET, PARTS, STATION, SWEEP, VERB, TUG, bearing, blowOf, carried, clamp, drag, footing, groundHeight, headAt, hidden, hitsHead, touches, within, wrapAngle,
+  ACT, BODIES, CHARM, FRAME, GUARD, GUARDS, GUARD_POSTS, HASTE, HERO, HP, LAIR, MET, PARTS, STATION, SWEEP, VERB, TUG, bearing, blowOf, carried, clamp, drag, footing, groundHeight, headAt, hidden, hitsHead, touches, within, wrapAngle,
   type Blow as Move, type Head, type Vec3,
 } from '@dreadmates/shared';
 import { land, type Blow } from './blows.ts';
 import { Plights } from './plights.ts';
-import { isDoll, type Doll, type Mark, type Ruses } from './ruses.ts';
+import { doll, isDoll, type Doll, type Mark, type Ruses } from './ruses.ts';
 import { GuardSchema, type PlayerSchema, type VoyageState } from './schema.ts';
 import { KIND, type Hit, type Targets } from './targets.ts';
 
@@ -79,6 +79,11 @@ export class Guards implements Targets {
   readonly kind = KIND.GUARDS | KIND.BEASTS;
   /** What the heroes are doing to each of them, and who set it alight. */
   readonly plights = new Plights(GUARD_POSTS.length); private burner = new Int8Array(GUARD_POSTS.length);
+  /** Each of them as something another of them can go for, which of the others it is at odds with, or -1, whether a heart had it a step ago, and whose that was. */
+  private likes: Doll[] = GUARD_POSTS.map(() => doll({ frame: FRAME.LAND, x: 0, y: 0, z: 0, girth: 1, tall: 1.7, draws: 1, hit: () => {} }));
+  private odds = GUARD_POSTS.map(() => -1); private smitten = GUARD_POSTS.map(() => false); private charmer = new Int8Array(GUARD_POSTS.length);
+  /** Told how much harm a charmed one has done. */
+  harmed: (slot: number, damage: number) => void = () => {};
   /** What the crew have put up to be taken for one of them, and who goes unseen. */
   ruses: Ruses | undefined;
   /** A row of posts somebody has put up to keep them out, and what is called when a heavy blow falls on it. */
@@ -114,7 +119,7 @@ export class Guards implements Targets {
 
   /** All of them back at their posts, whole and asleep. */
   revive(): void {
-    this.quiet = false; this.kept = 0; this.met.fill(-1); this.came.fill(0); this.crowd = 1; this.plights.clear();
+    this.quiet = false; this.kept = 0; this.met.fill(-1); this.came.fill(0); this.crowd = 1; this.plights.clear(); this.odds.fill(-1); this.smitten.fill(false);
     GUARD_POSTS.forEach((o, i) => {
       const g = this.st.guards[i];
       g.x = o.x; g.z = o.z; g.yaw = o.yaw;
@@ -143,6 +148,8 @@ export class Guards implements Targets {
   get awake(): number { let n = 0; for (const g of this.st.guards) if (g.act !== ACT.ASLEEP && g.act !== ACT.STIRRING && g.act !== ACT.DEAD) n++; return n; }
   get alive(): number { let n = 0; for (const g of this.st.guards) if (g.act !== ACT.DEAD) n++; return n; }
   health(i: number): number { return this.minds[i].hp; }
+  /** Is it up and after somebody? */
+  hunting(i: number): boolean { const { act } = this.st.guards[i]; return act >= ACT.HUNTING && act !== ACT.DEAD; }
   /** Has nobody been near them for a while, so that they can put things back as they were? */
   get settled(): boolean { return this.alone > 6 && this.awake === 0 && this.alive > 0; }
 
@@ -167,7 +174,7 @@ export class Guards implements Targets {
     if (hoard && this.alive < this.minds.length && this.alone > (this.alive ? RALLY : RISE)) this.revive();
     if (this.held && !hoard) this.rouse();
     this.held = hoard;
-    this.plights.step(dt);
+    this.plights.step(dt); this.quarrel();
     for (let i = 0; i < this.minds.length; i++) { if (!this.suffer(i, dt)) this.think(i, dt); this.slide(i); }
     this.spread();
     this.remember();
@@ -183,7 +190,29 @@ export class Guards implements Targets {
     if (g.act === ACT.DEAD) return false;
     if (k.on(i, VERB.BURN)) this.strike(i, k.on(i, VERB.BURN) * dt, 0, 0, this.burner[i]);
     if (k.drift(i, g.x, g.z, this.pulled, GUARDS[g.kind].body + 0.6)) this.shift(i, this.pulled.x * dt, this.pulled.z * dt);
-    return k.on(i, VERB.HOLD) > 0;
+    // With none of its own to go for, a charmed one stands and gapes.
+    return k.on(i, VERB.HOLD) > 0 || this.smitten[i] && this.odds[i] < 0;
+  }
+  /** Who of them is at odds with whom: a charmed one with the nearest of the others, and that one with it. Their master is not woken for it, and is not charmed himself. */
+  private quarrel(): void {
+    const { guards } = this.st;
+    guards.forEach((g, i) => {
+      const on = g.act !== ACT.DEAD && i !== this.master && this.plights.on(i, VERB.CHARM) > 0, before = this.smitten[i];
+      this.smitten[i] = on; this.odds[i] = -1;
+      if (before !== on && g.act > ACT.STIRRING && g.act !== ACT.DEAD) { this.minds[i].doll = undefined; this.minds[i].prey = -1; this.begin(i, ACT.HUNTING); }
+      if (!on) return;
+      let near = Infinity;
+      guards.forEach((o, k) => { const far = Math.hypot(o.x - g.x, o.z - g.z); if (k !== i && o.act !== ACT.DEAD && (k !== this.master || o.act >= ACT.HUNTING) && far < near) { near = far; this.odds[i] = k; } });
+    });
+    this.smitten.forEach((on, i) => { const k = this.odds[i]; if (on && k >= 0 && !this.smitten[k]) this.odds[k] = i; });
+  }
+  /** The one it is at odds with, for it to go for: where its near side is, for they are too broad to get at each other's middle. */
+  private rival(i: number): Doll | undefined {
+    const k = this.odds[i];
+    if (k < 0) return undefined;
+    const g = this.st.guards[i], o = this.st.guards[k], d = this.likes[k], far = Math.hypot(o.x - g.x, o.z - g.z) || 1, back = Math.min(far * 0.5, GUARDS[o.kind].body * 0.8);
+    d.x = o.x + (g.x - o.x) / far * back; d.z = o.z + (g.z - o.z) / far * back; d.y = footing(o.kind, o.x, o.z);
+    return d;
   }
   private pulled = { x: 0, z: 0 };
   each(fn: (id: number, at: Vec3, radius: number) => void, ago = 0): void {
@@ -194,6 +223,9 @@ export class Guards implements Targets {
     const g = this.st.guards[id], m = this.minds[id];
     if (!g || g.act === ACT.DEAD) return 0;
     const big = g.kind === GUARD.BELLWARDEN, share = big && (verb === VERB.BLIND || verb === VERB.PUSH) ? DAZED : FEELS[g.kind], moves = verb === VERB.PULL || verb === VERB.PUSH;
+    // Nobody turns his head for more than a moment.
+    if (big && verb === VERB.CHARM) return this.feel(id, VERB.HOLD, 1, seconds, slot, from);
+    if (verb === VERB.CHARM) this.charmer[id] = slot;
     let time = moves || verb === VERB.BURN ? seconds : seconds * share;
     if (big && verb === VERB.HOLD) {
       // Nothing stops his great moves, or holds him twice running.
@@ -261,7 +293,7 @@ export class Guards implements Targets {
   /** Whom, or what, it is after, while it is still there to be got at. */
   private quarry(i: number): Mark | undefined {
     const m = this.minds[i], p = this.crew[m.prey], { kind } = this.st.guards[i];
-    return m.doll ? (this.ruses?.dolls.includes(m.doll) ? m.doll : undefined) : this.prey(p, kind) ? p : undefined;
+    return m.doll ? (m.doll === this.rival(i) || this.ruses?.dolls.includes(m.doll) ? m.doll : undefined) : this.prey(p, kind) ? p : undefined;
   }
   private get master(): number { return GUARD_POSTS.findIndex((g) => g.kind === GUARD.BELLWARDEN); }
   /** Is its weak place showing? */
@@ -275,6 +307,8 @@ export class Guards implements Targets {
    */
   private choose(i: number, dt: number): Mark | undefined {
     if (this.plights.on(i, VERB.BLIND)) { this.minds[i].prey = -1; this.minds[i].doll = undefined; return undefined; }
+    const other = this.rival(i);
+    if (other) { this.minds[i].prey = -1; return this.minds[i].doll = other; }
     const g = this.st.guards[i], m = this.minds[i], w = this.st.guards[this.master], down = i !== this.master && w.act !== ACT.DEAD && this.bare(this.master);
     let best: PlayerSchema | undefined, least = Infinity;
     for (const p of this.crew) {
@@ -411,7 +445,7 @@ export class Guards implements Targets {
   private launch(i: number, act: number, p: Mark | undefined, hold = this.random() < 0.4 ? 0.12 + this.random() * (0.14 + this.st.guards[i].part * 0.07) : 0): void {
     this.begin(i, act, act === ACT.TURN || act === ACT.WHIRL ? 0 : hold);
     if (p) this.measure(i, act, p);
-    if (i === this.master && this.minds[i].doll) this.minds[i].duped |= 1 << this.st.guards[i].part;
+    if (i === this.master && this.minds[i].doll && this.odds[i] < 0) this.minds[i].duped |= 1 << this.st.guards[i].part;
   }
   /** How far a leap must go to come down on them, short of anywhere he cannot stand. */
   private measure(i: number, act: number, p: Mark): void {
@@ -435,7 +469,7 @@ export class Guards implements Targets {
       m.struck = Math.min(t, b.strike);
       // A pounce goes no further than whoever it comes down on.
       if (act === ACT.POUNCE) for (const q of this.crew) if (q && this.st.hp[q.slot] > 0 && this.meets(act, b, m.struck, g.x, g.z, g.yaw, footing(g.kind, g.x, g.z), q)) m.hit |= 1 << q.slot;
-      if (b.hurt && m.doll && !(m.hit >> DOLL & 1) && this.meets(g.act, b, Math.min(t, b.strike), g.x, g.z, g.yaw, footing(g.kind, g.x, g.z), m.doll)) { m.hit |= 1 << DOLL; m.doll.hit(); }
+      if (b.hurt && m.doll && !(m.hit >> DOLL & 1) && this.meets(g.act, b, Math.min(t, b.strike), g.x, g.z, g.yaw, footing(g.kind, g.x, g.z), m.doll)) { m.hit |= 1 << DOLL; if (this.odds[i] >= 0) this.turned(i, b.hurt); else m.doll.hit(); }
       // Stopped in the middle of it.
       if (g.act !== act) return;
       if (g.act === ACT.RAMPAGE && live) {
@@ -456,6 +490,13 @@ export class Guards implements Targets {
     if (t < b.strike + b.rest * (b.open || g.kind === GUARD.SKULLBACK ? 1 : this.busy) + m.reel) return;
     m.gap = this.random() * [0.45, 0.35, 0.25][g.part] * this.busy;
     this.begin(i, ACT.HUNTING);
+  }
+  /** One of them has hit another. What it does by a heart counts for whoever threw it. */
+  private turned(i: number, by: number): void {
+    const k = this.odds[i], g = this.st.guards[k], was = this.minds[k].hp, slot = this.smitten[i] ? this.charmer[i] : -1;
+    this.send('able', { t: this.st.t, hero: HERO.JUNO, k: 'turned', slot, x: g.x, y: footing(g.kind, g.x, g.z) + 1.2, z: g.z });
+    this.strike(k, by * CHARM.bite, 0, 0, -1, false);
+    if (slot >= 0) this.harmed(slot, Math.max(0, was - this.minds[k].hp));
   }
   /** In a blow of many swings he comes after you, turning no faster than such a weight can. */
   private chase(i: number, p: Mark | undefined, live: boolean, dt: number): void {
@@ -525,6 +566,7 @@ export class Guards implements Targets {
     this.judged[q.slot] = Math.max(this.judged[q.slot], last);
   }
   private hit(i: number, b: Move, q: PlayerSchema, act: number, nth: number, x: number, z: number, ago: number): void {
+    if (this.smitten[i]) return;
     const g = this.st.guards[i], m = this.minds[i], { kind } = g, dx = q.x - x, dz = q.z - z, far = Math.hypot(dx, dz) || 1;
     // The wall takes it, unless it comes from above, along the ground or on all sides. A heavy one is felt in the wood.
     if (!b.crush && this.behind(x, z, q)) { if (b.heavy) this.onWall(); return; }

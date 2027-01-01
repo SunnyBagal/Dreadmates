@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLOWS_ON, BOON, BTN, ERRAND, FRAME, HERO, LOOT, ORDER, PLAYER, STATION, PLIGHT, RAIDER, WORK, groundHeight, rng } from '@dreadmates/shared';
+import { BLOWS_ON, BOON, BTN, FRAME, GUARD, HERO, LOOT, ORDER, PLAYER, STATION, PLIGHT, RAIDER, WORK, groundHeight, rng } from '@dreadmates/shared';
 import { TestRoom } from './room.ts';
 
 const seeded = (work: () => void): void => { const real = Math.random; Math.random = rng(7); try { work(); } finally { Math.random = real; } };
@@ -80,27 +80,32 @@ describe('a mate has a Q of their own', () => {
     Object.assign(m, { x: -0.6, z: 1, y: ship.deck, station: 0, frame: FRAME.SHIP }); state.hp[a.slot] = 40; r.run(1); expect(pot()?.slot).toBe(m.slot);
     put(); r.run(6); expect(state.hp[a.slot]).toBeGreaterThan(50);
   }));
-  it('Juno sends Figs for the musket of the nearest raider in reach', () => seeded(() => {
-    const { r, m } = crew(HERO.JUNO), { state, battle, ship } = r.room, f = battle.foes[0], figs = () => state.works.find((w: any) => w.kind === WORK.FIGS);
-    r.cheat('a', { holdFire: true, foe: { far: 60, bearing: Math.PI / 2, heading: 0 } });
-    Object.assign(m, { x: 1, z: 0, y: ship.deck, station: 0, frame: FRAME.SHIP });
-    const hold = (x: number, seconds: number, until = () => false) => { for (let i = 0; i < seconds * 60 && !until(); i++) { Object.assign(f, { x, z: 0, heading: 0, speed: 0 }); r.step(); } };
-    hold(60, 2); expect(figs()).toBeUndefined();
-    hold(24, 4, () => r.sent.some((s) => s.type === 'able' && s.m.k === 'rob'));
-    expect(r.sent.find((s) => s.type === 'able' && s.m.k === 'rob')?.m.slot).toBe(m.slot);
-    // The captain keeps his: it is one of the other two who has lost it.
-    hold(24, 0.1);
-    const robbed = [...state.foes[0].fencers].map((o: any) => (o.plight & PLIGHT.BLIND) !== 0);
-    expect([robbed[0], robbed.filter(Boolean).length]).toEqual([false, 1]);
+  it('Juno throws her heart at a raider in reach who has a mate beside him, and hits, lying still or under way', () => seeded(() => {
+    for (const speed of [0, 5]) {
+      const { r, m } = crew(HERO.JUNO), { battle, ship } = r.room, f = battle.foes[0], s = r.room.sim, threw = () => r.sent.filter((o) => o.type === 'able' && o.m.k === 'heart').length;
+      r.cheat('a', { holdFire: true, foe: { far: 60, bearing: Math.PI / 2, heading: 0 } });
+      Object.assign(m, { x: 1, z: 0, y: ship.deck, station: 0, frame: FRAME.SHIP }); let off = -4;
+      const hold = (x: number, seconds: number, until = () => false) => { for (let i = 0; i < seconds * 60 && !until(); i++) { off += speed / 60; Object.assign(f, { x: s.x + x, z: s.z + off, heading: 0, speed }); r.step(); } };
+      hold(60, 1.5); expect(threw()).toBe(0);
+      off = -6; hold(24, 4, () => r.sent.some((o) => o.type === 'able' && o.m.k === 'kiss'));
+      expect(r.sent.find((o) => o.type === 'able' && o.m.k === 'kiss')?.m).toMatchObject({ slot: m.slot, on: 'flesh' });
+    }
   }));
-  it('Juno sends Figs into the face of a guardian that is on a friend, and leaves a sleeping one alone', () => seeded(() => {
-    const { r, a, m } = crew(HERO.JUNO), { state, guards } = r.room, g = state.guards[0], figs = () => state.works.find((w: any) => w.kind === WORK.FIGS);
+  it('Juno keeps it while there is only one man of hers left: he has nobody to turn on', () => seeded(() => {
+    const { r, m } = crew(HERO.JUNO), f = r.room.battle.foes[0];
+    r.cheat('a', { holdFire: true, foe: { far: 24, bearing: Math.PI / 2, heading: 0 } }); for (const i of [0, 1, 2]) f.crew.strike(i, 1e4);
+    Object.assign(m, { x: 1, z: 0, y: r.room.ship.deck, station: 0, frame: FRAME.SHIP });
+    for (let i = 0; i < 180; i++) { Object.assign(f, { x: 24, z: 0, heading: 0, speed: 0 }); r.step(); }
+    expect(r.sent.some((o) => o.type === 'able' && o.m.k === 'heart')).toBe(false);
+  }));
+  it('Juno throws it at a guardian that is on a friend, and leaves a sleeping one alone', () => seeded(() => {
+    const { r, a, m } = crew(HERO.JUNO), { state, guards } = r.room, two = [...state.guards].filter((o: any) => o.kind === GUARD.SKULLBACK) as any[], g = two[0], fallen = () => two.some((o) => o.plight & PLIGHT.CHARMED), threw = () => r.sent.some((o) => o.type === 'able' && o.m.k === 'heart');
     const put = (p: any, off: number) => Object.assign(p, { frame: FRAME.LAND, x: g.x + off, z: g.z, y: groundHeight(g.x + off, g.z), station: 0, grounded: true, vx: 0, vy: 0, vz: 0 });
     for (let i = 0; i < 30; i++) { put(a, 3); put(m, 9); guards.revive(); r.step(); }
-    expect(figs()).toBeUndefined();
+    expect(threw()).toBe(false);
     guards.rouse();
-    for (let i = 0; i < 5 * 60 && !figs(); i++) { put(a, 3); put(m, 9); state.hp[a.slot] = state.hp[m.slot] = 100; r.step(); }
-    expect([figs()?.n, figs()?.slot]).toEqual([ERRAND.BLIND, m.slot]);
+    for (let i = 0; i < 5 * 60 && !fallen(); i++) { put(a, 3); put(m, 9); state.hp[a.slot] = state.hp[m.slot] = 100; r.step(); }
+    expect([threw(), fallen()]).toEqual([true, true]);
   }));
   describe('Ember lobs a keg on to a raider', () => {
     const fight = (more: (v: ReturnType<typeof crew>) => void = () => {}) => {
