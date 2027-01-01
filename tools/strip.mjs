@@ -1,6 +1,6 @@
 // Strips of frames of a swing, drawn here in Node from the game's own shapes and motion: no browser, no server, about a second.
 //   node tools/strip.mjs [smash reap rush rampage whirl fling leap pull ring turn reeling snap rake pounce balk ...] [part2] [part3]      the guardians, seen by somebody four paces off
-//   node tools/strip.mjs [fall back cleave lunge draw guard rest chain ...] [third] [model]      writes .shots/strip-<name>.png
+//   node tools/strip.mjs [fall back cleave lunge draw guard rest chain pistol rifle wheel carry bucket ...] [third] [model] [look<n>]      writes .shots/strip-<name>.png
 // Twelve frames to a strip, left to right and down. `third` shows the same moments from outside, from the front quarter.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
@@ -27,7 +27,7 @@ class Canvas {
     for (let y = 0; y < h; y++) this.rgb.set([0.1, 0.1, 0.1], ((y0 + y) * this.w + x0) * 3);
   }
   /** One mesh, as it stands in the world, seen by `camera`, into one frame of the strip. */
-  mesh(o, camera, x0, y0, w, h, flat) {
+  mesh(o, camera, x0, y0, w, h, flat, wide = 1) {
     const g = o.geometry, pos = g.getAttribute('position'), col = g.getAttribute('color'), shine = g.getAttribute('shine'), idx = g.index, n = Math.min(idx ? idx.count : pos.count, g.drawRange.count), v = new THREE.Vector3(), L = new THREE.Vector3(-0.45, 0.75, 0.5).normalize();
     const world = [], clip = [], m = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), eye = camera.position;
     for (let i = 0; i < pos.count; i++) {
@@ -36,7 +36,7 @@ class Canvas {
       v.applyMatrix4(o.matrixWorld);
       world.push(v.clone());
       const e = m.elements, W = e[3] * v.x + e[7] * v.y + e[11] * v.z + e[15];
-      clip.push([(e[0] * v.x + e[4] * v.y + e[8] * v.z + e[12]) / W, (e[1] * v.x + e[5] * v.y + e[9] * v.z + e[13]) / W, W]);
+      clip.push([(e[0] * v.x + e[4] * v.y + e[8] * v.z + e[12]) / W * wide, (e[1] * v.x + e[5] * v.y + e[9] * v.z + e[13]) / W * wide, W]);
     }
     const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), N = new THREE.Vector3(), H = new THREE.Vector3(), V = new THREE.Vector3();
     for (let t = 0; t < n; t += 3) {
@@ -73,7 +73,7 @@ const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return f
 
 const OUT = process.env.OUT ?? fileURLToPath(new URL('../.shots/', import.meta.url));
 mkdirSync(OUT, { recursive: true });
-const words = process.argv.slice(2), third = words.includes('third'), W = 640, H = 400, COLS = 4, ROWS = 3, DT = 1 / 60;
+const words = process.argv.slice(2), third = words.includes('third'), W = 640, H = 360, COLS = 4, ROWS = 3, DT = 1 / 60;
 
 if (words.includes('model')) {
   const c = new Canvas(W * 3, H * 2), views = [[-1.571, 0.05], [1.571, 0.25], [-0.6, 0.5], [2.6, 0.35], [0, 0.1], [-1.2, -0.5]];
@@ -159,7 +159,11 @@ const swing = (cuts, from, to) => {
   return { s, from: 40 + (from ?? -1), to: to === undefined ? undefined : 40 + to };
 };
 const long = (c) => STROKES[c].wind + STROKES[c].sweep;
+const gun = (item, load) => { const s = []; for (let n = 0; n < 150; n++) s.push({ item, cut: 0, since: n < 20 ? 9 : (n - 20) * DT, guard: 0, charge: n < 40 ? 0 : Math.min(1, (n - 40) / load) }); return { s, from: 8, to: 40 + load }; };
+const busy = (toil) => () => ({ s: Array.from({ length: 90 }, (_, n) => ({ item: 0, cut: 0, since: 9, guard: 0, toil: (t) => toil(t, n) })), from: 0, to: 88 });
+const before = (x, y, z) => new THREE.Matrix4().makeTranslation(x, 1.54 + y, z);
 const SCENES = {
+  pistol: () => gun(ITEM.PISTOL, 90), rifle: () => gun(ITEM.RIFLE, 100), wheel: busy((t, n) => t.wheel(before(0, -0.5, 0.95), n * 0.03)), carry: busy((t) => t.carry(1, before(0, -0.85, 0.75))), bucket: busy((t) => t.bucket(new THREE.Vector3(0.2, -0.3, -0.6), new THREE.Euler())),
   fall: () => swing([CUT.FALL], 0, long(0) + 9), back: () => swing([CUT.FALL, CUT.BACK], STROKES[0].next, STROKES[0].next + long(1) + 9),
   cleave: () => swing([CUT.FALL, CUT.BACK, CUT.CLEAVE], 48, 48 + long(2) + 12), lunge: () => { const o = swing([CUT.LUNGE], -2, long(3) + 14); for (let n = 10; n < 41; n++) o.s[n].guard = Math.min(12, n - 9); return o; },
   chain: () => swing([CUT.FALL, CUT.BACK, CUT.CLEAVE], 0, 90), rest: () => swing([CUT.FALL], STROKES[0].next - 6, STROKES[0].next + 22),
@@ -169,7 +173,7 @@ const SCENES = {
 };
 for (const name of words.filter((w) => SCENES[w])) {
   const { s, from, to } = SCENES[name](), c = new Canvas(W * COLS, H * ROWS), pitch = -0.05;
-  const camera = new THREE.PerspectiveCamera(74, W / H, 0.05, 100), scene = new THREE.Scene(), arms = new ArmsView(camera, 0), body = new CrewMesh(0, new Proxy({}, { get: () => new Proxy({}, { get: () => ({ value: 0 }) }) }));
+  const camera = new THREE.PerspectiveCamera(74, W / H, 0.05, 100), scene = new THREE.Scene(), look = Number(words.find((w) => /^look\d+$/.test(w))?.slice(4) ?? 0), arms = new ArmsView(camera, look), body = new CrewMesh(look, new Proxy({}, { get: () => new Proxy({}, { get: () => ({ value: 0 }) }) }));
   scene.add(camera, body.group); scene.add(arms.trails.mesh);
   const quarter = new THREE.PerspectiveCamera(36, W / H, 0.05, 100); quarter.position.set(words.includes('side') ? -4.2 : -1.9, 1.7, words.includes('side') ? 0.4 : 3.7); quarter.lookAt(0, 1.05, 0.2);
   camera.position.set(0, 1.54, 0); camera.rotation.set(pitch, Math.PI, 0, 'YXZ');
@@ -178,7 +182,8 @@ for (const name of words.filter((w) => SCENES[w])) {
   s.forEach((m, n) => {
     Object.assign(view, { item: m.item, cut: m.cut, swing: m.swing, guard: m.guard, time: n * DT, blow: m.since });
     arms.give(body, m.item);
-    arms.update(!third, m.item, m.since, 0, m.cut, m.guard, false, 0, DT);
+    arms.toil.rest(); m.toil?.(arms.toil);
+    arms.update(!third, m.item, m.since, m.charge ?? 0, m.cut, m.guard, false, 0, DT);
     body.animate(view, DT);
     scene.updateMatrixWorld(true); camera.updateMatrixWorld(true);
     arms.trails.begin(); arms.trails.add(third ? body.fencer : arms.fencer, third ? body.place : arms.place); arms.trails.end();
@@ -189,9 +194,10 @@ for (const name of words.filter((w) => SCENES[w])) {
       body.mesh.skeleton.update(); cam.updateMatrixWorld(true);
       const see = []; (third ? body.group : camera).traverse((o) => { if (o.isMesh && shown(o)) see.push(o); });
       if (arms.trails.mesh.visible) see.push(arms.trails.mesh);
-      for (const o of see) c.mesh(o, cam, x, y, W, H);
+      // What is in our own hands has a lens of its own: see `focus` in hands.ts.
+      for (const o of see) c.mesh(o, cam, x, y, W, H, undefined, third || o === arms.trails.mesh ? 1 : models.LENS.wide.value);
     });
   });
-  const file = `${OUT}strip-${name}${third ? '-third' : ''}${words.includes('side') ? '-side' : ''}.png`;
+  const file = `${OUT}strip-${name}${third ? '-third' : ''}${words.includes('side') ? '-side' : ''}${look ? `-look${look}` : ''}.png`;
   c.save(file); console.log(file);
 }

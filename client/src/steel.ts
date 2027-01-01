@@ -129,9 +129,9 @@ export class Steel {
     if (mine) this.fight.shake = Math.max(this.fight.shake, how === MET.CLEAN ? 0.16 : 0.34);
   }
   /** The air as a blade goes through it, and leather and steel as it is drawn or put by. */
-  swing(cut: number, far: number, wet: boolean): void { this.audio.blade((['fall', 'back', 'cleave', 'lunge'] as const)[cut] ?? 'fall', far, wet ? 0.6 : 1, cut === CUT.CLEAVE ? 0.045 : 0, wet ? 0.62 : 1); }
+  swing(cut: number, far: number, wet: boolean): void { this.audio.blade((['fall', 'back', 'cleave', 'lunge'] as const)[cut] ?? 'fall', far, wet ? 0.6 : 1, 0, wet ? 0.62 : 1); }
   /** One of theirs draws back to strike: the same air, later, when the blade comes round. */
-  threat(cut: number, far: number): void { this.audio.blade((['fall', 'back', 'cleave', 'lunge'] as const)[cut] ?? 'fall', far, 0.9, strokeOf(cut, HAND.RAIDER).wind / 60, 0.92); }
+  threat(cut: number, far: number): void { this.audio.blade((['fall', 'back', 'cleave', 'lunge'] as const)[cut] ?? 'fall', far, 0.9, (strokeOf(cut, HAND.RAIDER).wind - strokeOf(cut, HAND.DRY).wind) / 60, 0.92); }
   drew(item: number, was: number, far: number, wet: boolean): void {
     if (item === was || was < 0) return;
     if (item === ITEM.SWORD) this.audio.blade('draw', far, 0.9, 0, wet ? 0.7 : 1); else if (was === ITEM.SWORD) this.audio.blade('sheathe', far, 0.8, 0, wet ? 0.7 : 1);

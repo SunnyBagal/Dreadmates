@@ -31,3 +31,15 @@ What you carry stays behind. In the sea the same press lets go of it. Ashore the
 **How it was checked.** A machine heard the new line word for word in all six takes, and the clearest pause was chosen. Nobody has listened to it yet. Unit tests, and the browser tests that choose her and name her.
 
 **Undo.** Revert `Call the Navigator Squall`.
+
+## Your arm has an elbow, and the cutlass sounds like one
+
+**What you will notice.** The hand stays on an arm through every cut, and nothing flies across the screen. The arm is thicker, and it bends at an elbow that you see when you wind up, in the heavy cut, when you load a gun and at the wheel. At rest the elbow is just below the picture. Each cut now swells and fades as the blade goes by, and is fuller and about a quarter louder.
+
+The sleeve used to be one stiff cone of 60 cm fixed to the wrist. When the wrist reached the end of its bend, the cone swung off the shoulder and across the picture. Who is hit, how far you reach, the timing and the damage have not changed.
+
+**What it costs.** Nothing that could be measured. The elbow is two bones in an arm that was already drawn: 262,604 triangles before and after, 68 draw calls before and after, and 95 frames in 100 took 9.3 ms or less while swinging, against 9.2 to 9.3 before.
+
+**How it was checked.** Unit tests for the arm's limits in every cut, for the blade keeping the server's line and for the timing of the sound. Swung with real mouse clicks in a browser on the old build and the new, and the pictures compared. The sound was measured, not listened to.
+
+**Undo.** Revert `An arm with an elbow swings the cutlass, and the blade is heard to pass`.

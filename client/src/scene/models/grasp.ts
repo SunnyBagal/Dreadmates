@@ -3,6 +3,8 @@ import * as THREE from 'three';
 /** The joints of a hand: wrist, four for the thumb, five for each finger, and the forearm. Each hangs from the one given here. */
 export const PARENT = [-1, 0, 1, 2, 3, 0, 5, 6, 7, 8, 0, 10, 11, 12, 13, 0, 15, 16, 17, 18, 0, 20, 21, 22, 23, 0] as const;
 export const ARM = 25, JOINTS = 26;
+/** Behind the hand's own joints, for the sleeve: the elbow, which turns half as far as the arm bends, and the upper arm. Both bones are as long as a man's. */
+export const ELBOW = 26, HIGH = 27, FORE = 0.27, UPPER = 0.31;
 /** A finger's joints from the knuckle on: index, middle, ring, little. */
 export const FINGER = [[6, 7, 8, 9], [11, 12, 13, 14], [16, 17, 18, 19], [21, 22, 23, 24]] as const, THUMB = [1, 2, 3, 4] as const;
 export type Hold = 'hilt' | 'pistol' | 'rifle' | 'stock' | 'rod' | 'open' | 'bucket' | 'wheel' | 'rim' | 'loot' | 'fruit';

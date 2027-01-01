@@ -278,7 +278,7 @@
 
 **Every rock from Cinderhorn is announced by a mark where it will land.** A hit costs 34, a near miss 12. The fire opal is worth 450, wakes the mountain for 65 s and burns its bearer after 11 s. Whoever takes it over from somebody else has at least 7 s, so it can be passed round. Mates leave it to people.
 
-**First-person hands have a lens of their own, 54 degrees,** and really grip what they hold: weapons, wheel, bucket, loads, shovel and fruit. Chests have handles. Hands are among the things the owner cares about most.
+**First-person hands have a lens of their own, 54 degrees,** and really grip what they hold: weapons, wheel, bucket, loads, shovel and fruit. Chests have handles. Hands are among the things the owner cares about most. Each hangs on a whole arm of a man's length, from a shoulder below the picture, with an elbow. In a cut the arm comes first: the blade keeps the server's path exactly, and only the way its edge faces gives way to spare the wrist.
 
 **The pirates' shapes are the owner's choice:** Ember a man of fire, Nix a hammerhead, Smoke a lantern in a hood, Rook with nothing on his back. Saffron and Juno are charming grown women, always dressed; the others look strong or scary.
 

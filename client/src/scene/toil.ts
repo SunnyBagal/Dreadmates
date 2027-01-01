@@ -50,8 +50,8 @@ export class Toil {
     if (this.kind === 'fruit') { right.to('fruit', this.thing, elbow.set(-0.42, -0.72, 0.24), dt); left.drop(dt); return; }
     if (this.kind === 'dig') {
       // One hand near the end of the shaft and the other halfway down, both with the thumb toward the blade.
-      right.to('wheel', m.copy(this.thing).multiply(body.makeTranslation(0, 1.2, 0)), elbow.set(-0.5, -0.5, 0.1), dt, 0.14, 0);
-      left.to('wheel', m.copy(this.thing).multiply(body.makeTranslation(0, 0.78, 0)), elbow.set(0.3, -0.75, 0.2), dt, 0.14, 0); return;
+      right.to('wheel', m.copy(this.thing).multiply(body.makeTranslation(0, 1.2, 0)), elbow.set(-0.5, -0.5, 0.1), dt, 0.14);
+      left.to('wheel', m.copy(this.thing).multiply(body.makeTranslation(0, 0.78, 0)), elbow.set(0.3, -0.75, 0.2), dt, 0.14); return;
     }
     seen(camera, this.thing, at);
     if (this.kind === 'load') {
@@ -60,7 +60,7 @@ export class Toil {
         m.copy(at);
         if (hug === undefined) m.multiply(body.makeTranslation(s * x, y, z)).multiply(body.makeRotationX(1.25));
         else { const c = Math.cos(hug), n = Math.sin(hug); m.multiply(body.makeTranslation(s * x * c, y - 0.08, z - x * n)).multiply(body.makeRotationY(s * hug)); }
-        low.set(s * 0.42, 0.6, -1.2).applyMatrix4(at); hand.to(hug === undefined ? 'wheel' : 'loot', m, low, dt, 0.18, 0);
+        low.set(s * 0.42, 0.6, -1.2).applyMatrix4(at); hand.to(hug === undefined ? 'wheel' : 'loot', m, low, dt, 0.18);
       }
       return;
     }
@@ -77,7 +77,7 @@ export class Toil {
       if (slid[i] >= 0) { slid[i] = Math.min(1, slid[i] + (fresh ? 1 : dt / 0.16)); const k = slid[i]; round[i] = from[i] + (spot[i] + roll - from[i]) * (fresh ? 1 : k * k * (3 - 2 * k)); }
       // Its thumb up along the rim, its palm to the outer edge.
       m.copy(at).multiply(body.makeRotationZ(round[i] - (s > 0 ? 0 : Math.PI))).multiply(body.makeTranslation(s * RIM, 0, 0));
-      low.set(s * 0.42, -0.05, -1.05).applyMatrix4(at); hand.to('rim', m, low, dt, 0.18, 0);
+      low.set(s * 0.42, -0.05, -1.05).applyMatrix4(at); hand.to('rim', m, low, dt, 0.18);
     }
   }
 }

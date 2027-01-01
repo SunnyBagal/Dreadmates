@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { BLADE, HAND, ITEM, PISTOL, RIFLE, clamp, type Grip, type Vec3 } from '@dreadmates/shared';
+import { BLADE, HAND, ITEM, PISTOL, RIFLE, clamp, wrapAngle, type Grip, type Vec3 } from '@dreadmates/shared';
 import { LOOKS, type CrewMesh } from './crew.ts';
 import { Fencer, Trails, layBlade, reachTo } from './fencer.ts';
-import { HandRig, focus, theHand, turned } from './hands.ts';
+import { HandRig, SHOULDER, focus, shoulderOf, theHand, turned } from './hands.ts';
+import { FORE, UPPER } from './models/grasp.ts';
 import * as models from './models/index.ts';
 import { outfit } from './models/wear.ts';
 import { wearerOf } from './newcomers.ts';
@@ -13,11 +14,17 @@ const MUZZLE: Record<number, [number, number]> = { [ITEM.PISTOL]: [0.06, 0.32], 
 const v = new THREE.Vector3(), a3 = new THREE.Vector3(), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), size = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), ONE = new THREE.Vector3(1, 1, 1);
 /** Our own hands are held this much further out than the fencer says, and seen through a longer lens, so they are as large as they were but keep their shape. */
 const OUT = 0.2;
-/** Our own shoulder and which way the elbow hangs, from the eyes, with right at -x and forward at +z as the models have it. */
-const SHOULDER = new THREE.Vector3(-0.3, -0.5, 0.1), POLE = new THREE.Vector3(-0.5, -1, -0.2), UPPER = 0.36, LOWER = 0.36;
-const elbow = new THREE.Vector3(), wrist = new THREE.Vector3(), blade = new THREE.Vector3(), edge = new THREE.Vector3(), limb = new THREE.Vector3(), heel = new THREE.Vector3();
+/** Which way the elbow of the sword arm points, with right at -x and forward at +z as the models have it: down, and a little out. */
+const POLE = new THREE.Vector3(-0.45, -1, -0.1);
+/** How far round the hilt the fist goes, and how far it then bends aside, in radians. */
+const ROUND = 0.9, ASIDE = 0.3;
+/** How fast a fist turns round on the arm, in radians a second. */
+const TURN = 24;
+const elbow = new THREE.Vector3(), wrist = new THREE.Vector3(), blade = new THREE.Vector3(), edge = new THREE.Vector3(), limb = new THREE.Vector3(), shoulder = new THREE.Vector3(), heel = new THREE.Vector3();
 const thing = new THREE.Matrix4(), part = new THREE.Matrix4(), roll = new THREE.Matrix4();
 const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0);
+/** How far round +z one direction is from another. */
+const round = (a: THREE.Vector3, b: THREE.Vector3): number => Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
 const ease = (u: number): number => u * u * (3 - 2 * u);
 
 /** Cutlass, pistol and rifle: in every hand on deck, and in front of our own eyes. One mesh a hand, and one draw call for every ball in the air. */
@@ -135,6 +142,7 @@ export class ArmsView {
     if (!right || !left) return;
     // What a hand has hold of out in the world does not breathe with us, so neither does the hand.
     this.sway(toil.on ? 0 : armed && sword ? 1 - this.fencer.live : 1, wet ? 0 : Math.min(1, speed / 4.6), dt);
+    if (!eyes || !armed || !sword) this.fresh = true;
     if (!eyes) { right.hide(); left.hide(); return; }
     if (toil.on || (!armed && toil.was)) { this.rod.visible = false; toil.pose(right, left, this.camera, dt); return; }
     toil.was = false; focus(this.camera, 1);
@@ -145,6 +153,10 @@ export class ArmsView {
     const m = this.camera.matrixWorld, { x, y } = this.grip.position; focus(this.camera, 1); const k = models.LENS.wide.value;
     for (const [out, far] of [[near, BLADE * 0.72], [tip, BLADE]] as const) out.set((g.hand[0] + g.dir[0] * far + x) * k, (g.hand[1] + g.dir[1] * far + y) * k, -g.hand[2] - OUT - g.dir[2] * far).applyMatrix4(m);
   };
+  /** How far round from where the arm would have it the edge is turned, in radians. */
+  private edge = 0;
+  /** Which way the back of the fist faced in the last frame, and whether there was none. */
+  private faces = new THREE.Vector3(); private fresh = true;
   private afloat = 0; private paddle = 0; private breath = 0;
   private faced = new THREE.Quaternion(); private lag = new THREE.Vector2();
   /** Walking, breathing, and coming round a moment after the head does. */
@@ -174,12 +186,17 @@ export class ArmsView {
       const n = this.fencer.now, e = this.fencer.edge;
       blade.set(-n.dir[0], n.dir[1], n.dir[2]); edge.set(-e[0], e[1], e[2]); layBlade(blade, edge, q4);
       m.compose(a3.set(-n.hand[0], n.hand[1], n.hand[2] + OUT), q4, ONE);
-      reachTo(SHOULDER, right.wrist('hilt', m, wrist), UPPER, LOWER, POLE, elbow);
-      // The hilt is round: the fist goes round it as far as it can to spare the wrist.
-      limb.subVectors(elbow, wrist).normalize().applyQuaternion(q4.invert()); right.heel('hilt', heel);
-      const flat = Math.hypot(limb.x, limb.y), by = Math.atan2(heel.x * limb.y - heel.y * limb.x, heel.x * limb.x + heel.y * limb.y);
-      thing.multiplyMatrices(m, roll.makeRotationZ(clamp(by, -0.7, 0.7) * Math.min(1, flat * 2)));
-      right.to('hilt', thing, elbow, dt); this.swim(left, 1, dt); return;
+      // The arm comes first: where its elbow is says how the fist lies round the hilt. The edge is then turned toward where it should face as
+      // far as the fist goes, which moves no steel: an edge that is a little off shows far less than a forearm that has left its elbow.
+      wrist.copy(SHOULDER).sub(a3).setLength(0.07).add(a3); shoulderOf(wrist, shoulder); reachTo(shoulder, wrist, UPPER, FORE, POLE, elbow);
+      limb.subVectors(elbow, a3).applyQuaternion(q4.invert()); right.heel('hilt', heel);
+      // No fist turns faster than `TURN`: where the blade swings past the line of the arm, half a turn would else go by in one frame.
+      const fast = TURN * dt, to = round(heel, limb);
+      const was = this.fresh ? to : round(heel, a3.copy(this.faces).applyQuaternion(q4)), by = was + clamp(wrapAngle(to - was), -fast, fast), most = ROUND + ASIDE;
+      this.faces.copy(heel).setZ(0).applyAxisAngle(Z, by).applyQuaternion(q4.invert()); this.fresh = false;
+      this.edge += (clamp(wrapAngle(-by), -most, most) - this.edge) * (1 - Math.exp(-dt * 30));
+      m.multiply(roll.makeRotationZ(by + this.edge)); thing.multiplyMatrices(m, roll.makeRotationZ(-clamp(this.edge, -ROUND, ROUND)));
+      right.to('hilt', thing, elbow.add(POLE), dt); this.swim(left, 1, dt); return;
     }
     if (this.item === ITEM.GLASS) {
       const u = ease(this.raise);
@@ -190,9 +207,9 @@ export class ArmsView {
     const rifle = this.item === ITEM.RIFLE, k = since < 0.04 ? since / 0.04 : Math.exp(-(since - 0.04) * (rifle ? 7 : 9.5));
     if (rifle) {
       // To load, the butt goes down and the muzzle comes up to where the other hand can reach it.
-      turned(0.155 - busy * 0.06, -0.165 - (1 - up) * 0.5 - busy * 0.42 + k * 0.02, -0.48 + k * 0.12 - busy * 0.1, 0.015 + k * 0.13 + busy * 0.86 - (1 - up) * 0.5, 0.05 + busy * 0.12, -busy * 0.12, m);
+      turned(0.155 - busy * 0.06, -0.165 - (1 - up) * 0.5 - busy * 0.64 + k * 0.02, -0.48 + k * 0.12, 0.015 + k * 0.13 + busy * 1.14 - (1 - up) * 0.5, 0.05 + busy * 0.12, -busy * 0.12, m);
       right.to('rifle', m, elbow.set(-0.33, -0.5 - busy * 0.2, 0.16), dt);
-      this.load(left, true, busy, charge, 0.07, 0.95, 0.2, dt);
+      this.load(left, true, busy, charge, 0.07, 0.95, 0.16, dt);
     } else {
       turned(0.19 - busy * 0.13, -0.15 - (1 - up) * 0.45 - busy * 0.12 + k * 0.045, -0.64 + k * 0.1, 0.03 + k * 0.55 + busy * 0.8 - (1 - up) * 0.6, 0.09 + busy * 0.3, -busy * 0.25, m);
       right.to('pistol', m, elbow.set(-0.35, -0.5, 0.36), dt);
@@ -205,7 +222,7 @@ export class ArmsView {
     if (both && busy < 0.4) { left.to('stock', gun, elbow.set(0.3, -0.62, 0.5), dt, 0.2); return; }
     // The hand leaves the stock, goes over to the muzzle, and only then is the rod in it.
     const ram = 0.5 + 0.5 * Math.cos(charge * Math.PI * 7), at = end + 0.05 + ram * stroke;
-    this.rod.matrix.multiplyMatrices(gun, part.makeTranslation(0, bore, at)); left.to('rod', this.rod.matrix, elbow.set(0.42, -0.8, 0.3), dt, 0.2, 0);
+    this.rod.matrix.multiplyMatrices(gun, part.makeTranslation(0, bore, at)); left.to('rod', this.rod.matrix, elbow.set(0.42, -0.8, 0.3), dt, 0.2);
     this.rod.visible = left.settled > 0.75; this.rod.matrix.multiply(part.makeScale(1, 1, long));
   }
   private fly(dt: number): void {

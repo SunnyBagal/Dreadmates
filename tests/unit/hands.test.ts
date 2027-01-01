@@ -2,9 +2,10 @@
 import * as THREE from '../../client/node_modules/three/build/three.module.js';
 import { readFileSync, statSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { HERO, HEROES } from '@dreadmates/shared';
+import { CUT, HERO, HEROES, ITEM, STROKES, strokeOf } from '@dreadmates/shared';
+import { ArmsView } from '../../client/src/scene/arms.ts';
 import { HandRig, lendHand, theHand } from '../../client/src/scene/hands.ts';
-import { ARM, bend, type Hand, type Hold } from '../../client/src/scene/models/grasp.ts';
+import { ARM, ELBOW, FORE, HIGH, UPPER, bend, type Hand, type Hold } from '../../client/src/scene/models/grasp.ts';
 import { outfit } from '../../client/src/scene/models/wear.ts';
 import { wearerOf, lookOf } from '../../client/src/scene/newcomers.ts';
 import { HOLDS, type Spec } from '../../tools/hands/holds.ts';
@@ -67,5 +68,41 @@ describe('hands', () => {
   it('lets go downward, and is gone', () => {
     const r = rig(); r.to('wheel', new THREE.Matrix4() as never, new THREE.Vector3(-0.3, -0.5, 0) as never, 1);
     const y = joint(r, 0).y; r.drop(DT * 4); expect(joint(r, 0).y).toBeLessThan(y); for (let i = 0; i < 20; i++) r.drop(DT); expect(r.mesh.visible).toBe(false);
+  });
+
+  /** Our own right arm through a list of blows, a frame at a time: where its joints are, from the eyes, and the weapon. */
+  function fight(cuts: number[], each: (a: { wrist: THREE.Vector3; elbow: THREE.Vector3; shoulder: THREE.Vector3; long: number; blade: THREE.Vector3; arms: ArmsView }) => void, wet = false, guard = false): void {
+    const arms = new ArmsView(new THREE.PerspectiveCamera(74, 16 / 9, 0.05, 100) as never, 0), { right, weapon } = arms as unknown as { right: HandRig; weapon: THREE.Mesh };
+    const frame = (cut: number, since: number, up: number, drawn = true): void => {
+      arms.update(true, ITEM.SWORD, since, 0, cut, up, wet, 0, DT); const at = (j: number): THREE.Vector3 => right.mesh.skeleton.bones[j].position.clone() as never, high = right.mesh.skeleton.bones[HIGH];
+      if (drawn) each({ wrist: at(0), elbow: at(HIGH), shoulder: new THREE.Vector3(0, 0, -UPPER * high.scale.z).applyQuaternion(high.quaternion as never).add(at(HIGH)), long: right.long, blade: new THREE.Vector3().setFromMatrixColumn(weapon.matrix, 2), arms });
+    };
+    for (let n = 0; n < 40; n++) frame(cuts[0], 9, 0, false);
+    for (const c of cuts) for (let n = 0; n < strokeOf(c, wet).next; n++) frame(c, n * DT, 0);
+    for (let n = 0; n < 50; n++) frame(cuts.at(-1)!, strokeOf(cuts.at(-1)!, wet).next * DT + n * DT, guard ? Math.min(12, n + 1) : 0);
+  }
+  const FIGHTS: [string, number[], boolean?, boolean?][] = [['the fall', [CUT.FALL]], ['all three, and round again', [CUT.FALL, CUT.BACK, CUT.CLEAVE, CUT.FALL, CUT.BACK]], ...[0, 1, 2, 3].flatMap((a) => [0, 1, 2, 3].map((b): [string, number[]] => [`blow ${a}, then blow ${b}`, [a, b]])), ['a cut, then the guard', [CUT.BACK], false, true], ['all three in the water', [CUT.FALL, CUT.BACK, CUT.CLEAVE], true]];
+  it.each(FIGHTS)('cuts with a whole arm that bends at the elbow and never leaves the shoulder: %s', (_, cuts, wet, guard) => {
+    let was: THREE.Vector3 | undefined, most = 0;
+    fight(cuts, ({ wrist, elbow, shoulder, long }) => {
+      expect(long).toBeLessThan(1.12); expect(wrist.distanceTo(elbow)).toBeCloseTo(FORE * long, 4);
+      // Both bones are as long as they should be, but for the little the wrist may take from the upper one.
+      expect(Math.abs(elbow.distanceTo(shoulder) - UPPER * long)).toBeLessThan(0.09);
+      const open = wrist.clone().sub(elbow).angleTo(shoulder.clone().sub(elbow)); expect(open).toBeGreaterThan(0.6); expect(open).toBeLessThan(3.1);
+      // It hangs below the fist, and the shoulder is below the picture, 54 degrees high.
+      expect(elbow.y).toBeLessThan(wrist.y - 0.04); expect(-shoulder.y / shoulder.z).toBeGreaterThan(Math.tan(27 * Math.PI / 180) * 1.2);
+      if (was) most = Math.max(most, elbow.distanceTo(was)); was = elbow;
+    }, wet, guard);
+    // In one frame. The fist itself goes 19 cm in the quickest, so an elbow that keeps up with it has not jumped. The far end of the old sleeve was thrown 97.
+    expect(most).toBeLessThan(0.23);
+  });
+  it('draws the steel along the very line that the server cuts with', () => {
+    expect(STROKES).toHaveLength(4);
+    fight([CUT.FALL, CUT.BACK, CUT.CLEAVE, CUT.LUNGE], ({ blade, arms }) => { const { dir } = arms.fencer.now; expect(Math.hypot(blade.x + dir[0], blade.y - dir[1], blade.z - dir[2])).toBeLessThan(1e-4); });
+  });
+  it('turns the joint of the elbow half as far as the arm bends', () => {
+    const r = rig(); r.to('hilt', new THREE.Matrix4().setPosition(-0.25, -0.15, 0.6) as never, new THREE.Vector3(-0.6, -0.9, 0.3) as never, 1);
+    const [fore, mid, high] = [ARM, ELBOW, HIGH].map((j) => { r.mesh.updateMatrixWorld(true); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(r.mesh.skeleton.bones[j].matrixWorld as never).multiply(new THREE.Matrix4().extractRotation(j === ARM ? hand.rest[ARM] as never : new THREE.Matrix4()).invert())); });
+    expect(mid.angleTo(fore)).toBeCloseTo(mid.angleTo(high), 2); expect(mid.angleTo(fore)).toBeGreaterThan(0.1);
   });
 });

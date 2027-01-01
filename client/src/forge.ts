@@ -1,4 +1,4 @@
-import { rng } from '@dreadmates/shared';
+import { BLADE, STROKES, grip, gripAt, rng } from '@dreadmates/shared';
 
 /**
  * The sounds of blades, worked out sample by sample. Nothing here is a recording. The same code runs in the browser and in
@@ -7,7 +7,7 @@ import { rng } from '@dreadmates/shared';
 export const BLADES = ['fall', 'back', 'cleave', 'lunge', 'draw', 'sheathe', 'steel', 'turned', 'wood', 'flesh', 'shell'] as const;
 export type BladeSound = (typeof BLADES)[number];
 /** Loudest sample of each, 0 to 1. Blows are louder than air. */
-const PEAK: Record<BladeSound, number> = { fall: 0.3, back: 0.28, cleave: 0.42, lunge: 0.3, draw: 0.26, sheathe: 0.24, steel: 0.6, turned: 0.7, wood: 0.6, flesh: 0.6, shell: 0.55 };
+const PEAK: Record<BladeSound, number> = { fall: 0.38, back: 0.36, cleave: 0.52, lunge: 0.36, draw: 0.26, sheathe: 0.24, steel: 0.6, turned: 0.7, wood: 0.6, flesh: 0.6, shell: 0.55 };
 
 /** A filter whose pitch can move from one sample to the next. Gives the band round `f`, or everything below it. */
 class Filter {
@@ -26,16 +26,26 @@ const ringing = (parts: readonly Part[], t: number): number => { let s = 0; for 
 /** Rises to 1 at `top`, from 0 at the start to 0 at the end. */
 const bell = (u: number, top: number): number => { if (u <= 0 || u >= 1) return 0; const x = u < top ? u / top : (1 - u) / (1 - top); return x * x * (3 - 2 * x); };
 
+/** How fast the point goes through a stroke, as a share of its quickest, for each sixtieth of a second from the click: from the very path the eye sees and the server cuts with, so the rush is heard as the steel goes by. */
+function pace(cut: number): number[] {
+  const { wind, sweep } = STROKES[cut], a = grip(), b = grip(), out: number[] = [];
+  const at = (n: number): number => { const u = (n - wind) / sweep; return u <= 1 ? Math.max(0, u) : 1 + (1 - Math.exp(-(u - 1) * 1.6)) * 0.62; };
+  for (let n = 0; n < wind + sweep + 14; n++) { gripAt(cut, at(n - 0.5), a); gripAt(cut, at(n + 0.5), b); out.push(Math.hypot(...[0, 1, 2].map((k) => b.hand[k] - a.hand[k] + (b.dir[k] - a.dir[k]) * BLADE))); }
+  // Air takes a moment to be torn and a longer one to settle, without moving the moment of the rush.
+  for (let n = out.length - 2; n >= 0; n--) out[n] = Math.max(out[n], out[n + 1] * 0.66); for (let n = 1; n < out.length; n++) out[n] = Math.max(out[n], out[n - 1] * 0.82);
+  const most = Math.max(...out); return out.map((v) => v / most);
+}
 /**
  * Air torn by an edge. What sings is the wake behind it, so the pitch follows how fast the blade goes, and the loudness much more steeply.
- * `from` and `span` are the pitch at rest and what speed adds, `top` when it is quickest, and `body` how much of the low whoomph there is.
+ * `from` and `span` are the pitch at rest and what speed adds. Then how much there is of each: `body` the low whoomph at `low`, `sing` the thin note
+ * of the edge, `hiss` the tearing on top, `cloth` the sleeve as the arm draws back.
  */
-interface Cut { seconds: number; top: number; from: number; span: number; q: number; body: number; low: number; cloth: number }
+interface Cut { cut: number; tail: number; from: number; span: number; q: number; body: number; low: number; sing: number; hiss: number; cloth: number }
 const CUTS: Record<'fall' | 'back' | 'cleave' | 'lunge', Cut> = {
-  fall: { seconds: 0.3, top: 0.5, from: 260, span: 1050, q: 2.6, body: 0.5, low: 190, cloth: 0.1 },
-  back: { seconds: 0.27, top: 0.42, from: 340, span: 1500, q: 3.1, body: 0.3, low: 240, cloth: 0.08 },
-  cleave: { seconds: 0.5, top: 0.62, from: 130, span: 720, q: 1.9, body: 1.1, low: 105, cloth: 0.16 },
-  lunge: { seconds: 0.24, top: 0.36, from: 500, span: 1900, q: 3.6, body: 0.2, low: 160, cloth: 0.34 },
+  fall: { cut: 0, tail: 0.15, from: 240, span: 900, q: 1.7, body: 0.9, low: 150, sing: 0.5, hiss: 0.26, cloth: 0.1 },
+  back: { cut: 1, tail: 0.14, from: 320, span: 1300, q: 1.9, body: 0.8, low: 190, sing: 0.6, hiss: 0.24, cloth: 0.08 },
+  cleave: { cut: 2, tail: 0.24, from: 130, span: 640, q: 1.4, body: 1.2, low: 92, sing: 0.45, hiss: 0.24, cloth: 0.12 },
+  lunge: { cut: 3, tail: 0.14, from: 400, span: 1350, q: 2, body: 0.8, low: 150, sing: 0.5, hiss: 0.24, cloth: 0.2 },
 };
 
 /** One of them, a little different for every `seed`. */
@@ -55,11 +65,14 @@ export function forge(kind: BladeSound, seed: number, rate = 44100): Float32Arra
     return out;
   };
   if (kind === 'fall' || kind === 'back' || kind === 'cleave' || kind === 'lunge') {
-    const c = CUTS[kind], pitch = off(0.09), top = c.top * off(0.06), flutter = 34 * off(0.3), turn = r() * 6;
-    return make(c.seconds * off(0.05), (t, u) => {
-      const v = bell(u, top), x = noise(), wake = f1.run(x, (c.from + c.span * v) * pitch, c.q), upper = f2.run(x, (c.from + c.span * v) * pitch * 2.3, c.q * 1.4), low = f3.run(x, c.low * (0.6 + v), 1.4);
-      const beat = 1 + 0.16 * Math.sin(2 * Math.PI * flutter * t + turn);
-      return (wake * 1.5 + upper * 0.4) * v ** 2.6 * beat + low * 2.2 * c.body * v ** 1.7 + low * c.cloth * bell(u, 0.2) * 1.4;
+    const c = CUTS[kind], { wind, sweep } = STROKES[c.cut], go = pace(c.cut), pitch = off(0.08), flutter = 34 * off(0.3), turn = r() * 6, f4 = new Filter(rate), f5 = new Filter(rate), top = go.indexOf(1) / 60;
+    const shiver: Part[] = [1, 2.76, 5.4].map((k, i) => [1120 * k * off(0.03), 1 / (i + 1), 0.24 / (i + 1)]);
+    return make((wind + sweep) / 60 + c.tail * off(0.1), (t, u) => {
+      const n = Math.min(go.length - 1.001, t * 60), i = Math.floor(n), v = (go[i] + (go[i + 1] - go[i]) * (n - i)) * Math.min(1, (1 - u) * 5), past = t - top;
+      // It comes toward the ear and goes away again, and the note drops as it passes.
+      const f = (c.from + c.span * v) * pitch * (1 - 0.13 * Math.tanh(past * 30)), x = noise(), beat = 1 + 0.16 * Math.sin(2 * Math.PI * flutter * t + turn);
+      const wake = f1.run(x, f, c.q), sing = f2.run(x, f * 2.1, 11), hiss = f4.run(x, 2800 + 2400 * v, 0.9), low = f3.run(x, c.low * (0.7 + v), 1.3), cloth = f5.run(x, 620, 0.9);
+      return (wake * 1.5 * v ** 2.2 + sing * 3 * c.sing * v ** 2.6) * beat + hiss * c.hiss * v ** 4 + low * 3.2 * c.body * v ** 1.5 + cloth * c.cloth * bell(t * 60 / wind, 0.5) + (past > 0 ? ringing(shiver, past) * Math.min(1, past * 60) * 0.03 : 0);
     });
   }
   // A cutlass rings like any free bar: its parts stand in the ratios 1, 2.76, 5.4 and 8.93, which is why steel does not sound like a bell.

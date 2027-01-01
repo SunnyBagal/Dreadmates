@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BLADE, STROKES, grip, gripAt } from '@dreadmates/shared';
 import { BLADES, forge, type BladeSound } from '../../client/src/forge.ts';
 
 /** Crossings of the middle line in a second, weighed by loudness: a fair measure of how high a noise sounds. */
@@ -25,5 +26,12 @@ describe('the sound of blades', () => {
     // Something struck is loudest at once.
     for (const k of ['steel', 'turned', 'wood', 'flesh', 'shell'] as const) expect(loudest(of(k))).toBeLessThan(0.04);
     expect(high(of('flesh'))).toBeLessThan(high(of('steel')) / 3);
+  });
+  it('rushes at the very moment the blade is quickest on the screen', () => {
+    (['fall', 'back', 'cleave', 'lunge'] as const).forEach((k, cut) => {
+      const { wind, sweep } = STROKES[cut], at = (u: number) => { const g = gripAt(cut, u, grip()); return [0, 1, 2].map((n) => g.hand[n] + g.dir[n] * BLADE); }; let best = 0, when = 0;
+      for (let u = 0; u < 1; u += 0.01) { const a = at(u), b = at(u + 0.01), d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); if (d > best) { best = d; when = (wind + u * sweep) / 60; } }
+      for (const seed of [1, 2, 3, 4]) expect(Math.abs(loudest(forge(k, seed)) - when), `${k} ${seed}`).toBeLessThan(0.035);
+    });
   });
 });

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { HERO } from '@dreadmates/shared';
-import { ARM, FINGER, JOINTS, THUMB, type Hand } from './grasp.ts';
+import { ARM, ELBOW, FINGER, FORE, HIGH, THUMB, UPPER, type Hand } from './grasp.ts';
 
 /** What each pirate has on their hands and arms, laid over the one hand there is, and painted. All of it hangs on the hand's own joints. */
 
@@ -122,13 +122,15 @@ export class Outfit {
   sleeve(rings: { at: number; r: number; hex: number; fold?: number; k?: number }[], o: { seg?: number; seed?: number; ragged?: number; shine?: number; flat?: number } = {}): void {
     const seg = o.seg ?? 30, seed = o.seed ?? 0, first = this.pos.length / 3, flat = o.flat ?? 0.88, X = this.wrist.x + 0.004, Y = this.wrist.y - 0.001;
     rings.forEach((r, a) => {
+      // Round the elbow the cloth goes over from the forearm to the joint, and from that to the upper arm.
+      const past = r.at - FORE, soft = 1 - step(0, 0.075, Math.abs(past)), on = [past < 0 ? ARM : HIGH, ELBOW, 0, 0], much = [1 - soft, soft, 0, 0];
       for (let s = 0; s < seg; s++) {
         const g = s / seg * Math.PI * 2, deep = r.fold ?? 0, z = r.at * 60;
         // Folds run slantwise and never evenly: they crowd at the cuff and at the elbow, and the cloth lies nearly smooth between. Even rings would make a hose of it.
-        const x = r.at, crowd = 0.75 + 0.85 * Math.exp(-(((x - 0.1) / 0.05) ** 2)) + 0.8 * Math.exp(-(((x - 0.36) / 0.09) ** 2)), slip = Math.sin(z * 0.37 + seed * 2.3) * 1.9;
+        const x = r.at, crowd = 0.75 + 0.85 * Math.exp(-(((x - 0.1) / 0.05) ** 2)) + 0.8 * Math.exp(-(((x - FORE) / 0.06) ** 2)), slip = Math.sin(z * 0.37 + seed * 2.3) * 1.9;
         const wave = crowd * (Math.sin(g + z * 0.62 + slip + seed) * Math.sin(g * 0.5 + seed * 1.3 + z * 0.11) * 0.9 + Math.sin(g * 2 - z * 0.45 + slip * 0.7 + seed * 1.7) * 0.4 + Math.sin(g * 3 + z * 0.23 + seed) * 0.16), d = deep * (wave > 0 ? wave : wave * 0.7), out = r.r + d;
         const rag = o.ragged && a === 0 ? o.ragged * (Math.sin(s * 2.4 + seed) + Math.sin(s * 4.1 + seed * 2) * 0.7) : 0;
-        const i = this.add(v.set(X + Math.cos(g) * out * flat, Y + Math.sin(g) * out, this.wrist.z - r.at + rag), w.set(0, 0, 0), [ARM, 0, 0, 0], [1, 0, 0, 0], -1, o.shine ?? 0);
+        const i = this.add(v.set(X + Math.cos(g) * out * flat, Y + Math.sin(g) * out, this.wrist.z - r.at + rag), w.set(0, 0, 0), on, much, -1, o.shine ?? 0);
         c.setHex(r.hex).multiplyScalar((r.k ?? 1) * (1 + (deep ? Math.max(-0.38, Math.min(0.16, wave * 0.36)) : 0))); this.tint(i);
         if (a) { const p = first + (a - 1) * seg + s, q = first + (a - 1) * seg + (s + 1) % seg, e = first + a * seg + s, f = first + a * seg + (s + 1) % seg; this.index.push(p, f, q, p, e, f); }
       }
@@ -158,14 +160,16 @@ export class Outfit {
     const paint = Float32Array.from(this.col);
     g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(this.pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(this.nor), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).fill(0.3), 2));
     g.setAttribute('shine', new THREE.BufferAttribute(Float32Array.from(this.shine), 1)); g.setAttribute('skinIndex', new THREE.BufferAttribute(Uint8Array.from(this.joint), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(Float32Array.from(this.weight), 4)); g.setIndex(new THREE.BufferAttribute(Uint16Array.from(index), 1));
-    if (n > 65535 || this.joint.some((j) => j >= JOINTS)) throw new Error('Too much on one hand.');
+    if (n > 65535 || this.joint.some((j) => j > HIGH)) throw new Error('Too much on one hand.');
     return { geometry: g, paint, from: Int32Array.from(this.from) };
   }
 }
 
 type Ring = Parameters<Outfit['sleeve']>[0][number];
-/** Plain sleeve from `at` back past the elbow. */
-const run = (at: number, r: number, hex: number, fold = 0.0035, to = 0.6): Ring[] => { const out: Ring[] = []; for (let k = 0; k <= 26; k++) { const t = k / 26; out.push({ at: at + (to - at) * t, r: r + t * 0.02 + Math.sin(t * 7) * 0.0012, hex, fold: fold * Math.min(1, 0.25 + k * 0.3) }); } return out; };
+/** An arm is not a pipe: it swells below the elbow, draws in at the joint and is thickest above it. */
+const swell = (at: number): number => 0.014 * step(0.07, 0.19, at) - 0.008 * Math.exp(-(((at - FORE) / 0.035) ** 2)) + 0.008 * step(FORE, FORE + 0.13, at);
+/** Plain sleeve from `at` back past the elbow to the shoulder, its rings closest where it bends. */
+const run = (at: number, r: number, hex: number, fold = 0.0035): Ring[] => Array.from({ length: 27 }, (_, k) => { const z = k < 9 ? at + (FORE - 0.08 - at) * k / 9 : k < 20 ? FORE - 0.08 + 0.016 * (k - 9) : FORE + 0.096 + (UPPER - 0.066) * (k - 20) / 6; return { at: z, r: r + swell(z) - swell(at), hex, fold: fold * Math.min(1, 0.25 + k * 0.3) }; });
 /** The dark one sees up an open sleeve. */
 const hollow = (at: number, r: number, hex: number): Ring[] => [{ at: at + 0.045, r: 0.02, hex, k: 0.12 }, { at: at + 0.03, r: r - 0.006, hex, k: 0.18 }, { at: at + 0.004, r: r - 0.003, hex, k: 0.42 }];
 /** A broad cuff turned back over the sleeve, with an edge to it. */
