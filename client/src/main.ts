@@ -1,4 +1,5 @@
 import { burn } from './burn.ts';
+import { Descent } from './descent.ts';
 import { Sunset } from './sunset.ts';
 import * as THREE from 'three';
 import { FOR_SALE,
@@ -224,6 +225,9 @@ const chooser = new Chooser(env);
 /** The title stands before an evening of its own. A test that goes straight on deck wants the voyage as it is, and nothing drawn until then. */
 const sunset = new Sunset(), staged = (): boolean => mode === 'title' && !(testing && params.get('choose') !== '1');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+/** The camera's way down to the deck, once a visit. Tests are on deck at once, unless they ask for it. */
+const descent = new Descent();
+let arriving = !testing || params.get('fly') === '1';
 /**
  * Whether the title may stop moving, and keep the last picture it drew: for whoever asks for less movement, and on a machine that is
  * slow even at the lowest sharpness. Nobody should wait at a menu that stutters, or with the fan roaring.
@@ -319,12 +323,13 @@ function frame(now: number): void {
   const laid = net.self.station === STATION.DOWN && net.self.frame === FRAME.LAND && guards.hulks.some((h) => Math.hypot(h.x - memory[net!.slot].feet.x, h.z - memory[net!.slot].feet.z) < 16);
   if (laid) { if (!lying) { lying = true; stoodFirst = first; lieWay = controls.yaw + Math.PI; lieCut = true; } first = false; } else if (lying) { lying = false; first = stoodFirst; }
   placeCamera(dt);
+  if (mode === 'playing') descend(dt);
   fight.mark(dt);
   weapons.busy = busyFor > 0;
   busyHands();
-  weapons.update(net, controls, sea, camera, memory[net.slot].feet, first && !fixedCamera && !notYet(), dt);
+  weapons.update(net, controls, sea, camera, memory[net.slot].feet, first && !outside() && !notYet(), dt);
   weapons.aim(controls, net, camera, memory[net.slot].feet);
-  abilities.update(net, def, pose, fight, sea, controls, camera, wake, crew, memory[net.slot].feet, first && !fixedCamera, mode === 'playing', dt);
+  abilities.update(net, def, pose, fight, sea, controls, camera, wake, crew, memory[net.slot].feet, first && !outside(), mode === 'playing', dt);
   controls.seen();
   weapons.show(hud, net.self);
   glass.update(net, fight, sea, camera, env.sight, controls.yaw + (deckPose(net.self.frame)?.heading ?? 0), hud, dt);
@@ -424,7 +429,7 @@ function drawNames(dt: number): void {
     const f = memory[i].feet, p = memory[i].seen && !title ? n.mateAt(i) : undefined, h = memory[i].crest;
     // Just over the hat, wherever the pose has put it. Eased against the body, so a name does not nod with every step.
     if (p) { crew[i].crest(look).sub(f); if (h.y === 0) h.copy(look); else h.lerp(look, 1 - Math.exp(-dt * 9)); }
-    names.put(i, p && !(i === n.slot && (first || close) && !fixedCamera) ? p.name : '', n.voyage.captain === i + 1, f.x + h.x, f.y + h.y + 0.03, f.z + h.z, under !== (memory[i].frame === FRAME.WATER && f.y + 1.56 < sea.height(f.x, f.z)));
+    names.put(i, p && !(i === n.slot && (first || close) && !outside()) ? p.name : '', n.voyage.captain === i + 1, f.x + h.x, f.y + h.y + 0.03, f.z + h.z, under !== (memory[i].frame === FRAME.WATER && f.y + 1.56 < sea.height(f.x, f.z)));
   }
   for (const o of abilities.tags(n.slot)) names.put(BODIES + o.i, title ? '' : o.text, o.captain, o.x, o.y, o.z, under);
   planks.length = 0; planks.push({ def, pose });
@@ -444,6 +449,8 @@ function drawNames(dt: number): void {
   names.mesh.visible = !orders.shown && mode !== 'paused';
 }
 
+/** Is the camera somewhere else than behind our own eyes, whichever view we play in? */
+const outside = (): boolean => !!fixedCamera || descent.outside;
 /** Too far off to be seen through the haze or the dark. */
 const hidden = (x: number, z: number, size: number): boolean => Math.hypot(x - camera.position.x, z - camera.position.z) > env.sight + size;
 /** Is the camera inside someone whose feet are here? Nobody is solid to a mate, and the inside of a head is no sight for anyone. */
@@ -510,7 +517,7 @@ function drawCrew(t: number, dt: number): void {
     qLook.setFromEuler(euler.set(0, face, 0));
     g.quaternion.copy(onFoe(f) ? fight.foes[foeOf(f)].tilt : deck ? qShip : qFrame.identity()).multiply(qLook);
     crew[i].animate(view, dt);
-    crew[i].mesh.visible = !(mine && (first || close) && !fixedCamera && !notYet());
+    crew[i].mesh.visible = !(mine && (first || close) && !outside() && !notYet());
   }
 }
 
@@ -539,7 +546,7 @@ function drawVoyage(t: number, dt: number): void {
   const was = busyFor, spot = v.loot[Math.max(0, reachable.item)];
   digging = playing && controls.holding('KeyF') && reachable.act === 'dig';
   busyFor = eating > 0 ? 3 : digging && spot.work >= 0 ? 1 : playing && controls.holding('KeyF') && reachable.act === 'haul' ? 2 : 0;
-  if (tools.work(busyFor, busyFor !== was, first && !fixedCamera && playing, t, dt)) {
+  if (tools.work(busyFor, busyFor !== was, first && !outside() && playing, t, dt)) {
     audio.dig();
     for (let i = 0; i < 3; i++) fight.fx.puffAt(spot.x + (Math.random() - 0.5), spot.y + 0.3, spot.z + (Math.random() - 0.5), (Math.random() - 0.5) * 2, 2 + Math.random() * 1.5, (Math.random() - 0.5) * 2, 0.16, 0.6, -0.15, 0.75);
   }
@@ -549,7 +556,7 @@ function drawVoyage(t: number, dt: number): void {
   ISLANDS.forEach((i, k) => { const far = Math.hypot(at.x - i.x, at.z - i.z); if (far < best) { best = far; near = k; } });
   loot.sight = env.sight; loot.dark = env.dark; loot.far = glass.eye > 0 ? GLASS.far : DRAWN.afloat;
   loot.roost(ISLANDS[near].x, ISLANDS[near].z);
-  loot.update(v.loot, v.site, holders, ship.group.matrix, inHer, sea, camera.position, (first || close) && !fixedCamera && !notYet(), (x, y, z) => { if (under) return depths.bubble(x, y, z, 0.015 + Math.random() * 0.05); spray.splash(x, sea.height(x, z), z, 1.3, 3); wake.puck(x, z, 0, 0, 0.7, 0.8, 1.4); }, dt);
+  loot.update(v.loot, v.site, holders, ship.group.matrix, inHer, sea, camera.position, (first || close) && !outside() && !notYet(), (x, y, z) => { if (under) return depths.bubble(x, y, z, 0.015 + Math.random() * 0.05); spray.splash(x, sea.height(x, z), z, 1.3, 3); wake.puck(x, z, 0, 0, 0.7, 0.8, 1.4); }, dt);
   const shop = Math.hypot(camera.position.x - TRADER.x, camera.position.z - TRADER.z) < Math.min(260, env.sight + TRADER.r);
   trader.group.visible = shop;
   if (!shop) return;
@@ -565,7 +572,7 @@ function bucketWork(n: Net, dt: number): void {
   const me = n.self, T = n.timeline.now;
   if (mode === 'playing' && reachable.act === 'throw' && !bucket.poured && (controls.clicked || controls.tapped('KeyF'))) { bucket.poured = 0.7; fight.slosh(pose, me.x, me.y, me.z, controls.yaw); }
   for (let i = 0; i < BODIES; i++) bucket.hold(i, i === n.slot ? bucket.load(me.load) : T[S.crew + i * C.size + C.on] ? T[S.crew + i * C.size + C.load] : 0, crew[i].group);
-  bucket.update(ship.group, camera, n.slot, (first || close) && !fixedCamera && !notYet(), dt);
+  bucket.update(ship.group, camera, n.slot, (first || close) && !outside() && !notYet(), dt);
   bucket.marks.update(bucket.load(me.load), T[S.flood], me.frame === FRAME.SHIP && n.hp > 0 && !notYet(), me.y < def.deck - 1, T[S.t]);
 }
 
@@ -739,11 +746,38 @@ function placeCamera(dt: number): void {
   aimView(at - STATION.CANNON, dt);
 }
 
+/** The first time on deck you come down to it from outside. Not below, in the water or ashore, where there is no open way in, nor for whoever asks for less movement. */
+function descend(dt: number): void {
+  const n = net!, feet = memory[n.slot].feet;
+  if (arriving) {
+    arriving = false;
+    worldToShip(pose, feet.x, feet.y, feet.z, local);
+    const open = onShip(n.self.frame) && local.y > deckHeight(def, local.z) - 0.5 && !inHouse(def, local.y, local.z);
+    if (open && !calm.matches && !fixedCamera && !lying && !foundering.aboard && n.self.station === STATION.NONE) descent.begin(camera, def, pose);
+  }
+  descent.place(camera, def, pose, dt);
+  $('hud').classList.toggle('arriving', descent.on);
+}
+// Any key cuts it short, and does what it always does. A click only cuts it short: nobody means to fire at what they cannot aim at yet.
+addEventListener('keydown', () => descent.hurry(), true);
+addEventListener('mousedown', (e) => { if (descent.on) { descent.hurry(); e.stopImmediatePropagation(); } }, true);
+/** What was on the screen until now, fading over what comes next: the evening, or the dark of the choosing screen. */
+function dissolve(evening: boolean): void {
+  const veil = document.createElement('canvas'), x = veil.getContext('2d')!;
+  veil.className = 'veil'; veil.width = evening ? canvas.width : 1; veil.height = evening ? canvas.height : 1;
+  // The picture is wiped once it has been shown, so it is drawn again to be copied.
+  if (evening) { renderer.render(scene, camera); x.drawImage(canvas, 0, 0); } else { x.fillStyle = '#0b0d13'; x.fillRect(0, 0, 1, 1); }
+  veil.onanimationend = () => veil.remove();
+  canvas.after(veil);
+}
+
 // --- Menu, settings and start-up ---
 
 const status = $('status'), board = $<HTMLButtonElement>('board'), pause = $('pause'), hint = $('pause-hint');
 function setMode(to: typeof mode): void {
   if (to === mode) return;
+  if (to === 'playing' && arriving) dissolve(mode === 'title');
+  if (to !== 'playing') descent.stop();
   mode = to;
   const on = to === 'playing';
   controls.active = on;

@@ -14,7 +14,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c5a70; col
 /* The dark between a lost ship and the next. */
 #veil { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: linear-gradient(#080504db, #050302df), var(--sailcloth); }
 #under { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 45%, #04182000 60%, #0418204d 100%); }
-#hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 3px #0009; }
+#hud.arriving { opacity: 0; }
+.veil { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; animation: veil .9s ease-out forwards; }
+@keyframes veil { to { opacity: 0; } }
+#hud { transition: opacity .4s; position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 3px #0009; }
 #dot { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: var(--cream); box-shadow: 0 0 3px #000a; }
 #prompt { position: absolute; left: 0; right: 0; top: 61%; text-align: center; font-size: 24px; text-shadow: var(--edged); opacity: 0; transition: opacity .12s; white-space: pre; }
 #prompt.on { opacity: 1; } #prompt.low { top: auto; bottom: 158px; }
