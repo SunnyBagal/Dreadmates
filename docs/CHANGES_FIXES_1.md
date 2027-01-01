@@ -85,3 +85,11 @@ While it lasts they leave you alone. What they kill counts as yours, so you can 
 **How it was checked.** Sixteen unit tests in `tests/unit/juno.test.ts`. Played in Chrome by two friends with real keys, on a good line and at 150 ms (`tools/proofs/hearts.mjs`). In 16 simulated fights with one player alone, Juno won 44%. The six others measured the same way won between 38% and 63%. A machine heard every new line word for word. Nobody has listened to them yet.
 
 **Undo.** Revert `Juno breaks hearts`.
+
+## Ember speaks as the man he is
+
+**What you will notice.** Ember is a huge bearded man, but he had been given a young woman's voice. Now he has a deep, rough, gleeful man's voice, still Irish. Every line is new: his shouts, his small talk and all ten calls of the watch. The words are the same.
+
+**How it was checked.** A machine heard all 28 takes word for word. The middle pitch of his file fell from 539 to 208 Hz, and to between 100 and 141 Hz where he only talks. By the ear of the voice model all 28 are nearer to the other men than to the women. Nobody has listened to them yet.
+
+**Undo.** Revert `Give Ember a man's voice`.

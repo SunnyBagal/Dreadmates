@@ -9,7 +9,7 @@ for (const [who, c] of Object.entries(cast)) {
   if (names && !names.split(',').includes(who)) continue;
   const add = (name, text, seed, more) => jobs.push({ name, text, seed: seed * 101 + c.hero, ...more });
   if (what === 'refs') for (const s of seeds) add(`${who}-ref-0-${s}`, c.says, s, { instruct: c.voice, max: 220 });
-  if (what === 'shouts') for (const s of seeds) add(`${who}-shout-0-${s}`, CALL, s, { instruct: `${c.voice} ${FULL}`, max: 160 });
+  if (what === 'shouts') for (const s of seeds) add(`${who}-shout-0-${s}`, CALL, s, { instruct: `${c.voice} ${c.call ?? FULL}`, max: 160 });
   if (what === 'screams') for (const [i, line] of ['ult', 'foe'].entries()) if (c.lines[line]) for (const s of seeds) {
     // Every other take is written with the vowel held, which is how one is made to hold it.
     const text = s % 2 ? c.lines[line][0].toUpperCase() : c.held[i];

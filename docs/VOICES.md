@@ -14,7 +14,7 @@ Read at their source on 31 December 2026. They live outside the repo in `~/dread
 
 ## A voice, step by step
 `tools/voices/cast.json` holds each pirate's description, how they scream, and every line. Heavy steps go through `tools/turn.sh model`, four minutes at most in one turn.
-1. `node tools/voices/jobs.mjs refs|shouts|screams <jobs.json> <seeds>` lists what to speak, and `tools/voices/batch.sh design <jobs.json> <folder>` speaks and measures it. `refs` is each pirate talking, `shouts` the same pirate calling over the deck, `screams` the ultimates.
+1. `node tools/voices/jobs.mjs refs|shouts|screams <jobs.json> <seeds>` lists what to speak, and `tools/voices/batch.sh design <jobs.json> <folder>` speaks and measures it. `refs` is each pirate talking, `shouts` the same pirate calling over the deck, `screams` the ultimates. A pirate whose shout comes out too high has a `call` of his own in the cast, in place of the common words for shouting.
 2. `differ.py` asks the model itself how alike two takes are, and `pick.py` proposes which belong to one person while the ten stay apart. The choice stands in `chosen.json` and may be changed by hand.
 3. `jobs.mjs lines` and `batch.sh base` speak the small lines in the chosen voices: calm ones from the talking take, the rest from the shouted one. `fit.py` takes the one a machine hears best of each text, and `again.sh` speaks the unclear ones again.
 4. `bake.py <lines>,<voices> <page folder>` cuts, levels and packs the chosen takes, at about 56 kbit/s and 5.5 MB at most in all, into `client/public/voices` and writes `client/src/voicebook.ts`. `packed.py` opens the files again and looks at every take where the game will.

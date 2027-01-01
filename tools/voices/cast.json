@@ -52,7 +52,7 @@
   },
   "ember": {
     "hero": 2,
-    "voice": "A young woman of twenty-five with a husky, scratchy, fairly high voice and an Irish accent. Fast, gleeful and a little mad, in love with gunpowder.",
+    "voice": "A huge, broad-chested man of forty-five with a deep, rough, gravelly voice and a strong Irish accent. Gleeful, hearty and half mad, in love with gunpowder, always on the edge of a roaring laugh.",
     "says": "Would you listen to that! Every one of them guns has a voice of her own, so she has. Light it, light it, light it, and stand well back!",
     "lines": {
       "ult": ["Sing, my beauties!"],
@@ -75,7 +75,8 @@
       "land": ["Land ahead, captain!"],
       "treasure": ["Captain! There's loot in the water!"]
     },
-    "cry": "a wild, scratchy, laughing shriek of joy, like a madwoman setting off a hundred cannons",
+    "cry": "a deep, hoarse, laughing roar from the bottom of a huge chest, low and rough, never shrill, like a giant setting off a hundred cannons",
+    "call": "Bellowing across the deck of a ship in a storm from the bottom of his huge chest, a low, hoarse, rough roar, loud, urgent and gleeful, deep and never shrill.",
     "held": ["SIIING, MY BEAUTIES!", "BURN! BURN! BUUURN!"]
   },
   "nix": {
