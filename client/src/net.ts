@@ -111,8 +111,8 @@ export class Net {
   private left = false;
   private keepSeat(): Seat { this.hold = { room: this.room.roomId, token: this.room.reconnectionToken }; seat.keep(this.hold); return this.hold; }
 
-  /** Where the server is. A built page is handed out by the game server itself, so it is where the page came from. While developing they are two. */
-  private static at(port?: number): string { return `${location.protocol}//${port ? `${location.hostname}:${port}` : import.meta.env.DEV ? `${location.hostname}:${PORT}` : location.host}`; }
+  /** Where the server is. A built page is handed out by the game server itself, so it is where the page came from, unless it was built to stand elsewhere: then `VITE_SERVER` says. While developing they are two. */
+  private static at(port?: number): string { return !port && import.meta.env.VITE_SERVER ? import.meta.env.VITE_SERVER : `${location.protocol}//${port ? `${location.hostname}:${port}` : import.meta.env.DEV ? `${location.hostname}:${PORT}` : location.host}`; }
   /** How the ship with this code stands. Throws when the server does not answer. */
   static async ask(code: string, port?: number): Promise<Afloat> {
     const r = await fetch(`${Net.at(port)}/ship/${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(6000) });

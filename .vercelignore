@@ -1,0 +1,9 @@
+.shots
+assets
+docs
+logs
+tests
+test-results
+playwright-report
+tools
+dist

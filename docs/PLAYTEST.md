@@ -1,6 +1,17 @@
 # An evening with friends
 
-Everything here is prepared and nothing is switched on. No server is rented, no account is made, and the game is on no public address until you put it there.
+## It is on the internet
+
+| What | Where | Put it there again |
+|---|---|---|
+| The page, to send to friends | https://scurvy-few.vercel.app | `vercel deploy --prod` |
+| The game server | https://scurvy-few.fly.dev, in Singapore (`fly.toml`) | `fly deploy --ha=false --local-only`. It ends every voyage under way |
+
+The page is told where the server is when it is built (`VITE_SERVER`, in `vercel.json`). The server hands out the page too, so either address plays. When both have changed, put up the server first. Then ask both whether they are ready: `node tools/ready.mjs https://scurvy-few.vercel.app https://scurvy-few.fly.dev`.
+
+There must only ever be **one** machine (`--ha=false`): a ship lives in one server's memory, and a friend sent to another would not find her. It sleeps while nobody plays, and its log is lost when it does. Fly's Free plan has no Mumbai; with a paid plan, change `primary_region` to `bom`, destroy the machine in Singapore and deploy.
+
+To play without either, from your own Mac:
 
 ## Start it
 
@@ -44,7 +55,7 @@ docker build -t dreadmates .
 docker run -p 8080:8080 -v dreadmates-log:/log dreadmates
 ```
 
-**The image itself has not been built**, because Docker was not running. Its install without the building tools was done by hand in an empty folder, and the server started from it and answered.
+This is what runs on Fly.io. With two aboard it took 121 MB of memory.
 
 Anyone with the address can start a ship of their own. Send it to friends only, and stop the server afterwards.
 

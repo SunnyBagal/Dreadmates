@@ -1,0 +1,26 @@
+# The game server. Singapore is the nearest to its players in Mumbai that the Free plan has; `bom` needs a paid one. `fly deploy` from here builds the Dockerfile. See docs/PLAYTEST.md.
+app = "scurvy-few"
+primary_region = "sin"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # It sleeps while nobody is aboard, and wakes for the first who comes. An open line to a player counts as work, so it never sleeps under a voyage.
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 100
+    hard_limit = 200
+
+  [[http_service.checks]]
+    path = "/__healthcheck"
+    interval = "30s"
+    timeout = "3s"
+    grace_period = "10s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

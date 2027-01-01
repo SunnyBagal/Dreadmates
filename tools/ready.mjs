@@ -1,9 +1,10 @@
 // Is this address ready for friends? Opens it as two of them would, and says what they would meet:
 //   node tools/ready.mjs https://some-words.trycloudflare.com
+// When the page and the server have an address each, give both, the page's first.
 // It uses the address only, so it judges the tunnel or the server too. Needs Chrome. Give it before the evening, not during it.
 import { chromium } from '@playwright/test';
 
-const at = process.argv[2] ?? 'http://localhost:8080', faults = [];
+const at = process.argv[2] ?? 'http://localhost:8080', server = process.argv[3] ?? '', faults = [];
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const say = (ok, what) => { console.log(`${ok ? 'yes' : 'NO '}  ${what}`); if (!ok) process.exitCode = 1; };
 async function friend(address) {
@@ -26,7 +27,7 @@ try {
   const b = await friend(link);
   await a.p.waitForFunction(() => window.__dm.net().crewSize === 2, null, { timeout: 10_000 }).catch(() => {});
   say(await a.p.evaluate(() => window.__dm.net().crewSize) === 2, `the second, by the first one's link, is on the same ship after ${b.secs.toFixed(1)} s`);
-  const code = new URL(link).searchParams.get('room'), is = await a.p.evaluate(async (c) => { const of = async (x) => (await (await fetch(`/ship/${x}`)).json()).is; return [await of(c.toLowerCase()), await of('nothing')]; }, code).catch((e) => [e.message]);
+  const code = new URL(link).searchParams.get('room'), is = await a.p.evaluate(async ([c, server]) => { const of = async (x) => (await (await fetch(`${server}/ship/${x}`)).json()).is; return [await of(c.toLowerCase()), await of('nothing')]; }, [code, server]).catch((e) => [e.message]);
   say(is[0] === 'here' && is[1] === 'none', `the ship's code, ${code}, is known, and a wrong one is not (${is.join(', ')})`);
   await a.p.waitForTimeout(4000);
   const [ping, jitter] = await a.p.evaluate(() => { const n = window.__dm.net(); return [n.ping, n.timeline.jitter * 1000]; });
