@@ -144,6 +144,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.battle = new Battle(this.state, this.ship, (type, m) => this.tell(type, m), (at) => this.blast(at), this.dice);
     this.haul = new Haul(this.state, this.ship, (type, m) => this.tell(type, m));
     this.battle.drops = (f) => { this.haul.lose(f.id, f.pose, false); }; this.battle.robs = (f) => { this.putOff(f); return this.haul.robbed(); };
+    this.battle.founders = (f) => this.sunkUnder(f);
     this.ours = { frame: FRAME.SHIP, def: this.ship, pose: this.pose, sim: this.sim }; this.hers = this.battle.foes.map((f) => ({ frame: f.frame, def: RAIDER, pose: f.pose, sim: f }));
     this.haul.hers = this.hers;
     this.till = new Till(this.state, this.haul, { send: (type, m) => this.tell(type, m), refit: () => { if (this.sim.anchor > 0.6 && berthNear(this.ship, this.sim)) this.refit(FOR_SALE, true); } });
@@ -379,6 +380,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     for (const [id, o] of [m.aces, m.aces2].entries()) if (Array.isArray(o)) this.battle.foes[id].aces.deal(o.map(Number).filter((h) => heroOf(h)).slice(0, ACE.men.length));
     // And `grand` lets them call their ultimate as soon as there is cause.
     if (m.grand) for (const f of this.battle.foes) f.aces.hasten();
+    // `sinkPrize` lets the sea into the first raider, all at once.
+    if (m.sinkPrize) this.battle.foes[0].flood = 1;
     if (m.trick) { const { tricks } = this.battle.foes[0]; tricks.deal(finite(m.trick, 1, 3, 1)); tricks.now = true; }
     if (m.site !== undefined) this.haul.bury(finite(m.site, 0, 20, 0));
     if (m.hands) { const c = this.haul.chest; if (m.hands === 1) { this.haul.drop(p); c.by = p.slot + 1; c.deep = false; p.load = LOOT.CHEST; } else this.haul.give(p, Number(m.hands)); }
@@ -534,14 +537,15 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     const s = Math.sin(input.yaw), c = Math.cos(input.yaw), i = p.slot * 3;
     this.wish[i] = s * input.mz - c * input.mx; this.wish[i + 1] = c * input.mz + s * input.mx; this.wish[i + 2] = input.buttons & BTN.DIVE ? -1 : input.buttons & BTN.JUMP;
     // The anchor's lever is at the helmsman's elbow: one key, and he keeps the wheel.
-    if (!p.bot && pressed & BTN.DIVE && was === STATION.HELM && p.station === STATION.HELM) this.haulAnchor();
+    if (!p.bot && pressed & BTN.DIVE && was === STATION.HELM && p.station === STATION.HELM) this.haulAnchor(p);
     const hole = p.station === STATION.NONE && p.frame === FRAME.SHIP && input.buttons & BTN.MEND ? holeInReach(st.holes, p) : undefined;
     if (hole) this.mend(hole, dt, p.slot);
     else if (input.buttons & BTN.MEND && canPlank(this.ship, p, st.hull, st.planks) && this.battle.timbers.plank(p.x, p.z, dt)) { this.ables.ults.charge(p.slot, CHARGE.plank); this.tell('news', st.hull < 1 ? 'planked' : 'sound'); }
     if ((fresh || (pressed & BTN.FIRE && p.load === LOAD.BUCKET_FULL)) && was === STATION.NONE) this.use(p);
     this.haul.work(p, input.buttons, pressed, this.pose, this.sea, dt, this.castaways.returns(p.slot));
     const gun = p.station - STATION.CANNON;
-    if (input.buttons & BTN.FIRE && this.ship.cannons[gun]) this.battle.fire(gun, p.ctl, p.ctl2, this.pose, this.sim, 0, p.slot);
+    if (onFoe(p.frame)) { if (input.buttons & BTN.FIRE && RAIDER.cannons[gun]) this.battle.fireHers(this.battle.foes[foeOf(p.frame)], gun, p.ctl, p.ctl2, p.slot); }
+    else if (input.buttons & BTN.FIRE && this.ship.cannons[gun]) this.battle.fire(gun, p.ctl, p.ctl2, this.pose, this.sim, 0, p.slot);
   }
 
   /** The black island: what guards it, and whether its hoard still lies there. */
@@ -620,6 +624,11 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   }
   /** Back on the deck of our own ship, never of one we have taken, no fitter than they were. What they carried stays where they let go of it. */
   private home(p: PlayerSchema): void { this.diving.fresh(p.slot); this.castaways.fresh(p.slot); this.placeOnDeck(p); }
+  /** One we had taken has gone down: whoever of us was aboard her is back on our own ship. With ours under water too they swim, and wake on the next. */
+  private sunkUnder(f: Foe): void {
+    if (this.sim.flood >= 1) return;
+    for (const p of this.state.players.values()) if (!p.bot && p.frame === f.frame && this.state.hp[p.slot] > 0) { this.whisper(p, 'prize-sunk'); this.home(p); }
+  }
   /** On deck, rested and with a full breath, wherever they were. */
   private wake(p: PlayerSchema): void {
     this.state.hp[p.slot] = HP.full;
@@ -722,14 +731,15 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (h.act === 'drop' && p.frame === FRAME.WATER && leftBehind(p.frame, Math.hypot(p.x - this.pose.x, p.z - this.pose.z), this.sim.flood)) this.castaways.arm(p.slot);
     if (h.act === 'bucket' || h.act === 'fill' || h.act === 'throw' || h.act === 'hang') return this.bail(p, h.act);
     if (h.act !== 'station') { const no = this.haul.use(p, h, this.pose); if (no) this.whisper(p, no); return; }
-    const s = h.station!;
+    const s = h.station!, hers = onFoe(p.frame) ? this.battle.foes[foeOf(p.frame)] : undefined;
+    if (hers) this.battle.claim(hers);
     // The anchor is one press, up or down, and nobody stays at it.
     if (s.id === STATION.CAPSTAN) {
       // A mate's press does what he came for and nothing else: one that crosses a person's must not undo it.
-      if (p.bot) this.weigh(this.bo.landing(this.ship, this.sim) ? 1 : 0); else this.haulAnchor();
+      if (p.bot) this.weigh(this.bo.landing(this.ship, this.sim) ? 1 : 0); else this.haulAnchor(p);
       return;
     }
-    if (!isClimbing(s.id)) for (const o of this.state.players.values()) if (o.station === s.id && o !== p) {
+    if (!isClimbing(s.id)) for (const o of this.state.players.values()) if (o.station === s.id && o !== p && o.frame === p.frame) {
       // A mate makes room for a person.
       if (!o.bot || p.bot) return;
       o.station = STATION.NONE;
@@ -737,7 +747,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     }
     if (isBucket(p.load)) p.load = LOAD.NONE;
     p.station = s.id;
-    const ship = this.sim;
+    const ship = hers ?? this.sim;
     p.ctl = s.id === STATION.HELM ? ship.wheel : ship.sail;
     p.ctl2 = s.id === STATION.HELM ? 0 : ship.trim;
   }
@@ -754,7 +764,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   }
 
   private applyStation(p: PlayerSchema): void {
-    const s = this.sim;
+    const s = onFoe(p.frame) ? this.battle.foes[foeOf(p.frame)] : this.sim;
     if (p.station === STATION.HELM) { s.wheel = p.ctl; s.pace = p.ctl2; }
     else if (p.station === STATION.SAIL) {
       s.sail = p.ctl; s.trim = p.ctl2;
@@ -765,7 +775,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private haulTo: number | undefined;
   private weigh(to: number): void { if (this.sim.flood < 1) this.haulTo = to; }
   /** A person's own press. Once they have raised it, it stays up: whoever was bringing her in for the night leaves off. */
-  private haulAnchor(): void {
+  private haulAnchor(p: PlayerSchema): void {
+    if (onFoe(p.frame)) { const f = this.battle.foes[foeOf(p.frame)], up = (f.haulTo ?? f.anchor) > 0.5; f.braced = !up; f.haulTo = up ? 0 : 1; return; }
     const up = (this.haulTo ?? this.sim.anchor) > 0.5;
     if (up && this.bo.arriving(this.ship, this.sim)) this.bo.rest(this.sim);
     this.braced = !up;
@@ -786,6 +797,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     this.anchor(dt);
     let steered = false, person = false, trimmed = false;
     for (const p of this.state.players.values()) {
+      if (!onShip(p.frame)) continue;
       if (p.station === STATION.HELM) {
         steered = true; person ||= !p.bot;
         // Asked to sail with the anchor down, up it comes by itself.

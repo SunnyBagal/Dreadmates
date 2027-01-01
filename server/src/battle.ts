@@ -1,5 +1,5 @@
 import {
-  CHOIR, GUN, HAVEN, HOTSHOT, MEN, ISLANDS, PRIZE, RAIDER, ROCKS, SKIP, VERB, WORLD_RADIUS, ballAt, callsigns, clamp, dealAces, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip, worldToShip,
+  CHOIR, GUN, HAVEN, HOTSHOT, MEN, ISLANDS, PRIZE, HELM_SAIL, STATION, approach, RAIDER, ROCKS, SKIP, VERB, WORLD_RADIUS, ballAt, callsigns, clamp, dealAces, inRock, launch, reloadOf, shipPose, shipToWorld, shipsApart, stepFlood, stepShip, sweepShip, worldToShip,
   FOES, FOE_MEN, type Pose, type Sea, type ShipDef, type Shot, type Vec3,
 } from '@dreadmates/shared';
 import { WARMS, FOE, Foe, berthFoes, freshShip, type Sim } from './foe.ts';
@@ -56,6 +56,8 @@ export class Battle {
   targets: Targets[] = [];
   /** Something stands between our side and this ball: it has been stopped, and has hurt nothing. */
   shield: (s: Shot, at: Vec3) => boolean = () => false;
+  /** One that we sailed as our own goes down under those aboard her. */
+  founders: (f: Foe) => void = () => {};
   /** Somebody may have this raider on a line. Called once a step, before she is laid on the waves. */
   tug: (f: Foe, dt: number) => void = () => {};
   /** The tornado may have hold of her. Called once she has been stepped, in place of anything else that would move her. */
@@ -98,6 +100,8 @@ export class Battle {
   }
   /** Is any raider there at all, in whatever state? */
   get any(): boolean { return this.foes.some((f) => f.is !== FOE.NONE); }
+  /** Is there one who keeps the next away? Not one that we have taken and sail ourselves. */
+  private get busy(): boolean { return this.foes.some((f) => f.is !== FOE.NONE && !f.kept); }
   private fighting: Foe[] = [];
   /** The raiders fighting us now. The list is used again at the next call. */
   about(): readonly Foe[] { this.fighting.length = 0; if (!this.spared) for (const f of this.foes) if (f.sailing) this.fighting.push(f); return this.fighting; }
@@ -132,6 +136,16 @@ export class Battle {
     launch(this.def, pose, gun, traverse, lift, ship.speed, s);
     this.loose(s);
     return s.id;
+  }
+  /** One of us fires a gun of hers, a ship we have taken. */
+  fireHers(f: Foe, gun: number, traverse: number, lay: number, by: number): boolean {
+    if (!f.ours || f.guns[gun] > EARLY || f.flood >= 1) return false;
+    f.guns[gun] += reloadOf(RAIDER.cannons[gun]);
+    const s = this.shot(f.id + 1, gun);
+    s.by = by;
+    launch(RAIDER, f.pose, gun, traverse, lay, f.speed, s);
+    this.loose(s);
+    return true;
   }
   private shot(ship: number, gun: number): Flying { return { id: ++this.ids, ship, gun, t: this.st.t, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, skips: 0, hopped: false, by: -1, heat: 0 }; }
   private loose(s: Flying): void {
@@ -170,11 +184,12 @@ export class Battle {
     if (ours.flood >= 1) this.sore = true;
     this.lain = !this.haven ? 0 : ours.anchor > 0.6 ? RAID.berth : ours.speed < 1.5 ? this.lain + dt : 0;
 
-    if (!this.any) {
+    if (!this.busy) {
       // They only come for a ship that is out sailing.
       if (ours.anchor < 0.6 && ours.flood < 1 && !this.haven) this.next -= dt;
-      if (this.next <= 0 && !this.haven) this.raid(ours);
-    } else {
+      if (this.next <= 0 && !this.haven) this.raid(this.foes.find((f) => f.kept) ?? ours);
+    }
+    if (this.any) {
       this.mood(ours);
       for (const f of this.foes) if (f.is !== FOE.NONE) this.sail(f, ours, pose, sea, dt);
       const [a, b] = this.foes;
@@ -188,19 +203,22 @@ export class Battle {
   /** One step of one raider. */
   private sail(f: Foe, ours: Sim, pose: Pose, sea: Sea, dt: number): void {
     const { st } = this;
-    this.command(f, ours, pose, dt);
+    const prey = this.prey(f, ours);
+    if (f.ours && f.is === FOE.TAKEN) this.handled(f, dt); else this.command(f, prey, prey === ours ? pose : (prey as Foe).pose, dt);
     f.tricks.step(ours, this.def, pose, this.spared || f.fled || ours.flood >= 1, this.send, dt);
     f.aces.step(ours, this.def, pose, this.spared || f.fled || ours.flood >= 1 || this.holdFire, this.send, dt);
-    this.withdraw(f, ours, dt);
+    this.withdraw(f, prey, dt);
     this.suffer(f, dt);
-    f.flood = f.flood < 1 ? Math.min(1, f.flood + (f.is === FOE.TAKEN ? 0 : f.hurts.leaking * RAID.leak * dt)) : stepFlood(f.flood, 1, dt);
+    f.flood = f.flood < 1 ? Math.min(1, f.flood + (f.is === FOE.TAKEN && !f.kept ? 0 : f.hurts.leaking * RAID.leak * dt)) : stepFlood(f.flood, 1, dt);
     stepShip(RAIDER, f, st.t, st.storm, dt);
     if (f.flood < 1 && ours.flood < 1) shipsApart(this.def, ours, RAIDER, f);
     this.tug(f, dt); this.hoist(f);
     shipPose(RAIDER, f, f.turn, sea, f.pose);
     this.toss(f);
-    if (f.is === FOE.TAKEN && (f.held += dt) > PRIZE.rest) f.flood = Math.min(1, f.flood + PRIZE.fill * dt);
-    if (f.flood >= 1 && f.is !== FOE.SINKING) { if (f.is === FOE.SAILING) this.send('news', 'foe-sunk'); f.is = FOE.SINKING; }
+    // Kept, her own pumps keep her dry, or nearly. Given up, she has as long as any other.
+    if (f.kept) { f.held = 0; if (f.flood < 1) f.flood = Math.max(0, f.flood - PRIZE.pump * dt); }
+    else if (f.is === FOE.TAKEN && (f.held += dt) > PRIZE.rest) f.flood = Math.min(1, f.flood + PRIZE.fill * dt);
+    if (f.flood >= 1 && f.is !== FOE.SINKING) { if (f.is === FOE.SAILING) this.send('news', 'foe-sunk'); const mine = f.ours; f.is = FOE.SINKING; f.ours = f.kept = false; if (mine) this.founders(f); }
     if (f.flood >= 2) this.gone(f, RAID.again);
   }
 
@@ -255,8 +273,35 @@ export class Battle {
 
   /** `empty`: not because we stand on her deck, but because nobody is left in her. */
   strike(f: Foe, empty = false): void { f.is = FOE.TAKEN; f.held = 0; this.send('news', empty ? 'foe-empty' : 'foe-taken'); }
+  /** One of us has a hand on her, and she is beaten: she is ours to sail. Her holes are stopped for good, and the next raid is counted from now, as if she were gone. */
+  claim(f: Foe): void {
+    if (f.ours || f.is !== FOE.TAKEN) return;
+    f.ours = f.kept = true; f.haulTo = undefined; f.braced = false; f.guns.fill(0);
+    for (const h of f.hurts.holes) h.open = false;
+    if (!this.busy) this.next = RAID.again;
+    this.send('news', 'foe-ours');
+  }
+  /** Her wheel, her sail and her anchor in our hands, as on our own ship. Nobody of the mates sees to them for us here. */
+  private handled(f: Foe, dt: number): void {
+    let aboard = false, steered = false, trimmed = false;
+    for (const p of this.st.players?.values() ?? []) if (p.frame === f.frame && !p.bot && this.st.hp[p.slot] > 0) { aboard = true; steered ||= p.station === STATION.HELM; trimmed ||= p.station === STATION.SAIL; }
+    f.kept = aboard;
+    for (let g = 0; g < f.guns.length; g++) f.guns[g] = Math.max(0, f.guns[g] - dt);
+    if (!steered) { f.pace = 0; f.wheel = approach(f.wheel, 0, dt); }
+    else if (f.pace <= 0.5) f.braced = false;
+    else if (!f.braced && f.anchor > 0.5 && f.haulTo === undefined) f.haulTo = 0;
+    if (f.haulTo !== undefined) { f.anchor = approach(f.anchor, f.haulTo, 4 * dt); if (f.anchor === f.haulTo) f.haulTo = undefined; }
+    if (!aboard) f.sail = approach(f.sail, 0, 0.3 * dt);
+    else if (!trimmed && f.anchor < 0.6) { if (f.pace > 0.1) f.sail = approach(f.sail, 1, HELM_SAIL.out * dt); else if (f.pace < -0.1) f.sail = approach(f.sail, 0, HELM_SAIL.in * dt); }
+  }
+  /** Whom this raider is after: our ship, or the one we have taken if we sail her and she is the nearer. */
+  private prey(f: Foe, ours: Sim): Sim {
+    let best = ours, near = ours.flood < 1 ? Math.hypot(ours.x - f.x, ours.z - f.z) : Infinity;
+    for (const o of this.foes) if (o !== f && o.kept && o.flood < 1) { const far = Math.hypot(o.x - f.x, o.z - f.z); if (far < near) { near = far; best = o; } }
+    return best;
+  }
   /** She is out of it. The next raid is counted from when the last of them is. */
-  gone(f: Foe, wait: number): void { f.is = FOE.NONE; if (!this.any) this.next = wait; }
+  gone(f: Foe, wait: number): void { f.is = FOE.NONE; f.ours = f.kept = false; if (!this.busy) this.next = wait; }
 
   /** People aboard, without the mates the machine plays: 1 to 4. */
   get people(): number { let n = 0; for (const p of this.st.players?.values() ?? []) if (!p.bot) n++; return clamp(n, 1, 4); }
@@ -266,10 +311,12 @@ export class Battle {
   private sore = false;
   /** A raid begins: one of them, or two from either side. */
   private raid(ours: Sim): void {
-    const two = this.pairs && this.random() < RAID.two[this.people], bearing = ours.heading + (this.random() - 0.5) * 2.4;
+    // While we sail one that we took, there is a place for one more.
+    const at = this.foes.find((f) => f.is === FOE.NONE)!.id;
+    const two = this.pairs && !this.any && this.random() < RAID.two[this.people], bearing = ours.heading + (this.random() - 0.5) * 2.4;
     this.sore = two;
-    this.arrive(ours, 210, bearing, 0, two);
-    this.man(this.foes[0], []);
+    this.arrive(ours, 210, bearing, at, two);
+    this.man(this.foes[at], []);
     if (!two) return;
     this.arrive(ours, 230, bearing + 0.7, 1);
     // Two against one person: the second has new hands, and lets the other go first.
@@ -295,17 +342,17 @@ export class Battle {
       x = ours.x + Math.sin(bearing + i * 0.5) * far; z = ours.z + Math.cos(bearing + i * 0.5) * far;
       if (Math.hypot(x, z) < WORLD_RADIUS - 40 && !ROCKS.some((r) => Math.hypot(r.x - x, r.z - z) < r.r + 25) && !ISLANDS.some((i) => Math.hypot(i.x - x, i.z - z) < i.r + HAVEN + 25)) break;
     }
-    const f = this.foes[id];
-    if (!this.any) this.leaving = this.done = this.begged = false;
+    const f = this.foes[id], first = id === 0 || this.foes[0].kept;
+    if (!this.busy) this.leaving = this.done = this.begged = false;
     f.fit({ x, z, heading: Math.atan2(ours.x - x, ours.z - z), anchor: 0, sail: 1, speed: 6, pace: 1 });
     f.is = FOE.SAILING; f.men = MEN.all;
     f.crew?.muster(); f.aces.deal([]);
     this.st.foes[id].called = callsigns(FOE_MEN, [...[...(this.st.players?.values() ?? [])].map((p) => p.name), ...this.foes.flatMap((o) => (o !== f && o.is ? this.st.foes[o.id].called.split(' ') : []))], Math.random).join(' ');
     this.next = Infinity;
-    if (id === 0) { this.met = this.voyage === (this.st.voyage ?? 0) ? this.met + 1 : 1; this.voyage = this.st.voyage ?? 0; }
+    if (first) { this.met = this.voyage === (this.st.voyage ?? 0) ? this.met + 1 : 1; this.voyage = this.st.voyage ?? 0; }
     f.hard = this.hardness(this.voyage, this.met <= 1); f.skill = this.maiden ? 1 : RAID.skill[this.people]; f.season(this.maiden);
     // Never the first of a voyage, and never both of a pair.
-    f.tricks.deal(id === 0 && this.voyage >= RAID.wily && this.met > 1 && this.random() < RAID.trick ? 1 + Math.floor(this.random() * 3) : 0);
+    f.tricks.deal(first && this.voyage >= RAID.wily && this.met > 1 && this.random() < RAID.trick ? 1 + Math.floor(this.random() * 3) : 0);
     if (!quiet) this.send('news', 'foe-sighted');
   }
 
@@ -334,11 +381,11 @@ export class Battle {
       return;
     }
   }
-  private captain(f: Foe, ours: Sim, dt: number): void { f.captain.step(f, ours, this.def, this.foes[1 - f.id], dt); }
+  private captain(f: Foe, ours: Sim, dt: number): void { f.captain.step(f, ours, ours instanceof Foe ? RAIDER : this.def, this.foes[1 - f.id], dt); }
 
   /** Can this gun be brought on to us from where she lies, or on to where her gunners think we are? Leaves how in `aim`. */
   private bears(f: Foe, gun: number, ours: Sim, pose: Pose): boolean {
-    const at = this.ruses.seeming?.(f, pose) ?? ours;
+    const at = (ours instanceof Foe ? undefined : this.ruses.seeming?.(f, pose)) ?? ours;
     const a = solve(RAIDER, f.pose, gun, f.speed, at.x, at.z, pose.y + 1.1, Math.sin(at.heading) * at.speed, Math.cos(at.heading) * at.speed, this.aim);
     return Math.abs(a.traverse) <= RAID.traverse && a.range <= RAID.reach;
   }
@@ -382,7 +429,7 @@ export class Battle {
       const s = this.shots[i], from = s.age, to = (s.age += dt), p = ballAt(s, to, this.p);
       let k = '', t = to, at = p, ship = -1;
       if (this.wards.length) { ballAt(s, from, this.o); let bent = false; for (const ward of this.wards) if (!k && !bent) { const how = ward(s, this.o, p); if (how === 'spent') k = 'smoke'; bent = how === 'bent'; } if (bent) { this.send('skip', { ...shotOf(s), bent }); continue; } }
-      if (!k && s.ship && ours.flood < 1.3) { const h = sweepShip(this.def, pose, s, from, to, this.q); if (h >= 0) { k = 'ship'; ship = 0; t = h; at = this.q; if (this.shield(s, at)) { k = 'wall'; ship = -1; shipToWorld(pose, at.x, at.y, at.z, at); } } }
+      if (!k && s.ship && s.by < 0 && ours.flood < 1.3) { const h = sweepShip(this.def, pose, s, from, to, this.q); if (h >= 0) { k = 'ship'; ship = 0; t = h; at = this.q; if (this.shield(s, at)) { k = 'wall'; ship = -1; shipToWorld(pose, at.x, at.y, at.z, at); } } }
       // A raider in the way of another's guns is hit like anybody.
       if (!k) for (const f of this.foes) if (f.is !== FOE.NONE && s.ship !== f.id + 1) { const h = sweepShip(RAIDER, f.pose, s, from, to, this.q); if (h >= 0) { k = 'ship'; ship = f.id + 1; t = h; at = this.q; break; } }
       if (!k) {

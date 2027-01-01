@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  ACE, GUN, RAIDER, aceOf, heave, RAIDER_FLAGS, RAIDER_POSTS, clamp, sailEfficiency, shipPose, windDirection, wrapAngle,
+  ACE, GUN, RAIDER, aceOf, heave, RAIDER_FLAGS, RAIDER_POSTS, STATION, clamp, sailEfficiency, shipPose, windDirection, wrapAngle,
   type Pose, type Sea,
   type Work,
 } from '@dreadmates/shared';
@@ -12,6 +12,7 @@ import { RaiderCrew } from './scene/raiders.ts';
 import { ShipMesh, type ShipPose } from './scene/shipmesh.ts';
 import type { Wake } from './scene/wake.ts';
 import type { Fight } from './fight.ts';
+import type { Net } from './net.ts';
 import { kick } from './kick.ts';
 import { RAID, S } from './timeline.ts';
 
@@ -39,6 +40,12 @@ export class FoeView {
   /** Seconds since each of her guns fired, and since any did and gave her away. */
   readonly since = RAIDER.cannons.map(() => 99);
   flashed = 99;
+  /** Once she is ours to sail: seconds until each gun of hers is loaded, and the shots of our own from her that we have shown before the server's word of them. */
+  readonly loading = RAIDER.cannons.map(() => 0); readonly shown = RAIDER.cannons.map(() => 0);
+  /** She is sailed by our own crew, under our own flag. */
+  ours = false; flag = '';
+  /** We ourselves, while we stand on her deck: our hands move her wheel and sail at once. */
+  by: Net | undefined;
   /** How sound her timbers are, and which blow of the mallet each of her men is at. */
   hull = 1;
   readonly beat = RAIDER_POSTS(RAIDER).map(() => 0);
@@ -46,7 +53,7 @@ export class FoeView {
   private fired = { value: 0 };
   private rig: ShipPose = { wheel: 0, sail: 1, trim: 0, anchor: 0, fill: 0.8, heading: 0, wind: 0 };
   private view: CrewView = { frame: 0, speed: 0, forward: 0, station: 0, grounded: true, ctl: 0, pitch: 0, time: 0, y: 0, busy: 0, load: 0 };
-  private turn = 0; private lastHeading = 0;
+  /** How fast she swings. */ turn = 0; private lastHeading = 0;
 
   constructor(id: number, env: Env, light?: THREE.IUniform) {
     this.id = id; this.o = id * RAID;
@@ -116,9 +123,10 @@ export class FoeView {
     const { o } = this;
     this.flashed += dt;
     this.fired.value = 0.6 * clamp((6 - this.flashed) / 2, 0, 1);
-    for (let i = 0; i < this.since.length; i++) this.since[i] += dt;
+    for (let i = 0; i < this.since.length; i++) { this.since[i] += dt; this.loading[i] = Math.max(0, this.loading[i] - dt); }
     // The next raider comes under another flag. It changes only while she is not about.
-    if (!this.is(T)) this.ship.fly(RAIDER_FLAGS[(voyage + this.id) % RAIDER_FLAGS.length]);
+    if (this.ours) this.ship.fly(this.flag);
+    else if (!this.is(T)) this.ship.fly(RAIDER_FLAGS[(voyage + this.id) % RAIDER_FLAGS.length]);
     const on = this.is(T) > 0 && T[S.fflood + o] < 1.97 && !this.lost, d = RAIDER;
     this.ship.group.visible = on;
     // How wet she was when she struck. Anything over that is the end of her.
@@ -126,11 +134,14 @@ export class FoeView {
     this.filling = this.wet >= 0 && T[S.fflood + o] > this.wet + 0.01;
     if (!on) return;
     const r = this.rig;
-    r.wheel = T[S.fwheel + o]; r.sail = T[S.fsail + o]; r.trim = T[S.ftrim + o]; r.heading = T[S.fheading + o]; r.wind = windDirection(t);
+    r.wheel = T[S.fwheel + o]; r.sail = T[S.fsail + o]; r.trim = T[S.ftrim + o];
+    if (this.by?.self.station === STATION.HELM) r.wheel = this.by.value('ctl');
+    if (this.by?.self.station === STATION.SAIL) { r.sail = this.by.value('ctl'); r.trim = this.by.value('ctl2'); }
+    r.heading = T[S.fheading + o]; r.wind = windDirection(t);
     r.fill += (0.25 + sailEfficiency(r.heading, r.trim, t) * 0.75 - r.fill) * (1 - Math.exp(-dt * 2.5));
     // Her guns follow us round.
     const to = Math.atan2(ours.x - this.pose.x, ours.z - this.pose.z) - this.pose.heading;
-    this.ship.guns.forEach((g, i) => {
+    if (!this.ours) this.ship.guns.forEach((g, i) => {
       const off = wrapAngle(to - d.cannons[i].side * Math.PI / 2), aim = Math.abs(off) < 1 ? clamp(off, -GUN.traverse, GUN.traverse) : 0;
       g.traverse += (aim - g.traverse) * (1 - Math.exp(-dt * 2)); g.lift += ((Math.abs(off) < 1 ? 0.12 : GUN.rest) - g.lift) * (1 - Math.exp(-dt * 2)); g.kick = kick(this.since[i], GUN.reload);
     });
@@ -141,7 +152,7 @@ export class FoeView {
     wake.ship(this.pose.x, this.pose.z, this.pose.heading, T[S.fspeed + o], dt, d, this.id + 1);
     this.men.update(this.crew, this.view, r.wheel, to, t, T, dt);
     this.crossed(ours);
-    this.ship.strike(this.is(T) === 3, dt);
+    this.ship.strike(this.is(T) === 3 && !this.ours, dt);
     fight.toil(this, t, dt);
     fight.suffer(this.pose, T[S.fflood + o], dt);
   }

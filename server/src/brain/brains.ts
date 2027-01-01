@@ -121,7 +121,7 @@ export class Brains {
     return undefined;
   }
   /** Is this station a person's, as far as this mate goes? He leaves it alone if somebody is on the way to it, and gives it up when they are there. */
-  theirs(m: Mind, station: number): boolean { return m.p.station === station ? !!this.wanted(station) || this.folk.some((p) => !p.bot && p.station === station) : this.spoken(station); }
+  theirs(m: Mind, station: number): boolean { return m.p.station === station ? !!this.wanted(station) || this.folk.some((p) => !p.bot && onShip(p.frame) && p.station === station) : this.spoken(station); }
   /** A person has what he was holding: he looks for something else at once. */
   bumped(p: PlayerSchema, by: PlayerSchema): void {
     const m = this.mindOf(p.slot);
@@ -242,7 +242,7 @@ export class Brains {
     if (far > OFF && !this.cried && !this.steered) { this.cried = true; this.answers.push({ m, at: this.now + 0.25, what: 'after' }); }
   }
   /** Has a person the wheel? */
-  private get steered(): boolean { return this.folk.some((p) => !p.bot && p.station === STATION.HELM); }
+  private get steered(): boolean { return this.folk.some((p) => !p.bot && onShip(p.frame) && p.station === STATION.HELM); }
   /** Is she we are after too far off for the guns to tell, so that all there is to do is sail? */
   get chasing(): boolean { const { helm, sim } = this.world; return helm.hunt && !!this.foe && flat(this.foe, sim) > CLOSE && helm.fights(sim, this.foe); }
   /** May the guns fire on her? Not with friends aboard her, and not close by when we mean to take her, unless she was marked since. */
@@ -258,7 +258,7 @@ export class Brains {
   private post(): void {
     const { st, sim, def } = this.world, was = this.gunner, far = GUNNER.ready + (was ? 25 : 0);
     this.gunner = undefined;
-    const steered = this.folk.some((p) => !p.bot && p.station === STATION.HELM);
+    const { steered } = this;
     if (steered && !this.manned && sim.flood < 1 && this.foes.some((e) => flat(e, sim) < far && this.fair(e, false))) {
       let best = -1;
       for (const m of this.minds) {
@@ -378,7 +378,7 @@ export class Brains {
   /** Who should mind her. Nobody need, at anchor or with a person at the wheel. */
   private minder(): Mind | undefined {
     const { sim, st } = this.world;
-    if (sim.flood >= 1 || sim.anchor > 0.6 || this.folk.some((p) => !p.bot && p.station === STATION.HELM)) return undefined;
+    if (sim.flood >= 1 || sim.anchor > 0.6 || this.steered) return undefined;
     let who: Mind | undefined, best = -Infinity;
     for (const m of this.minds) {
       if (m.down || st.hp[m.p.slot] <= 0 || (m.named && m.order !== ORDER.FETCH && m.order !== ORDER.NONE)) continue;
@@ -467,8 +467,10 @@ export class Brains {
     this.holes = w.battle.openHoles;
     const war = w.helm.war;
     war.holes = this.holes; war.hull = st.hull; war.side = 0;
-    const over = this.folk.find((p) => !p.bot && onFoe(p.frame) && st.hp[p.slot] > 0), theirs = this.visited(over);
-    this.crossing = over !== undefined;
+    const over = this.folk.find((p) => !p.bot && onFoe(p.frame) && st.hp[p.slot] > 0), seen = this.visited(over), sailed = seen?.kept;
+    // One that we sail ourselves needs nobody beside her while there is another to fight.
+    const theirs = sailed && this.foes.some((f) => !f.fled) ? undefined : seen;
+    this.crossing = over !== undefined && !sailed;
     this.foe = this.foes.find((f) => f === theirs) ?? choose(this.foes, st.mark - 1, w.sim, this.foe);
     this.target = this.foe?.boarded ? choose(this.foes, st.mark - 1, w.sim, this.target, true) ?? this.foe : this.foe;
     // Some of ours are on her, whether she has struck or not: he lies beside her until they are off.
@@ -488,11 +490,11 @@ export class Brains {
     war.won = this.prey?.is === FOE.TAKEN;
     // Told to one mate, it is still Bo who must bring us there, unless he has orders of his own.
     const bo = this.mindOf(BO), own = bo?.order === ORDER.NONE || bo?.order === ORDER.FIGHT;
-    war.board = theirs !== undefined || w.helm.close || (own && this.minds.some((m) => this.crosses(m))); war.aboard = theirs !== undefined; war.beside = w.helm.nigh === NIGH.BESIDE;
+    war.board = theirs !== undefined && !sailed || w.helm.close || (own && this.minds.some((m) => this.crosses(m))); war.aboard = theirs !== undefined && !sailed; war.beside = w.helm.nigh === NIGH.BESIDE || theirs !== undefined && !!sailed;
     if (st.nigh !== w.helm.nigh) st.nigh = w.helm.nigh;
     if (spoils || (this.wreck && this.prey === this.wreck) || (this.foe && this.foe === prize(this))) war.board = true;
     let guns = 0; this.manned = false;
-    for (const p of this.folk) { const c = w.def.cannons[p.station - STATION.CANNON]; if (c) { guns++; if (!p.bot) { this.manned = true; war.side = war.side && war.side !== c.side ? 0 : c.side; } } }
+    for (const p of this.folk) if (onShip(p.frame)) { const c = w.def.cannons[p.station - STATION.CANNON]; if (c) { guns++; if (!p.bot) { this.manned = true; war.side = war.side && war.side !== c.side ? 0 : c.side; } } }
     war.guns = guns > 0;
     for (const p of this.folk) this.asea.set(p.slot, p.frame === FRAME.WATER && st.hp[p.slot] > 0 ? (this.asea.get(p.slot) ?? 0) + dt : 0);
     for (const p of this.folk) this.still.set(p.slot, p.held || Math.hypot(p.vx, p.vz) > 1.2 ? 0 : (this.still.get(p.slot) ?? 0) + dt);

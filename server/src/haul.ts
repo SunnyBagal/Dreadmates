@@ -5,6 +5,7 @@ import {
   type Handy, type Pose, type Sea, type ShipDef, type ShipState, type Vec3,
 } from '@dreadmates/shared';
 import { berths, between, clear, isBig, nearest, rowsOf, type Berth } from './stowage.ts';
+import { FOE } from './foe.ts';
 import { LootSchema, type PlayerSchema, type VoyageState } from './schema.ts';
 
 /** What a crew member's hands are busy with. Shown to everyone. */
@@ -275,7 +276,7 @@ export class Haul {
   handyFor(p: PlayerSchema, pose: Pose, sea: Sea): Handy {
     this.bail.thrown = this.st.t - this.threw[p.slot] < 0.6;
     this.bail.flood = this.st.ship.flood; this.bail.free = bucketFree(this.st.players.values());
-    return handy(this.def, pose, sea.height(p.x, p.z), p, p.yaw, this.st.loot, this.reach, this.bail, this.digging[p.slot], roomForPlanks(this.st.planks));
+    return handy(this.def, pose, sea.height(p.x, p.z), p, p.yaw, this.st.loot, this.reach, this.bail, this.digging[p.slot], roomForPlanks(this.st.planks), !p.bot && this.st.foes[foeOf(p.frame)]?.is === FOE.TAKEN);
   }
   carried(p: PlayerSchema): LootSchema | undefined { return p.load ? this.st.loot.find((a) => a.by === p.slot + 1) : undefined; }
 

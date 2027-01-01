@@ -483,7 +483,7 @@ function drawCrew(t: number, dt: number): void {
     tools.hold(i, view.busy);
     holders[i].mine = mine;
     // At a station the body faces the work while the head stays free.
-    const face = view.station === STATION.CLIMB_HULL ? Math.atan2(aboardAt(d, x, z, up).x - x, up.z - z) : view.station === STATION.NONE || view.station === STATION.DOWN ? own : def.cannons[view.station - STATION.CANNON] ? def.cannons[view.station - STATION.CANNON].side * Math.PI / 2 + view.ctl : view.station === STATION.CLIMB_PORT ? -Math.PI / 2 : view.station === STATION.CLIMB_STARBOARD ? Math.PI / 2 : view.station === STATION.CLIMB_MAST ? Math.atan2(-MAST_LADDER.x, -MAST_LADDER.z) : 0;
+    const face = view.station === STATION.CLIMB_HULL ? Math.atan2(aboardAt(d, x, z, up).x - x, up.z - z) : view.station === STATION.NONE || view.station === STATION.DOWN ? own : d.cannons[view.station - STATION.CANNON] ? d.cannons[view.station - STATION.CANNON].side * Math.PI / 2 + view.ctl : view.station === STATION.CLIMB_PORT ? -Math.PI / 2 : view.station === STATION.CLIMB_STARBOARD ? Math.PI / 2 : view.station === STATION.CLIMB_MAST ? Math.atan2(-MAST_LADDER.x, -MAST_LADDER.z) : 0;
     qLook.setFromEuler(euler.set(0, face, 0));
     g.quaternion.copy(onFoe(f) ? fight.foes[foeOf(f)].tilt : deck ? qShip : qFrame.identity()).multiply(qLook);
     crew[i].animate(view, dt);
@@ -496,7 +496,8 @@ const inHer = (id: number, y: number): THREE.Matrix4 | undefined => { const f = 
 /** What our own two hands have hold of besides a weapon: the wheel, a bucket, a load, a shovel or something to eat. */
 function busyHands(): void {
   const me = net!.self, { toil } = weapons.view; toil.rest();
-  if (me.station === STATION.HELM) toil.wheel(grasped.makeTranslation(0, def.quarterdeck + HUB.up, def.helmZ - HUB.back).premultiply(ship.group.matrix), ship.turned);
+  const her = fight.under(net!), on = her ? RAIDER : def, mesh = her?.ship ?? ship;
+  if (me.station === STATION.HELM) toil.wheel(grasped.makeTranslation(0, on.quarterdeck + HUB.up, on.helmZ - HUB.back).premultiply(mesh.group.matrix), mesh.turned);
   else if (busyFor === 1 || busyFor === 3) tools.grip(toil, busyFor);
   else if (isBucket(me.load)) bucket.grip(toil);
   else if (me.load) toil.carry(me.load, inArms(me.load, crew[net!.slot].group, grasped));
@@ -508,7 +509,7 @@ function drawVoyage(t: number, dt: number): void {
   bail.flood = n.timeline.now[S.flood]; bail.thrown = bucket.poured > 0; let out = isBucket(me.load) ? 1 : 0;
   for (let i = 0; i < BODIES; i++) if (i !== n.slot && isBucket(n.timeline.now[S.crew + i * C.size + C.load])) out++;
   bail.free = out < BUCKETS;
-  handy(def, pose, me.frame === FRAME.WATER ? sea.height(me.x, me.z) : 0, me, controls.yaw, v.loot, reachable, bail, digging && controls.holding('KeyF'), roomForPlanks(v.planks));
+  handy(def, pose, me.frame === FRAME.WATER ? sea.height(me.x, me.z) : 0, me, controls.yaw, v.loot, reachable, bail, digging && controls.holding('KeyF'), roomForPlanks(v.planks), v.foes[foeOf(me.frame)]?.is === 3);
   // Our own hands start at once; the server decides when the work is done.
   eating = Math.max(0, eating - dt);
   if (playing && controls.holding('KeyG') && eating === 0 && n.hp < 100 && n.hp > 0 && v.food > 0 && !me.load && me.station === STATION.NONE) { eating = FOOD.bite; audio.munch(); }
@@ -548,9 +549,10 @@ function bucketWork(n: Net, dt: number): void {
 function drawRig(t: number, storm: number, dt: number): void {
   const n = net!, T = n.timeline.now, me = n.self;
   // Your own hands move the wheel and sail at once; everyone else's arrive with the timeline.
-  rig.wheel = me.station === STATION.HELM ? n.value('ctl') : T[S.wheel];
-  rig.sail = me.station === STATION.SAIL ? n.value('ctl') : T[S.sail];
-  rig.trim = me.station === STATION.SAIL ? n.value('ctl2') : T[S.trim];
+  const aboard = me.frame === FRAME.SHIP;
+  rig.wheel = aboard && me.station === STATION.HELM ? n.value('ctl') : T[S.wheel];
+  rig.sail = aboard && me.station === STATION.SAIL ? n.value('ctl') : T[S.sail];
+  rig.trim = aboard && me.station === STATION.SAIL ? n.value('ctl2') : T[S.trim];
   rig.anchor = T[S.anchor];
   const fill = 0.2 + sailEfficiency(T[S.heading], rig.trim, t) * 0.8;
   rig.heading = T[S.heading];
@@ -611,12 +613,15 @@ function indoors(def: ShipDef, e: Vec3, back: Vec3, dt: number): void {
   cam.x = clamp(cam.x, -lim, lim);
 }
 /** The view from behind a gun, with everything that would hang in the way cleared. */
-function aimView(c: ShipDef['cannons'][number] | undefined, gun: number, dt: number): void {
-  gunView.update(c, def, pose, controls, camera, fight.shake * sway * 0.03, dt);
+function aimView(gun: number, dt: number): void {
+  const her = fight.under(net!), on = her ? RAIDER : def, c = on.cannons[gun];
+  gunView.update(c, on, her?.pose ?? pose, controls, camera, fight.shake * sway * 0.03, dt);
   $('dot').hidden = gunView.ring;
-  ship.furlFor(gunView.settled > 0.25);
+  const settled = gunView.settled > 0.25;
+  ship.furlFor(settled && !her);
+  for (const f of fight.foes) { f.ship.furlFor(settled && f === her); f.ship.fade(f === her && c ? gun : -1, dt); }
   // A mortar is out of the picture, below. A cannon is right in front of you, so it fades.
-  ship.fade(c && c.kind !== 'mortar' ? gun : -1, dt);
+  ship.fade(!her && c && c.kind !== 'mortar' ? gun : -1, dt);
 }
 function placeCamera(dt: number): void {
   const n = net!, m = memory[n.slot], deck = deckPose(n.self.frame), aboard = deck !== undefined, on = onFoe(n.self.frame) ? RAIDER : def, home = deck ?? pose;
@@ -663,7 +668,7 @@ function placeCamera(dt: number): void {
   // Guns and hits shake the view, as much as the sway setting allows.
   const jolt = fight.shake * sway * 0.05, beat = performance.now() * 0.001;
   if (jolt > 1e-4) camera.quaternion.multiply(qLook.setFromEuler(euler.set(jolt * (0.6 + Math.sin(beat * 71)), jolt * Math.sin(beat * 53) * 0.7, jolt * Math.sin(beat * 61) * 0.8)));
-  const speed = n.timeline.now[S.speed], fov = glass.lens(baseFov + clamp(speed, 0, 11) * 0.45);
+  const her = fight.under(n), speed = n.timeline.now[her ? S.fspeed + her.o : S.speed], fov = glass.lens(baseFov + clamp(speed, 0, 11) * 0.45);
   if (Math.abs(camera.fov - fov) > 0.02) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-dt * (camera.fov < baseFov - 3 || glass.up > 0 ? 14 : 3))); camera.updateProjectionMatrix(); }
   if (first) { camera.position.copy(eye); chase = sunk = 0; close = false; }
   else {
@@ -671,10 +676,10 @@ function placeCamera(dt: number): void {
     chase += ((helm ? 1 : 0) - chase) * (1 - Math.exp(-dt * 3));
     if (chase < 0.002) chase = 0;
     // At the wheel the camera draws back to show the whole ship, riding high enough to see over the sail.
-    if (chase > 0) { shipToWorld(pose, 0, def.sail.yard + 0.5, def.mast.z, a); eye.lerp(look.set(a.x, a.y, a.z), chase); }
+    if (chase > 0) { shipToWorld(home, 0, on.sail.yard + 0.5, on.mast.z, a); eye.lerp(look.set(a.x, a.y, a.z), chase); }
     dir.set(0.1 * (1 - chase) + sunk * 0.18, 0.09, 1).applyQuaternion(camera.quaternion).normalize();
     worldToShip(home, eye.x, eye.y, eye.z, a);
-    const ex = a.x, ey = a.y, ez = a.z, long = (def.bow - def.stern) * 1.15;
+    const ex = a.x, ey = a.y, ez = a.z, long = (on.bow - on.stern) * 1.15;
     worldToShip(home, eye.x + dir.x, eye.y + dir.y, eye.z + dir.z, a);
     a.x -= ex; a.y -= ey; a.z -= ez;
     let far = 4.4;
@@ -707,7 +712,7 @@ function placeCamera(dt: number): void {
     // Backed right up against a wall: hide your own head rather than look through it.
     close = camera.position.distanceTo(eye) < 0.8;
   }
-  aimView(def.cannons[at - STATION.CANNON], at - STATION.CANNON, dt);
+  aimView(at - STATION.CANNON, dt);
 }
 
 // --- Menu, settings and start-up ---

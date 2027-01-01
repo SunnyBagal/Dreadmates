@@ -146,7 +146,7 @@ const ACROSS = 40;
 /** Seconds it takes to go down into a raider's hold and be off her again from close by, for each metre further, and only to get off her. Metres at which nobody need think of sharks. */
 const BELOW = { trip: 26, metre: 0.7, out: 14, near: 16 } as const;
 /** Seconds until a beaten raider goes down. */
-const left = (f: Foe): number => floatsFor(f.flood) - (f.is === FOE.TAKEN ? Math.min(PRIZE.rest, f.held) : 0);
+const left = (f: Foe): number => f.kept ? Infinity : floatsFor(f.flood) - (f.is === FOE.TAKEN ? Math.min(PRIZE.rest, f.held) : 0);
 /** Are her crew all down, and is she still afloat? */
 const beaten = (f: Foe): boolean => f.boardable && !(f.men & MEN.all);
 /** A beaten raider worth lying beside, for the mates who were told to loot and have heard nothing newer from the helm. */

@@ -121,6 +121,8 @@ export type MawSchema = SchemaType<typeof MawSchema>;
 export const FoeSchema = schema({
   /** 0 not there, 1 sailing, 2 going down, 3 she has struck her colours to us. */
   is: t.uint8(),
+  /** Taken, and one of us has had a hand on her wheel, her guns or her sail since: she is sailed as ours, and floats for as long as she is kept. */
+  ours: t.boolean(),
   ship: t.ref(ShipSchema).view(SEEN.FOE),
   /** How sound her timbers are, as ours. */
   hull: t.float32().view(SEEN.FOE),

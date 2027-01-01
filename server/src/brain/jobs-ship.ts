@@ -67,7 +67,7 @@ const STEER: Job = {
     if (b.theirs(m, STATION.HELM) || helm.frozen) return DONE;
     if (!take(b, m, STATION.HELM, dt)) return GOING;
     m.step++;
-    const trimmed = b.folk.some((p) => p.station === STATION.SAIL);
+    const trimmed = b.folk.some((p) => onShip(p.frame) && p.station === STATION.SAIL);
     const was = helm.fighting;
     b.doing = helm.step(def, sim, b.prey, { sail: !trimmed, anchor: false }, st.t, dt);
     if (was === HELM.BOARDING && (b.doing === HELM.EASING || b.doing === HELM.RUNNING)) b.say(m, 'sheer', 2);

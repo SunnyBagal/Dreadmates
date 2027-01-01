@@ -2,6 +2,7 @@ import { FRAME, onFoe } from './constants.ts';
 import { leftBehind } from './castaway.ts';
 import { bucketAct, type Bailing } from './bail.ts';
 import { ISLANDS, LAIR, TRADER, TREASURE, islandAt, landFloor, type Island } from './islands.ts';
+import { RAIDER } from './ship.ts';
 import { LOAD, isClimbing, ladderInReach, stationInReach, type PlayerState } from './player.ts';
 import { shipToWorld, worldToShip, type Pose, type Vec3 } from './sailing.ts';
 import { inWreck, worldY } from './deep.ts';
@@ -109,10 +110,10 @@ export function hopAshore(pose: Pose, p: PlayerState, side: number): void {
  * `room` is whether the ship's store has room for another bundle of planks.
  * `digging` is true while they are still holding on from the last find, so that what they just dug up does not take their hands off the spade.
  */
-export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw: number, loot: ArrayLike<Loot>, out: Handy, bail?: Bailing, digging = false, room = false): Handy {
+export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw: number, loot: ArrayLike<Loot>, out: Handy, bail?: Bailing, digging = false, room = false, /** they are aboard a raider that has struck to us */ prize = false): Handy {
   out.act = ''; out.item = -1; out.station = undefined; out.ladder = undefined;
   if (p.station !== 0) return out;
-  // Aboard a raider there are only her goods, down in the hold, and the way off her.
+  // Aboard a raider there are only her goods, down in the hold, and the way off her. And once she has struck, her wheel and her guns.
   if (onFoe(p.frame)) {
     if (p.load) { out.act = 'drop'; return out; }
     let best = 99;
@@ -123,6 +124,8 @@ export function handy(d: ShipDef, pose: Pose, level: number, p: PlayerState, yaw
       if (far < REACH.lift && facing > 0.2 && off < best) { best = off; out.item = i; }
     }
     if (out.item >= 0) out.act = loot[out.item].deep ? 'guarded' : 'lift';
+    // Beaten, she can be sailed like our own.
+    else if (prize && p.grounded && (out.station = stationInReach(RAIDER, p, yaw))) out.act = 'station';
     return out;
   }
   const aboard = p.frame === FRAME.SHIP, full = p.load > 0, gone = (bail?.flood ?? 0) >= 1;

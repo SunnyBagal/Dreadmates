@@ -100,7 +100,7 @@ export class Gale implements HeroPart {
   private get up(): WorkSchema | undefined { const w = this.kit.work(WORK.WIND); return w?.n === BLOWS_ON.WALL ? w : undefined; }
   /** A ball coming in through the wall is thrown up and over. */
   private wall(s: Flying, from: Vec3, to: Vec3): 'bent' | undefined {
-    const w = s.ship ? this.up : undefined;
+    const w = s.ship && s.by < 0 ? this.up : undefined;
     if (!w) return undefined;
     const { pose, def } = this.kit;
     worldToShip(pose, from.x, from.y, from.z, this.a); worldToShip(pose, to.x, to.y, to.z, this.b);

@@ -1,5 +1,5 @@
 import { FRAME, HAVEN, MAW, MEN, RAIDER, SWELL, TRICK, aheadOf, clamp, crestAt, tornadoAt, tornadoForce, noCrest, shipToWorld, wrapAngle, type ShipDef, type Vec3 } from '@dreadmates/shared';
-import { FOE, type Foe, type Sim } from './foe.ts';
+import { FOE, Foe, type Sim } from './foe.ts';
 import { alongside, safeHeading, steer } from './pilot.ts';
 import type { VoyageState } from './schema.ts';
 
@@ -58,9 +58,10 @@ export class Captain {
     this.since += dt;
     // Which side of us she lies on, and how far along.
     const side = Math.sign(abreast(f, ours)) || 1, pair = other && other.is === FOE.SAILING && !other.boarded && Math.hypot(other.x - ours.x, other.z - ours.z) < 110 ? other : undefined;
-    const weak = st.hull < how.weak || ours.flood > how.wet || (st.players.size > 0 && this.hands() <= 1);
+    const prize = ours instanceof Foe, weak = prize ? ours.flood > how.wet : st.hull < how.weak || ours.flood > how.wet || (st.players.size > 0 && this.hands() <= 1);
     this.still = ours.speed < 1.5 ? this.still + dt : 0;
-    const crew = f.crew, settle = f.last || f.fought > CAPTAIN.settle, fit = f.last && crew !== undefined && [1, 2, 3].some(crew.up) || crew !== undefined && crew.hands > 1 && f.flood < 0.5 && (settle ? this.tries <= CAPTAIN.tries : this.tries < CAPTAIN.tries && (st.voyage ?? 0) >= CAPTAIN.bold);
+    // One we took from them they only mean to sink.
+    const crew = f.crew, settle = f.last || f.fought > CAPTAIN.settle, fit = !prize && (f.last && crew !== undefined && [1, 2, 3].some(crew.up) || crew !== undefined && crew.hands > 1 && f.flood < 0.5 && (settle ? this.tries <= CAPTAIN.tries : this.tries < CAPTAIN.tries && (st.voyage ?? 0) >= CAPTAIN.bold));
     const hurt = !f.last && f.crew !== undefined && f.crew.hands > 0 && this.runs < how.runs && f.hurts.open > 1 && (f.hurts.hull < how.worn - this.runs * 0.25 || f.flood > how.awash + this.runs * 0.2);
     if (far < CAPTAIN.locked) this.lock += dt; else if (far > CAPTAIN.free) this.lock = 0;
     const held = far < CAPTAIN.locked && this.lock < CAPTAIN.holds && this.mood !== MOOD.BOARD;

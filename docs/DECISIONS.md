@@ -144,7 +144,7 @@
 
 **Fight means board, Guns means stand off.** On Fight, Bo lays us alongside, the mates leave her captain to the boarders and their cannons fall silent near her, so there is still a ship to take. Bo never sheers off while a friend is on her deck.
 
-**Killing her crew takes the raider.** She strikes her colours, the cargo is ours, and she sinks.
+**Killing her crew takes the raider.** She strikes her colours, the cargo is ours, and she sinks, unless somebody sails her. **A person's hand on her wheel, sail or guns makes her ours** (`foe.ours`): she keeps her place among the raiders and her own deck, floats while one of us is aboard, and is no longer counted as a raid, so the next comes. Whoever is aboard when she sinks, or is knocked out on her, is back on our own ship. She cannot be patched, and mates do not serve on her.
 
 **Each stroke of the blade has one path, shared by server and client.** The server's hit is where you saw the steel. The pistol does 15 and finishes or spoils an aim, but steel wins. Under water only steel works. Q is the ability, so the guard is on the right button only.
 

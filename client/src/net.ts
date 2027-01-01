@@ -8,7 +8,7 @@ type Crew = Mate;
 interface Fencer { loose: boolean; x: number; y: number; z: number; yaw: number; armed: boolean; blows: number; cut: number; guard: boolean; plight: number; work: number; over: boolean; hp: number }
 export interface Hole { x: number; y: number; z: number; open: boolean; mend: number; size: number }
 /** `ship` and `fencers` are missing while she is too far off, or too well hidden by the dark, for us to be told of her. */
-interface Raider { is: number; ship?: ShipState; hull?: number; men: number; trick?: number; aces?: number; called?: string; fencers?: ArrayLike<Fencer> }
+interface Raider { is: number; /** Taken, and sailed by us. */ ours?: boolean; ship?: ShipState; hull?: number; men: number; trick?: number; aces?: number; called?: string; fencers?: ArrayLike<Fencer> }
 interface Voyage { t: number; storm: number; front?: Front; swell?: Swell; maw?: Maw; tornado?: Tornado; level: number; /** The ship waiting at the next pier, or 0. */ next?: number; captain: number; ship: ShipState; foes: ArrayLike<Raider>; holes: ArrayLike<Hole> & Iterable<Hole>; hull: number; repair: number; hp: ArrayLike<number>; mate: number; bound: number; /** Or the place on the chart he is bound for; both 0 for none. */ toX: number; toZ: number; busy: ArrayLike<number>; breath: ArrayLike<number>; loot: ArrayLike<Loot>; /** By island: see `richOf`. */ riches: ArrayLike<number>; flows: ArrayLike<Flow>; gold: number; food: number; planks: number; stock: ArrayLike<number>; fleet: number; voyage: number; site: number; lair: boolean; flag: string; players: Map<string, Crew> }
 /** The enemy marked for the guns, plus one. */
 interface Voyage { mark?: number; /** How near Bo is to bring us to her: one of NIGH. */ nigh?: number }

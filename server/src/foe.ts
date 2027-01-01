@@ -58,6 +58,13 @@ export class Foe implements Sim {
 
   get is(): number { return this.st.foes[this.id].is; }
   set is(v: number) { this.st.foes[this.id].is = v; }
+  /** Taken, and sailed by us. See `Battle.claim`. */
+  get ours(): boolean { return this.st.foes[this.id].ours; }
+  set ours(v: boolean) { this.st.foes[this.id].ours = v; }
+  /** Ours, and one of us alive aboard her. Left alone she fills like any other we have beaten. */
+  kept = false;
+  /** Where her anchor is on its way to, as for our own. And let go with the helmsman still asking for speed, it holds until he asks afresh. */
+  haulTo: number | undefined; braced = false;
   get men(): number { return this.st.foes[this.id].men; }
   set men(v: number) { this.st.foes[this.id].men = v; }
   get sailing(): boolean { return this.is === FOE.SAILING; }
@@ -72,7 +79,7 @@ export class Foe implements Sim {
   /** A new ship, out of the yard. */
   fit(at: Partial<Sim>): void {
     Object.assign(this, freshShip(), at);
-    this.hurts.renew(); this.captain.reset(); this.volleys = this.held = this.away = this.fought = this.empty = 0; this.fled = this.last = this.judged = this.shy = false; this.gag = 0; this.boarded = this.adrift = this.alarm = false; this.spun = false; this.plights.clear();
+    this.hurts.renew(); this.captain.reset(); this.volleys = this.held = this.away = this.fought = this.empty = 0; this.fled = this.last = this.judged = this.shy = false; this.gag = 0; this.boarded = this.adrift = this.alarm = false; this.spun = false; this.plights.clear(); this.ours = this.kept = this.braced = false; this.haulTo = undefined;
     this.guns = [3, 5, 4, 6];
   }
 }
@@ -81,7 +88,7 @@ export class Foe implements Sim {
 export function berthFoes(st: VoyageState): void {
   while (st.foes.length < FOES) {
     const f = new FoeSchema();
-    f.is = f.men = f.trick = f.aces = 0; f.hull = 1; f.called = ''; f.ship = new ShipSchema();
+    f.is = f.men = f.trick = f.aces = 0; f.ours = false; f.hull = 1; f.called = ''; f.ship = new ShipSchema();
     copyShip(f.ship, freshShip());
     st.foes.push(f);
   }

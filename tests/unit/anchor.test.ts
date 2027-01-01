@@ -33,10 +33,10 @@ describe('the anchor', () => {
     room.weigh(0);
     Object.assign(bo, { x: lever.x, y: lever.y, z: lever.z, yaw: Math.PI, station: 0, load: 0 });
     room.use(bo); expect(room.haulTo).toBe(0);
-    const harbour = new TestRoom({ seed: 2, mates: 1 }); harbour.join('a');
+    const harbour = new TestRoom({ seed: 2, mates: 1 }), hers = harbour.join('a');
     const isle = harbour.room.bo; harbour.run(1); harbour.cheat('a', { anchor: 0.9 });
     isle.go((harbour.room.bo.docked(harbour.room.ship, harbour.room.sim))!, false); harbour.room.sim.anchor = 0.9;
-    harbour.room.haulAnchor(); harbour.run(30); expect(harbour.room.sim.anchor).toBe(0);
+    harbour.room.haulAnchor(hers); harbour.run(30); expect(harbour.room.sim.anchor).toBe(0);
     expect(a.slot).toBe(0);
   });
 

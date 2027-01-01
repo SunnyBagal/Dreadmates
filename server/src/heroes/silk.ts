@@ -140,8 +140,8 @@ export class Silk implements HeroPart {
     return { ...this.at, speed: this.from.speed };
   }
   /** One ball is enough for a ship that is not there. */
-  private struck(s: { ship: number }, a: Vec3, b: Vec3): 'spent' | undefined {
-    const w = s.ship ? this.kit.work(WORK.FLEET) : undefined;
+  private struck(s: { ship: number; by: number }, a: Vec3, b: Vec3): 'spent' | undefined {
+    const w = s.ship && s.by < 0 ? this.kit.work(WORK.FLEET) : undefined;
     if (!w) return undefined;
     for (let i = 0; i < FLEET.ships; i++) {
       if (!(w.n & (1 << i))) continue;
