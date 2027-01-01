@@ -27,14 +27,14 @@ describe('heroes who sail with the raiders', () => {
       for (const h of dealAces([HERO.ROOK, HERO.EMBER, HERO.TULLY, HERO.GALE], one, rng(s)).slice(0, 3)) expect([HERO.SILK, HERO.SAFFRON, HERO.NIX, HERO.JUNO, HERO.MARLOW, HERO.SMOKE]).toContain(h);
     }
   });
-  it('all four of two raiders are at it before half a minute is over, and never two of them warn at once', () => {
+  it('all four of two raiders are at it before three quarters of a minute are over, for some wait for their moment, and never two of them warn at once', () => {
     for (const [one, two] of [[[HERO.SILK, HERO.EMBER], [HERO.GALE, HERO.ROOK]], [[HERO.EMBER, HERO.JUNO], [HERO.NIX, HERO.SILK]]]) {
       const room = new TestRoom({ seed: 5 }), r = room.room, seen = new Set<string>(); for (const n of ['a', 'b', 'c', 'd']) room.join(n);
       // As the game has them after the first evening: hands who know their trade, one of whom stays at the guns whatever comes.
       r.state.voyage = 2; const at = { at: [0, 0, 0], sail: 1, anchor: 0, speed: 8, pace: 1, holdFire: false, foe: { far: 38, bearing: 1.5, heading: 0 }, foe2: { far: 38, bearing: -1.5, heading: 0 }, aces: one, aces2: two };
       room.cheat('a', at); for (const f of r.battle.foes) f.season(false);
       // Nobody of ours lifts a hand, so they are kept from being beaten before it is over.
-      for (let i = 0; i < 26 * 60; i++) {
+      for (let i = 0; i < 45 * 60; i++) {
         if (i % 12 === 0) room.cheat('a', { whole: true, flood: 0.3, hull: 1 });
         room.step(); let warn = 0;
         r.state.foes.forEach((f: any, id: number) => { if (acePlay(f.aces) === PLAY.WARNING) { warn++; seen.add(`${id}:${aceOf(f.aces, aceAt(f.aces))}`); } });
@@ -65,7 +65,7 @@ describe('heroes who sail with the raiders', () => {
     expect(w.play()).toBe(PLAY.WARNING); expect(aceAt(w.r.state.foes[0].aces)).toBe(0); expect(w.news()).toContain(`ace-${h}`);
     w.f.crew.strike(ACE.man, 5, 0, 0, 0, true, false); w.step();
     expect(w.play()).toBe(PLAY.READY); expect(w.news()).toContain('trick-spoilt'); expect(w.men[ACE.man].over).toBe(false); expect(w.f.tricks.hot).toBe(0);
-    let early = false; w.until(() => (early ||= w.play() !== PLAY.READY), ACES[h].again - 1); expect(early).toBe(false);
+    /* His ultimate has a clock of its own. */ let early = false; w.until(() => (early ||= w.play() !== PLAY.READY && !aceGrand(w.r.state.foes[0].aces)), ACES[h].again - 1); expect(early).toBe(false);
   });
   it('do what they are known for once the warning is over', () => {
     const go = (h: number, before?: (w: ReturnType<typeof meet>) => void, far = 20) => { const w = meet([h], far); before?.(w); w.until(() => w.play() === PLAY.WARNING); w.until(() => w.play() !== PLAY.WARNING, 5); return w; };
@@ -130,7 +130,7 @@ describe('the one ultimate each raider has', () => {
     const { x, z, dir } = s.swell; expect(Math.sin(dir) * (gale.r.sim.x - x) + Math.cos(dir) * (gale.r.sim.z - z)).toBeLessThan(0); gale.until(() => { high = Math.max(high, gale.r.pose.y); return false; }, 6); expect(high).toBeGreaterThan(2);
   });
   it('never comes together with another of theirs, and leaves two seconds between', () => {
-    const w = meet([HERO.EMBER, HERO.GALE, HERO.SILK, HERO.ROOK]), begun: number[] = []; let was: number = PLAY.READY;
+    /* Not Rook: once he has taken them all over to us, nobody is left aboard her to do anything. */ const w = meet([HERO.EMBER, HERO.GALE, HERO.SILK, HERO.JUNO]), begun: number[] = []; let was: number = PLAY.READY;
     for (let n = 0; n < 60 * 90; n++) { w.step(); const p = w.play(); if (p === PLAY.WARNING && was !== PLAY.WARNING) begun.push(w.r.state.t); was = p; }
     expect(begun.length).toBeGreaterThan(4); for (let i = 1; i < begun.length; i++) expect(begun[i] - begun[i - 1]).toBeGreaterThan(2);
   });

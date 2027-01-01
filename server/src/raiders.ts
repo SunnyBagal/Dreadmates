@@ -138,7 +138,7 @@ export class Raiders implements Targets {
     return this.low[i] > 0;
   }
   /** Is one of us looking at him along a loaded rifle? */
-  private aimedAt(i: number): boolean {
+  aimedAt(i: number): boolean {
     this.where(i, this.b, 1.1);
     for (const p of this.st.players.values()) {
       if (p.item !== ITEM.RIFLE || !(p.rifle! > 0) || p.charge || this.st.hp[p.slot] <= 0 || p.frame === this.foe.frame) continue;

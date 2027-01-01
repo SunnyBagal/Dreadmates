@@ -74,7 +74,7 @@ describe('two raiders at once', () => {
     battle.raid(room.room.sim); battle.random = random; battle.holdFire = true;
     expect([one.is, two.is]).toEqual([FOE.SAILING, FOE.SAILING]);
     expect([one.raw, two.raw, one.shy, two.shy]).toEqual([false, true, false, true]);
-    expect(two.aces.has).toBe(-1); expect(two.aces.able).toBeLessThan(one.aces.able);
+    expect(two.aces.has).toBe(false); expect(two.aces.able).toBeLessThan(one.aces.able);
     const far = (f: any) => Math.hypot(f.x - room.room.sim.x, f.z - room.room.sim.z);
     let nearest = Infinity; const until = (ok: () => boolean, most: number) => { for (let t = 0; t < most && !ok(); t += 0.5) { battle.patchAll(); room.run(0.5); } };
     until(() => one.fought > CAPTAIN.waits - 5, 200);

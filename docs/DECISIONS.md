@@ -210,7 +210,7 @@
 
 **Some captains have one trick:** smoke, red-hot shot or a boarding hook. Each is seen coming and stopped by hurting the man at it. Hot shot opens a second hole and singes those near it, but sets nothing on fire.
 
-**Raid balance is judged on 100 raids or more, on fresh seeds** (`tests/unit/crews.ts`): sets of 24 to 40 were off by 15 points. At the second chest, with Bo aboard, one player without a hero wins about half, one with a hero up to about three quarters.
+**Raid balance is judged on 100 raids or more, on fresh seeds** (`tests/unit/crews.ts`, and `tests/unit/powers.ts` for what each of their powers comes to): sets of 24 to 40 were off by 15 points. At the second chest, with Bo aboard, one player without a hero wins about half, one with a hero up to about three quarters.
 
 **Every hero has a Q with charges and an ultimate that fills by helping.** Both act on enemies through a few plain verbs (hold, blind, pull, burn, push), and each enemy says how much of each it feels. The great monster shrugs most off, and a straw man fools him once per part.
 
@@ -292,7 +292,11 @@
 
 **Voices may take 5.5 MB in all,** at 56 kbit/s. The screams are fetched first, each pirate's talk only when that pirate is about, and nothing before the first picture stands.
 
-**Every man of a raider plays a hero,** and at least three of them use their Q. A raider has one ultimate a fight, always with a warning, and a hit stops it. Two raiders share one clock: never two ultimates at once, and 2.5 s between big things.
+**Every man of a raider plays a hero,** and at least three of them use their Q. A raider has one ultimate a fight, always with a warning, and a hit stops it. Two raiders share one clock: never two ultimates at once, 2.5 s between big things, they take turns, and an ultimate that is due goes first.
+
+**Raiders use a power when it will do something** (`worth` in `server/src/aces.ts`): hot shot only when her broadside bears and is near, Figs only for loaded guns, smoke when her own guns have just gone off or she runs, a mend only for holes. Each waits for its best moment, takes a fair one after a few seconds, and waits no longer once she is losing. They see what the others have done by how we lie, so one sets up the next. A man with our rifle on him would rather not begin.
+
+**Her captain carries an ultimate,** because gunners fell before they could call theirs. Any hero of hers who has one may call it, whoever has the best moment. For Gale's wave she keeps 66 m off for a while; stay beside her and it cannot be called.
 
 **A hole in the sea is a `Pit` in `shared/src/funnel.ts`;** the rules and the shader share the formula. A raider's anchor does not spare her from the whirlpool, ours helps us.
 
@@ -302,7 +306,7 @@
 
 **At most 70 shader programs** (was 60, set before the islands, storms, hands and pirates of round 7). What it protects is the first visit.
 
-**An ordinary raid is an even fight, as the owner asked in round 7:** 45 to 55% won by a player alone with Bo, a raider that runs and leaves her cargo counted as won. Raiders are made harder by skill and powers, never by more health. Measured at the end, in simulated fights: alone 49%, two 58%, three 60%, four 40%, a pair against two 48%, a pair against one about 55%, the very first raid 90%.
+**An ordinary raid is a little more likely lost than won, as the owner asked in fixes 1** (in round 7 it was even). A raider that runs and leaves her cargo counts as won. Raiders are made harder by skill and powers, never by more health. Measured over 150 simulated raids a row, before and after on the same seeds: alone 50% and now 41%, two 59% and 42%, three 63% and 50%, four 50% and 42%; a pair against one 51% and 33%, two 53% and 45%, three 65% and 45%, four 47% and 44%. Before the first chest is sold 41% and 33%, and most of the rest are let go by her. The very first raid stays as it was, near 90%.
 
 **A new crew's very first raider is gentler:** one power, no ultimate, the old gunnery and mending.
 
@@ -310,7 +314,7 @@
 
 **No raid goes on for ever.** At 270 s hull, water and men are compared: the raider who is worse off runs and throws her cargo over, the one who is better off comes in for good. By 340 s it is over for everybody, also with people aboard the other ship, and nobody vanishes with a ship. A ship with nobody left alive strikes after 20 s. A raider who beats us takes common goods only, at most half, and names them.
 
-**A raider's guns can be dodged.** Her first broadside mostly misses. After it about 85% hit under 30 m, 58% at 30 to 50 m and a third beyond; a hard helm, big seas, smoke and a hurt gunner spoil her aim. She loads in 6.8 s at first and in 1.55 s after 150 s. Every raider but the very first opens below par and grows better over 150 s. Hardly any crew that fights back loses its ship before 75 s, and Bo alone keeps her afloat for 120 s.
+**A raider's guns can be dodged.** Her first broadside mostly misses. After it about 85% hit under 30 m, 58% at 30 to 50 m and a third beyond; a hard helm, big seas, smoke and a hurt gunner spoil her aim. She loads in 6.8 s at first and in 1.55 s after 150 s. Every raider but the very first opens below par and grows better over 150 s. A ship slowed by their own line or lull does not spoil their aim. About 2 crews in 100 that fight back lose their ship before 75 s, and Bo alone keeps her afloat for 120 s.
 
 **A hurt boarder goes home** and does not board again in that fight, and one man of hers stays at the guns.
 
@@ -336,4 +340,4 @@
 
 **With half her men down a raider mends at about a third of the speed,** so that beating her crew helps to sink her.
 
-**About one raid a voyage.** The fights are even, so more of them take too much: at 1.7 raids a lone player lost the ship in 70% of voyages, at one in 44%. Good hands alone afford the Galleon by voyage 6, poor hands in 85% of cases within ten.
+**About one raid a voyage.** More of them take too much: at 1.7 raids a lone player lost the ship in 70% of voyages, at one in 44%. That was reckoned in round 7, when the fights were even; they are harder since fixes 1, and it has not been reckoned again. Good hands alone afford the Galleon by voyage 6, poor hands in 85% of cases within ten.

@@ -32,6 +32,8 @@ export class Menders {
       this.walked = 0;
     }
     if (this.hole && !this.hole.open || !this.hole && open > 0) { this.hole = undefined; this.at = false; this.walked = 0; }
+    // He has laid the hammer down for a moment, to use his power.
+    if (foe.aces.at(this.hand)) return;
     this.hole ??= hurts.worst();
     const h = this.hole, s = h ? Math.sign(h.x) || 1 : side, z = h ? clamp(h.z, RAIDER.stern + 3.4, RAIDER.bow - 2.6) : PUMP.z, x = h ? s * (hullHalfWidth(RAIDER, z) - 0.75) : s * PUMP.x;
     const m = men.men[this.hand], far = Math.hypot(m.p.x - x, m.p.z - z);

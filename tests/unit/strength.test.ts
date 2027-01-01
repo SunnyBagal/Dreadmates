@@ -32,6 +32,9 @@ describe('how hard the raiders are', () => {
       if (people > 1) expect(one.hard).toBeLessThan(alone); else expect(one.hard).toBe(alone);
     }
   });
+  it('a raider after a new crew\'s very first one is a little harder than she would be by the chests alone, and the very first is not', () => {
+    const { battle } = at(0).r; expect(battle.hardness(0, false)).toBeCloseTo(RAID.green + RAID.next, 5); expect(battle.hardness(0, true)).toBeCloseTo(RAID.green - RAID.first, 5); expect(battle.hardness(1, false)).toBeGreaterThan(battle.hardness(0, false));
+  });
   it('her gunners and powers are poor when a fight begins and grow better with it, for a crew most of all. Only the very first raider stays as she is', () => {
     const met = (n: number, voyage = 2) => { const w = at(voyage); for (const id of ['b', 'c', 'd'].slice(0, n - 1)) w.room.join(id); w.meet(); if (voyage) w.meet(); const f = w.r.battle.foes[0]; return [0, 40, WARMS, WARMS * 2].map((t) => { f.fought = t; return f.wit; }); };
     expect(met(1, 0)).toEqual([1, 1, 1, 1]);

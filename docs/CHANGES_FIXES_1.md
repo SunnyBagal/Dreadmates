@@ -43,3 +43,31 @@ The sleeve used to be one stiff cone of 60 cm fixed to the wrist. When the wrist
 **How it was checked.** Unit tests for the arm's limits in every cut, for the blade keeping the server's line and for the timing of the sound. Swung with real mouse clicks in a browser on the old build and the new, and the pictures compared. The sound was measured, not listened to.
 
 **Undo.** Revert `An arm with an elbow swings the cutlass, and the blade is heard to pass`.
+
+## Raiders fight with their heads
+
+**What you will notice.** Raiders hold their powers for the right moment. Hot shot and harpoons come just before a broadside that will hit, smoke comes when their own guns have just fired, and one power sets up the next. Nearly every raid against one or two of you now has an ultimate in it. The captain carries one too, so he is often the man to shoot when it is called. It is still one a fight, with the same warning, and one hit still stops it. Staying close beside her stops Squall's wave. Her gunners get better as a fight goes on against two or more of you. Nobody has more health.
+
+A warning that one of them is about to use a power now stays up for three seconds. "We are holed!" used to take its place at once, and waits its turn instead.
+
+Their ultimate used to go unused in a third to a half of raids, mostly because the man who had it was already dead.
+
+**How hard it is now.** Raids won by a practised crew, in 150 simulated raids a row on the same seeds. Chance alone moves a row by about 8.
+
+| Crew | Before | Now |
+|---|---|---|
+| Alone | 50% | 41% |
+| Two | 59% | 42% |
+| Three | 63% | 50% |
+| Four | 50% | 42% |
+| Alone against a pair | 51% | 33% |
+| Two against a pair | 53% | 45% |
+| Three against a pair | 65% | 45% |
+| Four against a pair | 47% | 44% |
+| Before your first chest | 41% | 33% |
+
+The very first raid of all is still easy: 89% won, against 93%, measured just before the last small changes.
+
+**How it was checked.** The simulated raids above (`tests/unit/powers.ts` runs them again), unit tests, and the raider and battle browser tests. About two minutes of one raid were played in a browser.
+
+**Undo.** Revert `Raiders choose the moment for their powers, and win a little more often than they lose`.

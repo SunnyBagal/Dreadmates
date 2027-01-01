@@ -43,11 +43,11 @@ export const GRANDS: Readonly<Record<number, { /** other words than ours have fo
   /** All of them on their feet again, and fed. */
   [HERO.SAFFRON]: { cry: "Eat fire!", warn: 3.4, lasts: 0, from: 0, near: 110 },
 };
-/** `first`: seconds into the fight before anybody calls one. `apart`: between any two big things of theirs, whichever ship they come from. `up`: how much of a felled man Saffron's supper gives back. `balls`: Ember's, red hot. `ahead`: metres past her at which the wave stands up. */
-export const GRAND = { first: 15, apart: 2.5, up: 0.5, balls: 4, ahead: 12 } as const;
+/** `first`: seconds into the fight before anybody calls one. `apart`: between any two big things of theirs, whichever ship they come from. `up`: how much of a felled man Saffron's supper gives back. `balls`: Ember's, red hot. `patient`: seconds past that in which whoever waits for the best moment comes down to a fair one. `ahead`: metres past her at which the wave stands up. */
+export const GRAND = { first: 15, patient: 16, apart: 2.5, up: 0.5, balls: 4, ahead: 12 } as const;
 
 /** The first of them stands here among her men, and the second behind him. `hot`: balls. `slow`: the most way we keep in Gale's lull, metres a second. `soup`: what each man gets back. `shut`: holes. `first`: seconds before the first does anything, `then` how much later each of the others may, and `apart`, between one and the other. */
-export const ACE = { man: 2, /** who plays the first, the second, the third and the fourth of them: the captain last, for he has a wheel to mind */ men: [2, 3, 1, 0], /** how many of the four are to have a power */ able: 3, /** and how many of them use it in the first raid a new crew ever meets */ gentle: 1, hot: 3, slow: 2.5, /** what Harrow's line drags us down towards, metres a second, while the wind pulls the other way, how far it stretches before it parts, and seconds before her guns follow it */ tow: 3.5, parts: 60, follow: 0.6, soup: 70, shut: 3, /** seconds our guns want for dry powder after Figs */ wet: 6, /** seconds under water */ dive: 3.2, /** seconds one with something that hides or slows waits for the right moment before he does it anyway */ patient: 5, first: 4, then: 3, apart: 2 } as const;
+export const ACE = { man: 2, /** who plays the first, the second, the third and the fourth of them: the captain last, for he has a wheel to mind */ men: [2, 3, 1, 0], /** how many of the four are to have a power */ able: 3, /** and how many of them use it in the first raid a new crew ever meets */ gentle: 1, hot: 3, slow: 2.5, /** what Harrow's line drags us down towards, metres a second, while the wind pulls the other way, how far it stretches before it parts, and seconds before her guns follow it */ tow: 3.5, parts: 60, follow: 0.6, soup: 70, shut: 3, /** seconds our guns want for dry powder after Figs */ wet: 6, /** seconds under water */ dive: 3.2, /** seconds in which whoever waits for the right moment comes down to doing it at any that has some sense */ patient: 6, first: 4, then: 3, apart: 2 } as const;
 
 /** In twenty-one bits: who the four are, how far it has got, which of them is at it, and whether it is their ultimate. */
 export const packAces = (heroes: readonly number[], play: number, which: number, grand = false): number => heroes.reduce((n, h, k) => n | h << k * 4, 0) | play << 16 | which << 18 | (grand ? 1 << 20 : 0);
@@ -55,11 +55,12 @@ export const aceOf = (n: number, which: number): number => n >> which * 4 & 15;
 export const acePlay = (n: number): number => n >> 16 & 3;
 export const aceGrand = (n: number): boolean => (n >> 20 & 1) === 1;
 export const aceAt = (n: number): number => n >> 18 & 3;
-/** Four for a raider, those with a power first: `random` picks from those whom none of our crew plays, and whom `taken` does not name while there are others. */
+/** Four for a raider, those with a power first, and for her captain one with an ultimate while there are any: he stands furthest from harm, and is the one to watch. `random` picks from those whom none of our crew plays, and whom `taken` does not name while there are others. */
 export function dealAces(ours: Iterable<number>, taken: readonly number[], random: () => number): number[] {
-  const mine = new Set(ours), free = HEROES.map((h) => h.id).filter((h) => !mine.has(h)), out: number[] = [];
+  const mine = new Set(ours), free = HEROES.map((h) => h.id).filter((h) => !mine.has(h)), out: number[] = [], grand = free.filter((h) => GRANDS[h]), first = grand.filter((h) => !taken.includes(h)), lead = first.length ? first : grand, captain = lead[Math.floor(random() * lead.length)];
   while (out.length < ACE.men.length) {
-    const left = free.filter((h) => !out.includes(h)), able = out.length < ACE.able ? left.filter((h) => ACES[h]) : left, all = able.length ? able : left, fresh = all.filter((h) => !taken.includes(h)), from = fresh.length ? fresh : all;
+    if (captain && out.length === ACE.men.length - 1) { out.push(captain); break; }
+    const left = free.filter((h) => h !== captain && !out.includes(h)), able = out.length < ACE.able ? left.filter((h) => ACES[h]) : left, all = able.length ? able : left, fresh = all.filter((h) => !taken.includes(h)), from = fresh.length ? fresh : all;
     if (!from.length) break;
     out.push(from[Math.floor(random() * from.length)]);
   }

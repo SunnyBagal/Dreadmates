@@ -1,6 +1,6 @@
 import { FOES, foeFrame, type Pose, type ShipState } from '@dreadmates/shared';
 import { Aces } from './aces.ts';
-import { Captain } from './captain.ts';
+import { Captain, MOOD } from './captain.ts';
 import { Tricks } from './tricks.ts';
 import { Hurts } from './hurts.ts';
 import { Plights } from './plights.ts';
@@ -15,6 +15,8 @@ export const FOE = { NONE: 0, SAILING: 1, SINKING: 2, /** Her crew are down and 
 
 /** Seconds of fighting until a raider's crew have found their rhythm. */
 export const WARMS = 150;
+/** Seconds of fighting after which she no longer holds her fire while she comes in to board. */
+export const BOLD = 130;
 /** How good those who will be better than most are when it begins: worse than most, so that nobody is sunk before the fight has got going. */
 export const OPENS = 0.4;
 
@@ -76,6 +78,8 @@ export class Foe implements Sim {
   gag = 0; adrift = false;
   /** Every man of hers is at the guns, with more ships about her than she can count: nobody mends her. */
   alarm = false;
+  /** Coming in to board she holds her fire: it is our ship she wants. Not late in a fight, nor when she comes to finish it: then she fires until the first of her men is over, or her line holds us. */
+  get holds(): boolean { return this.captain.mood === MOOD.BOARD && (this.raw || !this.last && this.fought < BOLD || !!this.crew?.aboard || this.boarded || this.tricks.hooked); }
   /** A new ship, out of the yard. */
   fit(at: Partial<Sim>): void {
     Object.assign(this, freshShip(), at);

@@ -140,6 +140,8 @@ export class Fight {
     this.audio.slosh();
   }
   private tell(text: string): void { this.news = text; this.newsFor = 4.5; }
+  /** Seconds left in which a warning of a raider's power is not to be talked over, and a first hole that waits for it to be read. */
+  private warned = 0; private holed = false;
   /** Something to be read in peace. Real news takes its place at once. */
   advise(text: string): void { this.news = text; this.newsFor = 3 + text.length / 18; }
 
@@ -199,7 +201,8 @@ export class Fight {
     const holes = net.holes;
     let open = 0;
     for (let i = 0; i < holes.length; i++) if (holes[i].open) open++;
-    if (open > 0 && this.wasOpen === 0 && T[S.flood] < 1) this.tell('We are holed! Get below and patch it.');
+    if (open === 0 || T[S.flood] >= 1) this.holed = false; else if (this.wasOpen === 0) this.holed = true;
+    if ((this.warned -= dt) <= 0 && this.holed) { this.holed = false; this.tell('We are holed! Get below and patch it.'); }
     this.wasOpen = open;
     // Droplets where each leak lands.
     if (open && T[S.flood] < 0.9) for (let i = 0; i < holes.length; i++) if (holes[i].open && Math.random() < dt * 26) {
@@ -320,7 +323,7 @@ export class Fight {
       } else if (m.id === 'new-ship' && this.newsId === 'tornado-broke') { this.newsFor = 8;
       // Nor does she only go down: she has just come apart in the air.
       } else if (m.id === 'foe-sunk' && this.newsId === 'tornado-broke-foe') { this.newsFor = Math.max(this.newsFor, 5);
-      } else { this.tell(NEWS[m.id] ?? ''); if (m.id === 'sunk') this.audio.bell(5); }
+      } else { this.tell(NEWS[m.id] ?? ''); if (m.id.startsWith('ace-')) this.warned = 3; if (m.id === 'sunk') this.audio.bell(5); }
       if (m.id === 'raised') this.audio.coins(false);
       if (m.id === 'new-ship') { this.loading.fill(0); this.renewed = 90; }
       if (m.id === 'figs') for (let i = 0; i < this.loading.length; i++) this.loading[i] = Math.max(this.loading[i], ACE.wet);
