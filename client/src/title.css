@@ -1,75 +1,60 @@
-/* Keep the face near the left quarter, with lettering on the unbroken cloth. */
-#menu {
-  position: fixed; inset: 0; isolation: isolate; overflow: hidden;
-  display: grid; grid-template-columns: 1fr 1fr; align-items: center;
-  background: var(--sailcloth);
-}
+/* The title lies over the living sea (see src/sunset.ts). `--u` is a hundredth of a 16:10 page that fits in this one, so everything keeps its place and its share. */
+#menu { --u: min(1vw, 1.6vh); position: fixed; inset: 0; overflow: hidden; color: #f6ead2; font: 600 max(14px, calc(1.9 * var(--u)))/1.3 "Barlow Semi Condensed", system-ui, sans-serif; text-shadow: 0 0 .5em #060919b0; }
 #menu[hidden] { display: none; }
-#menu::before {
-  content: ""; position: absolute; inset: 0; z-index: -1;
-  background: url("/ui/black-flag.webp") 26% center / max(100%, 150vh) 100% no-repeat;
+#menu::before { content: ""; position: absolute; inset: 0; background: radial-gradient(70vw 85vh at 0 22%, #070a1fb5, transparent 78%), linear-gradient(transparent 62%, #050a18c4); }
+#menu button, #menu input { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-shadow: inherit; }
+#menu button { cursor: pointer; transition: color .15s, translate .15s; }
+#menu :focus-visible { outline: 2px solid #ffe0a5; outline-offset: 4px; border-radius: 2px; }
+/* The flag over it all until the game is ready. burn.ts draws the same thing at the same place, and then sets fire to it. */
+#black-flag { position: absolute; inset: 0; z-index: 1; background: #0b0706 url("/ui/cloth.webp") center / cover; }
+#black-flag img { position: absolute; left: 50%; top: 45%; width: min(52vh, 74vw); aspect-ratio: 1; translate: -50% -50%; }
+#black-flag canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#black-flag.burning { background: none; pointer-events: none; }
+#black-flag.burning img { visibility: hidden; }
+#black-flag.fading { opacity: 0; transition: opacity .7s; pointer-events: none; }
+
+.title { position: absolute; left: calc(5 * var(--u)); top: calc(5 * var(--u)); display: flex; flex-direction: column; align-items: flex-start; }
+.title > *, #extras > * { transition: opacity .9s; }
+.title h1 { margin: 0 0 calc(3 * var(--u)); font: 400 calc(11.4 * var(--u))/.84 "Metal Mania", Georgia, serif; color: #fff4dd; text-shadow: 0 0 .3em #0a0d2470; }
+.title h1 b { display: block; font-weight: 400; }
+#menu #board { margin-bottom: calc(.9 * var(--u)); font: 400 calc(5.2 * var(--u))/1.1 "Metal Mania", Georgia, serif; color: #ffa945; text-shadow: 0 0 .45em #ff6a1a90, 0 0 .12em #2a0d0340; }
+#menu #board:enabled:hover { color: #ffd792; translate: .12em 0; }
+#menu #board:disabled { cursor: wait; filter: grayscale(.7) brightness(.7); }
+#status { max-width: 30em; margin: 0 0 calc(1.2 * var(--u)); text-wrap: balance; }
+/* What the page says by itself when nothing is the matter. Only read aloud. */
+#status.plain { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#extras { display: contents; }
+#extras[hidden] { display: contents; visibility: hidden; }
+#menu #extras > .invite, #menu #joining { font: 700 max(17px, calc(2.6 * var(--u)))/1.25 "Barlow Condensed", system-ui, sans-serif; }
+#menu #extras > .invite, #menu #joining { margin-bottom: calc(.7 * var(--u)); }
+#extras > .invite:hover, #joining:hover { color: #ffb357; translate: .2em 0; }
+#menu [hidden]:not(#extras) { display: none; }
+#join { position: relative; display: flex; align-items: baseline; gap: .6em; border-bottom: 2px solid #ffa945; font: 700 max(17px, calc(2.6 * var(--u)))/1.25 "Barlow Condensed", system-ui, sans-serif; }
+#menu #join input { width: 7.4em; letter-spacing: .1em; text-transform: uppercase; outline: none; }
+#join input::placeholder { color: #f6ead2b0; letter-spacing: 0; text-transform: none; }
+#join button { color: #ffa945; }
+#join button:hover { color: #ffd792; }
+#join p { position: absolute; left: 0; top: calc(100% + .5em); width: max-content; max-width: min(24em, 80vw); margin: 0; font: 600 max(14px, calc(1.9 * var(--u)))/1.3 "Barlow Semi Condensed", system-ui, sans-serif; }
+/* Four places aboard: yours, and one for each friend. A place burns once somebody has it. */
+#berths { position: fixed; left: calc(4.4 * var(--u)); bottom: calc(3.2 * var(--u)); display: flex; gap: calc(.6 * var(--u)); margin: 0; padding: 0; list-style: none; text-align: center; }
+#berths li { width: max(54px, calc(8 * var(--u))); min-height: calc(max(62px, 9 * var(--u)) + 1.7em); line-height: 1.15; }
+#berths li::before { content: ""; display: block; height: max(62px, calc(9 * var(--u))); margin-bottom: .3em; background: url("/ui/place.webp") center / contain no-repeat; filter: grayscale(1) brightness(.62) opacity(.5); transition: filter .8s; }
+#berths .lit::before { filter: drop-shadow(0 0 calc(1 * var(--u)) #ff6a1ab0); }
+#extras > .code { position: fixed; right: calc(4 * var(--u)); bottom: calc(3.2 * var(--u)); }
+#extras .code b { margin-left: .2em; letter-spacing: .12em; color: #fff; }
+#extras .code span { margin-left: .5em; color: #ffb357; }
+#extras .code:hover span { color: #ffd792; }
+
+/* While the flag hangs, there is only what it is waiting for. */
+.waiting .title > :not(#status), .waiting #extras > * { opacity: 0; }
+.waiting #status { position: fixed; z-index: 2; left: 0; right: 0; top: 78%; max-width: none; text-align: center; color: #cdbb9b; }
+#menu:has(.burning) #status:not(:empty) { transition: none; }
+.waiting:has(.burning) #status { opacity: 0; }
+
+@media (max-aspect-ratio: 1/1) {
+  #menu { --u: min(1.75vw, 1vh); }
+  #menu::before { background: linear-gradient(#070a1fb0, transparent 55%, #050a18d8); }
+  #berths { left: 50%; translate: -50% 0; bottom: calc(5 * var(--u) + 2em); gap: calc(2 * var(--u)); }
+  #extras > .code { right: auto; left: 50%; translate: -50% 0; white-space: nowrap; }
 }
-/* Everything in the column is sized by the column, so that it keeps its shape on every screen. Gold words can be pressed; pale ones only tell. */
-.title { --plain: "Grenze", Georgia, serif; --carved: "Grenze Gotisch", Georgia, serif; --gold: #ffc878; grid-column: 2; justify-self: center; width: min(86%, 84vh, 920px); margin-right: 3vw; container-type: inline-size; text-align: center; color: #e9d6b6; font: 500 18px/1.25 var(--plain); text-shadow: var(--edged); }
-.title h1 { margin: 0 -2%; line-height: 0; }
-.title img { width: 100%; height: auto; }
-.title button, .title input { font: inherit; color: inherit; text-shadow: inherit; border: 0; background: none; }
-.title button { cursor: pointer; }
-#status { margin: 0 auto 4.5cqw; max-width: 26em; font-size: 4.9cqw; text-wrap: balance; }
-#menu #board { position: relative; isolation: isolate; display: block; width: 104%; height: 19cqw; margin: 0 -2%; padding: 0 0 .1em; color: #fff3d6; font: 700 9.6cqw/1 var(--carved); text-shadow: 0 .03em 0 #2a0502, 0 .05em .16em #1c0300, 0 0 .5em #2a0502b0; }
-#board::before { content: ""; position: absolute; inset: 0; z-index: -1; background: url("/ui/banner.webp") center / 100% 100%; filter: drop-shadow(0 .5cqw 1.4cqw #000c); transition: filter .18s; }
-#menu #board:disabled { cursor: wait; filter: saturate(.3) brightness(.7); }
-#menu #board:active { transform: translateY(1px) scale(.995); }
-#board:enabled:hover::before { filter: brightness(1.28) drop-shadow(0 0 2.4cqw #ff5a1260); }
-#menu :focus-visible { outline: 2px solid #ffe0a5; outline-offset: 3px; border-radius: 3px; }
-#extras { margin-top: 5cqw; }
-#extras[hidden] { display: block; visibility: hidden; }
-#berths { display: flex; justify-content: center; gap: 1cqw; margin: 0; padding: 0; list-style: none; }
-#berths li { width: 17cqw; min-height: 5.2cqw; font-size: 4cqw; line-height: 1.1; color: #fff1cf; overflow-wrap: anywhere; }
-#berths li::before { content: ""; display: block; height: 16cqw; margin-bottom: .6cqw; background: url("/ui/place.webp") center / contain no-repeat; filter: sepia(.8) saturate(.45) brightness(.3); transition: filter .6s; }
-#berths .lit::before { filter: drop-shadow(0 0 1.3cqw #ff6a1a80); }
-#bring { display: flex; justify-content: center; align-items: baseline; gap: 6cqw; margin-top: 2cqw; font-size: 4.5cqw; }
-#bring button { padding: .35em 0; white-space: nowrap; }
-#bring .invite, #bring .code span, #join button { color: var(--gold); font-weight: 700; }
-#bring .invite { min-width: 29.5cqw; }
-#bring .invite::before { content: ""; display: inline-block; width: .95em; height: .95em; margin-right: .4em; vertical-align: -.12em; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M9 14a5 5 0 0 1 0-7l4-4a5 5 0 0 1 7 7l-2 2M15 10a5 5 0 0 1 0 7l-4 4a5 5 0 0 1-7-7l2-2'/%3E%3C/svg%3E") center / contain no-repeat; }
-#bring .code b { margin: 0 .35em 0 .2em; color: #fff3d6; font-size: 1.12em; letter-spacing: .09em; }
-#bring .invite:hover, #bring .code:hover span, #join button:hover { color: #fff3d6; }
-#join { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 3.4cqw; margin-top: 3.4cqw; padding-top: 4.2cqw; font-size: 4.5cqw; background: linear-gradient(90deg, transparent, #d9a96170 30% 70%, transparent) top / 100% 1px no-repeat; }
-#join div { display: flex; width: 46cqw; height: 10.4cqw; border: 1px solid #d9a96180; border-radius: 1cqw; background: #090504d9; }
-#join div:focus-within { border-color: #ffe0a5; }
-#join input { flex: 1; min-width: 0; padding: 0 0 0 .7em; color: #fff3d6; letter-spacing: .09em; text-transform: uppercase; }
-#menu #join input:focus-visible { outline: none; }
-#join input::placeholder { color: #c9ab7e; opacity: .75; letter-spacing: 0; text-transform: none; }
-#join button { padding: 0 .8em; }
-#join p { flex: 1 0 100%; min-height: 2.5em; margin: 1.4cqw 0 0; font-size: .9em; text-wrap: balance; }
-@media (prefers-reduced-motion: no-preference) {
-  .title { animation: unfurl .45s ease-out; }
-  @keyframes unfurl { from { opacity: 0; transform: translateY(8px); } }
-  .sparks { position: absolute; inset: 0; pointer-events: none; }
-  .sparks i { position: absolute; left: 4%; top: 53%; width: 6px; height: 2px; border-radius: 50%; background: #ffde89; box-shadow: 0 0 4px 2px #ff4d04, 0 0 12px 3px #ff6302ad; animation: drift 5s linear infinite; }
-  .sparks i:nth-child(2) { left: 9%; top: 29%; animation-delay: -3s; }
-  .sparks i:nth-child(3) { left: 37%; top: 81%; animation-delay: -2s; }
-  .sparks i:nth-child(4) { left: 44%; top: 52%; animation-delay: -4s; }
-  .sparks i:nth-child(5) { left: 60%; top: 100%; animation-duration: 7s; }
-  .sparks i:nth-child(6) { left: 81%; top: 28%; animation-delay: -1s; }
-  @keyframes drift {
-    from { opacity: 0; transform: rotate(-25deg); }
-    20%, 57% { opacity: .9; }
-    to { opacity: 0; transform: translate(15vw, -14vh) rotate(-40deg) scale(.35); }
-  }
-}
-@media (min-aspect-ratio: 2/1) {
-  #menu::before { background-size: 200vh 100%; mask-image: linear-gradient(90deg, transparent calc(26% - 52vh), black calc(26% - 44vh), black calc(26% + 75vh), transparent calc(26% + 148vh)); }
-  .title { margin-right: 8vw; }
-}
-@media (max-aspect-ratio: 6/5) {
-  #menu { display: flex; align-items: flex-end; justify-content: center; }
-  #menu::before { background-size: auto 54%; background-position: calc(50% + 25vh) top; mask-image: linear-gradient(black 43%, transparent 54%); }
-  .title { width: min(90%, 50vh); margin: 0 0 1vh; }
-}
-/* Nearly square: the flag gives way, so that the name hangs under the skull. */
-@media (min-aspect-ratio: 5/9) and (max-aspect-ratio: 6/5) {
-  #menu::before { background-size: auto 46%; background-position: calc(50% + 20vh) top; mask-image: linear-gradient(90deg, transparent calc(50vw - 21vh), black calc(50vw - 15vh)), linear-gradient(black 40%, transparent 46%); mask-composite: intersect; }
-  .title { width: min(90%, 44vh); }
-}
+@media (prefers-reduced-motion: reduce) { #menu * { transition-duration: .01s; } #black-flag.fading { transition-duration: .7s; } }

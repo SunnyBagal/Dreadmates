@@ -213,7 +213,8 @@ test('a friend joins by typing the code, and is told plainly when a code will no
   await expect(a.locator('#extras .code b')).toHaveText(code);
   // The title again, as it stands before going aboard.
   await b.evaluate(() => { document.getElementById('menu')!.hidden = false; });
-  const field = b.getByLabel("Join a friend's ship"), say = b.locator('#join-say'), tell = async (text: string) => { await field.fill(text); await field.press('Enter'); };
+  await b.getByRole('button', { name: "Join a friend's ship" }).click();
+  const field = b.getByLabel("Your friend's code"), say = b.locator('#join-say'), tell = async (text: string) => { await field.fill(text); await field.press('Enter'); };
   await tell('hello'); await expect(say).toContainText('five letters');
   await tell(own); await expect(say).toContainText('your own ship');
   // Every place taken by a friend. Each is a new one, not somebody coming back to the seat this page remembers.

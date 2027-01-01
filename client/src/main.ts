@@ -1,3 +1,5 @@
+import { burn } from './burn.ts';
+import { Sunset } from './sunset.ts';
 import * as THREE from 'three';
 import { FOR_SALE,
   DRAWN, GLASS, walledAt,
@@ -179,9 +181,12 @@ const feel = new Feel();
 const easing = params.get('pace') !== '0', paceKept = (): string => { try { return localStorage.getItem('dm-pace') ?? ''; } catch { return ''; } };
 const pace = new Pace(easing ? paceKept() : '');
 let picture = 1, baseFov = 74;
+/** How long the title has crawled along, in milliseconds, and whether its last picture still stands. See `still`. */
+let crawl = 0, kept = false;
 /** Sharp on small screens, but never more than about 3.7 million pixels. */
 const MAX_PIXELS = 3.7e6;
 function resize(): void {
+  kept = false;
   const w = innerWidth, h = innerHeight;
   renderer.setPixelRatio(num('dpr') ?? Math.min(devicePixelRatio, Math.sqrt(MAX_PIXELS / (w * h))) * picture * (easing ? pace.sharp : 1));
   renderer.setSize(w, h, false);
@@ -216,6 +221,20 @@ let stale = false;
 /** The flag covers the game at the title. The chooser has its own stage. Pause keeps the view on deck. */
 let mode: 'title' | 'choosing' | 'playing' | 'paused' = 'title';
 const chooser = new Chooser(env);
+/** The title stands before an evening of its own. A test that goes straight on deck wants the voyage as it is, and nothing drawn until then. */
+const sunset = new Sunset(), staged = (): boolean => mode === 'title' && !(testing && params.get('choose') !== '1');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+/**
+ * Whether the title may stop moving, and keep the last picture it drew: for whoever asks for less movement, and on a machine that is
+ * slow even at the lowest sharpness. Nobody should wait at a menu that stutters, or with the fan roaring.
+ */
+function still(raw: number): boolean {
+  crawl = raw > 45 && raw < 1000 ? crawl + raw : Math.max(0, crawl - raw * 2);
+  if (!calm.matches && crawl < 6000) return kept = false;
+  if (kept) return true;
+  kept = true;
+  return false;
+}
 /** Before boarding, keep the in-game camera off the player. */
 const notYet = (): boolean => mode === 'title' || mode === 'choosing';
 let first = !testing || params.get('view') !== '3', peeping = false;
@@ -260,13 +279,17 @@ function frame(now: number): void {
   const start = performance.now();
   if (resharpen) { resharpen = false; resize(); }
   const dt = Math.min(raw / 1000, 0.1);
+  sunset.strike(net.timeline.now);
   net.update(now, dt, fill);
+  const evening = staged();
+  if (evening) sunset.raise(net.timeline.now, dt);
 
   if (stale) { stale = false; refit(); }
   const T = net.timeline.now, t = T[S.t], storm = T[S.storm];
-  sea.swell = net.voyage.swell; sea.maw = net.voyage.maw; sea.tornado = net.voyage.tornado;
+  const whirl = evening ? undefined : net.voyage.tornado;
+  sea.swell = evening ? undefined : net.voyage.swell; sea.maw = evening ? undefined : net.voyage.maw; sea.tornado = whirl;
   sea.set(t, storm);
-  env.update(t, storm);
+  env.update(t, storm, evening ? sunset.when : t);
   const swing = wrapAngle(T[S.heading] - lastHeading) / dt;
   lastHeading = T[S.heading];
   turn += (clamp(swing, -0.5, 0.5) - turn) * (1 - Math.exp(-dt * 5));
@@ -277,7 +300,7 @@ function frame(now: number): void {
   ship.group.matrixWorldNeedsUpdate = true;
   // Gone under: out of sight until the next one is ready.
   // Broken in the air, she is gone at once, though our picture of her runs a little late: it would show her back on the sea.
-  ship.group.visible = T[S.flood] < 1.97 && Math.hypot(net.voyage.ship.x - pose.x, net.voyage.ship.z - pose.z) < 25;
+  ship.group.visible = evening || T[S.flood] < 1.97 && Math.hypot(net.voyage.ship.x - pose.x, net.voyage.ship.z - pose.z) < 25;
 
   fight.lie(T, sea, dt);
   drawCrew(t, dt);
@@ -341,7 +364,7 @@ function frame(now: number): void {
   if (under) env.dive(level - camera.position.y);
   constellations.update(camera, canvas.height, under, dt);
   // The masthead: where lightning strikes, if it strikes us.
-  fight.shake = Math.max(fight.shake, weather.update(t, storm, net.voyage.front, camera.position, masthead.set(def.mast.x, def.mast.top, def.mast.z).applyMatrix4(ship.group.matrix), under, fight.fx, audio, dt));
+  fight.shake = Math.max(fight.shake, weather.update(t, storm, evening ? undefined : net.voyage.front, camera.position, masthead.set(def.mast.x, def.mast.top, def.mast.z).applyMatrix4(ship.group.matrix), under, fight.fx, audio, dt));
   spray.update(dt, under ? 0 : storm);
   const ashore = net.self.frame === FRAME.LAND && away > 14, boarded = fight.foes[foeOf(net.self.frame)];
   env.follow(ashore || boarded ? mine : shipAt, boarded ? boarded.ship.group.matrix : ashore ? undefined : ship.group.matrix, under ? 4 : easing ? pace.shadows : 1);
@@ -353,7 +376,7 @@ function frame(now: number): void {
   foundering.update(net, def, pose, sea, feetOf, under, depths, audio, dt);
   depths.update(camera.position, under, level, sight, t, dt);
   islands.update(camera.position, sight, under, sea.t);
-  if (fight) fight.shake = Math.max(fight.shake, tornado.update(t, net.voyage.tornado, camera.position, sea, audio));
+  if (fight) fight.shake = Math.max(fight.shake, tornado.update(t, whirl, camera.position, sea, audio));
   if (fight) fight.shake = Math.max(fight.shake, volcano.update(net.timeline.now[0], camera.position, fight.fx, audio, dt));
   if (!notYet()) tide.update(sea.t, mine.x, mine.z, net.self.frame === FRAME.LAND || net.self.frame === FRAME.WATER, audio, (text) => fight.advise(text));
   rocks.update(camera.position, sight);
@@ -373,7 +396,7 @@ function frame(now: number): void {
   drawNames(dt);
 
   renderer.info.reset();
-  if (mode === 'title' && warm.done && chooser.prepared) return;
+  if (mode === 'title' && warm.done && chooser.prepared && (!evening || still(raw))) return;
   const drawing = performance.now(), weigh = easing && warm.done && pace.asks;
   if (warm.shown) wake.render(renderer, camera.position.x, camera.position.z, dt);
   // The choosing screen is made first, as it can be opened first. The rest is drawn behind it, or behind the title.
@@ -634,6 +657,7 @@ function placeCamera(dt: number): void {
     camera.lookAt(look);
     return;
   }
+  if (staged()) return sunset.look(camera, def, pose, sea);
   if (notYet()) {
     // Warm the harbour view while the title covers the game.
     const g = pose.heading - 2.2 + Math.sin(performance.now() * 0.00006) * 0.35, long = def.bow - def.stern, r = long * 0.78 + 8;
@@ -856,8 +880,12 @@ const NO_SHIP: Record<Exclude<Afloat, 'here'>, (code: string) => string> = {
   gone: (c) => `The voyage of ship ${c} is over. Ask your friends for their new code.`,
   none: (c) => `No ship has the code ${c}. Check each letter.`,
 };
+const joining = $('joining');
+joining.onclick = () => { joining.hidden = true; join.hidden = false; joinCode.focus(); };
 const join = $<HTMLFormElement>('join'), joinCode = $<HTMLInputElement>('join-code'), joinSay = $('join-say');
 joinCode.oninput = () => { joinSay.textContent = ''; };
+// Left empty, it folds up again.
+join.addEventListener('focusout', (e) => { if (!joinCode.value && !join.contains(e.relatedTarget as Node | null)) { join.hidden = true; joining.hidden = false; joinSay.textContent = ''; } });
 join.onsubmit = async (e) => {
   e.preventDefault();
   const code = readCode(joinCode.value);
@@ -941,6 +969,12 @@ controls.onKey = (code) => {
 };
 if (testing) stats.toggle();
 
+/** Once the sea can be drawn, the flag over it burns away, and the menu comes out from behind it. */
+function lift(): void {
+  const menu = $('menu'), flag = $('black-flag');
+  if (!staged()) { flag.remove(); menu.classList.remove('waiting'); return; }
+  void burn(flag, () => menu.classList.remove('waiting'));
+}
 async function start(): Promise<void> {
   const began = performance.now();
   void audio.ready();
@@ -968,7 +1002,9 @@ async function start(): Promise<void> {
   joined.onLost = () => {
     $('cut-off').hidden = true;
     document.exitPointerLock?.();
+    document.getElementById('black-flag')?.remove(); $('menu').classList.remove('waiting');
     setMode('title');
+    status.className = '';
     status.textContent = 'Lost the connection to the ship. Reload the page to sail again.';
     board.disabled = true;
   };
@@ -1002,12 +1038,14 @@ async function start(): Promise<void> {
   chooser.wait(true);
   await Promise.all([chooser.made, straight() ? warm.all : warm.big]);
   const waiting = [0, 1, 2, 3].filter((i) => i !== joined.slot && !joined.isBot(i)).map((i) => joined.nameOf(i)).filter(Boolean);
+  status.classList.toggle('plain', !note && !waiting.length);
   status.textContent = note + (waiting.length ? `${new Intl.ListFormat('en').format(waiting)} ${waiting.length > 1 ? 'are' : 'is'} aboard already. Meet them on deck.` : 'Sail solo or invite up to three friends.');
   board.disabled = false;
   $('extras').hidden = false;
   berths(joined);
   setInterval(() => { if (!$('menu').hidden) berths(joined); }, 1000);
   mark('open');
+  lift();
   await warm.all;
   mark('drawn');
   joined.timeline.resync();
@@ -1017,6 +1055,7 @@ async function start(): Promise<void> {
 let loadMs = 0;
 start().catch((e) => {
   console.error(e);
+  status.className = '';
   status.textContent = 'Something broke while making the ship ready. Reload the page to try again.';
 });
 

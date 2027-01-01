@@ -116,7 +116,7 @@
 
 **Cmd lends the mouse back.** While the page holds the mouse, the Mac's screenshot crosshair cannot move. Cmd lets go without pausing, and only a click takes it back. The Mac does not report keys released while Cmd is held, so all are forgotten.
 
-**The title is a black flag.** Its illustration and the name are separate local images so the layout can stack on narrow screens. The name is cut through the cloth like the skull, and the lettering is Grenze, as on the dials. See [assets](ASSETS.md) for their source.
+**The title is our own ship in an evening that does not pass.** `client/src/sunset.ts` swaps a few of the numbers a frame is drawn from and puts them back before the next, so the voyage, the server and the other players never notice. The ship, her flag and the friends on her deck are the real ones. A black flag hangs over it while the shaders are met, and burns away from the skull outwards (`client/src/burn.ts`). The title used to stop drawing once it was ready. Now it goes on, so it holds its last picture for whoever asks for less movement, and on a machine that is slow even at the lowest sharpness. See [assets](ASSETS.md).
 
 **The chooser keeps each target still.** The roster, 3D portrait and details each have their own space. Keyboard focus and pointer entry preview a hero until the next preview, while the server confirms who is picked. A portrait selects the pirate you play. The plus sign adds a mate and the cross in their crew seat removes them. Each seat follows its server slot so the other crosses stay in place. We capture the portraits from the game models once during warm-up.
 

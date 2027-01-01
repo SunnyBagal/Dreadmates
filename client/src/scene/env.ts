@@ -77,9 +77,10 @@ export class Env {
   /** How dark it is, 0 to 1. */
   get dark(): number { return this.hours.dark; }
 
-  update(t: number, storm: number): void {
+  /** `when` is the moment the sky shows, if that is another than the one the sea and the wind are at. */
+  update(t: number, storm: number, when = t): void {
     const u = this.u, k = smoothstep(0.05, 0.85, storm), h = this.hours;
-    const hour = hourAt(t);
+    const hour = hourAt(when);
     h.set(hour, storm);
     // East to west about the pole. It starts over at noon, when nobody can see, so every night has the same sky.
     u.uTurn.value.setFromMatrix4(turning.makeRotationAxis(pole, -((hour < 12 ? hour + 24 : hour) - 25) * WHEELING * Math.PI / 180));

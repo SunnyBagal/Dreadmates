@@ -80,6 +80,15 @@ const sink = (wet: string): string => /* glsl */ `
         }
         #include <tonemapping_fragment>`;
 /**
+ * Haze lies over the sea, not in it. What is sunk has already faded into the depths, and the surface above it brings its own haze.
+ * Hazed twice, the foot of an island stood out pale at dusk against the open sea beside it, with a hard edge where the ground ends.
+ */
+const hazed = (when: string, spared: string): string => `if (${when}) {
+        vec3 plain = gl_FragColor.rgb; float sunk = 1.0 - exp(-max(down, 0.0) * 0.3);
+        #include <fog_fragment>
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, plain, ${spared});
+      }`;
+/**
  * One shader for every common surface: ship, crew, loot, pier and tools, wet or dry, lamplit or not. The ways differ only in
  * numbers handed to it. On a first visit every different shader costs the player about a tenth of a second of waiting, so a
  * new surface should go through here, not bring its own. Corners without a `lamp` or a `shine` read as zero, and so do those
@@ -111,7 +120,7 @@ export function surface<T extends THREE.Material>(mat: T, env: Env, ways: Ways =
         totalEmissiveRadiance += (diffuseColor.rgb * 1.5 + vec3(1.0, 0.86, 0.66) * (0.12 + 0.75 * edge * edge)) * off * mix(1.0, 0.3, uDark);
         totalEmissiveRadiance += vec3(1.0, 0.03, 0.015) * uHostile * (0.02 + 1.5 * smoothstep(0.35, 0.95, edge) * smoothstep(0.35, 0.7, edge)) * mix(1.0, 0.45, uDark);`)
       .replace('#include <tonemapping_fragment>', sink('uWet > 0.5'))
-      .replace('#include <fog_fragment>', 'if (uWet < 0.5 || uUnder < 0.5) {\nvec3 plain = gl_FragColor.rgb;\n#include <fog_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, plain, uFired);\n}');
+      .replace('#include <fog_fragment>', hazed('uWet < 0.5 || uUnder < 0.5', 'max(uFired, uWet * sunk)'));
   };
   mat.customProgramCacheKey = () => 'surface';
   return mat;
@@ -148,7 +157,7 @@ export function submerge<T extends THREE.Material>(mat: T, env: Env, extra?: { k
       .replace('#include <color_fragment>', `#include <color_fragment>\n${extra?.color ?? ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${extra?.normal ?? ''}`)
       .replace('#include <tonemapping_fragment>', sink('true'))
-      .replace('#include <fog_fragment>', 'if (uUnder < 0.5) {\n#include <fog_fragment>\n}');
+      .replace('#include <fog_fragment>', hazed('uUnder < 0.5', 'sunk'));
   };
   mat.customProgramCacheKey = () => `sea-${extra?.key ?? ''}${extra?.lamp ? '-lamp' : ''}${extra?.surge ? '-surge' : ''}`;
   return mat;

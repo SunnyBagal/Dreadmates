@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scurvy Few</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="preload" as="image" href="/ui/black-flag.webp">
-<link rel="preload" as="image" href="/ui/scurvy-few.webp">
-<link rel="preload" as="image" href="/ui/banner.webp">
+<link rel="preload" as="image" href="/ui/cloth.webp">
+<link rel="preload" as="image" href="/ui/bone.svg">
+<link rel="preload" as="font" type="font/woff2" href="/fonts/metal-mania-400.woff2" crossorigin>
 <link rel="stylesheet" href="/src/style.css">
 <link rel="stylesheet" href="/src/title.css">
 <link rel="stylesheet" href="/src/look.css">
@@ -97,27 +97,23 @@
 </div>
 <div id="cut-off" class="signal" role="alert" hidden><b>Lost the connection</b><span>Finding the way back. A mate minds your post until then.</span></div>
 <pre id="stats" hidden></pre>
-<main id="menu">
-  <div class="sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<main id="menu" class="waiting">
+  <div id="black-flag" aria-hidden="true"><img src="/ui/bone.svg" alt=""></div>
   <div class="title">
-    <h1><img src="/ui/scurvy-few.webp" width="1440" height="400" alt="Scurvy Few"></h1>
+    <h1>Scurvy <b>Few</b></h1>
     <p id="status" role="status">Getting the ship ready</p>
     <button id="board" disabled>Come aboard</button>
     <div id="extras" hidden>
-      <ul id="berths"><li class="lit">You</li><li></li><li></li><li></li></ul>
-      <div id="bring">
-        <button class="invite" data-label="Invite friends" title="Copy a link to your ship">Invite friends</button>
-        <button class="code" title="Copy the code of your ship">Ship's code <b></b><span>Copy</span></button>
-      </div>
-    </div>
-    <form id="join" novalidate>
-      <label for="join-code">Join a friend's ship</label>
-      <div>
-        <input id="join-code" maxlength="200" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter code" aria-describedby="join-say">
+      <button class="invite" data-label="Invite friends" title="Copy a link to your ship">Invite friends</button>
+      <button id="joining">Join a friend's ship</button>
+      <form id="join" novalidate hidden>
+        <input id="join-code" aria-label="Your friend's code" maxlength="200" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter code" aria-describedby="join-say">
         <button>Join</button>
-      </div>
-      <p id="join-say" role="status"></p>
-    </form>
+        <p id="join-say" role="status"></p>
+      </form>
+      <ul id="berths"><li class="lit">You</li><li></li><li></li><li></li></ul>
+      <button class="code" title="Copy the code of your ship">Ship's code <b></b><span>Copy</span></button>
+    </div>
   </div>
 </main>
 <section id="pause" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
