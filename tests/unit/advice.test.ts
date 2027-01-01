@@ -39,7 +39,7 @@ describe('what is said of a key', () => {
 describe('what is said of a pair', () => {
   it('is said to both of them, whichever is which, and to nobody else', () => {
     const ours = pairWords(HERO.GALE, [HERO.EMBER]); expect(ours.map((p) => p.id)).toEqual(['+fanned']); expect(pairWords(HERO.EMBER, [HERO.GALE])).toEqual(ours);
-    expect(ours[0].text).toContain('Tempest and Ember'); expect(ours[0].text).toContain(PAIRS.find((p) => p.id === 'fanned')!.line);
+    expect(ours[0].text).toContain('Squall and Ember'); expect(ours[0].text).toContain(PAIRS.find((p) => p.id === 'fanned')!.line);
     expect(pairWords(HERO.JUNO, [HERO.GALE, HERO.EMBER])).toEqual([]); expect(pairWords(HERO.GALE, [])).toEqual([]);
     for (const p of PAIRS) expect(pairWords(p.heroes[0], [p.heroes[1]])[0].text.length).toBeLessThan(150);
   });

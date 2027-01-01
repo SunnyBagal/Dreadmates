@@ -23,3 +23,11 @@ What you carry stays behind. In the sea the same press lets go of it. Ashore the
 **How it was checked.** Unit tests for one press, for health, for close by the ship, for something in the arms, and for a ship that is under water. Two browser tests press F from the water and read where you are.
 
 **Undo.** Revert `One press of F takes you back to your own ship`.
+
+## Tempest is now Squall
+
+**What you will notice.** The Navigator is called Squall everywhere you read or hear the name. A squall is a sudden, violent wind, which is what she brings. It is short, like Harrow and Smoke. Vane was tried first, but spoken aloud "I am Vane" is heard as "I am vain". The one line she says her name in was spoken again in her own voice. Nothing else about her changed.
+
+**How it was checked.** A machine heard the new line word for word in all six takes, and the clearest pause was chosen. Nobody has listened to it yet. Unit tests, and the browser tests that choose her and name her.
+
+**Undo.** Revert `Call the Navigator Squall`.

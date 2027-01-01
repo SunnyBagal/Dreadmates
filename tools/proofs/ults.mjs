@@ -1,4 +1,4 @@
-// Powers' four ultimates with real keys: Nix's whirlpool, Smoke's bomb and great fog, Tempest's wave that takes men off the rail, and Harrow's whale with ourselves aboard the raider.
+// Powers' four ultimates with real keys: Nix's whirlpool, Smoke's bomb and great fog, Squall's wave that takes men off the rail, and Harrow's whale with ourselves aboard the raider.
 //   PORT=3106 CLIENT=5706 OUT=<folder> tools/turn.sh share tools/with.sh node tools/proofs/ults.mjs nix|smoke|tempest|harrow [good|far]
 import { BOMB, DAZE, DEVIL, FOG, FRAME, HERO, ISLANDS, LINEUP, MAW, RAIDER, ROCKS, STATION, WORK, called } from '../../shared/src/index.ts';
 import { crew, wait } from '../crewplay.mjs';

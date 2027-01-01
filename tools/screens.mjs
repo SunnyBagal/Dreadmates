@@ -31,7 +31,7 @@ const add = (n) => a.getByRole('button', { name: `Add ${n} to crew` }).click();
 await a.setViewportSize({ width: 1280, height: 720 });
 await add('Tully'); await rest(400); await shot(a, 'choose-2-laptop', SIZES.laptop);
 if (wants('choose-friend') || wants('choose-3') || wants('choose-4')) {
-  const b = await page(`room=${code}`, 'Tempest', 'Wilhelmina Straw'); await rest(400);
+  const b = await page(`room=${code}`, 'Squall', 'Wilhelmina Straw'); await rest(400);
   await shot(b, 'choose-friend-laptop', SIZES.laptop); await shot(b, 'choose-friend-narrow', SIZES.narrow);
   await shot(a, 'choose-3-small', SIZES.small);
   await a.setViewportSize({ width: 1280, height: 720 }); await add('Rook'); await rest(400);

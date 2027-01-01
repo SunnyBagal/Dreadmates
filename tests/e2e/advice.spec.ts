@@ -12,7 +12,7 @@ test('two friends are told once what their Q does and what they can do together,
     // It must end above the middle of the window, where the crosshair is.
     expect(await a.evaluate(() => document.getElementById('news')!.getBoundingClientRect().bottom / window.innerHeight), `${width} by ${height}`).toBeLessThan(0.47);
   }
-  for (const n of news) await expect(n).toContainText('Tempest and Ember: Fanned!', { timeout: 25_000 });
+  for (const n of news) await expect(n).toContainText('Squall and Ember: Fanned!', { timeout: 25_000 });
   await send(a, { ult: 100 });
   await expect(news[0]).toContainText('X  Ride the Monster', { timeout: 25_000 });
   expect(await a.evaluate(() => localStorage.getItem('dm-taught'))).toContain('Q5');
