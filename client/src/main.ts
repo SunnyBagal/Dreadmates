@@ -841,6 +841,15 @@ for (const b of document.querySelectorAll<HTMLElement>('.code')) b.onclick = asy
   catch { says.textContent = 'Read it out'; }
   setTimeout(() => { says.textContent = 'Copy'; }, 2500);
 };
+/** The four places on the title screen: yours, then your friends by name. A place burns once somebody has it. */
+function berths(on: Net): void {
+  const friends = [0, 1, 2, 3].filter((i) => i !== on.slot && !on.isBot(i)).map((i) => on.nameOf(i)).filter(Boolean);
+  document.querySelectorAll('#berths li').forEach((li, i) => {
+    if (!i) return;
+    li.classList.toggle('lit', i <= friends.length);
+    li.textContent = friends[i - 1] ?? '';
+  });
+}
 /** Why a friend cannot come aboard, with the code they gave. */
 const NO_SHIP: Record<Exclude<Afloat, 'here'>, (code: string) => string> = {
   full: (c) => `Every place on ship ${c} is taken. Four is a full crew.`,
@@ -996,6 +1005,8 @@ async function start(): Promise<void> {
   status.textContent = note + (waiting.length ? `${new Intl.ListFormat('en').format(waiting)} ${waiting.length > 1 ? 'are' : 'is'} aboard already. Meet them on deck.` : 'Sail solo or invite up to three friends.');
   board.disabled = false;
   $('extras').hidden = false;
+  berths(joined);
+  setInterval(() => { if (!$('menu').hidden) berths(joined); }, 1000);
   mark('open');
   await warm.all;
   mark('drawn');

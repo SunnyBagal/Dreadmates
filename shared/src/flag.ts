@@ -107,7 +107,7 @@ const sew = (pattern: string, ground: string, second: string, ink: string, badge
   pattern: at(FLAG_PATTERNS, pattern), ground: colourAt(ground), second: colourAt(second), ink: colourAt(ink), badge: at(FLAG_BADGES, badge), size: at(FLAG_SIZES, size), place: at(FLAG_PLACES, place), cut: at(FLAG_CUTS, cut), name,
 });
 /** What a crew flies until its captain sews something better. */
-export const DEFAULT_FLAG = sew('Waves', 'Oxblood', 'Tar', 'Bone', 'Skull', 'Large', 'Middle', 'Straight', 'Dreadmates');
+export const DEFAULT_FLAG = sew('Waves', 'Oxblood', 'Tar', 'Bone', 'Skull', 'Large', 'Middle', 'Straight', 'Scurvy Few');
 /** What the raiders fly. The next one takes over each time the crew sells a chest. */
 export const RAIDER_FLAGS: readonly string[] = [
   sew('Plain', 'Tar', 'Tar', 'Signal red', 'Pierced heart', 'Large', 'Middle', 'Battle-torn', ''),

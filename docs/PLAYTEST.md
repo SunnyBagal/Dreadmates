@@ -31,7 +31,7 @@ What the game needs: a first visit fetched 6.4 MB when first measured and 1.1 MB
 2. `pnpm play`, and leave it running.
 3. In a second window: `cloudflared tunnel --url http://localhost:8080`. It prints an address ending in `trycloudflare.com`.
 4. `node tools/ready.mjs https://that-address`. It opens the address as two friends would and says whether they get aboard the same ship, how fast, and how long the line takes. Every line should say yes.
-5. Open the address yourself, board, and send friends the link from **Copy invite link**. Whoever has the plain address can type the ship's five-letter code instead. It stands on the title, in the choosing screen and in Esc, and is easy to say aloud on a call. A code is only good on your address, and only while that ship sails.
+5. Open the address yourself, board, and send friends the link from **Invite friends**. Whoever has the plain address can type the ship's five-letter code instead. It stands on the title, in the choosing screen and in Esc, and is easy to say aloud on a call. A code is only good on your address, and only while that ship sails.
 
 The Mac has to stay awake and plugged in: `caffeinate -dims` in a third window. A closed lid ends the evening. Play on another computer if you can, since the server and the game share this one.
 

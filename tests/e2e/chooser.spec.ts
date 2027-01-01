@@ -12,6 +12,7 @@ test('a new crew starts on the Sloop and the invite names the friend already abo
   const room = new URL(captain.url()).searchParams.get('room');
   const mate = await open(browser, `room=${room}&port=2568&choose=1`, faults);
   await expect(mate.locator('#status')).toContainText('Rook is aboard already.');
+  await expect(mate.locator('#berths .lit')).toHaveText(['You', 'Rook']);
   expect(faults).toEqual([]);
 });
 
@@ -212,7 +213,7 @@ test('a friend joins by typing the code, and is told plainly when a code will no
   await expect(a.locator('#extras .code b')).toHaveText(code);
   // The title again, as it stands before going aboard.
   await b.evaluate(() => { document.getElementById('menu')!.hidden = false; });
-  const field = b.getByLabel('Join with a code'), say = b.locator('#join-say'), tell = async (text: string) => { await field.fill(text); await field.press('Enter'); };
+  const field = b.getByLabel("Join a friend's ship"), say = b.locator('#join-say'), tell = async (text: string) => { await field.fill(text); await field.press('Enter'); };
   await tell('hello'); await expect(say).toContainText('five letters');
   await tell(own); await expect(say).toContainText('your own ship');
   // Every place taken by a friend. Each is a new one, not somebody coming back to the seat this page remembers.

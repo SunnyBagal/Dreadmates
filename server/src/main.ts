@@ -18,4 +18,4 @@ const server = new Server({ transport: new WebSocketTransport(), greet: false,
 });
 server.define(ROOM, VoyageRoom);
 await server.listen(port);
-console.log(`Dreadmates server ready on port ${port}`);
+console.log(`Scurvy Few server ready on port ${port}`);

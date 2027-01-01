@@ -4,6 +4,7 @@
 @font-face { font-family: "Barlow Semi Condensed"; font-weight: 500; font-display: swap; src: url("/fonts/barlow-semi-condensed-500.woff2") format("woff2"); }
 @font-face { font-family: "Barlow Semi Condensed"; font-weight: 600; font-display: swap; src: url("/fonts/barlow-semi-condensed-600.woff2") format("woff2"); }
 @font-face { font-family: "Grenze Gotisch"; font-weight: 700; font-display: swap; src: url("/fonts/grenze-gotisch-700.woff2") format("woff2"); }
+@font-face { font-family: "Grenze"; font-weight: 500; font-display: swap; src: url("/fonts/grenze-500.woff2") format("woff2"); }
 @font-face { font-family: "Grenze"; font-weight: 700; font-display: swap; src: url("/fonts/grenze-700.woff2") format("woff2"); }
 :root { --ink: #24140c; --cream: #fff3dc; --sun: #ffc35c; --brass: #c98f35; --carved: Alegreya, Georgia, serif; --plain: "Barlow Semi Condensed", system-ui, sans-serif; --display: "Barlow Condensed", var(--plain); }
 .dial, .bar { --carved: "Grenze Gotisch", Georgia, serif; --plain: "Grenze", Georgia, serif; }

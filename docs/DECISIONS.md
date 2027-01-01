@@ -116,7 +116,7 @@
 
 **Cmd lends the mouse back.** While the page holds the mouse, the Mac's screenshot crosshair cannot move. Cmd lets go without pausing, and only a click takes it back. The Mac does not report keys released while Cmd is held, so all are forgotten.
 
-**The title is a black flag.** Its illustration and gold wordmark are separate local images so the layout can stack on narrow screens. The action pennant is an SVG. See [assets](ASSETS.md) for their source.
+**The title is a black flag.** Its illustration and the name are separate local images so the layout can stack on narrow screens. The name is cut through the cloth like the skull, and the lettering is Grenze, as on the dials. See [assets](ASSETS.md) for their source.
 
 **The chooser keeps each target still.** The roster, 3D portrait and details each have their own space. Keyboard focus and pointer entry preview a hero until the next preview, while the server confirms who is picked. A portrait selects the pirate you play. The plus sign adds a mate and the cross in their crew seat removes them. Each seat follows its server slot so the other crosses stay in place. We capture the portraits from the game models once during warm-up.
 

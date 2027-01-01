@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dreadmates</title>
+<title>Scurvy Few</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="preload" as="image" href="/ui/black-flag.webp">
-<link rel="preload" as="image" href="/ui/dreadmates.webp">
+<link rel="preload" as="image" href="/ui/scurvy-few.webp">
+<link rel="preload" as="image" href="/ui/banner.webp">
 <link rel="stylesheet" href="/src/style.css">
 <link rel="stylesheet" href="/src/title.css">
 <link rel="stylesheet" href="/src/look.css">
@@ -99,25 +100,22 @@
 <main id="menu">
   <div class="sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="title">
-    <h1><img src="/ui/dreadmates.webp" width="1440" height="480" alt="Dreadmates"></h1>
-    <div class="rose" aria-hidden="true">
-      <svg viewBox="-24 -24 48 48" width="44" height="44" fill="currentColor">
-        <circle r="13" fill="none" stroke="currentColor"/>
-        <path d="M-13-13 0-4 13-13 4 0 13 13 0 4-13 13-4 0Z"/>
-        <path d="M0-24 4-4 21 0 4 4 0 24-4 4-21 0-4-4Z" stroke="#241007"/>
-        <path d="M0-21V0L-3-4ZM18 0H0L4-3ZM0 21V0L3 4ZM-18 0H0L-4 3Z" fill="#5c2e0a"/>
-      </svg>
-    </div>
+    <h1><img src="/ui/scurvy-few.webp" width="1440" height="400" alt="Scurvy Few"></h1>
     <p id="status" role="status">Getting the ship ready</p>
     <button id="board" disabled>Come aboard</button>
     <div id="extras" hidden>
-      <button class="code" title="Copy the code of your ship">Your ship's code <b></b><span>Copy</span></button>
-      <button class="invite" data-label="Copy invite link">Copy invite link</button>
+      <ul id="berths"><li class="lit">You</li><li></li><li></li><li></li></ul>
+      <div id="bring">
+        <button class="invite" data-label="Invite friends" title="Copy a link to your ship">Invite friends</button>
+        <button class="code" title="Copy the code of your ship">Ship's code <b></b><span>Copy</span></button>
+      </div>
     </div>
     <form id="join" novalidate>
-      <label for="join-code">Join with a code</label>
-      <input id="join-code" maxlength="200" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KBMTX" aria-describedby="join-say">
-      <button>Join</button>
+      <label for="join-code">Join a friend's ship</label>
+      <div>
+        <input id="join-code" maxlength="200" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter code" aria-describedby="join-say">
+        <button>Join</button>
+      </div>
       <p id="join-say" role="status"></p>
     </form>
   </div>

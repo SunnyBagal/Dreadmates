@@ -1,6 +1,6 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# Dreadmates
+# Scurvy Few
 
 A browser pirate game where 1 to 4 friends crew one ship. Pick one of ten pirates, hire others as mates or bring friends. Six islands, and each voyage deals out anew where you start and where the treasure lies. Dig it up, get it past a raider or board her and take hers, sell it at the trader's stall, and save for the Galleon. The sea falls away around Tollwater, Cinderhorn throws glowing rocks, and storms and tornadoes come by themselves. And somewhere off every route lies Widowmaw, a black island with a hoard worth eight chests and three guardians asleep around it. Bring a friend.
 
@@ -11,7 +11,7 @@ pnpm install
 pnpm dev
 ```
 
-Open http://localhost:5173 and use **Copy invite link**. A friend on the same network can open that link. Ports 5173 and 2567 must be allowed through your firewall.
+Open http://localhost:5173 and use **Invite friends**. A friend on the same network can open that link. Ports 5173 and 2567 must be allowed through your firewall.
 
 | Key | Does |
 |---|---|
