@@ -33,7 +33,7 @@ Open http://localhost:5173 and use **Copy invite link**. A friend on the same ne
 | Hold R below deck | Patch holes, then nail planks over the damage. Planks bring the hull back, patches only stop the leak |
 | F with the bucket | Take it from the front of the mast, fill it below, throw it over the side (or click). The prompt counts how many are left |
 | Space or C in a sinking ship | Swim out. Or stay, and wake on the next one |
-| Hold F when left behind in the water | Give up after two seconds and wake aboard |
+| F, far from your ship | Return to her at once, from the water or ashore. What you carry stays behind |
 | Cmd | Frees the mouse for a screenshot. Click to take it back |
 | Esc | Open or close settings, controls, your flag, invite and exit |
 | V | First or third person |

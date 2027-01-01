@@ -173,7 +173,7 @@ test('knocked out and back up, then down with the ship, and awake on the next on
   expect(faults).toEqual([]);
 });
 
-test('swim out of a sinking ship, then hold F and wake aboard the next one', async ({ browser }) => {
+test('swim out of a sinking ship, then press F and be aboard the next one', async ({ browser }) => {
   const faults: string[] = [];
   const p = await open(browser, 'seed=5&port=2568', faults);
   await outToSea(p);
@@ -183,11 +183,10 @@ test('swim out of a sinking ship, then hold F and wake aboard the next one', asy
   await expect.poll(async () => (await self(p)).frame).toBe(1000);
   await p.waitForTimeout(1500);
   await p.keyboard.up('Space');
-  await expect(p.locator('#prompt')).toContainText('Hold to wake on the next ship');
-  await p.keyboard.down('f');
-  await expect(p.locator('#gauge')).toContainText('Give up');
+  await expect(p.locator('#prompt')).toContainText('Return on the next ship');
+  await p.keyboard.press('f');
+  await expect(p.locator('#prompt')).toContainText('You will be aboard the next ship');
   await expect.poll(async () => (await self(p)).frame, { timeout: 14000 }).toBe(0);
-  await p.keyboard.up('f');
   // The picture runs a tenth of a second behind our own hands.
   await expect.poll(() => flood(p)).toBe(0);
   expect(faults).toEqual([]);

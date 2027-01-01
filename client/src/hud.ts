@@ -1,4 +1,4 @@
-import { goalIsle, FOR_SALE, maySail, BREATH, isUnder, WRECKS, BAIL, throwsLeft, canPlank, leakage, shutSide, leftBehind, LOST, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, MEN, TRADER_AT, atTrader, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, worth, reachOf, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
+import { goalIsle, FOR_SALE, maySail, BREATH, isUnder, WRECKS, BAIL, throwsLeft, canPlank, leakage, shutSide, leftBehind, PLANKS, FRAME, GUN, LAIR, LOAD, LOOT, MORTAR, STATION, LEAK, MEN, TRADER_AT, atTrader, clamp, haulage, isBucket, holeInReach, islandAt, islandInSight, worth, reachOf, reloadOf, stationById, windDirection, windKnots, wrapAngle, KNOTS, TRIM_MAX, ITEM, type Handy, type Pose, type Vec3 } from '@dreadmates/shared';
 import type { Fight } from './fight.ts';
 import { goods, sinks } from './goods.ts';
 import { glimpse, idles, islandLabel, astray, nearestAfloat, nextGoal, type Goal } from './goal.ts';
@@ -145,8 +145,6 @@ export class Hud {
     if (open) { time.style.whiteSpace = 'nowrap'; time.textContent = text.slice(at); box.lastElementChild!.replaceChildren(text.slice(0, at), time); }
     else box.lastElementChild!.textContent = text;
   }
-  /** How long F has been held to give up and wake aboard. */
-  private giving = 0;
   /** What it was that felled us and what to do about it, if somebody has said. Read while we lie there. */
   private felled = ''; private felledAt = 0;
   fell(why: string): void { this.felled = why; this.felledAt = performance.now(); }
@@ -245,7 +243,6 @@ export class Hud {
     const now = net.timeline.now;
     if (!h.act && net.self.load === LOAD.BUCKET && now[S.flood] > 0.02) { this.say('', `Fill the bucket below, in the hold      ${throws(now[S.flood], net.ship.roomy)} to go`); return true; }
     if (net.self.load === LOAD.BUCKET_FULL && h.act !== 'throw') { this.say('', net.self.y > net.ship.deck - 0.6 ? 'Face the side of the ship to throw it over' : 'Take it up on deck and throw it over the side'); return true; }
-    if (this.giving > 0) this.one.show('Give up', 0, Math.min(1, this.giving / LOST.give), 'keep holding');
     const v = net.voyage, a = v.loot[h.item], load = net.self.load, thing = goods(load).the, down = sinks(load);
     const list = this.trading ? 'Close his list' : 'See what he sells';
     switch (h.act) {
@@ -257,11 +254,12 @@ export class Hud {
       case 'rescue':
         // A diver has better things to read.
         if (net.self.frame === FRAME.WATER && net.self.y < -3) return false;
-        this.say('F', now[S.flood] >= 1 ? 'Hold to wake on the next ship' : 'Hold to give up and wake aboard');
+        // Asked while there is no ship: it is kept until the next one comes.
+        if (v.busy[net.slot] === 4) this.say('', 'You will be aboard the next ship as soon as she is here'); else this.say('F', now[S.flood] >= 1 ? 'Return on the next ship' : 'Return to your ship');
         return true;
       case 'ashore': this.say('F', load ? `Carry ${thing} ashore` : 'Step ashore'); return true;
       case 'stow': this.say('F', `Stow the planks below      ${v.planks} of ${PLANKS.most} in the store`); return true;
-      case 'drop': if (leftBehind(net.self.frame, Math.hypot(ours.x - at.x, ours.z - at.z), now[S.flood])) { this.say('F', `Let go of ${thing}${down && net.self.frame === FRAME.WATER ? '. It will sink' : ''}. Keep holding to wake aboard the ${now[S.flood] >= 1 ? 'next ship' : 'ship'}`); return true; } this.say('F', net.self.frame === FRAME.WATER ? `Let go of ${thing}${down ? '. It will sink' : ''}` : `Put ${thing} down`); return true;
+      case 'drop': this.say('F', net.self.frame === FRAME.WATER ? leftBehind(FRAME.WATER, Math.hypot(ours.x - at.x, ours.z - at.z), now[S.flood]) ? `Let go of ${thing} and return ${now[S.flood] >= 1 ? 'on the next ship' : 'to your ship'}${down ? '. It will sink' : ''}` : `Let go of ${thing}${down ? '. It will sink' : ''}` : `Put ${thing} down`); return true;
       case 'trade': if (this.trading) this.say(maySail(v.fleet, FOR_SALE) ? '1 2 3' : '1 2 3 4', 'Buy', 'F', 'Close'); else this.say('F', 'See what he sells'); return true;
       case 'sell': this.say('F', `Sell for ${worth(load, v.voyage)} gold`, 'Tab', list); return true;
       case 'sellall': {
@@ -286,7 +284,6 @@ export class Hud {
     const p = net.self, now = net.timeline.now, d = net.ship;
     this.started += dt;
     this.dial.update(view, now);
-    this.giving = net.voyage.busy[net.slot] === 4 ? this.giving + dt : 0;
     this.voyage(net, view, me, ours, fight.renewed > 0, dt);
     const v = net.voyage;
     // The black island is on no chart: it shows once the crew have been there, or while it is close.

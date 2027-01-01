@@ -1,4 +1,4 @@
-// Lost to the tornado with a friend: what the compass leads to, Bo coming with the next ship, F held to wake aboard, and swimming to her instead. And once a raider taken by it.
+// Lost to the tornado with a friend: what the compass leads to, Bo coming with the next ship, F to be back aboard, and swimming to her instead. And once a raider taken by it.
 //   PORT=3106 CLIENT=5706 OUT=<folder> tools/turn.sh share tools/with.sh node tools/proofs/lifted.mjs [good|far] [raider]
 import { FRAME, HERO, LINEUP, LOOT, TORNADO } from '../../shared/src/index.ts';
 import { crew, wait } from '../crewplay.mjs';
@@ -24,7 +24,7 @@ if (raider) {
   // A few keys, or whoever does nothing for 4 s wakes aboard by himself.
   await b.keyboard.down('KeyW'); cargo = s.text.match(/(Sunken|Floating) [a-z ]+\d+ m/i)?.[0]; say(!!cargo, `the compass leads to: ${cargo}`); say(s.hp > 0 && sb.hp > 0, `both alive, ${s.hp} and ${sb.hp} of 100`);
   const panel = await a.evaluate(() => document.body.textContent.replace(/\s+/g, ' ').match(/The next ship is here.{0,95}/)?.[0]); say(!!panel, `the panel: ${panel}`); console.log(`     cargo: ${s.loot.map((l) => `${l.kind}${l.deep ? ' sunk' : ''} ${l.far.toFixed(0)} m`).join(', ')} from the tornado (ring ${TORNADO.ring.from} to ${TORNADO.ring.to}); the ship ${f1(s.far)} m off`); await c.shot(a, `${line}-1-in-the-sea`);
-  await a.keyboard.down('KeyF'); [ok, s] = await until(a, (o) => o.frame === FRAME.SHIP, 5000); await a.keyboard.up('KeyF'); say(ok && s.hp > 0, `F held wakes me aboard, ${s.hp} of 100`); await wait(700); await c.shot(a, `${line}-2-aboard`);
+  await a.keyboard.down('KeyF'); [ok, s] = await until(a, (o) => o.frame === FRAME.SHIP, 5000); await a.keyboard.up('KeyF'); say(ok && s.hp > 0, `F brings me aboard, ${s.hp} of 100`); await wait(700); await c.shot(a, `${line}-2-aboard`);
   const trail = []; let least = Infinity; const first = (await look(b)).far; console.log(`     the friend is ${f1(first)} m from her`);
   for (const end = Date.now() + 100_000; Date.now() < end;) { sb = await look(b); least = Math.min(least, sb.far); const bo = sb.text.match(/Bo ([a-z][a-z ]+?)(?= E )/)?.[1]; if (!trail.length || bo !== trail.at(-1).bo || Date.now() - trail.at(-1).at > 5000) trail.push({ at: Date.now(), bo, far: sb.far, speed: sb.ship.speed }); if (sb.frame !== FRAME.WATER || /Climb aboard/.test(sb.text) && sb.far < 25) break; await c.look(b, sb.yaw, 0); await wait(200); }
   console.log(`     what Bo did: ${trail.map((o) => `${((o.at - at) / 1000).toFixed(0)} s ${o.bo} ${o.far.toFixed(0)} m off at ${f1(o.speed)}`).join('; ')}`);

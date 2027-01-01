@@ -8,7 +8,7 @@ import { berths, between, clear, isBig, nearest, rowsOf, type Berth } from './st
 import { LootSchema, type PlayerSchema, type VoyageState } from './schema.ts';
 
 /** What a crew member's hands are busy with. Shown to everyone. */
-export const BUSY = { NONE: 0, DIGGING: 1, HAULING: 2, EATING: 3, /** Holding F to give up and wake aboard. */ LEAVING: 4 } as const;
+export const BUSY = { NONE: 0, DIGGING: 1, HAULING: 2, EATING: 3, /** Has asked to be back aboard, and waits for the next ship. */ LEAVING: 4 } as const;
 /** Seconds that flotsam stays afloat, and between finds on the open sea. */
 const AFLOAT = 240, FIND = 45;
 /** Seconds a small chest can be raised from the sea bed before the sand has it. The great chest waits for ever. */

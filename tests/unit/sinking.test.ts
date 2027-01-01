@@ -30,8 +30,8 @@ const ROWS: Row[] = [
   { state: 'knocked out aboard', set: (r, id) => r.cheat(id, { hurt: 100 }), hands: still, wakes: true },
   { state: 'knocked out in the water', set: (r, id) => { swims(r, id); r.cheat(id, { hurt: 100 }); }, hands: () => idle({ mz: 1 }), wakes: true },
   { state: 'knocked out ashore', set: (r, id) => { r.cheat(id, { land: [HOME.x + HOME.side * 25, HOME.z], hurt: 100 }); }, hands: still, wakes: true },
-  { state: 'giving up in the water', set: (r, id) => swims(r, id), hands: (t) => idle({ buttons: t > 3 ? BTN.USE : 0 }), wakes: true },
-  { state: 'giving up with something in the arms', set: (r, id) => { swims(r, id); r.cheat(id, { hands: LOOT.BARREL }); }, hands: (t) => idle({ buttons: t > 3 ? BTN.USE : 0 }), wakes: true, keeps: 0 },
+  { state: 'asking in the water to go back', set: (r, id) => swims(r, id), hands: (t) => idle({ mz: 1, buttons: t > 3 && t < 3.1 ? BTN.USE : 0 }), wakes: true },
+  { state: 'asking with something in the arms', set: (r, id) => { swims(r, id); r.cheat(id, { hands: LOOT.BARREL }); }, hands: (t) => idle({ mz: 1, buttons: t > 3 && t < 3.1 ? BTN.USE : 0 }), wakes: true, keeps: 0 },
 ];
 
 /** A ship in open water that has just been lost. `mates` lets Bo think of more than the wheel. */
@@ -54,12 +54,13 @@ function sink(r: TestRoom, hands: Record<string, (t: number) => PlayerInput>, ea
   }
   expect(t).toBeGreaterThan(SINK_SECONDS - 0.5);
 }
-/** Whoever is not aboard can always get there: let go of everything, then hold F. */
+/** Whoever is not aboard can always get there: let go of everything, step clear of it, then press F. */
 function neverStuck(r: TestRoom, ids: string[]): void {
   r.run(0.2);
   for (const id of ids) {
     if (onShip(r.player(id).frame)) continue;
-    r.run(LOST.give + 0.3, { [id]: idle({ buttons: BTN.USE }) });
+    if (r.player(id).frame === FRAME.LAND && r.player(id).load) { r.step({ [id]: idle({ buttons: BTN.USE }) }); r.run(1, { [id]: idle({ mz: -1 }) }); }
+    r.step({ [id]: idle({ buttons: BTN.USE }) }); r.step();
     expect(r.player(id).frame, id).toBe(FRAME.SHIP);
     r.run(0.2);
     // And has the use of their legs.
@@ -123,31 +124,36 @@ describe('when the ship is lost', () => {
   });
 });
 
-describe('holding F to be fetched', () => {
-  it('takes two seconds, and a tap does nothing', () => {
+describe('pressing F to go back to the ship', () => {
+  it('takes one press and no time, and makes nobody fitter than they were', () => {
     const { r } = wreck(1), p = r.player('a');
-    swims(r, 'a', -1.22, 60);
-    r.run(LOST.give - 0.2, { a: idle({ buttons: BTN.USE }) });
-    expect(p.frame).toBe(FRAME.WATER);
-    r.run(0.2);
-    r.run(LOST.give - 0.2, { a: idle({ buttons: BTN.USE }) });
-    expect(p.frame).toBe(FRAME.WATER);
-    r.run(0.5, { a: idle({ buttons: BTN.USE }) });
-    expect(p.frame).toBe(FRAME.SHIP);
+    swims(r, 'a', -1.22, 60); r.cheat('a', { hurt: 40 });
+    r.step({ a: idle({ buttons: BTN.USE }) });
+    expect(p.frame).toBe(FRAME.SHIP); expect(p.y).toBeCloseTo(r.room.ship.deck, 1);
+    expect(r.room.state.hp[p.slot]).toBe(HP.full - 40);
   });
-  it('is forgotten by anyone who gets aboard by themselves with F still held: they stay where they climbed over', () => {
+  it('is not for somebody close by her, who can swim', () => {
     const { r } = wreck(1), p = r.player('a');
-    swims(r, 'a');
-    const f = { a: idle({ buttons: BTN.USE }) };
-    r.run(0.2); r.run(LOST.give - 0.3, f);
-    p.frame = FRAME.SHIP; p.station = STATION.NONE; p.x = 0.6; p.y = r.room.ship.deck; p.z = 3; p.vx = p.vy = p.vz = 0; p.grounded = true;
-    r.run(1, f);
-    expect(Math.hypot(p.x - 0.6, p.z - 3)).toBeLessThan(0.3);
+    swims(r, 'a', -1.22, 0); p.x = r.room.sim.x + 15; p.z = r.room.sim.z;
+    r.step({ a: idle({ buttons: BTN.USE }) }); r.run(0.5);
+    expect(p.frame).toBe(FRAME.WATER);
+  });
+  it('leaves what they carry in the sea, and ashore only sets it down: there it takes a press of its own, a few steps on', () => {
+    const { r } = wreck(1), p = r.player('a');
+    swims(r, 'a', -1.22, 60); r.cheat('a', { hands: LOOT.BARREL });
+    r.step({ a: idle({ buttons: BTN.USE }) });
+    expect(p.load).toBe(0); expect(p.frame).toBe(FRAME.SHIP);
+    expect(r.room.state.loot.filter((l: any) => l.kind === LOOT.BARREL && l.frame === FRAME.WATER).length).toBeGreaterThan(0);
+    r.cheat('a', { land: [HOME.x + HOME.side * 25, HOME.z], hands: LOOT.BARREL });
+    r.step(); r.run(3, { a: idle({ buttons: BTN.USE }) });
+    expect(p.load).toBe(0); expect(p.frame).toBe(FRAME.LAND);
+    r.run(1, { a: idle({ mz: -1 }) }); r.step({ a: idle({ buttons: BTN.USE }) });
+    expect(p.frame).toBe(FRAME.SHIP);
   });
   it('never puts anyone aboard a ship that is under water: they wake on the next', () => {
     const { r, ship } = wreck(1), p = r.player('a');
     swims(r, 'a');
-    sink(r, { a: () => idle({ buttons: BTN.USE }) }, () => { if (ship.flood >= 1) expect(p.frame).toBe(FRAME.WATER); });
+    sink(r, { a: (t) => idle({ mz: 1, buttons: t > 1 && t < 1.1 ? BTN.USE : 0 }) }, () => { if (ship.flood >= 1) expect(p.frame).toBe(FRAME.WATER); });
     expect(p.frame).toBe(FRAME.SHIP);
   });
 });

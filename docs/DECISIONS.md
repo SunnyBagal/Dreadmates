@@ -36,7 +36,7 @@
 
 **Hull and water are two things.** A hit costs hull by its size, and the damage lasts. Patching stops a leak, only planks bring the hull back. Below a quarter a tight ship pumps herself dry. Above it someone must bail, and each bucket takes out an eighth. The prompt counts what is left.
 
-**A lost ship is ridden down, not left by force.** Stay aboard and the water closes over you, or swim out. The view follows less of the tilt as she sinks, for comfort. The next ship lies in open water nearby. Bo and hired mates always wake aboard, or nobody could fetch the rest. Being hauled back is a two-second hold, never a tap, because it costs what you carry. The raider that sinks us sails off.
+**A lost ship is ridden down, not left by force.** Stay aboard and the water closes over you, or swim out. The view follows less of the tilt as she sinks, for comfort. The next ship lies in open water nearby. Bo and hired mates always wake aboard, or nobody could fetch the rest. Going back to a ship that is far off is one press of F and happens at once, as the owner asked (fixes 1). What you carry stays behind: in the sea with the same press, ashore with one of its own. It heals nobody. The raider that sinks us sails off.
 
 **Health is kept off the player's predicted state.** Otherwise every wound would look like a correction to the smoothness meter.
 

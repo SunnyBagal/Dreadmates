@@ -1,4 +1,4 @@
-import { HELM, RAIDER_SIZE, LOST, clamp, leftBehind, FRAME, ISLANDS, LAIR, LOOT, PIT, TRADER, COUNTER_AT, digSite, haulage, islandAt, type Loot, type Pose, type Vec3 } from '@dreadmates/shared';
+import { HELM, RAIDER_SIZE, clamp, leftBehind, FRAME, ISLANDS, LAIR, LOOT, PIT, TRADER, COUNTER_AT, digSite, haulage, islandAt, type Loot, type Pose, type Vec3 } from '@dreadmates/shared';
 
 /** What the crew should do next, in words, and where the gold mark on the compass points. */
 export interface Goal { title: string; text: string; x: number; z: number; place: string }
@@ -64,7 +64,7 @@ export function astray(frame: number, me: Vec3, ship: Pose, flood: number, out: 
   const far = Math.hypot(ship.x - me.x, ship.z - me.z);
   if (flood >= 1 || !leftBehind(frame, far, flood) || (frame !== FRAME.LAND && far < 60)) return false;
   out.title = next ? 'The next ship is here' : 'The ship is a long way off'; out.x = ship.x; out.z = ship.z; out.place = 'the ship';
-  out.text = `${frame === FRAME.LAND ? 'Press T and Bo will bring her to you.' : next ? 'Bo is aboard her, and sails her to you.' : 'Bo is bringing her to you.'} Or hold F for ${LOST.give} seconds to wake aboard.`;
+  out.text = `${frame === FRAME.LAND ? 'Press T and Bo will bring her to you.' : next ? 'Bo is aboard her, and sails her to you.' : 'Bo is bringing her to you.'} Or press F to return to your ship at once.`;
   return true;
 }
 

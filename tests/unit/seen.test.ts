@@ -76,7 +76,7 @@ test('whoever was left behind is told where the ship is and how to get to her', 
   expect(astray(FRAME.WATER, me, at(200), 1.5, g)).toBe(false);
   expect(astray(FRAME.WATER, me, at(200), 0, g)).toBe(true);
   expect(g).toMatchObject({ x: 200, z: 0, place: 'the ship' });
-  expect(g.text).toContain('hold F');
+  expect(g.text).toContain('press F');
   expect(astray(FRAME.LAND, me, at(200), 0, g)).toBe(true);
   expect(g.text).toContain('Press T');
 });

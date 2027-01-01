@@ -72,8 +72,8 @@ while (Date.now() < stop) {
   }
   const mine = s.chest.by === s.slot + 1, aboard = s.chest.frame === FRAME.SHIP && !s.chest.by, { d, i } = isle();
   // Up her side only when the deck is where we mean to be: the end of a pier offers it too.
-  // Wake aboard only when there is no shore to make for: it is offered to every swimmer far from her.
-  if (s.act === 'rescue' && !(near(i) && !aboard && !mine) && !near(TRADER)) { await still(); to('holding F to wake aboard'); await a.keyboard.down('KeyF'); await wait(4000); await a.keyboard.up('KeyF'); await wait(1500); continue; }
+  // Back aboard with F only when there is no shore to make for: it is offered to every swimmer far from her.
+  if (s.act === 'rescue' && !(near(i) && !aboard && !mine) && !near(TRADER)) { await still(); to('pressing F to be back aboard'); await press('KeyF'); await wait(1500); continue; }
   if (s.act === 'climb' && (aboard ? !near(TRADER) || s.frame === FRAME.WATER : mine ? !near(TRADER) : !near(i))) { await still(); await press('KeyF'); await wait(600); continue; }
   if (s.frame === FRAME.WATER && !(s.chest.by === s.slot + 1) && !near(isle().i)) { to('swimming to the ship'); await go(s.sx, s.sz, true); continue; }
   if (aboard) {

@@ -94,14 +94,14 @@ test('Bo is nobody’s hero and no friend: alone you sail alone, and may change 
   expect(faults).toEqual([]);
 });
 
-test('left behind in the water, F has to be held, and a gauge shows how long', async ({ browser }) => {
+test('far from the ship in the water, one press of F returns at once', async ({ browser }) => {
   const faults: string[] = [], p = await open(browser, 'seed=5&port=2568', faults);
   await send(p, { at: [0, 0, 0], shark: false, water: [90, 0, 0] });
-  await expect(p.locator('#prompt')).toContainText('Hold to give up and wake aboard');
-  await p.keyboard.down('f');
-  await expect(p.locator('#gauge')).toContainText('keep holding');
-  await expect.poll(() => p.evaluate(() => window.__dm.self().frame)).toBe(0);
-  await p.keyboard.up('f');
+  await expect(p.locator('#prompt')).toHaveText('FReturn to your ship');
+  const began = Date.now();
+  await p.keyboard.press('f');
+  await expect.poll(() => p.evaluate(() => window.__dm.self().frame), { intervals: [50] }).toBe(0);
+  expect(Date.now() - began).toBeLessThan(700);
   await expect(p.locator('#gauge')).toBeHidden();
   expect(faults).toEqual([]);
 });

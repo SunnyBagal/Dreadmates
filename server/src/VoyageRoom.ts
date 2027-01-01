@@ -523,7 +523,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
   private act(p: PlayerSchema, input: PlayerInput, dt: number): void {
     const st = this.state, pressed = input.buttons & ~p.held, fresh = (pressed & BTN.USE) !== 0;
     const was = p.station, blows = p.blows, heard = pressed & BTN.ABILITY && st.hp[p.slot] > 0 && hears(p), ready = heard && mayAble(p), { cool } = p;
-    this.castaways.hear(p.slot, input, dt);
+    this.castaways.hear(p.slot, input);
     if (pressed & (BTN.JUMP | BTN.DIVE) && this.sim.flood >= 1 && st.hp[p.slot] > 0) this.swimOut(p);
     this.guards.saw(p.slot, input.seen); this.guards.drag(p, dt);
     stepPlayer(this.ship, p, input, dt, p.frame === FRAME.LAND || p.frame === FRAME.WATER ? ebb(p.x, p.z, st.t) : 0); whirl(st.maw, p, momentOf(p.bot ? undefined : input.seen, st.t), dt); eddy(st.tornado, p, momentOf(p.bot ? undefined : input.seen, st.t), dt);
@@ -539,7 +539,7 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     if (hole) this.mend(hole, dt, p.slot);
     else if (input.buttons & BTN.MEND && canPlank(this.ship, p, st.hull, st.planks) && this.battle.timbers.plank(p.x, p.z, dt)) { this.ables.ults.charge(p.slot, CHARGE.plank); this.tell('news', st.hull < 1 ? 'planked' : 'sound'); }
     if ((fresh || (pressed & BTN.FIRE && p.load === LOAD.BUCKET_FULL)) && was === STATION.NONE) this.use(p);
-    this.haul.work(p, input.buttons, pressed, this.pose, this.sea, dt, this.castaways.giving(p.slot));
+    this.haul.work(p, input.buttons, pressed, this.pose, this.sea, dt, this.castaways.returns(p.slot));
     const gun = p.station - STATION.CANNON;
     if (input.buttons & BTN.FIRE && this.ship.cannons[gun]) this.battle.fire(gun, p.ctl, p.ctl2, this.pose, this.sim, 0, p.slot);
   }
@@ -605,12 +605,12 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     p.station = STATION.DOWN;
     if (onDeck(p.frame)) p.vx = p.vz = 0;
   }
-  /** Knocked out for a few seconds, then back on deck and fit to fight. So does anyone left behind who has given up. While there is no ship to wake on, everyone waits. */
+  /** Knocked out for a few seconds, then back on deck and fit to fight. Anyone left behind who asked to come back does so at once. While there is no ship to wake on, everyone waits. */
   private recover(dt: number): void {
     for (const p of this.state.players.values()) {
       if (this.state.hp[p.slot] > 0) {
         // Whoever has got aboard by themselves in the meantime is not moved.
-        if (this.castaways.gaveUp(p.slot)) { if (onShip(p.frame)) this.castaways.fresh(p.slot); else this.wake(p); }
+        if (this.castaways.returns(p.slot)) { if (onDeck(p.frame)) this.castaways.fresh(p.slot); else this.home(p); }
         continue;
       }
       p.station = STATION.DOWN;
@@ -618,6 +618,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       this.wake(p);
     }
   }
+  /** Back on the deck of our own ship, never of one we have taken, no fitter than they were. What they carried stays where they let go of it. */
+  private home(p: PlayerSchema): void { this.diving.fresh(p.slot); this.castaways.fresh(p.slot); this.placeOnDeck(p); }
   /** On deck, rested and with a full breath, wherever they were. */
   private wake(p: PlayerSchema): void {
     this.state.hp[p.slot] = HP.full;
@@ -697,7 +699,6 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
     const side = Math.sign(worldToShip(f.pose, this.pose.x, 0, this.pose.z, this.v).x) || 1;
     for (const p of this.state.players.values()) if (p.frame === f.frame) { const w = shipToWorld(f.pose, side * (hullHalfWidth(hers.def, p.z) + 1.5), 0, p.z, this.w); this.goSwimming(p, hers, w, waterY(0, 0)); }
   }
-  private leftBehind(p: PlayerSchema): boolean { return leftBehind(p.frame, Math.hypot(p.x - this.pose.x, p.z - this.pose.z), this.sim.flood); }
   private lost = false;
   /** Blows aimed at the crew, held until each has seen theirs. */
   private blows = new Blows((p, by) => this.hurt(p, by), (p) => this.hullOf(p.frame)?.pose.heading ?? 0,
@@ -717,8 +718,8 @@ export class VoyageRoom extends Room<{ state: VoyageState; input: InputSchema }>
       return hopAshore(this.pose, p, h.ladder!.side);
     }
     if (h.act === 'rescue') return this.castaways.arm(p.slot);
-    // Let go of it, and with F still held they give up altogether.
-    if (h.act === 'drop' && this.leftBehind(p)) this.castaways.arm(p.slot);
+    // Afloat, what they let go of would be the next thing within reach: so they go back at once. Ashore it lies where it is put, and walking off comes first.
+    if (h.act === 'drop' && p.frame === FRAME.WATER && leftBehind(p.frame, Math.hypot(p.x - this.pose.x, p.z - this.pose.z), this.sim.flood)) this.castaways.arm(p.slot);
     if (h.act === 'bucket' || h.act === 'fill' || h.act === 'throw' || h.act === 'hang') return this.bail(p, h.act);
     if (h.act !== 'station') { const no = this.haul.use(p, h, this.pose); if (no) this.whisper(p, no); return; }
     const s = h.station!;

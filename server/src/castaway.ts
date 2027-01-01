@@ -1,4 +1,4 @@
-import { BTN, FRAME, HAVEN, ISLANDS, LAIR, LOAD, LOST, BODIES, ROCKS, WORLD_RADIUS, isBucket, onFoe, onShip, type PlayerInput } from '@dreadmates/shared';
+import { FRAME, HAVEN, ISLANDS, LAIR, LOAD, LOST, BODIES, ROCKS, WORLD_RADIUS, isBucket, onFoe, onShip, type PlayerInput } from '@dreadmates/shared';
 import type { PlayerSchema } from './schema.ts';
 
 /** Room she needs round her, beyond the thing itself, and how far off a raider must be. */
@@ -35,34 +35,30 @@ export function nextBerth(from: Spot, waiting: readonly Spot[], foes: readonly S
 
 /** What everyone was doing when the ship was lost, as far as it decides who wakes on the next one. */
 export class Castaways {
-  /** Seconds since each slot last touched a key, and for how long each has held F to give up. */
+  /** Seconds since each slot last touched a key, and who has asked with F to be back aboard. */
   private quiet = new Float32Array(BODIES);
-  private held = new Float32Array(BODIES);
   private armed: boolean[] = Array(BODIES).fill(false);
 
-  fresh(slot: number): void { this.quiet[slot] = this.held[slot] = 0; this.armed[slot] = false; }
+  fresh(slot: number): void { this.quiet[slot] = 0; this.armed[slot] = false; }
   /** Every step, whether or not anything has been heard from them. */
   wait(dt: number): void { for (let i = 0; i < BODIES; i++) this.quiet[i] += dt; }
   /** Every input. Looking round is not doing something. */
-  hear(slot: number, i: PlayerInput, dt: number): void {
-    if (i.mx || i.mz || i.buttons) this.quiet[slot] = 0;
-    if (!(i.buttons & BTN.USE)) { this.armed[slot] = false; this.held[slot] = 0; }
-    else if (this.armed[slot]) this.held[slot] += dt;
-  }
-  /** They have pressed F with nothing nearer to hand than the ship they were left behind by. */
-  arm(slot: number): void { this.armed[slot] = true; this.held[slot] = 0; }
-  giving(slot: number): boolean { return this.armed[slot]; }
-  /** Held for long enough. It waits here for as long as there is no ship to wake on. */
-  gaveUp(slot: number): boolean { return this.armed[slot] && this.held[slot] >= LOST.give; }
+  hear(slot: number, i: PlayerInput): void { if (i.mx || i.mz || i.buttons) this.quiet[slot] = 0; }
+  /** They have pressed F with nothing nearer to hand than the ship they were left behind by. One press is enough. It waits here for as long as there is no ship to go back to. */
+  arm(slot: number): void { this.armed[slot] = true; }
+  /** Have they asked to be back aboard our own ship? */
+  returns(slot: number): boolean { return this.armed[slot]; }
 
   /**
    * The next ship has come: does this one wake aboard her? Whoever went down with the last one does, and whoever is
-   * knocked out, has given up, or floats with nothing in hand and no key touched. Everyone else stays just where they are.
+   * knocked out, has asked to, or floats with nothing in hand and no key touched. Everyone else stays just where they are.
    */
   wakes(p: PlayerSchema, hp: number): boolean {
     // Bo and his mates are the ship's own: without them there is nobody to bring her to anyone.
-    if (p.bot || onShip(p.frame) || hp <= 0 || this.gaveUp(p.slot)) return true;
-    if (onFoe(p.frame) || p.frame === FRAME.LAND) return false;
+    if (p.bot || onShip(p.frame) || hp <= 0) return true;
+    if (onFoe(p.frame)) return false;
+    if (this.returns(p.slot)) return true;
+    if (p.frame === FRAME.LAND) return false;
     return p.load === LOAD.NONE || isBucket(p.load) ? p.y > FLOATING && this.quiet[p.slot] >= LOST.idle : false;
   }
 }
